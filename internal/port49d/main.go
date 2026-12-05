@@ -1415,7 +1415,15 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The RFC 9887 listener's material is loaded before anything binds: a
 	// file that does not load stops the start, and names the file.
 	sayf := func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) }
-	tl, tlsChecker, err := tlsListenerOf(cfg, m, sayf, tlsDeviceSource(cfg, live))
+	var tl *tlsListener
+	var tlsChecker *certstatus.Checker
+	if cfg.TLSListener != nil {
+		var tlsFiles tlsFiles
+		var tlsSum [32]byte
+		if tlsFiles, tlsSum, err = readTLSFiles(*cfg.TLSListener, false); err == nil {
+			tl, tlsChecker, err = tlsListenerFrom(cfg, tlsFiles, tlsSum, m, sayf, tlsDeviceSource(cfg, live))
+		}
+	}
 	if err != nil {
 		closeMetrics()
 		stopSpool()

@@ -264,14 +264,18 @@ type tlsFiles struct{ cert, key, ca, inter []byte }
 
 // read reads the four files, each a regular file within tlsFileMax, and
 // their joint hash.
-func (l *tlsListener) read() (tlsFiles, [32]byte, error) {
+func (l *tlsListener) read() (tlsFiles, [32]byte, error) { return readTLSFiles(l.cfg, false) }
+
+// readTLSFiles is read for the files tc names. With check the key is not read: keyfile.CheckSecret
+// judges it, files.key stays nil and the hash leaves it out (check-config uses neither).
+func readTLSFiles(tc config.TLSListenerConfig, check bool) (tlsFiles, [32]byte, error) {
 	var f tlsFiles
 	h := sha256.New()
 	for _, x := range []struct {
 		key, path string
 		into      *[]byte
-	}{{"cert_file", l.cfg.CertFile, &f.cert}, {"key_file", l.cfg.KeyFile, &f.key},
-		{"client_ca_file", l.cfg.ClientCAFile, &f.ca}, {"intermediates_file", l.cfg.IntermediatesFile, &f.inter}} {
+	}{{"cert_file", tc.CertFile, &f.cert}, {"key_file", tc.KeyFile, &f.key},
+		{"client_ca_file", tc.ClientCAFile, &f.ca}, {"intermediates_file", tc.IntermediatesFile, &f.inter}} {
 		if x.path == "" {
 			continue
 		}
@@ -283,6 +287,12 @@ func (l *tlsListener) read() (tlsFiles, [32]byte, error) {
 		}
 		if x.into == &f.key {
 			read = func() ([]byte, error) { return keyfile.ReadSecret(x.path) }
+			if check {
+				if _, err := keyfile.CheckSecret(x.path); err != nil {
+					return tlsFiles{}, [32]byte{}, fmt.Errorf("tls_listener.%s %s: %w", x.key, x.path, err)
+				}
+				continue
+			}
 		}
 		b, err := read()
 		if err != nil {
@@ -524,12 +534,12 @@ func statusOf(r certstatus.Result) (devicecert.Status, string) {
 	return devicecert.StatusUnknown, r.Detail
 }
 
-// tlsListenerOf builds the RFC 9887 listener's material and its status
-// checker from cfg.TLSListener: nil, nil without one. devices is every
-// inventory device now, refused included, for the rule's unidentifiable
-// list. The files are read once: the checker's trust and the material's anchors are the same
-// bytes.
-func tlsListenerOf(cfg config.Config, m *metrics.Metrics, say func(string, ...any),
+// tlsListenerFrom builds the RFC 9887 listener's material and its status
+// checker from cfg.TLSListener and the files readTLSFiles read: nil, nil
+// without one. devices is every inventory device now, refused included, for
+// the rule's unidentifiable list. The files are read once: the checker's trust
+// and the material's anchors are the same bytes.
+func tlsListenerFrom(cfg config.Config, files tlsFiles, sum [32]byte, m *metrics.Metrics, say func(string, ...any),
 	devices func() []admission.Device) (*tlsListener, *certstatus.Checker, error) {
 	tc := cfg.TLSListener
 	if tc == nil {
@@ -537,10 +547,6 @@ func tlsListenerOf(cfg config.Config, m *metrics.Metrics, say func(string, ...an
 	}
 	l := &tlsListener{cfg: *tc, devices: devices, now: time.Now, say: say}
 	l.allowUnknown = tc.CertificateStatus != nil && tc.CertificateStatus.OnUnavailable == "allow"
-	files, sum, err := l.read()
-	if err != nil {
-		return nil, nil, err
-	}
 	anchors, inters, err := trustOf(*tc, files) // the error names the file it is about (pre-flight M12)
 	if err != nil {
 		return nil, nil, err

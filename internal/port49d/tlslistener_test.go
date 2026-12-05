@@ -1213,3 +1213,17 @@ func TestTLSRefusedDeviceStillCountsAsAClaimant(t *testing.T) {
 		t.Fatalf("leaf1.example.net is flagged, to be declined at Accept: %v", l.Material().Unidentifiable)
 	}
 }
+
+// tlsListenerOf reads the RFC 9887 listener's files and builds its material and status checker from
+// cfg.TLSListener, as a start does: nil, nil without one.
+func tlsListenerOf(cfg config.Config, m *metrics.Metrics, say func(string, ...any),
+	devices func() []admission.Device) (*tlsListener, *certstatus.Checker, error) {
+	if cfg.TLSListener == nil {
+		return nil, nil, nil
+	}
+	files, sum, err := readTLSFiles(*cfg.TLSListener, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	return tlsListenerFrom(cfg, files, sum, m, say, devices)
+}
