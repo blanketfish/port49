@@ -1508,7 +1508,14 @@ func staleSeedKeys(raw []byte) error {
 }
 
 // Keyring resolves every key set to its secrets, ordered current, accept, retired.
+//
+// A Config loaded with a checking resolver read no secret, so it has none to give; Keyring has no
+// error to return (EncryptionKeys fails closed through key32), so it panics rather than hand back
+// empty keys. No path gives it one: check-config never builds a keyring.
 func (c Config) Keyring() map[string]keyring.Set {
+	if c.Secrets.Checking() {
+		panic("config: Keyring on a Config loaded by a checking resolver, which read no secret")
+	}
 	return keyset.Keyring(c.Keys, func(ref string) []byte { return c.secrets[ref].Bytes() })
 }
 

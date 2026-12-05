@@ -136,13 +136,16 @@ func NewChecking() *Resolver {
 }
 
 // Checking reports whether r is a checking resolver.
-func (r *Resolver) Checking() bool { return r.checking }
+func (r *Resolver) Checking() bool { return r != nil && r.checking }
 
 // Check is Resolve for a checking resolver, with no read. A file: reference gets Resolve's refusals in
 // its words (within defaulted as Resolve defaults it, an empty file refused) and its size. An env:
 // reference is not looked up: at, the key that holds it, is recorded once, in first-seen order, and the
 // size is -1.
 func (r *Resolver) Check(at string, ref Ref, within string) (int64, error) {
+	if !r.checking {
+		return 0, errors.New("secretref: a resolving resolver checks nothing")
+	}
 	switch ref.Scheme {
 	case SchemeEnv:
 		r.mu.Lock()

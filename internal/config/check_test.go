@@ -82,6 +82,41 @@ func TestLoadWithACheckingResolverRecordsAnEnvKey(t *testing.T) {
 	}
 }
 
+// A Config loaded by a checking resolver holds no secret: Keyring panics rather than return empty keys,
+// and EncryptionKeys refuses. A Config built by hand, with no resolver, still gives a Keyring.
+func TestAFailsLoudlyOnACheckingConfigsKeys(t *testing.T) {
+	path := configWithFileKey(t, strings.Repeat("a", 32))
+	cfg, err := LoadWith(path, RoleDaemon, secretref.NewChecking())
+	if err != nil {
+		t.Fatal(err)
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("Keyring returned on a checking Config")
+			}
+		}()
+		cfg.Keyring()
+	}()
+	if _, err := cfg.EncryptionKeys(); err == nil {
+		t.Error("EncryptionKeys returned keys on a checking Config")
+	}
+	_ = Config{}.Keyring() // no resolver: not a checking Config
+}
+
+// A Config from Load holds a resolving resolver: CheckSecret refuses on it, it does not panic or record.
+func TestConfigCheckSecretOnAResolvingResolverRefuses(t *testing.T) {
+	c := Config{Secrets: secretref.New()}
+	for _, text := range []string{"file:/x", "env:SOMETHING"} {
+		if err := c.CheckSecret("at", text); err == nil {
+			t.Errorf("%s: accepted", text)
+		}
+	}
+	if got := c.Secrets.Unchecked(); len(got) != 0 {
+		t.Fatalf("a resolving resolver recorded %q", got)
+	}
+}
+
 // CheckSecret hands a reference to the checking resolver, and a Config built by hand gets one.
 func TestConfigCheckSecret(t *testing.T) {
 	var c Config
