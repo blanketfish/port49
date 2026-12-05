@@ -1417,18 +1417,19 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	sayf := func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) }
 	var tl *tlsListener
 	var tlsChecker *certstatus.Checker
+	var tlsErr error
 	if cfg.TLSListener != nil {
-		var tlsFiles tlsFiles
-		var tlsSum [32]byte
-		if tlsFiles, tlsSum, err = readTLSFiles(*cfg.TLSListener, false); err == nil {
-			tl, tlsChecker, err = tlsListenerFrom(cfg, tlsFiles, tlsSum, m, sayf, tlsDeviceSource(cfg, live))
+		var files tlsFiles
+		var sum [32]byte
+		if files, sum, tlsErr = readTLSFiles(*cfg.TLSListener, false); tlsErr == nil {
+			tl, tlsChecker, tlsErr = tlsListenerFrom(cfg, files, sum, m, sayf, tlsDeviceSource(cfg, live))
 		}
 	}
-	if err != nil {
+	if tlsErr != nil {
 		closeMetrics()
 		stopSpool()
 		<-spoolDone
-		return err
+		return tlsErr
 	}
 	var tlsDeps *server.TLS
 	var said *refusalSayer

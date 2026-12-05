@@ -20,7 +20,9 @@ func TestReadTLSFilesInCheckModeReadsNoKey(t *testing.T) {
 	if err != nil || f.key != nil || f.cert == nil || f.ca == nil {
 		t.Fatalf("%v", err)
 	}
-	os.Remove(p.keyFile)
+	if err := os.Remove(p.keyFile); err != nil {
+		t.Fatal(err)
+	}
 	_, _, cerr := readTLSFiles(tc, true)
 	fence.BeforeSecretRead = func(string) {}
 	_, _, rerr := readTLSFiles(tc, false)
