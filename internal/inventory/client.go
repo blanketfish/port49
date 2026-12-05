@@ -93,7 +93,20 @@ func NewClient(rawURL, caFile, certFile, keyFile string) (*Client, error) {
 	return c, clean(err)
 }
 
-func newClient(rawURL, caFile, certFile, keyFile string) (*Client, error) {
+// CheckClient is NewClient's refusals for its inputs, without the client: the URL's shape, the CA file,
+// and the pair's files (the key is checked, not read; a mismatched pair is the start's to refuse).
+func CheckClient(rawURL, caFile, certFile, keyFile string) error {
+	if _, err := checkClientInputs(rawURL, caFile); err != nil {
+		return clean(err)
+	}
+	if err := keyfile.CheckX509KeyPair(certFile, keyFile); err != nil {
+		return clean(fmt.Errorf("tls_cert_file %s, tls_key_file %s: %w", certFile, keyFile, err))
+	}
+	return nil
+}
+
+// checkClientInputs is the URL and CA checks newClient and CheckClient share.
+func checkClientInputs(rawURL, caFile string) (*url.URL, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Opaque != "" {
 		return nil, errors.New("inventory.service.url must be https://host[:port]")
@@ -108,6 +121,14 @@ func newClient(rawURL, caFile, certFile, keyFile string) (*Client, error) {
 		return nil, errors.New("inventory.service.url carries a query or a fragment; it is https://host[:port]")
 	}
 	if _, err := readCA(caFile); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func newClient(rawURL, caFile, certFile, keyFile string) (*Client, error) {
+	u, err := checkClientInputs(rawURL, caFile)
+	if err != nil {
 		return nil, err
 	}
 	if _, err := keyfile.LoadX509KeyPair(certFile, keyFile); err != nil {
