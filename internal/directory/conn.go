@@ -132,11 +132,18 @@ func CheckCredentials(b Bind, check func(ref string) error) error {
 		if err != nil {
 			return err
 		}
-		if _, err := krbconfig.NewFromString(string(conf)); err != nil {
+		kc, err := krbconfig.NewFromString(string(conf))
+		if err != nil {
 			return fmt.Errorf("broker.directory.bind.krb5_conf %s: %v", b.KRB5Conf, err)
 		}
-		if user, realm := splitPrincipal(b.Principal); user == "" || realm == "" {
+		user, realm := splitPrincipal(b.Principal)
+		if user == "" || realm == "" {
 			return fmt.Errorf("broker.directory.bind.principal %q: want user@REALM", b.Principal)
+		}
+		// IsConfigured's krb5.conf test (a KDC for the realm) needs neither the keytab nor a network:
+		// a client holding a placeholder, which no one sends anywhere, answers it.
+		if ok, err := krbclient.NewWithPassword(user, realm, "unused", kc, krbclient.DisablePAFXFAST(true)).IsConfigured(); !ok {
+			return fmt.Errorf("broker.directory.bind.krb5_conf %s: %v", b.KRB5Conf, err)
 		}
 	case "simple":
 		return check(b.PasswordRef)

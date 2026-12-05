@@ -34,6 +34,11 @@ func TestCheckCredentialsSaysWhatLoadCredentialsSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	cert, key := filepath.Join(pki, testpki.LabClientCert), filepath.Join(pki, testpki.LabClientKey)
+	noKDC := filepath.Join(dir, "nokdc.conf")
+	if err := os.WriteFile(noKDC, []byte("[libdefaults]\n default_realm = CORP.EXAMPLE.COM\n"+
+		"[realms]\n CORP.EXAMPLE.COM = {\n }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	gone := filepath.Join(dir, "gone")
 	wide := writeKeytab(t, t.TempDir())
 	if err := os.Chmod(wide, 0o644); err != nil {
@@ -49,6 +54,7 @@ func TestCheckCredentialsSaysWhatLoadCredentialsSays(t *testing.T) {
 		"gssapi, wide keytab":     {Mechanism: "gssapi", KeytabFile: wide, Principal: principal, KRB5Conf: krb},
 		"gssapi, missing krb5":    {Mechanism: "gssapi", KeytabFile: kt, Principal: principal, KRB5Conf: gone},
 		"gssapi, unparsable krb5": {Mechanism: "gssapi", KeytabFile: kt, Principal: principal, KRB5Conf: badKrb},
+		"gssapi, no KDC":          {Mechanism: "gssapi", KeytabFile: kt, Principal: principal, KRB5Conf: noKDC},
 		"gssapi, no realm":        {Mechanism: "gssapi", KeytabFile: kt, Principal: "port49$", KRB5Conf: krb},
 		"unknown mechanism":       {Mechanism: "ntlm"},
 	} {
