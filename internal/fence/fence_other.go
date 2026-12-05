@@ -21,6 +21,12 @@ func ReadSigned(path string, max int64, what string) ([]byte, error) { return Re
 // ReadSecret refuses off Linux, as Read does.
 func ReadSecret(path, _ string, max int64) ([]byte, error) { return Read(path, max, "secret file") }
 
+// CheckSecret refuses off Linux, as ReadSecret does.
+func CheckSecret(path, _ string, _ int64) (int64, error) {
+	_, err := Read(path, 0, "secret file")
+	return 0, err
+}
+
 // CheckDir refuses off Linux, as Read does.
 func CheckDir(_ string, what string) error {
 	return errors.New("port49 keeps " + what + " on Linux only: the check of who could write it is Linux's")
