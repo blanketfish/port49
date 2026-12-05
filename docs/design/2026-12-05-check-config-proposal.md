@@ -1,6 +1,9 @@
 # `check-config`: a pre-flight before a start
 
-**Date:** 2026-12-05. **Status:** proposal for the owner; nothing here changes the spec or design.
+**Date:** 2026-12-05. **Status:** accepted 2026-12-05. The owner took every recommendation in §7: the
+policy and device keys load before the store wait; `check-config` refuses at euid 0 and has `--as-root`; it
+reads no secret contents, and the mismatched-pair gap is documented; each `env:` reference is a "not
+checked" line.
 
 ## 1. What an operator sees today
 
