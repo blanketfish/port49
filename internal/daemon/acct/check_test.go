@@ -37,12 +37,31 @@ func readOnlyDirSpool(t *testing.T) string {
 
 // A missing directory, and one we cannot write, give probeWritable's line; nothing is created.
 func TestCheckSpoolSaysWhatNewSpoolSaysAndCreatesNothing(t *testing.T) {
-	for _, path := range []string{filepath.Join(t.TempDir(), "gone", "acct.jsonl"), readOnlyDirSpool(t)} {
-		_, nerr := NewSpool(1, path, nopSink{}, testMetrics())
-		cerr := CheckSpool(path)
-		if nerr == nil || fmt.Sprint(nerr) != fmt.Sprint(cerr) {
-			t.Errorf("%s: NewSpool %v, CheckSpool %v", path, nerr, cerr)
+	asDir := filepath.Join(t.TempDir(), "acct.jsonl")
+	if err := os.Mkdir(asDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dangling := filepath.Join(t.TempDir(), "acct.jsonl")
+	if err := os.Symlink(filepath.Join(filepath.Dir(dangling), "target.jsonl"), dangling); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		path    string
+		refused bool
+	}{
+		"missing directory": {filepath.Join(t.TempDir(), "gone", "acct.jsonl"), true},
+		"read-only dir":     {readOnlyDirSpool(t), true},
+		"a directory":       {asDir, true},
+		"a dangling link":   {dangling, false},
+	} {
+		_, nerr := NewSpool(1, c.path, nopSink{}, testMetrics())
+		cerr := CheckSpool(c.path)
+		if (nerr != nil) != c.refused || fmt.Sprint(nerr) != fmt.Sprint(cerr) {
+			t.Errorf("%s: NewSpool %v, CheckSpool %v", name, nerr, cerr)
 		}
+	}
+	if _, err := os.Lstat(asDir + ".draining"); err == nil {
+		t.Error("a directory spool made a draining file")
 	}
 	ok := filepath.Join(t.TempDir(), "acct.jsonl")
 	if err := CheckSpool(ok); err != nil {
