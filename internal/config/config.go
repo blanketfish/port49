@@ -788,15 +788,22 @@ func ReadRegular(path string, max int64) ([]byte, error) {
 }
 
 // Load reads port49d.yaml, under the daemon's role.
-func Load(path string) (Config, error) { return load(path, RoleDaemon) }
+func Load(path string) (Config, error) { return LoadWith(path, RoleDaemon, secretref.New()) }
+
+// LoadWith is Load and LoadBroker with the resolver given: a checking resolver (secretref.NewChecking)
+// turns every secret read into a stat, so `check-config` makes Load's refusals without reading a
+// secret. c.Secrets is res.
+func LoadWith(path string, role Role, res *secretref.Resolver) (Config, error) {
+	return load(path, role, res)
+}
 
 // LoadBroker reads port49-broker.yaml: port49d.yaml's schema under the
 // broker's role (plan 7e, Ruling 2). It names no key (the policy's keys: block
 // does), broker.state_dir in place of the revocations file, and the broker's
 // etcd identity alone, and refuses what is port49d's (brokerRefusals).
-func LoadBroker(path string) (Config, error) { return load(path, RoleBroker) }
+func LoadBroker(path string) (Config, error) { return LoadWith(path, RoleBroker, secretref.New()) }
 
-func load(path string, role Role) (Config, error) {
+func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	raw, err := ReadRegular(path, MaxConfigSize)
 	if err != nil {
 		return Config{}, err
@@ -826,7 +833,7 @@ func load(path string, role Role) (Config, error) {
 		encPrevious: f.Encryption.Previous,
 		hasPrevious: f.Encryption.Previous.SecretRef != "",
 		secrets:     map[string]secretref.Secret{},
-		Secrets:     secretref.New(),
+		Secrets:     res,
 	}
 	switch role {
 	case RoleBroker:
@@ -1018,10 +1025,19 @@ func load(path string, role Role) (Config, error) {
 		// their key is the wrong size when what happened is that the unit never
 		// exported it. That is the difference between editing a secret and
 		// editing a systemd file at 3am.
-		if err := c.resolveInto(fmt.Sprintf("%s.secret_ref (id %q)", k.what, k.ref.ID), k.ref.SecretRef); err != nil {
+		size, err := c.resolveInto(fmt.Sprintf("%s.secret_ref (id %q)", k.what, k.ref.ID), k.ref.SecretRef)
+		if err != nil {
 			return Config{}, err
 		}
-		if s := c.secrets[k.ref.SecretRef].Bytes(); len(s) != 32 {
+		if c.Secrets.Checking() {
+			// Only the file's size is known: a 32-byte key and its newline (LF or CRLF) are 32, 33 and 34.
+			// A 33- or 34-byte key with no newline passes here and is the start's to refuse. An env:
+			// reference (size -1) is not looked up.
+			if size >= 0 && (size < 32 || size > 34) {
+				return Config{}, fmt.Errorf("config: %s (id %q): the secret %s names must be exactly 32 bytes for "+
+					"AES-256, got %d", k.what, k.ref.ID, k.ref.SecretRef, size)
+			}
+		} else if s := c.secrets[k.ref.SecretRef].Bytes(); len(s) != 32 {
 			return Config{}, fmt.Errorf("config: %s (id %q): the secret %s names must be exactly 32 bytes for "+
 				"AES-256, got %d", k.what, k.ref.ID, k.ref.SecretRef, len(s))
 		}
@@ -1205,7 +1221,7 @@ func resolveKeys(c *Config, raw []byte) error {
 	}
 	for _, ref := range keyset.Sorted(c.Keys) {
 		for _, v := range c.Keys[ref].All() {
-			if err := c.resolveInto(fmt.Sprintf("keys.%s version %d secret_ref", ref, v.Version), v.SecretRef); err != nil {
+			if _, err := c.resolveInto(fmt.Sprintf("keys.%s version %d secret_ref", ref, v.Version), v.SecretRef); err != nil {
 				return err
 			}
 		}
@@ -2221,14 +2237,33 @@ func RemovedKeys() []string {
 }
 
 // resolveInto reads the secret text names, at key at, into c.secrets under
-// that text.
-func (c *Config) resolveInto(at, text string) error {
+// that text, and returns its length. With a checking resolver it only checks
+// the reference, stores nothing and returns the file's size (-1 for env:).
+func (c *Config) resolveInto(at, text string) (int64, error) {
+	if c.Secrets.Checking() {
+		_, n, err := c.Secrets.CheckText(at, text)
+		if err != nil {
+			return 0, fmt.Errorf("config: %w", err)
+		}
+		return n, nil
+	}
 	_, s, err := c.Secrets.ResolveText(at, text)
 	if err != nil {
-		return fmt.Errorf("config: %w", err)
+		return 0, fmt.Errorf("config: %w", err)
 	}
 	c.secrets[text] = s
-	return nil
+	return int64(len(s.Bytes())), nil
+}
+
+// CheckSecret checks one secret_ref for a reader outside Load, as ResolveSecret reads it:
+// directory.CheckCredentials' check. A Config built by hand gets a checking resolver.
+func (c Config) CheckSecret(at, text string) error {
+	res := c.Secrets
+	if res == nil {
+		res = secretref.NewChecking()
+	}
+	_, _, err := res.CheckText(at, text)
+	return err
 }
 
 // ResolveSecret reads one secret_ref for a reader outside Load (the

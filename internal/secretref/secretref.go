@@ -15,7 +15,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/blanketfish/port49/internal/fence"
 )
@@ -113,11 +115,77 @@ const maxSecret = 1 << 20
 type Resolver struct {
 	lookupEnv func(string) (string, bool)
 	readFile  func(path, within string, max int64) ([]byte, error)
+
+	// A checking resolver (NewChecking) judges a reference and reads nothing: a file by checkFile, an
+	// env: reference not at all, only noted in unchecked.
+	checkFile func(path, within string, max int64) (int64, error)
+	checking  bool
+	mu        sync.Mutex
+	unchecked []string
 }
 
 // New is the process's resolver.
 func New() *Resolver {
 	return &Resolver{lookupEnv: os.LookupEnv, readFile: fence.ReadSecret}
+}
+
+// NewChecking is the resolver of `check-config`: it reads no secret, looks up no variable and calls
+// fence.CheckSecret on a file: reference. Resolve refuses on it.
+func NewChecking() *Resolver {
+	return &Resolver{checkFile: fence.CheckSecret, checking: true}
+}
+
+// Checking reports whether r is a checking resolver.
+func (r *Resolver) Checking() bool { return r.checking }
+
+// Check is Resolve for a checking resolver, with no read. A file: reference gets Resolve's refusals in
+// its words (within defaulted as Resolve defaults it, an empty file refused) and its size. An env:
+// reference is not looked up: at, the key that holds it, is recorded once, in first-seen order, and the
+// size is -1.
+func (r *Resolver) Check(at string, ref Ref, within string) (int64, error) {
+	switch ref.Scheme {
+	case SchemeEnv:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if !slices.Contains(r.unchecked, at) {
+			r.unchecked = append(r.unchecked, at)
+		}
+		return -1, nil
+	case SchemeFile:
+		if within == "" {
+			within = filepath.Dir(ref.Name)
+		}
+		n, err := r.checkFile(ref.Name, within, maxSecret)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %w", ref, err)
+		}
+		if n == 0 {
+			return 0, fmt.Errorf("%s: the secret is empty", ref)
+		}
+		return n, nil
+	default:
+		return 0, errShape
+	}
+}
+
+// CheckText is ResolveText over Check: the same parse, the same error prefixes.
+func (r *Resolver) CheckText(at, text string) (Ref, int64, error) {
+	ref, err := Parse(text)
+	if err != nil {
+		return Ref{}, 0, fmt.Errorf("%s %w", at, err)
+	}
+	n, err := r.Check(at, ref, "")
+	if err != nil {
+		return Ref{}, 0, fmt.Errorf("%s %w", at, err)
+	}
+	return ref, n, nil
+}
+
+// Unchecked is the keys that hold an env: reference Check was given, in first-seen order: a copy.
+func (r *Resolver) Unchecked() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.unchecked)
 }
 
 // Resolve reads ref. A file: reference, followed through any links, must
@@ -127,6 +195,9 @@ func New() *Resolver {
 // names the reference and why, never a value; an env: error names no
 // variable (see errEnvUnset).
 func (r *Resolver) Resolve(ref Ref, within string) (Secret, error) {
+	if r.checking {
+		return Secret{}, errors.New("secretref: a checking resolver reads no secret")
+	}
 	var raw []byte
 	switch ref.Scheme {
 	case SchemeEnv:
