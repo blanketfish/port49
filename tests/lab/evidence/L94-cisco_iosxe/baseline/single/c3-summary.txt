@@ -1,0 +1,121 @@
+L94, arm baseline, cell c3, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
+port49d: port49d <LONG> vcs.modified=false tags=""
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:15.758
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.008
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.259
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.510
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.760
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.011
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.262
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.512
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.763
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.014
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.264
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.515
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.766
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.016
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.267
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.518
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.768
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.018
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.268
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.519
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.770
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.021
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.272
+  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.523
+debug: 1619 device log lines, kept 498, suspect 0 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+port49 read (authorize_command ts less typed):
+  s0 "show version"           +138ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +145ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +105ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +105ms permit
+  s0 "show version"           +105ms permit
+  s0 "show version"           +120ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +104ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +105ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +106ms permit
+tls connections: 2, most open at once: 2
+  conn port=52722 syn=09:26:15.470 hold=open end=open
+  conn port=52728 syn=09:26:15.871 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 09:26:15.448
+<LONG> delta: 0
+refused-credential login 1: took=10.02s auth_failed=true logged_in=false err=""
+refused-credential login 2: took=12.02s auth_failed=true logged_in=false err=""
+refused-credential login 3: took=14.02s auth_failed=true logged_in=false err=""
+port49 records:
+  09:26:15.505 redeem permit
+  09:26:15.507 authorize_session permit
+  09:26:15.509 account
+  09:26:15.896 authorize_command permit "show version"
+  09:26:16.116 authorize_command permit "show version"
+  09:26:16.367 authorize_command permit "show version"
+  09:26:16.655 authorize_command permit "show version"
+  09:26:16.868 authorize_command permit "show version"
+  09:26:17.116 authorize_command permit "show version"
+  09:26:17.370 authorize_command permit "show version"
+  09:26:17.620 authorize_command permit "show version"
+  09:26:15.768 redeem deny
+  09:26:17.769 account
+  09:26:17.769 account
+  09:26:17.769 account
+  09:26:17.770 account
+  09:26:17.770 account
+  09:26:17.770 account
+  09:26:17.770 account
+  09:26:17.770 account
+  09:26:17.869 authorize_command permit "show version"
+  09:26:18.119 authorize_command permit "show version"
+  09:26:18.370 authorize_command permit "show version"
+  09:26:18.635 authorize_command permit "show version"
+  09:26:18.873 authorize_command permit "show version"
+  09:26:19.124 authorize_command permit "show version"
+  09:26:19.374 authorize_command permit "show version"
+  09:26:19.622 authorize_command permit "show version"
+  09:26:17.770 redeem deny
+  09:26:19.874 authorize_command permit "show version"
+  09:26:20.124 authorize_command permit "show version"
+  09:26:20.376 authorize_command permit "show version"
+  09:26:20.625 authorize_command permit "show version"
+  09:26:20.877 authorize_command permit "show version"
+  09:26:21.129 authorize_command permit "show version"
+  09:26:21.378 authorize_command permit "show version"
+  09:26:21.630 authorize_command permit "show version"
+  09:26:19.771 redeem deny
+  09:26:21.772 account
+  09:26:21.772 account
+  09:26:21.773 account
+  09:26:21.773 account
+  09:26:21.773 account
+  09:26:21.773 account
+  09:26:21.774 account
+  09:26:21.774 account
+  09:26:21.774 account
+  09:26:21.774 account
+  09:26:21.774 account
+  09:26:21.775 account
+  09:26:21.775 account
+  09:26:21.775 account
+  09:26:21.775 account
+  09:26:21.775 account
+  09:26:21.776 redeem deny
+  09:26:23.777 redeem deny
+  09:26:25.780 redeem deny
+  09:26:29.784 account
+

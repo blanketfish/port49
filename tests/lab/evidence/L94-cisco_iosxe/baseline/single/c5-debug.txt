@@ -1,0 +1,395 @@
+*Dec  6 09:27:12.492: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:12.494: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:12.742: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:12.744: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.244: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.244: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.244: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.244: TPLUS: Sending AV task_id=4174
+*Dec  6 09:27:13.244: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.244: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.244: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.244: TPLUS: Sending AV cmd=debug tacacs <cr>
+*Dec  6 09:27:13.245: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.245: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:13.246: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.246: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.246: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.246: TPLUS: Sending AV task_id=4174
+*Dec  6 09:27:13.246: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.246: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.246: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.246: TPLUS: Sending AV cmd=debug tacacs <cr>
+*Dec  6 09:27:13.246: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.397: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.397: % TAC+: Index :1 | Count : 0
+*Dec  6 09:27:13.397: % TAC+:server name   : l73-tls
+*Dec  6 09:27:13.397: % TAC+:server addr   : 172.100.100.1
+*Dec  6 09:27:13.497: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.497: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.497: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.497: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.497: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.497: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.497: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.497: TPLUS: Sending AV task_id=4175
+*Dec  6 09:27:13.497: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.497: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.497: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.497: TPLUS: Sending AV cmd=debug aaa authentication <cr>
+*Dec  6 09:27:13.497: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.498: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:13.498: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.498: TPLUS: Sending AV task_id=4176
+*Dec  6 09:27:13.498: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.498: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.498: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.498: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-authen debug <cr>
+*Dec  6 09:27:13.498: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.498: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:27:13.499: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.499: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.499: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.499: TPLUS: Sending AV task_id=4175
+*Dec  6 09:27:13.499: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.499: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.499: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.499: TPLUS: Sending AV cmd=debug aaa authentication <cr>
+*Dec  6 09:27:13.499: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.499: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.499: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.499: TPLUS: Sending AV task_id=4176
+*Dec  6 09:27:13.499: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.499: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.499: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.500: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-authen debug <cr>
+*Dec  6 09:27:13.500: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.647: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.647: % TAC+: Index :1 | Count : 0
+*Dec  6 09:27:13.647: % TAC+:server name   : l73-tls
+*Dec  6 09:27:13.647: % TAC+:server addr   : 172.100.100.1
+*Dec  6 09:27:13.748: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.748: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.748: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.748: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.748: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.749: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.749: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.749: TPLUS: Sending AV task_id=4177
+*Dec  6 09:27:13.749: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.749: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.749: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.749: TPLUS: Sending AV cmd=debug aaa authorization <cr>
+*Dec  6 09:27:13.749: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.749: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:13.749: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.749: TPLUS: Sending AV task_id=4178
+*Dec  6 09:27:13.749: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.749: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.749: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.749: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-author debug <cr>
+*Dec  6 09:27:13.749: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.749: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:27:13.750: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.750: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.750: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.750: TPLUS: Sending AV task_id=4177
+*Dec  6 09:27:13.750: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.750: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.750: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.750: TPLUS: Sending AV cmd=debug aaa authorization <cr>
+*Dec  6 09:27:13.750: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.750: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.750: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.750: TPLUS: Sending AV task_id=4178
+*Dec  6 09:27:13.750: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.750: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.750: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.750: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-author debug <cr>
+*Dec  6 09:27:13.750: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.897: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.897: % TAC+: Index :1 | Count : 0
+*Dec  6 09:27:13.897: % TAC+:server name   : l73-tls
+*Dec  6 09:27:13.897: % TAC+:server addr   : 172.100.100.1
+*Dec  6 09:27:13.998: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:13.998: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+*Dec  6 09:27:13.998: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:13.998: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:27:13.999: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.999: TPLUS: Queuing AAA Accounting request 4045 for processing
+*Dec  6 09:27:13.999: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.999: TPLUS: Sending AV task_id=4179
+*Dec  6 09:27:13.999: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.999: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.999: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.999: TPLUS: Sending AV cmd=debug aaa accounting <cr>
+*Dec  6 09:27:13.999: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.999: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:13.999: TPLUS: processing accounting request id 4045
+*Dec  6 09:27:13.999: TPLUS: Sending AV task_id=4180
+*Dec  6 09:27:13.999: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:13.999: TPLUS: Sending AV service=shell
+*Dec  6 09:27:13.999: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:13.999: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-acct debug <cr>
+*Dec  6 09:27:13.999: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:13.999: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:27:14.000: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:27:14.000: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:14.000: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:14.000: TPLUS: Sending AV task_id=4179
+*Dec  6 09:27:14.000: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:14.000: TPLUS: Sending AV service=shell
+*Dec  6 09:27:14.000: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:14.000: TPLUS: Sending AV cmd=debug aaa accounting <cr>
+*Dec  6 09:27:14.000: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:14.000: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+*Dec  6 09:27:14.000: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+*Dec  6 09:27:14.000: TPLUS: Sending AV task_id=4180
+*Dec  6 09:27:14.000: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:27:14.000: TPLUS: Sending AV service=shell
+*Dec  6 09:27:14.001: TPLUS: Sending AV priv-lvl=15
+*Dec  6 09:27:14.001: TPLUS: Sending AV cmd=set platform software trace smd R0 aaa-acct debug <cr>
+*Dec  6 09:27:14.001: TPLUS: Accounting request created for 4045(breakglass)
+*Dec  6 09:27:15.523: TPLUS: Queuing AAA Authentication request 4046 for processing
+*Dec  6 09:27:15.523: TPLUS: processing authentication start request id 4046
+*Dec  6 09:27:15.523: TPLUS: Authentication start packet created for 4046(breakglass)
+TPLUS Proc:SOCKET IO CLEANUP EVENT
+*Dec  6 09:27:31.915: TPLUS: Queuing AAA Authentication request 4047 for processing
+*Dec  6 09:27:31.916: TPLUS: processing authentication start request id 4047
+*Dec  6 09:27:31.916: TPLUS: Authentication start packet created for 4047(breakglass)
+TPLUS Proc:SOCKET IO CLEANUP EVENT
+*Dec  6 09:27:48.315: TPLUS: Queuing AAA Authentication request 4048 for processing
+*Dec  6 09:27:48.315: TPLUS: processing authentication start request id 4048
+*Dec  6 09:27:48.315: TPLUS: Authentication start packet created for 4048(breakglass)
+*Dec  6 09:27:48.315: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:48.343: %<LONG>: TACACS SECURE connection established with peer 172.100.100.1
+*Dec  6 09:27:48.344: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:27:48.344: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:27:48.344: TPLUS: Received authen response status GET_PASSWORD (8)
+*Dec  6 09:27:48.344: TPLUS: Queuing AAA Authentication request 4048 for processing
+*Dec  6 09:27:48.344: TPLUS: processing authentication continue request id 4048
+*Dec  6 09:27:48.344: TPLUS: Authentication continue packet generated for 4048
+*Dec  6 09:27:50.346: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:27:50.346: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:27:50.346: TPLUS: Received authen response status FAIL (3)
+*Dec  6 09:27:52.347: TPLUS: Queuing AAA Authentication request 4048 for processing
+*Dec  6 09:27:52.347: TPLUS: processing authentication start request id 4048
+*Dec  6 09:27:52.347: TPLUS: Authentication start packet created for 4048(breakglass)
+*Dec  6 09:27:52.347: TPLUS: Using server 172.100.100.1
+*Dec  6 09:27:52.347: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:27:52.347: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:27:52.347: TPLUS: Received authen response status GET_PASSWORD (8)
+*Dec  6 09:27:52.348: TPLUS: Queuing AAA Authentication request 4048 for processing
+*Dec  6 09:27:52.348: TPLUS: processing authentication continue request id 4048
+*Dec  6 09:27:52.348: TPLUS: Authentication continue packet generated for 4048
+*Dec  6 09:27:54.349: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:27:54.349: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:27:54.349: TPLUS: Received authen response status FAIL (3)
+TPLUS Proc:SOCKET IO CLEANUP EVENT
+*Dec  6 09:28:24.351: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:28:24.804: TPLUS: Queuing AAA Authentication request 4049 for processing
+*Dec  6 09:28:24.804: TPLUS: processing authentication start request id 4049
+*Dec  6 09:28:24.804: TPLUS: Authentication start packet created for 4049(qual01)
+*Dec  6 09:28:24.804: TPLUS: Using server 172.100.100.1
+*Dec  6 09:28:24.829: %<LONG>: TACACS SECURE connection established with peer 172.100.100.1
+*Dec  6 09:28:24.829: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:24.829: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:24.829: TPLUS: Received authen response status GET_PASSWORD (8)
+*Dec  6 09:28:24.829: TPLUS: Queuing AAA Authentication request 4049 for processing
+*Dec  6 09:28:24.829: TPLUS: processing authentication continue request id 4049
+*Dec  6 09:28:24.829: TPLUS: Authentication continue packet generated for 4049
+*Dec  6 09:28:24.830: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:24.830: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:24.830: TPLUS: Received authen response status PASS (2)
+*Dec  6 09:28:24.832: TPLUS: Queuing AAA Authorization request 4049 for processing
+*Dec  6 09:28:24.832: TPLUS: processing authorization request id 4049
+*Dec  6 09:28:24.832: TPLUS: Protocol set to None .....Skipping
+*Dec  6 09:28:24.832: TPLUS: Sending AV service=shell
+*Dec  6 09:28:24.832: TPLUS: Sending AV cmd*
+*Dec  6 09:28:24.832: TPLUS: Authorization request created for 4049(qual01)
+*Dec  6 09:28:24.832: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:24.832: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:24.832: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:24.832: TPLUS: Processed AV priv-lvl=15
+*Dec  6 09:28:24.832: TPLUS: received authorization response for 4049: PASS
+*Dec  6 09:28:24.833: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:24.833: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:24.833: TPLUS: Sending AV task_id=4185
+*Dec  6 09:28:24.833: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:24.833: TPLUS: Sending AV service=shell
+*Dec  6 09:28:24.833: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:24.833: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:24.833: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:24.833: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:24.833: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:25.588: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:25.756: %<LONG>: TACACS SECURE connection established with peer 172.100.100.1
+*Dec  6 09:28:25.757: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:25.757: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:25.757: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:25.757: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:25.757: TPLUS: Sending AV task_id=4185
+*Dec  6 09:28:25.757: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:25.757: TPLUS: Sending AV service=shell
+*Dec  6 09:28:25.757: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:25.757: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:25.757: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:25.757: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:25.760: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:25.760: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:25.760: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:26.342: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:26.442: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:26.442: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:26.442: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:26.442: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:26.442: TPLUS: Sending AV task_id=4186
+*Dec  6 09:28:26.442: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:26.442: TPLUS: Sending AV service=shell
+*Dec  6 09:28:26.442: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:26.442: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:26.442: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:26.442: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:26.445: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:26.445: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:26.445: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:27.094: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:27.194: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:27.194: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:27.194: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:27.194: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:27.194: TPLUS: Sending AV task_id=4187
+*Dec  6 09:28:27.194: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:27.194: TPLUS: Sending AV service=shell
+*Dec  6 09:28:27.194: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:27.194: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:27.194: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:27.194: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:27.197: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:27.197: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:27.197: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:27.845: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:27.946: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:27.946: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:28.598: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:28.700: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:28.700: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:28.700: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:28.700: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:28.700: TPLUS: Sending AV task_id=4188
+*Dec  6 09:28:28.700: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:28.700: TPLUS: Sending AV service=shell
+*Dec  6 09:28:28.700: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:28.700: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:28.700: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:28.700: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:28.703: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:28.703: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:28.703: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:29.351: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:29.451: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:29.451: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:29.452: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:29.452: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:29.452: TPLUS: Sending AV task_id=4189
+*Dec  6 09:28:29.452: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:29.452: TPLUS: Sending AV service=shell
+*Dec  6 09:28:29.452: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:29.452: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:29.452: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:29.452: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:29.454: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:29.454: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:29.454: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:30.103: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:30.204: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:30.204: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:30.205: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:30.205: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:30.205: TPLUS: Sending AV task_id=4190
+*Dec  6 09:28:30.205: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:30.205: TPLUS: Sending AV service=shell
+*Dec  6 09:28:30.205: TPLUS: Sending AV priv-lvl=1
+*Dec  6 09:28:30.205: TPLUS: Sending AV cmd=show version <cr>
+*Dec  6 09:28:30.205: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:30.205: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:30.208: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:30.208: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:30.208: TPLUS: Received accounting response with status PASS
+*Dec  6 09:28:30.855: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:30.972: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:30.972: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:31.108: TPLUS: Queuing AAA Authentication request 4050 for processing
+*Dec  6 09:28:31.108: TPLUS: processing authentication start request id 4050
+*Dec  6 09:28:31.108: TPLUS: Authentication start packet created for 4050(qual01)
+*Dec  6 09:28:31.108: TPLUS: Using server 172.100.100.1
+*Dec  6 09:28:31.109: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:31.109: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:31.109: TPLUS: Received authen response status GET_PASSWORD (8)
+*Dec  6 09:28:31.109: TPLUS: Queuing AAA Authentication request 4050 for processing
+*Dec  6 09:28:31.109: TPLUS: processing authentication continue request id 4050
+*Dec  6 09:28:31.109: TPLUS: Authentication continue packet generated for 4050
+*Dec  6 09:28:31.606: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:28:31.606: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:28:31.606: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:31.606: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:31.606: TPLUS: Received authen response status FAIL (3)
+*Dec  6 09:28:32.109: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:32.239: %<LONG>: TACACS SECURE connection established with peer 172.100.100.1
+*Dec  6 09:28:32.241: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:32.241: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:32.862: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:32.962: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:32.962: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:33.607: TPLUS: Queuing AAA Authentication request 4050 for processing
+*Dec  6 09:28:33.607: TPLUS: processing authentication start request id 4050
+*Dec  6 09:28:33.607: TPLUS: Authentication start packet created for 4050(qual01)
+*Dec  6 09:28:33.607: TPLUS: Using server 172.100.100.1
+*Dec  6 09:28:33.619: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:33.632: %<LONG>: TACACS SECURE connection established with peer 172.100.100.1
+*Dec  6 09:28:33.633: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:33.633: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:33.633: TPLUS: Received authen response status GET_PASSWORD (8)
+*Dec  6 09:28:33.633: TPLUS: Queuing AAA Authentication request 4050 for processing
+*Dec  6 09:28:33.633: TPLUS: processing authentication continue request id 4050
+*Dec  6 09:28:33.633: TPLUS: Authentication continue packet generated for 4050
+*Dec  6 09:28:33.720: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:33.720: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:34.364: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:34.464: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:34.464: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:35.148: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:35.249: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:35.249: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:35.635: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:35.635: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:35.635: TPLUS: Received authen response status FAIL (3)
+*Dec  6 09:28:35.868: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:35.970: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:35.970: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:36.619: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:36.719: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:36.719: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+*Dec  6 09:28:37.370: TAC+: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:37.472: TAC+: Handle TACACS+ secure message: Received message type: Resp-Pass
+*Dec  6 09:28:37.472: TAC+: Handle TACACS+ secure message: Response received: Resp-Pass
+TPLUS Proc:SOCKET IO CLEANUP EVENT
+*Dec  6 09:28:37.637: TPLUS: Queuing AAA Accounting request 4049 for processing
+*Dec  6 09:28:37.637: TPLUS: processing accounting request id 4049
+*Dec  6 09:28:37.637: TPLUS: Sending AV task_id=4185
+*Dec  6 09:28:37.637: TPLUS: Sending AV timezone=UTC
+*Dec  6 09:28:37.637: TPLUS: Sending AV service=shell
+*Dec  6 09:28:37.637: TPLUS: Sending AV disc-cause=1
+*Dec  6 09:28:37.637: TPLUS: Sending AV disc-cause-ext=9
+*Dec  6 09:28:37.637: TPLUS: Sending AV pre-session-time=0
+*Dec  6 09:28:37.637: TPLUS: Sending AV elapsed_time=13
+*Dec  6 09:28:37.637: TPLUS: Accounting request created for 4049(qual01)
+*Dec  6 09:28:37.637: TPLUS: using previously set server 172.100.100.1 from group port49
+*Dec  6 09:28:37.638: TAC+: Handle TACACS+ Secure Message: Received message type: Resp-Pass
+*Dec  6 09:28:37.638: TAC+: Handle TACACS+ Secure Message: Response received: Resp-Pass
+*Dec  6 09:28:37.638: TPLUS: Received accounting response with status PASS
+TPLUS Proc:SOCKET IO CLEANUP EVENT
+*Dec  6 09:28:57.978: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:28:57.979: %<LONG>: TACACS SECURE connection closed with peer 172.100.100.1
+*Dec  6 09:28:57.983: TAC+: Using default tacacs server-group "port49" list.
+*Dec  6 09:28:57.983: % TAC+: Index :1 | Count : 0
