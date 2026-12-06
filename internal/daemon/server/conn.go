@@ -540,11 +540,14 @@ func (s *conn) serve(ctx context.Context) {
 		s.lanes.slots <- struct{}{}
 		reply, done, protoErr := s.dispatch(ctx, h, body, arrived)
 		if protoErr {
-			<-s.lanes.slots
 			// The key validated, so this is a real device speaking a sequence
 			// port49 cannot answer. There is no reply that would help it; count
-			// the strike and hang up.
+			// the strike and hang up. The slot is freed only after the drop is
+			// marked, or a shutdown close could see nothing owed and nothing
+			// dropped in between, and send close_notify on a dropped
+			// connection. The backoff in protocolError ends at once on shutdown.
 			s.protocolError(ctx, h)
+			<-s.lanes.slots
 			return
 		}
 		wrote := reply == nil || s.write(h, reply, secret)
