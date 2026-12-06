@@ -127,6 +127,18 @@ func TestTheBrokersRequiredProbesAreEveryFamilyItsGrantCovers(t *testing.T) {
 				}
 			}
 			if scope == ScopeDirectory {
+				// The directory's list is a subset of keys.go's families, and holds the
+				// marks the directory daemon reads.
+				shared := brokerFamilies(ScopeShared)
+				for _, fam := range directoryFamilies {
+					if !slices.Contains(shared, fam) {
+						t.Errorf("directory family %q is not a shared family", fam)
+					}
+				}
+				if !slices.Equal(brokerFamilies(ScopeDirectory), directoryFamilies) ||
+					!slices.Contains(directoryFamilies, famMark) {
+					t.Error("the directory broker's families are not directoryFamilies")
+				}
 				return
 			}
 			for _, fam := range familyConstants(t) {
@@ -237,9 +249,6 @@ func TestTheBrokersStartNamesAMissingGrant(t *testing.T) {
 			reads, _ := probedKeys(s, true, scope)
 			for _, key := range reads {
 				g := Grant{Role: RoleBroker, Key: key, RangeEnd: clientv3.GetPrefixRangeEnd(key), Write: true}
-				if strings.HasPrefix(key, newKeys(prefix).family(famMeta)) {
-					g.RangeEnd = clientv3.GetPrefixRangeEnd(key)
-				}
 				fams = append(fams, g)
 				regrant(t, srv, g, true)
 			}
@@ -268,10 +277,9 @@ func TestAnIdleWriteProbeIsRefusedWithoutWriteAndWritesNothing(t *testing.T) {
 	srv := provisionedWith(t, prefix, nil, nil)
 	root := srv.Client(t, "root")
 	ctx := context.Background()
-	for _, g := range []Grant{{Role: RoleDaemon, Key: ro, RangeEnd: clientv3.GetPrefixRangeEnd(ro)}} {
-		revoke(t, srv, Grant{Role: g.Role, Key: g.Key, RangeEnd: g.RangeEnd})
-		regrant(t, srv, g, false)
-	}
+	g := Grant{Role: RoleDaemon, Key: ro, RangeEnd: clientv3.GetPrefixRangeEnd(ro)}
+	revoke(t, srv, g)
+	regrant(t, srv, g, false)
 	d := openAs(t, srv, "port49-daemon", prefix)
 	if err := d.probeRead(ctx, famToken); err != nil {
 		t.Fatalf("the read the role still has: %v", err)
@@ -288,5 +296,30 @@ func TestAnIdleWriteProbeIsRefusedWithoutWriteAndWritesNothing(t *testing.T) {
 	}
 	if len(resp.Kvs) != 0 {
 		t.Fatalf("a probe wrote %q", resp.Kvs[0].Key)
+	}
+}
+
+// An identity refused every required probe holds no role (an unknown CN, or a
+// user never granted its role): the role's grants are not shown missing, so
+// the start says to check the user's roles, as a plain refusal, which keeps
+// port49d's broker hint reachable (#94).
+func TestAnIdentityWithNoRoleIsNotToldToGrantAPermission(t *testing.T) {
+	const prefix = "/port49/"
+	for name, scope := range allScopes {
+		for _, broker := range []bool{false, true} {
+			t.Run(name+map[bool]string{false: "/daemon", true: "/broker"}[broker], func(t *testing.T) {
+				srv := provisionedWith(t, prefix, nil, map[string][]string{"port49-norole": {}})
+				id := openAs(t, srv, "port49-norole", prefix)
+				err := id.CheckIdentityAt(context.Background(), broker, scope)
+				role := RoleDaemon
+				if broker {
+					role = RoleBroker
+				}
+				if err == nil || errors.Is(err, ErrMissingGrant) || !errors.Is(err, ErrRefused) ||
+					!strings.Contains(err.Error(), "'etcdctl user get port49-norole' lists "+role) {
+					t.Fatalf("a user with no role: %v", err)
+				}
+			})
+		}
 	}
 }

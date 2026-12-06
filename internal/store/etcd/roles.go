@@ -204,6 +204,11 @@ func (s *Store) probeWriteAt(ctx context.Context, key string) error {
 // family on a role granted family by family (task 2 review I2; #94).
 var ErrMissingGrant = errors.New("an etcd role lacks a grant")
 
+// directoryFamilies are the families a directory keyspace holds (ScopeDirectory's
+// doc), the one list the directory broker's probes come from.
+var directoryFamilies = []string{famMark, famLift, famMembership, famMembershipK, famSecondFactor, famUnlock,
+	famLogout, famMeta}
+
 // brokerFamilies are the families the broker's role must read and write in a
 // keyspace holding scope's families: the daemon's three tables partition
 // every family, so one added there is probed here. A session keyspace is
@@ -211,7 +216,7 @@ var ErrMissingGrant = errors.New("an etcd role lacks a grant")
 // what the broker proves.
 func brokerFamilies(scope Scope) []string {
 	if scope == ScopeDirectory {
-		return []string{famMark, famLift, famMembership, famMembershipK, famSecondFactor, famUnlock, famLogout, famMeta}
+		return directoryFamilies
 	}
 	return slices.Concat(daemonWrites, daemonReads, daemonNever, []string{famMeta, famSnapshot})
 }
@@ -276,15 +281,44 @@ func (s *Store) missingGrant(g Grant, do func() error) func() error {
 	}
 }
 
-// proveGrants runs requiredProbes: the first refused or failed one ends the
-// start.
+// proveGrants runs requiredProbes. An outage ends the start at once. A
+// refusal is named as a missing grant only once some required probe has
+// answered, which shows the role is in force; an identity refused every
+// probe (an unknown CN, a user granted no role) is told to check its user's
+// roles instead, since the grant the first probe names is likely held
+// already.
 func (s *Store) proveGrants(ctx context.Context, broker bool, scope Scope) error {
+	var first error
+	answered := false
 	for _, p := range s.requiredProbes(ctx, broker, scope) {
-		if err := p.do(); err != nil {
+		err := p.do()
+		switch {
+		case err == nil:
+			answered = true
+			if first != nil {
+				return first
+			}
+		case !errors.Is(err, ErrMissingGrant):
+			return fmt.Errorf("%s: %w", p.what, err)
+		case first == nil && !answered:
+			first = fmt.Errorf("%s: %w", p.what, err)
+		case first == nil:
 			return fmt.Errorf("%s: %w", p.what, err)
 		}
 	}
-	return nil
+	if first == nil {
+		return nil
+	}
+	who, role := "this identity", RoleDaemon
+	if broker {
+		role = RoleBroker
+	}
+	user := "<its certificate's CN>"
+	if s.user != "" {
+		who, user = fmt.Sprintf("etcd user %q", s.user), s.user
+	}
+	return fmt.Errorf("%w: %s is refused every grant its role holds: check that 'etcdctl user get %s' lists %s, "+
+		"and apply 'port49d store-roles' output", ErrRefused, who, user, role)
 }
 
 // judgeProbes runs probes: the broker's must answer, the daemon's must be
