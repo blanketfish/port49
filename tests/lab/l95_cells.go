@@ -19,7 +19,7 @@ const (
 	l95SlowAfter  = time.Second      // a resent request answered later than this is delayed
 	l95MarkBefore = 2 * time.Second  // a cycle's debug window opens this long before the boundary request
 	l95MarkAfter  = 5 * time.Second  // and closes this long after its prompt
-	l95AcctWithin = 30 * time.Second // a command's accounting STOP is due this soon after it
+	l95AcctWithin = 10 * time.Second // a command's accounting STOP is due this soon after it
 	l95FINWithin  = 2 * time.Second  // a server FIN this far from due belongs to the cycle
 )
 
