@@ -7960,7 +7960,12 @@ review (the owner may override them).*
     own grants (its user's roles and their permissions) and refuses any grant that reaches an
     idempotency record or a token index, and any write grant outside the families the daemon
     writes, whatever its range. Probing reads and never-true writes is the backstop for auth
-    being off, when etcd has no grants to read.
+    being off, when etcd has no grants to read. The check also proves each identity holds every
+    grant it needs, from the same tables `port49d store-roles` prints: a keys-only read, and for
+    a readwrite grant a write that writes nothing, on each family the role is granted (the
+    broker's, on every family its keyspace holds). A refusal ends the start with one line naming
+    the missing grant as the `etcdctl role grant-permission` command that adds it; an outage is
+    not a refusal, and the start waits.
   - **Keys and certificates.** Key files load as the broker's key does (owner-only, no
     symlink). Every certificate's validity window, and the CA's, is checked at each start and
     named when it fails: never read as etcd not answering.
