@@ -343,6 +343,25 @@ func TestCheckConfigReadsNoSecretOnAnyFixture(t *testing.T) {
 		row.break_(t, d)
 		trees = append(trees, d)
 	}
+	// broker.directory with a simple bind whose password is a file: reference (CheckCredentials, CheckSecret).
+	dirTree := newDriftTree(t)
+	pw := filepath.Join(safeDir(t), "bind-password")
+	if err := os.WriteFile(pw, []byte("a-generated-test-password\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dirTree.setPolicy(t, func(s string) string { return strings.Replace(s, " username: alice,", "", 1) }) // the directory supplies it
+	dirTree.setConfig(t, func(s string) string {
+		return strings.Replace(s, "  certificate_status:", "  directory:\n    servers:\n"+
+			"      - {uri: \"ldaps://dc-01.corp.example.com\", priority: 100}\n    ca_file: "+dirTree.p.caFile+"\n"+
+			"    bind: {mechanism: simple, bind_dn: \"CN=port49,DC=corp\", password_secret_ref: file:"+pw+"}\n"+
+			"    base_dn: \"DC=corp,DC=example,DC=com\"\n    certificate_mapping: {kind: issuer_serial}\n"+
+			"    nested_groups: in_chain\n  certificate_status:", 1)
+	})
+	var dirOut bytes.Buffer
+	if n := checkConfig(dirTree.cfgPath, config.RoleDaemon, &dirOut); n != 0 {
+		t.Fatalf("the directory fixture does not pass the check (%d):\n%s", n, dirOut.String())
+	}
+	trees = append(trees, dirTree)
 	// The broker role: its own preflight, state directory, OIDC and directory paths.
 	clean, noTLS := splitFleet(t), splitFleet(t)
 	cfg, _ := loadBroker(t, noTLS.broker)
