@@ -1,121 +1,129 @@
 L94, arm baseline, cell c3, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
 readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:15.758
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.008
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.259
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.510
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:16.760
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.011
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.262
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.512
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:17.763
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.014
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.264
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.515
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:18.766
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.016
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.267
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.518
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:19.768
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.018
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.268
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.519
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:20.770
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.021
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.272
-  s0 "show version"           took=0.25s denied=false err=false at=09:26:21.523
-debug: 1619 device log lines, kept 498, suspect 0 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:05.604
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:05.854
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:06.104
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:06.355
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:06.605
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:06.856
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:07.107
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:07.358
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:07.609
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:07.860
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:08.111
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:08.361
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:08.612
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:08.862
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:09.114
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:09.364
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:09.615
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:09.865
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:10.115
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:10.366
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:10.617
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:10.867
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:11.119
+  s0 "show version"           took=0.25s denied=false err=false at=10:03:11.369
+debug: 1639 device log lines, kept 527, suspect 10 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  suspect: *Dec  6 10:03:10.660: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:03:10.660: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
+  suspect: *Dec  6 10:03:10.782: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:03:10.782: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
+  suspect: *Dec  6 10:03:10.999: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:03:10.999: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
+  suspect: *Dec  6 10:03:11.250: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:03:11.250: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
+  suspect: *Dec  6 10:03:11.503: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:03:11.503: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
 port49 read (authorize_command ts less typed):
-  s0 "show version"           +138ms permit
+  s0 "show version"           +152ms permit
   s0 "show version"           +107ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +145ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +105ms permit
-  s0 "show version"           +108ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +106ms permit
-  s0 "show version"           +105ms permit
-  s0 "show version"           +105ms permit
-  s0 "show version"           +120ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +104ms permit
-  s0 "show version"           +106ms permit
-  s0 "show version"           +105ms permit
-  s0 "show version"           +107ms permit
-  s0 "show version"           +106ms permit
   s0 "show version"           +107ms permit
   s0 "show version"           +108ms permit
   s0 "show version"           +106ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +109ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +112ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +146ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +108ms permit
   s0 "show version"           +106ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +108ms permit
+  s0 "show version"           +105ms permit
+  s0 "show version"           +107ms permit
+  s0 "show version"           +107ms permit
 tls connections: 2, most open at once: 2
-  conn port=52722 syn=09:26:15.470 hold=open end=open
-  conn port=52728 syn=09:26:15.871 hold=open end=open
-clean point (the capture started first, then the gauge read 0): 09:26:15.448
+  conn port=57492 syn=10:03:05.326 hold=open end=open
+  conn port=57498 syn=10:03:05.731 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 10:03:05.305
 <LONG> delta: 0
-refused-credential login 1: took=10.02s auth_failed=true logged_in=false err=""
-refused-credential login 2: took=12.02s auth_failed=true logged_in=false err=""
-refused-credential login 3: took=14.02s auth_failed=true logged_in=false err=""
+refused-credential login 1: took=10.06s auth_failed=true logged_in=false err=""
+refused-credential login 2: took=9.07s auth_failed=true logged_in=false err=""
+refused-credential login 3: took=8.06s auth_failed=true logged_in=false err=""
 port49 records:
-  09:26:15.505 redeem permit
-  09:26:15.507 authorize_session permit
-  09:26:15.509 account
-  09:26:15.896 authorize_command permit "show version"
-  09:26:16.116 authorize_command permit "show version"
-  09:26:16.367 authorize_command permit "show version"
-  09:26:16.655 authorize_command permit "show version"
-  09:26:16.868 authorize_command permit "show version"
-  09:26:17.116 authorize_command permit "show version"
-  09:26:17.370 authorize_command permit "show version"
-  09:26:17.620 authorize_command permit "show version"
-  09:26:15.768 redeem deny
-  09:26:17.769 account
-  09:26:17.769 account
-  09:26:17.769 account
-  09:26:17.770 account
-  09:26:17.770 account
-  09:26:17.770 account
-  09:26:17.770 account
-  09:26:17.770 account
-  09:26:17.869 authorize_command permit "show version"
-  09:26:18.119 authorize_command permit "show version"
-  09:26:18.370 authorize_command permit "show version"
-  09:26:18.635 authorize_command permit "show version"
-  09:26:18.873 authorize_command permit "show version"
-  09:26:19.124 authorize_command permit "show version"
-  09:26:19.374 authorize_command permit "show version"
-  09:26:19.622 authorize_command permit "show version"
-  09:26:17.770 redeem deny
-  09:26:19.874 authorize_command permit "show version"
-  09:26:20.124 authorize_command permit "show version"
-  09:26:20.376 authorize_command permit "show version"
-  09:26:20.625 authorize_command permit "show version"
-  09:26:20.877 authorize_command permit "show version"
-  09:26:21.129 authorize_command permit "show version"
-  09:26:21.378 authorize_command permit "show version"
-  09:26:21.630 authorize_command permit "show version"
-  09:26:19.771 redeem deny
-  09:26:21.772 account
-  09:26:21.772 account
-  09:26:21.773 account
-  09:26:21.773 account
-  09:26:21.773 account
-  09:26:21.773 account
-  09:26:21.774 account
-  09:26:21.774 account
-  09:26:21.774 account
-  09:26:21.774 account
-  09:26:21.774 account
-  09:26:21.775 account
-  09:26:21.775 account
-  09:26:21.775 account
-  09:26:21.775 account
-  09:26:21.775 account
-  09:26:21.776 redeem deny
-  09:26:23.777 redeem deny
-  09:26:25.780 redeem deny
-  09:26:29.784 account
+  10:03:05.351 redeem permit
+  10:03:05.353 authorize_session permit
+  10:03:05.355 account
+  10:03:05.756 authorize_command permit "show version"
+  10:03:05.961 authorize_command permit "show version"
+  10:03:06.212 authorize_command permit "show version"
+  10:03:06.463 authorize_command permit "show version"
+  10:03:06.712 authorize_command permit "show version"
+  10:03:06.965 authorize_command permit "show version"
+  10:03:07.216 authorize_command permit "show version"
+  10:03:07.467 authorize_command permit "show version"
+  10:03:05.653 redeem deny
+  10:03:07.716 authorize_command permit "show version"
+  10:03:07.968 authorize_command permit "show version"
+  10:03:08.223 authorize_command permit "show version"
+  10:03:08.469 authorize_command permit "show version"
+  10:03:08.759 authorize_command permit "show version"
+  10:03:08.970 authorize_command permit "show version"
+  10:03:09.222 authorize_command permit "show version"
+  10:03:09.471 authorize_command permit "show version"
+  10:03:07.653 redeem deny
+  10:03:09.722 authorize_command permit "show version"
+  10:03:09.971 authorize_command permit "show version"
+  10:03:10.222 authorize_command permit "show version"
+  10:03:10.474 authorize_command permit "show version"
+  10:03:10.725 authorize_command permit "show version"
+  10:03:10.973 authorize_command permit "show version"
+  10:03:11.226 authorize_command permit "show version"
+  10:03:11.477 authorize_command permit "show version"
+  10:03:09.654 redeem deny
+  10:03:11.655 account
+  10:03:11.655 account
+  10:03:11.656 account
+  10:03:11.656 account
+  10:03:11.656 account
+  10:03:11.656 account
+  10:03:11.656 account
+  10:03:11.657 account
+  10:03:11.657 account
+  10:03:11.657 account
+  10:03:11.657 account
+  10:03:11.657 account
+  10:03:11.658 account
+  10:03:11.658 account
+  10:03:11.658 account
+  10:03:11.658 account
+  10:03:11.658 account
+  10:03:11.659 account
+  10:03:11.659 account
+  10:03:11.659 account
+  10:03:11.659 account
+  10:03:11.659 account
+  10:03:11.659 account
+  10:03:11.660 account
+  10:03:11.661 redeem deny
+  10:03:15.664 account
 
