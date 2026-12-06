@@ -1708,6 +1708,22 @@ func TestL94RefusesAConnectionOlderThanItsCapture(t *testing.T) {
 		!strings.Contains(err.Error(), `port49 refused connections in the cell (port49_connections_shed_total{reason="global_cap"} +1)`) {
 		t.Errorf("a reset while port49 refused: stale %q err %v", stale, err)
 	}
+	// XRd's shape (#103 confirmation run, 2026-12-06): the ready step's
+	// served connection, idle-closed by port49 (close_notify, then FIN)
+	// before the clean point; the device wrote on it after, and the server's
+	// kernel reset the write. port49 closed it before the cell, so it is
+	// stale whatever port49 refused in the cell.
+	xr := orphan(41016, l73FakeSeg{true, tcpACK | tcpPSH, 7000, []byte{1, 2}, at("09:46:44.000")},
+		l73FakeSeg{false, tcpACK | tcpPSH, 9000, []byte{4, 5}, at("09:46:45.376")}, l73FakeSeg{false, tcpFIN | tcpACK, 9002, nil, at("09:46:45.377")},
+		l73FakeSeg{true, tcpACK, 7002, nil, at("09:46:45.378")},
+		l73FakeSeg{true, tcpACK | tcpPSH, 7002, []byte{1, 2, 3}, at("09:46:46.856")}, l73FakeSeg{false, tcpRST, 9003, nil, at("09:46:46.856")})
+	for _, ref := range [][]string{nil, refused} {
+		stale, err = l94OlderThanCapture(l94Splice(cellConn, xr), l73TDevice, l73TLSPort, clean, ref)
+		want = "device port 41016 wrote at 09:46:46.856 on a connection port49 closed before the capture's clean point (FIN at 09:46:45.377); the server reset it (no socket): the device carried a closed connection into the cell"
+		if err != nil || !slices.Equal(stale, []string{want}) {
+			t.Errorf("XRd's write after port49's close (refused %v): stale %q err %v", ref, stale, err)
+		}
+	}
 	// Anything else from the server is a socket port49 had: INVALID.
 	dev := l73FakeSeg{true, tcpACK | tcpPSH, 7000, []byte{1, 2, 3}, at("09:46:46.500")}
 	for name, o := range map[string][]byte{
