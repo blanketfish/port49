@@ -296,7 +296,7 @@ func TestTheMountedKeysAreReadUnderTheSecretFileRule(t *testing.T) {
 	for _, c := range []struct{ file, want string }{
 		{"../port49d/tlslistener.go", "keyfile.ReadSecret("},
 		{"../port49d/store.go", "keyfile.LoadX509KeyPair("},
-		{"../port49d/main.go", "keyfile.LoadX509KeyPair("},
+		{"../port49d/preflight.go", "keyfile.LoadX509KeyPair("},
 		{"../broker/server.go", "keyfile.LoadX509KeyPair("},
 		{"../clientkey/clientkey.go", "keyfile.LoadX509KeyPair)"},
 		{"../workload/client.go", "clientkey.LoadMountedPair("},
