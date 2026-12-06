@@ -112,6 +112,12 @@ var l94Platforms = []l94Platform{
 	{"xrd261", "cisco_xrd", "xr", "deploy/device-aaa/cisco_iosxr-tls.cfg", 0, "L13: unmeasured on XR", false},
 }
 
+// l94ReachAfterRestart is whether body() waits for the device to reach port49d
+// (e.ready) after the debug session's restart, before the cell's capture. IOS XE
+// and IOS XR hold a server back after it was unreachable (RetryUnreached); the
+// debug arming always makes it so, because e.cli stops port49d (#95).
+func l94ReachAfterRestart(d l73Dialect) bool { return d.RetryUnreached }
+
 // l94PlatformFor is sel's row entry.
 func l94PlatformFor(sel string) (l94Platform, error) {
 	for _, p := range l94Platforms {

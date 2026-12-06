@@ -397,6 +397,10 @@ func TestL94(t *testing.T) {
 			body := func() {
 				q.tlsDaemon(e, "l94", daemon)
 				q.login()
+				if l94ReachAfterRestart(e.d) {
+					readyConns := e.ready(name + "-debug")
+					fmt.Fprintf(&sum, "readiness probe connections after debug went on, before the cell (not in the cell's tls connections): %d\n", len(readyConns))
+				}
 				read := func() (float64, bool) { return e.metric(qualConnectionsOpen) }
 				// The capture starts first, then the wait for no connection
 				// open: a connection the device opens on its own schedule in

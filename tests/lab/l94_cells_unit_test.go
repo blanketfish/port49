@@ -56,6 +56,23 @@ func TestL94PlatformsRunInPriorityOrder(t *testing.T) {
 	}
 }
 
+// IOS XE and XR hold a server back after it was unreachable, and the debug
+// arming stops port49d, so L94 waits for the device to reach it again (#95).
+func TestL94ReachesTheDeviceAfterTheDebugRestart(t *testing.T) {
+	for _, p := range l94Platforms {
+		if p.Name == "" {
+			continue
+		}
+		d, ok := l73Dialects[p.Name]
+		if !ok {
+			t.Fatalf("%s: %s is no l73Dialects key", p.Sel, p.Name)
+		}
+		if want, got := p.Family == "iosxe" || p.Family == "xr", l94ReachAfterRestart(d); got != want {
+			t.Errorf("%s: l94ReachAfterRestart=%v, want %v", p.Sel, got, want)
+		}
+	}
+}
+
 // c4 is NX-OS's and the fixed arm's only, and runs alone on its own build.
 func TestL94CellSelection(t *testing.T) {
 	if got := l94CellNames("nxos", "fixed"); !slices.Equal(got, []string{"c1", "c2", "c3", "c4", "c5"}) {
