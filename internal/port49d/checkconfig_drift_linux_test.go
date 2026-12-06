@@ -242,6 +242,16 @@ func TestCheckConfigKnownGaps(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"a device key file holding only a newline": func(t *testing.T, d *driftTree) {
+			if err := os.WriteFile(d.keyFile, []byte("\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a device key file holding only CRLF": func(t *testing.T, d *driftTree) {
+			if err := os.WriteFile(d.keyFile, []byte("\r\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
 		"an encryption key of 33 bytes with no newline": func(t *testing.T, d *driftTree) {
 			if err := os.WriteFile(d.encFile, []byte("0123456789abcdef0123456789abcdefX"), 0o600); err != nil {
 				t.Fatal(err)
@@ -259,6 +269,23 @@ func TestCheckConfigKnownGaps(t *testing.T) {
 				t.Fatalf("the start no longer refuses (a gap closed? update the docs):\n%s", out)
 			}
 		})
+	}
+}
+
+// An encryption key file holding only a newline is refused by both, in different words: the check sees the
+// file's size (1, "must be exactly 32 bytes"), the start sees an empty secret. Pinned so a change is seen.
+func TestCheckConfigKnownGapEncryptionKeyOfOnlyANewline(t *testing.T) {
+	d := newDriftTree(t)
+	if err := os.WriteFile(d.encFile, []byte("\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, startErr := runExpectingRefusal(t, d.cfgPath)
+	var check bytes.Buffer
+	if startErr == nil || checkConfig(d.cfgPath, config.RoleDaemon, &check) == 0 {
+		t.Fatalf("start %v, check:\n%s", startErr, check.String())
+	}
+	if strings.Contains(check.String(), "port49d: "+startErr.Error()+"\n") {
+		t.Fatalf("the words now agree (a gap closed? update the docs):\n%s", check.String())
 	}
 }
 
