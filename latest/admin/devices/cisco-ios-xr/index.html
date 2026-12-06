@@ -3636,6 +3636,7 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 <li>The named-VRF form of the group (<code>vrf &lt;MGMT_VRF&gt;</code>, with the management interface and the SSH server moved into that VRF) passed cells a, b, d, e and f (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md">L88-cisco_xrd-named-vrf.md</a>).</li>
 <li>Over RFC 9887 XR dials 49 with no port, sends no server name, uses an RSA key, and sends its leaf and its intermediate, so no <code>intermediates_file</code> is needed. <code>single-connection</code> opens its connection when the configuration is committed. It refuses a server certificate naming only a DNS name (no alert, cause unproven), and refuses one naming another address, an expired one and one from a CA it was never given, the last three with <code>certificate_unknown</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md">L73-cisco_xrd.md</a>, cells a, c, d, e, h).</li>
 <li>After a refused handshake and then an ERROR reply, XR did not fall to its local method: the login was refused and break-glass failed (862 ms, the SSH session closed). Keep a console or a second path (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md">L73-cisco_xrd.md</a>, cell i).</li>
+<li>With <code>single-connection</code> over TLS, XR notices port49d's idle close only on its next request, even 5 s later. That request is reset, XR resends it on a new connection, and it is answered about 0.35 s later. No command or logout record was lost or answered locally in 27 cycles (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md">L95-cisco_xrd.md</a>).</li>
 <li>The reference over TLS, applied unchanged over a lab enrolment: break-glass in 120 ms stopped and 470 ms dark, and a token login through the second server after 26 s, the device's dead window as over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md">L88-cisco_xrd-tls.md</a>).</li>
 </ul>
 <h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
@@ -3720,6 +3721,13 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 <td>XRd control plane 26.1.1</td>
 <td>2026-12-06</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_xrd.md">L94-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l95">L95 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md">L95-cisco_xrd.md</a></td>
 </tr>
 </tbody>
 </table>
