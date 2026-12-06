@@ -612,7 +612,8 @@ func TestARefusedLedgerRecordReadNamesStoreRoles(t *testing.T) {
 	_, err = openStores(context.Background(), cfg, keys, metrics.New(prometheus.NewRegistry()), &out, newReadiness(),
 		false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache())
 	var fault *storeFault
-	if !errors.As(err, &fault) || !strings.Contains(err.Error(), "apply port49d store-roles (plan 7e)") {
+	if !errors.As(err, &fault) || !errors.Is(err, etcdstore.ErrMissingGrant) ||
+		!strings.Contains(err.Error(), "etcdctl role grant-permission port49_daemon read --prefix=true /port49/v1/lw/ ") {
 		t.Fatalf("a refused read of the ledger record: %v", err)
 	}
 }
@@ -639,8 +640,8 @@ func TestARefusedWitnessReadNamesStoreRoles(t *testing.T) {
 	_, err = openStores(context.Background(), cfg, keys, metrics.New(prometheus.NewRegistry()), &out,
 		newReadiness(), false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache())
 	var fault *storeFault
-	if !errors.As(err, &fault) || !strings.Contains(err.Error(), "cannot read meta/witness") ||
-		!strings.Contains(err.Error(), "port49d store-roles") {
+	if !errors.As(err, &fault) || !errors.Is(err, etcdstore.ErrMissingGrant) ||
+		!strings.Contains(err.Error(), "etcdctl role grant-permission port49_daemon read /port49/v1/meta/witness ") {
 		t.Fatalf("a refused read of meta/witness: %v", err)
 	}
 }

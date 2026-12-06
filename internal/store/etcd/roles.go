@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"go.etcd.io/etcd/api/v3/authpb"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
@@ -75,8 +76,10 @@ func Roles(prefix string) []Grant { return RolesFor(prefix, ScopeShared) }
 
 // RolesFor is every grant the two roles need for a keyspace holding scope's
 // families.
-func RolesFor(prefix string, scope Scope) []Grant {
-	k := newKeys(prefix)
+func RolesFor(prefix string, scope Scope) []Grant { return rolesFor(newKeys(prefix), scope) }
+
+// rolesFor is RolesFor on built keys, which the start's probes derive from.
+func rolesFor(k keys, scope Scope) []Grant {
 	broker := Grant{Role: RoleBroker, Key: k.root, RangeEnd: clientv3.GetPrefixRangeEnd(k.root), Write: true}
 	if scope == ScopeDirectory {
 		p := k.family(famMark)
@@ -127,7 +130,9 @@ var ErrNotSeparated = errors.New("etcd: a store identity reaches past its role")
 
 // CheckIdentity is port49d's start check that the roles are in force.
 // Neither identity may be etcd's root, by its certificate's CN or by
-// holding the root role. Both must read the contexts.
+// holding the root role. Each must hold every grant it needs (proveGrants:
+// the daemon's from RolesFor, the broker's per family), a refusal naming the
+// grant as an etcdctl line (ErrMissingGrant).
 //
 // For the daemon, the authoritative check is its own grants, read with
 // UserGet on itself and RoleGet on each of its roles: a grant of any kind
@@ -150,7 +155,7 @@ var ErrNotSeparated = errors.New("etcd: a store identity reaches past its role")
 // (pre-flight M32; measured on v3.6 by
 // TestCheckIdentityRefusesADaemonWithTheBrokersReach).
 func (s *Store) CheckIdentity(ctx context.Context, broker bool) error {
-	return s.checkIdentityWith(ctx, broker, nil, nil, s.k.beyondDaemon)
+	return s.checkIdentityWith(ctx, broker, ScopeShared, nil, s.k.beyondDaemon)
 }
 
 // probe is one start-check probe: what it tried, and the try.
@@ -183,30 +188,150 @@ func (s *Store) probeRead(ctx context.Context, fam string) error {
 
 // probeWrite is a write under fam that writes nothing (see CheckIdentity).
 func (s *Store) probeWrite(ctx context.Context, fam string) error {
-	key := s.k.family(fam) + "_probe"
+	return s.probeWriteAt(ctx, s.k.family(fam)+"_probe")
+}
+
+// probeWriteAt is a write of key that writes nothing: etcd refuses the
+// transaction for a role without write on key, whatever the compare.
+func (s *Store) probeWriteAt(ctx context.Context, key string) error {
 	_, err := s.tok.Txn(ctx).If(clientv3.Compare(clientv3.CreateRevision(key), "<", 0)).
 		Then(clientv3.OpPut(key, "")).Commit()
 	return unavailable(err)
 }
 
-// ErrMissingGrant is a broker's start refused for one grant its role
+// ErrMissingGrant is a start refused for one grant an identity's role
 // lacks, which the refusal names as an etcdctl line: an upgrade's new
-// family on a role granted family by family (task 2 review I2).
-var ErrMissingGrant = errors.New("the broker's role lacks a grant")
+// family on a role granted family by family (task 2 review I2; #94).
+var ErrMissingGrant = errors.New("an etcd role lacks a grant")
 
-// liftGrant is do, a probe of the lift records (rl/, post-11b), whose
-// refusal names the grant: readwrite, whichever of the two was refused, so
-// one restart after it is enough (task 2 review I2).
-func (s *Store) liftGrant(do func() error) func() error {
+// directoryFamilies are the families a directory keyspace holds (ScopeDirectory's
+// doc), the one list the directory broker's probes come from.
+var directoryFamilies = []string{famMark, famLift, famMembership, famMembershipK, famSecondFactor, famUnlock,
+	famLogout, famMeta}
+
+// brokerFamilies are the families the broker's role must read and write in a
+// keyspace holding scope's families: the daemon's three tables partition
+// every family, so one added there is probed here. A session keyspace is
+// probed as a shared one (ds/ holds its snapshot records), which only widens
+// what the broker proves.
+func brokerFamilies(scope Scope) []string {
+	if scope == ScopeDirectory {
+		return directoryFamilies
+	}
+	return slices.Concat(daemonWrites, daemonReads, daemonNever, []string{famMeta, famSnapshot})
+}
+
+// requiredProbes are the probes a start must see answered for one identity:
+// a keys-only read of each grant the role is printed with by
+// 'port49d store-roles', and for a readwrite grant a write that writes
+// nothing. The daemon's come from rolesFor itself; the broker's, whose
+// printed grant is the whole keyspace, are each family of brokerFamilies
+// under it. A refusal is an ErrMissingGrant naming the grant.
+func (s *Store) requiredProbes(ctx context.Context, broker bool, scope Scope) []probe {
+	var grants []Grant
+	if broker {
+		for _, fam := range brokerFamilies(scope) {
+			p := s.k.family(fam)
+			grants = append(grants, Grant{Role: RoleBroker, Key: p, RangeEnd: clientv3.GetPrefixRangeEnd(p), Write: true})
+		}
+	} else {
+		for _, g := range rolesFor(s.k, scope) {
+			if g.Role == RoleDaemon {
+				grants = append(grants, g)
+			}
+		}
+	}
+	var out []probe
+	for _, g := range grants {
+		out = append(out, probe{"reading " + g.Key, s.missingGrant(g, func() error {
+			opts := []clientv3.OpOption{clientv3.WithLimit(1), clientv3.WithKeysOnly()}
+			if g.RangeEnd != "" {
+				opts = append(opts, clientv3.WithRange(g.RangeEnd))
+			}
+			_, err := s.tok.Get(ctx, g.Key, opts...)
+			return unavailable(err)
+		})})
+		if g.Write {
+			out = append(out, probe{"writing " + g.Key, s.missingGrant(g, func() error {
+				return s.probeWriteAt(ctx, g.Key+"_probe")
+			})})
+		}
+	}
+	return out
+}
+
+// missingGrant is do, whose refusal names g as the etcdctl line that adds
+// it: readwrite where g writes, whichever of the two was refused, so one
+// restart after it is enough. An outage passes through as it is.
+func (s *Store) missingGrant(g Grant, do func() error) func() error {
 	return func() error {
 		err := do()
-		if errors.Is(err, ErrRefused) {
-			fam := s.k.family(famLift)
-			return fmt.Errorf("%w; %w: readwrite on %s, the lift records: etcdctl role grant-permission %s readwrite "+
-				"--prefix=true %s ('port49d store-roles' output grants it)", err, ErrMissingGrant, fam, RoleBroker, fam)
+		if !errors.Is(err, ErrRefused) {
+			return err
 		}
-		return err
+		perm, flag := "read", ""
+		if g.Write {
+			perm = "readwrite"
+		}
+		if g.RangeEnd != "" {
+			flag = "--prefix=true "
+		}
+		return &grantError{raw: err, msg: fmt.Sprintf("%v; %v: %s on %s: etcdctl role grant-permission %s %s %s%s "+
+			"('port49d store-roles' output grants it)", err, ErrMissingGrant, perm, g.Key, g.Role, perm, flag, g.Key)}
 	}
+}
+
+// grantError is a refusal named as a missing grant; raw is etcd's refusal.
+type grantError struct {
+	raw error
+	msg string
+}
+
+func (e *grantError) Error() string   { return e.msg }
+func (e *grantError) Unwrap() []error { return []error{e.raw, ErrMissingGrant} }
+
+// proveGrants runs requiredProbes. An outage ends the start at once. A
+// refusal is named as a missing grant only once some required probe has
+// answered, which shows the role is in force; an identity refused every
+// probe (an unknown CN, a user granted no role) is told to check its user's
+// roles instead, since the grant the first probe names is likely held
+// already.
+func (s *Store) proveGrants(ctx context.Context, broker bool, scope Scope) error {
+	var first, firstRaw error
+	answered := false
+	for _, p := range s.requiredProbes(ctx, broker, scope) {
+		err := p.do()
+		switch {
+		case err == nil:
+			answered = true
+			if first != nil {
+				return first
+			}
+		case !errors.Is(err, ErrMissingGrant):
+			return fmt.Errorf("%s: %w", p.what, err)
+		case first == nil && !answered:
+			first = fmt.Errorf("%s: %w", p.what, err)
+			var ge *grantError
+			if errors.As(err, &ge) {
+				firstRaw = fmt.Errorf("%s: %w", p.what, ge.raw)
+			}
+		case first == nil:
+			return fmt.Errorf("%s: %w", p.what, err)
+		}
+	}
+	if first == nil {
+		return nil
+	}
+	who, role := "this identity", RoleDaemon
+	if broker {
+		role = RoleBroker
+	}
+	user := "<its certificate's CN>"
+	if s.user != "" {
+		who, user = fmt.Sprintf("etcd user %q", s.user), s.user
+	}
+	return fmt.Errorf("%w: %s is refused every grant its role holds: check that 'etcdctl user get %s' lists %s, "+
+		"and apply 'port49d store-roles' output (first refused: %v)", ErrRefused, who, user, role, firstRaw)
 }
 
 // judgeProbes runs probes: the broker's must answer, the daemon's must be
@@ -226,29 +351,24 @@ func judgeProbes(broker bool, probes []probe) error {
 	return nil
 }
 
-// checkIdentityWith is CheckIdentity's checks for a keyspace whose extra
-// requirements are need (both identities must answer) and judged (the
-// broker's must answer, the daemon's be refused), with beyond judging the
-// daemon's grants.
-func (s *Store) checkIdentityWith(ctx context.Context, broker bool, need, judged []probe,
+// checkIdentityWith is CheckIdentity's checks for a keyspace holding scope's
+// families: the identity must hold every grant it needs (proveGrants), and
+// judged is the keyspace's extra probes (the broker's must answer, the
+// daemon's be refused), with beyond judging the daemon's grants.
+func (s *Store) checkIdentityWith(ctx context.Context, broker bool, scope Scope, judged []probe,
 	beyond func(key, end string, write bool) string) error {
 	if err := s.checkUser(); err != nil {
 		return err
 	}
-	if err := s.probeRead(ctx, famContext); err != nil {
-		return fmt.Errorf("reading %s: %w", s.k.family(famContext), err)
-	}
-	for _, p := range need {
-		if err := p.do(); err != nil {
-			return fmt.Errorf("%s: %w", p.what, err)
-		}
+	if err := s.proveGrants(ctx, broker, scope); err != nil {
+		return err
 	}
 	probes := []probe{
 		{"reading " + s.k.family(famIdem), func() error { return s.probeRead(ctx, famIdem) }},
 		{"writing " + s.k.family(famIdem), func() error { return s.probeWrite(ctx, famIdem) }},
 		{"writing " + s.k.family(famMark), func() error { return s.probeWrite(ctx, famMark) }},
-		{"writing " + s.k.family(famLift), s.liftGrant(func() error { return s.probeWrite(ctx, famLift) })},
-		{"reading " + s.k.family(famLift), s.liftGrant(func() error { return s.probeRead(ctx, famLift) })},
+		{"writing " + s.k.family(famLift), func() error { return s.probeWrite(ctx, famLift) }},
+		{"reading " + s.k.family(famLift), func() error { return s.probeRead(ctx, famLift) }},
 		{"writing " + s.k.family(famTokByPrin), func() error { return s.probeWrite(ctx, famTokByPrin) }},
 		{"writing " + s.k.family(famTokByCert), func() error { return s.probeWrite(ctx, famTokByCert) }},
 		{"reading " + s.k.family(famSuperseded), func() error { return s.probeRead(ctx, famSuperseded) }},
@@ -371,10 +491,7 @@ func (s *Store) CheckIdentityAt(ctx context.Context, broker bool, scope Scope) e
 	case ScopeShared:
 		return s.CheckIdentity(ctx, broker)
 	case ScopeSession:
-		return s.checkIdentityWith(ctx, broker, []probe{
-			{"reading " + s.k.family(snapMarks), func() error { return s.probeRead(ctx, snapMarks) }},
-			{"writing " + s.k.family(snapDaemon), func() error { return s.probeWrite(ctx, snapDaemon) }},
-		}, []probe{
+		return s.checkIdentityWith(ctx, broker, ScopeSession, []probe{
 			{"writing " + s.k.family(snapMarks) + "port49-broker@", func() error {
 				return s.probeWrite(ctx, snapMarks+"port49-broker@")
 			}},
@@ -384,16 +501,22 @@ func (s *Store) CheckIdentityAt(ctx context.Context, broker bool, scope Scope) e
 	if err := s.checkUser(); err != nil {
 		return err
 	}
-	if err := s.probeRead(ctx, famMark); err != nil {
-		return fmt.Errorf("reading %s: %w", s.k.family(famMark), err)
+	if err := s.proveGrants(ctx, broker, ScopeDirectory); err != nil {
+		return err
 	}
-	if _, err := s.tok.Get(ctx, s.k.meta("seal_keys"), clientv3.WithKeysOnly()); err != nil {
-		return fmt.Errorf("reading %s: %w", s.k.meta("seal_keys"), unavailable(err))
+	if err := judgeProbes(broker, s.directoryJudgedProbes(ctx)); err != nil {
+		return err
 	}
-	probes := []probe{
+	return s.checkGrantsWith(ctx, broker, s.k.beyondDirectoryDaemon)
+}
+
+// directoryJudgedProbes are a directory keyspace's probes: the broker's must
+// answer, the daemon's be refused. Their families are directoryFamilies.
+func (s *Store) directoryJudgedProbes(ctx context.Context) []probe {
+	return []probe{
 		{"writing " + s.k.family(famMark), func() error { return s.probeWrite(ctx, famMark) }},
-		{"writing " + s.k.family(famLift), s.liftGrant(func() error { return s.probeWrite(ctx, famLift) })},
-		{"reading " + s.k.family(famLift), s.liftGrant(func() error { return s.probeRead(ctx, famLift) })},
+		{"writing " + s.k.family(famLift), func() error { return s.probeWrite(ctx, famLift) }},
+		{"reading " + s.k.family(famLift), func() error { return s.probeRead(ctx, famLift) }},
 		{"reading " + s.k.family(famMembership), func() error { return s.probeRead(ctx, famMembership) }},
 		{"writing " + s.k.family(famMembership), func() error { return s.probeWrite(ctx, famMembership) }},
 		{"reading " + s.k.family(famMembershipK), func() error { return s.probeRead(ctx, famMembershipK) }},
@@ -410,10 +533,6 @@ func (s *Store) CheckIdentityAt(ctx context.Context, broker bool, scope Scope) e
 			return unavailable(err)
 		}},
 	}
-	if err := judgeProbes(broker, probes); err != nil {
-		return err
-	}
-	return s.checkGrantsWith(ctx, broker, s.k.beyondDirectoryDaemon)
 }
 
 // beyondDirectoryDaemon says what a grant on [key, end) reaches that the
