@@ -251,9 +251,16 @@ func TestCheckConfigReadsNoSecretOnAnyFixture(t *testing.T) {
 		row.break_(t, d)
 		trees = append(trees, d)
 	}
+	// The broker role: its own preflight, state directory, OIDC and directory paths.
+	clean, noTLS := splitFleet(t), splitFleet(t)
+	cfg, _ := loadBroker(t, noTLS.broker)
+	remove(t, cfg.Broker.TLSKeyFile)
 	defer func(f func(string)) { fence.BeforeSecretRead = f }(fence.BeforeSecretRead)
 	fence.BeforeSecretRead = func(p string) { t.Errorf("check-config read the secret file %s", p) }
 	for _, d := range trees {
 		checkConfig(d.cfgPath, config.RoleDaemon, io.Discard)
+	}
+	for _, f := range []*fleet{clean, noTLS} {
+		checkConfig(f.broker, config.RoleBroker, io.Discard)
 	}
 }
