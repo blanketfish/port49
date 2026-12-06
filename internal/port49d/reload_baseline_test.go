@@ -11,7 +11,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/policy"
 )
 
 // baselineRig is a reload rig that keeps its baseline at a path of its own,
@@ -220,5 +223,29 @@ func TestASwapKeepsTheBaseline(t *testing.T) {
 	b, ok, err := readBaseline(path)
 	if err != nil || !ok || b.Bundle != rig.b.Policy.Load().Bundle {
 		t.Fatalf("kept: %+v ok=%v err=%v", b, ok, err)
+	}
+}
+
+// A start with an empty inventory is allowed, and keeps nothing: a baseline
+// naming no device would be refused by the next start as a hollow one.
+func TestAnEmptyInventoryKeepsNothingAndTheNextStartHasNothingToCompare(t *testing.T) {
+	path := filepath.Join(safeDir(t), "baseline.json")
+	rig, buf := baselineRig(t, path)
+	empty, err := bundle.Parse([]byte(minimalPolicy), admission.Inventory{}, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig.r.live.Swap(empty)
+	rig.diffAtStart()
+	rig.diffAtStart()
+	out := rig.out.String()
+	if strings.Contains(out, "passed over") || strings.Count(out, "inventory at start: no earlier bundle at "+path) != 2 {
+		t.Errorf("stderr: %s", out)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("a baseline with no device was kept")
+	}
+	if buf.String() != "" {
+		t.Errorf("records: %s", buf.String())
 	}
 }

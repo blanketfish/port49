@@ -1394,7 +1394,10 @@ func swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Bas
 // keepBaseline keeps base as the bundle this process last had in force. A
 // write that fails is said once, until one succeeds.
 func (r *reloader) keepBaseline(base bundle.Baseline) {
-	if r.baseline == "" {
+	// A start may run on an inventory with no device, but a baseline naming
+	// none is refused as hollow (readBaseline): keep nothing, so the next start
+	// says it has nothing to compare with.
+	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
 	err := writeBaseline(r.cfg, r.baseline, base)

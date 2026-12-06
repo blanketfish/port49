@@ -67,7 +67,7 @@ func readBaseline(path string) (b bundle.Baseline, ok bool, err error) {
 	}
 	if b.Bundle == "" || len(b.Devices) == 0 || b.Scopes == nil {
 		// Used, it would read every device in the fleet as added. The writer
-		// never makes one: an empty inventory is never loaded.
+		// never makes one: keepBaseline keeps nothing for a bundle with no device.
 		return bundle.Baseline{}, false, fmt.Errorf("%s: it names no bundle or no device", path)
 	}
 	for _, s := range b.Scopes {

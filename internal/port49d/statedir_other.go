@@ -15,7 +15,8 @@ const (
 // the file's owner uid, which port49 reads on Linux only, as the policy
 // file's fence does.
 func ownStateDir(string) error {
-	return errors.New("port49-broker keeps broker.state_dir on Linux only: the check of who owns it is Linux's")
+	return errors.New("the state files kept in broker.state_dir and beside the accounting spool are kept on Linux " +
+		"only: the check of who owns them is Linux's")
 }
 
 // writeOwnerOnly refuses off Linux, as ownStateDir does.
