@@ -156,7 +156,9 @@ func (k *liveKeys) versions(pol *policy.Policy, all bool, visit func(at, text st
 				continue
 			}
 			refs[ref][v.Version] = text
-			if _, ok := k.held[text]; ok || walked[text] {
+			// A build reads a shared reference once; a check judges every key version, so each key that
+			// holds an env: reference gets its own not-checked line (ruling 4).
+			if _, ok := k.held[text]; ok || (!all && walked[text]) {
 				continue
 			}
 			walked[text] = true

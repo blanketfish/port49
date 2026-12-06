@@ -114,6 +114,22 @@ func TestTheInProcessBrokerSaysItsPolicyOnce(t *testing.T) {
 	}
 }
 
+// A missing client_ca_file is said in check mode as the start says it (broker.LoadTLSAnchor's own wraps).
+func TestReadBrokerFilesInCheckModeSaysWhatTheStartSaysOfAMissingClientCA(t *testing.T) {
+	cfg := brokerConfig(t, minimalPolicy)
+	if err := os.Remove(cfg.Broker.ClientCAFile); err != nil {
+		t.Fatal(err)
+	}
+	_, start := readBrokerFiles(cfg, false)
+	_, check := readBrokerFiles(cfg, true)
+	if len(start) != 1 || len(check) == 0 {
+		t.Fatalf("start %v, check %v", start, check)
+	}
+	if check[0].Error() != start[0].Error() {
+		t.Fatalf("check: %v\n start: %v", check[0], start[0])
+	}
+}
+
 // preflight in check mode reports the broker's TLS key, a device key and the RFC 9887 key, all three, in the
 // start's words.
 func TestPreflightInCheckModeReportsEveryLastStageFault(t *testing.T) {

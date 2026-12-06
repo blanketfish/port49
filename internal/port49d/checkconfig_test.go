@@ -35,8 +35,9 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 	for _, want := range []string{
 		`port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")`,
 		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.k version 1 secret_ref",
+		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.lab_key version 1 secret_ref",
 		"port49d check-config: not checked (needs a bind): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
-		"port49d check-config: 0 refusals, 3 not checked; the offline checks pass\n",
+		"port49d check-config: 0 refusals, 4 not checked; the offline checks pass\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
