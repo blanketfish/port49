@@ -5771,7 +5771,7 @@
 </tbody>
 </table>
 <h2 id="process">process<a class="headerlink" href="#process" title="Permanent link">&para;</a></h2>
-<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). <code>process_start_time_seconds</code> is read by <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a> and <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a>, which gate a refresh timestamp on uptime so that a fresh start does not fire them.</p>
+<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). <code>process_start_time_seconds</code> is read by <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a> and <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a>, which compare a timestamp or a count with the process's uptime, so that a fresh start neither fires a stale timestamp nor hides a count it made.</p>
 
 
 
