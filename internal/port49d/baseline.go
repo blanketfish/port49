@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
@@ -68,6 +69,13 @@ func readBaseline(path string) (b bundle.Baseline, ok bool, err error) {
 		// Used, it would read every device in the fleet as added. The writer
 		// never makes one: an empty inventory is never loaded.
 		return bundle.Baseline{}, false, fmt.Errorf("%s: it names no bundle or no device", path)
+	}
+	for _, s := range b.Scopes {
+		// The diff walks each scope's list in step with the sorted device names; an
+		// unsorted one would report changes that did not happen.
+		if !slices.IsSorted(s.Selects) {
+			return bundle.Baseline{}, false, fmt.Errorf("%s: scope %s lists its devices out of order", path, s.Name)
+		}
 	}
 	return b, true, nil
 }
