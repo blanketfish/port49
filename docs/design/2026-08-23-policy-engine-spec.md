@@ -5477,6 +5477,12 @@ it is admitted on this listener (§13 decision 50 rulings 8 and 10). Neither is 
 count it, and the window's refusals at Accept count as `declined_refused`, not `held_refused`. An
 alert at a refused handshake is best-effort: the reset that follows can discard it.
 
+A connection the device closes before sending any byte is no handshake. It is not recorded, not
+struck and not counted in `port49_tls_handshakes_total`; `port49_connection_events_total{event="closed_before_hello"}`
+counts it, with no device label. IOS XR's server probe does this (#103). A connection held open with
+nothing sent still meets `handshake_timeout`, and one that sends a byte and then fails is still
+`handshake_failed`.
+
 At a later packet an open connection is ended as `tls_refused` with the packet's header fields,
 and with no strike. Its status there is read from what the checker holds, never fetched
 (decision 50 ruling 9).
@@ -10931,6 +10937,8 @@ each where this document and RFC 9887 were silent; Ryan may override any.
     reference client saw.
   - `port49_connection_events_total` gains `tls_refused`, `transport_mismatch`,
     `obfuscated_over_tls` and `single_connect_second_connection`.
+    `closed_before_hello` counts a connection the device closed before sending any byte (#103): no
+    record, no strike, no `port49_tls_handshakes_total` count.
     `single_connect_second_connection` counts a connection from a device port49 offered
     single-connect to (ruling 20) that port49 serves while an offered connection from the same
     source is still open: the device ignored the offer, or closed and redialed before port49 saw the

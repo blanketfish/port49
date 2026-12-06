@@ -151,6 +151,7 @@ What the [L73](../reference/lab-register.md#l73) runs saw:
 | A device speaks TLS 1.2 only | `version_refused`: "offered 303; RFC 9887 requires TLS 1.3". | Upgrade it, or set it back to `transport: tcp`. |
 | A device on the wrong port or transport | `transport_mismatch` naming the device and its record's transport. | Correct the server port or the record's `transport`. |
 | SNI mismatch | `sni_mismatch`, "asked for server name X". A decline, no strike. | Correct the device's server name, or `server_names`. |
+| A device probes the port and hangs up | No record and no strike; `port49_connection_events_total{event="closed_before_hello"}` counts it. IOS XR does this to test the server. | None. A connection that stays open and silent is still `handshake_timeout`. |
 | The certificate names another device | `identity_mismatch`, naming what the certificate carried and what was wanted. | Reissue it, or fix the inventory name or address. |
 | port49d's own certificate expired | "server certificate ... expired"; `port49_tls_server_certificate_lifetime_left_ratio` below 0. Every handshake is recorded `handshake_failed` and struck. | Replace `cert_file`; it is picked up within `reload_interval`. The strikes lapse on their own. |
 

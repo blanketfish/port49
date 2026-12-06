@@ -48,6 +48,9 @@ type Metrics struct {
 	// Accept with no handshake and no strike. status_unavailable and
 	// sni_mismatch are declines, not strikes, and are not counted here:
 	// port49_tls_handshakes_total and the record count them),
+	// "closed_before_hello" (the peer closed an RFC 9887 connection before
+	// sending any byte, as IOS XR's server probe does: no handshake, no
+	// record, no strike, not in port49_tls_handshakes_total; #103),
 	// "transport_mismatch" (an admitted device on the listener it does not
 	// speak: declined, no strike), "obfuscated_over_tls" (a packet over
 	// TLS with the unencrypted flag clear: an ERROR, then closed), and
