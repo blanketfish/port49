@@ -15,6 +15,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/testpki"
 )
 
 // driftTree is a clean port49d.yaml on the memory store, every secret a file: reference, with the RFC 9887
@@ -153,6 +154,59 @@ func TestCheckConfigMatchesTheStart(t *testing.T) {
 			var check bytes.Buffer
 			n := checkConfig(d.cfgPath, config.RoleDaemon, &check)
 			if n == 0 || !strings.Contains(check.String(), "port49d: "+startErr.Error()+"\n") {
+				t.Fatalf("%d refusals; the start says:\n%s\nthe check says:\n%s", n, startErr, check.String())
+			}
+		})
+	}
+}
+
+// The etcd client identity is judged offline, as the start's identityAt judges it: an expired certificate and a
+// missing key are refused by both, with etcd hung and never asked.
+func TestCheckConfigMatchesTheStartOnTheEtcdIdentity(t *testing.T) {
+	for name, brk := range map[string]func(t *testing.T, cert, key string){
+		"etcd client certificate expired": func(t *testing.T, cert, key string) {
+			now := time.Now()
+			ca, err := testpki.NewCA("Expired CA", now.Add(-48*time.Hour), now.Add(time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			leaf, err := ca.Issue(testpki.Leaf{CommonName: "port49-daemon", Client: true,
+				NotBefore: now.Add(-24 * time.Hour), NotAfter: now.Add(-time.Hour)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			certPEM, keyPEM, err := testpki.PEMs(leaf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(cert, certPEM, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(key, keyPEM, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"etcd client key missing": func(t *testing.T, cert, key string) { remove(t, key) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfgPath, proxy, _ := etcdSplitServer(t)
+			proxy.Hang(true)
+			raw, err := os.ReadFile(cfgPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := regexp.MustCompile(`daemon: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
+			if m == nil {
+				t.Fatal("no etcd identity in the config")
+			}
+			brk(t, m[1], m[2])
+			out, startErr := runExpectingRefusal(t, cfgPath)
+			if startErr == nil {
+				t.Fatalf("the start did not refuse:\n%s", out)
+			}
+			var check bytes.Buffer
+			if n := checkConfig(cfgPath, config.RoleDaemon, &check); n == 0 ||
+				!strings.Contains(check.String(), "port49d: "+startErr.Error()+"\n") {
 				t.Fatalf("%d refusals; the start says:\n%s\nthe check says:\n%s", n, startErr, check.String())
 			}
 		})

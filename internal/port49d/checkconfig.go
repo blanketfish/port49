@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -127,6 +128,7 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 	m := metrics.New(prometheus.NewRegistry())
 	_, perrs := preflight(cfg, inventoryFrom, true, m)
 	errs = append(errs, perrs...)
+	errs = append(errs, checkEtcdFiles(cfg, time.Now())...)
 	if cfg.Broker != nil {
 		if d := cfg.Broker.Directory; d != nil {
 			err := directory.CheckCredentials(d.Bind, func(ref string) error {

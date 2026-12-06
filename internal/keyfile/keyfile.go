@@ -90,6 +90,10 @@ func readCertFile(path string, follow bool) ([]byte, error) {
 	return b, nil
 }
 
+// ReadCertificate is the certificate file of a pair, as LoadX509KeyPair reads it (public: no owner or mode
+// rule, a link followed, a regular file of at most 1 MiB). check-config parses it without the key.
+func ReadCertificate(path string) ([]byte, error) { return readCert(path) }
+
 // afterCert runs between LoadX509KeyPair's two reads: a test seam for a swap of the volume's
 // generation in between.
 var afterCert = func() {}

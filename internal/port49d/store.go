@@ -938,15 +938,9 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	e := ref.cfg.Etcd
 	at := ref.at + ".etcd"
 	now := time.Now()
-	pool, cas, err := caCerts(e.CAFile)
+	pool, err := etcdCA(at, e, now)
 	if err != nil {
-		return nil, &storeFault{fmt.Errorf("%s.ca_file %s: %w", at, e.CAFile, err)}
-	}
-	for _, ca := range cas {
-		if now.After(ca.NotAfter) || now.Before(ca.NotBefore) {
-			return nil, &storeFault{fmt.Errorf("%s.ca_file %s: CA %s is valid only from %s to %s; "+
-				"replace it", at, e.CAFile, ca.Subject, ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))}
-		}
+		return nil, &storeFault{err}
 	}
 	name, id := "daemon", e.Daemon
 	if cfg.Role == config.RoleBroker {
@@ -1014,6 +1008,50 @@ func openIdentity(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 	return s, leaf, nil
 }
 
+// etcdCA reads the etcd CA file (public) and refuses one with a certificate outside its validity window. at is
+// the etcd block's config path.
+func etcdCA(at string, e *config.EtcdConfig, now time.Time) (*x509.CertPool, error) {
+	pool, cas, err := caCerts(e.CAFile)
+	if err != nil {
+		return nil, fmt.Errorf("%s.ca_file %s: %w", at, e.CAFile, err)
+	}
+	for _, ca := range cas {
+		if now.After(ca.NotAfter) || now.Before(ca.NotBefore) {
+			return nil, fmt.Errorf("%s.ca_file %s: CA %s is valid only from %s to %s; "+
+				"replace it", at, e.CAFile, ca.Subject, ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))
+		}
+	}
+	return pool, nil
+}
+
+// checkEtcdFiles is what a start judges of each etcd store's files before it asks etcd anything: the CA, and
+// the component's client certificate and key. Every fault is returned.
+func checkEtcdFiles(cfg config.Config, now time.Time) []error {
+	var refs []storeRef
+	if cfg.Stores.Session.Backend == config.BackendEtcd {
+		refs = append(refs, sessionRef(cfg))
+		if !cfg.Stores.Shared {
+			refs = append(refs, directoryRef(cfg))
+		}
+	}
+	var errs []error
+	for _, ref := range refs {
+		e := ref.cfg.Etcd
+		at := ref.at + ".etcd"
+		if _, err := etcdCA(at, e, now); err != nil {
+			errs = append(errs, err)
+		}
+		name, id := "daemon", e.Daemon
+		if cfg.Role == config.RoleBroker {
+			name, id = "broker", *e.Broker
+		}
+		if err := checkIdentityAt(at+"."+name, id, now); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
 // identityAt loads one component's client certificate through keyfile,
 // which refuses a symlink, a mode group or other can read, a foreign
 // owner and an oversize file, all at the read (pre-flight I13). A
@@ -1028,24 +1066,51 @@ func identityAt(at string, id config.EtcdIdentity, pool *x509.CertPool, now time
 		return nil, nil, &storeFault{fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile,
 			id.KeyFile, err)}
 	}
-	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	leaf, err := leafOf(at, id, pair.Certificate[0], now)
 	if err != nil {
-		return nil, nil, &storeFault{fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: %w",
-			at, id.CertFile, id.KeyFile, err)}
+		return nil, nil, &storeFault{err}
+	}
+	return &tls.Config{RootCAs: pool, Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}, leaf, nil
+}
+
+// leafOf parses an identity's leaf certificate and judges it: it must parse, its CN may not be etcd's root,
+// and now must be inside its validity window. identityAt and check-config share it, so the words agree.
+func leafOf(at string, id config.EtcdIdentity, der []byte, now time.Time) (*x509.Certificate, error) {
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: %w", at, id.CertFile, id.KeyFile, err)
 	}
 	switch {
 	case leaf.Subject.CommonName == etcdstore.RootUser:
-		return nil, nil, &storeFault{fmt.Errorf("%s: certificate %s: its CN is %q, etcd's administrator, "+
+		return nil, fmt.Errorf("%s: certificate %s: its CN is %q, etcd's administrator, "+
 			"which bypasses every role: give the component a certificate of its own", at, id.CertFile,
-			etcdstore.RootUser)}
+			etcdstore.RootUser)
 	case now.After(leaf.NotAfter):
-		return nil, nil, &storeFault{fmt.Errorf("%s: certificate %s (CN=%s) expired at %s; renew it", at,
-			id.CertFile, leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339))}
+		return nil, fmt.Errorf("%s: certificate %s (CN=%s) expired at %s; renew it", at,
+			id.CertFile, leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339))
 	case now.Before(leaf.NotBefore):
-		return nil, nil, &storeFault{fmt.Errorf("%s: certificate %s (CN=%s) is not valid until %s; check "+
-			"this host's clock", at, id.CertFile, leaf.Subject.CommonName, leaf.NotBefore.UTC().Format(time.RFC3339))}
+		return nil, fmt.Errorf("%s: certificate %s (CN=%s) is not valid until %s; check "+
+			"this host's clock", at, id.CertFile, leaf.Subject.CommonName, leaf.NotBefore.UTC().Format(time.RFC3339))
 	}
-	return &tls.Config{RootCAs: pool, Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}, leaf, nil
+	return leaf, nil
+}
+
+// checkIdentityAt is identityAt without the key's contents: the pair's files are checked (stat only), and the
+// public certificate is parsed and judged as identityAt judges it.
+func checkIdentityAt(at string, id config.EtcdIdentity, now time.Time) error {
+	if err := keyfile.CheckX509KeyPair(id.CertFile, id.KeyFile); err != nil {
+		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
+	}
+	certPEM, err := keyfile.ReadCertificate(id.CertFile)
+	if err != nil {
+		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
+	}
+	blk, _ := pem.Decode(certPEM)
+	if blk == nil || blk.Type != "CERTIFICATE" {
+		return fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: no certificate in it", at, id.CertFile, id.KeyFile)
+	}
+	_, err = leafOf(at, id, blk.Bytes, now)
+	return err
 }
 
 // probeTLS completes a TLS handshake with each endpoint in turn as the
