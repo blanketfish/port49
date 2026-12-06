@@ -293,7 +293,8 @@ kubectl -n port49 rollout status statefulset/port49-port49d
 kubectl -n port49 rollout status statefulset/port49-broker
 ```
 
-Both rollouts complete and every pod is `Ready`.
+Both rollouts complete and every pod is `Ready`. A pod that refuses its config stays not Ready and the rollout
+stops with the old pods serving; `kubectl -n port49 logs` on the new pod shows the line `check-config` would print.
 
 ## 2. Re-run the roles Job when the release notes say so
 

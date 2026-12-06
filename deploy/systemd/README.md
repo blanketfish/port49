@@ -187,6 +187,17 @@ this in `ExecStartPre=`: it refuses when anything is already there, and a unit m
 
 ## 8. Start
 
+Check both configs first. The check reads no secret and does not wait for etcd:
+
+```sh
+sudo -u port49d port49d check-config
+sudo -u port49-broker port49-broker check-config
+```
+
+Each ends `0 refusals, N not checked; the offline checks pass`. What it checks and what it leaves is in the
+[configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart).
+Then start:
+
 ```sh
 sudo systemctl enable --now port49d port49-broker
 ```
@@ -273,10 +284,14 @@ the release changes the roles, the config or the sealing key.
 
 ```sh
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm
+sudo -u port49d port49d check-config
+sudo -u port49-broker port49-broker check-config
 sudo systemctl restart port49d port49-broker
 ```
 
-The package reloads systemd's unit files and never restarts a unit, so the restart is yours. A restart
+The package reloads systemd's unit files and never restarts a unit, so the restart is yours. Before beta, a
+config key a release removed is refused, and the checks run with the new binaries while the old processes still
+serve, so that is where it shows. Each ends `0 refusals`; if one refuses, fix it before the restart. A restart
 closes the sessions in flight on that host. To check, run:
 
 ```sh
@@ -302,7 +317,8 @@ old, check it as in step 1, then stop the old one. Upgrade one host at a time wi
 
 <!-- --8<-- [start:troubleshoot] -->
 `journalctl -u port49d -b` (or `-u port49-broker`) holds the line. Each refusal names the file, the setting
-or the key. Fix the cause and the next try starts.
+or the key. Fix the cause and the next try starts. `sudo -u port49d port49d check-config` prints every refusal at
+once, without waiting for etcd, while the old process still serves.
 
 The units set no start limit, so a start that fails is tried again every ten seconds. A port49d whose
 etcd is down at boot comes back on its own when etcd does. journald rate-limits a repeated line.

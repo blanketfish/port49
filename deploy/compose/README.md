@@ -231,9 +231,13 @@ the release changes the roles, the config or the sealing key.
 ```sh
 git pull
 docker compose build
+docker compose run --rm --no-deps port49d check-config
+docker compose run --rm --no-deps port49-broker check-config
 docker compose up -d
 ```
 
+Each check ends `0 refusals`; the image runs as 65532, so the root refusal never applies. What it checks is in the
+[configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart).
 An `up -d` after the image was rebuilt recreates port49d and the broker, so a policy edit in the same
 change arrives by a restart, not a reload. Rebuild and `up -d` as one change, then make policy edits
 with a plain `up -d`.

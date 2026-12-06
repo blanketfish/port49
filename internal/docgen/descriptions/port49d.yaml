@@ -19,6 +19,38 @@ _intro: |
 
   Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.
 
+  ## Checking a config before a restart
+
+  Run the check as the service's user, after every edit and before a restart:
+
+  ```sh
+  sudo -u port49d port49d check-config --config /etc/port49/port49d.yaml
+  sudo -u port49-broker port49-broker check-config --config /etc/port49/port49-broker.yaml
+  ```
+
+  It makes the start's own offline checks: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, waits for no store and binds nothing, so it is safe beside a running port49d. It prints every refusal at once, as the start would print it, then what it did not check, then a total:
+
+  ```text
+  port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+  port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")
+  port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle
+  port49d check-config: not checked (needs a bind): metrics_listen :9049, listen :49
+  port49d check-config: 1 refusal, 3 not checked; a start would fail
+  ```
+
+  A clean tree ends `0 refusals, N not checked; the offline checks pass`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it, so 0 means the offline checks pass, not that the start will.
+
+  Run as root, the check refuses and prints the `sudo -u` line to run instead, because the owner and group of each file are judged by who runs it. Pass `--as-root` for a port49d that runs as root.
+
+  What the check cannot see, because it reads no secret:
+
+  - a TLS certificate and key that do not match
+  - an encryption key file of 33 or 34 bytes that is not 32 bytes and a newline
+  - a secret file that holds only a newline
+  - a keytab's contents, the issuing CA, and anything behind an `env:` reference
+
+  The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. With the store down and a key or policy fault together, port49d retries every 5 s and its metrics endpoint goes away between tries, so expect a scrape-down alert rather than the store alert.
+
 listen: "Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart."
 metrics_listen: "Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart."
 inventory_file: "Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a policy the file is read once, at start; with a policy it is re-read at every policy watch and at SIGHUP, and a file that does not load leaves the previous inventory serving. A relative path resolves against port49d's working directory."

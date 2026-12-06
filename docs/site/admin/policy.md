@@ -101,6 +101,10 @@ port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops 
 To check, `policy test` ends with a count such as `2 tests, 0 failed` and exits 0. `explain` prints the subject, the
 grants that matched, the roles, the level and the session age for that device.
 
+On the server, after an edit and before any restart, run `sudo -u port49d port49d check-config`. A reload that is
+refused keeps the old bundle and sets `port49_policy_file_refused`, but the file stays on disk for the next
+restart. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says what the check covers.
+
 ### port49 policy diff
 
 `port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml` compares two versions of the

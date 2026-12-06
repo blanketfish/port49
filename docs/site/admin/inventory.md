@@ -55,8 +55,8 @@ Every key is in the [inventory file reference](../reference/config/inventory.md)
 document, a device named twice or without a name, or one address given to two devices refuses the whole file.
 
 **List every address a device may connect from.** TACACS+ is often sourced from a loopback or a management interface.
-A device that connects from an address the file does not list is `device_unknown`, and nothing in the message points
-back at the inventory. Pin the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
+A device that connects from an address the file does not list is closed with an `unvalidated` record whose diagnosis
+is `unadmitted_source`, and nothing in it points back at the inventory. Pin the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
 platform's equivalent). An address written as IPv4-mapped IPv6 (`::ffff:10.1.1.1`) is read as the IPv4 address, so
 listing both forms on two devices is the usual one-address-on-two-devices refusal, and a key group `cidr` in the mapped
 form is refused at load.
