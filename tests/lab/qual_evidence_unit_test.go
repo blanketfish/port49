@@ -490,6 +490,9 @@ func TestQualRanReadsTheFirstLineOfTheOutput(t *testing.T) {
 		"syntax error.":                                                          false, // Junos
 		"% Unavailable command (not supported on this hardware platform)":        false, // EOS
 		"% Unknown command or computer name, or unable to find computer address": false, // IOS XE
+		// IOS XE prints only the FAIL's server_msg (results/slice-cisco_iosxe.md); L94 read it as ran (#95).
+		"port49: denied by lab_deny (show users); see 'port49 explain'":      false,
+		"port49: denied by slice_denies (show users) - see 'port49 explain'": false,
 	} {
 		if got, says := qualRan(out); got != want {
 			t.Errorf("%q: ran %v (%s), want %v", out, got, says, want)
