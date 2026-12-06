@@ -291,7 +291,7 @@ sudo systemctl restart port49d port49-broker
 
 The package reloads systemd's unit files and never restarts a unit, so the restart is yours. The checks run
 the new binaries against your config while the old processes still serve, so a key the release removed (refused
-before beta) shows here, not at the restart. Each ends `0 refusals`; if one refuses, fix it before the restart. A restart
+before beta) shows here, before the restart. Each ends `0 refusals`; if one refuses, fix it before the restart. A restart
 closes the sessions in flight on that host. To check, run:
 
 ```sh
