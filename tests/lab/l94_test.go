@@ -299,7 +299,9 @@ func TestL94(t *testing.T) {
 		var qc *cliConn
 		var shas []string
 		off := l.mark()
-		attempts, err := qualRetryUnreached(q.run.Platform, func() error {
+		// The lab name (cisco_xrd), as qual passes it: q.run.Platform is the
+		// inventory's (cisco_iosxr), which never retries.
+		attempts, err := qualRetryUnreached(l.p.name, func() error {
 			tok := mint()
 			shas = append(shas, decision.CredentialHash([]byte(tok)))
 			var err error
