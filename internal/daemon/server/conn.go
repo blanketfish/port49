@@ -865,10 +865,23 @@ func (s *conn) awaitOwedReplies(until time.Time) {
 		s.wmu.Lock()
 		dropped := s.dropped
 		s.wmu.Unlock()
-		if dropped {
+		if dropped || s.lanes.stopped() {
 			return
 		}
 		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// stopped reports whether a lane aborted the connection. Every abort ends in
+// a drop, but the read loop's drop (dropped, the TLS handle) lands after the
+// aborting lane frees its slot, so a close that sees busy go false cannot
+// trust dropped yet: stop is closed before the slot frees, and is the sign.
+func (l *lanes) stopped() bool {
+	select {
+	case <-l.stop:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -894,6 +907,11 @@ func (s *conn) closeTLSAtShutdown(tc *tls.Conn) {
 		time.Sleep(2 * time.Millisecond)
 	}
 	defer s.wmu.Unlock()
+	if s.dropped || s.lanes.stopped() {
+		// A drop, or one on its way: no close_notify after it.
+		_ = s.raw.Close()
+		return
+	}
 	_ = s.raw.SetWriteDeadline(until)
 	// crypto/tls sets its own 5s deadline for the alert's write, which a full
 	// send buffer would wait out; so the close runs apart, and the TCP

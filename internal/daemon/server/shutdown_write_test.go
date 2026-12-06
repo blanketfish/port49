@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -224,4 +225,84 @@ func TestShutdownWritesAnOwedFailOnAnInlineTLSConnection(t *testing.T) {
 		t.Fatalf("first record: session %d, status %d, err %v: want session 1's FAIL", h.SessionID, r.Status, derr)
 	}
 	f.ts.shutdown()
+}
+
+// A lane's abort (a protocol error, a failed write, a panic) always ends in a
+// drop, but the drop lands after the lane's slot is freed: abort closes stop
+// first, then the slot frees, and only then does the read loop's drop set
+// dropped. A shutdown close waking in that gap must not send close_notify.
+// The order is made deterministic here by doing the lane's steps by hand: the
+// slot is held, the close starts waiting, then stop closes and the slot frees,
+// with dropped never set.
+func TestShutdownCloseAfterALaneAbortSendsNoCloseNotify(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{CommonName: "abort-test"}, NotBefore: time.Now().Add(-time.Hour),
+		NotAfter: time.Now().Add(time.Hour)}, &x509.Certificate{SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{CommonName: "abort-test"}}, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	readErr := make(chan error, 1)
+	go func() { // the peer: handshakes, then reads until the connection ends
+		c, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			readErr <- err
+			return
+		}
+		defer c.Close()
+		tc := tls.Client(c, &tls.Config{InsecureSkipVerify: true})
+		if err := tc.Handshake(); err != nil {
+			readErr <- err
+			return
+		}
+		c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_, err = tc.Read(make([]byte, 1))
+		readErr <- err
+	}()
+	accepted, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer accepted.Close()
+	raw := &writtenConn{Conn: accepted}
+	tc := tls.Server(raw, &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}})
+	if err := tc.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	afterHandshake := raw.n.Load()
+	s := &conn{d: Deps{IdleTimeout: time.Hour}, raw: raw, c: tc, tls: &tlsSession{}, lanes: newLanes()}
+	s.lanes.slots <- struct{}{} // a lane owes a reply
+	closed := make(chan struct{})
+	go func() { s.closeTLSAtShutdown(tc); close(closed) }()
+	time.Sleep(50 * time.Millisecond) // the close is waiting on the slot
+	s.abort(abortion{})               // the lane aborts: stop closes first
+	<-s.lanes.slots                   // then its slot frees; dropped is not yet set
+	<-closed
+	<-readErr
+	// A client cannot tell a bare close from close_notify by its read error
+	// (both are io.EOF at a record boundary), so count the server's bytes.
+	if n := raw.n.Load() - afterHandshake; n != 0 {
+		t.Fatalf("%d bytes were written after the abort: want none (close_notify is an alert record)", n)
+	}
+}
+
+// writtenConn counts the bytes written through it.
+type writtenConn struct {
+	net.Conn
+	n atomic.Int64
+}
+
+func (c *writtenConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	c.n.Add(int64(n))
+	return n, err
 }
