@@ -1,0 +1,49 @@
+L94, arm fixed, cell c2, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
+port49d: port49d <LONG> vcs.modified=false tags=""
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
+  s0 "show version"           took=0.25s denied=false err=false at=10:13:17.876
+  s0 "show users"             took=0.25s denied=true err=false at=10:13:18.126
+try 1: lead=400ms fail_recorded=true timing=ok gaps=[529ms 751ms]
+  s0 "show version"           took=0.25s denied=false err=false at=10:13:25.489
+debug: 736 device log lines, kept 304, suspect 20 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  suspect: *Dec  6 10:12:07.594: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:07.594: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:07.845: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:07.845: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:07.846: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:07.846: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:07.846: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:07.846: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.096: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.096: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.098: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.098: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.098: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.098: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.345: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.345: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.347: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.347: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:12:08.347: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:12:08.347: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+port49 read (authorize_command ts less typed):
+  s0 "show version"           +136ms permit
+  s0 "show users"             +107ms deny
+  s0 "show version"           +103ms permit
+tls connections: 2, most open at once: 2
+  conn port=51770 syn=10:13:17.130 hold=open end=open
+  conn port=51776 syn=10:13:17.988 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 10:13:17.023
+<LONG> delta: 0
+refused-credential login 1: took=8.01s auth_failed=true logged_in=false err=""
+port49 records:
+  10:13:18.012 authorize_command permit "show version"
+  10:13:18.050 account
+  10:13:18.234 authorize_command deny "show users"
+  10:13:17.483 redeem deny
+  10:13:21.487 redeem deny
+  10:13:25.593 authorize_command permit "show version"
+  10:13:25.596 account
+  10:13:26.122 account
+FINDING: c2: device opens a connection per login (baseline 2, fixed 2)
+

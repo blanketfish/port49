@@ -112,6 +112,45 @@ var l94Platforms = []l94Platform{
 	{"xrd261", "cisco_xrd", "xr", "deploy/device-aaa/cisco_iosxr-tls.cfg", 0, "L13: unmeasured on XR", false},
 }
 
+// l94ReachAfterRestart is whether body() waits for the device to reach port49d
+// (e.ready) after the debug session's restart, before the cell's capture. IOS XE
+// and IOS XR hold a server back after it was unreachable (RetryUnreached); the
+// debug arming always makes it so, because e.cli stops port49d (#95).
+func l94ReachAfterRestart(d l73Dialect) bool { return d.RetryUnreached }
+
+// l94Carrying keeps the connections that carried a byte either way. One
+// that carried none held no session: XR's server probe connects and closes,
+// and an abandoned connect is reset by port49 with nothing read. Counted, it
+// read as a reconnect port49 forced on XRd's fixed arm (#95). The summary
+// still lists every connection.
+func l94Carrying(conns []l73Conn) []l73Conn {
+	var out []l73Conn
+	for _, c := range conns {
+		if c.DevicePayloadBytes > 0 || c.ServerPayloadBytes > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// l94LoginRetryWithin bounds a token login's retries (qualRetryUnreached, XRd
+// only): XR answers logins locally for a while after port49d was
+// unreachable, even once the ready step saw it connect (#95), as qual's
+// single-connection login after its restart measured.
+const l94LoginRetryWithin = 5 * time.Minute
+
+// l94LoginDenied is whether port49 denied a redeem of one of shas, the
+// credentials one token login's attempts sent: the refusal no retry may turn
+// into a pass. A redeem of any other credential (A's in c2/c3/c5) is not it.
+func l94LoginDenied(evs []l94Event, shas []string) bool {
+	for _, e := range evs {
+		if e.Event == "redeem" && e.Verdict == "deny" && slices.Contains(shas, e.Cred) {
+			return true
+		}
+	}
+	return false
+}
+
 // l94PlatformFor is sel's row entry.
 func l94PlatformFor(sel string) (l94Platform, error) {
 	for _, p := range l94Platforms {
@@ -543,10 +582,11 @@ func l94Dup(platform string, evs []l94Event, typed []l80Typed) []string {
 
 // l94SuspectMarks are the device debug lines, on the platforms whose debug
 // is not NX-OS's (whose markers are nxosDebugMarkers), that may name a dead
-// server, a TLS read error, a fall-through, or a session_id or sequence
-// complaint. The pattern is broad on purpose and is no measurement: a count
-// above 0 is a stop to read the kept debug, never a result by itself.
-var l94SuspectMarks = regexp.MustCompile(`(?i)\bdead\b|unreachable|timed? ?out|ssl.{0,20}(fail|error)|fall(ing)? ?(back|through)|session.?id|sequence|\bseq\b|out of order|unexpected`)
+// server, a TLS read error, a fall-through (XR says "No server available"
+// when it answers locally), or a session_id or sequence complaint. The
+// pattern is broad on purpose and is no measurement: a count above 0 is a
+// stop to read the kept debug, never a result by itself.
+var l94SuspectMarks = regexp.MustCompile(`(?i)\bdead\b|unreachable|timed? ?out|ssl.{0,20}(fail|error)|fall(ing)? ?(back|through)|no server available|session.?id|sequence|\bseq\b|out of order|unexpected`)
 
 // l94Suspect counts kept's suspect lines.
 func l94Suspect(kept string) int { return len(l94SuspectLines(kept)) }

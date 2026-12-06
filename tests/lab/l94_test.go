@@ -292,11 +292,37 @@ func TestL94(t *testing.T) {
 		}
 		return l94OutcomeOf(time.Since(b0), err)
 	}
+	// localLogins records, per cell, how many of each session's logins the
+	// device answered locally before one reached port49d (tryB), for the
+	// summary. Each cell resets it.
+	var (
+		localMu     sync.Mutex
+		localLogins []string
+	)
 	// tryB logs a token session in; openB is it on the test goroutine.
+	// On XRd a login the device answered locally is tried again
+	// (qualRetryUnreached), until port49 denies one of its credentials.
 	tryB := func(i int) (*cliConn, error) {
-		qc, err := l.sshCLI(qualUser, mint())
+		var qc *cliConn
+		var shas []string
+		off := l.mark()
+		// The lab name (cisco_xrd), as qual passes it: q.run.Platform is the
+		// inventory's (cisco_iosxr), which never retries.
+		attempts, err := qualRetryUnreached(l.p.name, func() error {
+			tok := mint()
+			shas = append(shas, decision.CredentialHash([]byte(tok)))
+			var err error
+			qc, err = l.sshCLI(qualUser, tok)
+			return err
+		}, func() bool { return l94LoginDenied(l94Events(l.recordsSince(off)), shas) }, l94LoginRetryWithin, time.Sleep)
 		if err != nil {
-			return nil, fmt.Errorf("INVALID: session %d did not log in", i)
+			return nil, fmt.Errorf("INVALID: session %d did not log in after %d attempt(s): %v", i, attempts, err)
+		}
+		if attempts > 1 {
+			t.Logf("session %d: the device answered %d login(s) locally before one reached port49d", i, attempts-1)
+			localMu.Lock()
+			localLogins = append(localLogins, fmt.Sprintf("session %d: %d", i, attempts-1))
+			localMu.Unlock()
 		}
 		if _, err := qc.expect(120*time.Second, l94Prompts(l)...); err != nil {
 			qc.Close()
@@ -335,6 +361,9 @@ func TestL94(t *testing.T) {
 			label := "l94" + arm[:1] + mode[:1] + cell
 			e.guard()
 			e.settle()
+			localMu.Lock()
+			localLogins = nil
+			localMu.Unlock()
 
 			var (
 				sum       strings.Builder
@@ -397,6 +426,10 @@ func TestL94(t *testing.T) {
 			body := func() {
 				q.tlsDaemon(e, "l94", daemon)
 				q.login()
+				if l94ReachAfterRestart(e.d) {
+					readyConns := e.ready(name + "-debug")
+					fmt.Fprintf(&sum, "readiness probe connections after debug went on, before the cell (not in the cell's tls connections): %d\n", len(readyConns))
+				}
 				read := func() (float64, bool) { return e.metric(qualConnectionsOpen) }
 				// The capture starts first, then the wait for no connection
 				// open: a connection the device opens on its own schedule in
@@ -767,8 +800,9 @@ func TestL94(t *testing.T) {
 					fmt.Fprintf(&sum, "  s%d %-24q +%s %s\n", typed[i].Session, typed[i].Command, m.TS.Sub(typed[i].At).Round(time.Millisecond), m.Verdict)
 				}
 			}
-			most := l80MostOpen(conns)
-			fmt.Fprintf(&sum, "tls connections: %d, most open at once: %d\n", len(conns), most)
+			carrying := l94Carrying(conns)
+			most := l80MostOpen(carrying)
+			fmt.Fprintf(&sum, "tls connections: %d; carrying a byte: %d, most open at once: %d\n", len(conns), len(carrying), most)
 			for _, cn := range conns {
 				sum.WriteString("  " + l80ConnLine(cn) + "\n")
 			}
@@ -781,6 +815,13 @@ func TestL94(t *testing.T) {
 					l80Clock(hold.On), l80Clock(hold.Off), hold.Held, hold.Err)
 			}
 			fmt.Fprintf(&sum, "single_connect_second_connection delta: %v\n", second)
+			localMu.Lock()
+			if len(localLogins) == 0 {
+				sum.WriteString("logins the device answered locally before one reached port49d: none\n")
+			} else {
+				fmt.Fprintf(&sum, "logins the device answered locally before one reached port49d: %s\n", strings.Join(localLogins, ", "))
+			}
+			localMu.Unlock()
 			for i, o := range outcomes {
 				fmt.Fprintf(&sum, "refused-credential login %d: took=%.2fs auth_failed=%v logged_in=%v err=%q\n", i+1, o.Took, o.AuthFailed, o.LoggedIn, o.Err)
 			}
@@ -796,7 +837,7 @@ func TestL94(t *testing.T) {
 				ends = append(ends, cn.End)
 			}
 			g := l94Grade{Arm: arm, Cell: cell, Platform: q.run.Platform, P: p, Typed: typed, Events: evs,
-				Conns: len(conns), MostOpen: most, Ends: ends, Second: second, DeadOrSSL: deadOrSSL, Outcomes: outcomes,
+				Conns: len(carrying), MostOpen: most, Ends: ends, Second: second, DeadOrSSL: deadOrSSL, Outcomes: outcomes,
 				Gaps: gaps, RestartAt: restartAt, UpAt: upAt, BLogin: bLogin, BSHA: bSHA, Hold: hold}
 			if bLogin != nil {
 				fmt.Fprintf(&sum, "B token login during A's FAILs: took=%.2fs logged_in=%v auth_failed=%v err=%q inside_delay=%v\n",
@@ -880,13 +921,14 @@ func l94ReadBaseline(t *testing.T, dir, cell string) *l94Baseline {
 	for _, x := range typed {
 		b.MaxTook = max(b.MaxTook, x.Took)
 	}
-	// The connection count, from the capture's committed connection list.
+	// The connection count, from the capture's committed connection list,
+	// counted as the fixed arm's is (l94Carrying).
 	if cb, err := os.ReadFile(filepath.Join(dir, cell+".tls.json")); err == nil {
-		var conns []json.RawMessage
+		var conns []l73Conn
 		if json.Unmarshal(cb, &conns) != nil {
 			t.Fatalf("INVALID: %s.tls.json under %s does not parse", cell, dir)
 		}
-		b.Conns, b.HasConns = len(conns), true
+		b.Conns, b.HasConns = len(l94Carrying(conns)), true
 	}
 	// The suspect count, where the baseline recorded one by the same pattern.
 	if sb, err := os.ReadFile(filepath.Join(dir, cell+"-suspect.json")); err == nil {

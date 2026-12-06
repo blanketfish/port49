@@ -56,6 +56,93 @@ func TestL94PlatformsRunInPriorityOrder(t *testing.T) {
 	}
 }
 
+// IOS XE and XR hold a server back after it was unreachable, and the debug
+// arming stops port49d, so L94 waits for the device to reach it again (#95).
+// A token login retried on XRd stops at port49's refusal of its own
+// credential, and only its own: c2/c3/c5 refuse A's credentials on purpose
+// (#95).
+func TestL94LoginDeniedCountsOnlyTheLoginsOwnCredentials(t *testing.T) {
+	evs := []l94Event{
+		{Event: "redeem", Verdict: "deny", Cred: "a-sha"},
+		{Event: "redeem", Verdict: "permit", Cred: "b1-sha"},
+		{Event: "authorize_command", Verdict: "deny"},
+	}
+	for _, c := range []struct {
+		shas []string
+		want bool
+	}{
+		{nil, false},
+		{[]string{"b1-sha"}, false},
+		{[]string{"b0-sha", "b1-sha"}, false},
+		{[]string{"b0-sha", "a-sha"}, true},
+	} {
+		if got := l94LoginDenied(evs, c.shas); got != c.want {
+			t.Errorf("%v: %v, want %v", c.shas, got, c.want)
+		}
+	}
+}
+
+// A connection that carried no byte either way (XR's server probe, an
+// abandoned connect port49 reset) held no session, so it is no reconnect and
+// no second connection (#95).
+func TestL94CarryingDropsConnectionsThatCarriedNothing(t *testing.T) {
+	conns := []l73Conn{
+		{Answer: "syn-ack"},
+		{Answer: "syn-ack", DeviceRecords: 42, ServerRecords: 44, DevicePayloadBytes: 3000, ServerPayloadBytes: 2000},
+		{Answer: "syn-ack", DevicePayloadBytes: 7},
+		{Answer: "syn-ack", ServerPayloadBytes: 7},
+	}
+	got := l94Carrying(conns)
+	if len(got) != 3 || got[0].DeviceRecords != 42 || got[1].DevicePayloadBytes != 7 || got[2].ServerPayloadBytes != 7 {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// tryB retries a login the device answered locally on the lab name, which
+// qualRetryUnreached keys on (cisco_xrd), never on the inventory's
+// (cisco_iosxr), which logs in once (b6ce09ed). The XR row's lab name is the
+// one that retries.
+func TestL94XRRowsLabNameRetriesALocalLogin(t *testing.T) {
+	local := errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password]")
+	never := func() bool { return false }
+	retries := func(name string) int {
+		calls := 0
+		n, _ := qualRetryUnreached(name, func() error {
+			if calls++; calls < 2 {
+				return local
+			}
+			return nil
+		}, never, time.Minute, func(time.Duration) {})
+		return n
+	}
+	for _, p := range l94Platforms {
+		if p.Family != "xr" {
+			continue
+		}
+		if n := retries(p.Name); n != 2 {
+			t.Errorf("%s (%s): %d attempt(s), want a retry", p.Sel, p.Name, n)
+		}
+	}
+	if n := retries("cisco_iosxr"); n != 1 {
+		t.Errorf("the inventory name retried: %d attempts", n)
+	}
+}
+
+func TestL94ReachesTheDeviceAfterTheDebugRestart(t *testing.T) {
+	for _, p := range l94Platforms {
+		if p.Name == "" {
+			continue
+		}
+		d, ok := l73Dialects[p.Name]
+		if !ok {
+			t.Fatalf("%s: %s is no l73Dialects key", p.Sel, p.Name)
+		}
+		if want, got := p.Family == "iosxe" || p.Family == "xr", l94ReachAfterRestart(d); got != want {
+			t.Errorf("%s: l94ReachAfterRestart=%v, want %v", p.Sel, got, want)
+		}
+	}
+}
+
 // c4 is NX-OS's and the fixed arm's only, and runs alone on its own build.
 func TestL94CellSelection(t *testing.T) {
 	if got := l94CellNames("nxos", "fixed"); !slices.Equal(got, []string{"c1", "c2", "c3", "c4", "c5"}) {
@@ -998,7 +1085,9 @@ func TestL94ConnectionCountIsGradedAgainstTheBaseline(t *testing.T) {
 func TestL94ReadBaselineCountsItsConnections(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"c3-typed.json": "[]", "c3-a.json": "[]",
-		"c3.tls.json":   `[{"server":"172.100.100.1:300","device_port":1},{"server":"172.100.100.1:300","device_port":2}]`,
+		"c3.tls.json": `[{"server":"172.100.100.1:300","device_port":1,"device_payload_bytes":9},` +
+			`{"server":"172.100.100.1:300","device_port":2,"server_payload_bytes":9},` +
+			`{"server":"172.100.100.1:300","device_port":3}]`, // the third carried nothing (l94Carrying)
 		"c1-typed.json": "[]", "c1-a.json": "[]"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -1429,6 +1518,11 @@ func TestL94SuspectLinesAreCounted(t *testing.T) {
 	}
 	if got := l94SuspectLines(kept); len(got) != 3 || got[1] != "Nov 12 tls: SSL read error" {
 		t.Errorf("suspect lines %q", got)
+	}
+	// XR's fall to local names no dead server: it says none is available.
+	xr := "Dec  6 tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'\n"
+	if got := l94Suspect(xr); got != 1 {
+		t.Errorf("XR's no-server line: suspect %d, want 1", got)
 	}
 }
 

@@ -1,30 +1,160 @@
 L94, arm baseline, cell c1, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
-debug: 395 device log lines, kept 183, suspect 20 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
-  suspect: *Nov 12 10:04:21.411: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.411: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.652: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.652: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.669: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.669: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.669: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.669: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.904: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.904: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.907: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.907: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:21.907: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:21.907: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:22.153: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:22.153: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:22.158: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:22.158: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Nov 12 10:04:22.158: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Nov 12 10:04:22.158: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 0
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:37.933
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:38.007
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:38.184
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:38.257
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:38.434
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:38.509
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:38.685
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:38.760
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:38.935
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:39.010
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:39.186
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:39.260
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:39.436
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:39.511
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:39.688
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:39.761
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:39.939
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:40.012
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:40.189
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:40.262
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:40.439
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:40.513
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:40.690
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:40.763
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:40.941
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:41.013
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:41.192
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:41.263
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:41.442
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:41.514
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:41.693
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:41.765
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:41.944
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:42.016
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:42.194
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:42.267
+  s0 "show version"           took=0.25s denied=false err=false at=09:58:42.445
+  s1 "show version"           took=0.25s denied=false err=false at=09:58:42.518
+  s0 "show users"             took=0.25s denied=true err=false at=09:58:42.695
+  s1 "show users"             took=0.25s denied=true err=false at=09:58:42.769
+debug: 1545 device log lines, kept 396, suspect 0 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
 port49 read (authorize_command ts less typed):
-tls connections: 1, most open at once: 1
-  conn port=42044 syn=10:04:36.354 hold=open end=open
+  s0 "show version"           +135ms permit
+  s1 "show version"           +61ms permit
+  s0 "show users"             +107ms deny
+  s1 "show users"             +33ms deny
+  s0 "show version"           +104ms permit
+  s1 "show version"           +30ms permit
+  s0 "show users"             +103ms deny
+  s1 "show users"             +28ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +29ms permit
+  s0 "show users"             +103ms deny
+  s1 "show users"             +29ms deny
+  s0 "show version"           +104ms permit
+  s1 "show version"           +30ms permit
+  s0 "show users"             +107ms deny
+  s1 "show users"             +33ms deny
+  s0 "show version"           +105ms permit
+  s1 "show version"           +32ms permit
+  s0 "show users"             +106ms deny
+  s1 "show users"             +34ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +33ms permit
+  s0 "show users"             +106ms deny
+  s1 "show users"             +33ms deny
+  s0 "show version"           +130ms permit
+  s1 "show version"           +56ms permit
+  s0 "show users"             +105ms deny
+  s1 "show users"             +33ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +34ms permit
+  s0 "show users"             +106ms deny
+  s1 "show users"             +35ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +33ms permit
+  s0 "show users"             +105ms deny
+  s1 "show users"             +32ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +33ms permit
+  s0 "show users"             +107ms deny
+  s1 "show users"             +33ms deny
+tls connections: 2, most open at once: 2
+  conn port=44792 syn=09:58:37.654 hold=open end=open
+  conn port=44798 syn=09:58:38.042 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 09:58:37.631
 <LONG> delta: 0
 port49 records:
-  10:04:36.431 account
+  09:58:37.680 redeem permit
+  09:58:37.683 authorize_session permit
+  09:58:37.684 account
+  09:58:37.754 redeem permit
+  09:58:37.757 authorize_session permit
+  09:58:37.758 account
+  09:58:38.068 authorize_command permit "show version"
+  09:58:38.068 authorize_command permit "show version"
+  09:58:38.079 account
+  09:58:38.080 account
+  09:58:38.291 authorize_command deny "show users"
+  09:58:38.291 authorize_command deny "show users"
+  09:58:38.539 authorize_command permit "show version"
+  09:58:38.539 authorize_command permit "show version"
+  09:58:38.542 account
+  09:58:38.545 account
+  09:58:38.788 authorize_command deny "show users"
+  09:58:38.788 authorize_command deny "show users"
+  09:58:39.040 authorize_command permit "show version"
+  09:58:39.041 authorize_command permit "show version"
+  09:58:39.044 account
+  09:58:39.046 account
+  09:58:39.290 authorize_command deny "show users"
+  09:58:39.290 authorize_command deny "show users"
+  09:58:39.541 authorize_command permit "show version"
+  09:58:39.541 authorize_command permit "show version"
+  09:58:39.544 account
+  09:58:39.547 account
+  09:58:39.794 authorize_command deny "show users"
+  09:58:39.795 authorize_command deny "show users"
+  09:58:40.044 authorize_command permit "show version"
+  09:58:40.044 authorize_command permit "show version"
+  09:58:40.048 account
+  09:58:40.051 account
+  09:58:40.296 authorize_command deny "show users"
+  09:58:40.296 authorize_command deny "show users"
+  09:58:40.546 authorize_command permit "show version"
+  09:58:40.546 authorize_command permit "show version"
+  09:58:40.549 account
+  09:58:40.552 account
+  09:58:40.797 authorize_command deny "show users"
+  09:58:40.797 authorize_command deny "show users"
+  09:58:41.070 authorize_command permit "show version"
+  09:58:41.071 authorize_command permit "show version"
+  09:58:41.074 account
+  09:58:41.077 account
+  09:58:41.297 authorize_command deny "show users"
+  09:58:41.297 authorize_command deny "show users"
+  09:58:41.549 authorize_command permit "show version"
+  09:58:41.549 authorize_command permit "show version"
+  09:58:41.552 account
+  09:58:41.555 account
+  09:58:41.800 authorize_command deny "show users"
+  09:58:41.800 authorize_command deny "show users"
+  09:58:42.050 authorize_command permit "show version"
+  09:58:42.050 authorize_command permit "show version"
+  09:58:42.053 account
+  09:58:42.056 account
+  09:58:42.300 authorize_command deny "show users"
+  09:58:42.300 authorize_command deny "show users"
+  09:58:42.551 authorize_command permit "show version"
+  09:58:42.551 authorize_command permit "show version"
+  09:58:42.554 account
+  09:58:42.557 account
+  09:58:42.803 authorize_command deny "show users"
+  09:58:42.803 authorize_command deny "show users"
+  09:58:42.948 account
+  09:58:43.053 account
 
