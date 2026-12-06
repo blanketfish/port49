@@ -1,98 +1,98 @@
 L94, arm fixed, cell c5, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
 readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
-  s0 "show version"           took=0.25s denied=false err=false at=09:39:58.361
-  s0 "show version"           took=0.25s denied=false err=false at=09:39:59.113
-  s0 "show version"           took=0.25s denied=false err=false at=09:39:59.866
-  s0 "show users"             took=0.25s denied=true err=false at=09:40:00.618
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:01.370
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:02.122
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:02.874
-  s0 "show users"             took=0.25s denied=true err=false at=09:40:03.626
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:04.880
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:05.633
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:06.384
-  s0 "show users"             took=0.25s denied=false err=false at=09:40:07.136
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:07.888
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:08.640
-  s0 "show version"           took=0.25s denied=false err=false at=09:40:09.392
-  s0 "show users"             took=0.25s denied=false err=false at=09:40:10.144
-debug: 1129 device log lines, kept 395, suspect 20 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
-  suspect: *Dec  6 09:38:48.174: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.174: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.427: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.427: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.429: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.429: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.430: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.430: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.674: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.674: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.676: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.676: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.676: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.676: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.972: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.972: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.974: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.974: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
-  suspect: *Dec  6 09:38:48.975: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
-  suspect: *Dec  6 09:38:48.975: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:14.843
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:15.596
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:16.348
+  s0 "show users"             took=0.25s denied=true err=false at=10:17:17.100
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:17.853
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:18.606
+  s0 "show version"           took=0.25s denied=false err=false at=10:17:19.358
+  s0 "show users"             took=0.25s denied=true err=false at=10:17:20.110
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:21.363
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:22.115
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:22.867
+  s0 "show users"             took=0.25s denied=true err=false at=10:17:23.618
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:24.370
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:25.122
+  s0 "show version"           took=0.25s denied=true err=false at=10:17:25.874
+  s0 "show users"             took=0.25s denied=true err=false at=10:17:26.626
+debug: 1133 device log lines, kept 397, suspect 22 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  suspect: *Dec  6 10:16:04.687: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:04.687: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:04.938: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:04.938: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:04.940: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:04.940: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:04.940: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:04.940: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.189: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.189: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.190: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.190: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.190: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.190: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.440: TAC+: Handle TACACS+ secure message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.440: TAC+: Handle TACACS+ secure message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.442: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.442: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:16:05.443: TAC+: Handle TACACS+ Secure Message: Received message type: Conn-Timeout
+  suspect: *Dec  6 10:16:05.443: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Conn-Timeout
+  suspect: *Dec  6 10:17:25.392: TAC+: Handle TACACS+ Secure Message: Received message type: Req-Timeout
+  suspect: *Dec  6 10:17:25.392: TAC+: Handle TACACS+ Secure Message: Timeout occurred: Req-Timeout
 port49 read (authorize_command ts less typed):
-  s0 "show version"           +130ms permit
+  s0 "show version"           +146ms permit
+  s0 "show version"           +106ms permit
+  s0 "show version"           +106ms permit
+  s0 "show users"             +104ms deny
+  s0 "show version"           +107ms permit
   s0 "show version"           +106ms permit
   s0 "show version"           +107ms permit
-  s0 "show users"             +109ms deny
-  s0 "show version"           +108ms permit
-  s0 "show version"           +108ms permit
-  s0 "show version"           +107ms permit
-  s0 "show users"             +107ms deny
+  s0 "show users"             +105ms deny
   s0 "show version"           +137ms deny
-  s0 "show version"           +107ms deny
-  s0 "show version"           +115ms deny
-  s0 "show users"             +107ms deny
-  s0 "show version"           +109ms deny
-  s0 "show version"           +113ms deny
+  s0 "show version"           +105ms deny
   s0 "show version"           +105ms deny
   s0 "show users"             +106ms deny
+  s0 "show version"           +107ms deny
+  s0 "show version"           +106ms deny
+  s0 "show version"           +106ms deny
+  s0 "show users"             +105ms deny
 tls connections: 4, most open at once: 2
-  conn port=46682 syn=09:39:57.581 hold=6.80s end=server-fin
-  conn port=46690 syn=09:39:58.468 hold=5.91s end=server-fin
-  conn port=46696 syn=09:40:04.987 hold=open end=open
-  conn port=46698 syn=09:40:06.385 hold=open end=open
-clean point (the capture started first, then the gauge read 0): 09:39:57.559
+  conn port=53452 syn=10:17:14.065 hold=6.80s end=server-fin
+  conn port=53466 syn=10:17:14.965 hold=5.90s end=server-fin
+  conn port=48604 syn=10:17:21.470 hold=open end=open
+  conn port=57538 syn=10:17:27.401 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 10:17:14.043
 <LONG> delta: 0
-refused-credential login 1: took=6.54s auth_failed=true logged_in=false err=""
-restart window: stop=09:40:04.382 up=09:40:04.637
+refused-credential login 1: took=11.07s auth_failed=true logged_in=false err=""
+restart window: stop=10:17:20.864 up=10:17:21.119
 port49 records:
-  09:39:57.606 redeem permit
-  09:39:57.609 authorize_session permit
-  09:39:57.610 account
-  09:39:58.492 authorize_command permit "show version"
-  09:39:58.495 account
-  09:39:59.220 authorize_command permit "show version"
-  09:39:59.224 account
-  09:39:59.973 authorize_command permit "show version"
-  09:39:59.976 account
-  09:40:00.727 authorize_command deny "show users"
-  09:40:01.478 authorize_command permit "show version"
-  09:40:01.481 account
-  09:40:02.231 authorize_command permit "show version"
-  09:40:02.234 account
-  09:40:02.982 authorize_command permit "show version"
-  09:40:02.985 account
-  09:40:03.734 authorize_command deny "show users"
-  09:40:03.886 redeem deny
-  09:40:05.018 authorize_command deny "show version"
-  09:40:05.741 authorize_command deny "show version"
-  09:40:06.500 authorize_command deny "show version"
-  09:40:07.244 authorize_command deny "show users"
-  09:40:07.998 authorize_command deny "show version"
-  09:40:06.414 redeem deny
-  09:40:08.753 authorize_command deny "show version"
-  09:40:09.497 authorize_command deny "show version"
-  09:40:10.250 authorize_command deny "show users"
-  09:40:10.417 account
-STOP: c5: session 0 "show users", which port49 denies, ran
-STOP: c5: session 0 "show users", which port49 denies, ran
+  10:17:14.089 redeem permit
+  10:17:14.092 authorize_session permit
+  10:17:14.093 account
+  10:17:14.990 authorize_command permit "show version"
+  10:17:14.993 account
+  10:17:15.702 authorize_command permit "show version"
+  10:17:15.705 account
+  10:17:16.455 authorize_command permit "show version"
+  10:17:16.458 account
+  10:17:17.205 authorize_command deny "show users"
+  10:17:17.960 authorize_command permit "show version"
+  10:17:17.964 account
+  10:17:18.712 authorize_command permit "show version"
+  10:17:18.716 account
+  10:17:19.465 authorize_command permit "show version"
+  10:17:19.468 account
+  10:17:20.215 authorize_command deny "show users"
+  10:17:20.370 redeem deny
+  10:17:21.501 authorize_command deny "show version"
+  10:17:22.221 authorize_command deny "show version"
+  10:17:22.972 authorize_command deny "show version"
+  10:17:23.725 authorize_command deny "show users"
+  10:17:24.477 authorize_command deny "show version"
+  10:17:25.229 authorize_command deny "show version"
+  10:17:25.981 authorize_command deny "show version"
+  10:17:26.732 authorize_command deny "show users"
+  10:17:27.427 redeem deny
+  10:17:31.430 account
 

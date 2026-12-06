@@ -1,8 +1,8 @@
 [
   {
     "server": "172.100.100.1:300",
-    "device_port": 46682,
-    "syn_at": "2026-12-06T09:39:57.581862Z",
+    "device_port": 53452,
+    "syn_at": "2026-12-06T10:17:14.065596Z",
     "answer": "syn-ack",
     "client_hello": {
       "legacy_version": 771,
@@ -64,19 +64,19 @@
       "hello_retry_request": false
     },
     "device_tls_records": 18,
-    "server_tls_records": 20,
-    "device_payload_bytes": 2670,
-    "server_payload_bytes": 1550,
-    "server_flight_at": "2026-12-06T09:39:57.592832Z",
-    "device_reply_at": "2026-12-06T09:39:57.605324Z",
+    "server_tls_records": 19,
+    "device_payload_bytes": 2672,
+    "server_payload_bytes": 1443,
+    "server_flight_at": "2026-12-06T10:17:14.076202Z",
+    "device_reply_at": "2026-12-06T10:17:14.088295Z",
     "incomplete": false,
     "end": "server-fin",
-    "end_at": "2026-12-06T09:40:04.382327Z"
+    "end_at": "2026-12-06T10:17:20.865122Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 46690,
-    "syn_at": "2026-12-06T09:39:58.468623Z",
+    "device_port": 53466,
+    "syn_at": "2026-12-06T10:17:14.965048Z",
     "answer": "syn-ack",
     "client_hello": {
       "legacy_version": 771,
@@ -139,18 +139,18 @@
     },
     "device_tls_records": 14,
     "server_tls_records": 16,
-    "device_payload_bytes": 2310,
-    "server_payload_bytes": 1439,
-    "server_flight_at": "2026-12-06T09:39:58.479168Z",
-    "device_reply_at": "2026-12-06T09:39:58.491148Z",
+    "device_payload_bytes": 2312,
+    "server_payload_bytes": 1441,
+    "server_flight_at": "2026-12-06T10:17:14.976828Z",
+    "device_reply_at": "2026-12-06T10:17:14.989026Z",
     "incomplete": false,
     "end": "server-fin",
-    "end_at": "2026-12-06T09:40:04.382332Z"
+    "end_at": "2026-12-06T10:17:20.865168Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 46696,
-    "syn_at": "2026-12-06T09:40:04.987367Z",
+    "device_port": 48604,
+    "syn_at": "2026-12-06T10:17:21.470631Z",
     "answer": "syn-ack",
     "client_hello": {
       "legacy_version": 771,
@@ -213,18 +213,18 @@
     },
     "device_tls_records": 13,
     "server_tls_records": 15,
-    "device_payload_bytes": 2287,
+    "device_payload_bytes": 2288,
     "server_payload_bytes": 1690,
-    "server_flight_at": "2026-12-06T09:40:05.004783Z",
-    "device_reply_at": "2026-12-06T09:40:05.016998Z",
+    "server_flight_at": "2026-12-06T10:17:21.487815Z",
+    "device_reply_at": "2026-12-06T10:17:21.499908Z",
     "incomplete": false,
     "end": "open",
     "end_at": "0001-01-01T00:00:00Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 46698,
-    "syn_at": "2026-12-06T09:40:06.38599Z",
+    "device_port": 57538,
+    "syn_at": "2026-12-06T10:17:27.401706Z",
     "answer": "syn-ack",
     "client_hello": {
       "legacy_version": 771,
@@ -287,10 +287,10 @@
     },
     "device_tls_records": 8,
     "server_tls_records": 10,
-    "device_payload_bytes": 1664,
-    "server_payload_bytes": 1149,
-    "server_flight_at": "2026-12-06T09:40:06.399691Z",
-    "device_reply_at": "2026-12-06T09:40:06.412159Z",
+    "device_payload_bytes": 1666,
+    "server_payload_bytes": 1151,
+    "server_flight_at": "2026-12-06T10:17:27.412974Z",
+    "device_reply_at": "2026-12-06T10:17:27.425035Z",
     "incomplete": false,
     "end": "open",
     "end_at": "0001-01-01T00:00:00Z"

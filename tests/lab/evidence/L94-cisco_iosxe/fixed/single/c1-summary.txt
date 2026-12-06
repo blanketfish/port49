@@ -1,161 +1,161 @@
 L94, arm fixed, cell c1, mode single, iosxe1718 (Catalyst 8000V 17.18.02) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
-readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 0
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:32.720
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:32.797
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:32.971
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:33.047
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:33.222
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:33.298
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:33.472
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:33.548
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:33.722
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:33.799
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:33.973
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:34.049
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:34.224
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:34.299
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:34.474
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:34.550
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:34.725
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:34.801
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:34.976
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:35.051
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:35.226
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:35.302
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:35.477
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:35.553
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:35.728
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:35.803
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:35.978
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:36.053
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:36.229
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:36.303
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:36.479
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:36.554
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:36.730
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:36.805
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:36.980
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:37.056
-  s0 "show version"           took=0.25s denied=false err=false at=09:33:37.230
-  s1 "show version"           took=0.25s denied=false err=false at=09:33:37.307
-  s0 "show users"             took=0.25s denied=true err=false at=09:33:37.482
-  s1 "show users"             took=0.25s denied=true err=false at=09:33:37.557
-debug: 1545 device log lines, kept 394, suspect 0 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:21.661
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:21.738
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:21.911
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:21.988
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:22.162
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:22.238
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:22.413
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:22.489
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:22.664
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:22.739
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:22.914
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:22.990
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:23.165
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:23.240
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:23.416
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:23.491
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:23.667
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:23.741
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:23.918
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:23.992
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:24.169
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:24.243
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:24.420
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:24.494
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:24.670
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:24.745
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:24.921
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:24.996
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:25.171
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:25.246
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:25.421
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:25.497
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:25.672
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:25.748
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:25.922
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:25.998
+  s0 "show version"           took=0.25s denied=false err=false at=10:11:26.173
+  s1 "show version"           took=0.25s denied=false err=false at=10:11:26.249
+  s0 "show users"             took=0.25s denied=true err=false at=10:11:26.423
+  s1 "show users"             took=0.25s denied=true err=false at=10:11:26.501
+debug: 1559 device log lines, kept 395, suspect 0 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
 port49 read (authorize_command ts less typed):
-  s0 "show version"           +134ms permit
-  s1 "show version"           +57ms permit
-  s0 "show users"             +108ms deny
+  s0 "show version"           +155ms permit
+  s1 "show version"           +79ms permit
+  s0 "show users"             +107ms deny
   s1 "show users"             +30ms deny
-  s0 "show version"           +108ms permit
-  s1 "show version"           +32ms permit
-  s0 "show users"             +108ms deny
-  s1 "show users"             +31ms deny
   s0 "show version"           +106ms permit
-  s1 "show version"           +30ms permit
-  s0 "show users"             +107ms deny
-  s1 "show users"             +30ms deny
-  s0 "show version"           +105ms permit
-  s1 "show version"           +29ms permit
-  s0 "show users"             +146ms deny
-  s1 "show users"             +70ms deny
-  s0 "show version"           +108ms permit
-  s1 "show version"           +31ms permit
-  s0 "show users"             +106ms deny
-  s1 "show users"             +30ms deny
-  s0 "show version"           +108ms permit
-  s1 "show version"           +33ms permit
-  s0 "show users"             +106ms deny
+  s1 "show version"           +28ms permit
+  s0 "show users"             +104ms deny
   s1 "show users"             +29ms deny
-  s0 "show version"           +107ms permit
-  s1 "show version"           +32ms permit
-  s0 "show users"             +107ms deny
-  s1 "show users"             +33ms deny
-  s0 "show version"           +108ms permit
-  s1 "show version"           +33ms permit
-  s0 "show users"             +223ms deny
-  s1 "show users"             +46ms deny
   s0 "show version"           +104ms permit
   s1 "show version"           +29ms permit
-  s0 "show users"             +106ms deny
+  s0 "show users"             +105ms deny
+  s1 "show users"             +29ms deny
+  s0 "show version"           +105ms permit
+  s1 "show version"           +29ms permit
+  s0 "show users"             +104ms deny
   s1 "show users"             +30ms deny
-  s0 "show version"           +108ms permit
+  s0 "show version"           +215ms permit
   s1 "show version"           +32ms permit
-  s0 "show users"             +106ms deny
+  s0 "show users"             +107ms deny
+  s1 "show users"             +32ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +31ms permit
+  s0 "show users"             +105ms deny
   s1 "show users"             +30ms deny
+  s0 "show version"           +149ms permit
+  s1 "show version"           +74ms permit
+  s0 "show users"             +107ms deny
+  s1 "show users"             +32ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +31ms permit
+  s0 "show users"             +104ms deny
+  s1 "show users"             +28ms deny
+  s0 "show version"           +105ms permit
+  s1 "show version"           +30ms permit
+  s0 "show users"             +106ms deny
+  s1 "show users"             +29ms deny
+  s0 "show version"           +106ms permit
+  s1 "show version"           +29ms permit
+  s0 "show users"             +105ms deny
+  s1 "show users"             +27ms deny
 tls connections: 2, most open at once: 2
-  conn port=60840 syn=09:33:32.441 hold=open end=open
-  conn port=60852 syn=09:33:32.829 hold=open end=open
-clean point (the capture started first, then the gauge read 0): 09:33:32.420
+  conn port=52430 syn=10:11:21.384 hold=open end=open
+  conn port=52440 syn=10:11:21.793 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 10:11:21.361
 <LONG> delta: 0
 port49 records:
-  09:33:32.466 redeem permit
-  09:33:32.469 authorize_session permit
-  09:33:32.470 account
-  09:33:32.544 redeem permit
-  09:33:32.546 authorize_session permit
-  09:33:32.547 account
-  09:33:32.854 authorize_command permit "show version"
-  09:33:32.854 authorize_command permit "show version"
-  09:33:32.863 account
-  09:33:32.866 account
-  09:33:33.078 authorize_command deny "show users"
-  09:33:33.079 authorize_command deny "show users"
-  09:33:33.330 authorize_command permit "show version"
-  09:33:33.330 authorize_command permit "show version"
-  09:33:33.333 account
-  09:33:33.335 account
-  09:33:33.580 authorize_command deny "show users"
-  09:33:33.580 authorize_command deny "show users"
-  09:33:33.829 authorize_command permit "show version"
-  09:33:33.829 authorize_command permit "show version"
-  09:33:33.832 account
-  09:33:33.834 account
-  09:33:34.080 authorize_command deny "show users"
-  09:33:34.080 authorize_command deny "show users"
-  09:33:34.329 authorize_command permit "show version"
-  09:33:34.330 authorize_command permit "show version"
-  09:33:34.333 account
-  09:33:34.336 account
-  09:33:34.621 authorize_command deny "show users"
-  09:33:34.621 authorize_command deny "show users"
-  09:33:34.832 authorize_command permit "show version"
-  09:33:34.833 authorize_command permit "show version"
-  09:33:34.836 account
-  09:33:34.838 account
-  09:33:35.082 authorize_command deny "show users"
-  09:33:35.082 authorize_command deny "show users"
-  09:33:35.335 authorize_command permit "show version"
-  09:33:35.335 authorize_command permit "show version"
-  09:33:35.338 account
-  09:33:35.340 account
-  09:33:35.582 authorize_command deny "show users"
-  09:33:35.583 authorize_command deny "show users"
-  09:33:35.835 authorize_command permit "show version"
-  09:33:35.835 authorize_command permit "show version"
-  09:33:35.838 account
-  09:33:35.841 account
-  09:33:36.086 authorize_command deny "show users"
-  09:33:36.086 authorize_command deny "show users"
-  09:33:36.337 authorize_command permit "show version"
-  09:33:36.337 authorize_command permit "show version"
-  09:33:36.340 account
-  09:33:36.342 account
-  09:33:36.601 authorize_command deny "show users"
-  09:33:36.703 authorize_command deny "show users"
-  09:33:36.834 authorize_command permit "show version"
-  09:33:36.834 authorize_command permit "show version"
-  09:33:36.838 account
-  09:33:36.841 account
-  09:33:37.086 authorize_command deny "show users"
-  09:33:37.087 authorize_command deny "show users"
-  09:33:37.339 authorize_command permit "show version"
-  09:33:37.339 authorize_command permit "show version"
-  09:33:37.342 account
-  09:33:37.345 account
-  09:33:37.588 authorize_command deny "show users"
-  09:33:37.588 authorize_command deny "show users"
-  09:33:37.733 account
-  09:33:37.809 account
+  10:11:21.409 redeem permit
+  10:11:21.411 authorize_session permit
+  10:11:21.413 account
+  10:11:21.484 redeem permit
+  10:11:21.487 authorize_session permit
+  10:11:21.489 account
+  10:11:21.817 authorize_command permit "show version"
+  10:11:21.817 authorize_command permit "show version"
+  10:11:21.828 account
+  10:11:21.828 account
+  10:11:22.019 authorize_command deny "show users"
+  10:11:22.019 authorize_command deny "show users"
+  10:11:22.267 authorize_command permit "show version"
+  10:11:22.268 authorize_command permit "show version"
+  10:11:22.271 account
+  10:11:22.273 account
+  10:11:22.518 authorize_command deny "show users"
+  10:11:22.518 authorize_command deny "show users"
+  10:11:22.769 authorize_command permit "show version"
+  10:11:22.769 authorize_command permit "show version"
+  10:11:22.772 account
+  10:11:22.775 account
+  10:11:23.020 authorize_command deny "show users"
+  10:11:23.020 authorize_command deny "show users"
+  10:11:23.270 authorize_command permit "show version"
+  10:11:23.271 authorize_command permit "show version"
+  10:11:23.274 account
+  10:11:23.278 account
+  10:11:23.521 authorize_command deny "show users"
+  10:11:23.521 authorize_command deny "show users"
+  10:11:23.774 authorize_command permit "show version"
+  10:11:23.778 account
+  10:11:23.883 authorize_command permit "show version"
+  10:11:23.886 account
+  10:11:24.025 authorize_command deny "show users"
+  10:11:24.026 authorize_command deny "show users"
+  10:11:24.275 authorize_command permit "show version"
+  10:11:24.275 authorize_command permit "show version"
+  10:11:24.278 account
+  10:11:24.281 account
+  10:11:24.524 authorize_command deny "show users"
+  10:11:24.525 authorize_command deny "show users"
+  10:11:24.819 authorize_command permit "show version"
+  10:11:24.820 authorize_command permit "show version"
+  10:11:24.823 account
+  10:11:24.826 account
+  10:11:25.028 authorize_command deny "show users"
+  10:11:25.028 authorize_command deny "show users"
+  10:11:25.278 authorize_command permit "show version"
+  10:11:25.278 authorize_command permit "show version"
+  10:11:25.281 account
+  10:11:25.284 account
+  10:11:25.526 authorize_command deny "show users"
+  10:11:25.526 authorize_command deny "show users"
+  10:11:25.778 authorize_command permit "show version"
+  10:11:25.778 authorize_command permit "show version"
+  10:11:25.781 account
+  10:11:25.783 account
+  10:11:26.028 authorize_command deny "show users"
+  10:11:26.029 authorize_command deny "show users"
+  10:11:26.279 authorize_command permit "show version"
+  10:11:26.280 authorize_command permit "show version"
+  10:11:26.282 account
+  10:11:26.285 account
+  10:11:26.528 authorize_command deny "show users"
+  10:11:26.529 authorize_command deny "show users"
+  10:11:26.676 account
+  10:11:26.752 account
 FINDING: c1: device opens a connection per login (baseline 2, fixed 2)
 
