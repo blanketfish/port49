@@ -1,14 +1,223 @@
 L94, arm baseline, cell c1, mode single, xrd261 (XRd control plane 26.1.1) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
-debug: 219 device log lines, kept 162, suspect 5 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
-  suspect: RP/0/RP0/CPU0:Nov 12 11:07:35.103 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Nov 12 11:07:35.110 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Nov 12 11:07:36.492 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe thread failed in socket connect (errno=110) Connection timed out, sleeping for 20 seconds
-  suspect: RP/0/RP0/CPU0:Nov 12 11:07:37.110 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Nov 12 11:07:37.118 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 0
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:34.236
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:34.487
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:34.737
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:34.988
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:35.238
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:35.489
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:35.730
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:35.740
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:35.980
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:35.991
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:36.231
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:36.241
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:36.482
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:36.491
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:36.732
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:36.742
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:36.983
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:36.992
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:37.234
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:37.243
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:37.485
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:37.493
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:37.735
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:37.743
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:37.986
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:37.993
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:38.236
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:38.244
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:38.487
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:38.495
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:38.738
+  s0 "show version"           took=0.25s denied=false err=false at=10:27:38.745
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:38.989
+  s0 "show users"             took=0.25s denied=true err=false at=10:27:38.995
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:39.239
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:39.490
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:39.741
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:39.991
+  s1 "show version"           took=0.25s denied=false err=false at=10:27:40.242
+  s1 "show users"             took=0.25s denied=true err=false at=10:27:40.492
+debug: 2603 device log lines, kept 1667, suspect 57 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.750 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.750 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.992 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.992 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.998 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:37.998 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.242 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.242 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.244 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.244 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.248 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.248 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.250 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.250 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.494 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.494 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.499 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.499 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.743 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.743 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.745 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.745 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.749 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.749 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.751 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.751 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.995 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:38.995 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.000 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.000 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.244 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.244 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.246 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.246 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.251 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.251 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.254 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.254 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.496 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.496 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.747 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.747 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.750 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.750 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.997 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:39.997 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.247 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.247 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.249 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.249 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.498 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.498 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.746 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.746 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 3, seq # 2, flag 0x5, session 58300c6, len 5
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.746 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.749 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 10:27:40.749 UTC: tacacsd[1139]: Delete session_id entry in timer_db
 port49 read (authorize_command ts less typed):
-tls connections: 1, most open at once: 1
-  conn port=22281 syn=11:07:56.545 hold=0.01s end=device-fin
+  s0 "show version"           +7ms permit
+  s0 "show users"             +5ms deny
+  s0 "show version"           +4ms permit
+  s0 "show users"             +5ms deny
+  s0 "show version"           +3ms permit
+  s0 "show users"             +3ms deny
+  s1 "show version"           +7ms permit
+  s0 "show version"           +3ms permit
+  s1 "show users"             +6ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +5ms permit
+  s0 "show version"           +3ms permit
+  s1 "show users"             +5ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +5ms permit
+  s0 "show version"           +3ms permit
+  s1 "show users"             +6ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +50ms permit
+  s0 "show version"           +41ms permit
+  s1 "show users"             +5ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +4ms permit
+  s0 "show version"           +3ms permit
+  s1 "show users"             +6ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +5ms permit
+  s0 "show version"           +2ms permit
+  s1 "show users"             +6ms deny
+  s0 "show users"             +4ms deny
+  s1 "show version"           +4ms permit
+  s0 "show version"           +2ms permit
+  s1 "show users"             +5ms deny
+  s0 "show users"             +3ms deny
+  s1 "show version"           +4ms permit
+  s1 "show users"             +6ms deny
+  s1 "show version"           +5ms permit
+  s1 "show users"             +5ms deny
+  s1 "show version"           +4ms permit
+  s1 "show users"             +5ms deny
+tls connections: 4, most open at once: 1
+  conn port=65202 syn=10:27:02.641 hold=0.00s end=server-rst
+  conn port=48412 syn=10:27:02.705 hold=0.00s end=server-rst
+  conn port=58564 syn=10:27:27.959 hold=0.01s end=device-fin
+  conn port=22895 syn=10:27:33.213 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 10:27:02.472
 <LONG> delta: 0
 port49 records:
+  10:27:33.500 redeem permit
+  10:27:33.501 authorize_session permit
+  10:27:33.668 authorize_session permit
+  10:27:33.674 account
+  10:27:34.244 authorize_command permit "show version"
+  10:27:34.246 account
+  10:27:34.493 authorize_command deny "show users"
+  10:27:34.742 authorize_command permit "show version"
+  10:27:34.744 account
+  10:27:34.993 authorize_command deny "show users"
+  10:27:35.161 redeem permit
+  10:27:35.162 authorize_session permit
+  10:27:35.168 authorize_session permit
+  10:27:35.172 account
+  10:27:35.242 authorize_command permit "show version"
+  10:27:35.244 account
+  10:27:35.493 authorize_command deny "show users"
+  10:27:35.737 authorize_command permit "show version"
+  10:27:35.740 account
+  10:27:35.743 authorize_command permit "show version"
+  10:27:35.745 account
+  10:27:35.987 authorize_command deny "show users"
+  10:27:35.995 authorize_command deny "show users"
+  10:27:36.236 authorize_command permit "show version"
+  10:27:36.239 account
+  10:27:36.245 authorize_command permit "show version"
+  10:27:36.247 account
+  10:27:36.487 authorize_command deny "show users"
+  10:27:36.496 authorize_command deny "show users"
+  10:27:36.738 authorize_command permit "show version"
+  10:27:36.740 account
+  10:27:36.745 authorize_command permit "show version"
+  10:27:36.748 account
+  10:27:36.989 authorize_command deny "show users"
+  10:27:36.997 authorize_command deny "show users"
+  10:27:37.284 authorize_command permit "show version"
+  10:27:37.284 authorize_command permit "show version"
+  10:27:37.286 account
+  10:27:37.287 account
+  10:27:37.490 authorize_command deny "show users"
+  10:27:37.498 authorize_command deny "show users"
+  10:27:37.740 authorize_command permit "show version"
+  10:27:37.743 account
+  10:27:37.747 authorize_command permit "show version"
+  10:27:37.749 account
+  10:27:37.992 authorize_command deny "show users"
+  10:27:37.998 authorize_command deny "show users"
+  10:27:38.241 authorize_command permit "show version"
+  10:27:38.244 account
+  10:27:38.247 authorize_command permit "show version"
+  10:27:38.250 account
+  10:27:38.493 authorize_command deny "show users"
+  10:27:38.499 authorize_command deny "show users"
+  10:27:38.742 authorize_command permit "show version"
+  10:27:38.745 account
+  10:27:38.748 authorize_command permit "show version"
+  10:27:38.751 account
+  10:27:38.994 authorize_command deny "show users"
+  10:27:38.999 authorize_command deny "show users"
+  10:27:39.243 authorize_command permit "show version"
+  10:27:39.246 account
+  10:27:39.251 account
+  10:27:39.253 account
+  10:27:39.496 authorize_command deny "show users"
+  10:27:39.746 authorize_command permit "show version"
+  10:27:39.749 account
+  10:27:39.997 authorize_command deny "show users"
+  10:27:40.246 authorize_command permit "show version"
+  10:27:40.249 account
+  10:27:40.497 authorize_command deny "show users"
+  10:27:40.746 account
+  10:27:40.748 account
 
