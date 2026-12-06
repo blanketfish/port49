@@ -1489,6 +1489,11 @@ func TestL94SuspectLinesAreCounted(t *testing.T) {
 	if got := l94SuspectLines(kept); len(got) != 3 || got[1] != "Nov 12 tls: SSL read error" {
 		t.Errorf("suspect lines %q", got)
 	}
+	// XR's fall to local names no dead server: it says none is available.
+	xr := "Dec  6 tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'\n"
+	if got := l94Suspect(xr); got != 1 {
+		t.Errorf("XR's no-server line: suspect %d, want 1", got)
+	}
 }
 
 // The broad suspect pattern (not NX-OS's measured markers) stops the fixed

@@ -582,10 +582,11 @@ func l94Dup(platform string, evs []l94Event, typed []l80Typed) []string {
 
 // l94SuspectMarks are the device debug lines, on the platforms whose debug
 // is not NX-OS's (whose markers are nxosDebugMarkers), that may name a dead
-// server, a TLS read error, a fall-through, or a session_id or sequence
-// complaint. The pattern is broad on purpose and is no measurement: a count
-// above 0 is a stop to read the kept debug, never a result by itself.
-var l94SuspectMarks = regexp.MustCompile(`(?i)\bdead\b|unreachable|timed? ?out|ssl.{0,20}(fail|error)|fall(ing)? ?(back|through)|session.?id|sequence|\bseq\b|out of order|unexpected`)
+// server, a TLS read error, a fall-through (XR says "No server available"
+// when it answers locally), or a session_id or sequence complaint. The
+// pattern is broad on purpose and is no measurement: a count above 0 is a
+// stop to read the kept debug, never a result by itself.
+var l94SuspectMarks = regexp.MustCompile(`(?i)\bdead\b|unreachable|timed? ?out|ssl.{0,20}(fail|error)|fall(ing)? ?(back|through)|no server available|session.?id|sequence|\bseq\b|out of order|unexpected`)
 
 // l94Suspect counts kept's suspect lines.
 func l94Suspect(kept string) int { return len(l94SuspectLines(kept)) }

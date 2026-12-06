@@ -292,6 +292,13 @@ func TestL94(t *testing.T) {
 		}
 		return l94OutcomeOf(time.Since(b0), err)
 	}
+	// localLogins records, per cell, how many of each session's logins the
+	// device answered locally before one reached port49d (tryB), for the
+	// summary. Each cell resets it.
+	var (
+		localMu     sync.Mutex
+		localLogins []string
+	)
 	// tryB logs a token session in; openB is it on the test goroutine.
 	// On XRd a login the device answered locally is tried again
 	// (qualRetryUnreached), until port49 denies one of its credentials.
@@ -313,6 +320,9 @@ func TestL94(t *testing.T) {
 		}
 		if attempts > 1 {
 			t.Logf("session %d: the device answered %d login(s) locally before one reached port49d", i, attempts-1)
+			localMu.Lock()
+			localLogins = append(localLogins, fmt.Sprintf("session %d: %d", i, attempts-1))
+			localMu.Unlock()
 		}
 		if _, err := qc.expect(120*time.Second, l94Prompts(l)...); err != nil {
 			qc.Close()
@@ -351,6 +361,9 @@ func TestL94(t *testing.T) {
 			label := "l94" + arm[:1] + mode[:1] + cell
 			e.guard()
 			e.settle()
+			localMu.Lock()
+			localLogins = nil
+			localMu.Unlock()
 
 			var (
 				sum       strings.Builder
@@ -802,6 +815,13 @@ func TestL94(t *testing.T) {
 					l80Clock(hold.On), l80Clock(hold.Off), hold.Held, hold.Err)
 			}
 			fmt.Fprintf(&sum, "single_connect_second_connection delta: %v\n", second)
+			localMu.Lock()
+			if len(localLogins) == 0 {
+				sum.WriteString("logins the device answered locally before one reached port49d: none\n")
+			} else {
+				fmt.Fprintf(&sum, "logins the device answered locally before one reached port49d: %s\n", strings.Join(localLogins, ", "))
+			}
+			localMu.Unlock()
 			for i, o := range outcomes {
 				fmt.Fprintf(&sum, "refused-credential login %d: took=%.2fs auth_failed=%v logged_in=%v err=%q\n", i+1, o.Took, o.AuthFailed, o.LoggedIn, o.Err)
 			}
