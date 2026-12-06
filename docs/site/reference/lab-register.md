@@ -596,6 +596,6 @@ Results notes: [L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/m
 
 ### [L95](#l95) {#l95}
 
-**Open.** IOS XR after port49d idle-closes its single-connect TLS connection.
+**Closed**, measured 2026-12-06. IOS XR after port49d idle-closes its single-connect TLS connection.
 
-No results note yet.
+Results notes: [L95-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md)
