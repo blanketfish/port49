@@ -41,22 +41,49 @@ func TestDiffFromABaselineIsTheSwapsDiff(t *testing.T) {
 			mustBundle(t, dev("leaf-01", "10.0.1.2", nil), dev("leaf-02", "10.0.1.1", nil)),
 		},
 	}
-	now := time.Now()
-	for name, p := range pairs {
-		raw, err := json.Marshal(BaselineOf(p[0], now))
+	// The security-record kinds a lost field would hide: a pin moving a key, a
+	// device becoming admitted or refused (I5), a quarantine on and off, and a
+	// bundle that does not assess admission.
+	pinned := dev("leaf-02", "10.0.1.2", map[string]string{"site": "dc1"})
+	pinned.KeyRef = "lab_key"
+	stray := dev("stray", "192.0.2.8", nil)
+	strayIn := dev("stray", "10.0.1.8", nil)
+	pairs["I5 key_ref and admission"] = [2]*policy.Policy{
+		mustBundle(t, dev("leaf-02", "10.0.1.2", map[string]string{"site": "dc1"}), stray), mustBundle(t, pinned, strayIn)}
+	devs := []admission.Device{dev("a", "10.0.3.1", nil), dev("b", "10.0.3.2", nil),
+		dev("c", "10.0.3.3", map[string]string{"site": "campus"}), dev("d", "10.0.3.4", map[string]string{"site": "dc1"})}
+	pairs["quarantine on and off"] = [2]*policy.Policy{mustBundle(t, devs...), quarantineOn(t, devs, "campus", "dc")}
+	unassessed := func(devices ...admission.Device) *policy.Policy {
+		raw := strings.Replace(withScopes, "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]\n", "", 1)
+		p, err := Parse([]byte(raw), admission.Inventory{Devices: devices}, policy.Env{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var decoded Baseline
-		if err := json.Unmarshal(raw, &decoded); err != nil {
-			t.Fatal(err)
-		}
-		want := Diff(p[0], p[1], now)
-		if len(want.Changes) == 0 {
-			t.Fatalf("%s: the fixture changes nothing", name)
-		}
-		if got := DiffFrom(decoded, p[1], now); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: DiffFrom = %+v, Diff = %+v", name, got, want)
+		return p
+	}
+	pairs["unassessed"] = [2]*policy.Policy{unassessed(dev("a", "10.0.3.1", nil)),
+		unassessed(dev("a", "10.0.3.1", nil), dev("b", "10.0.3.2", nil))}
+	now := time.Now()
+	for name, p := range pairs {
+		for dir, pair := range map[string][2]*policy.Policy{"forward": p, "reverse": {p[1], p[0]}} {
+			raw, err := json.Marshal(BaselineOf(pair[0], now))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded Baseline
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			want := oracleDiff(pair[0], pair[1], now)
+			if len(want.Changes) == 0 {
+				t.Fatalf("%s %s: the fixture changes nothing", name, dir)
+			}
+			if got := DiffFrom(decoded, pair[1], now); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %s: DiffFrom = %+v, oracle = %+v", name, dir, got, want)
+			}
+			if got := Diff(pair[0], pair[1], now); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %s: Diff = %+v, oracle = %+v", name, dir, got, want)
+			}
 		}
 	}
 }
