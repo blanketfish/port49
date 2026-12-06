@@ -213,6 +213,17 @@ func TestCheckConfigMatchesTheStartOnTheEtcdIdentity(t *testing.T) {
 	}
 }
 
+// A missing file that two keys share is one refusal, as the start says it once; an env: reference shared by two
+// keys is still one not-checked line per key (ruling 4).
+func TestCheckConfigSaysASharedMissingKeyFileOnce(t *testing.T) {
+	d := newDriftTree(t)
+	remove(t, d.keyFile)
+	var check bytes.Buffer
+	if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 1 {
+		t.Fatalf("%d refusals, want 1:\n%s", n, check.String())
+	}
+}
+
 // The clean tree starts, and the check agrees.
 func TestCheckConfigCleanTreeStartsAndPasses(t *testing.T) {
 	d := newDriftTree(t)

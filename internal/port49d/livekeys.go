@@ -158,7 +158,8 @@ func (k *liveKeys) versions(pol *policy.Policy, all bool, visit func(at, text st
 			refs[ref][v.Version] = text
 			// A build reads a shared reference once; a check judges every key version, so each key that
 			// holds an env: reference gets its own not-checked line (ruling 4).
-			if _, ok := k.held[text]; ok || (!all && walked[text]) {
+			// (A shared file: is one fault, as the start says it once.)
+			if _, ok := k.held[text]; ok || (walked[text] && (!all || r.Scheme == secretref.SchemeFile)) {
 				continue
 			}
 			walked[text] = true
