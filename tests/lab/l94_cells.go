@@ -1303,6 +1303,9 @@ func l94OlderThanCapture(raw []byte, device string, srvPort uint16, cleanAt time
 		// clean point.
 		wrote, reset time.Time
 		data, other  bool
+		// fin is the server's first FIN before the clean point: port49
+		// closed the flow before the cell.
+		fin time.Time
 	}
 	synced := map[key]bool{} // flows whose device SYN the capture holds
 	orphans := map[key]*orphan{}
@@ -1347,6 +1350,9 @@ func l94OlderThanCapture(raw []byte, device string, srvPort uint16, cleanAt time
 			if l94TCPDataLen(b, fl) > 0 {
 				o.data = true
 			}
+			if at.Before(cleanAt) && fl.Flags&l94TCPFIN != 0 && o.fin.IsZero() {
+				o.fin = at
+			}
 			if !at.Before(cleanAt) {
 				if fl.Flags&l94TCPRST == 0 {
 					o.other = true
@@ -1359,6 +1365,14 @@ func l94OlderThanCapture(raw []byte, device string, srvPort uint16, cleanAt time
 	for _, k := range order {
 		o := orphans[k]
 		if o.last.Before(cleanAt) {
+			continue
+		}
+		// port49 closed it (FIN) before the clean point, and answered the
+		// device's later write only with a RST: no socket of the cell's,
+		// whatever port49 refused in it (a refusal at Accept sends no FIN).
+		if !o.fin.IsZero() && !o.reset.IsZero() && !o.other && !o.wrote.IsZero() && !o.wrote.Before(cleanAt) {
+			stale = append(stale, fmt.Sprintf("device port %d wrote at %s on a connection port49 closed before the capture's clean point (FIN at %s); the server reset it (no socket): the device carried a closed connection into the cell",
+				k.port, o.wrote.UTC().Format("15:04:05.000"), o.fin.UTC().Format("15:04:05.000")))
 			continue
 		}
 		if !o.reset.IsZero() && !o.data && !o.other && !o.wrote.IsZero() && len(refused) > 0 {
@@ -1453,8 +1467,11 @@ func l94CounterDelta(b, a float64) float64 {
 	return a - b
 }
 
-// l94TCPRST is the TCP header's RST flag.
-const l94TCPRST = 0x04
+// l94TCPRST and l94TCPFIN are the TCP header's RST and FIN flags.
+const (
+	l94TCPRST = 0x04
+	l94TCPFIN = 0x01
+)
 
 // l94TCPDataLen is one packet's TCP data length from its headers alone: the
 // IPv4 total length less the IP and TCP headers, so an Ethernet frame's
