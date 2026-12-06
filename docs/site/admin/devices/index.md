@@ -37,17 +37,18 @@ A row says only what its golden shows port49 answering. Everything else is on th
 
 ## Single-connection
 
-Every TLS reference configuration turns `single-connection` on, and port49 offers it to NX-OS over TLS whether or not the device asks. NX-OS then shares one connection among sessions; EOS and Junos open one per login. port49d answers each session at once, so a login that waits out its failure delay (up to `limits.auth_failure_delay_max`, 2 s by default) or a request waiting on a slow store holds only its own session. The packets of one session are still answered in order.
+Every TLS reference configuration turns `single-connection` on, and port49 offers it to NX-OS over TLS whether or not the device asks. NX-OS and IOS XR then share one connection among sessions; EOS, Junos and IOS-XE open one per login. port49d answers each session at once, so a login that waits out its failure delay (up to `limits.auth_failure_delay_max`, 2 s by default) or a request waiting on a slow store holds only its own session. The packets of one session are still answered in order.
 
 At most 16 packets on one connection are in progress at a time, with no setting for it. A packet that breaks the protocol (a CONTINUE for a session it never started, more than 64 unfinished logins, a `seq_no` of 255) closes the connection at once, and the device's other sessions on it time out as after any close.
 
 RFC 8907 says nothing about the order of replies on a shared connection, so a reply can leave before an earlier request's reply on another session. The lab measured:
 
 - NX-OS 10.6(2)F takes replies out of request order, offered and with `single-connection`. With three failing logins on one NX-OS connection, a command answered in under 1 s; before, it waited up to 7.3 s and the device marked port49 dead ([L94-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_nxos.md)).
-- EOS 4.36.3M and vJunos-router 26.2R1.7 open a new connection for each login even with `single-connection` set and never have two requests outstanding on one, so a failing login there never held up another session's command. How EOS and Junos take replies out of order is not exercised ([L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md), [L94-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md)).
+- XRd 26.1.1 shares one connection among sessions. With three failing logins on it, a command answered in 0.25 s; before, it waited up to 2 s ([L94-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_xrd.md)).
+- EOS 4.36.3M, vJunos-router 26.2R1.7 and IOS-XE 17.18.02 open a new connection for each login even with `single-connection` set, so a failing login there never held up another session's command. How they take replies out of order is not exercised ([L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md), [L94-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md), [L94-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md)).
 
 !!! warning "Unmeasured: replies out of order on other platforms"
-    IOS-XE and IOS XR were run and not measured (no request reached port49 in the lab), and vSRX cannot be run in the harness. On those, and on any platform not listed above, whether the device takes replies out of request order is unknown ([L94](../../reference/lab-register.md#l94), open).
+    vSRX cannot be run in the harness. On it, and on any platform not listed above, whether the device takes replies out of request order is unknown ([L94](../../reference/lab-register.md#l94), open).
 
 ## Reference configurations
 
