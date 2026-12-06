@@ -305,6 +305,8 @@ func TestL73SummaryTypesHaveNoRoomForSessionBytes(t *testing.T) {
 		"l73Conn.Plain": "[]lab.l73Plain", "l73Conn.Incomplete": "bool", "l73Conn.End": "string", "l73Conn.EndAt": "time.Time",
 		"l73Conn.DevicePayloadBytes": "int", "l73Conn.ServerPayloadBytes": "int", "l73Conn.DeviceFINAt": "time.Time", "l73Conn.DeviceRSTAt": "time.Time",
 		"l73Conn.ServerFlightAt": "time.Time", "l73Conn.DeviceReplyAt": "time.Time",
+		// Times only (#107): the server's first FIN and RST, the device's first data segment after the FIN.
+		"l73Conn.ServerFINAt": "time.Time", "l73Conn.ServerRSTAt": "time.Time", "l73Conn.DeviceWroteAfterServerFINAt": "time.Time",
 		"l73Hello.LegacyVersion": "uint16", "l73Hello.Versions": "[]uint16", "l73Hello.Suites": "[]uint16",
 		"l73Hello.HasSNI": "bool", "l73Hello.SNI": "string", "l73Hello.Groups": "[]uint16",
 		"l73Hello.SigAlgs": "[]uint16", "l73Hello.ALPN": "[]string", "l73Hello.PSKIdentities": "int",
@@ -742,5 +744,43 @@ func TestL73ConnKindsNamesAConnectionThatCarriedNothingOther(t *testing.T) {
 	}
 	if hits := l73SummaryLeaks(got); len(hits) != 0 {
 		t.Errorf("l73SummaryLeaks found %v in %q", hits, got)
+	}
+}
+
+// The server closes first (FIN), the device writes on the closed connection
+// and is reset: End stays server-fin, and the three events keep their times.
+func TestL73ConnsMarksAWriteAfterTheServersFIN(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	head := []l73FakeSeg{
+		{true, tcpSYN, 1000, nil, at},
+		{false, tcpSYN | tcpACK, 5000, nil, at},
+		{true, tcpACK | tcpPSH, 1001, []byte("0123456789"), at.Add(10 * time.Millisecond)},
+		{false, tcpACK | tcpPSH, 5001, make([]byte, 24), at.Add(20 * time.Millisecond)},
+		{false, tcpFIN | tcpACK, 5025, nil, at.Add(30 * time.Millisecond)},
+	}
+	finAt := at.Add(30 * time.Millisecond)
+
+	wrote := append(append([]l73FakeSeg(nil), head...),
+		l73FakeSeg{true, tcpACK | tcpPSH, 1011, make([]byte, 71), finAt.Add(500 * time.Millisecond)},
+		l73FakeSeg{false, tcpRST | tcpACK, 5026, nil, finAt.Add(501 * time.Millisecond)})
+	conns, err := l73Conns(l73FakePcap(40020, 300, wrote), l73TDevice)
+	if err != nil || len(conns) != 1 {
+		t.Fatal(conns, err)
+	}
+	c := conns[0]
+	if !c.ServerFINAt.Equal(finAt) || !c.DeviceWroteAfterServerFINAt.Equal(finAt.Add(500*time.Millisecond)) ||
+		!c.ServerRSTAt.Equal(finAt.Add(501*time.Millisecond)) || c.End != "server-fin" {
+		t.Fatalf("%+v", c)
+	}
+
+	quiet := append(append([]l73FakeSeg(nil), head...),
+		l73FakeSeg{true, tcpACK, 1011, nil, finAt.Add(5 * time.Millisecond)})
+	conns, err = l73Conns(l73FakePcap(40021, 300, quiet), l73TDevice)
+	if err != nil || len(conns) != 1 {
+		t.Fatal(conns, err)
+	}
+	c = conns[0]
+	if !c.ServerFINAt.Equal(finAt) || !c.DeviceWroteAfterServerFINAt.IsZero() || !c.ServerRSTAt.IsZero() {
+		t.Fatalf("%+v", c)
 	}
 }
