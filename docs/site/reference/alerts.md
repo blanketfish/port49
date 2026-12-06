@@ -226,7 +226,7 @@ nothing fails closed. For `port49_inventory_privilege_changes`, the `inventory_c
 device: review it.
 
 For the page `port49_inventory_address_moved`, an address left one device and landed on another in a single
-swap. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
+swap or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
 `change.from` the device that held it and `change.to` the device that holds it now. On an RFC 8907
 (`transport: tcp`) device whose key comes from a CIDR or attribute key group, the shared key admits the whole
 range, so the move lets the new name's grants be used from hardware that held another's. Ask who edited the
@@ -1291,26 +1291,26 @@ port49_inventory_policy_mismatch == 1
 A source-of-truth edit moved privilege: a device changed key or platform, was admitted or added, gained an address, or entered or left a security_log scope; the inventory_change record names the device.
 
 ```promql
-increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"}[1h]) > 0
+increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
-**Source:** Source-of-truth edits that move privilege: `port49_inventory_changes_total{kind}`
+**Source:** Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds
 
-**Why this threshold:** Every kind but transport_changed, which has its own alert. A device_added during onboarding raises it too: expected, and it is the only place a new capture target shows.
+**Why this threshold:** Every kind but transport_changed, which has its own alert. A device_added during onboarding raises it too: expected, and it is the only place a new capture target shows. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](../../docs/site/admin/inventory.md#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
 **Severity:** page. **For:** none.
 
-An address moved from one device to another in a source-of-truth edit. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, and neither is one applied by a restart (including a Helm upgrade that rolls the pods), which is not a swap.
+An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start.
 
 ```promql
-increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0
+increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)
 ```
 
-**Source:** An address moved from one device to another in one swap: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0`
+**Source:** An address moved from one device to another in one swap or one restart: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)`
 
-**Why this threshold:** On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is `device_added`). The same swap also raises `port49_inventory_privilege_changes` through the `address_added` it writes, or the `device_added` for a new name (no ticket if that device is refused or quarantined, since that `device_added` is not a security change). A move across two swaps, removed in one and added in the next, is not seen; nor is a restart, including a Helm upgrade that rolls the pods onto a changed inventory, which is not a swap.
+**Why this threshold:** On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is `device_added`). The same swap also raises `port49_inventory_privilege_changes` through the `address_added` it writes, or the `device_added` for a new name (no ticket if that device is refused or quarantined, since that `device_added` is not a security change). A move across two swaps, removed in one and added in the next, is not seen. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](../../docs/site/admin/inventory.md#who-may-write-the-inventory)); a first start is not.
 
 ### etcd_no_leader {#etcd_no_leader}
 
