@@ -982,6 +982,10 @@ func runBroker(parent context.Context, cfgPath string) error {
 	// refresh, whose context half is its alone (Ruling 6), and the full
 	// passes a replica owes.
 	rel := newReloader(cfg, brk.Policy, log, rn.pass, m, time.Now)
+	// The bundle in force is compared with the one this process last had in
+	// force (#86), before the runner is handed rel.
+	rel.baseline = baselinePath(cfg)
+	rel.diffAtStart(time.Now())
 	rel.inventory, rel.cfgPath = inventoryAtStart, cfgPath
 	rel.startDocument(startDoc, startFrom)
 	rel.onSettled = rn.settled

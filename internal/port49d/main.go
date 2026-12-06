@@ -1577,6 +1577,10 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.keys = dk
 		r.generic = newGenericRecorder(log, procOf(cfg))
 		r.generic.record(live.Load(), time.Now())
+		// The bundle in force is compared with the one this process last had
+		// in force (#86), before the fetcher or any swap can move it.
+		r.baseline = baselinePath(cfg)
+		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
