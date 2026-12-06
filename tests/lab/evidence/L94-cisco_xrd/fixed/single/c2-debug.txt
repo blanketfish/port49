@@ -1,0 +1,1725 @@
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 2 meth 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: ACCT Options send : 128
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Option : 128
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:06.535 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe attempt 4
+RP/0/RP0/CPU0:Dec  6 10:50:06.535 UTC: tacacsd[1139]: [172.100.100.1/300] Socket created (prob) : 1000019
+RP/0/RP0/CPU0:Dec  6 10:50:06.536 UTC: tacacsd[1139]: Socket bound successfully with source address 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: TACACS+ server 172.100.100.1/300 is now UP
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe counter reset after successful connection, server marked UP
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect server not reachable
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect LOCKED
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect : Entry Found
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect : Removed from list
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: queue trylock- success
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: conditional var destroy : [0]
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: register for detach
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [<LONG>] Entry action : 2
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [<LONG>] bytes to write : 8 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :8 : action : 2 sock_fd:1000015
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect: Entry deleted
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [prob] Single connect: Server status : 1
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: Found thread structure pointer in cancellation routine
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] reading data: 4
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] Exit bytes read : 8
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Detach operation
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Detach operation for fd: 1000015
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: closing the socket 1000015
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: CHECK_LIMIT current: 0 (qsize:0)
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :2
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:06.589 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: CHECK_LIMIT current: 0 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Reuse address option set on socket
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Keepalive option set on socket
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Socket bound successfully with source address 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Connection success!!
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Socket connected successfully
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Socket 1000020 to 172.100.100.1/300 opened
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: [session 11400DE] packet <LONG> selected server 172.100.100.1/300 socket 1000020 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: Encrypted: [session 11400DE] packet <LONG> selected server 172.100.100.1/300 socket 1000020 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:07.990 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:08.041 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000020
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000020]
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:08.042 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: %<LONG> : Connection to TACACS+ server 172.100.100.1/300 failed [server-private: No], SSL Error:System call error.
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Failed to connect to server 172.100.100.1/300 socket 1000020 - Success
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe attempt 1
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: No more TACACS+ servers to try
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'Invalid Argument'
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: [172.100.100.1/300] Socket created (prob) : 1000021
+RP/0/RP0/CPU0:Dec  6 10:50:08.055 UTC: tacacsd[1139]: Socket bound successfully with source address 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:08.116 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:12.991 UTC: tacacsd[1139]: Errno set as :Resource temporarily unavailable
+RP/0/RP0/CPU0:Dec  6 10:50:13.331 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe thread failed in socket connect (errno=110) Connection timed out, sleeping for 20 seconds
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [tacacs_get_next_server] Look for server [port : 0][private:0][port org:300]
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: [tacacs_get_next_server] Selected server [private:0][port org:300] tls disabled
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Sending error message to client - 'TACACS' detected the 'fatal' condition 'No server available to send the request'
+RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:33.331 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe attempt 2
+RP/0/RP0/CPU0:Dec  6 10:50:33.332 UTC: tacacsd[1139]: [172.100.100.1/300] Socket created (prob) : 1000022
+RP/0/RP0/CPU0:Dec  6 10:50:33.333 UTC: tacacsd[1139]: Socket bound successfully with source address 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: TACACS+ server 172.100.100.1/300 is now UP
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe counter reset after successful connection, server marked UP
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect server not reachable
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect LOCKED
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect : Entry Found
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect : Removed from list
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: queue trylock- success
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: conditional var destroy : [0]
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: register for detach
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [<LONG>] Entry action : 2
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [<LONG>] bytes to write : 8 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :8 : action : 2 sock_fd:1000020
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect: Entry deleted
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [prob] Single connect: Server status : 1
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: Found thread structure pointer in cancellation routine
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] reading data: 4
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] Exit bytes read : 8
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Detach operation
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Detach operation for fd: 1000020
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: closing the socket 1000020
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: CHECK_LIMIT current: 0 (qsize:0)
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :2
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:33.395 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: CHECK_LIMIT current: 0 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Reuse address option set on socket
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Keepalive option set on socket
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Socket bound successfully with source address 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Connection success!!
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Socket connected successfully
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Socket 1000023 to 172.100.100.1/300 opened
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.568 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.619 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.888 UTC: tacacsd[1139]: %SECURITY-PKI-6-LOG_INFO : Certificate verified successfully
+RP/0/RP0/CPU0:Dec  6 10:50:38.888 UTC: tacacsd[1139]: %<LONG> : SSL Certificate verification: Peer certificate verified successfully
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: Incrementing Authentication counter
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.897 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Added last used server = 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Option : 67
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Connection ready status : Success[0][opt67]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Incrementing Exec Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Grab the Attributes
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Unsupported method <notset>
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 0 meth 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [session E] packet AUTHOR/START selected server 172.100.100.1/300 socket 1000023 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Encrypted: [session E] packet AUTHOR/START selected server 172.100.100.1/300 socket 1000023 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_connect_handler] event for sock 1000023 ev 2 session_id 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_connect_handler] Checking req 14 ...
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Session_id is 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Session_id is 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 2 session_id 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Incrementing Exec Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Packet AUTHOR/START (session E) to server 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session_id is 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 1 session_id 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session id match : 14 == 14
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: V0 REPLY (session E000000) from server 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session e, len 18
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Grab the Attributes
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: ACCT Options send : 128
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Option : 128
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Connection ready status : Success[0][opt128]
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Unsupported method <notset>
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.071 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Incrementing Exec Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.786 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: Incrementing Command Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.787 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Connection ready status : Success[0][opt131]
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Incrementing Command Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:39.789 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:40.034 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Incrementing Command Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.035 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Incrementing Authentication counter
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.571 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:40.573 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Added last used server = 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:44.557 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: Incrementing Authentication counter
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.558 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.563 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:44.564 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Added last used server = 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Incrementing Authentication counter
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.677 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:46.679 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.372 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: Attach socket handler for condition 0x10B [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: Incrementing Command Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.373 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Connection ready status : Success[0][opt131]
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Attach socket handler for condition 0x10B [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Incrementing Command Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.375 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [session 12F00EF] packet AUTHOR/START selected server 172.100.100.1/300 socket 1000023 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: Encrypted: [session 12F00EF] packet AUTHOR/START selected server 172.100.100.1/300 socket 1000023 TLS: Enabled
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.624 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: Attach socket handler for condition 0x10B [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: Incrementing Command Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: Packet AUTHOR/START (session 12F00EF) to server 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.625 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session 12f00ef, len 77
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Added last used server = 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [AUTHEN] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Incrementing Authentication counter
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:50.663 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Dispatching Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Invoke api for Message type : 3
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: AUTH Options send : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Option : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Connection ready status : Success[0][opt0]
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:50.669 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Added last used server = 0.0.0.0
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 3001 meth 6
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Incrementing Command Authorization counter
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.676 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Connection ready status : Success[0][opt131]
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Tacacs server group method <unknown method value>
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Incrementing Command Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.678 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Connection ready status : Success[0][opt131]
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Unsupported method <notset>
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Incrementing Exec Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.927 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Dispatching Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Invoke api for Message type : 7
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: ACCT Options send : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Option : 131
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Connection ready status : Success[0][opt131]
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: [ACCT] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Unsupported method <notset>
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.930 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: Incrementing Exec Accounting counter
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: Attach socket handler for condition 0x109 [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.931 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Exit, No data available to read from fd :192
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Session id match : start
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Enter free/remove timer
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Sending reply to client by TACACSD
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Single connect discon reg
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: [<LONG>] Key not found for action :1
+RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Error while attaching event tacacs_sock_handler
+RP/0/RP0/CPU0:Dec  6 10:50:53.376 UTC: tacacsd[1139]: Successfully acquired lock for sock mutex
+RP/0/RP0/CPU0:Dec  6 10:50:53.376 UTC: tacacsd[1139]: Releasing acquired lock for sock mutex
+RP/0/RP0/CPU0:Dec  6 10:50:57.931 UTC: tacacsd[1139]: Errno set as :Resource temporarily unavailable
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [msg_call_back] Message recieved from client : tacacs
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Dispatching Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Invoke api for Message type : 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: author Options send : 64
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Enter enque function
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Option : 64
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [tacacs_req_enqueue] Enqueuing request cnt: 0 : CHECK_LIMIT
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: CHECK_LIMIT current: 1 (qsize:1)
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Checking server 172.100.100.1 ...
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: New server selected [up: 1][del: 0]
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Selected server - 172.100.100.1/300
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Connection ready status : Success[0][opt64]
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [AUTHOR] Remove the terminating null char
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [AUTHOR] Authen vars mthd 2 meth 5
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: Server present in the HostQ
+RP/0/RP0/CPU0:Dec  6 10:51:13.255 UTC: tacacsd[1139]: [<LONG>] Add entry in timer->list: 0
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [tacacs_connect_handler] enter
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [<LONG>] Entry action : 1
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [<LONG>] bytes to write : 25 cnt : 0
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [<LONG>] exit bytes written  :25 : action : 1 sock_fd:1000023
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Entry :192
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] Entry
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] reading : 4
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] reading : 4 attempt: 1
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] reading data: 21
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] Exit bytes read : 25
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: Attach socket handler for condition 0x10A [fd: 1000023]
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [tacacs_sock_modify_hdlr] Done with action :1
+RP/0/RP0/CPU0:Dec  6 10:51:13.256 UTC: tacacsd[1139]: [read_data] Entry

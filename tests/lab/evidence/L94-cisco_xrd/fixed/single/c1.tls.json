@@ -1,8 +1,8 @@
 [
   {
     "server": "172.100.100.1:300",
-    "device_port": 43574,
-    "syn_at": "2026-12-06T10:32:04.309419Z",
+    "device_port": 30212,
+    "syn_at": "2026-12-06T10:47:52.674245Z",
     "answer": "syn-ack",
     "device_tls_records": 0,
     "server_tls_records": 0,
@@ -10,12 +10,12 @@
     "server_payload_bytes": 0,
     "incomplete": false,
     "end": "server-rst",
-    "end_at": "2026-12-06T10:32:04.310225Z"
+    "end_at": "2026-12-06T10:47:52.675213Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 39690,
-    "syn_at": "2026-12-06T10:32:04.373343Z",
+    "device_port": 63457,
+    "syn_at": "2026-12-06T10:47:52.737969Z",
     "answer": "syn-ack",
     "device_tls_records": 0,
     "server_tls_records": 0,
@@ -23,26 +23,26 @@
     "server_payload_bytes": 0,
     "incomplete": false,
     "end": "server-rst",
-    "end_at": "2026-12-06T10:32:04.374031Z"
+    "end_at": "2026-12-06T10:47:52.738937Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 40552,
-    "syn_at": "2026-12-06T10:32:29.642213Z",
+    "device_port": 54687,
+    "syn_at": "2026-12-06T10:48:18.006479Z",
     "answer": "syn-ack",
     "device_tls_records": 0,
     "server_tls_records": 0,
     "device_payload_bytes": 0,
     "server_payload_bytes": 0,
-    "device_fin_at": "2026-12-06T10:32:29.653594Z",
+    "device_fin_at": "2026-12-06T10:48:18.01813Z",
     "incomplete": false,
     "end": "device-fin",
-    "end_at": "2026-12-06T10:32:29.653594Z"
+    "end_at": "2026-12-06T10:48:18.01813Z"
   },
   {
     "server": "172.100.100.1:300",
-    "device_port": 35477,
-    "syn_at": "2026-12-06T10:32:34.827871Z",
+    "device_port": 59276,
+    "syn_at": "2026-12-06T10:48:23.26137Z",
     "answer": "syn-ack",
     "client_hello": {
       "legacy_version": 771,
@@ -144,9 +144,9 @@
     "device_tls_records": 79,
     "server_tls_records": 81,
     "device_payload_bytes": 11024,
-    "server_payload_bytes": 5274,
-    "server_flight_at": "2026-12-06T10:32:34.841151Z",
-    "device_reply_at": "2026-12-06T10:32:35.11078Z",
+    "server_payload_bytes": 5275,
+    "server_flight_at": "2026-12-06T10:48:23.274621Z",
+    "device_reply_at": "2026-12-06T10:48:23.538086Z",
     "incomplete": false,
     "end": "open",
     "end_at": "0001-01-01T00:00:00Z"
