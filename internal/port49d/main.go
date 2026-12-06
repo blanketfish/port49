@@ -12,7 +12,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base32"
 	"encoding/json"
@@ -56,9 +55,7 @@ import (
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
-	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/keyring"
-	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -272,19 +269,6 @@ var (
 	stdout io.Writer = os.Stdout
 )
 
-// buildBroker loads what the broker needs and returns its server and the
-// broker, or nils when no broker: block is configured. The daemon asks the
-// broker's policy about quarantine, and nothing else (spec §10). It runs
-// before any listener opens, so a policy typo or an unreadable certificate
-// ends the start with one line rather than surfacing at the first mint. Each
-// error names the config key and the file, so that line says what to go and
-// fix.
-func buildBroker(cfg config.Config, inventoryFrom string, st store.Store, minter *token.Minter, log decision.Emitter,
-	m *metrics.Metrics) (*http.Server, *broker.Broker, error) {
-	srv, b, _, err := buildBrokerAnchor(cfg, inventoryFrom, st, minter, log, m)
-	return srv, b, err
-}
-
 // namedAnchor is a trust anchor the broker read, and the key naming its
 // file, for every line about it (plan 8).
 type namedAnchor struct {
@@ -326,44 +310,25 @@ func distinctAnchors(human, workload namedAnchor) error {
 	return nil
 }
 
-// buildBrokerAnchor is buildBroker with the trust anchors it read, which
-// broker.certificate_status's issuers are checked against (certStatusConfig):
-// the human one from client_ca_file, then the workload one.
-func buildBrokerAnchor(cfg config.Config, inventoryFrom string, st store.Store, minter *token.Minter,
-	log decision.Emitter, m *metrics.Metrics) (*http.Server, *broker.Broker, []namedAnchor, error) {
-	return buildBrokerAnchorWith(cfg, inventoryFrom, st, minter, log, m, nil)
-}
-
-// buildBrokerAnchorWith is buildBrokerAnchor issuing from the CA already read
-// and checked (loaded); nil reads it here.
-func buildBrokerAnchorWith(cfg config.Config, inventoryFrom string, st store.Store, minter *token.Minter,
+// buildBrokerFrom loads what the broker needs from in (preflight's policy and
+// files) and returns its server, the broker and the trust anchors it holds, or
+// nils when no broker: block is configured. It reads no policy and no TLS
+// file: preflight did, before any store was waited for, so a policy typo or
+// an unreadable certificate ends the start with one line rather than surfacing
+// at the first mint. The anchors are what broker.certificate_status's issuers
+// are checked against (certStatusConfig): the human one from client_ca_file,
+// then the workload one. The CA to issue from is the one already read and
+// checked (loaded); nil reads it here. The daemon asks the broker's policy
+// about quarantine, and nothing else (spec §10).
+func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *token.Minter,
 	log decision.Emitter, m *metrics.Metrics, loaded *loadedIssuer) (*http.Server, *broker.Broker, []namedAnchor, error) {
 	if cfg.Broker == nil {
 		return nil, nil, nil, nil
 	}
-	pol, err := loadPolicy(cfg, inventoryFrom)
-	if err != nil {
-		return nil, nil, nil, err
-	}
+	pol, files := in.pol, in.broker
+	var err error
 	now := time.Now()
-	sayPolicy(procOf(cfg), pol, now)
-	sayFailClosed(procOf(cfg), pol, now, m)
-	var cert tls.Certificate
-	var anchorCert *x509.Certificate
-	if cfg.Broker.ClientCAFile != "" {
-		cert, anchorCert, err = broker.LoadTLSAnchor(cfg.Broker.TLSCertFile, cfg.Broker.TLSKeyFile, cfg.Broker.ClientCAFile)
-	} else {
-		cert, err = keyfile.LoadX509KeyPair(cfg.Broker.TLSCertFile, cfg.Broker.TLSKeyFile)
-	}
-	if err != nil {
-		if cfg.Broker.ClientCAFile == "" {
-			// An OIDC-only broker has no client_ca_file to name (plan 7h).
-			return nil, nil, nil, fmt.Errorf("broker TLS files (tls_cert_file %s, tls_key_file %s; an OIDC-only "+
-				"broker has no x509 verifier): %w", cfg.Broker.TLSCertFile, cfg.Broker.TLSKeyFile, err)
-		}
-		return nil, nil, nil, fmt.Errorf("broker TLS files (tls_cert_file %s, tls_key_file %s, client_ca_file %s): %w",
-			cfg.Broker.TLSCertFile, cfg.Broker.TLSKeyFile, cfg.Broker.ClientCAFile, err)
-	}
+	cert, anchorCert := files.cert, files.human.cert
 	// A server certificate outside its validity does not stop the start:
 	// refusing would take device AAA down with the broker. It is said now, in
 	// one line, rather than first showing up as every operator's failed login.
@@ -382,25 +347,13 @@ func buildBrokerAnchorWith(cfg config.Config, inventoryFrom string, st store.Sto
 		fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)
 	})
 	var anchors []namedAnchor
-	human := namedAnchor{key: "broker.client_ca_file", cert: anchorCert}
-	if id := cfg.Broker.Identity; id != nil && !id.Shorthand {
-		human.key = "broker.identity.humans[].trust_anchor_file"
-	}
 	if anchorCert != nil {
-		anchors = append(anchors, human)
+		anchors = append(anchors, files.human)
 	}
 	var workload *broker.Workload
-	if f := cfg.Broker.WorkloadCAFile; f != "" {
-		wa, err := broker.ReadAnchor(f)
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("broker.identity.machines[].trust_anchor_file %s: %w", f, err)
-		}
-		w := namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: wa}
-		if err := distinctAnchors(human, w); err != nil {
-			return nil, nil, nil, err
-		}
-		anchors = append(anchors, w)
-		workload = &broker.Workload{Anchor: wa, TrustDomains: cfg.Broker.Identity.X509Machine.TrustDomains}
+	if w := files.workload; w != nil {
+		anchors = append(anchors, *w)
+		workload = &broker.Workload{Anchor: w.cert, TrustDomains: cfg.Broker.Identity.X509Machine.TrustDomains}
 	}
 	b := &broker.Broker{Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
 		MaxSessionAge: cfg.Session.MaxSessionAgeDefault, BatchMax: cfg.Broker.BatchMax,
@@ -992,6 +945,15 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
 	lim := limits.New(cfg.Limits, time.Now)
 
+	// Everything this start reads that is not the store, before the store is waited for: the policy, the
+	// broker's files, the device keys and the RFC 9887 files. A fault in any of them ends the start at
+	// once, with the store never asked; before this, a cold start waited start_timeout for etcd first,
+	// and a run after a store gone waited with no deadline, and named the fault only then.
+	in, ferrs := preflight(cfg, inventoryFrom, false, m)
+	if len(ferrs) > 0 {
+		return ferrs[0]
+	}
+
 	// Everything that holds a credential, a principal or a context is sealed
 	// before it reaches the backend (design §8). config.Load has already
 	// refused a config without an encryption key and refused a key that is not
@@ -1078,7 +1040,6 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// cache when one is set). On etcd it is nil, the broker being
 	// port49-broker's (plan 7e), and nothing below writes through it.
 	st := sts.broker
-
 	spool, err := acct.NewSpool(cfg.Accounting.SpoolCapacity, cfg.Accounting.SpoolPath, log, m)
 	if err != nil {
 		return err
@@ -1122,7 +1083,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// through the Manager (plan 7a); Refresh behind /v1/refresh is plan 7b's.
 	sessions := session.New(st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
 
-	brokerSrv, brk, anchors, err := buildBrokerAnchor(cfg, inventoryFrom, st, minter, log, m)
+	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, st, minter, log, m, nil)
 	if err != nil {
 		stopSpool()
 		<-spoolDone
@@ -1131,41 +1092,21 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	wirePasswordSignIn(ctx, cfg, brk, keys, m, nil, stderr)
 	// The policy in force: the broker's, or with no broker the one policy:
 	// names, which port49d admits from and asks about quarantine (plan 7e),
-	// loaded as the broker loads it, and said the same. Nil with neither:
-	// the admission index config.Load built.
+	// compiled and said by preflight, once. Nil with neither: the admission
+	// index config.Load built.
 	var live *policy.Live
 	switch {
 	case brk != nil:
 		live = brk.Policy
-	case cfg.Policy != nil:
-		pol, err := loadPolicy(cfg, inventoryFrom)
-		if err != nil {
-			stopSpool()
-			<-spoolDone
-			return err
-		}
-		now := time.Now()
-		sayPolicy(procOf(cfg), pol, now)
-		sayFailClosed(procOf(cfg), pol, now, m)
-		live = policy.NewLive(pol)
+	case in.pol != nil:
+		live = policy.NewLive(in.pol)
 	}
-	// The device keys in force: the policy's, each secret read now and at
-	// every reload (decision 53). port49-broker serves no device: no keys.
-	var dk *liveKeys
-	if live != nil && cfg.Role == config.RoleDaemon {
-		dk = newLiveKeys(cfg.Secrets, cfg.KeySecretRefs)
-		kb, err := dk.build(live.Load())
-		if err != nil {
-			stopSpool()
-			<-spoolDone
-			return fmt.Errorf("%s %s: %w", policyKey(cfg), cfg.Policy.File, err)
-		}
-		dk.put(kb)
-		// spec §10: a version whose retire_after has passed, an accept version
-		// with none, said at start as config's notices were.
-		for _, n := range keyset.Notices(live.Load().KeySets(), time.Now()) {
-			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), n)
-		}
+	// The device keys in force: the policy's, built by preflight before the
+	// store and put in force here (decision 53). port49-broker serves no
+	// device: no keys.
+	dk := in.keys
+	if dk != nil {
+		dk.put(in.keyBuild)
 	}
 	if startDoc != nil {
 		persistStart(procOf(cfg), cfg.InventoryService, coldPick{p: startDoc, from: startFrom}, m)
@@ -1418,12 +1359,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	var tl *tlsListener
 	var tlsChecker *certstatus.Checker
 	var tlsErr error
-	if cfg.TLSListener != nil {
-		var files tlsFiles
-		var sum [32]byte
-		if files, sum, tlsErr = readTLSFiles(*cfg.TLSListener, false); tlsErr == nil {
-			tl, tlsChecker, tlsErr = tlsListenerFrom(cfg, files, sum, m, sayf, tlsDeviceSource(cfg, live))
-		}
+	if in.tls != nil {
+		tl, tlsChecker, tlsErr = tlsListenerFrom(cfg, in.tls.files, in.tls.sum, m, sayf, tlsDeviceSource(cfg, live))
 	}
 	if tlsErr != nil {
 		closeMetrics()

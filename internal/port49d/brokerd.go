@@ -539,6 +539,12 @@ func runBroker(parent context.Context, cfgPath string) error {
 		return fmt.Errorf("broker.state_dir: %w", err)
 	}
 	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
+	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
+	// ends the start at once rather than after start_timeout on etcd that does not answer.
+	in, ferrs := preflight(cfg, inventoryFrom, false, m)
+	if len(ferrs) > 0 {
+		return ferrs[0]
+	}
 	keys, err := cfg.EncryptionKeys()
 	if err != nil {
 		return err
@@ -593,7 +599,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	go func() { defer wg.Done(); bs.raw.FollowWitnessLive(ctx, wit.followed) }()
 
 	minter := token.NewMinter(bs.st, log, rand.Reader, tagKey, time.Now, cfg.Token.CandidateCap)
-	brokerSrv, brk, anchors, err := buildBrokerAnchorWith(cfg, inventoryFrom, bs.st, minter, log, m, bs.issuer)
+	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, bs.st, minter, log, m, bs.issuer)
 	if err != nil {
 		return err
 	}
