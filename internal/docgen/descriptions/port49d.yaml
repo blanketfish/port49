@@ -49,7 +49,7 @@ _intro: |
   - a secret file that holds only a newline
   - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
-  The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. With the store down and a key or policy fault together, port49d retries every 5 s and its metrics endpoint goes away between tries, so expect a scrape-down alert rather than the store alert.
+  The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert rather than the store alert.
 
 listen: "Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart."
 metrics_listen: "Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart."

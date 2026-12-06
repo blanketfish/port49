@@ -53,7 +53,7 @@ What the check cannot see, because it reads no secret:
 - a secret file that holds only a newline
 - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
-The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. With the store down and a key or policy fault together, port49d retries every 5 s and its metrics endpoint goes away between tries, so expect a scrape-down alert rather than the store alert.
+The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert rather than the store alert.
 
 ## Top-level keys
 
