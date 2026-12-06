@@ -276,10 +276,19 @@ func (s *Store) missingGrant(g Grant, do func() error) func() error {
 		if g.RangeEnd != "" {
 			flag = "--prefix=true "
 		}
-		return fmt.Errorf("%w; %w: %s on %s: etcdctl role grant-permission %s %s %s%s ('port49d store-roles' output grants it)",
-			err, ErrMissingGrant, perm, g.Key, g.Role, perm, flag, g.Key)
+		return &grantError{raw: err, msg: fmt.Sprintf("%v; %v: %s on %s: etcdctl role grant-permission %s %s %s%s "+
+			"('port49d store-roles' output grants it)", err, ErrMissingGrant, perm, g.Key, g.Role, perm, flag, g.Key)}
 	}
 }
+
+// grantError is a refusal named as a missing grant; raw is etcd's refusal.
+type grantError struct {
+	raw error
+	msg string
+}
+
+func (e *grantError) Error() string   { return e.msg }
+func (e *grantError) Unwrap() []error { return []error{e.raw, ErrMissingGrant} }
 
 // proveGrants runs requiredProbes. An outage ends the start at once. A
 // refusal is named as a missing grant only once some required probe has
@@ -288,7 +297,7 @@ func (s *Store) missingGrant(g Grant, do func() error) func() error {
 // roles instead, since the grant the first probe names is likely held
 // already.
 func (s *Store) proveGrants(ctx context.Context, broker bool, scope Scope) error {
-	var first error
+	var first, firstRaw error
 	answered := false
 	for _, p := range s.requiredProbes(ctx, broker, scope) {
 		err := p.do()
@@ -302,6 +311,10 @@ func (s *Store) proveGrants(ctx context.Context, broker bool, scope Scope) error
 			return fmt.Errorf("%s: %w", p.what, err)
 		case first == nil && !answered:
 			first = fmt.Errorf("%s: %w", p.what, err)
+			var ge *grantError
+			if errors.As(err, &ge) {
+				firstRaw = fmt.Errorf("%s: %w", p.what, ge.raw)
+			}
 		case first == nil:
 			return fmt.Errorf("%s: %w", p.what, err)
 		}
@@ -318,7 +331,7 @@ func (s *Store) proveGrants(ctx context.Context, broker bool, scope Scope) error
 		who, user = fmt.Sprintf("etcd user %q", s.user), s.user
 	}
 	return fmt.Errorf("%w: %s is refused every grant its role holds: check that 'etcdctl user get %s' lists %s, "+
-		"and apply 'port49d store-roles' output", ErrRefused, who, user, role)
+		"and apply 'port49d store-roles' output (first refused: %v)", ErrRefused, who, user, role, firstRaw)
 }
 
 // judgeProbes runs probes: the broker's must answer, the daemon's must be
@@ -491,7 +504,16 @@ func (s *Store) CheckIdentityAt(ctx context.Context, broker bool, scope Scope) e
 	if err := s.proveGrants(ctx, broker, ScopeDirectory); err != nil {
 		return err
 	}
-	probes := []probe{
+	if err := judgeProbes(broker, s.directoryJudgedProbes(ctx)); err != nil {
+		return err
+	}
+	return s.checkGrantsWith(ctx, broker, s.k.beyondDirectoryDaemon)
+}
+
+// directoryJudgedProbes are a directory keyspace's probes: the broker's must
+// answer, the daemon's be refused. Their families are directoryFamilies.
+func (s *Store) directoryJudgedProbes(ctx context.Context) []probe {
+	return []probe{
 		{"writing " + s.k.family(famMark), func() error { return s.probeWrite(ctx, famMark) }},
 		{"writing " + s.k.family(famLift), func() error { return s.probeWrite(ctx, famLift) }},
 		{"reading " + s.k.family(famLift), func() error { return s.probeRead(ctx, famLift) }},
@@ -511,10 +533,6 @@ func (s *Store) CheckIdentityAt(ctx context.Context, broker bool, scope Scope) e
 			return unavailable(err)
 		}},
 	}
-	if err := judgeProbes(broker, probes); err != nil {
-		return err
-	}
-	return s.checkGrantsWith(ctx, broker, s.k.beyondDirectoryDaemon)
 }
 
 // beyondDirectoryDaemon says what a grant on [key, end) reaches that the

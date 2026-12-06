@@ -135,6 +135,23 @@ func TestTheBrokersRequiredProbesAreEveryFamilyItsGrantCovers(t *testing.T) {
 						t.Errorf("directory family %q is not a shared family", fam)
 					}
 				}
+				// The families the directory's judged probes touch, less the enrollment
+				// mark's key, are exactly directoryFamilies: a new one fails here.
+				var judged, want []string
+				for _, p := range s.directoryJudgedProbes(context.Background()) {
+					key := strings.TrimPrefix(strings.TrimPrefix(p.what, "reading "), "writing ")
+					if key != s.k.enrollmentMark() && !slices.Contains(judged, key) {
+						judged = append(judged, key)
+					}
+				}
+				for _, fam := range directoryFamilies {
+					want = append(want, s.k.family(fam))
+				}
+				slices.Sort(judged)
+				slices.Sort(want)
+				if !slices.Equal(judged, want) {
+					t.Errorf("directory judged probes touch %q, directoryFamilies are %q", judged, want)
+				}
 				if !slices.Equal(brokerFamilies(ScopeDirectory), directoryFamilies) ||
 					!slices.Contains(directoryFamilies, famMark) {
 					t.Error("the directory broker's families are not directoryFamilies")
@@ -316,7 +333,9 @@ func TestAnIdentityWithNoRoleIsNotToldToGrantAPermission(t *testing.T) {
 					role = RoleBroker
 				}
 				if err == nil || errors.Is(err, ErrMissingGrant) || !errors.Is(err, ErrRefused) ||
-					!strings.Contains(err.Error(), "'etcdctl user get port49-norole' lists "+role) {
+					!strings.Contains(err.Error(), "'etcdctl user get port49-norole' lists "+role) ||
+					!strings.Contains(err.Error(), "(first refused: reading /port49/v1/") ||
+					strings.Contains(err.Error(), "grant-permission") {
 					t.Fatalf("a user with no role: %v", err)
 				}
 			})
