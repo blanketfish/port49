@@ -80,6 +80,8 @@ func TestL95(t *testing.T) {
 	evDir := filepath.Join(root, "tests/lab/evidence", "L95-"+p.Name)
 
 	l := labFor(t, sel[0])
+	// L95 is closed: a rerun overwrites its evidence only when PORT49_LAB_REMEASURE names it.
+	l.guardClosed(t, "L95")
 	q := newQualEnv(t, l)
 	q.guard()
 	if err := testpki.WriteLab(filepath.Join(root, slicePKIDir), sliceEmail, time.Now()); err != nil {
