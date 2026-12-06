@@ -130,6 +130,11 @@ type reloader struct {
 	// together is the pair of versions, policy and inventory, last refused
 	// together, so a combined refusal is said once per pair (loadBoth).
 	together string
+	// baseline is where this process keeps what the inventory diff reads of
+	// the bundle it last had in force (baselinePath, #86); empty turns the
+	// feature off. baselineUnkept is the bundle whose failed write was said,
+	// so a baseline that cannot be kept is said once until a write succeeds.
+	baseline, baselineUnkept string
 	// cfgPath is port49d.yaml, whose inventory.max_removed_percent SIGHUP
 	// re-reads (plan 6a, I1); run sets it.
 	cfgPath string
@@ -759,11 +764,11 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	}
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
-	rep := bundle.Diff(old, pol, now)
+	rep, base := swapDiff(old, pol, now)
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.after(ctx, "policy and inventory", rep, pol, now)
+	r.after(ctx, "policy and inventory", rep, base, pol, now)
 	r.sayPolicyMatch()
 	return true
 }
@@ -990,10 +995,10 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.metrics.InventoryReloads.WithLabelValues("applied").Inc()
 	now := r.swap(pol, kb)
 	r.refused = ""
-	rep := bundle.Diff(old, pol, now)
+	rep, base := swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.after(ctx, "inventory", rep, pol, now)
+	r.after(ctx, "inventory", rep, base, pol, now)
 	r.sayPolicyMatch()
 	r.retryKeys(ctx, "inventory reloaded")
 }
@@ -1150,7 +1155,8 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 	r.invRefused = ""
 	r.sayf("policy reloaded (%s): %s replaces %s (bundle %s); %d device(s) quarantined now, %d before\n",
 		trigger, pol.Source, old.Source, pol.Bundle, quarantinedAt(pol, now), quarantinedAt(old, now))
-	r.after(ctx, "policy", bundle.Diff(old, pol, now), pol, now)
+	rep, base := swapDiff(old, pol, now)
+	r.after(ctx, "policy", rep, base, pol, now)
 	r.sayPolicyMatch()
 	return true
 }
@@ -1207,11 +1213,11 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 	// A policy edit refused against the inventory replaced is tried again
 	// against this one at the next polls, as the other way round (C3).
 	r.refused = ""
-	rep := bundle.Diff(old, pol, now)
+	rep, base := swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", trigger, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now),
 		len(pol.AdmissionRefusals()))
-	r.after(ctx, "inventory", rep, pol, now)
+	r.after(ctx, "inventory", rep, base, pol, now)
 	r.retryKeys(ctx, "inventory reloaded")
 }
 
@@ -1303,11 +1309,13 @@ func (r *reloader) swap(pol *policy.Policy, kb keyBuild) time.Time {
 // the refresh that carries the bundle into live contexts. file, "policy" or
 // "inventory", names the file whose swap it was: the security line's prefix
 // says which file changed access.
-func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, pol *policy.Policy, now time.Time) {
+func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, base bundle.Baseline,
+	pol *policy.Policy, now time.Time) {
 	if n := r.securityEvents(rep, now); n > 0 {
 		r.sayf("%s: %d security change(s) written as inventory_change records "+
 			"(spec §10)\n", file, n)
 	}
+	r.keepBaseline(base)
 	sayPolicy(r.procName(), pol, now)
 	if r.generic != nil {
 		r.generic.record(pol, now)
@@ -1344,6 +1352,65 @@ func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 		r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
 	}
 	return len(changes)
+}
+
+// diffAtStart compares the bundle in force with the one this process last had
+// in force, kept at r.baseline, and writes the records a swap onto it would
+// have (#86). A first start, or a copy that is missing or unreadable, is one
+// line and compared with nothing; the diff never holds a start. Either way the
+// bundle in force is kept for the next start. The same bundle says nothing.
+func (r *reloader) diffAtStart(now time.Time) {
+	if r.baseline == "" {
+		return
+	}
+	pol := r.live.Load()
+	base := bundle.BaselineOf(pol, now)
+	old, ok, err := readBaseline(r.baseline)
+	switch {
+	case err != nil:
+		r.sayf("inventory at start: the earlier bundle at %s is passed over: %s; this start is not compared with "+
+			"one, and the next start is compared with this one\n", r.baseline, oneLine(err))
+	case !ok:
+		r.sayf("inventory at start: no earlier bundle at %s; this start is not compared with one, and the next "+
+			"start is compared with this one\n", r.baseline)
+	case old.Bundle == pol.Bundle:
+		return
+	default:
+		rep := bundle.DiffBaselines(old, base, now)
+		n := r.securityEvents(rep, now)
+		r.sayf("inventory at start: %s since the bundle last in force (%s); %d security change(s) written as "+
+			"inventory_change records (spec §10)\n", rep.Summary(), r.baseline, n)
+	}
+	r.keepBaseline(base)
+}
+
+// swapDiff is bundle.Diff(old, pol, now) and the baseline of pol it built,
+// which the swap's after keeps instead of building it a second time.
+func swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
+	base := bundle.BaselineOf(pol, now)
+	return bundle.DiffBaselines(bundle.BaselineOf(old, now), base, now), base
+}
+
+// keepBaseline keeps base as the bundle this process last had in force. A
+// write that fails is said once, until one succeeds.
+func (r *reloader) keepBaseline(base bundle.Baseline) {
+	// A start may run on an inventory with no device, but a baseline naming
+	// none is refused as hollow (readBaseline): keep nothing, so the next start
+	// says it has nothing to compare with.
+	if r.baseline == "" || len(base.Devices) == 0 {
+		return
+	}
+	err := writeBaseline(r.cfg, r.baseline, base)
+	if err == nil {
+		r.baselineUnkept = ""
+		return
+	}
+	if r.baselineUnkept != "" {
+		return
+	}
+	r.baselineUnkept = base.Bundle
+	r.sayf("inventory: the bundle in force (%s) could not be kept at %s: %s; until it is, a restart is compared "+
+		"with an older bundle or with none\n", base.Bundle, r.baseline, oneLine(err))
 }
 
 // refresh runs one refresh pass and schedules the next. A pass the store

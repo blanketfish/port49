@@ -97,8 +97,15 @@ type Report struct {
 // Diff compares two bundles. A scope is compared only where both declare it:
 // a scope a policy edit added or removed is the policy diff's (spec §12).
 func Diff(old, new *policy.Policy, now time.Time) Report {
+	return DiffFrom(BaselineOf(old, now), new, now)
+}
+
+// DiffBaselines is Diff over two baselines: it reads nothing of a policy, so
+// a swap and a start (#86) share it, and a caller that keeps new's baseline
+// builds it once.
+func DiffBaselines(old, new Baseline, now time.Time) Report {
 	rep := Report{From: old.Bundle, To: new.Bundle}
-	before, after := byName(old.Devices()), byName(new.Devices())
+	before, after := baselineByName(old.Devices), baselineByName(new.Devices)
 	names := unionNames(before, after)
 	changed := map[string]bool{}
 	add := func(c Change) {
@@ -118,7 +125,7 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 			// An added device that is admitted starts being answered, and its
 			// addresses are new capture targets: a security change, as a
 			// device already in inventory becoming admitted is (N5).
-			state := admissionState(new, name, now)
+			state := admissionState(new, n, now)
 			add(Change{Kind: DeviceAdded, Device: name, Platform: n.Platform, To: state, Security: state == "admitted"})
 		case !inNew:
 			rep.Removed++
@@ -140,8 +147,6 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 			for _, a := range minus(o.Addresses, n.Addresses) {
 				add(Change{Kind: AddressRemoved, Device: name, Platform: n.Platform, Address: a.String()})
 			}
-			ro, _ := old.Admitted(name)
-			rn, _ := new.Admitted(name)
 			// A key_ref change moves the device onto another key — a pin in
 			// the inventory can pick a weaker or a shared one — and a device
 			// becoming admitted starts being answered: both are security
@@ -151,13 +156,13 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 			// A transport change swaps the device's credential, a shared key
 			// for a certificate or back (decision 50 ruling 4): a security
 			// change, and the key_ref change it implies is not said twice.
-			if ot, nt := o.EffectiveTransport(), n.EffectiveTransport(); ot != nt {
+			if ot, nt := o.Transport, n.Transport; ot != nt {
 				add(Change{Kind: TransportChanged, Device: name, Platform: n.Platform, From: ot, To: nt, Security: true})
-			} else if ro.Refused == "" && rn.Refused == "" && ro.KeyRef != rn.KeyRef {
-				add(Change{Kind: KeyRefChanged, Device: name, Platform: n.Platform, From: ro.KeyRef, To: rn.KeyRef,
+			} else if o.Refused == "" && n.Refused == "" && o.KeyRef != n.KeyRef {
+				add(Change{Kind: KeyRefChanged, Device: name, Platform: n.Platform, From: o.KeyRef, To: n.KeyRef,
 					Security: true})
 			}
-			if so, sn := admissionState(old, name, now), admissionState(new, name, now); so != sn {
+			if so, sn := admissionState(old, o, now), admissionState(new, n, now); so != sn {
 				add(Change{Kind: AdmissionChanged, Device: name, Platform: n.Platform, From: so, To: sn,
 					Security: sn == "admitted"})
 			}
@@ -169,7 +174,7 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 	// is unique. The address_added and address_removed of the two devices are
 	// still written: each is true of its device.
 	holder := map[netip.Addr]string{}
-	for _, d := range old.Devices() {
+	for _, d := range old.Devices {
 		for _, a := range d.Addresses {
 			holder[a] = d.Name
 		}
@@ -186,24 +191,26 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 			}
 		}
 	}
-	oldScopes := map[string]*policy.Scope{}
-	for _, s := range old.Scopes() {
+	oldScopes := map[string]BaselineScope{}
+	for _, s := range old.Scopes {
 		oldScopes[s.Name] = s
 	}
-	for _, s := range new.Scopes() {
+	for _, s := range new.Scopes {
 		os, ok := oldScopes[s.Name]
 		if !ok {
 			continue
 		}
 		security := s.SecurityLog || os.SecurityLog
+		// Both lists and names are sorted: one walk down each, no map.
+		selectedBefore, selectedAfter := cursor{list: os.Selects}, cursor{list: s.Selects}
 		for _, name := range names {
 			var was, is bool
 			platform := ""
 			if d, ok := before[name]; ok {
-				was, platform = os.Selects(d), d.Platform
+				was, platform = selectedBefore.has(name), d.Platform
 			}
 			if d, ok := after[name]; ok {
-				is, platform = s.Selects(d), d.Platform
+				is, platform = selectedAfter.has(name), d.Platform
 			}
 			switch {
 			case is && !was:
@@ -576,14 +583,38 @@ func names(rs []admission.Resolved) string {
 // admissionState is a device's admission in one word. On a policy that does
 // not assess admission every device reads as refused, which nothing acts on,
 // so it is read as admitted: a change there is never classed benign by it.
-func admissionState(p *policy.Policy, name string, now time.Time) string {
-	if r, _ := p.Admitted(name); r.Refused != "" && p.AdmissionAssessed() {
+func admissionState(b Baseline, d *BaselineDevice, now time.Time) string {
+	if d.Refused != "" && b.Assessed {
 		return "refused"
 	}
-	if _, q := p.Quarantined(name, now); q {
-		return "quarantined"
+	for _, s := range d.Quarantine {
+		if s.current(now) {
+			return "quarantined"
+		}
 	}
 	return "admitted"
+}
+
+func baselineByName(devices []BaselineDevice) map[string]*BaselineDevice {
+	out := make(map[string]*BaselineDevice, len(devices))
+	for i := range devices {
+		out[devices[i].Name] = &devices[i]
+	}
+	return out
+}
+
+// cursor answers "is name in list" for names asked in ascending order, over a
+// sorted list: it only moves forward.
+type cursor struct {
+	list []string
+	i    int
+}
+
+func (c *cursor) has(name string) bool {
+	for c.i < len(c.list) && c.list[c.i] < name {
+		c.i++
+	}
+	return c.i < len(c.list) && c.list[c.i] == name
 }
 
 func byName(devices []admission.Device) map[string]admission.Device {
@@ -594,7 +625,7 @@ func byName(devices []admission.Device) map[string]admission.Device {
 	return out
 }
 
-func unionNames(a, b map[string]admission.Device) []string {
+func unionNames[A, B any](a map[string]A, b map[string]B) []string {
 	seen := map[string]bool{}
 	for n := range a {
 		seen[n] = true

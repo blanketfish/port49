@@ -2517,7 +2517,8 @@ yet written, and port49d logs the held counts by stage when it shuts down;
 is the alarm, and this record is the log's own witness.
 
 A sixteenth, `inventory_change`, is a report too: one record per security-relevant change a bundle
-swap made — `{"change": {"kind": "address_added", "address": ..., "from_bundle": ...,
+swap made, or a start onto a bundle other than the one the process last had in force (§10,
+decision 61 ruling 7) — `{"change": {"kind": "address_added", "address": ..., "from_bundle": ...,
 "to_bundle": ...}}` for an address added to a device already in inventory, and `scope_joined`
 or `scope_left` with `"scope"` for a device entering or leaving a scope with `security_log:
 true` (§5.5, §10), `key_ref_changed` with `"from"` and `"to"` for a device's key assignment
@@ -6044,16 +6045,19 @@ Mitigations, designed in rather than documented afterward:
   address added to an existing device — the mint response carries that address back for the
   operator's SSH client to connect to, so a rogue address on a real device's record is a
   credential-capture path (design document §17). `port49 inventory diff` prints both, and every
-  bundle swap writes one `inventory_change` record (§5.7) for each address added to a device
-  already in inventory and each device joining or leaving a scope with `security_log: true`.
+  bundle swap, and every start onto a bundle other than the one the process last had in force,
+  writes one `inventory_change` record (§5.7) for each address added to a device already in
+  inventory and each device joining or leaving a scope with `security_log: true`.
   A device's `key_ref` changing, and a device becoming admitted, are recorded the same way: a
   record's pin can move a device onto a weaker or a shared key.
 - An address that leaves one device and lands on another in one swap is an `address_moved`
   record of its own, and the page alert `port49_inventory_address_moved` (decision 61). On an
   RFC 8907 device whose key comes from a CIDR or attribute key group, port49d names a
   connection by its source address alone, so the move lets the new name's grants be used from
-  hardware that held another's. A move across two swaps is not seen, and neither is one a restart
-  applies: a restart, including a Helm upgrade that rolls the pods, is not a swap.
+  hardware that held another's. A move across two swaps is not seen. A start is compared with the
+  bundle the process last had in force, so a move a restart applies, a Helm upgrade that rolls the
+  pods included, is seen; a process's first start has nothing to compare with and sees none
+  (decision 61 ruling 7).
 - A scope MUST be able to pin a device set explicitly instead of by attribute:
   `match: {name: [leaf-01, leaf-02]}` reads the device's inventory name, as `platform` reads
   its platform (§5.5).
@@ -12145,10 +12149,17 @@ adds a record and a count, it replaces none.
 `port49_inventory_address_moved` fires on any increase over 15m. Onboarding (a new device on a
 fresh address) and an address added to a device nobody held write no `address_moved`, so the page
 does not fire on routine growth. (5) Out of scope: a move across two swaps, removed in one and
-added in the next, and a move a restart applies: a restart, including a Helm upgrade that rolls the
-pods, is not a swap and is not seen, since start runs no diff. (6) No mint hold or quarantine, and no binding of a token to an address: an
+added in the next. A move a restart applies was out of scope too until ruling 7. (6) No mint hold or quarantine, and no binding of a token to an address: an
 edit made before the mint defeats the binding, and a hold delays a legitimate RMA. Crown-jewel
-devices should use `transport: tls` or a name pin to a per-device key.
+devices should use `transport: tls` or a name pin to a per-device key. (7) A start is diffed too
+(issue #86, accepted 2026-12-06; `docs/design/2026-12-06-inventory-diff-at-start-proposal.md`).
+Each process keeps what the diff reads of the bundle it last had in force, rewritten after every
+swap: `<accounting.spool_path>.baseline.json` for port49d, `<broker.state_dir>/baseline.json` for
+port49-broker. A start onto another bundle writes the records a swap would, `from_bundle` naming
+the kept one. Every process diffs its own copy, as every process swaps. A first start, or a copy
+that is missing or unreadable, is said in one line and compared with nothing, and the diff never
+holds a start. Both inventory alerts also fire on a nonzero count in a process started within
+their window, since a start counts before its first scrape.
 
 ---
 

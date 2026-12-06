@@ -279,10 +279,19 @@ func MetricsPage(ms []Metric, as []Alert) string {
 		b.WriteString("\n## process\n\nThe standard Prometheus process collector adds the `process_*` series " +
 			"(CPU time, open file descriptors, memory, start time).")
 		if links := alertsOn(processStart, as); len(links) > 0 {
-			fmt.Fprintf(&b, " `process_start_time_seconds` is read by %s, which gate a refresh timestamp on "+
-				"uptime so that a fresh start does not fire them.", strings.Join(links, " and "))
+			fmt.Fprintf(&b, " `process_start_time_seconds` is read by %s, which compare a timestamp or a "+
+				"count with the process's uptime, so that a fresh start neither fires a stale timestamp nor "+
+				"hides a count it made.", joinAnd(links))
 		}
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// joinAnd is items as prose: "a", "a and b", "a, b and c".
+func joinAnd(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }

@@ -1637,7 +1637,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "address_moved", severity: "page"}
             exp_annotations:
-              summary: "An address moved from one device to another in a source-of-truth edit. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, and neither is one applied by a restart (including a Helm upgrade that rolls the pods), which is not a swap."
+              summary: "An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
   # The first move of a process: the series exists at 0 (internal/daemon/metrics creates it at start) and
   # the first event takes it to 1. It must page; a series first seen at 1 would read as no increase.
@@ -1650,7 +1650,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "address_moved", severity: "page"}
             exp_annotations:
-              summary: "An address moved from one device to another in a source-of-truth edit. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, and neither is one applied by a restart (including a Helm upgrade that rolls the pods), which is not a swap."
+              summary: "An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
   # No move (onboarding writes device_added and address_added, never address_moved), and a count that
   # stopped rising, do not page.
@@ -1669,6 +1669,71 @@ tests:
     input_series:
       - {series: "port49_inventory_changes_total{instance=\"a\",kind=\"address_moved\"}", values: "0+1x80"}
     alert_rule_test:
+      - eval_time: 70m
+        alertname: port49_inventory_privilege_changes
+        exp_alerts: []
+  # A start counts before its first scrape (#86): the series is first seen at 1, so increase() reads no
+  # rise. A nonzero count in a process started within the window pages, and goes quiet once the window passes.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"address_moved\"}", values: "1+0x30"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_inventory_address_moved
+        exp_alerts:
+          - exp_labels: {instance: "b", kind: "address_moved", severity: "page"}
+            exp_annotations:
+              summary: "An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
+      - eval_time: 20m
+        alertname: port49_inventory_address_moved
+        exp_alerts: []
+  # A restart whose old process counted 1 and whose new one counts 1 still pages: the labels are the same
+  # across the restart, so increase() sees no rise, and the start time is what tells.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"address_moved\"}", values: "1+0x30"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0 0 0 0 0 300+0x30"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_inventory_address_moved
+        exp_alerts:
+          - exp_labels: {instance: "b", kind: "address_moved", severity: "page"}
+            exp_annotations:
+              summary: "An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
+  # An ordinary restart, with nothing changed, leaves the counter at 0 and does not page.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"address_moved\"}", values: "0+0x30"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_inventory_address_moved
+        exp_alerts: []
+  # A long-running process with a count that stopped rising does not page.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"address_moved\"}", values: "2+0x30"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: port49_inventory_address_moved
+        exp_alerts: []
+  # The privilege-changes alert reads a start the same way, over its own window (1h).
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"device_added\"}", values: "1+0x80"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x80"}
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: port49_inventory_privilege_changes
+        exp_alerts:
+          - exp_labels: {instance: "b", kind: "device_added", severity: "ticket"}
+            exp_annotations:
+              summary: "A source-of-truth edit moved privilege: a device changed key or platform, was admitted or added, gained an address, or entered or left a security_log scope; the inventory_change record names the device."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
       - eval_time: 70m
         alertname: port49_inventory_privilege_changes
         exp_alerts: []
