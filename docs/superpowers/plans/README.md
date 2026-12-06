@@ -8723,6 +8723,18 @@ Status: **written 2026-12-05** (branch `feature/check-config`; eight tasks). It 
 `port49-broker check-config`, and moves the policy and device-key load ahead of the store wait (ruling 1). Spec §5.7
 is untouched: the command writes operator lines, no decision-log record. Lab entries: none.
 
+## Inventory diff at start (#86)
+
+Plan: `docs/superpowers/plans/2026-12-06-inventory-diff-86.md`. Proposal:
+`docs/design/2026-12-06-inventory-diff-at-start-proposal.md` (accepted 2026-12-06, the alert term included).
+
+Status: **written 2026-12-06** (branch `feature/inventory-diff-86`; six tasks). Each process keeps what the bundle
+diff reads of the bundle it last had in force, and a start onto another bundle writes the `inventory_change` records
+a swap would. Both inventory alerts also fire on a count in a freshly started process. Spec §5.7, §10 and decision 61
+ruling 7 change wording only: no new kind, reason code or metric. Lab entries: none.
+
+**Left:** a move across two swaps stays unseen (decision 61 ruling 5).
+
 ---
 
 Plans 8–11 are small and may be merged into a neighbour when written. Renumber nothing;
