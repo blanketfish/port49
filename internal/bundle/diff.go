@@ -100,9 +100,10 @@ func Diff(old, new *policy.Policy, now time.Time) Report {
 	return DiffFrom(BaselineOf(old, now), new, now)
 }
 
-// diffBaselines is Diff over two baselines: it reads nothing of a policy, so
-// a swap and a start (#86) share it.
-func diffBaselines(old, new Baseline, now time.Time) Report {
+// DiffBaselines is Diff over two baselines: it reads nothing of a policy, so
+// a swap and a start (#86) share it, and a caller that keeps new's baseline
+// builds it once.
+func DiffBaselines(old, new Baseline, now time.Time) Report {
 	rep := Report{From: old.Bundle, To: new.Bundle}
 	before, after := baselineByName(old.Devices), baselineByName(new.Devices)
 	names := unionNames(before, after)
@@ -200,15 +201,16 @@ func diffBaselines(old, new Baseline, now time.Time) Report {
 			continue
 		}
 		security := s.SecurityLog || os.SecurityLog
-		selectedBefore, selectedAfter := nameSet(os.Selects), nameSet(s.Selects)
+		// Both lists and names are sorted: one walk down each, no map.
+		selectedBefore, selectedAfter := cursor{list: os.Selects}, cursor{list: s.Selects}
 		for _, name := range names {
 			var was, is bool
 			platform := ""
 			if d, ok := before[name]; ok {
-				was, platform = selectedBefore[name], d.Platform
+				was, platform = selectedBefore.has(name), d.Platform
 			}
 			if d, ok := after[name]; ok {
-				is, platform = selectedAfter[name], d.Platform
+				is, platform = selectedAfter.has(name), d.Platform
 			}
 			switch {
 			case is && !was:
@@ -581,7 +583,7 @@ func names(rs []admission.Resolved) string {
 // admissionState is a device's admission in one word. On a policy that does
 // not assess admission every device reads as refused, which nothing acts on,
 // so it is read as admitted: a change there is never classed benign by it.
-func admissionState(b Baseline, d BaselineDevice, now time.Time) string {
+func admissionState(b Baseline, d *BaselineDevice, now time.Time) string {
 	if d.Refused != "" && b.Assessed {
 		return "refused"
 	}
@@ -593,20 +595,26 @@ func admissionState(b Baseline, d BaselineDevice, now time.Time) string {
 	return "admitted"
 }
 
-func baselineByName(devices []BaselineDevice) map[string]BaselineDevice {
-	out := make(map[string]BaselineDevice, len(devices))
-	for _, d := range devices {
-		out[d.Name] = d
+func baselineByName(devices []BaselineDevice) map[string]*BaselineDevice {
+	out := make(map[string]*BaselineDevice, len(devices))
+	for i := range devices {
+		out[devices[i].Name] = &devices[i]
 	}
 	return out
 }
 
-func nameSet(names []string) map[string]bool {
-	out := make(map[string]bool, len(names))
-	for _, n := range names {
-		out[n] = true
+// cursor answers "is name in list" for names asked in ascending order, over a
+// sorted list: it only moves forward.
+type cursor struct {
+	list []string
+	i    int
+}
+
+func (c *cursor) has(name string) bool {
+	for c.i < len(c.list) && c.list[c.i] < name {
+		c.i++
 	}
-	return out
+	return c.i < len(c.list) && c.list[c.i] == name
 }
 
 func byName(devices []admission.Device) map[string]admission.Device {

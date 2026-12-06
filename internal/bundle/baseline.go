@@ -58,15 +58,15 @@ type BaselineScope struct {
 
 // BaselineOf is what Diff reads of p at now.
 func BaselineOf(p *policy.Policy, now time.Time) Baseline {
+	devices := p.Devices()
 	b := Baseline{Version: BaselineVersion, Bundle: p.Bundle, Assessed: p.AdmissionAssessed(),
-		Devices: []BaselineDevice{}, Scopes: []BaselineScope{}}
+		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}}
 	spans := map[string][]QuarantineSpan{}
 	for _, q := range p.Quarantines(now) {
 		for _, e := range q.Entries {
 			spans[q.Device] = append(spans[q.Device], QuarantineSpan{From: e.From, Until: e.Until, Lapsing: e.Lapsing != ""})
 		}
 	}
-	devices := p.Devices()
 	for _, d := range devices {
 		r, _ := p.Admitted(d.Name)
 		b.Devices = append(b.Devices, BaselineDevice{Name: d.Name, Platform: d.Platform, Addresses: d.Addresses,
@@ -91,5 +91,5 @@ func BaselineOf(p *policy.Policy, now time.Time) Baseline {
 // DiffFrom compares a kept baseline with new, as a swap compares two
 // bundles: the same Report, so a start and a swap share one path.
 func DiffFrom(old Baseline, new *policy.Policy, now time.Time) Report {
-	return diffBaselines(old, BaselineOf(new, now), now)
+	return DiffBaselines(old, BaselineOf(new, now), now)
 }
