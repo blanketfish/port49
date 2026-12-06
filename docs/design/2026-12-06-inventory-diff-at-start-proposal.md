@@ -1,6 +1,6 @@
 # Diffing the bundle at a start (issue #86)
 
-**Date:** 2026-12-06. **Status:** proposed.
+**Date:** 2026-12-06. **Status:** accepted 2026-12-06. The owner took every recommendation in §9, item 4 included: the start-time term only adds pages and weakens no alert.
 
 ## 1. What an operator sees today
 
