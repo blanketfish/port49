@@ -72,6 +72,10 @@ func TestReadBaselinePassesOverWhatItCannotUse(t *testing.T) {
 		"truncated":       put("trunc.json", `{"version":1,`, 0o600),
 		"wrong version":   put("v2.json", `{"version":2,"bundle":"b"}`, 0o600),
 		"writable by all": put("open.json", `{"version":1,"bundle":"b"}`, 0o666),
+		"hollow":          put("hollow.json", `{"version":1,"bundle":"b"}`, 0o600),
+		"no devices":      put("nodev.json", `{"version":1,"bundle":"b","devices":[],"scopes":[]}`, 0o600),
+		"no bundle":       put("nobundle.json", `{"version":1,"devices":[{"name":"a"}],"scopes":[]}`, 0o600),
+		"no scopes":       put("noscopes.json", `{"version":1,"bundle":"b","devices":[{"name":"a"}]}`, 0o600),
 	} {
 		_, ok, err := readBaseline(path)
 		if ok || err == nil {

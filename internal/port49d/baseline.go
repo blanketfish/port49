@@ -49,6 +49,11 @@ func readBaseline(path string) (b bundle.Baseline, ok bool, err error) {
 		return bundle.Baseline{}, false, fmt.Errorf("%s: version %d, this port49 reads %d", path, b.Version,
 			bundle.BaselineVersion)
 	}
+	if b.Bundle == "" || len(b.Devices) == 0 || b.Scopes == nil {
+		// Used, it would read every device in the fleet as added. The writer
+		// never makes one: an empty inventory is never loaded.
+		return bundle.Baseline{}, false, fmt.Errorf("%s: it names no bundle or no device", path)
+	}
 	return b, true, nil
 }
 

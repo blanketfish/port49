@@ -135,7 +135,9 @@ func TestACorruptBaselineIsPassedOverAndReplaced(t *testing.T) {
 		mode os.FileMode
 		why  string
 	}{
-		"truncated":       {`{"version":1,`, 0o600, ""},
+		"truncated": {`{"version":1,`, 0o600, ""},
+		// Used, it would read every device of the fleet as added: thousands of records.
+		"hollow":          {`{"version":1,"bundle":"b"}`, 0o600, "names no bundle or no device"},
 		"writable by all": {`{"version":1,"bundle":"some-older-bundle","devices":[],"scopes":[]}`, 0o666, "writable by its group or others"},
 	}
 	for name, c := range cases {
