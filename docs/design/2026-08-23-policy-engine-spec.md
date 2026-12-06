@@ -5466,7 +5466,7 @@ one it ended because the certificate stopped verifying. The record carries `tran
 | `sni_mismatch` | the ClientHello asked for a server name not in `server_names` | no: declined, and the window stands until it lapses |
 | `early_data_refused` | the ClientHello carried `early_data` (RFC 9887 §5.1.2) | yes |
 | `handshake_timeout` | no handshake within `handshake_timeout` | yes |
-| `handshake_failed` | anything else: a bad signature, a client abort | yes |
+| `handshake_failed` | anything else: a bad signature, a client abort after its first byte | yes |
 
 The path and the identity are judged inside the handshake. The status is judged only once the
 handshake has completed, so the peer has proven it holds the certificate's key: a refusal then is
@@ -10898,6 +10898,7 @@ each where this document and RFC 9887 were silent; Ryan may override any.
   The default is above NX-OS 10.6(2)F's measured 5.00 s client-flight delay, with margin
   (tests/lab/results/L73-cisco_nxos.md); a device whose reply timeout is shorter than its own
   handshake has already lost the exchange, and the deadline frees the slot.
+  A connection closed before any byte is no handshake: no record, no strike (#103).
 - **15. The listener's files reload without a restart.** `cert_file`, `key_file`,
   `client_ca_file` and `intermediates_file` are read again every `reload_interval` (default 1m,
   10s to 1h) and at every SIGHUP. A set whose bytes changed and that loads is swapped in whole
@@ -10936,9 +10937,7 @@ each where this document and RFC 9887 were silent; Ryan may override any.
     discard it before it leaves the host. The record is the authority; L72 records what each
     reference client saw.
   - `port49_connection_events_total` gains `tls_refused`, `transport_mismatch`,
-    `obfuscated_over_tls` and `single_connect_second_connection`.
-    `closed_before_hello` counts a connection the device closed before sending any byte (#103): no
-    record, no strike, no `port49_tls_handshakes_total` count.
+    `obfuscated_over_tls`, `single_connect_second_connection` and `closed_before_hello`.
     `single_connect_second_connection` counts a connection from a device port49 offered
     single-connect to (ruling 20) that port49 serves while an offered connection from the same
     source is still open: the device ignored the offer, or closed and redialed before port49 saw the
