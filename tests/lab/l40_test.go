@@ -82,8 +82,8 @@ func TestJunosRepeatedReauthorization(t *testing.T) {
 			r1Req = w1.Req
 			recs := l.waitForRecords(off, 30*time.Second, func(rs []map[string]any) bool { return len(l40Reauths(rs, sliceUser)) >= 1 })
 			if rs := l40Reauths(recs, sliceUser); len(rs) > 0 && strings.HasPrefix(rs[0].Answer, l40Permit) {
-				revText, revOK := s.revoke(t, "--principal", slicePrincipal)
-				extra = append(extra, "port49 revoke --principal: "+firstLine(revText))
+				_, revOK := s.revoke(t, "--principal", slicePrincipal)
+				extra = append(extra, fmt.Sprintf("port49 revoke --principal succeeded: %v", revOK))
 				if revOK {
 					run.Revoke = time.Now()
 				}
@@ -101,14 +101,20 @@ func TestJunosRepeatedReauthorization(t *testing.T) {
 				if endAt, ended := watchSessionEnd(sh, 60*time.Second); ended {
 					extra = append(extra, fmt.Sprintf("the session ended %s after R2", endAt.Sub(r2Req).Round(time.Second)))
 					run.ProbeEnded = true
+					run.R3Wait = l40R3Skipped
 				} else {
 					probe("after R2")
 					// R3 is recorded and never fails the run.
-					if w3 := awaitReauthorization(t, l, sh, capPath, r2Req.Add(time.Second), l40Wait); !w3.Req.IsZero() {
+					run.R3Wait = l40R3Waited
+					w3 := awaitReauthorization(t, l, sh, capPath, r2Req.Add(time.Second), l40Wait)
+					switch {
+					case !w3.Req.IsZero():
 						extra = append(extra, "R3 request replies: "+reqRow(w3.Req))
-					} else if !w3.Ended.IsZero() || !w3.Dead.IsZero() {
-						extra = append(extra, fmt.Sprintf("R3 wait ended early: session ended %v, transport died %v (%v)",
-							!w3.Ended.IsZero(), !w3.Dead.IsZero(), w3.DeadErr))
+					case !w3.Ended.IsZero():
+						run.R3Wait = l40R3Ended
+					case !w3.Dead.IsZero():
+						run.R3Wait = l40R3Died
+						extra = append(extra, fmt.Sprintf("R3 wait: transport error %v", w3.DeadErr))
 					}
 				}
 			default:
@@ -151,7 +157,7 @@ func TestJunosRepeatedReauthorization(t *testing.T) {
 			note += "\n**Not as the claim says:**\n\n- " + strings.Join(g.Failed, "\n- ") + "\n"
 		}
 		if hits := l73SummaryLeaks(note); len(hits) > 0 {
-			t.Fatalf("INVALID: the note holds %v; nothing written", hits)
+			t.Fatalf("INVALID: the note holds %v; nothing written (invalid %q; failed %v)", hits, g.Invalid, g.Failed)
 		}
 		l.result(t, "L40", junosRepeatClaim, note)
 		if g.Invalid != "" || len(g.Failed) > 0 {

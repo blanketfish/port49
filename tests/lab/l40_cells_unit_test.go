@@ -30,6 +30,7 @@ func l40Repeating(withThird bool) l40Run {
 	}
 	r.WireReqs = len(r.Reauths)
 	r.ProbeFirstLine = "^ unknown command"
+	r.R3Wait = l40R3Waited
 	return r
 }
 
@@ -165,6 +166,68 @@ func TestGradeL40RowsPassTheLeakGate(t *testing.T) {
 		}
 		if strings.Contains(b.String(), "—") {
 			t.Fatal("em dash in prose")
+		}
+	}
+}
+
+func TestGradeL40R3RowSaysWhyThereIsNone(t *testing.T) {
+	cases := []struct{ wait, want string }{
+		{l40R3Waited, "none within 20m of R2"},
+		{l40R3Ended, "session ended"},
+		{l40R3Died, "transport died"},
+		{l40R3Skipped, "no wait ran"},
+	}
+	for _, c := range cases {
+		r := l40Repeating(false)
+		r.R3Wait = c.wait
+		if c.wait == l40R3Skipped {
+			r.ProbeEnded = true
+		}
+		g := gradeL40(r)
+		var got string
+		for _, row := range g.Rows {
+			if strings.HasPrefix(row[0], "R3") {
+				got = row[1]
+			}
+		}
+		if !strings.Contains(got, c.want) {
+			t.Fatalf("%s: R3 row %q, want %q", c.wait, got, c.want)
+		}
+		if g.Answer != "repeats" || g.Invalid != "" {
+			t.Fatalf("%s: %+v", c.wait, g)
+		}
+	}
+}
+
+func TestGradeL40SecondDeniedForAnotherReasonFails(t *testing.T) {
+	r := l40Repeating(true)
+	r.Reauths[1].Answer = "deny policy_no_match"
+	g := gradeL40(r)
+	if g.Answer != "repeats" || len(g.Failed) != 1 || !strings.Contains(g.Failed[0], "deny policy_no_match") {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestGradeL40MissingR1RecordWithWireRequestIsAMismatch(t *testing.T) {
+	r := l40Base()
+	r.Reauths, r.WireReqs = nil, 1
+	g := gradeL40(r)
+	if g.Answer != "" || !strings.Contains(g.Invalid, "R1 has no record") || !strings.Contains(g.Invalid, "do not match the wire") ||
+		strings.Contains(g.Invalid, "no R1 within") {
+		t.Fatalf("%q", g.Invalid)
+	}
+}
+
+func TestGradeL40GapsAreByIndex(t *testing.T) {
+	r := l40Repeating(true)
+	r.Reauths[0].At = time.Time{}
+	g := gradeL40(r)
+	if len(g.Gaps) != 3 || g.Gaps[0] != 0 || g.Gaps[1] != 0 || g.Gaps[2] != 15*time.Minute {
+		t.Fatalf("gaps %v", g.Gaps)
+	}
+	for _, row := range g.Rows {
+		if row[0] == "R1" {
+			t.Fatalf("R1 row must not show another reauth's gap: %v", row)
 		}
 	}
 }

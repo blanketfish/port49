@@ -53,7 +53,16 @@ type l40Run struct {
 	Ended, Dead    time.Time   // from awaitReauthorization, zero if neither
 	ProbeFirstLine string      // the last `show version`'s first body line
 	ProbeEnded     bool
+	R3Wait         string // how R3's wait went when R2 came: one of the l40R3 constants
 }
+
+// How R3's wait went, for the R3 row.
+const (
+	l40R3Waited  = "waited"  // the whole wait ran and no R3 came, or R3 came
+	l40R3Ended   = "ended"   // the session ended during the wait
+	l40R3Died    = "died"    // the transport died during the wait
+	l40R3Skipped = "skipped" // the session ended after R2, so no wait ran
+)
 
 // l40Grade is the note's verdict: Answer is "repeats" or "once" when measured, "" when Invalid.
 type l40Grade struct {
@@ -96,14 +105,15 @@ func gradeL40(r l40Run) l40Grade {
 		bad("the records do not match the wire: %d authorize_session records, %d AUTHOR requests", len(rs), r.WireReqs)
 	}
 
-	// Gaps and rows, for the reauths that have a time.
+	// Gaps by index: gap i is reauth i's time from the one before it (the
+	// login for the first); zero when either time is unknown.
 	prev := r.Login
 	for _, x := range rs {
-		if x.At.IsZero() || prev.IsZero() {
-			prev = x.At
-			continue
+		var gap time.Duration
+		if !x.At.IsZero() && !prev.IsZero() {
+			gap = x.At.Sub(prev).Round(time.Second)
 		}
-		g.Gaps = append(g.Gaps, x.At.Sub(prev).Round(time.Second))
+		g.Gaps = append(g.Gaps, gap)
 		prev = x.At
 	}
 
@@ -113,6 +123,8 @@ func gradeL40(r l40Run) l40Grade {
 			bad("the transport died before R1, %s after the login", r.Dead.Sub(r.Login).Round(time.Second))
 		case !r.Ended.IsZero():
 			bad("the session ended before R1, %s after the login", r.Ended.Sub(r.Login).Round(time.Second))
+		case r.WireReqs > 0:
+			bad("R1 has no record but the wire shows %d AUTHOR request(s): the records do not match the wire", r.WireReqs)
 		default:
 			bad("no R1 within %s of the login", wait)
 		}
@@ -122,7 +134,7 @@ func gradeL40(r l40Run) l40Grade {
 	}
 
 	r1 := rs[0]
-	if len(g.Gaps) > 0 {
+	if g.Gaps[0] != 0 {
 		row("R1", fmt.Sprintf("%s after the login (interval %s): %s", g.Gaps[0], r.Interval, r1.Answer))
 	}
 	switch {
@@ -139,16 +151,25 @@ func gradeL40(r l40Run) l40Grade {
 		if !r.Revoke.IsZero() && !r2.At.IsZero() && r2.At.Before(r.Revoke) {
 			bad("R2 came before the revocation")
 		}
-		if len(g.Gaps) > 1 {
+		if g.Gaps[1] != 0 {
 			row("R2", fmt.Sprintf("%s after R1: %s; the next typed command printed %s",
 				g.Gaps[1], r2.Answer, l40Probe(r)))
 		}
 		if len(rs) >= 3 {
-			if len(g.Gaps) > 2 {
+			if g.Gaps[2] != 0 {
 				row("R3", fmt.Sprintf("%s after R2: %s", g.Gaps[2], rs[2].Answer))
 			}
 		} else {
-			row("R3", "none within 20m of R2")
+			switch r.R3Wait {
+			case l40R3Ended:
+				row("R3", "none: the session ended during the wait")
+			case l40R3Died:
+				row("R3", "none: the transport died during the wait")
+			case l40R3Skipped:
+				row("R3", "none: the session ended after R2, so no wait ran")
+			default:
+				row("R3", "none within 20m of R2")
+			}
 		}
 		if len(invalid) == 0 {
 			g.Answer = "repeats"
