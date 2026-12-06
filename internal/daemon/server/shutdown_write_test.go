@@ -12,7 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/daemon/authen"
+	"github.com/blanketfish/port49/internal/daemon/limits"
+	"github.com/blanketfish/port49/internal/store/memory"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
+	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/internal/token"
 )
 
 // A shutdown never hangs behind a reply write to a peer that stopped reading:
@@ -96,4 +101,49 @@ func TestShutdownIsNotHeldByAWriteToAPeerThatStoppedReading(t *testing.T) {
 	if ok := <-written; ok {
 		t.Fatal("the blocked write finished without error")
 	}
+}
+
+// Decision 59 rulings 3 and 4: shutdown cancels a failure delay, so the FAIL
+// is owed at once, and a close that is not a drop waits for owed replies. The
+// shutdown close (closeTLSAtShutdown) used to take the write lock as soon as
+// the context ended, ahead of the lane woken from its delay, and the client
+// saw close_notify with no FAIL (issue #100). The FAIL must come first.
+func TestShutdownWritesAnOwedFailBeforeCloseNotify(t *testing.T) {
+	log := &syncBuffer{}
+	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
+		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Minute,
+			MalformedBackoffBase: time.Second, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
+			AuthFailureDelayBase: 30 * time.Second, AuthFailureDelayMax: 30 * time.Second,
+			AuthFailureWindow: time.Minute}, time.Now)
+		d.Limits = lim
+		d.Authen = authen.New(memory.New(time.Now), d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
+			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+	})
+	cert := f.deviceCert(t, nil, testpki.Leaf{})
+	c, err := f.dialTLS(t, &cert, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.sid, c.seq = 1, 1
+	if err := c.send(wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP,
+		Service: wire.AuthenServiceLogin, User: []byte("mallory"), Data: []byte("p49_wrong")}.Encode(),
+		wire.FlagUnencrypted|wire.FlagSingleConnect); err != nil {
+		t.Fatal(err)
+	}
+	inDelay(t, f.ts, 1)
+	f.ts.cancel()
+
+	c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	h, body, err := c.recv()
+	if err != nil {
+		t.Fatalf("the connection ended with %v before the owed FAIL was written", err)
+	}
+	r, derr := wire.DecodeAuthenReply(body)
+	if derr != nil || h.SessionID != 1 || r.Status != wire.AuthenStatusFail {
+		t.Fatalf("first record: session %d, status %d, err %v: want session 1's FAIL", h.SessionID, r.Status, derr)
+	}
+	if _, _, err := c.recv(); err == nil {
+		t.Fatal("a second reply arrived: want the close after the FAIL")
+	}
+	f.ts.shutdown()
 }
