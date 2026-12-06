@@ -58,6 +58,30 @@ func TestL94PlatformsRunInPriorityOrder(t *testing.T) {
 
 // IOS XE and XR hold a server back after it was unreachable, and the debug
 // arming stops port49d, so L94 waits for the device to reach it again (#95).
+// A token login retried on XRd stops at port49's refusal of its own
+// credential, and only its own: c2/c3/c5 refuse A's credentials on purpose
+// (#95).
+func TestL94LoginDeniedCountsOnlyTheLoginsOwnCredentials(t *testing.T) {
+	evs := []l94Event{
+		{Event: "redeem", Verdict: "deny", Cred: "a-sha"},
+		{Event: "redeem", Verdict: "permit", Cred: "b1-sha"},
+		{Event: "authorize_command", Verdict: "deny"},
+	}
+	for _, c := range []struct {
+		shas []string
+		want bool
+	}{
+		{nil, false},
+		{[]string{"b1-sha"}, false},
+		{[]string{"b0-sha", "b1-sha"}, false},
+		{[]string{"b0-sha", "a-sha"}, true},
+	} {
+		if got := l94LoginDenied(evs, c.shas); got != c.want {
+			t.Errorf("%v: %v, want %v", c.shas, got, c.want)
+		}
+	}
+}
+
 func TestL94ReachesTheDeviceAfterTheDebugRestart(t *testing.T) {
 	for _, p := range l94Platforms {
 		if p.Name == "" {

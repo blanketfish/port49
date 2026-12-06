@@ -118,6 +118,24 @@ var l94Platforms = []l94Platform{
 // debug arming always makes it so, because e.cli stops port49d (#95).
 func l94ReachAfterRestart(d l73Dialect) bool { return d.RetryUnreached }
 
+// l94LoginRetryWithin bounds a token login's retries (qualRetryUnreached, XRd
+// only): XR answers logins locally for a while after port49d was
+// unreachable, even once the ready step saw it connect (#95), as qual's
+// single-connection login after its restart measured.
+const l94LoginRetryWithin = 5 * time.Minute
+
+// l94LoginDenied is whether port49 denied a redeem of one of shas, the
+// credentials one token login's attempts sent: the refusal no retry may turn
+// into a pass. A redeem of any other credential (A's in c2/c3/c5) is not it.
+func l94LoginDenied(evs []l94Event, shas []string) bool {
+	for _, e := range evs {
+		if e.Event == "redeem" && e.Verdict == "deny" && slices.Contains(shas, e.Cred) {
+			return true
+		}
+	}
+	return false
+}
+
 // l94PlatformFor is sel's row entry.
 func l94PlatformFor(sel string) (l94Platform, error) {
 	for _, p := range l94Platforms {

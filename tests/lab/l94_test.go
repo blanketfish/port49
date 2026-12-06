@@ -293,10 +293,24 @@ func TestL94(t *testing.T) {
 		return l94OutcomeOf(time.Since(b0), err)
 	}
 	// tryB logs a token session in; openB is it on the test goroutine.
+	// On XRd a login the device answered locally is tried again
+	// (qualRetryUnreached), until port49 denies one of its credentials.
 	tryB := func(i int) (*cliConn, error) {
-		qc, err := l.sshCLI(qualUser, mint())
+		var qc *cliConn
+		var shas []string
+		off := l.mark()
+		attempts, err := qualRetryUnreached(q.run.Platform, func() error {
+			tok := mint()
+			shas = append(shas, decision.CredentialHash([]byte(tok)))
+			var err error
+			qc, err = l.sshCLI(qualUser, tok)
+			return err
+		}, func() bool { return l94LoginDenied(l94Events(l.recordsSince(off)), shas) }, l94LoginRetryWithin, time.Sleep)
 		if err != nil {
-			return nil, fmt.Errorf("INVALID: session %d did not log in", i)
+			return nil, fmt.Errorf("INVALID: session %d did not log in after %d attempt(s): %v", i, attempts, err)
+		}
+		if attempts > 1 {
+			t.Logf("session %d: the device answered %d login(s) locally before one reached port49d", i, attempts-1)
 		}
 		if _, err := qc.expect(120*time.Second, l94Prompts(l)...); err != nil {
 			qc.Close()
