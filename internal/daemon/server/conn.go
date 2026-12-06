@@ -344,7 +344,6 @@ func (s *conn) serve(ctx context.Context) {
 	// a device that reconnects the moment it sees the close is not counted
 	// against the connection it just lost (decision 50 ruling 20). Every
 	// session's lane has ended by the time serve returns (endLanes).
-	s.lanes = newLanes()
 	defer func() {
 		if s.offered {
 			s.offered = false
@@ -534,15 +533,26 @@ func (s *conn) serve(ctx context.Context) {
 			continue
 		}
 
+		// An inline packet holds a lanes slot from dispatch to the end of
+		// its write, as a lane's does, so a shutdown close waits for its
+		// reply too (awaitOwedReplies; decision 59 ruling 4). The read loop
+		// is the only holder here, so the slot never blocks.
+		s.lanes.slots <- struct{}{}
 		reply, done, protoErr := s.dispatch(ctx, h, body, arrived)
 		if protoErr {
 			// The key validated, so this is a real device speaking a sequence
 			// port49 cannot answer. There is no reply that would help it; count
-			// the strike and hang up.
+			// the strike and hang up. The slot is freed only after the drop is
+			// marked, or a shutdown close could see nothing owed and nothing
+			// dropped in between, and send close_notify on a dropped
+			// connection. The backoff in protocolError ends at once on shutdown.
 			s.protocolError(ctx, h)
+			<-s.lanes.slots
 			return
 		}
-		if reply != nil && !s.write(h, reply, secret) {
+		wrote := reply == nil || s.write(h, reply, secret)
+		<-s.lanes.slots
+		if !wrote {
 			return
 		}
 		if done && !s.single {
@@ -838,18 +848,73 @@ func authorOutcome(status uint8) string {
 // reading must not hold the shutdown.
 var shutdownWriteBound = 2 * time.Second
 
+// awaitOwedReplies is the first step of both shutdown closes, TLS and plain
+// (decision 59 rulings 3 and 4: any close other than a drop waits for owed
+// replies). Shutdown cancels a failure delay, so a refused session's FAIL is
+// owed at once, but its lane wakes after the closing goroutine does, and a
+// close that won first left the FAIL unwritten (issue #100). The wait polls
+// lanes.busy (a slot is held from the read until the reply is written)
+// rather than lanes.wg: a wait on the WaitGroup cannot be timed out, and a
+// late enqueue would add to it while it is waited on. until is the same
+// shutdownWriteBound deadline the close runs under, so a lane stuck in the
+// store or a peer that stopped reading cannot hold the shutdown. A dropped
+// connection skips the wait: nothing is written after a drop. An inline
+// connection holds a slot around its dispatch and write too (the read loop),
+// so it is covered the same way. s.lanes is made
+// with the conn, before the shutdown goroutine exists.
+func (s *conn) awaitOwedReplies(until time.Time) {
+	for s.lanes.busy() && time.Now().Before(until) {
+		_ = s.raw.SetWriteDeadline(until) // a stuck write breaks at the bound, so the Lock below ends
+		s.wmu.Lock()
+		dropped := s.dropped
+		s.wmu.Unlock()
+		if dropped || s.lanes.stopped() {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// stopped reports whether a lane aborted the connection. Every abort ends in
+// a drop, but the read loop's drop (dropped, the TLS handle) lands after the
+// aborting lane frees its slot, so a close that sees busy go false cannot
+// trust dropped yet: stop is closed before the slot frees, and is the sign.
+func (l *lanes) stopped() bool {
+	select {
+	case <-l.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// closePlainAtShutdown closes a plain TCP connection at shutdown once its
+// owed replies are written, bounded as closeTLSAtShutdown is.
+func (s *conn) closePlainAtShutdown() {
+	s.awaitOwedReplies(time.Now().Add(shutdownWriteBound))
+	_ = s.raw.Close() // raw is the TCP connection; s.c is guarded by wmu and may be swapped
+}
+
 // closeTLSAtShutdown closes the TLS connection with close_notify after any
 // reply write in flight has finished. A write that does not finish within
 // shutdownWriteBound (a peer that stopped reading, its send buffer full) is
 // broken by a write deadline on the TCP connection beneath, re-applied while
 // the lock is awaited so a write that starts meanwhile cannot lengthen it.
+//
+// It first waits for the lanes' owed replies (awaitOwedReplies).
 func (s *conn) closeTLSAtShutdown(tc *tls.Conn) {
 	until := time.Now().Add(shutdownWriteBound)
+	s.awaitOwedReplies(until)
 	for !s.wmu.TryLock() {
 		_ = s.raw.SetWriteDeadline(until)
 		time.Sleep(2 * time.Millisecond)
 	}
 	defer s.wmu.Unlock()
+	if s.dropped || s.lanes.stopped() {
+		// A drop, or one on its way: no close_notify after it.
+		_ = s.raw.Close()
+		return
+	}
 	_ = s.raw.SetWriteDeadline(until)
 	// crypto/tls sets its own 5s deadline for the alert's write, which a full
 	// send buffer would wait out; so the close runs apart, and the TCP

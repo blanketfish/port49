@@ -61,6 +61,11 @@ func (l *lanes) busy() bool { return len(l.slots) > 0 }
 // meanwhile.
 func (s *conn) enqueue(ctx context.Context, j job) bool {
 	l := s.lanes
+	// A packet read once shutdown began starts no lane: it would hold the
+	// shutdown close's wait (awaitOwedReplies) for a reply nobody asked for.
+	if ctx.Err() != nil {
+		return false
+	}
 	select {
 	case l.slots <- struct{}{}:
 	case <-l.stop:
