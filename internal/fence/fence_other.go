@@ -2,7 +2,13 @@
 
 package fence
 
-import "errors"
+import (
+	"errors"
+	"os"
+)
+
+// Geteuid is os.Geteuid, swapped in tests, as on Linux.
+var Geteuid = os.Geteuid
 
 // Read refuses on every system but Linux: the check that nobody else could
 // have written the file is made on descriptors (openat, O_PATH) used on Linux

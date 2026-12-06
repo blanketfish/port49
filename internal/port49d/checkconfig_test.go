@@ -1,0 +1,169 @@
+package port49d
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/config"
+)
+
+func TestCheckConfigUsage(t *testing.T) {
+	for _, args := range [][]string{{"extra"}, {"--nope"}} {
+		var out, errw bytes.Buffer
+		if code := checkConfigCmd("port49d", config.RoleDaemon, "/nonexistent", args, &out, &errw); code != 2 {
+			t.Errorf("%q: exit %d", args, code)
+		}
+		if !strings.Contains(errw.String(), "usage: port49d check-config [--config FILE] [--as-root]") || out.Len() != 0 {
+			t.Errorf("%q: stderr %q, stdout %q", args, errw.String(), out.String())
+		}
+	}
+}
+
+// A clean tree: exit 0, one not-checked line per env: reference (named by key, not by variable), the binds,
+// and the total with the count.
+func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
+	cfgPath := writeRunConfig(t, brokerConfig(t, minimalPolicy).Broker)
+	var out bytes.Buffer
+	if n := checkConfig(cfgPath, config.RoleDaemon, &out); n != 0 {
+		t.Fatalf("%d refusals:\n%s", n, out.String())
+	}
+	for _, want := range []string{
+		`port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")`,
+		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.k version 1 secret_ref",
+		"port49d check-config: not checked (needs a bind): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
+		"port49d check-config: 0 refusals, 3 not checked; the offline checks pass\n",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "T_RUN_ENC") || strings.Contains(out.String(), "PORT49_KEY_RUN") {
+		t.Fatalf("an env: variable is named:\n%s", out.String())
+	}
+}
+
+// keyFileFleet is a port49d.yaml whose key k is a file in a directory key_secret_refs allows, with that file
+// present; it returns the config and the key file.
+func keyFileFleet(t *testing.T) (cfgPath, keyFile string) {
+	t.Helper()
+	b := brokerConfig(t, minimalPolicy).Broker
+	keyDir := safeDir(t)
+	keyFile = filepath.Join(keyDir, "k1")
+	if err := os.WriteFile(keyFile, []byte("a-generated-test-key-not-a-secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writePolicyFile(t, b.PolicyFile, strings.Replace(minimalPolicy, runKeys,
+		"keys:\n  k:\n    current: {version: 1, secret_ref: file:"+keyFile+"}\n"+labKeyRun, 1))
+	cfgPath = writeRunConfigWith(t, b, `
+devices:
+  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}
+key_groups:
+  - {match: {cidr: 127.0.0.0/8}, key_ref: k}
+`, "key_secret_refs: {file_dir: "+keyDir+"}\n")
+	return cfgPath, keyFile
+}
+
+// Independent faults are all reported: the broker's TLS key, a device key file and the spool directory.
+func TestCheckConfigReportsEveryIndependentFault(t *testing.T) {
+	cfgPath, keyFile := keyFileFleet(t)
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cfg.Broker.TLSKeyFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	spool := filepath.Dir(cfg.Accounting.SpoolPath)
+	if err := os.Chmod(spool, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(spool, 0o700) })
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a 0500 directory")
+	}
+	var out bytes.Buffer
+	if code := checkConfigCmd("port49d", config.RoleDaemon, cfgPath, nil, &out, &bytes.Buffer{}); code != 1 {
+		t.Fatalf("exit %d\n%s", code, out.String())
+	}
+	s := out.String()
+	for _, want := range []string{"broker TLS files", "keys.k version 1 secret_ref", "3 refusals,"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+	if n := len(regexp.MustCompile(`(?m)^port49d: `).FindAllString(s, -1)); n != 3 {
+		t.Fatalf("%d refusal lines, want 3:\n%s", n, s)
+	}
+}
+
+// A fault in the inventory ends the stages: the broker's missing TLS key is not reported beside it.
+func TestCheckConfigStopsAtTheInventory(t *testing.T) {
+	cfgPath, _ := keyFileFleet(t)
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cfg.Broker.TLSKeyFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cfg.InventoryFile); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if n := checkConfig(cfgPath, config.RoleDaemon, &out); n != 1 {
+		t.Fatalf("%d refusals:\n%s", n, out.String())
+	}
+	if !strings.Contains(out.String(), cfg.InventoryFile) || strings.Contains(out.String(), "broker TLS files") {
+		t.Fatalf("%s", out.String())
+	}
+}
+
+// With etcd that does not answer, the check says what needs the store and returns at once.
+func TestCheckConfigOnEtcdSaysWhatNeedsTheStore(t *testing.T) {
+	daemonCfg, proxy, _ := etcdSplitServer(t)
+	proxy.Hang(true)
+	var out bytes.Buffer
+	begun := time.Now()
+	n := checkConfig(daemonCfg, config.RoleDaemon, &out)
+	if took := time.Since(begun); took > 2*time.Second {
+		t.Fatalf("the check took %v", took)
+	}
+	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle\n") {
+		t.Fatalf("%d refusals:\n%s", n, out.String())
+	}
+}
+
+// port49d holds the revocations lock for life: the check reads the file without it, and writes no marker.
+func TestCheckConfigLeavesTheRevocationsFileAlone(t *testing.T) {
+	cfgPath := writeRunConfig(t, brokerConfig(t, minimalPolicy).Broker)
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := lockRevocationsWait(cfg.Broker.RevocationsFile, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	marker := markerOf(cfg.Broker.RevocationsFile)
+	if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	begun := time.Now()
+	n := checkConfig(cfgPath, config.RoleDaemon, &out)
+	if took := time.Since(begun); took > 2*time.Second || n != 0 {
+		t.Fatalf("%d refusals in %v:\n%s", n, took, out.String())
+	}
+	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
+		t.Fatalf("the check wrote the marker: %v", err)
+	}
+}

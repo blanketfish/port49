@@ -45,6 +45,9 @@ import (
 // with it.
 var brokerSubcommands = map[string]func(args []string) int{
 	"revoke": func(a []string) int { return offlineRevoke(a, os.Stdout, os.Stderr) },
+	"check-config": func(a []string) int {
+		return checkConfigCmd("port49-broker", config.RoleBroker, "/etc/port49/port49-broker.yaml", a, os.Stdout, os.Stderr)
+	},
 	"init-enrollments": func(a []string) int {
 		return enrollmentsCmd("port49-broker", "init-enrollments", a, os.Stdout, os.Stderr)
 	},
@@ -94,7 +97,7 @@ func BrokerMain(args []string) int {
 		return 0
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
+		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|check-config|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
