@@ -533,15 +533,23 @@ func (s *conn) serve(ctx context.Context) {
 			continue
 		}
 
+		// An inline packet holds a lanes slot from dispatch to the end of
+		// its write, as a lane's does, so a shutdown close waits for its
+		// reply too (awaitOwedReplies; decision 59 ruling 4). The read loop
+		// is the only holder here, so the slot never blocks.
+		s.lanes.slots <- struct{}{}
 		reply, done, protoErr := s.dispatch(ctx, h, body, arrived)
 		if protoErr {
+			<-s.lanes.slots
 			// The key validated, so this is a real device speaking a sequence
 			// port49 cannot answer. There is no reply that would help it; count
 			// the strike and hang up.
 			s.protocolError(ctx, h)
 			return
 		}
-		if reply != nil && !s.write(h, reply, secret) {
+		wrote := reply == nil || s.write(h, reply, secret)
+		<-s.lanes.slots
+		if !wrote {
 			return
 		}
 		if done && !s.single {
@@ -848,7 +856,8 @@ var shutdownWriteBound = 2 * time.Second
 // shutdownWriteBound deadline the close runs under, so a lane stuck in the
 // store or a peer that stopped reading cannot hold the shutdown. A dropped
 // connection skips the wait: nothing is written after a drop. An inline
-// connection has no slot held, so its close is as before. s.lanes is made
+// connection holds a slot around its dispatch and write too (the read loop),
+// so it is covered the same way. s.lanes is made
 // with the conn, before the shutdown goroutine exists.
 func (s *conn) awaitOwedReplies(until time.Time) {
 	for s.lanes.busy() && time.Now().Before(until) {

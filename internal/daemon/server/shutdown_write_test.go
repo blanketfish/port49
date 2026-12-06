@@ -166,3 +166,62 @@ func TestShutdownWritesAnOwedFailBeforeClosingPlainTCP(t *testing.T) {
 	}
 	ts.shutdown()
 }
+
+// Ruling 4 is not limited to single-connect: an inline connection (the START
+// carries no single-connect flag) owes its FAIL at shutdown as well.
+func TestShutdownWritesAnOwedFailOnAnInlinePlainConnection(t *testing.T) {
+	log := &syncBuffer{}
+	ts := newLaneServerWith(t, log, memory.New(time.Now), nil, 30*time.Second, time.Millisecond, nil)
+	c := dial(t, ts.addr, []byte("k2"))
+	c.sid, c.seq = 1, 1
+	c.send(t, wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP,
+		Service: wire.AuthenServiceLogin, User: []byte("mallory"), Port: []byte("vty1"),
+		Data: []byte("p49_wrong")}.Encode(), 0)
+	inDelay(t, ts, 1)
+	ts.cancel()
+
+	h, body := recvWithin(t, c, 5*time.Second)
+	r, err := wire.DecodeAuthenReply(body)
+	if err != nil || h.SessionID != 1 || r.Status != wire.AuthenStatusFail {
+		t.Fatalf("first record: session %d, status %d, err %v: want session 1's FAIL", h.SessionID, r.Status, err)
+	}
+	ts.shutdown()
+}
+
+// The same over TLS: an inline connection's FAIL precedes close_notify.
+func TestShutdownWritesAnOwedFailOnAnInlineTLSConnection(t *testing.T) {
+	log := &syncBuffer{}
+	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
+		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Minute,
+			MalformedBackoffBase: time.Second, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
+			AuthFailureDelayBase: 30 * time.Second, AuthFailureDelayMax: 30 * time.Second,
+			AuthFailureWindow: time.Minute}, time.Now)
+		d.Limits = lim
+		d.Authen = authen.New(memory.New(time.Now), d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
+			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+	})
+	cert := f.deviceCert(t, nil, testpki.Leaf{})
+	c, err := f.dialTLS(t, &cert, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.sid, c.seq = 1, 1
+	if err := c.send(wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP,
+		Service: wire.AuthenServiceLogin, User: []byte("mallory"), Data: []byte("p49_wrong")}.Encode(),
+		wire.FlagUnencrypted); err != nil {
+		t.Fatal(err)
+	}
+	inDelay(t, f.ts, 1)
+	f.ts.cancel()
+
+	c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	h, body, err := c.recv()
+	if err != nil {
+		t.Fatalf("the connection ended with %v before the owed FAIL was written", err)
+	}
+	r, derr := wire.DecodeAuthenReply(body)
+	if derr != nil || h.SessionID != 1 || r.Status != wire.AuthenStatusFail {
+		t.Fatalf("first record: session %d, status %d, err %v: want session 1's FAIL", h.SessionID, r.Status, derr)
+	}
+	f.ts.shutdown()
+}
