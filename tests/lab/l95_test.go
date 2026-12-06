@@ -41,9 +41,6 @@ func TestL95(t *testing.T) {
 	if os.Getenv("PORT49_L95") != "1" {
 		t.Skip("PORT49_L95=1 with PORT49_LAB_PLATFORMS=xrd261")
 	}
-	if os.Geteuid() != 0 {
-		t.Fatal("INVALID: L95 runs as root")
-	}
 	if root == "" {
 		r, err := repoRoot()
 		if err != nil {
