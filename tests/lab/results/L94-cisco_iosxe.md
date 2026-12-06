@@ -5,8 +5,8 @@
 - **Image version:** Catalyst 8000V 17.18.02 (`vrnetlab/cisco_c8000v:17.18.02`)
 - **Topology:** `tests/lab/topologies/iosxe1718.clab.yml`
 - **Transport:** TACACS+ over TLS (RFC 9887), port 300, with `single-connection` configured on the device (`single`)
-- **Run:** `PORT49_LAB_PLATFORMS=iosxe1718 go test -tags lab ./tests/lab/ -run '^TestL94$' -count=1 -v -timeout 300m`, with `PORT49_L94_ARM=baseline` (port49d before decision 59) and `PORT49_L94_ARM=fixed`, cells c1, c2, c3 and c5, at harness 6c489822
-- **Evidence:** `tests/lab/evidence/L94-cisco_iosxe/{baseline,fixed}/single/`, with per cell the summary, port49's decision records, the typed commands, the filtered device debug and the cell's TLS connections. Committed as ebc1960e (baseline) and abf49605 (fixed).
+- **Run:** `PORT49_LAB_PLATFORMS=iosxe1718 go test -tags lab ./tests/lab/ -run '^TestL94$' -count=1 -v -timeout 300m`, with `PORT49_L94_ARM=baseline` (port49d before decision 59) and `PORT49_L94_ARM=fixed`, cells c1, c2, c3 and c5, at harness c33baa61
+- **Evidence:** `tests/lab/evidence/L94-cisco_iosxe/{baseline,fixed}/single/`, with per cell the summary, port49's decision records, the typed commands, the filtered device debug and the cell's TLS connections. Committed as 2e9e43dc (baseline) and 45682dcb (fixed).
 - **Capture:** the raw captures are git-ignored (they hold lab credentials) and are kept under `tests/lab/captures/L94-cisco_iosxe-baseline-full2-95/` and `tests/lab/captures/L94-cisco_iosxe-fixed-full2-95/`.
 
 ## Claim
@@ -29,8 +29,8 @@ The kept device debug has no server-dead line, `ssl_read` error or fall to `loca
 Findings, not failures:
 
 - **A connection per login.** With `single-connection` configured, IOS-XE 17.18.02 opens a new TLS connection for each login, so no cell put two sessions' requests on one connection. Decision 59's out-of-order replies are not exercised on this platform, as on EOS and Junos.
-- **The device runs nothing port49 refuses.** In the c1 fixed run committed as d51bac01, the capture's packet headers show each denied command's reply leaving port49 within 0.5 ms of its request, and the device sent no command accounting for any of them. IOS-XE prints a FAIL's server_msg alone (`port49: denied by ...`) where other platforms print their own refusal text. The harness read that as output until 294c8c87 and 58804861 (#95), so the evidence committed before those commits says `denied=false` for commands the device never ran.
-- **The ready step.** port49d restarts when the device debug is armed, and IOS-XE holds a server back after it was unreachable. Since a1a0fe91 the harness waits for the device to connect before each cell. Before that, no request reached port49 in c1 on either arm (the 2026-11-12 runs).
+- **The device runs nothing port49 refuses.** In the c1 fixed run committed as de53bba6, the capture's packet headers show each denied command's reply leaving port49 within 0.5 ms of its request, and the device sent no command accounting for any of them. IOS-XE prints a FAIL's server_msg alone (`port49: denied by ...`) where other platforms print their own refusal text. The harness read that as output until 6863c9ac and 012fe13a (#95), so the evidence committed before those commits says `denied=false` for commands the device never ran.
+- **The ready step.** port49d restarts when the device debug is armed, and IOS-XE holds a server back after it was unreachable. Since 37f399cf the harness waits for the device to connect before each cell. Before that, no request reached port49 in c1 on either arm (the 2026-11-12 runs).
 
 ## Result
 
