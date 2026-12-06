@@ -1255,3 +1255,24 @@ func TestTLSOneByteThenCloseIsStillStruck(t *testing.T) {
 		t.Fatalf("closed_before_hello = %v", n)
 	}
 }
+
+// A reset before any byte is an error, not the clean close a server probe
+// makes: it stays a handshake_failed strike (#103).
+func TestTLSResetBeforeHelloIsStillStruck(t *testing.T) {
+	log := &syncBuffer{}
+	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) { d.Limits = slowBackoff() })
+	c, err := net.Dial("tcp", f.ts.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.(*net.TCPConn).SetLinger(0)
+	c.Close()
+	if !waitFor(t, func() bool {
+		return log.contains(`"tls_outcome":"handshake_failed"`) && f.ts.limits.Holding(loopback)
+	}) {
+		t.Fatalf("not recorded and struck: %s", log.String())
+	}
+	if n := testutil.ToFloat64(f.ts.metrics.ConnectionEvents.WithLabelValues("closed_before_hello")); n != 0 {
+		t.Fatalf("closed_before_hello = %v", n)
+	}
+}
