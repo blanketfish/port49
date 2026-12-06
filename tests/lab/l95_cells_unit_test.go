@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -140,7 +141,7 @@ func TestL95GradeVerdicts(t *testing.T) {
 		conns  []l73Conn
 		want   string
 	}{
-		{"held", l95Plan{"cmd", -500 * time.Millisecond, "show version"}, typedAt("show version", -500*time.Millisecond, false), rec(-450 * time.Millisecond), closed(false, false), nil, "held"},
+		{"held", l95Plan{"cmd", -500 * time.Millisecond, "show version"}, typedAt("show version", -500*time.Millisecond, false), rec(-450 * time.Millisecond), nil, nil, "held"},
 		{"resent", l95Plan{"cmd", 500 * time.Millisecond, "show users"}, typedAt("show users", 300*time.Millisecond, true), rec(550 * time.Millisecond), closed(true, true), []l73Conn{newer}, "resent"},
 		{"reconnected", l95Plan{"cmd", 700 * time.Millisecond, "show users"}, typedAt("show users", 700*time.Millisecond, true), rec(900 * time.Millisecond), closed(false, false), []l73Conn{newer}, "reconnected"},
 		{"delayed", l95Plan{"cmd", 500 * time.Millisecond, "show version"}, typedAt("show version", 500*time.Millisecond, false), rec(1700 * time.Millisecond), closed(true, true), []l73Conn{newer}, "delayed"},
@@ -150,11 +151,14 @@ func TestL95GradeVerdicts(t *testing.T) {
 		{"local denied ran", l95Plan{"cmd", 500 * time.Millisecond, "show users"}, typedAt("show users", 500*time.Millisecond, false), rec(520 * time.Millisecond), closed(false, false), []l73Conn{newer}, "local"},
 		{"local no record", l95Plan{"cmd", 500 * time.Millisecond, "show version"}, typedAt("show version", 500*time.Millisecond, false), nil, closed(false, false), nil, "local"},
 		{"unmeasured", l95Plan{"cmd", 500 * time.Millisecond, "show version"}, typedAt("show version", 500*time.Millisecond, false), rec(520 * time.Millisecond), nil, nil, "unmeasured"},
+		{"lost exit with no FIN", l95Plan{"exit", 500 * time.Millisecond, "exit"}, typedAt("exit", 500*time.Millisecond, false), nil, nil, nil, "lost"},
+		{"local with no FIN", l95Plan{"cmd", 500 * time.Millisecond, "show users"}, typedAt("show users", 500*time.Millisecond, false), rec(520 * time.Millisecond), nil, nil, "local"},
+		{"lost cmd with no FIN", l95Plan{"cmd", 500 * time.Millisecond, "show version"}, typedAt("show version", 500*time.Millisecond, true), nil, nil, nil, "lost"},
 		{"exit reconnected", l95Plan{"exit", 500 * time.Millisecond, "exit"}, typedAt("exit", 500*time.Millisecond, false), rec(600 * time.Millisecond), closed(false, false), []l73Conn{newer}, "reconnected"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := l95Cycle{Plan: tc.plan}
+			c := l95Cycle{Plan: tc.plan, Due: fin}
 			l95Grade(&c, tc.x, tc.rec, tc.closed, tc.conns)
 			if c.Verdict != tc.want {
 				t.Fatalf("verdict %q, want %q: %+v", c.Verdict, tc.want, c)
@@ -164,6 +168,17 @@ func TestL95GradeVerdicts(t *testing.T) {
 	c := l95Cycle{Plan: l95Plan{"cmd", 500 * time.Millisecond, "show users"}}
 	l95Grade(&c, typedAt("show users", 300*time.Millisecond, true), rec(550*time.Millisecond), closed(true, true), []l73Conn{newer})
 	if !c.Measured || !c.Asked || !c.ResetWrite || !c.NewConn || c.Offset < 0.29 || c.Offset > 0.31 || c.LatencyS < 0.24 || c.LatencyS > 0.26 {
+		t.Fatalf("%+v", c)
+	}
+}
+
+func TestL95GradeKeepsAWriteAfterTheFINWithNoRST(t *testing.T) {
+	fin := time.Unix(1_800_000_030, 0)
+	cn := &l73Conn{ServerFINAt: fin, DeviceWroteAfterServerFINAt: fin.Add(300 * time.Millisecond)}
+	c := l95Cycle{Plan: l95Plan{"cmd", 500 * time.Millisecond, "show version"}, Due: fin}
+	x := l80Typed{Command: "show version", At: fin.Add(500 * time.Millisecond)}
+	l95Grade(&c, x, &l94Event{TS: fin.Add(600 * time.Millisecond)}, cn, nil)
+	if !c.WroteAfterFIN || c.ResetWrite {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -220,6 +235,35 @@ func TestL95StopsOnLocalLostAndMarks(t *testing.T) {
 	}
 }
 
+// XR's start-stop accounting sends a START and a STOP per command: a START
+// is no STOP, and one STOP cannot answer two commands.
+func TestL95AccountingNeedsEachCommandsOwnSTOP(t *testing.T) {
+	ok := []l95Cycle{{Plan: l95Plan{Kind: "cmd"}, Verdict: "reconnected"}}
+	at := time.Unix(1_800_000_000, 0)
+	typed := []l80Typed{{Command: "show version", At: at}, {Command: "show version", At: at.Add(40 * time.Second)}}
+	v := "show version | no-more <cr>"
+	starts := []l94Event{
+		{TS: at.Add(time.Second), Event: "account", Flags: "start", Vector: v},
+		{TS: at.Add(41 * time.Second), Event: "account", Flags: "start", Vector: v},
+		{TS: at.Add(2 * time.Second), Event: "account", Flags: "stop", Vector: v},
+	}
+	if got := l95Stops(ok, typed, starts); len(got) == 0 {
+		t.Error("two STARTs and one STOP hide a missing STOP")
+	}
+	both := append(slices.Clone(starts), l94Event{TS: at.Add(42 * time.Second), Event: "account", Flags: "stop", Vector: v})
+	if got := l95Stops(ok, typed, both); len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+	// Both STOPs near the first command answer only one of them.
+	late := []l94Event{
+		{TS: at.Add(time.Second), Event: "account", Flags: "stop", Vector: v},
+		{TS: at.Add(2 * time.Second), Event: "account", Flags: "stop", Vector: v},
+	}
+	if got := l95Stops(ok, typed, late); len(got) == 0 {
+		t.Error("a STOP 40 s before the second command is not its record")
+	}
+}
+
 func TestL95FindingsNameDelaysBinsAndALateReset(t *testing.T) {
 	cycles := []l95Cycle{
 		{Plan: l95Plan{Kind: "cmd", Offset: 500 * time.Millisecond}, Measured: true, Offset: 0.5, Verdict: "resent"},
@@ -252,6 +296,13 @@ func TestL95InvalidWhenTheWindowIsMissed(t *testing.T) {
 	if l95Invalid("exit", mk(2)) == "" || l95Invalid("exit", mk(3)) != "" {
 		t.Error("exit needs 3")
 	}
+	unm := mk(5)
+	for i := 0; i < 3; i++ {
+		unm = append(unm, l95Cycle{Measured: true, Offset: 0.5, Verdict: "unmeasured"})
+	}
+	if l95Invalid("cmd", unm) == "" {
+		t.Error("an unmeasured cycle is no window hit")
+	}
 	cs := mk(10)
 	for i := 0; i < 4; i++ {
 		cs = append(cs, l95Cycle{Verdict: "unmeasured"})
@@ -261,5 +312,12 @@ func TestL95InvalidWhenTheWindowIsMissed(t *testing.T) {
 	}
 	if l95Invalid("cmd", cs[:13]) != "" {
 		t.Error("3 unmeasured is allowed")
+	}
+}
+
+func TestL94NoDebugMessageNamesTheCell(t *testing.T) {
+	got := l94NoDebugMessage("c3", errors.New("boom"))
+	if got != "INVALID: device debug would not go on for c3 (boom)" {
+		t.Fatal(got)
 	}
 }

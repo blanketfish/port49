@@ -16,10 +16,11 @@ import (
 // marks and the grader. Headers and records only: no TACACS+ body is read.
 
 const (
-	l95SlowAfter  = time.Second     // a resent request answered later than this is delayed
-	l95MarkBefore = 2 * time.Second // a cycle's debug window opens this long before the boundary request
-	l95MarkAfter  = 5 * time.Second // and closes this long after its prompt
-	l95FINWithin  = 2 * time.Second // a server FIN this far from due belongs to the cycle
+	l95SlowAfter  = time.Second      // a resent request answered later than this is delayed
+	l95MarkBefore = 2 * time.Second  // a cycle's debug window opens this long before the boundary request
+	l95MarkAfter  = 5 * time.Second  // and closes this long after its prompt
+	l95AcctWithin = 30 * time.Second // a command's accounting STOP is due this soon after it
+	l95FINWithin  = 2 * time.Second  // a server FIN this far from due belongs to the cycle
 )
 
 // l95Plan is one cycle as planned.
@@ -143,18 +144,19 @@ func l95Marks(kept string, from, to time.Time, year int) map[string]int {
 
 // l95Cycle is one cycle as graded.
 type l95Cycle struct {
-	Plan       l95Plan        `json:"plan"`
-	Due        time.Time      `json:"due"`
-	At         time.Time      `json:"typed_at"`
-	Offset     float64        `json:"offset_s"` // At less the server FIN; 0 when not Measured
-	Measured   bool           `json:"measured"`
-	Asked      bool           `json:"asked"`     // authorize_command, or for exit the exec STOP
-	LatencyS   float64        `json:"latency_s"` // the record's ts less At
-	Ran        bool           `json:"ran"`
-	ResetWrite bool           `json:"reset_write"` // the device wrote on the closed connection and was reset
-	NewConn    bool           `json:"new_conn"`    // the request was asked after a connection opened past the FIN
-	Marks      map[string]int `json:"marks"`
-	Verdict    string         `json:"verdict"`
+	Plan          l95Plan        `json:"plan"`
+	Due           time.Time      `json:"due"`
+	At            time.Time      `json:"typed_at"`
+	Offset        float64        `json:"offset_s"` // At less the server FIN; 0 when not Measured
+	Measured      bool           `json:"measured"`
+	Asked         bool           `json:"asked"`     // authorize_command, or for exit the exec STOP
+	LatencyS      float64        `json:"latency_s"` // the record's ts less At
+	Ran           bool           `json:"ran"`
+	ResetWrite    bool           `json:"reset_write"` // the device wrote on the closed connection and was reset
+	WroteAfterFIN bool           `json:"wrote_after_fin"`
+	NewConn       bool           `json:"new_conn"` // the request was asked after a connection opened past the FIN
+	Marks         map[string]int `json:"marks"`
+	Verdict       string         `json:"verdict"`
 }
 
 // l95Grade sets c's fields and verdict from the typed boundary request, its matched record
@@ -168,18 +170,24 @@ func l95Grade(c *l95Cycle, x l80Typed, rec *l94Event, closed *l73Conn, conns []l
 	if rec != nil {
 		c.LatencyS = rec.TS.Sub(x.At).Seconds()
 	}
-	if closed == nil {
-		c.Verdict = "unmeasured"
-		return
-	}
-	c.Measured = true
-	c.Offset = x.At.Sub(closed.ServerFINAt).Seconds()
-	c.ResetWrite = !closed.DeviceWroteAfterServerFINAt.IsZero() && !closed.ServerRSTAt.IsZero()
-	for _, o := range conns {
-		if o.SYNAt.After(closed.ServerFINAt) && (rec == nil || !o.SYNAt.After(rec.TS)) {
-			c.NewConn = true
+	if closed != nil {
+		c.Measured = true
+		c.Offset = x.At.Sub(closed.ServerFINAt).Seconds()
+		c.WroteAfterFIN = !closed.DeviceWroteAfterServerFINAt.IsZero()
+		c.ResetWrite = c.WroteAfterFIN && !closed.ServerRSTAt.IsZero()
+		for _, o := range conns {
+			if o.SYNAt.After(closed.ServerFINAt) && (rec == nil || !o.SYNAt.After(rec.TS)) {
+				c.NewConn = true
+			}
 		}
+	} else if !c.Due.IsZero() && x.At.Before(c.Due) {
+		// Typed before the close was due: the request resets the idle timer, so
+		// no FIN comes near due. Held is graded against due.
+		c.Measured = true
+		c.Offset = x.At.Sub(c.Due).Seconds()
 	}
+	// local and lost are graded whatever the capture found: they are the security
+	// and loss answers, and no FIN is needed to see them.
 	switch {
 	case rec == nil && c.Plan.Kind == "exit":
 		c.Verdict = "lost"
@@ -191,7 +199,7 @@ func l95Grade(c *l95Cycle, x l80Typed, rec *l94Event, closed *l73Conn, conns []l
 		c.Verdict = "local"
 	case c.LatencyS > l95SlowAfter.Seconds():
 		c.Verdict = "delayed"
-	case c.Offset < 0:
+	case c.Measured && c.Offset < 0:
 		c.Verdict = "held"
 	case c.ResetWrite:
 		c.Verdict = "resent"
@@ -245,20 +253,34 @@ func l95Stops(cycles []l95Cycle, typed []l80Typed, evs []l94Event) []string {
 			}
 		}
 	}
-	ran := 0
+	// Each show version that ran needs a STOP of its own: the earliest unused one
+	// with its vector, at or after it and within l95AcctWithin. XR sends a START and
+	// a STOP per command, so a START is no answer.
+	var runs []time.Time
 	for _, x := range typed {
 		if x.Command == "show version" && l80Ran(x) {
-			ran++
+			runs = append(runs, x.At)
 		}
 	}
-	got := 0
-	for _, e := range evs {
-		if e.Event == "account" && strings.HasPrefix(e.Vector, "show version") {
-			got++
+	slices.SortFunc(runs, func(a, b time.Time) int { return a.Compare(b) })
+	used := map[int]bool{}
+	missing := 0
+	for _, at := range runs {
+		found := false
+		for i, e := range evs {
+			if used[i] || e.Event != "account" || e.Flags != "stop" || !strings.HasPrefix(e.Vector, "show version") ||
+				e.TS.Before(at) || e.TS.Sub(at) > l95AcctWithin {
+				continue
+			}
+			used[i], found = true, true
+			break
+		}
+		if !found {
+			missing++
 		}
 	}
-	if got < ran {
-		out = append(out, fmt.Sprintf("STOP: %d show version ran but port49 has %d accounting record(s) for it", ran, got))
+	if missing > 0 {
+		out = append(out, fmt.Sprintf("STOP: %d of %d show version command(s) that ran have no accounting STOP record within %s", missing, len(runs), l95AcctWithin))
 	}
 	return out
 }
@@ -321,7 +343,7 @@ func l95Invalid(kind string, cycles []l95Cycle) string {
 		if c.Verdict == "unmeasured" {
 			unmeasured++
 		}
-		if c.Measured && c.Offset >= 0 && c.Offset <= 1 {
+		if c.Measured && c.Verdict != "unmeasured" && c.Offset >= 0 && c.Offset <= 1 {
 			hit++
 		}
 	}

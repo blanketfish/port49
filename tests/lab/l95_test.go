@@ -241,7 +241,7 @@ func TestL95(t *testing.T) {
 				t.Errorf("stopping port49d after %s: %v", kind, err)
 			}
 		}
-		kept, rawLines, capErr := l94DeviceDebug(t, e, p.Family, creds.secrets, body)
+		kept, rawLines, capErr := l94DeviceDebug(t, e, p.Family, kind, creds.secrets, body)
 		fmt.Fprintf(&sum, "debug: %d device log lines, kept %d\n", rawLines, ddArmLineCount(deviceDebugKept(kept)))
 		if capErr != nil {
 			fmt.Fprintf(&sum, "debug capture error: %v\n", capErr)
@@ -295,8 +295,8 @@ func TestL95(t *testing.T) {
 				slices.Sort(ms)
 				marks = strings.Join(ms, ",")
 			}
-			fmt.Fprintf(&sum, "  %2d planned %+.2fs graded %+.2fs verdict=%s latency=%.2fs reset_write=%v new_conn=%v marks=%s\n",
-				i+1, c.Plan.Offset.Seconds(), c.Offset, c.Verdict, c.LatencyS, c.ResetWrite, c.NewConn, marks)
+			fmt.Fprintf(&sum, "  %2d planned %+.2fs graded %+.2fs verdict=%s latency=%.2fs wrote_after_fin=%v reset_write=%v new_conn=%v marks=%s\n",
+				i+1, c.Plan.Offset.Seconds(), c.Offset, c.Verdict, c.LatencyS, c.WroteAfterFIN, c.ResetWrite, c.NewConn, marks)
 		}
 		fmt.Fprintf(&sum, "tls connections: %d; clean point: %s\n", len(conns), l80Clock(cleanAt))
 		for _, cn := range conns {
@@ -309,8 +309,11 @@ func TestL95(t *testing.T) {
 		for _, ln := range l80Timeline(recs) {
 			sum.WriteString("  " + ln + "\n")
 		}
-		if reason := l95Invalid(kind, cycles); reason != "" {
-			t.Fatalf("INVALID: %s", reason)
+		// Stops and evidence come first: a local fall is reported even when the
+		// window was missed (INVALID, below).
+		invalid := l95Invalid(kind, cycles)
+		if invalid != "" {
+			sum.WriteString("INVALID: " + invalid + "\n")
 		}
 		cellStops := l95Stops(cycles, cell.typed, evs)
 		cellFindings := append(l95Findings(cycles), prefixAll(kind+": ", stale)...)
@@ -352,6 +355,13 @@ func TestL95(t *testing.T) {
 			t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
 		}
 		l94WriteEvidence(t, evDir, files, creds.secrets())
+		if invalid != "" {
+			msg := "INVALID: " + invalid + " (evidence is written)"
+			if len(stops) > 0 {
+				msg += "\nSTOP lines to read first:\n" + strings.Join(stops, "\n")
+			}
+			t.Fatal(msg)
+		}
 	}
 	if len(findings) > 0 {
 		t.Logf("FINDINGS:\n%s", strings.Join(findings, "\n"))

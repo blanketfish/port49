@@ -678,7 +678,7 @@ func TestL94(t *testing.T) {
 					rawLines int
 					capErr   error
 				)
-				kept, rawLines, capErr = l94DeviceDebug(t, e, p.Family, secrets, body)
+				kept, rawLines, capErr = l94DeviceDebug(t, e, p.Family, cell, secrets, body)
 				if capErr != nil {
 					fmt.Fprintf(&sum, "debug capture error: %v\n", capErr)
 				}
@@ -950,7 +950,7 @@ func l94LoginRetried(t *testing.T, l *lab, mint func() string, i int) (qc *cliCo
 
 // l94DeviceDebug runs body with the platform's device debug on in a break-glass session, debug off on
 // every path, and returns the filtered debug. The non-NX-OS branch of TestL94's collection.
-func l94DeviceDebug(t *testing.T, e *l73Env, family string, secrets func() []string, body func()) (kept string, rawLines int, capErr error) {
+func l94DeviceDebug(t *testing.T, e *l73Env, family, cell string, secrets func() []string, body func()) (kept string, rawLines int, capErr error) {
 	platform, _ := ddArmPlatform(family)
 	drops := &ddDropCounts{}
 	filter := deviceDebugFilter{Platform: platform, Secrets: secrets, Drops: drops}
@@ -979,7 +979,12 @@ func l94DeviceDebug(t *testing.T, e *l73Env, family string, secrets func() []str
 		return nil
 	})
 	if !ran {
-		t.Fatalf("INVALID: device debug would not go on (%v)", capErr)
+		t.Fatal(l94NoDebugMessage(cell, capErr))
 	}
 	return kept, rawLines, capErr
+}
+
+// l94NoDebugMessage is the INVALID text when a cell's device debug would not go on.
+func l94NoDebugMessage(cell string, err error) string {
+	return fmt.Sprintf("INVALID: device debug would not go on for %s (%v)", cell, err)
 }
