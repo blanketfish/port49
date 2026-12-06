@@ -93,8 +93,38 @@ func TestL94CarryingDropsConnectionsThatCarriedNothing(t *testing.T) {
 		{Answer: "syn-ack", ServerPayloadBytes: 7},
 	}
 	got := l94Carrying(conns)
-	if len(got) != 3 || got[0].DeviceRecords != 42 {
+	if len(got) != 3 || got[0].DeviceRecords != 42 || got[1].DevicePayloadBytes != 7 || got[2].ServerPayloadBytes != 7 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// tryB retries a login the device answered locally on the lab name, which
+// qualRetryUnreached keys on (cisco_xrd), never on the inventory's
+// (cisco_iosxr), which logs in once (b6ce09ed). The XR row's lab name is the
+// one that retries.
+func TestL94XRRowsLabNameRetriesALocalLogin(t *testing.T) {
+	local := errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password]")
+	never := func() bool { return false }
+	retries := func(name string) int {
+		calls := 0
+		n, _ := qualRetryUnreached(name, func() error {
+			if calls++; calls < 2 {
+				return local
+			}
+			return nil
+		}, never, time.Minute, func(time.Duration) {})
+		return n
+	}
+	for _, p := range l94Platforms {
+		if p.Family != "xr" {
+			continue
+		}
+		if n := retries(p.Name); n != 2 {
+			t.Errorf("%s (%s): %d attempt(s), want a retry", p.Sel, p.Name, n)
+		}
+	}
+	if n := retries("cisco_iosxr"); n != 1 {
+		t.Errorf("the inventory name retried: %d attempts", n)
 	}
 }
 
