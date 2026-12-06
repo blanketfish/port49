@@ -142,39 +142,65 @@ func Read(path string, max int64, what string) ([]byte, error) {
 // NFSv4 and CIFS ACLs are not read: there the mode rule alone applies.
 // No error carries the file's bytes.
 func ReadSecret(path, within string, max int64) ([]byte, error) {
+	f, _, err := openSecret(path, within, max)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	BeforeSecretRead(f.Name())
+	return readBounded(f, f.Name(), max, "secret file")
+}
+
+// CheckSecret is ReadSecret with no read: every refusal ReadSecret makes, in its words, and the file's
+// size. It opens the file, asks fstat and the ACL of the descriptor, and closes it; no byte is read.
+func CheckSecret(path, within string, max int64) (int64, error) {
+	f, fi, err := openSecret(path, within, max)
+	if err != nil {
+		return 0, err
+	}
+	f.Close()
+	return fi.Size(), nil
+}
+
+// BeforeSecretRead is called by ReadSecret after every check and before the first byte is read, with the
+// resolved target. A test seam: no production code assigns it.
+var BeforeSecretRead = func(path string) {}
+
+// openSecret is everything ReadSecret does up to the read, on one descriptor, returned open: the
+// checks, and the size test against max.
+func openSecret(path, within string, max int64) (*os.File, fs.FileInfo, error) {
 	if !filepath.IsAbs(within) || filepath.Clean(within) != within {
-		return nil, fmt.Errorf("%s: the directory a secret file must stay inside is not an absolute, clean path", path)
+		return nil, nil, fmt.Errorf("%s: the directory a secret file must stay inside is not an absolute, clean path", path)
 	}
 	if within == "/" {
-		return nil, fmt.Errorf("%s is outside the allowed directory: a secret file is kept in a directory of its "+
+		return nil, nil, fmt.Errorf("%s is outside the allowed directory: a secret file is kept in a directory of its "+
 			"own, never directly under /", path)
 	}
 	target, err := resolvePolicyPath(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	w, err := resolvePolicyPath(within)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !strings.HasPrefix(target, w+"/") {
-		return nil, fmt.Errorf("%s resolves to %s, outside %s: a secret file, and every link to it, stays "+
+		return nil, nil, fmt.Errorf("%s resolves to %s, outside %s: a secret file, and every link to it, stays "+
 			"inside that directory", path, target, w)
 	}
 	AfterResolve()
 	dir, base := filepath.Dir(target), filepath.Base(target)
 	d, di, err := openDir(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer d.Close()
 	fd, err := syscall.Openat(int(d.Fd()), base, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return nil, &fs.PathError{Op: "open", Path: target, Err: err}
+		return nil, nil, &fs.PathError{Op: "open", Path: target, Err: err}
 	}
 	f := os.NewFile(uintptr(fd), target)
-	defer f.Close()
-	return readChecked(f, target, max, "secret file", func(fi fs.FileInfo) error {
+	fi, err := openChecked(f, target, max, "secret file", func(fi fs.FileInfo) error {
 		if err := ownedByUsOrRoot(named("the secret file", target), fi); err != nil {
 			return err
 		}
@@ -225,6 +251,11 @@ func ReadSecret(path, within string, max int64) ([]byte, error) {
 		}
 		return nil
 	})
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	return f, fi, nil
 }
 
 // secretDirWritableByUsAlone is writableByUsAlone for the directory holding a
@@ -323,6 +354,17 @@ func ReadSigned(path string, max int64, what string) ([]byte, error) {
 // readIn opens base in dir, following a link in neither place, and reads it
 // if Read's rule holds of it and of dir.
 func readIn(dir, base string, max int64, what string) ([]byte, error) {
+	f, err := openIn(dir, base, max, what)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return readBounded(f, f.Name(), max, what)
+}
+
+// openIn opens base in dir, following a link in neither place, and returns it open if Read's rule holds
+// of it and of dir and it is no larger than max.
+func openIn(dir, base string, max int64, what string) (*os.File, error) {
 	target := filepath.Join(dir, base)
 	d, di, err := openDir(dir)
 	if err != nil {
@@ -334,8 +376,7 @@ func readIn(dir, base string, max int64, what string) ([]byte, error) {
 		return nil, &fs.PathError{Op: "open", Path: target, Err: err}
 	}
 	f := os.NewFile(uintptr(fd), target)
-	defer f.Close()
-	return readChecked(f, target, max, what, func(fi fs.FileInfo) error {
+	if _, err := openChecked(f, target, max, what, func(fi fs.FileInfo) error {
 		if err := writableByUsAlone(named("the file", target), fi); err != nil {
 			return err
 		}
@@ -344,12 +385,25 @@ func readIn(dir, base string, max int64, what string) ([]byte, error) {
 		// read-only bind of a host directory others can write is writable on
 		// the host.
 		return writableByUsAlone(named("the directory", dir), di)
-	})
+	}); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // readChecked reads the open file f, named target, if it is a regular file
 // that check (when set) passes, to at most max bytes.
 func readChecked(f *os.File, target string, max int64, what string, check func(fs.FileInfo) error) ([]byte, error) {
+	if _, err := openChecked(f, target, max, what, check); err != nil {
+		return nil, err
+	}
+	return readBounded(f, target, max, what)
+}
+
+// openChecked is readChecked's tests, without the read: f is a regular file, check (when set) passes it,
+// and its size is no more than max. It returns f's FileInfo.
+func openChecked(f *os.File, target string, max int64, what string, check func(fs.FileInfo) error) (fs.FileInfo, error) {
 	fi, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -366,18 +420,30 @@ func readChecked(f *os.File, target string, max int64, what string, check func(f
 			return nil, err
 		}
 	}
+	if fi.Size() > max {
+		return nil, sizeRefusal(target, max, what)
+	}
+	return fi, nil
+}
+
+// readBounded reads f to at most max bytes, refusing a file that has grown past it.
+func readBounded(f *os.File, target string, max int64, what string) ([]byte, error) {
 	raw, err := io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(raw)) > max {
-		return nil, &Refusal{
-			full: fmt.Sprintf("%s is larger than %d bytes; it is not a%s %s", target, max, article(what), what),
-			short: fmt.Sprintf("the file %s: larger than %d bytes, the most a%s %s may be - restore it", shown(target),
-				max, article(what), what),
-		}
+		return nil, sizeRefusal(target, max, what)
 	}
 	return raw, nil
+}
+
+func sizeRefusal(target string, max int64, what string) error {
+	return &Refusal{
+		full: fmt.Sprintf("%s is larger than %d bytes; it is not a%s %s", target, max, article(what), what),
+		short: fmt.Sprintf("the file %s: larger than %d bytes, the most a%s %s may be - restore it", shown(target),
+			max, article(what), what),
+	}
 }
 
 // article is "n" before a word starting with a vowel, else "".

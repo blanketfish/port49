@@ -45,6 +45,9 @@ import (
 // with it.
 var brokerSubcommands = map[string]func(args []string) int{
 	"revoke": func(a []string) int { return offlineRevoke(a, os.Stdout, os.Stderr) },
+	"check-config": func(a []string) int {
+		return checkConfigCmd("port49-broker", config.RoleBroker, "/etc/port49/port49-broker.yaml", a, os.Stdout, os.Stderr)
+	},
 	"init-enrollments": func(a []string) int {
 		return enrollmentsCmd("port49-broker", "init-enrollments", a, os.Stdout, os.Stderr)
 	},
@@ -94,7 +97,7 @@ func BrokerMain(args []string) int {
 		return 0
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
+		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|check-config|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -539,6 +542,12 @@ func runBroker(parent context.Context, cfgPath string) error {
 		return fmt.Errorf("broker.state_dir: %w", err)
 	}
 	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
+	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
+	// ends the start at once rather than after start_timeout on etcd that does not answer.
+	in, ferrs := preflight(cfg, inventoryFrom, false, m)
+	if len(ferrs) > 0 {
+		return ferrs[0]
+	}
 	keys, err := cfg.EncryptionKeys()
 	if err != nil {
 		return err
@@ -593,7 +602,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	go func() { defer wg.Done(); bs.raw.FollowWitnessLive(ctx, wit.followed) }()
 
 	minter := token.NewMinter(bs.st, log, rand.Reader, tagKey, time.Now, cfg.Token.CandidateCap)
-	brokerSrv, brk, anchors, err := buildBrokerAnchorWith(cfg, inventoryFrom, bs.st, minter, log, m, bs.issuer)
+	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, bs.st, minter, log, m, bs.issuer)
 	if err != nil {
 		return err
 	}

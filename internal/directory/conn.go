@@ -113,6 +113,46 @@ func LoadCredentials(b Bind, resolve func(ref string) ([]byte, error)) (*Credent
 	return c, nil
 }
 
+// CheckCredentials is LoadCredentials' refusals before it uses a secret's bytes, in its words, with no
+// secret read: an external bind's pair and a keytab are stat'ed by keyfile.CheckX509KeyPair and
+// CheckSecret, krb5.conf is read and parsed (it is public), the principal's shape is tested, and a
+// simple bind's password reference goes to check. The keytab's contents and enctypes are not checked.
+func CheckCredentials(b Bind, check func(ref string) error) error {
+	switch b.Mechanism {
+	case "external":
+		if err := keyfile.CheckX509KeyPair(b.TLSCertFile, b.TLSKeyFile); err != nil {
+			return fmt.Errorf("broker.directory.bind tls_cert_file %s, tls_key_file %s: %w", b.TLSCertFile,
+				b.TLSKeyFile, err)
+		}
+	case "gssapi":
+		if _, err := keyfile.CheckSecret(b.KeytabFile); err != nil {
+			return fmt.Errorf("broker.directory.bind.keytab_file %s: %w", b.KeytabFile, err)
+		}
+		conf, err := readKRB5Conf(b.KRB5Conf)
+		if err != nil {
+			return err
+		}
+		kc, err := krbconfig.NewFromString(string(conf))
+		if err != nil {
+			return fmt.Errorf("broker.directory.bind.krb5_conf %s: %v", b.KRB5Conf, err)
+		}
+		user, realm := splitPrincipal(b.Principal)
+		if user == "" || realm == "" {
+			return fmt.Errorf("broker.directory.bind.principal %q: want user@REALM", b.Principal)
+		}
+		// IsConfigured's krb5.conf test (a KDC for the realm) needs neither the keytab nor a network:
+		// a client holding a placeholder, which no one sends anywhere, answers it.
+		if ok, err := krbclient.NewWithPassword(user, realm, "unused", kc, krbclient.DisablePAFXFAST(true)).IsConfigured(); !ok {
+			return fmt.Errorf("broker.directory.bind.krb5_conf %s: %v", b.KRB5Conf, err)
+		}
+	case "simple":
+		return check(b.PasswordRef)
+	default:
+		return fmt.Errorf("broker.directory.bind.mechanism %q", b.Mechanism)
+	}
+	return nil
+}
+
 // splitPrincipal is user and realm of "user@REALM".
 func splitPrincipal(p string) (string, string) {
 	if i := strings.LastIndexByte(p, '@'); i >= 0 {

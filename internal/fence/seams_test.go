@@ -14,7 +14,7 @@ import (
 // The package's seams are variables a test swaps. Production code never assigns one: only a _test.go
 // file may, so a running binary has no path that loosens a check.
 func TestNoProductionCodeAssignsASeam(t *testing.T) {
-	assign := regexp.MustCompile(`\bfence\.(FileOwner|FileGroup|ReadOnlyFS|Geteuid|AfterResolve)\s*=[^=]`)
+	assign := regexp.MustCompile(`\bfence\.(FileOwner|FileGroup|ReadOnlyFS|Geteuid|AfterResolve|BeforeSecretRead)\s*=[^=]`)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)

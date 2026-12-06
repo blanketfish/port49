@@ -23,6 +23,38 @@ Durations are written with a unit (`30s`, `15m`, `12h`). A bare number is refuse
 
 Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.
 
+## Checking a config before a restart
+
+Run the check as the service's user, after every edit and before a restart:
+
+```sh
+sudo -u port49d port49d check-config --config /etc/port49/port49d.yaml
+sudo -u port49-broker port49-broker check-config --config /etc/port49/port49-broker.yaml
+```
+
+It makes the start's own offline checks: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, waits for no store and binds nothing, so it is safe beside a running port49d. A fault in the config, the inventory or the policy ends it there. Past those it prints every refusal at once, as the start would print it, then what it did not check, then a total:
+
+```text
+port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")
+port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle
+port49d check-config: not checked (needs a bind): metrics_listen :9049, listen :49
+port49d check-config: 1 refusal, 3 not checked; a start would fail
+```
+
+A clean tree ends `0 refusals, N not checked; the offline checks pass`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
+
+Run as root, the check refuses and prints the `sudo -u` line to run instead, because the owner and group of each file are judged by who runs it. Pass `--as-root` for a port49d that runs as root.
+
+What the check cannot see, because it reads no secret:
+
+- a TLS certificate and key that do not match
+- an encryption key file of 33 or 34 bytes that is not 32 bytes and a newline
+- a device key file that holds only a newline (`\n` or `\r\n`); an encryption key file of one newline is refused, in different words from the start's
+- a keytab's contents, the issuing CA, and anything behind an `env:` reference
+
+The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
+
 ## Top-level keys
 
 | Key | Type | Description |

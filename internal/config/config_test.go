@@ -1613,7 +1613,10 @@ func TestAPastedSecretAsAnEnvNameIsNeverPrinted(t *testing.T) {
 	const pasted = "FAKEtoken0123456789abcdef0123456789abcdef"
 	c := Config{Secrets: secretref.New(), secrets: map[string]secretref.Secret{}}
 	for name, err := range map[string]error{
-		"resolveInto": c.resolveInto("encryption.current.secret_ref", "env:"+pasted),
+		"resolveInto": func() error {
+			_, err := c.resolveInto("encryption.current.secret_ref", "env:"+pasted)
+			return err
+		}(),
 		"ResolveSecret": func() error {
 			_, err := Config{}.ResolveSecret("broker.directory.bind.password_secret_ref", "env:"+pasted)
 			return err

@@ -90,6 +90,10 @@ func readCertFile(path string, follow bool) ([]byte, error) {
 	return b, nil
 }
 
+// ReadCertificate is the certificate file of a pair, as LoadX509KeyPair reads it (public: no owner or mode
+// rule, a link followed, a regular file of at most 1 MiB). check-config parses it without the key.
+func ReadCertificate(path string) ([]byte, error) { return readCert(path) }
+
 // afterCert runs between LoadX509KeyPair's two reads: a test seam for a swap of the volume's
 // generation in between.
 var afterCert = func() {}
@@ -136,6 +140,40 @@ func ReadSecret(path string) ([]byte, error) {
 		return nil, fmt.Errorf("keyfile: %w", err)
 	}
 	return b, nil
+}
+
+// CheckSecret is ReadSecret with no read: its refusals, in its words, and the file's size.
+func CheckSecret(path string) (int64, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return 0, fmt.Errorf("keyfile: %w", err)
+	}
+	within := filepath.Dir(abs)
+	n, err := fence.CheckSecret(abs, within, maxKeySize)
+	if errors.Is(err, fs.ErrNotExist) {
+		n, err = fence.CheckSecret(abs, within, maxKeySize)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("keyfile: %w", err)
+	}
+	return n, nil
+}
+
+// CheckX509KeyPair is LoadX509KeyPair's refusals for the files, without reading the key: the
+// certificate is read (it is public), the key is checked by CheckSecret. It does not test that the two
+// match, which would need the key's bytes: that is the start's refusal alone.
+func CheckX509KeyPair(certFile, keyFile string) error {
+	for attempt := 0; ; attempt++ {
+		if _, err := readCert(certFile); err != nil {
+			if attempt == 0 && errors.Is(err, fs.ErrNotExist) {
+				continue // as LoadX509KeyPair does
+			}
+			return err
+		}
+		break
+	}
+	_, err := CheckSecret(keyFile)
+	return err
 }
 
 // ReadOwn reads a file port49 writes itself, or the operator holds for

@@ -2,7 +2,13 @@
 
 package fence
 
-import "errors"
+import (
+	"errors"
+	"os"
+)
+
+// Geteuid is os.Geteuid, swapped in tests, as on Linux.
+var Geteuid = os.Geteuid
 
 // Read refuses on every system but Linux: the check that nobody else could
 // have written the file is made on descriptors (openat, O_PATH) used on Linux
@@ -20,6 +26,12 @@ func ReadSigned(path string, max int64, what string) ([]byte, error) { return Re
 
 // ReadSecret refuses off Linux, as Read does.
 func ReadSecret(path, _ string, max int64) ([]byte, error) { return Read(path, max, "secret file") }
+
+// CheckSecret refuses off Linux, as ReadSecret does.
+func CheckSecret(path, _ string, _ int64) (int64, error) {
+	_, err := Read(path, 0, "secret file")
+	return 0, err
+}
 
 // CheckDir refuses off Linux, as Read does.
 func CheckDir(_ string, what string) error {

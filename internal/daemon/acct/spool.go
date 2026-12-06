@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -18,6 +19,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -233,6 +236,25 @@ func probeWritable(path string) error {
 	if created {
 		// A failure here leaves an empty spool file, which is harmless.
 		_ = os.Remove(path)
+	}
+	return nil
+}
+
+// CheckSpool is probeWritable's refusal without creating anything: access(2) with the process's
+// effective ids on the file when it exists, else on its directory, with the same line for the same fault.
+func CheckSpool(path string) error {
+	refused := func(err error) error {
+		return fmt.Errorf("acct: cannot write the accounting spool at %s: %w", path,
+			&fs.PathError{Op: "open", Path: path, Err: err})
+	}
+	target, mode := path, uint32(unix.W_OK)
+	if fi, err := os.Stat(path); err != nil { // Stat, as the probe: a link is followed
+		target, mode = filepath.Dir(path), unix.W_OK|unix.X_OK
+	} else if fi.IsDir() {
+		return refused(unix.EISDIR) // what open(O_WRONLY) says of a directory
+	}
+	if err := unix.Faccessat(unix.AT_FDCWD, target, mode, unix.AT_EACCESS); err != nil {
+		return refused(err)
 	}
 	return nil
 }

@@ -8714,6 +8714,15 @@ Plan: `docs/superpowers/plans/2026-11-08-pin-reseal.md`.
 5. **Clearing a former holder's gauges when it hands over the keyspace.** The alert gate and the page's "read the
    holder" cover it. Deleting the series when the duties end would be a runner change with no operator gain.
 
+## check-config — a pre-flight before a start
+
+Plan: `docs/superpowers/plans/2026-12-05-check-config.md`. Proposal: `docs/design/2026-12-05-check-config-proposal.md`
+(accepted 2026-12-05; its four rulings bind the plan).
+
+Status: **written 2026-12-05** (branch `feature/check-config`; eight tasks). It adds `port49d check-config` and
+`port49-broker check-config`, and moves the policy and device-key load ahead of the store wait (ruling 1). Spec §5.7
+is untouched: the command writes operator lines, no decision-log record. Lab entries: none.
+
 ---
 
 Plans 8–11 are small and may be merged into a neighbour when written. Renumber nothing;

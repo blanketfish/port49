@@ -74,48 +74,101 @@ func (k *liveKeys) build(pol *policy.Policy) (keyBuild, error) {
 	sets := pol.KeySets()
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	b := keyBuild{refs: map[string]map[int]string{}}
 	fresh := map[string]secretref.Secret{}
+	refs, errs := k.versions(pol, false, func(at, text string, r secretref.Ref) error {
+		s, err := k.res.Resolve(r, k.allow.FileDir)
+		if err != nil {
+			return &keyUnreadError{fmt.Errorf("%s %w", at, err)}
+		}
+		fresh[text] = s
+		return nil
+	})
+	if len(errs) > 0 {
+		return keyBuild{}, errs[0]
+	}
+	b := keyBuild{refs: refs}
+	for text, s := range fresh {
+		k.held[text] = s
+	}
+	b.sets = keyset.Keyring(sets, func(text string) []byte { return k.held[text].Bytes() })
+	return b, nil
+}
+
+// check is build's refusals for pol with no read: the same walk, every fault rather than the first,
+// each reference not held judged by the checking resolver (a file by stat, an env: one only noted).
+// It holds and puts nothing. The error text of a fault is build's.
+func (k *liveKeys) check(pol *policy.Policy) []error {
+	if k == nil {
+		return nil
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	_, errs := k.versions(pol, true, func(at, _ string, r secretref.Ref) error {
+		if _, err := k.res.Check(at, r, k.allow.FileDir); err != nil {
+			return fmt.Errorf("%s %w", at, err)
+		}
+		return nil
+	})
+	return errs
+}
+
+// versions walks pol's key versions in build's order: parse, the allowance refusal, the "held since it
+// started" refusal, then visit for each reference neither held nor already visited in this walk. It
+// returns each version's reference by key_ref and version, and the faults: with all false it stops at
+// the first. The caller holds k.mu.
+func (k *liveKeys) versions(pol *policy.Policy, all bool, visit func(at, text string, r secretref.Ref) error) (map[string]map[int]string, []error) {
+	sets := pol.KeySets()
+	refs := map[string]map[int]string{}
+	walked := map[string]bool{}
+	var errs []error
+	fault := func(err error) bool { // reports whether the walk stops
+		errs = append(errs, err)
+		return !all
+	}
 	for _, ref := range keyset.Sorted(sets) {
-		b.refs[ref] = map[int]string{}
+		refs[ref] = map[int]string{}
 		for _, v := range sets[ref].All() {
 			at := fmt.Sprintf("keys.%s version %d secret_ref", ref, v.Version)
 			r, err := secretref.Parse(v.SecretRef) // keyset.Check parsed it already
 			if err != nil {
-				return keyBuild{}, fmt.Errorf("%s %w", at, err)
+				if fault(fmt.Errorf("%s %w", at, err)) {
+					return refs, errs
+				}
+				continue
 			}
 			text := v.SecretRef // a reference's one spelling (Task 4)
 			if !k.allow.Allows(r) {
 				// Before anything is read: a policy writer must not choose which of
 				// the host's secrets becomes a device key (decision 53 ruling 12).
 				// An env: name is not printed: a secret pasted where one goes parses as one.
-				return keyBuild{}, fmt.Errorf("%s %s is outside key_secret_refs (%s): a policy names only the "+
-					"secrets port49d.yaml allows it (decision 53 ruling 12)", at, r.ForRefusal(), k.allow)
+				if fault(fmt.Errorf("%s %s is outside key_secret_refs (%s): a policy names only the "+
+					"secrets port49d.yaml allows it (decision 53 ruling 12)", at, r.ForRefusal(), k.allow)) {
+					return refs, errs
+				}
+				continue
 			}
 			if was, ok := k.seen[ref][v.Version]; ok && was != text {
-				return keyBuild{}, fmt.Errorf("keys.%s version %d names secret_ref %s, but port49d has held %s for %s "+
+				if fault(fmt.Errorf("keys.%s version %d names secret_ref %s, but port49d has held %s for %s "+
 					"version %d since it started; a version's reference never changes (spec §10), so add a new version "+
-					"instead", ref, v.Version, text, was, ref, v.Version)
-			}
-			b.refs[ref][v.Version] = text
-			if _, ok := k.held[text]; ok {
+					"instead", ref, v.Version, text, was, ref, v.Version)) {
+					return refs, errs
+				}
 				continue
 			}
-			if _, ok := fresh[text]; ok {
+			refs[ref][v.Version] = text
+			// A build reads a shared reference once; a check judges every key version, so each key that
+			// holds an env: reference gets its own not-checked line (ruling 4).
+			// (A shared file: is one fault, as the start says it once.)
+			if _, ok := k.held[text]; ok || (walked[text] && (!all || r.Scheme == secretref.SchemeFile)) {
 				continue
 			}
-			s, err := k.res.Resolve(r, k.allow.FileDir)
-			if err != nil {
-				return keyBuild{}, &keyUnreadError{fmt.Errorf("%s %w", at, err)}
+			walked[text] = true
+			if err := visit(at, text, r); err != nil && fault(err) {
+				return refs, errs
 			}
-			fresh[text] = s
 		}
 	}
-	for text, s := range fresh {
-		k.held[text] = s
-	}
-	b.sets = keyset.Keyring(sets, func(text string) []byte { return k.held[text].Bytes() })
-	return b, nil
+	return refs, errs
 }
 
 // put puts b in force and lets go of every secret no version in it names.

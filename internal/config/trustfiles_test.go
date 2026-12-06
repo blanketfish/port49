@@ -67,7 +67,7 @@ var fileFields = map[string]fileClass{
 	// secret
 	"bindYAML.KeytabFile":               secret("internal/directory/conn.go", "keyfile.ReadSecret("),
 	"bindYAML.TLSKeyFile":               secret("internal/directory/conn.go", "keyfile.LoadX509KeyPair("),
-	"BrokerConfig.TLSKeyFile":           secret("internal/port49d/main.go", "keyfile.LoadX509KeyPair("),
+	"BrokerConfig.TLSKeyFile":           secret("internal/port49d/preflight.go", "keyfile.LoadX509KeyPair("),
 	"EtcdIdentity.KeyFile":              secret("internal/port49d/store.go", "keyfile.LoadX509KeyPair("),
 	"fileConfig.TLSKeyFile":             secret("internal/broker/server.go", "keyfile.LoadX509KeyPair("),
 	"fileConfig.WebhookTLSKeyFile":      secret("cmd/port49-inventory/main.go", "keyfile.LoadX509KeyPair("),
