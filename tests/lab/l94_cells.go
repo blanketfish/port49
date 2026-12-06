@@ -118,6 +118,21 @@ var l94Platforms = []l94Platform{
 // debug arming always makes it so, because e.cli stops port49d (#95).
 func l94ReachAfterRestart(d l73Dialect) bool { return d.RetryUnreached }
 
+// l94Carrying keeps the connections that carried a byte either way. One
+// that carried none held no session: XR's server probe connects and closes,
+// and an abandoned connect is reset by port49 with nothing read. Counted, it
+// read as a reconnect port49 forced on XRd's fixed arm (#95). The summary
+// still lists every connection.
+func l94Carrying(conns []l73Conn) []l73Conn {
+	var out []l73Conn
+	for _, c := range conns {
+		if c.DevicePayloadBytes > 0 || c.ServerPayloadBytes > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // l94LoginRetryWithin bounds a token login's retries (qualRetryUnreached, XRd
 // only): XR answers logins locally for a while after port49d was
 // unreachable, even once the ready step saw it connect (#95), as qual's

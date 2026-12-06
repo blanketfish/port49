@@ -82,6 +82,22 @@ func TestL94LoginDeniedCountsOnlyTheLoginsOwnCredentials(t *testing.T) {
 	}
 }
 
+// A connection that carried no byte either way (XR's server probe, an
+// abandoned connect port49 reset) held no session, so it is no reconnect and
+// no second connection (#95).
+func TestL94CarryingDropsConnectionsThatCarriedNothing(t *testing.T) {
+	conns := []l73Conn{
+		{Answer: "syn-ack"},
+		{Answer: "syn-ack", DeviceRecords: 42, ServerRecords: 44, DevicePayloadBytes: 3000, ServerPayloadBytes: 2000},
+		{Answer: "syn-ack", DevicePayloadBytes: 7},
+		{Answer: "syn-ack", ServerPayloadBytes: 7},
+	}
+	got := l94Carrying(conns)
+	if len(got) != 3 || got[0].DeviceRecords != 42 {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestL94ReachesTheDeviceAfterTheDebugRestart(t *testing.T) {
 	for _, p := range l94Platforms {
 		if p.Name == "" {
@@ -1039,7 +1055,9 @@ func TestL94ConnectionCountIsGradedAgainstTheBaseline(t *testing.T) {
 func TestL94ReadBaselineCountsItsConnections(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"c3-typed.json": "[]", "c3-a.json": "[]",
-		"c3.tls.json":   `[{"server":"172.100.100.1:300","device_port":1},{"server":"172.100.100.1:300","device_port":2}]`,
+		"c3.tls.json": `[{"server":"172.100.100.1:300","device_port":1,"device_payload_bytes":9},` +
+			`{"server":"172.100.100.1:300","device_port":2,"server_payload_bytes":9},` +
+			`{"server":"172.100.100.1:300","device_port":3}]`, // the third carried nothing (l94Carrying)
 		"c1-typed.json": "[]", "c1-a.json": "[]"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)

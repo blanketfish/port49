@@ -787,8 +787,9 @@ func TestL94(t *testing.T) {
 					fmt.Fprintf(&sum, "  s%d %-24q +%s %s\n", typed[i].Session, typed[i].Command, m.TS.Sub(typed[i].At).Round(time.Millisecond), m.Verdict)
 				}
 			}
-			most := l80MostOpen(conns)
-			fmt.Fprintf(&sum, "tls connections: %d, most open at once: %d\n", len(conns), most)
+			carrying := l94Carrying(conns)
+			most := l80MostOpen(carrying)
+			fmt.Fprintf(&sum, "tls connections: %d; carrying a byte: %d, most open at once: %d\n", len(conns), len(carrying), most)
 			for _, cn := range conns {
 				sum.WriteString("  " + l80ConnLine(cn) + "\n")
 			}
@@ -816,7 +817,7 @@ func TestL94(t *testing.T) {
 				ends = append(ends, cn.End)
 			}
 			g := l94Grade{Arm: arm, Cell: cell, Platform: q.run.Platform, P: p, Typed: typed, Events: evs,
-				Conns: len(conns), MostOpen: most, Ends: ends, Second: second, DeadOrSSL: deadOrSSL, Outcomes: outcomes,
+				Conns: len(carrying), MostOpen: most, Ends: ends, Second: second, DeadOrSSL: deadOrSSL, Outcomes: outcomes,
 				Gaps: gaps, RestartAt: restartAt, UpAt: upAt, BLogin: bLogin, BSHA: bSHA, Hold: hold}
 			if bLogin != nil {
 				fmt.Fprintf(&sum, "B token login during A's FAILs: took=%.2fs logged_in=%v auth_failed=%v err=%q inside_delay=%v\n",
@@ -900,13 +901,14 @@ func l94ReadBaseline(t *testing.T, dir, cell string) *l94Baseline {
 	for _, x := range typed {
 		b.MaxTook = max(b.MaxTook, x.Took)
 	}
-	// The connection count, from the capture's committed connection list.
+	// The connection count, from the capture's committed connection list,
+	// counted as the fixed arm's is (l94Carrying).
 	if cb, err := os.ReadFile(filepath.Join(dir, cell+".tls.json")); err == nil {
-		var conns []json.RawMessage
+		var conns []l73Conn
 		if json.Unmarshal(cb, &conns) != nil {
 			t.Fatalf("INVALID: %s.tls.json under %s does not parse", cell, dir)
 		}
-		b.Conns, b.HasConns = len(conns), true
+		b.Conns, b.HasConns = len(l94Carrying(conns)), true
 	}
 	// The suspect count, where the baseline recorded one by the same pattern.
 	if sb, err := os.ReadFile(filepath.Join(dir, cell+"-suspect.json")); err == nil {
