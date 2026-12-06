@@ -1,0 +1,259 @@
+//go:build linux
+
+package port49d
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/fence"
+)
+
+// driftTree is a clean port49d.yaml on the memory store, every secret a file: reference, with the RFC 9887
+// listener, the broker and a spool; a row breaks one thing in it.
+type driftTree struct {
+	cfgPath, keyFile, encFile string
+	b                         *config.BrokerConfig
+	p                         devicePKI
+}
+
+func newDriftTree(t *testing.T) *driftTree {
+	t.Helper()
+	b := brokerConfig(t, minimalPolicy).Broker
+	keyDir := safeDir(t)
+	// The encryption key lives outside key_secret_refs.file_dir (decision 53 ruling 12).
+	d := &driftTree{b: b, keyFile: filepath.Join(keyDir, "k1"), encFile: filepath.Join(safeDir(t), "enc"),
+		p: writeDevicePKI(t)}
+	for path, body := range map[string]string{d.keyFile: "a-generated-test-key-not-a-secret\n",
+		d.encFile: "0123456789abcdef0123456789abcdef\n"} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.setPolicy(t, func(s string) string {
+		return strings.Replace(s, runKeys, "keys:\n  k:\n    current: {version: 1, secret_ref: file:"+d.keyFile+"}\n"+
+			"  lab_key:\n    current: {version: 1, secret_ref: file:"+d.keyFile+"}\n", 1)
+	})
+	d.cfgPath = writeRunConfigWith(t, b, `
+devices:
+  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}
+key_groups:
+  - {match: {cidr: 127.0.0.0/8}, key_ref: k}
+`, "key_secret_refs: {file_dir: "+keyDir+"}\n"+d.p.block("127.0.0.1:0"))
+	d.setConfig(t, func(s string) string { return strings.Replace(s, "env:T_RUN_ENC", "file:"+d.encFile, 1) })
+	return d
+}
+
+func (d *driftTree) setPolicy(t *testing.T, f func(string) string) {
+	t.Helper()
+	raw, err := os.ReadFile(d.b.PolicyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePolicyFile(t, d.b.PolicyFile, f(string(raw)))
+}
+
+func (d *driftTree) setConfig(t *testing.T, f func(string) string) {
+	t.Helper()
+	raw, err := os.ReadFile(d.cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(d.cfgPath, []byte(f(string(raw))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func remove(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, p := range paths {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// driftRows is one refusal each: the break, applied to a clean tree. The no-read test and the parity test
+// share it.
+var driftRows = []struct {
+	name   string
+	break_ func(t *testing.T, d *driftTree)
+}{
+	{"device key missing", func(t *testing.T, d *driftTree) { remove(t, d.keyFile) }},
+	{"device key mode", func(t *testing.T, d *driftTree) {
+		if err := os.Chmod(d.keyFile, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}},
+	{"device key outside key_secret_refs", func(t *testing.T, d *driftTree) {
+		d.setPolicy(t, func(s string) string { return strings.ReplaceAll(s, "file:"+d.keyFile, "file:/etc/elsewhere") })
+	}},
+	{"device key empty", func(t *testing.T, d *driftTree) {
+		if err := os.WriteFile(d.keyFile, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}},
+	{"encryption key missing", func(t *testing.T, d *driftTree) { remove(t, d.encFile) }},
+	{"encryption key short", func(t *testing.T, d *driftTree) {
+		if err := os.WriteFile(d.encFile, []byte("0123456789abcdef"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}},
+	{"policy file missing", func(t *testing.T, d *driftTree) { remove(t, d.b.PolicyFile) }},
+	{"policy file group-writable", func(t *testing.T, d *driftTree) {
+		if err := os.Chmod(d.b.PolicyFile, 0o664); err != nil {
+			t.Fatal(err)
+		}
+	}},
+	{"policy with no keys block", func(t *testing.T, d *driftTree) {
+		d.setPolicy(t, func(s string) string {
+			return s[:strings.Index(s, "keys:")]
+		})
+	}},
+	{"inventory file missing", func(t *testing.T, d *driftTree) {
+		d.setConfig(t, func(s string) string {
+			remove(t, regexp.MustCompile(`(?m)^inventory_file: (\S+)$`).FindStringSubmatch(s)[1])
+			return s
+		})
+	}},
+	{"broker TLS key missing", func(t *testing.T, d *driftTree) { remove(t, d.b.TLSKeyFile) }},
+	{"client_ca_file missing", func(t *testing.T, d *driftTree) { remove(t, d.b.ClientCAFile) }},
+	{"RFC 9887 key missing", func(t *testing.T, d *driftTree) { remove(t, d.p.keyFile) }},
+	{"revocations file missing", func(t *testing.T, d *driftTree) {
+		remove(t, d.b.RevocationsFile)
+		if err := os.Remove(markerOf(d.b.RevocationsFile)); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}},
+	{"spool directory missing", func(t *testing.T, d *driftTree) {
+		d.setConfig(t, func(s string) string {
+			return regexp.MustCompile(`spool_path: (\S+)}`).ReplaceAllString(s, "spool_path: /nonexistent-p49-dir/acct.jsonl}")
+		})
+	}},
+}
+
+// Every refusal a start makes is one check-config makes, in the start's words, on the same tree.
+func TestCheckConfigMatchesTheStart(t *testing.T) {
+	for _, row := range driftRows {
+		t.Run(row.name, func(t *testing.T) {
+			d := newDriftTree(t)
+			row.break_(t, d)
+			out, startErr := runExpectingRefusal(t, d.cfgPath)
+			if startErr == nil {
+				t.Fatalf("the start did not refuse:\n%s", out)
+			}
+			var check bytes.Buffer
+			n := checkConfig(d.cfgPath, config.RoleDaemon, &check)
+			if n == 0 || !strings.Contains(check.String(), "port49d: "+startErr.Error()+"\n") {
+				t.Fatalf("%d refusals; the start says:\n%s\nthe check says:\n%s", n, startErr, check.String())
+			}
+		})
+	}
+}
+
+// The clean tree starts, and the check agrees.
+func TestCheckConfigCleanTreeStartsAndPasses(t *testing.T) {
+	d := newDriftTree(t)
+	var check bytes.Buffer
+	if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 0 {
+		t.Fatalf("%d refusals:\n%s", n, check.String())
+	}
+	var out syncBuffer
+	e, o := stderr, stdout
+	t.Cleanup(func() { stderr, stdout = e, o })
+	stderr, stdout = &out, io.Discard
+	_, stop := startDaemon(t, d.cfgPath, &out)
+	stop()
+}
+
+// The known gaps, pinned so a change to one is seen: the check cannot tell what a start tells only by reading
+// a secret (ruling 3).
+func TestCheckConfigKnownGaps(t *testing.T) {
+	for name, brk := range map[string]func(t *testing.T, d *driftTree){
+		"a certificate and key that do not match": func(t *testing.T, d *driftTree) {
+			other := writeDevicePKI(t)
+			raw, err := os.ReadFile(other.keyFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(d.p.keyFile, raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an encryption key of 33 bytes with no newline": func(t *testing.T, d *driftTree) {
+			if err := os.WriteFile(d.encFile, []byte("0123456789abcdef0123456789abcdefX"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDriftTree(t)
+			brk(t, d)
+			var check bytes.Buffer
+			if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 0 {
+				t.Fatalf("the check now refuses (a gap closed? update the docs):\n%s", check.String())
+			}
+			if out, err := runExpectingRefusal(t, d.cfgPath); err == nil {
+				t.Fatalf("the start no longer refuses (a gap closed? update the docs):\n%s", out)
+			}
+		})
+	}
+}
+
+// The broker's refusals come from preflight, before the store: they say the same with etcd hung.
+func TestBrokerCheckConfigMatchesRunBroker(t *testing.T) {
+	for name, brk := range map[string]func(t *testing.T, f *fleet){
+		"broker TLS key missing": func(t *testing.T, f *fleet) {
+			cfg, _ := loadBroker(t, f.broker)
+			remove(t, cfg.Broker.TLSKeyFile)
+		},
+		"policy file missing": func(t *testing.T, f *fleet) {
+			cfg, _ := loadBroker(t, f.broker)
+			remove(t, cfg.Broker.PolicyFile)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := splitFleet(t)
+			brk(t, f)
+			f.proxy.Hang(true)
+			e := stderr
+			t.Cleanup(func() { stderr = e })
+			stderr = io.Discard
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			startErr := runBroker(ctx, f.broker)
+			if startErr == nil {
+				t.Fatal("the start did not refuse")
+			}
+			var check bytes.Buffer
+			if n := checkConfig(f.broker, config.RoleBroker, &check); n == 0 ||
+				!strings.Contains(check.String(), "port49-broker: "+startErr.Error()+"\n") {
+				t.Fatalf("%d refusals; the start says:\n%s\nthe check says:\n%s", n, startErr, check.String())
+			}
+		})
+	}
+}
+
+// check-config reads no secret on any fixture (ruling 3): every secret read goes through fence.ReadSecret,
+// and its hook fails the test.
+func TestCheckConfigReadsNoSecretOnAnyFixture(t *testing.T) {
+	trees := []*driftTree{newDriftTree(t)} // the clean row
+	for _, row := range driftRows {
+		d := newDriftTree(t)
+		row.break_(t, d)
+		trees = append(trees, d)
+	}
+	defer func(f func(string)) { fence.BeforeSecretRead = f }(fence.BeforeSecretRead)
+	fence.BeforeSecretRead = func(p string) { t.Errorf("check-config read the secret file %s", p) }
+	for _, d := range trees {
+		checkConfig(d.cfgPath, config.RoleDaemon, io.Discard)
+	}
+}
