@@ -36,7 +36,7 @@ const (
 	totpLabelMax = 64
 )
 
-// wirePasswordSignIn is plan 9e's wiring on a broker buildBrokerAnchor made:
+// wirePasswordSignIn is plan 9e's wiring on a broker buildBrokerFrom made:
 // the directory_password verifier, the directory it asks, and the enrollment
 // store, opened by its shape and never created (init-enrollments is the one
 // creator; a store or mark that is not there is enrollment_store_lost). It
@@ -95,7 +95,7 @@ func wireSignIn(ctx context.Context, cfg config.Config, b *broker.Broker, keys c
 	var wg sync.WaitGroup
 	proc := procOf(cfg)
 	say := func(format string, args ...any) { fmt.Fprintf(out, proc+": "+format+"\n", args...) }
-	setPasswordSignIn(cfg, b) // buildBrokerAnchor did; a broker built another way gets it here
+	setPasswordSignIn(cfg, b) // buildBrokerFrom did; a broker built another way gets it here
 	p := *b.PasswordSignIn
 	// A nil *Resolver in the interface would be a non-nil interface that
 	// panics on its first call: sign-in answers 404 for a nil one instead.
