@@ -493,6 +493,8 @@ func TestQualRanReadsTheFirstLineOfTheOutput(t *testing.T) {
 		// IOS XE prints only the FAIL's server_msg (results/slice-cisco_iosxe.md); L94 read it as ran (#95).
 		"port49: denied by lab_deny (show users); see 'port49 explain'":      false,
 		"port49: denied by slice_denies (show users) - see 'port49 explain'": false,
+		"port49: this session was not authenticated by port49":               false, // c5 after the restart
+		"port49: session ends in 5m - run 'port49 refresh'\nCisco IOS XE":    true,  // a permit's warning
 	} {
 		if got, says := qualRan(out); got != want {
 			t.Errorf("%q: ran %v (%s), want %v", out, got, says, want)

@@ -629,12 +629,17 @@ func qualWriteEvidence(dir string, files map[string][]byte, note string, secrets
 // denied"), Junos also prints "unknown command." and "syntax error." under a caret line, EOS
 // "% Unavailable command" and IOS XE "% Unknown command or computer name": without them L80's cell
 // would read a local refusal as a denied command that ran (task 14b review I1).
-// IOS XE answers a FAIL that carries a server_msg with that text alone
-// (results/slice-cisco_iosxe.md), and the lab authorizers' denials begin
-// "port49: denied by": without it L94 read every IOS XE denial as ran (#95).
 var qualRefusedMarks = []string{"This command is not authorized", "error:", "Authorization denied", "Authorization failed",
-	"No authorization to execute", "Permission denied", "unknown command", "syntax error", "Unavailable command",
-	"port49: denied by"}
+	"No authorization to execute", "Permission denied", "unknown command", "syntax error", "Unavailable command"}
+
+// qualPort49Refusal is whether a first line is port49's own server_msg on a
+// FAIL. IOS XE answers such a FAIL with that text alone
+// (results/slice-cisco_iosxe.md), and every authorization deny's text begins
+// "port49: ": without this L94 read every IOS XE denial as ran (#95). The one
+// server_msg a permit carries, the expiry warning, is no refusal.
+func qualPort49Refusal(first string) bool {
+	return strings.HasPrefix(first, "port49: ") && !strings.HasPrefix(first, "port49: session ends in ")
+}
 
 // qualRan is whether a command's output shows the command ran: it is not
 // empty and its first line is no refusal. A login that was answered with a
@@ -649,6 +654,9 @@ func qualRan(out string) (ran bool, says string) {
 	}
 	if first == "" {
 		return false, "no output"
+	}
+	if qualPort49Refusal(first) {
+		return false, first
 	}
 	// Case-insensitive: IOS XE capitalises "Authorization failed", NX-OS prints "authorization failed".
 	low := strings.ToLower(first)
