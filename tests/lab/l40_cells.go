@@ -167,8 +167,11 @@ func gradeL40(r l40Run) l40Grade {
 				row("R3", "none: the transport died during the wait")
 			case l40R3Skipped:
 				row("R3", "none: the session ended after R2, so no wait ran")
-			default:
+			case l40R3Waited:
 				row("R3", "none within 20m of R2")
+			default:
+				// R2 reached the wire after its wait ran out (during the end probe or the record wait).
+				row("R3", "none: R2 came after its wait, so no R3 wait ran")
 			}
 		}
 		if len(invalid) == 0 {

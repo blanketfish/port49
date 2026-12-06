@@ -176,6 +176,7 @@ func TestGradeL40R3RowSaysWhyThereIsNone(t *testing.T) {
 		{l40R3Ended, "session ended"},
 		{l40R3Died, "transport died"},
 		{l40R3Skipped, "no wait ran"},
+		{"", "R2 came after its wait"},
 	}
 	for _, c := range cases {
 		r := l40Repeating(false)
