@@ -281,9 +281,17 @@ func MetricsPage(ms []Metric, as []Alert) string {
 		if links := alertsOn(processStart, as); len(links) > 0 {
 			fmt.Fprintf(&b, " `process_start_time_seconds` is read by %s, which compare a timestamp or a "+
 				"count with the process's uptime, so that a fresh start neither fires a stale timestamp nor "+
-				"hides a count it made.", strings.Join(links, " and "))
+				"hides a count it made.", joinAnd(links))
 		}
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// joinAnd is items as prose: "a", "a and b", "a, b and c".
+func joinAnd(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
