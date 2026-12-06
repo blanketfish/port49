@@ -221,7 +221,8 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 			d.Metrics.ConnectionEvents.WithLabelValues("single_connect_second_connection").Inc()
 		}
 		cc := &conn{d: d, c: c, raw: c, src: src, dev: dev, admitted: admitted, mismatch: mismatch,
-			refused: found && dev.Refused != "", offers: offered, sessions: map[uint32]*authen.Session{}}
+			refused: found && dev.Refused != "", offers: offered, sessions: map[uint32]*authen.Session{},
+			lanes: newLanes()} // made here, before the shutdown goroutine below reads it
 		if cc.admitted && !mismatch && d.TLS == nil {
 			cc.keys = d.keysFor(dev.KeyRef)
 		}
@@ -255,7 +256,7 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 					} else if tc := cc.tlsc.Load(); tc != nil {
 						cc.closeTLSAtShutdown(tc)
 					} else {
-						c.Close()
+						cc.closePlainAtShutdown()
 					}
 				case <-done:
 				}

@@ -67,7 +67,7 @@ func TestShutdownIsNotHeldByAWriteToAPeerThatStoppedReading(t *testing.T) {
 	if err := tc.Handshake(); err != nil {
 		t.Fatal(err)
 	}
-	s := &conn{d: Deps{IdleTimeout: time.Hour}, raw: raw, c: tc, tls: &tlsSession{}}
+	s := &conn{d: Deps{IdleTimeout: time.Hour}, raw: raw, c: tc, tls: &tlsSession{}, lanes: newLanes()}
 	writing := make(chan struct{})
 	written := make(chan bool, 1)
 	go func() { // the real reply write: it holds wmu while it blocks on the full buffer
@@ -146,4 +146,23 @@ func TestShutdownWritesAnOwedFailBeforeCloseNotify(t *testing.T) {
 		t.Fatal("a second reply arrived: want the close after the FAIL")
 	}
 	f.ts.shutdown()
+}
+
+// The plain TCP twin of the test above: ruling 4 does not depend on the
+// transport. A refused login sits in its failure delay on a single-connect
+// connection, the server shuts down, and the FAIL arrives before the close.
+func TestShutdownWritesAnOwedFailBeforeClosingPlainTCP(t *testing.T) {
+	log := &syncBuffer{}
+	ts := newLaneServerWith(t, log, memory.New(time.Now), nil, 30*time.Second, time.Millisecond, nil)
+	c := dial(t, ts.addr, []byte("k2"))
+	papStart(t, c, 1, "mallory", "p49_wrong")
+	inDelay(t, ts, 1)
+	ts.cancel()
+
+	h, body := recvWithin(t, c, 5*time.Second)
+	r, err := wire.DecodeAuthenReply(body)
+	if err != nil || h.SessionID != 1 || r.Status != wire.AuthenStatusFail {
+		t.Fatalf("first record: session %d, status %d, err %v: want session 1's FAIL", h.SessionID, r.Status, err)
+	}
+	ts.shutdown()
 }
