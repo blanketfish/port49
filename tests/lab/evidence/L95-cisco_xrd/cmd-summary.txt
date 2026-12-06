@@ -1,0 +1,177 @@
+L95, cell cmd, xrd261 (XRd control plane 26.1.1) over RFC 9887, idle_timeout default 30s, 21 cycles
+port49d: port49d <LONG> vcs.modified=false
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
+  s0 "show version" took=0.25s denied=false err=false at=18:33:43.324
+  s0 "show users"   took=0.25s denied=true err=false at=18:34:12.869
+  s1 "show version" took=0.25s denied=false err=false at=18:34:13.119
+  s0 "show users"   took=0.50s denied=true err=false at=18:34:43.228
+  s2 "show version" took=0.25s denied=false err=false at=18:34:43.729
+  s0 "show users"   took=0.50s denied=true err=false at=18:35:14.047
+  s3 "show version" took=0.25s denied=false err=false at=18:35:14.548
+  s0 "show users"   took=0.50s denied=true err=false at=18:35:45.088
+  s4 "show version" took=0.25s denied=false err=false at=18:35:45.589
+  s0 "show users"   took=0.50s denied=true err=false at=18:36:16.357
+  s5 "show version" took=0.25s denied=false err=false at=18:36:16.859
+  s0 "show users"   took=0.50s denied=true err=false at=18:36:47.899
+  s6 "show version" took=0.25s denied=false err=false at=18:36:48.401
+  s0 "show users"   took=0.50s denied=true err=false at=18:37:23.490
+  s7 "show version" took=0.25s denied=false err=false at=18:37:23.992
+  s0 "show version" took=0.50s denied=false err=false at=18:37:54.499
+  s8 "show version" took=0.25s denied=false err=false at=18:37:55.001
+  s0 "show version" took=0.50s denied=false err=false at=18:38:25.802
+  s9 "show version" took=0.25s denied=false err=false at=18:38:26.304
+  s0 "show version" took=0.50s denied=false err=false at=18:38:57.375
+  s10 "show version" took=0.25s denied=false err=false at=18:38:57.876
+  s0 "show version" took=0.50s denied=false err=false at=18:39:32.966
+  s11 "show version" took=0.25s denied=false err=false at=18:39:33.467
+  s0 "show version" took=0.25s denied=false err=false at=18:40:02.975
+  s12 "show version" took=0.25s denied=false err=false at=18:40:03.227
+  s0 "show version" took=0.50s denied=false err=false at=18:40:33.429
+  s13 "show version" took=0.25s denied=false err=false at=18:40:33.930
+  s0 "show version" took=0.50s denied=false err=false at=18:41:04.237
+  s14 "show version" took=0.25s denied=false err=false at=18:41:04.739
+  s0 "show users"   took=0.50s denied=true err=false at=18:41:39.846
+  s15 "show version" took=0.25s denied=false err=false at=18:41:40.347
+  s0 "show users"   took=0.25s denied=true err=false at=18:42:09.854
+  s16 "show version" took=0.25s denied=false err=false at=18:42:10.105
+  s0 "show users"   took=0.25s denied=true err=false at=18:42:40.241
+  s17 "show version" took=0.25s denied=false err=false at=18:42:40.492
+  s0 "show users"   took=0.50s denied=true err=false at=18:43:10.880
+  s18 "show version" took=0.25s denied=false err=false at=18:43:11.382
+  s0 "show users"   took=0.50s denied=true err=false at=18:43:41.952
+  s19 "show version" took=0.25s denied=false err=false at=18:43:42.453
+  s0 "show users"   took=0.50s denied=true err=false at=18:44:13.161
+  s20 "show version" took=0.25s denied=false err=false at=18:44:13.661
+  s0 "show users"   took=0.50s denied=true err=false at=18:44:44.757
+debug: 7377 device log lines, kept 4848
+debug capture error: device debug "show logging": error (3 bytes of device output withheld from this message)
+logins the device answered locally before one reached port49d: 0
+cycles:
+   1 planned -0.50s graded -0.46s verdict=held latency=0.01s wrote_after_fin=false reset_write=false new_conn=false marks=none
+   2 planned +0.10s graded +0.10s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   3 planned +0.30s graded +0.31s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   4 planned +0.50s graded +0.53s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   5 planned +0.70s graded +0.76s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   6 planned +1.00s graded +1.03s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   7 planned +5.00s graded +5.08s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   8 planned +0.50s graded +0.50s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   9 planned +0.70s graded +0.79s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  10 planned +1.00s graded +1.06s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  11 planned +5.00s graded +5.08s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  12 planned -0.50s graded -0.50s verdict=held latency=0.01s wrote_after_fin=false reset_write=false new_conn=false marks=none
+  13 planned +0.10s graded +0.19s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  14 planned +0.30s graded +0.30s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  15 planned +5.00s graded +5.10s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  16 planned -0.50s graded -0.50s verdict=held latency=0.01s wrote_after_fin=false reset_write=false new_conn=false marks=none
+  17 planned +0.10s graded +0.00s verdict=unmeasured latency=0.01s wrote_after_fin=false reset_write=false new_conn=false marks=none
+  18 planned +0.30s graded +0.38s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  19 planned +0.50s graded +0.56s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  20 planned +0.70s graded +0.70s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+  21 planned +1.00s graded +1.09s verdict=resent latency=0.34s wrote_after_fin=true reset_write=true new_conn=true marks=none
+tls connections: 18; clean point: 18:33:42.148
+  conn port=28828 syn=18:33:42.325 hold=60.80s end=server-fin
+  conn port=18367 syn=18:34:43.288 hold=30.45s end=server-fin
+  conn port=52349 syn=18:35:14.105 hold=30.45s end=server-fin
+  conn port=54910 syn=18:35:45.148 hold=30.45s end=server-fin
+  conn port=38709 syn=18:36:16.417 hold=30.45s end=server-fin
+  conn port=15457 syn=18:36:47.959 hold=30.45s end=server-fin
+  conn port=33322 syn=18:37:23.548 hold=30.45s end=server-fin
+  conn port=27631 syn=18:37:54.554 hold=30.46s end=server-fin
+  conn port=18031 syn=18:38:25.859 hold=30.45s end=server-fin
+  conn port=51154 syn=18:38:57.433 hold=30.45s end=server-fin
+  conn port=63274 syn=18:39:33.021 hold=60.21s end=server-fin
+  conn port=19689 syn=18:40:33.487 hold=30.45s end=server-fin
+  conn port=38305 syn=18:41:04.294 hold=30.45s end=server-fin
+  conn port=29109 syn=18:41:39.907 hold=90.59s end=server-fin
+  conn port=33423 syn=18:43:10.941 hold=30.45s end=server-fin
+  conn port=42722 syn=18:43:42.013 hold=30.45s end=server-fin
+  conn port=39856 syn=18:44:13.218 hold=30.45s end=server-fin
+  conn port=21251 syn=18:44:44.814 hold=open end=open
+port49 records:
+  18:33:42.612 redeem permit
+  18:33:42.613 authorize_session permit
+  18:33:42.759 authorize_session permit
+  18:33:42.764 account
+  18:33:43.331 authorize_command permit "show version"
+  18:33:43.334 account
+  18:34:12.875 authorize_command deny "show users"
+  18:34:13.124 authorize_command permit "show version"
+  18:34:13.127 account
+  18:34:43.574 authorize_command deny "show users"
+  18:34:43.735 authorize_command permit "show version"
+  18:34:43.738 account
+  18:35:14.388 authorize_command deny "show users"
+  18:35:14.552 authorize_command permit "show version"
+  18:35:14.555 account
+  18:35:45.432 authorize_command deny "show users"
+  18:35:45.594 authorize_command permit "show version"
+  18:35:45.596 account
+  18:36:16.702 authorize_command deny "show users"
+  18:36:16.864 authorize_command permit "show version"
+  18:36:16.867 account
+  18:36:48.243 authorize_command deny "show users"
+  18:36:48.406 authorize_command permit "show version"
+  18:36:48.408 account
+  18:37:23.833 authorize_command deny "show users"
+  18:37:23.996 authorize_command permit "show version"
+  18:37:23.999 account
+  18:37:54.839 authorize_command permit "show version"
+  18:37:54.840 account
+  18:37:55.006 authorize_command permit "show version"
+  18:37:55.009 account
+  18:38:26.140 authorize_command permit "show version"
+  18:38:26.141 account
+  18:38:26.309 authorize_command permit "show version"
+  18:38:26.311 account
+  18:38:57.719 authorize_command permit "show version"
+  18:38:57.721 account
+  18:38:57.881 authorize_command permit "show version"
+  18:38:57.884 account
+  18:39:33.306 authorize_command permit "show version"
+  18:39:33.308 account
+  18:39:33.472 authorize_command permit "show version"
+  18:39:33.475 account
+  18:40:02.981 authorize_command permit "show version"
+  18:40:02.984 account
+  18:40:03.231 authorize_command permit "show version"
+  18:40:03.234 account
+  18:40:33.768 authorize_command permit "show version"
+  18:40:33.770 account
+  18:40:33.935 authorize_command permit "show version"
+  18:40:33.937 account
+  18:41:04.579 authorize_command permit "show version"
+  18:41:04.581 account
+  18:41:04.743 authorize_command permit "show version"
+  18:41:04.746 account
+  18:41:40.192 authorize_command deny "show users"
+  18:41:40.352 authorize_command permit "show version"
+  18:41:40.354 account
+  18:42:09.860 authorize_command deny "show users"
+  18:42:10.110 authorize_command permit "show version"
+  18:42:10.112 account
+  18:42:34.205 account
+  18:42:34.216 account
+  18:42:40.248 authorize_command deny "show users"
+  18:42:40.497 authorize_command permit "show version"
+  18:42:40.499 account
+  18:43:11.229 authorize_command deny "show users"
+  18:43:11.388 authorize_command permit "show version"
+  18:43:11.391 account
+  18:43:42.297 authorize_command deny "show users"
+  18:43:42.459 authorize_command permit "show version"
+  18:43:42.461 account
+  18:44:13.505 authorize_command deny "show users"
+  18:44:13.668 authorize_command permit "show version"
+  18:44:13.670 account
+  18:44:45.102 authorize_command deny "show users"
+FINDING: cmd cycle 7 (planned +5.0s, graded +5.08s): a reset at +5 s, so XR finds a close only by writing
+FINDING: cmd cycle 11 (planned +5.0s, graded +5.08s): a reset at +5 s, so XR finds a close only by writing
+FINDING: cmd cycle 15 (planned +5.0s, graded +5.10s): a reset at +5 s, so XR finds a close only by writing
+FINDING: bin [0.0,0.2): resent=2 reconnected=0
+FINDING: bin [0.2,0.4): resent=3 reconnected=0
+FINDING: bin [0.4,0.6): resent=3 reconnected=0
+FINDING: bin [0.6,0.8): resent=3 reconnected=0
+FINDING: bin [1.0,1.2): resent=3 reconnected=0
+FINDING: bin [1.2,): resent=3 reconnected=0
+cmd: device port 51621 wrote at 18:33:42.274 on a connection port49 closed before the capture's clean point (FIN at 18:33:41.698); the server reset it (no socket): the device carried a closed connection into the cell
+

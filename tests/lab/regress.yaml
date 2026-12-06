@@ -308,6 +308,16 @@ entries:
     env: {PORT49_LAB_REMEASURE: "L49,L49-oxidized"}
     timeout_minutes: 90
     notes: [tests/lab/results/L49-oxidized-cisco_iosxe.md]
+  # TestL95 grades itself (its exit is the verdict); its note is written from the evidence by hand.
+  - id: L95
+    measured_minutes: 23.3
+    target: lab-l95
+    run: '^TestL95$'
+    platforms: xrd261
+    rows: [L95]
+    env: {PORT49_L95: "1", PORT49_LAB_REMEASURE: L95}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L95-cisco_xrd.md]
   - id: L90
     measured_minutes: 3.2
     run: '^TestL90$'

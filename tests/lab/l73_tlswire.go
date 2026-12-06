@@ -87,6 +87,11 @@ type l73Conn struct {
 	ServerPayloadBytes int       `json:"server_payload_bytes"`
 	DeviceFINAt        time.Time `json:"device_fin_at,omitzero"`
 	DeviceRSTAt        time.Time `json:"device_rst_at,omitzero"`
+	// The server's first FIN and RST, and the device's first data segment
+	// after that FIN (a write on a connection the server has closed).
+	ServerFINAt                 time.Time `json:"server_fin_at,omitzero"`
+	ServerRSTAt                 time.Time `json:"server_rst_at,omitzero"`
+	DeviceWroteAfterServerFINAt time.Time `json:"device_wrote_after_server_fin_at,omitzero"`
 	// ServerFlightAt is the server's first data segment; DeviceReplyAt the
 	// device's first data segment after it. Their difference is the device's
 	// own delay before answering the server's flight.
@@ -190,6 +195,9 @@ func l73Conns(raw []byte, device string) ([]l73Conn, error) {
 			}
 		}
 		if fromDevice {
+			if fl.PayloadLen > 0 && !st.c.ServerFINAt.IsZero() && st.c.DeviceWroteAfterServerFINAt.IsZero() {
+				st.c.DeviceWroteAfterServerFINAt = f.TimeOf(i)
+			}
 			st.c.DevicePayloadBytes += fl.PayloadLen
 			if fl.Flags&fin != 0 && st.c.DeviceFINAt.IsZero() {
 				st.c.DeviceFINAt = f.TimeOf(i)
@@ -199,6 +207,12 @@ func l73Conns(raw []byte, device string) ([]l73Conn, error) {
 			}
 		} else {
 			st.c.ServerPayloadBytes += fl.PayloadLen
+			if fl.Flags&fin != 0 && st.c.ServerFINAt.IsZero() {
+				st.c.ServerFINAt = f.TimeOf(i)
+			}
+			if fl.Flags&rst != 0 && st.c.ServerRSTAt.IsZero() {
+				st.c.ServerRSTAt = f.TimeOf(i)
+			}
 		}
 		if fl.Flags&(rst|fin) != 0 && st.c.End == "open" {
 			who, kind := "device", "fin"

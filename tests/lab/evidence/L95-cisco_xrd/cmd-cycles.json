@@ -1,0 +1,401 @@
+[
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": -500000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:34:13.334Z",
+    "typed_at": "2026-12-06T18:34:12.869291744Z",
+    "offset_s": -0.464708256,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.005708256,
+    "ran": false,
+    "reset_write": false,
+    "wrote_after_fin": false,
+    "new_conn": false,
+    "marks": {},
+    "verdict": "held"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 100000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:34:43.127Z",
+    "typed_at": "2026-12-06T18:34:43.228416934Z",
+    "offset_s": 0.099960934,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.345583066,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 300000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:35:13.738Z",
+    "typed_at": "2026-12-06T18:35:14.047237636Z",
+    "offset_s": 0.308117636,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.340762364,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 500000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:35:44.555Z",
+    "typed_at": "2026-12-06T18:35:45.088336844Z",
+    "offset_s": 0.532696844,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.343663156,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 700000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:36:15.596Z",
+    "typed_at": "2026-12-06T18:36:16.357196973Z",
+    "offset_s": 0.759241973,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.344803027,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 1000000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:36:46.867Z",
+    "typed_at": "2026-12-06T18:36:47.899735495Z",
+    "offset_s": 1.032031495,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.343264505,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 5000000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:37:18.408Z",
+    "typed_at": "2026-12-06T18:37:23.490504596Z",
+    "offset_s": 5.080986596,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.342495404,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 500000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:37:53.999Z",
+    "typed_at": "2026-12-06T18:37:54.499773737Z",
+    "offset_s": 0.500193737,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.339226263,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 700000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:38:25.009Z",
+    "typed_at": "2026-12-06T18:38:25.80212756Z",
+    "offset_s": 0.79264256,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.33787244,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 1000000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:38:56.311Z",
+    "typed_at": "2026-12-06T18:38:57.375971699Z",
+    "offset_s": 1.063805699,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.343028301,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 5000000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:39:27.884Z",
+    "typed_at": "2026-12-06T18:39:32.966318298Z",
+    "offset_s": 5.081014298,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.339681702,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": -500000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:40:03.475Z",
+    "typed_at": "2026-12-06T18:40:02.975983621Z",
+    "offset_s": -0.499016379,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.005016379,
+    "ran": true,
+    "reset_write": false,
+    "wrote_after_fin": false,
+    "new_conn": false,
+    "marks": {},
+    "verdict": "held"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 100000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:40:33.234Z",
+    "typed_at": "2026-12-06T18:40:33.429271074Z",
+    "offset_s": 0.194221074,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.338728926,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 300000000,
+      "boundary": "show version"
+    },
+    "due": "2026-12-06T18:41:03.937Z",
+    "typed_at": "2026-12-06T18:41:04.237624429Z",
+    "offset_s": 0.298609429,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.341375571,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 5000000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:41:34.746Z",
+    "typed_at": "2026-12-06T18:41:39.846367467Z",
+    "offset_s": 5.099658467,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.345632533,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": -500000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:42:10.354Z",
+    "typed_at": "2026-12-06T18:42:09.854944798Z",
+    "offset_s": -0.499055202,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.005055202,
+    "ran": false,
+    "reset_write": false,
+    "wrote_after_fin": false,
+    "new_conn": false,
+    "marks": {},
+    "verdict": "held"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 100000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:42:40.112Z",
+    "typed_at": "2026-12-06T18:42:40.241724005Z",
+    "offset_s": 0,
+    "measured": false,
+    "asked": true,
+    "latency_s": 0.006275995,
+    "ran": false,
+    "reset_write": false,
+    "wrote_after_fin": false,
+    "new_conn": false,
+    "marks": {},
+    "verdict": "unmeasured"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 300000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:43:10.499Z",
+    "typed_at": "2026-12-06T18:43:10.880852296Z",
+    "offset_s": 0.380269296,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.348147704,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 500000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:43:41.391Z",
+    "typed_at": "2026-12-06T18:43:41.952629111Z",
+    "offset_s": 0.560297111,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.344370889,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 700000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:44:12.461Z",
+    "typed_at": "2026-12-06T18:44:13.161206911Z",
+    "offset_s": 0.698773911,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.343793089,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "cmd",
+      "offset_ns": 1000000000,
+      "boundary": "show users"
+    },
+    "due": "2026-12-06T18:44:43.67Z",
+    "typed_at": "2026-12-06T18:44:44.75711439Z",
+    "offset_s": 1.08581039,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.34488561,
+    "ran": false,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  }
+]
