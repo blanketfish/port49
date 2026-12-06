@@ -1105,12 +1105,23 @@ func checkIdentityAt(at string, id config.EtcdIdentity, now time.Time) error {
 	if err != nil {
 		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
 	}
-	blk, _ := pem.Decode(certPEM)
-	if blk == nil || blk.Type != "CERTIFICATE" {
-		return fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: no certificate in it", at, id.CertFile, id.KeyFile)
+	// The start's own words for a certificate file with no certificate in it: tls.X509KeyPair judges the
+	// certificate input first, and a key input is the next stage, which the check does not reach.
+	if _, err := tls.X509KeyPair(certPEM, nil); err != nil && strings.Contains(err.Error(), "certificate input") {
+		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
 	}
-	_, err = leafOf(at, id, blk.Bytes, now)
-	return err
+	// The leaf is the first CERTIFICATE block, as tls.X509KeyPair takes it; other blocks are skipped.
+	for rest := certPEM; ; {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			return fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: no certificate in it", at, id.CertFile, id.KeyFile)
+		}
+		if blk.Type == "CERTIFICATE" {
+			_, err = leafOf(at, id, blk.Bytes, now)
+			return err
+		}
+	}
 }
 
 // probeTLS completes a TLS handshake with each endpoint in turn as the

@@ -224,6 +224,51 @@ func TestCheckConfigSaysASharedMissingKeyFileOnce(t *testing.T) {
 	}
 }
 
+// The etcd certificate file is read as tls.X509KeyPair reads it: a block that is not a CERTIFICATE ahead of the
+// leaf is skipped, so the start's identityAt accepts it and the check passes it; a file with no PEM in it is
+// refused by both in the same words.
+func TestCheckConfigReadsTheEtcdCertificateFileAsTheStartDoes(t *testing.T) {
+	cfgPath, _, _ := etcdSplitServer(t)
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`daemon: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
+	if m == nil {
+		t.Fatal("no etcd identity in the config")
+	}
+	id := config.EtcdIdentity{CertFile: m[1], KeyFile: m[2]}
+	good, err := os.ReadFile(id.CertFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		body   []byte
+		accept bool
+	}{
+		"led by a block that is not a certificate": {append([]byte("-----BEGIN EC PARAMETERS-----\nBggqhkjOPQMBBw==\n-----END EC PARAMETERS-----\n"), good...), true},
+		"no PEM at all": {[]byte("this is not a certificate\n"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := os.WriteFile(id.CertFile, c.body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			_, _, startErr := identityAt("stores.directory.etcd.daemon", id, nil, now)
+			checkErr := checkIdentityAt("stores.directory.etcd.daemon", id, now)
+			if c.accept {
+				if startErr != nil || checkErr != nil {
+					t.Fatalf("start %v, check %v", startErr, checkErr)
+				}
+				return
+			}
+			if startErr == nil || checkErr == nil || startErr.Error() != checkErr.Error() {
+				t.Fatalf("start %v\ncheck %v", startErr, checkErr)
+			}
+		})
+	}
+}
+
 // The clean tree starts, and the check agrees.
 func TestCheckConfigCleanTreeStartsAndPasses(t *testing.T) {
 	d := newDriftTree(t)
