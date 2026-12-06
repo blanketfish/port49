@@ -3923,6 +3923,11 @@ is a header on the wire.</p>
 <td>Correct the device's server name, or <code>server_names</code>.</td>
 </tr>
 <tr>
+<td>A device probes the port and hangs up</td>
+<td>No record and no strike; <code>port49_connection_events_total{event="closed_before_hello"}</code> counts it. IOS XR does this to test the server.</td>
+<td>None. A connection that stays open and silent is still <code>handshake_timeout</code>.</td>
+</tr>
+<tr>
 <td>The certificate names another device</td>
 <td><code>identity_mismatch</code>, naming what the certificate carried and what was wanted.</td>
 <td>Reissue it, or fix the inventory name or address.</td>
