@@ -1,106 +1,105 @@
 L94, arm fixed, cell c2, mode single, xrd261 (XRd control plane 26.1.1) over RFC 9887, reference <LONG>, failure delay 2s
 port49d: port49d <LONG> vcs.modified=false tags=""
 readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 0
-  s0 "show version"           took=0.25s denied=false err=false at=10:50:39.779
-  s0 "show users"             took=0.25s denied=true err=false at=10:50:40.029
-try 1: lead=400ms fail_recorded=true timing=early gaps=[-786ms -537ms]
-  s0 "show version"           took=0.25s denied=false err=false at=10:50:47.369
-  s0 "show users"             took=0.25s denied=true err=false at=10:50:47.619
-try 2: lead=800ms fail_recorded=true timing=ok gaps=[694ms 946ms]
-  s0 "show version"           took=0.25s denied=false err=false at=10:50:52.674
-debug: 2603 device log lines, kept 1725, suspect 70 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:05.089 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:05.094 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:05.107 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:05.109 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: %<LONG> : Connection to TACACS+ server 172.100.100.1/300 failed [server-private: No], SSL Error:System call error.
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:08.054 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:08.117 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:13.331 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe thread failed in socket connect (errno=110) Connection timed out, sleeping for 20 seconds
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:18.251 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:18.260 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:28.406 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:28.415 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.898 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.899 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:38.900 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_connect_handler] event for sock 1000023 ev 2 session_id 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Session_id is 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: Session_id is 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.066 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 2 session_id 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session_id is 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 1 session_id 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Session id match : 14 == 14
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session e, len 18
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.067 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.072 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.788 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:39.790 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:40.036 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:40.572 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:42.575 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:44.559 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:46.566 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:46.678 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.374 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.376 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session 12f00ef, len 77
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:47.626 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:48.680 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:48.681 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:50.664 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.672 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.677 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.679 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.928 UTC: tacacsd[1139]: Delete session_id entry in timer_db
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Session id match : start
-  suspect: RP/0/RP0/CPU0:Dec  6 10:50:52.932 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  s0 "show version"           took=0.25s denied=false err=false at=12:46:17.091
+  s0 "show users"             took=0.25s denied=true err=false at=12:46:17.342
+try 1: lead=400ms fail_recorded=true timing=early gaps=[-552ms -302ms]
+  s0 "show version"           took=0.25s denied=false err=false at=12:46:24.269
+  s0 "show users"             took=0.25s denied=true err=false at=12:46:24.519
+try 2: lead=800ms fail_recorded=true timing=ok gaps=[698ms 949ms]
+  s0 "show version"           took=0.25s denied=false err=false at=12:46:29.392
+debug: 2603 device log lines, kept 1723, suspect 70 (l94SuspectMarks, a broad pattern; compared to the baseline arm's count)
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:42.620 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:42.624 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:42.637 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:42.639 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:45.092 UTC: tacacsd[1139]: %<LONG> : Connection to TACACS+ server 172.100.100.1/300 failed [server-private: No], SSL Error:System call error.
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:45.092 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:45.092 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:45.150 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:50.354 UTC: tacacsd[1139]: [tacacs_server_probe] 172.100.100.1/300: Probe thread failed in socket connect (errno=110) Connection timed out, sleeping for 20 seconds
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:55.301 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:45:55.310 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:05.487 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:05.496 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.980 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.980 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.982 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.983 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.983 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session 75200e5, len 18
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.983 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:15.983 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.122 UTC: tacacsd[1139]: [tacacs_connect_handler] event for sock 1000023 ev 2 session_id 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.122 UTC: tacacsd[1139]: Session_id is 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.122 UTC: tacacsd[1139]: Session_id is 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.122 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.122 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 2 session_id 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.123 UTC: tacacsd[1139]: Session_id is 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.123 UTC: tacacsd[1139]: [<LONG>] Session_id is 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.124 UTC: tacacsd[1139]: [tacacs_sock_handler] event for sock 1000023 ev 1 session_id 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.124 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.124 UTC: tacacsd[1139]: Session id match : 14 == 14
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.124 UTC: tacacsd[1139]: Response hdr: version 0xC0, type 2, seq # 2, flag 0x5, session e, len 18
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.124 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.129 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:16.129 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.098 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.098 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.101 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.101 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.348 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.348 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.649 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:17.649 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:19.651 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:19.652 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:21.458 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:21.458 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:23.466 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:23.466 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:23.575 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:23.575 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.274 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.274 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.276 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.277 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.526 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:24.526 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:25.578 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:25.578 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:27.384 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:27.384 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.390 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.390 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.396 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.397 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.399 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.399 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.646 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.646 UTC: tacacsd[1139]: Delete session_id entry in timer_db
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.650 UTC: tacacsd[1139]: Session id match : start
+  suspect: RP/0/RP0/CPU0:Dec  6 12:46:29.650 UTC: tacacsd[1139]: Delete session_id entry in timer_db
 port49 read (authorize_command ts less typed):
-  s0 "show version"           +4ms permit
-  s0 "show users"             +6ms deny
+  s0 "show version"           +5ms permit
+  s0 "show users"             +5ms deny
   s0 "show version"           +3ms permit
-tls connections: 4, most open at once: 1
-  conn port=27810 syn=10:50:08.041 hold=0.00s end=server-rst
-  conn port=37646 syn=10:50:08.105 hold=0.00s end=server-rst
-  conn port=16752 syn=10:50:33.384 hold=0.01s end=device-fin
-  conn port=21457 syn=10:50:38.619 hold=open end=open
-clean point (the capture started first, then the gauge read 0): 10:50:07.870
+tls connections: 4; carrying a byte: 1, most open at once: 1
+  conn port=31474 syn=12:45:45.080 hold=0.00s end=server-rst
+  conn port=36250 syn=12:45:45.144 hold=0.00s end=server-rst
+  conn port=19372 syn=12:46:10.407 hold=0.01s end=device-fin
+  conn port=63291 syn=12:46:15.696 hold=open end=open
+clean point (the capture started first, then the gauge read 0): 12:45:44.901
 <LONG> delta: 0
-refused-credential login 1: took=6.11s auth_failed=true logged_in=false err=""
+refused-credential login 1: took=5.92s auth_failed=true logged_in=false err=""
 port49 records:
-  10:50:47.373 authorize_command permit "show version"
-  10:50:47.376 account
-  10:50:47.625 authorize_command deny "show users"
-  10:50:46.679 redeem deny
-  10:50:50.669 redeem deny
-  10:50:52.677 authorize_command permit "show version"
-  10:50:52.678 account
-  10:50:52.928 account
-  10:50:52.931 account
-STOP: c2: 4 TLS connection(s), the baseline arm's 3: port49 forced a reconnect
+  12:46:24.274 authorize_command permit "show version"
+  12:46:24.276 account
+  12:46:24.525 authorize_command deny "show users"
+  12:46:23.576 redeem deny
+  12:46:27.387 redeem deny
+  12:46:29.396 authorize_command permit "show version"
+  12:46:29.399 account
+  12:46:29.646 account
+  12:46:29.649 account
 STOP: c2: 70 suspect device debug line(s), the baseline arm's 67: read the lines in the summary
 
