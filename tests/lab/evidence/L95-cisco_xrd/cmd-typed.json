@@ -1,0 +1,394 @@
+[
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.250434594,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:33:43.324136293Z",
+    "done": "2026-12-06T18:33:43.574571418Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.250342635,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:34:12.869291744Z",
+    "done": "2026-12-06T18:34:13.11963489Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 1,
+    "command": "show version",
+    "took_s": 0.250740561,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:34:13.119670806Z",
+    "done": "2026-12-06T18:34:13.370411647Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.50133456,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:34:43.228416934Z",
+    "done": "2026-12-06T18:34:43.729751815Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 2,
+    "command": "show version",
+    "took_s": 0.250602215,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:34:43.729793181Z",
+    "done": "2026-12-06T18:34:43.980395787Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.500862708,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:35:14.047237636Z",
+    "done": "2026-12-06T18:35:14.548100855Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 3,
+    "command": "show version",
+    "took_s": 0.250733287,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:35:14.548123717Z",
+    "done": "2026-12-06T18:35:14.798857275Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.500823064,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:35:45.088336844Z",
+    "done": "2026-12-06T18:35:45.589160219Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 4,
+    "command": "show version",
+    "took_s": 0.251042891,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:35:45.589189142Z",
+    "done": "2026-12-06T18:35:45.840232413Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.502264661,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:36:16.357196973Z",
+    "done": "2026-12-06T18:36:16.859462055Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 5,
+    "command": "show version",
+    "took_s": 0.250421139,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:36:16.859488063Z",
+    "done": "2026-12-06T18:36:17.109909743Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.501581046,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:36:47.899735495Z",
+    "done": "2026-12-06T18:36:48.401316941Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 6,
+    "command": "show version",
+    "took_s": 0.251080119,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:36:48.401344983Z",
+    "done": "2026-12-06T18:36:48.652425473Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.502060974,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:37:23.490504596Z",
+    "done": "2026-12-06T18:37:23.99256604Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 7,
+    "command": "show version",
+    "took_s": 0.250487012,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:37:23.992591127Z",
+    "done": "2026-12-06T18:37:24.24307876Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.502016241,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:37:54.499773737Z",
+    "done": "2026-12-06T18:37:55.001790298Z"
+  },
+  {
+    "session": 8,
+    "command": "show version",
+    "took_s": 0.25049175,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:37:55.001813892Z",
+    "done": "2026-12-06T18:37:55.252305863Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.501848101,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:38:25.80212756Z",
+    "done": "2026-12-06T18:38:26.303975931Z"
+  },
+  {
+    "session": 9,
+    "command": "show version",
+    "took_s": 0.250249893,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:38:26.304011236Z",
+    "done": "2026-12-06T18:38:26.554261429Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.500515324,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:38:57.375971699Z",
+    "done": "2026-12-06T18:38:57.876487374Z"
+  },
+  {
+    "session": 10,
+    "command": "show version",
+    "took_s": 0.250220338,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:38:57.876530183Z",
+    "done": "2026-12-06T18:38:58.126751072Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.501525202,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:39:32.966318298Z",
+    "done": "2026-12-06T18:39:33.467843821Z"
+  },
+  {
+    "session": 11,
+    "command": "show version",
+    "took_s": 0.250564545,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:39:33.467883725Z",
+    "done": "2026-12-06T18:39:33.718448631Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.251043501,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:40:02.975983621Z",
+    "done": "2026-12-06T18:40:03.227027553Z"
+  },
+  {
+    "session": 12,
+    "command": "show version",
+    "took_s": 0.250363864,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:40:03.22705844Z",
+    "done": "2026-12-06T18:40:03.477422604Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.501148417,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:40:33.429271074Z",
+    "done": "2026-12-06T18:40:33.930419841Z"
+  },
+  {
+    "session": 13,
+    "command": "show version",
+    "took_s": 0.250789421,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:40:33.930460557Z",
+    "done": "2026-12-06T18:40:34.181250258Z"
+  },
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.501561223,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:41:04.237624429Z",
+    "done": "2026-12-06T18:41:04.739185913Z"
+  },
+  {
+    "session": 14,
+    "command": "show version",
+    "took_s": 0.250881108,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:41:04.739208204Z",
+    "done": "2026-12-06T18:41:04.990089602Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.500976071,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:41:39.846367467Z",
+    "done": "2026-12-06T18:41:40.347343859Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 15,
+    "command": "show version",
+    "took_s": 0.250581954,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:41:40.347379926Z",
+    "done": "2026-12-06T18:41:40.597962281Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.250337462,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:42:09.854944798Z",
+    "done": "2026-12-06T18:42:10.10528261Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 16,
+    "command": "show version",
+    "took_s": 0.251016318,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:42:10.10530972Z",
+    "done": "2026-12-06T18:42:10.356326319Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.250846463,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:42:40.241724005Z",
+    "done": "2026-12-06T18:42:40.492570839Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 17,
+    "command": "show version",
+    "took_s": 0.250284493,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:42:40.492599762Z",
+    "done": "2026-12-06T18:42:40.742884687Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.501671748,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:43:10.880852296Z",
+    "done": "2026-12-06T18:43:11.382524365Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 18,
+    "command": "show version",
+    "took_s": 0.250909941,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:43:11.382558298Z",
+    "done": "2026-12-06T18:43:11.63346895Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.500735887,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:43:41.952629111Z",
+    "done": "2026-12-06T18:43:42.453365619Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 19,
+    "command": "show version",
+    "took_s": 0.250945878,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:43:42.453414379Z",
+    "done": "2026-12-06T18:43:42.704360888Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.500724775,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:44:13.161206911Z",
+    "done": "2026-12-06T18:44:13.661932217Z",
+    "reason": "no_permit_dominates_deny"
+  },
+  {
+    "session": 20,
+    "command": "show version",
+    "took_s": 0.250972467,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:44:13.661986247Z",
+    "done": "2026-12-06T18:44:13.912959185Z"
+  },
+  {
+    "session": 0,
+    "command": "show users",
+    "took_s": 0.501855298,
+    "denied": true,
+    "asked": true,
+    "at": "2026-12-06T18:44:44.75711439Z",
+    "done": "2026-12-06T18:44:45.258970149Z",
+    "reason": "no_permit_dominates_deny"
+  }
+]

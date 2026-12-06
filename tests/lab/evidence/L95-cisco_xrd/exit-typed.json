@@ -1,0 +1,110 @@
+[
+  {
+    "session": 0,
+    "command": "show version",
+    "took_s": 0.25058521,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:49:06.862559376Z",
+    "done": "2026-12-06T18:49:07.113144947Z"
+  },
+  {
+    "session": 0,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:49:37.222377354Z",
+    "done": "2026-12-06T18:49:40.23184411Z"
+  },
+  {
+    "session": 1,
+    "command": "show version",
+    "took_s": 0.251122605,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:49:40.922343791Z",
+    "done": "2026-12-06T18:49:41.173466667Z"
+  },
+  {
+    "session": 1,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:50:11.440674367Z",
+    "done": "2026-12-06T18:50:14.450231229Z"
+  },
+  {
+    "session": 2,
+    "command": "show version",
+    "took_s": 0.250868985,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:50:15.142506327Z",
+    "done": "2026-12-06T18:50:15.393375582Z"
+  },
+  {
+    "session": 2,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:50:45.902658403Z",
+    "done": "2026-12-06T18:50:48.91249321Z"
+  },
+  {
+    "session": 3,
+    "command": "show version",
+    "took_s": 0.250708429,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:50:49.605556145Z",
+    "done": "2026-12-06T18:50:49.856264954Z"
+  },
+  {
+    "session": 3,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:51:19.945515671Z",
+    "done": "2026-12-06T18:51:22.955052126Z"
+  },
+  {
+    "session": 4,
+    "command": "show version",
+    "took_s": 0.250255019,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:51:23.647079154Z",
+    "done": "2026-12-06T18:51:23.897334563Z"
+  },
+  {
+    "session": 4,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:51:54.25508235Z",
+    "done": "2026-12-06T18:51:57.263830857Z"
+  },
+  {
+    "session": 5,
+    "command": "show version",
+    "took_s": 0.250679124,
+    "denied": false,
+    "asked": true,
+    "at": "2026-12-06T18:51:57.953836274Z",
+    "done": "2026-12-06T18:51:58.204515718Z"
+  },
+  {
+    "session": 5,
+    "command": "exit",
+    "took_s": 0,
+    "denied": false,
+    "asked": false,
+    "at": "2026-12-06T18:52:28.811103626Z",
+    "done": "2026-12-06T18:52:31.819143542Z"
+  }
+]

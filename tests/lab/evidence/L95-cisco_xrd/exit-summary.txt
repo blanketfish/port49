@@ -1,0 +1,87 @@
+L95, cell exit, xrd261 (XRd control plane 26.1.1) over RFC 9887, idle_timeout default 30s, 6 cycles
+port49d: port49d <LONG> vcs.modified=false
+readiness probe connections after debug went on, before the cell (not in the cell's tls connections): 1
+  s0 "show version" took=0.25s denied=false err=false at=18:49:06.862
+  s0 "exit"         took=0.00s denied=false err=false at=18:49:37.222
+  s1 "show version" took=0.25s denied=false err=false at=18:49:40.922
+  s1 "exit"         took=0.00s denied=false err=false at=18:50:11.440
+  s2 "show version" took=0.25s denied=false err=false at=18:50:15.142
+  s2 "exit"         took=0.00s denied=false err=false at=18:50:45.902
+  s3 "show version" took=0.25s denied=false err=false at=18:50:49.605
+  s3 "exit"         took=0.00s denied=false err=false at=18:51:19.945
+  s4 "show version" took=0.25s denied=false err=false at=18:51:23.647
+  s4 "exit"         took=0.00s denied=false err=false at=18:51:54.255
+  s5 "show version" took=0.25s denied=false err=false at=18:51:57.953
+  s5 "exit"         took=0.00s denied=false err=false at=18:52:28.811
+debug: 2595 device log lines, kept 1713
+logins the device answered locally before one reached port49d: 0
+cycles:
+   1 planned +0.25s graded +0.35s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   2 planned +0.50s graded +0.51s verdict=resent latency=0.36s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   3 planned +0.75s graded +0.75s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   4 planned +0.25s graded +0.33s verdict=resent latency=0.36s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   5 planned +0.50s graded +0.60s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+   6 planned +0.75s graded +0.85s verdict=resent latency=0.35s wrote_after_fin=true reset_write=true new_conn=true marks=none
+tls connections: 7; clean point: 18:49:05.690
+  conn port=54180 syn=18:49:05.861 hold=31.01s end=server-fin
+  conn port=51977 syn=18:49:37.292 hold=33.64s end=server-fin
+  conn port=41677 syn=18:50:11.516 hold=33.64s end=server-fin
+  conn port=31243 syn=18:50:45.967 hold=33.65s end=server-fin
+  conn port=17096 syn=18:51:20.021 hold=33.64s end=server-fin
+  conn port=36282 syn=18:51:54.325 hold=33.64s end=server-fin
+  conn port=49829 syn=18:52:28.881 hold=open end=open
+port49 records:
+  18:49:06.144 redeem permit
+  18:49:06.145 authorize_session permit
+  18:49:06.294 authorize_session permit
+  18:49:06.300 account
+  18:49:06.869 authorize_command permit "show version"
+  18:49:06.872 account
+  18:49:37.573 account
+  18:49:40.236 account
+  18:49:40.352 redeem permit
+  18:49:40.352 authorize_session permit
+  18:49:40.358 authorize_session permit
+  18:49:40.362 account
+  18:49:40.929 authorize_command permit "show version"
+  18:49:40.932 account
+  18:50:11.800 account
+  18:50:14.453 account
+  18:50:14.572 redeem permit
+  18:50:14.572 authorize_session permit
+  18:50:14.578 authorize_session permit
+  18:50:14.582 account
+  18:50:15.150 authorize_command permit "show version"
+  18:50:15.152 account
+  18:50:46.250 account
+  18:50:48.916 account
+  18:50:49.035 redeem permit
+  18:50:49.036 authorize_session permit
+  18:50:49.041 authorize_session permit
+  18:50:49.045 account
+  18:50:49.613 authorize_command permit "show version"
+  18:50:49.615 account
+  18:51:20.305 account
+  18:51:22.958 account
+  18:51:23.077 redeem permit
+  18:51:23.078 authorize_session permit
+  18:51:23.083 authorize_session permit
+  18:51:23.088 account
+  18:51:23.653 authorize_command permit "show version"
+  18:51:23.656 account
+  18:51:54.610 account
+  18:51:57.267 account
+  18:51:57.384 redeem permit
+  18:51:57.385 authorize_session permit
+  18:51:57.390 authorize_session permit
+  18:51:57.395 account
+  18:51:57.961 authorize_command permit "show version"
+  18:51:57.963 account
+  18:52:29.163 account
+  18:52:31.822 account
+FINDING: bin [0.2,0.4): resent=2 reconnected=0
+FINDING: bin [0.4,0.6): resent=2 reconnected=0
+FINDING: bin [0.6,0.8): resent=1 reconnected=0
+FINDING: bin [0.8,1.0): resent=1 reconnected=0
+exit: device port 17852 wrote at 18:49:05.810 on a connection port49 closed before the capture's clean point (FIN at 18:49:05.249); the server reset it (no socket): the device carried a closed connection into the cell
+

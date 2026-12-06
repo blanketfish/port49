@@ -1,0 +1,116 @@
+[
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 250000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:49:36.872Z",
+    "typed_at": "2026-12-06T18:49:37.222377354Z",
+    "offset_s": 0.348935354,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.350622646,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 500000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:50:10.932Z",
+    "typed_at": "2026-12-06T18:50:11.440674367Z",
+    "offset_s": 0.507530367,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.359325633,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 750000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:50:45.152Z",
+    "typed_at": "2026-12-06T18:50:45.902658403Z",
+    "offset_s": 0.749004403,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.347341597,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 250000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:51:19.615Z",
+    "typed_at": "2026-12-06T18:51:19.945515671Z",
+    "offset_s": 0.329013671,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.359484329,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 500000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:51:53.656Z",
+    "typed_at": "2026-12-06T18:51:54.25508235Z",
+    "offset_s": 0.59741235,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.35491765,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  },
+  {
+    "plan": {
+      "kind": "exit",
+      "offset_ns": 750000000,
+      "boundary": "exit"
+    },
+    "due": "2026-12-06T18:52:27.963Z",
+    "typed_at": "2026-12-06T18:52:28.811103626Z",
+    "offset_s": 0.847175626,
+    "measured": true,
+    "asked": true,
+    "latency_s": 0.351896374,
+    "ran": true,
+    "reset_write": true,
+    "wrote_after_fin": true,
+    "new_conn": true,
+    "marks": {},
+    "verdict": "resent"
+  }
+]
