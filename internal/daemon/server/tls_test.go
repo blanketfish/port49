@@ -1205,3 +1205,53 @@ func TestTLSQuarantineResetsWithoutCloseNotify(t *testing.T) {
 		t.Fatalf("want a bare reset, got %v", err)
 	}
 }
+
+// A peer that closes before sending a byte, as IOS XR's server probe does
+// (#103), is no handshake: no record, no strike, no handshake count, so its
+// next connection is served and only closed_before_hello counts it.
+func TestTLSClosedBeforeHelloIsNotAStrike(t *testing.T) {
+	log := &syncBuffer{}
+	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) { d.Limits = slowBackoff() })
+	c, err := net.Dial("tcp", f.ts.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	ev := f.ts.metrics.ConnectionEvents.WithLabelValues("closed_before_hello")
+	if !waitFor(t, func() bool { return testutil.ToFloat64(ev) == 1 }) {
+		t.Fatalf("closed_before_hello = %v; log %s", testutil.ToFloat64(ev), log.String())
+	}
+	if f.ts.limits.Holding(loopback) || log.contains(`"tls_refused"`) {
+		t.Fatalf("struck or recorded: %s", log.String())
+	}
+	if n := testutil.ToFloat64(f.ts.metrics.TLSHandshakes.WithLabelValues(string(devicecert.HandshakeFailed))); n != 0 {
+		t.Fatalf("handshakes{handshake_failed} = %v", n)
+	}
+	cert := f.deviceCert(t, nil, testpki.Leaf{})
+	if _, r, err := f.login(t, &cert, nil); err != nil || r.Status != wire.AuthenStatusPass {
+		t.Fatalf("the next login: %v status %d", err, r.Status)
+	}
+	if n := testutil.ToFloat64(f.ts.metrics.ConnectionEvents.WithLabelValues("held_refused")); n != 0 {
+		t.Fatalf("held_refused = %v", n)
+	}
+}
+
+// One byte and then a close is a handshake that failed: recorded and struck.
+func TestTLSOneByteThenCloseIsStillStruck(t *testing.T) {
+	log := &syncBuffer{}
+	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) { d.Limits = slowBackoff() })
+	c, err := net.Dial("tcp", f.ts.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write([]byte{0x00})
+	c.Close()
+	if !waitFor(t, func() bool {
+		return log.contains(`"tls_outcome":"handshake_failed"`) && f.ts.limits.Holding(loopback)
+	}) {
+		t.Fatalf("not recorded and struck: %s", log.String())
+	}
+	if n := testutil.ToFloat64(f.ts.metrics.ConnectionEvents.WithLabelValues("closed_before_hello")); n != 0 {
+		t.Fatalf("closed_before_hello = %v", n)
+	}
+}

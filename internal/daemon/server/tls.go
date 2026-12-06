@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -269,7 +271,8 @@ func (s *conn) handshake(ctx context.Context, mat *Material) bool {
 		}
 		return nil
 	}
-	tc := tls.Server(s.raw, cfg)
+	rc := &readSeen{Conn: s.raw}
+	tc := tls.Server(rc, cfg)
 	err := tc.HandshakeContext(hctx)
 	if err == nil && (v.Outcome != devicecert.OK || v.Leaf == nil) {
 		err = fmt.Errorf("the handshake ended with no verdict on the device's certificate")
@@ -278,6 +281,13 @@ func (s *conn) handshake(ctx context.Context, mat *Material) bool {
 	if err != nil {
 		if ctx.Err() != nil {
 			return false // shutdown, not the device
+		}
+		if !rc.seen.Load() && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)) {
+			// The peer closed before sending a byte: a server probe (IOS XR,
+			// #103), not a handshake. No record, no strike; it has already
+			// closed, so there is nothing to reset.
+			s.d.Metrics.ConnectionEvents.WithLabelValues("closed_before_hello").Inc()
+			return false
 		}
 		if v.Outcome == "" || v.Outcome == devicecert.OK {
 			// The device sent the alert when the text says "remote error":
@@ -314,6 +324,21 @@ func (s *conn) handshake(ctx context.Context, mat *Material) bool {
 		s.d.TLS.Seen(s.dev.Device.Name, v.Leaf, s.d.Now())
 	}
 	return true
+}
+
+// readSeen records whether any Read returned a byte. s.raw stays the raw
+// connection, so reset still reaches the TCP socket.
+type readSeen struct {
+	net.Conn
+	seen atomic.Bool
+}
+
+func (r *readSeen) Read(b []byte) (int, error) {
+	n, err := r.Conn.Read(b)
+	if n > 0 {
+		r.seen.Store(true)
+	}
+	return n, err
 }
 
 // serverNameListed reports whether sni is one of names, which are
