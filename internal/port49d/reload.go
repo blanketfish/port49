@@ -130,6 +130,11 @@ type reloader struct {
 	// together is the pair of versions, policy and inventory, last refused
 	// together, so a combined refusal is said once per pair (loadBoth).
 	together string
+	// baseline is where this process keeps what the inventory diff reads of
+	// the bundle it last had in force (baselinePath, #86); empty turns the
+	// feature off. baselineUnkept is the bundle whose failed write was said,
+	// so a baseline that cannot be kept is said once until a write succeeds.
+	baseline, baselineUnkept string
 	// cfgPath is port49d.yaml, whose inventory.max_removed_percent SIGHUP
 	// re-reads (plan 6a, I1); run sets it.
 	cfgPath string
@@ -1308,6 +1313,7 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, po
 		r.sayf("%s: %d security change(s) written as inventory_change records "+
 			"(spec §10)\n", file, n)
 	}
+	r.keepBaseline(pol, now)
 	sayPolicy(r.procName(), pol, now)
 	if r.generic != nil {
 		r.generic.record(pol, now)
@@ -1344,6 +1350,54 @@ func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 		r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
 	}
 	return len(changes)
+}
+
+// diffAtStart compares the bundle in force with the one this process last had
+// in force, kept at r.baseline, and writes the records a swap onto it would
+// have (#86). A first start, or a copy that is missing or unreadable, is one
+// line and compared with nothing; the diff never holds a start. Either way the
+// bundle in force is kept for the next start. The same bundle says nothing.
+func (r *reloader) diffAtStart(now time.Time) {
+	if r.baseline == "" {
+		return
+	}
+	pol := r.live.Load()
+	old, ok, err := readBaseline(r.baseline)
+	switch {
+	case err != nil:
+		r.sayf("inventory at start: the earlier bundle at %s is passed over: %s; this start is not compared with "+
+			"one, and the next start is compared with this one\n", r.baseline, oneLine(err))
+	case !ok:
+		r.sayf("inventory at start: no earlier bundle at %s; this start is not compared with one, and the next "+
+			"start is compared with this one\n", r.baseline)
+	case old.Bundle == pol.Bundle:
+		return
+	default:
+		rep := bundle.DiffFrom(old, pol, now)
+		n := r.securityEvents(rep, now)
+		r.sayf("inventory at start: %s since the bundle last in force (%s); %d security change(s) written as "+
+			"inventory_change records (spec §10)\n", rep.Summary(), r.baseline, n)
+	}
+	r.keepBaseline(pol, now)
+}
+
+// keepBaseline keeps pol as the bundle this process last had in force. A
+// write that fails is said once, until one succeeds.
+func (r *reloader) keepBaseline(pol *policy.Policy, now time.Time) {
+	if r.baseline == "" {
+		return
+	}
+	err := writeBaseline(r.cfg, r.baseline, bundle.BaselineOf(pol, now))
+	if err == nil {
+		r.baselineUnkept = ""
+		return
+	}
+	if r.baselineUnkept != "" {
+		return
+	}
+	r.baselineUnkept = pol.Bundle
+	r.sayf("inventory: the bundle in force (%s) could not be kept at %s: %s; until it is, a restart is compared "+
+		"with an older bundle or with none\n", pol.Bundle, r.baseline, oneLine(err))
 }
 
 // refresh runs one refresh pass and schedules the next. A pass the store

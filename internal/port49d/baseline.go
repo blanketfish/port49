@@ -30,7 +30,8 @@ func baselinePath(cfg config.Config) string {
 func readBaseline(path string) (b bundle.Baseline, ok bool, err error) {
 	if fi, serr := os.Lstat(path); serr == nil && fi.Mode().Perm()&0o022 != 0 {
 		// A baseline anyone can write could hide a change from the next start.
-		return b, false, fmt.Errorf("%s: writable by its group or others (mode %04o)", path, fi.Mode().Perm())
+		return b, false, fmt.Errorf("%s: writable by its group or others (mode %04o), so it is not trusted: whoever "+
+			"could write it could hide a change from the next start", path, fi.Mode().Perm())
 	} else if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
 		return b, false, serr
 	}
