@@ -3563,9 +3563,13 @@ the release changes the roles, the config or the sealing key.</p>
 <h2 id="1-rebuild-and-recreate">1. Rebuild and recreate<a class="headerlink" href="#1-rebuild-and-recreate" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>pull
 docker<span class="w"> </span>compose<span class="w"> </span>build
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
-<p>An <code>up -d</code> after the image was rebuilt recreates port49d and the broker, so a policy edit in the same
+<p>Each check ends <code>0 refusals</code>; the image runs as 65532, so the root refusal never applies. What it checks is in the
+<a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart">configuration reference</a>.
+An <code>up -d</code> after the image was rebuilt recreates port49d and the broker, so a policy edit in the same
 change arrives by a restart, not a reload. Rebuild and <code>up -d</code> as one change, then make policy edits
 with a plain <code>up -d</code>.</p>
 <p>To check, run:</p>

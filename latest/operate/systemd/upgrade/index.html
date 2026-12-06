@@ -3562,9 +3562,13 @@
 the release changes the roles, the config or the sealing key.</p>
 <h2 id="1-upgrade-the-package-on-one-host">1. Upgrade the package on one host<a class="headerlink" href="#1-upgrade-the-package-on-one-host" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
+sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49d<span class="w"> </span>port49-broker
 </code></pre></div>
-<p>The package reloads systemd's unit files and never restarts a unit, so the restart is yours. A restart
+<p>The package reloads systemd's unit files and never restarts a unit, so the restart is yours. The checks run
+the new binaries against your config while the old processes still serve, so a key the release removed (refused
+before beta) shows here, before the restart. Each ends <code>0 refusals</code>; if one refuses, fix it before the restart. A restart
 closes the sessions in flight on that host. To check, run:</p>
 <div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>--version
 port49d<span class="w"> </span>healthcheck<span class="w"> </span>--ready<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>port49-broker<span class="w"> </span>healthcheck<span class="w"> </span>--ready

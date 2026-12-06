@@ -3923,6 +3923,13 @@ has the same fingerprint on every broker.</p>
 finds the store within 30 seconds, and until then its sign-ins answer <code>enrollment_store_lost</code>. Never put
 this in <code>ExecStartPre=</code>: it refuses when anything is already there, and a unit must never initialize.</p>
 <h2 id="8-start">8. Start<a class="headerlink" href="#8-start" title="Permanent link">&para;</a></h2>
+<p>Check both configs first. The check reads no secret and does not wait for etcd:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
+sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
+</code></pre></div>
+<p>Each ends <code>0 refusals, N not checked; the offline checks pass</code>. What it checks and what it leaves is in the
+<a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart">configuration reference</a>.
+Then start:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>port49d<span class="w"> </span>port49-broker
 </code></pre></div>
 <p>To check, run:</p>

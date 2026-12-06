@@ -3011,6 +3011,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#checking-a-config-before-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a config before a restart
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#top-level-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3645,6 +3656,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#checking-a-config-before-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a config before a restart
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#top-level-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3854,6 +3876,28 @@
 <p>An unknown key, a second YAML document and a key the loader has removed refuse the start. The error names the line, never the value.</p>
 <p>Durations are written with a unit (<code>30s</code>, <code>15m</code>, <code>12h</code>). A bare number is refused, except where an entry says <code>0</code> is allowed.</p>
 <p>Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.</p>
+<h2 id="checking-a-config-before-a-restart">Checking a config before a restart<a class="headerlink" href="#checking-a-config-before-a-restart" title="Permanent link">&para;</a></h2>
+<p>Run the check as the service's user, after every edit and before a restart:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49d.yaml
+sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49-broker.yaml
+</code></pre></div>
+<p>It makes the start's own offline checks: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or <code>broker.state_dir</code>. It reads no secret, waits for no store and binds nothing, so it is safe beside a running port49d. A fault in the config, the inventory or the policy ends it there. Past those it prints every refusal at once, as the start would print it, then what it did not check, then a total:</p>
+<div class="highlight"><pre><span></span><code>port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")
+port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle
+port49d check-config: not checked (needs a bind): metrics_listen :9049, listen :49
+port49d check-config: 1 refusal, 3 not checked; a start would fail
+</code></pre></div>
+<p>A clean tree ends <code>0 refusals, N not checked; the offline checks pass</code>. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.</p>
+<p>Run as root, the check refuses and prints the <code>sudo -u</code> line to run instead, because the owner and group of each file are judged by who runs it. Pass <code>--as-root</code> for a port49d that runs as root.</p>
+<p>What the check cannot see, because it reads no secret:</p>
+<ul>
+<li>a TLS certificate and key that do not match</li>
+<li>an encryption key file of 33 or 34 bytes that is not 32 bytes and a newline</li>
+<li>a device key file that holds only a newline (<code>\n</code> or <code>\r\n</code>); an encryption key file of one newline is refused, in different words from the start's</li>
+<li>a keytab's contents, the issuing CA, and anything behind an <code>env:</code> reference</li>
+</ul>
+<p>The check prints no policy notices, such as an accepted key version with no <code>retire_after</code>; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

@@ -3736,6 +3736,9 @@ port49<span class="w"> </span>explain<span class="w"> </span>--policy<span class
 </code></pre></div>
 <p>To check, <code>policy test</code> ends with a count such as <code>2 tests, 0 failed</code> and exits 0. <code>explain</code> prints the subject, the
 grants that matched, the roles, the level and the session age for that device.</p>
+<p>On the server, after an edit and before any restart, run <code>sudo -u port49d port49d check-config</code>. A reload that is
+refused keeps the old bundle and sets <code>port49_policy_file_refused</code>, but the file stays on disk for the next
+restart. The <a href="../../reference/config/port49d/#checking-a-config-before-a-restart">reference</a> says what the check covers.</p>
 <h3 id="port49-policy-diff">port49 policy diff<a class="headerlink" href="#port49-policy-diff" title="Permanent link">&para;</a></h3>
 <p><code>port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml</code> compares two versions of the
 policy for every subject on every device. It exits 1 on a widening that no test or <code>acknowledge:</code> entry accounts for.

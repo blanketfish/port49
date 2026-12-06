@@ -3589,7 +3589,9 @@ the release changes the roles, the values or the sealing key.</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
 </code></pre></div>
-<p>Both rollouts complete and every pod is <code>Ready</code>.</p>
+<p>Both rollouts complete and every pod is <code>Ready</code>. A pod that refuses its config crash-loops and the rollout
+stops there; the pods not yet updated keep serving. <code>kubectl -n port49 logs --previous &lt;pod&gt;</code> shows the refusal, the
+line <code>check-config</code> would print.</p>
 <h2 id="2-re-run-the-roles-job-when-the-release-notes-say-so">2. Re-run the roles Job when the release notes say so<a class="headerlink" href="#2-re-run-the-roles-job-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Make <code>roles.sh</code> again with <code>port49d store-roles</code>, replace the <code>port49-etcd-roles</code> ConfigMap, and run the
 etcd roles Job as in the install. port49d does not apply roles for you. It refuses to start for some missing

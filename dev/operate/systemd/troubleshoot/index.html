@@ -3536,7 +3536,8 @@
 
 <h1 id="troubleshoot-systemd">Troubleshoot systemd<a class="headerlink" href="#troubleshoot-systemd" title="Permanent link">&para;</a></h1>
 <p><code>journalctl -u port49d -b</code> (or <code>-u port49-broker</code>) holds the line. Each refusal names the file, the setting
-or the key. Fix the cause and the next try starts.</p>
+or the key. Fix the cause and the next try starts. <code>sudo -u port49d port49d check-config</code> prints every refusal at
+once, without waiting for etcd, while the old process still serves.</p>
 <p>The units set no start limit, so a start that fails is tried again every ten seconds. A port49d whose
 etcd is down at boot comes back on its own when etcd does. journald rate-limits a repeated line.</p>
 <h2 id="when-it-will-not-start">When it will not start<a class="headerlink" href="#when-it-will-not-start" title="Permanent link">&para;</a></h2>

@@ -3799,8 +3799,8 @@ start. Both need a policy: the bundle port49d serves is built from the inventory
 <p>Every key is in the <a href="../../reference/config/inventory/">inventory file reference</a>. An unknown key, a second YAML
 document, a device named twice or without a name, or one address given to two devices refuses the whole file.</p>
 <p><strong>List every address a device may connect from.</strong> TACACS+ is often sourced from a loopback or a management interface.
-A device that connects from an address the file does not list is <code>device_unknown</code>, and nothing in the message points
-back at the inventory. Pin the source interface in the device's AAA configuration (<code>ip tacacs source-interface</code> or the
+A device that connects from an address the file does not list is closed with an <code>unvalidated</code> record whose diagnosis
+is <code>unadmitted_source</code>, and nothing in it points back at the inventory. Pin the source interface in the device's AAA configuration (<code>ip tacacs source-interface</code> or the
 platform's equivalent). An address written as IPv4-mapped IPv6 (<code>::ffff:10.1.1.1</code>) is read as the IPv4 address, so
 listing both forms on two devices is the usual one-address-on-two-devices refusal, and a key group <code>cidr</code> in the mapped
 form is refused at load.</p>
