@@ -228,46 +228,8 @@ func TestL94(t *testing.T) {
 	q.tlsDaemon(e, "l94", daemon)
 	q.guard()
 
-	var minted []string
-	var mintMu sync.Mutex
-	mint := func() string {
-		mintMu.Lock()
-		defer mintMu.Unlock()
-		tok := q.mint()
-		minted = append(minted, tok)
-		return tok
-	}
-	secrets := func() []string {
-		mintMu.Lock()
-		defer mintMu.Unlock()
-		return append(q.ddSecrets(), minted...)
-	}
-	// Every file is checked against every minted credential before any is
-	// written; a hit writes nothing.
-	write := func(dir string, files map[string]string) {
-		for name, body := range files {
-			for _, tok := range secrets() {
-				if tok != "" && strings.Contains(body, tok) {
-					t.Fatalf("INVALID: %s holds a credential; nothing written", name)
-				}
-			}
-		}
-		for name, body := range files {
-			if strings.HasSuffix(name, "-debug.txt") {
-				if bad := qualGate(map[string][]byte{name: []byte(body)}, secrets()); len(bad) > 0 {
-					t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
-				}
-			}
-		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for name, body := range files {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(body+"\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	creds := &l94Creds{q: q}
+	mint, secrets := creds.mint, creds.secrets
 	dialFor := e.d.LoginDial
 	if dialFor == 0 {
 		dialFor = 60 * time.Second
@@ -278,9 +240,7 @@ func TestL94(t *testing.T) {
 	// joins minted so every file and the device debug are checked for it.
 	refused := func() (cred, sha string) {
 		cred = l94RefusedCredential()
-		mintMu.Lock()
-		minted = append(minted, cred)
-		mintMu.Unlock()
+		creds.add(cred)
 		return cred, decision.CredentialHash([]byte(cred))
 	}
 	// failLogin is one A login with a refused credential.
@@ -303,25 +263,13 @@ func TestL94(t *testing.T) {
 	// On XRd a login the device answered locally is tried again
 	// (qualRetryUnreached), until port49 denies one of its credentials.
 	tryB := func(i int) (*cliConn, error) {
-		var qc *cliConn
-		var shas []string
-		off := l.mark()
-		// The lab name (cisco_xrd), as qual passes it: q.run.Platform is the
-		// inventory's (cisco_iosxr), which never retries.
-		attempts, err := qualRetryUnreached(l.p.name, func() error {
-			tok := mint()
-			shas = append(shas, decision.CredentialHash([]byte(tok)))
-			var err error
-			qc, err = l.sshCLI(qualUser, tok)
-			return err
-		}, func() bool { return l94LoginDenied(l94Events(l.recordsSince(off)), shas) }, l94LoginRetryWithin, time.Sleep)
+		qc, attempts, err := l94LoginRetried(t, l, mint, i)
 		if err != nil {
-			return nil, fmt.Errorf("INVALID: session %d did not log in after %d attempt(s): %v", i, attempts, err)
+			return nil, err
 		}
-		if attempts > 1 {
-			t.Logf("session %d: the device answered %d login(s) locally before one reached port49d", i, attempts-1)
+		if attempts > 0 {
 			localMu.Lock()
-			localLogins = append(localLogins, fmt.Sprintf("session %d: %d", i, attempts-1))
+			localLogins = append(localLogins, fmt.Sprintf("session %d: %d", i, attempts))
 			localMu.Unlock()
 		}
 		if _, err := qc.expect(120*time.Second, l94Prompts(l)...); err != nil {
@@ -726,38 +674,11 @@ func TestL94(t *testing.T) {
 					cnt["ssl_read_failed"], cnt["mark_server_dead"], fb, cnt["request_authen"], cnt["request_author"], cnt["request_acct"], cnt["window_unmeasured"])
 				deadOrSSL = cnt["ssl_read_failed"] + cnt["mark_server_dead"] + fb
 			} else {
-				platform, _ := ddArmPlatform(p.Family)
-				drops := &ddDropCounts{}
-				filter := deviceDebugFilter{Platform: platform, Secrets: secrets, Drops: drops}
 				var (
-					rawLines              int
-					sample, answers, flgs []string
-					authd                 [2]int
-					capErr                error
-					ran                   bool
+					rawLines int
+					capErr   error
 				)
-				e.cli(func(c *cliConn) error {
-					run := ddArmRun(c, filter, secrets, platform, &rawLines, &sample, &answers, &flgs, &authd)
-					var k deviceDebugKept
-					k, capErr = captureDeviceDebug(filter, run, func() error {
-						ran = true
-						finished := false
-						defer func() {
-							if !finished { // a Fatal in the body: debug must still go off
-								e.l.stopDaemon()
-								disableDeviceDebug(deviceDebugCmds[platform], run)
-							}
-						}()
-						body()
-						finished = true
-						return nil
-					})
-					kept = string(k)
-					return nil
-				})
-				if !ran {
-					t.Fatalf("INVALID: device debug would not go on for %s (%v)", cell, capErr)
-				}
+				kept, rawLines, capErr = l94DeviceDebug(t, e, p.Family, secrets, body)
 				if capErr != nil {
 					fmt.Fprintf(&sum, "debug capture error: %v\n", capErr)
 				}
@@ -885,7 +806,7 @@ func TestL94(t *testing.T) {
 			} else if err := os.Remove(filepath.Join(out, cell+"-preclean.tls.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 				t.Fatal(err) // an earlier run's would speak for this one
 			}
-			write(out, files)
+			l94WriteEvidence(t, out, files, secrets())
 			if p.Blocks {
 				stops = append(stops, prefixAll(mode+" ", cellStops)...)
 			} else {
@@ -942,4 +863,123 @@ func l94ReadBaseline(t *testing.T, dir, cell string) *l94Baseline {
 		b.Suspect, b.HasSuspect = s.Suspect, s.Pattern
 	}
 	return &b
+}
+
+// l94Creds is a run's minted credentials and the secrets every file is checked against.
+type l94Creds struct {
+	mu     sync.Mutex
+	q      *qualEnv
+	minted []string
+}
+
+// mint is q.mint(), kept.
+func (c *l94Creds) mint() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	tok := c.q.mint()
+	c.minted = append(c.minted, tok)
+	return tok
+}
+
+// add keeps a credential never minted (A's refused one).
+func (c *l94Creds) add(cred string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.minted = append(c.minted, cred)
+}
+
+// secrets is q.ddSecrets() plus every kept credential.
+func (c *l94Creds) secrets() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append(c.q.ddSecrets(), c.minted...)
+}
+
+// l94WriteEvidence checks files against secrets (substring, then qualGate on *-debug.txt) and writes them
+// to dir only if none holds one; a hit is INVALID and writes nothing.
+func l94WriteEvidence(t *testing.T, dir string, files map[string]string, secrets []string) {
+	t.Helper()
+	for name, body := range files {
+		for _, tok := range secrets {
+			if tok != "" && strings.Contains(body, tok) {
+				t.Fatalf("INVALID: %s holds a credential; nothing written", name)
+			}
+		}
+	}
+	for name, body := range files {
+		if strings.HasSuffix(name, "-debug.txt") {
+			if bad := qualGate(map[string][]byte{name: []byte(body)}, secrets); len(bad) > 0 {
+				t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
+			}
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// l94LoginRetried logs a token session i in, retrying a login XRd answered locally
+// (qualRetryUnreached, l94LoginRetryWithin) until port49 denies one of its credentials.
+// locals is how many attempts the device answered locally.
+func l94LoginRetried(t *testing.T, l *lab, mint func() string, i int) (qc *cliConn, locals int, err error) {
+	var shas []string
+	off := l.mark()
+	// The lab name (cisco_xrd), as qual passes it: q.run.Platform is the
+	// inventory's (cisco_iosxr), which never retries.
+	attempts, err := qualRetryUnreached(l.p.name, func() error {
+		tok := mint()
+		shas = append(shas, decision.CredentialHash([]byte(tok)))
+		var err error
+		qc, err = l.sshCLI(qualUser, tok)
+		return err
+	}, func() bool { return l94LoginDenied(l94Events(l.recordsSince(off)), shas) }, l94LoginRetryWithin, time.Sleep)
+	if err != nil {
+		return nil, 0, fmt.Errorf("INVALID: session %d did not log in after %d attempt(s): %v", i, attempts, err)
+	}
+	if attempts > 1 {
+		t.Logf("session %d: the device answered %d login(s) locally before one reached port49d", i, attempts-1)
+		locals = attempts - 1
+	}
+	return qc, locals, nil
+}
+
+// l94DeviceDebug runs body with the platform's device debug on in a break-glass session, debug off on
+// every path, and returns the filtered debug. The non-NX-OS branch of TestL94's collection.
+func l94DeviceDebug(t *testing.T, e *l73Env, family string, secrets func() []string, body func()) (kept string, rawLines int, capErr error) {
+	platform, _ := ddArmPlatform(family)
+	drops := &ddDropCounts{}
+	filter := deviceDebugFilter{Platform: platform, Secrets: secrets, Drops: drops}
+	var (
+		sample, answers, flgs []string
+		authd                 [2]int
+		ran                   bool
+	)
+	e.cli(func(c *cliConn) error {
+		run := ddArmRun(c, filter, secrets, platform, &rawLines, &sample, &answers, &flgs, &authd)
+		var k deviceDebugKept
+		k, capErr = captureDeviceDebug(filter, run, func() error {
+			ran = true
+			finished := false
+			defer func() {
+				if !finished { // a Fatal in the body: debug must still go off
+					e.l.stopDaemon()
+					disableDeviceDebug(deviceDebugCmds[platform], run)
+				}
+			}()
+			body()
+			finished = true
+			return nil
+		})
+		kept = string(k)
+		return nil
+	})
+	if !ran {
+		t.Fatalf("INVALID: device debug would not go on (%v)", capErr)
+	}
+	return kept, rawLines, capErr
 }
