@@ -283,7 +283,7 @@ var reportEvents = [][3]string{
 	{"account", "daemon", "A device's accounting record: what the device did, after the fact. It carries the `record` block and no `policy` block."},
 	{"account_gap", "daemon", "Accounting records port49 received and did not write to the log, with the `gap` block: the stage, how many and since when. A window with a gap cannot say a device did not ask."},
 	{"unvalidated", "daemon", "A packet no key validated, or a connection the listener refused or ended: the `unvalidated` block, with a diagnosis, the cleartext header fields and a hash of the body. Never the body."},
-	{"inventory_change", "daemon and broker", "One security-relevant change a policy or inventory swap, or a start onto a changed bundle, made, in the `change` block, with the device in the `device` block. `port49_inventory_changes_total{kind}` counts them."},
+	{"inventory_change", "daemon and broker", "One security-relevant change made by a policy or inventory swap, or by a start onto a changed bundle, in the `change` block, with the device in the `device` block. `port49_inventory_changes_total{kind}` counts them."},
 	{"directory_forget", "broker", "An operator ran `port49 directory forget` for a principal, which deleted the principal's directory membership and the entry it was pinned to. The `forget` block holds the entry."},
 	{"second_factor_reset", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment."},
 	{"sign_in_unlock", "broker", "An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held."},

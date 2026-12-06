@@ -1296,7 +1296,7 @@ increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|
 
 **Source:** Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds
 
-**Why this threshold:** Every kind but transport_changed, which has its own alert. A device_added during onboarding raises it too: expected, and it is the only place a new capture target shows. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](../../docs/site/admin/inventory.md#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** Every kind but transport_changed, which has its own alert. A device_added during onboarding raises it too: expected, and it is the only place a new capture target shows. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
@@ -1310,7 +1310,7 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 **Source:** An address moved from one device to another in one swap or one restart: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)`
 
-**Why this threshold:** On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is `device_added`). The same swap also raises `port49_inventory_privilege_changes` through the `address_added` it writes, or the `device_added` for a new name (no ticket if that device is refused or quarantined, since that `device_added` is not a security change). A move across two swaps, removed in one and added in the next, is not seen. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](../../docs/site/admin/inventory.md#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is `device_added`). The same swap also raises `port49_inventory_privilege_changes` through the `address_added` it writes, or the `device_added` for a new name (no ticket if that device is refused or quarantined, since that `device_added` is not a security change). A move across two swaps, removed in one and added in the next, is not seen. A restart onto a changed inventory is seen by every process that kept its earlier bundle ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### etcd_no_leader {#etcd_no_leader}
 

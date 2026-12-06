@@ -30,7 +30,8 @@ those moves a device into or out of a scope with no policy change.
   moves between devices pages as `port49_inventory_address_moved`. A restart is compared with the bundle that process
   last had in force (kept beside its accounting spool, or in `broker.state_dir`), so an edit applied by a Helm upgrade
   or `systemctl restart` pages too. A process's first start has nothing to compare with, and a restore from backup
-  (or a spool copied from another install) brings an older copy back, so the first start after it reports the changes since the backup again.
+  brings an older copy back, so the first start after it reports the changes since the backup again. A baseline
+  copied from another install reports that fleet's differences, so do not copy one.
 - port49d refuses `inventory_file`, at start and at every reload, if anyone but its own user or root could have written
   the file or its directory.
 
