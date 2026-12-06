@@ -64,6 +64,20 @@ func TestReadBaselinePassesOverWhatItCannotUse(t *testing.T) {
 		}
 		return p
 	}
+	link := filepath.Join(dir, "link.json")
+	if err := os.Symlink(put("target.json", `{"version":1,"bundle":"b"}`, 0o600), link); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := readBaseline(link); ok || err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("a symlink: ok=%v err=%v, want it said to be no regular file", ok, err)
+	}
+	defer func(n int64) { maxBaselineBytes = n }(maxBaselineBytes)
+	maxBaselineBytes = 64
+	big := put("big.json", `{"version":1,"bundle":"b","devices":[{"name":"a"}],"scopes":[]}`+strings.Repeat(" ", 64), 0o600)
+	if _, ok, err := readBaseline(big); ok || err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Errorf("a file over the cap: ok=%v err=%v", ok, err)
+	}
+	maxBaselineBytes = 64 << 20
 	missing := filepath.Join(dir, "none.json")
 	if _, ok, err := readBaseline(missing); ok || err != nil {
 		t.Fatalf("a missing file is no baseline and no fault: ok=%v err=%v", ok, err)

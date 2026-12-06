@@ -23,24 +23,39 @@ func baselinePath(cfg config.Config) string {
 	return cfg.Accounting.SpoolPath + ".baseline.json"
 }
 
+// maxBaselineBytes is the most a kept baseline may be: a 10 000-device fleet
+// keeps about 5 MiB. A var so a test can lower it.
+var maxBaselineBytes int64 = 64 << 20
+
 // readBaseline is the kept baseline at path. ok is false with a nil error when
 // there is no file. Any other fault, naming path, is one the caller says in a
 // line and goes on past: a file another user owns or anyone can write, one that
 // does not decode, one of another version.
 func readBaseline(path string) (b bundle.Baseline, ok bool, err error) {
-	if fi, serr := os.Lstat(path); serr == nil && fi.Mode().Perm()&0o022 != 0 {
-		// A baseline anyone can write could hide a change from the next start.
-		return b, false, fmt.Errorf("%s: writable by its group or others (mode %04o), so it is not trusted: whoever "+
-			"could write it could hide a change from the next start", path, fi.Mode().Perm())
-	} else if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
+	fi, serr := os.Lstat(path)
+	if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
 		return b, false, serr
 	}
+	if serr == nil && fi.Mode().IsRegular() && fi.Size() > maxBaselineBytes {
+		return b, false, fmt.Errorf("%s: %d bytes, larger than the %d a baseline is read at", path, fi.Size(),
+			maxBaselineBytes)
+	}
+	// Owner and kind first: a symlink or a file another user owns gets its own
+	// words, not the mode's.
 	body, err := readOwnerOnly(path)
 	if err != nil {
 		return b, false, fmt.Errorf("%s: %w", path, err)
 	}
 	if body == nil {
 		return b, false, nil
+	}
+	if int64(len(body)) > maxBaselineBytes {
+		return b, false, fmt.Errorf("%s: larger than the %d bytes a baseline is read at", path, maxBaselineBytes)
+	}
+	if serr == nil && fi.Mode().Perm()&0o022 != 0 {
+		// A baseline anyone can write could hide a change from the next start.
+		return b, false, fmt.Errorf("%s: writable by its group or others (mode %04o), so it is not trusted: whoever "+
+			"could write it could hide a change from the next start", path, fi.Mode().Perm())
 	}
 	if err := json.Unmarshal(body, &b); err != nil {
 		return bundle.Baseline{}, false, fmt.Errorf("%s: %w", path, err)
