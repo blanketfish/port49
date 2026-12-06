@@ -7962,10 +7962,14 @@ review (the owner may override them).*
     writes, whatever its range. Probing reads and never-true writes is the backstop for auth
     being off, when etcd has no grants to read. The check also proves each identity holds every
     grant it needs, from the same tables `port49d store-roles` prints: a keys-only read, and for
-    a readwrite grant a write that writes nothing, on each family the role is granted (the
-    broker's, on every family its keyspace holds). A refusal ends the start with one line naming
-    the missing grant as the `etcdctl role grant-permission` command that adds it; an outage is
-    not a refusal, and the start waits.
+    a readwrite grant a write that writes nothing, on each grant the daemon's role is printed
+    with and, for the broker, on every family of a shared or session keyspace (the directory's
+    families on a directory keyspace). A refused probe ends the start with one line naming the
+    missing grant as the `etcdctl role grant-permission` command that adds it, when some other
+    probe was answered. An identity refused every probe holds no role at all (an unknown
+    certificate CN, or a user never granted its role); that is reported as the role not being
+    in force, with the `etcdctl user get` check, not as a missing grant. An outage is not a
+    refusal, and the start waits.
   - **Keys and certificates.** Key files load as the broker's key does (owner-only, no
     symlink). Every certificate's validity window, and the CA's, is checked at each start and
     named when it fails: never read as etcd not answering.
