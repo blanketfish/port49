@@ -3,9 +3,12 @@ package port49d
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -83,13 +86,82 @@ func restoreAfterARedemption(t *testing.T, before func(f *fleet)) *restoredFleet
 	return x
 }
 
-// notServed fails the test if the daemon at addr logs spent in.
-func (x *restoredFleet) notServed(t *testing.T, addr string) {
+// login is alice's login with cred at the daemon at addr, presented again
+// while port49d answers ERROR, as a device retries, for up to 10s. ERROR is
+// store_unavailable: a store call past the fleet's 200ms call_timeout on a
+// loaded runner, or a restore floor whose read has not answered, leaves the
+// token unspent, and the retry is served once the store answers (#102). A
+// refusal of any other kind is answered at once.
+func (x *restoredFleet) login(t *testing.T, addr, cred string) uint8 {
 	t.Helper()
 	dev := tacacsClient{t: t, addr: addr, key: []byte("run-test-secret")}
-	if st := dev.login("alice", x.spent); st == wire.AuthenStatusPass {
+	st := dev.login("alice", cred)
+	for deadline := time.Now().Add(10 * time.Second); st == wire.AuthenStatusError && time.Now().Before(deadline); {
+		time.Sleep(200 * time.Millisecond)
+		st = dev.login("alice", cred)
+	}
+	return st
+}
+
+// notServed fails the test unless the daemon at addr refuses spent for what
+// the restore did: token_spent (the floor) or token_not_found (the purge). A
+// refusal for store_unavailable proves nothing, so it fails too.
+func (x *restoredFleet) notServed(t *testing.T, addr string) {
+	t.Helper()
+	st := x.login(t, addr, x.spent)
+	if st == wire.AuthenStatusPass {
 		t.Fatal("a token redeemed after the snapshot logged in again after the restore")
 	}
+	r := records(t, x.log, "redeem")
+	if st != wire.AuthenStatusFail || len(r) == 0 ||
+		r[len(r)-1]["reason"] != "token_spent" && r[len(r)-1]["reason"] != "token_not_found" {
+		t.Fatalf("the restored token was refused, but not for the restore: %d; %s", st, lastRedeem(t, x))
+	}
+}
+
+// lastRedeem names the decision log's last redeem record by its reason, for
+// a failure message, and port49d's store failures: never the token, which
+// the record does not hold.
+func lastRedeem(t *testing.T, x *restoredFleet) string {
+	t.Helper()
+	r := records(t, x.log, "redeem")
+	if len(r) == 0 {
+		return "no redeem record; " + storeFailures(t, x.out)
+	}
+	return fmt.Sprintf("the last redeem record's reason: %v; %s", r[len(r)-1]["reason"], storeFailures(t, x.out))
+}
+
+// storeFailures are the newest port49d's store calls that did not answer, by
+// outcome, from its /metrics, and whether its restore floor holds
+// redemptions: what names an ERROR's cause, since the redeem record of a
+// store_unavailable says no more.
+func storeFailures(t *testing.T, out *syncBuffer) string {
+	t.Helper()
+	ms := regexp.MustCompile(`port49d: listening on \S+, metrics on (127\.0\.0\.1:\d+)`).FindAllStringSubmatch(out.String(), -1)
+	if ms == nil {
+		return "no port49d metrics address"
+	}
+	resp, err := http.Get("http://" + ms[len(ms)-1][1] + "/metrics")
+	if err != nil {
+		return "scraping port49d's metrics: " + err.Error()
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "reading port49d's metrics: " + err.Error()
+	}
+	var lines []string
+	for _, l := range strings.Split(string(body), "\n") {
+		switch {
+		case strings.HasPrefix(l, "port49_store_calls_total{") && !strings.Contains(l, `outcome="ok"`) &&
+			!strings.Contains(l, `outcome="not_found"`),
+			strings.HasPrefix(l, "port49_store_operations_total{") && strings.Contains(l, `outcome="error"`),
+			strings.HasPrefix(l, "port49_store_fence_timeouts_total "),
+			strings.HasPrefix(l, "port49_redemption_restore_unjudged "):
+			lines = append(lines, l)
+		}
+	}
+	return "port49d's store failures: " + strings.Join(lines, "; ")
 }
 
 // A restored store is purged by whichever process looks first, so the token
@@ -110,9 +182,8 @@ func TestARestoredTokenIsRefusedOrPurgedWhateverStartsFirst(t *testing.T) {
 		}
 		tacacs := startSplitDaemon(t, x.f.daemon, x.out, 3)
 		x.notServed(t, tacacs)
-		dev := tacacsClient{t: t, addr: tacacs, key: []byte("run-test-secret")}
-		if st := dev.login("alice", mintOn(t, api, x.f.pki, "leaf1")); st != wire.AuthenStatusPass {
-			t.Fatalf("control: a token minted after the purge: %d", st)
+		if st := x.login(t, tacacs, mintOn(t, api, x.f.pki, "leaf1")); st != wire.AuthenStatusPass {
+			t.Fatalf("control: a token minted after the purge: %d; %s", st, lastRedeem(t, x))
 		}
 	})
 	t.Run("a broker first on an empty state_dir, and a port49d that has no restore record", func(t *testing.T) {
