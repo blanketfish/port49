@@ -84,6 +84,9 @@ type l88Variant struct {
 	id       string // the register entry, "L87"; empty is L88
 	noteName string
 	cells    func(e *l88Env)
+	// noDebug leaves the device's debug off: L93 grades on the SSH answer, and XR's session debug cannot show
+	// another session's login.
+	noDebug bool
 }
 
 func l88RunAs(t *testing.T, l *lab, v l88Variant) {
@@ -226,7 +229,9 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
 		strings.Join(l88Servers, ", ") + "; the second is an address on the bridge where nothing listens")
 	e.deviceFacts()
-	e.debugOn()
+	if !v.noDebug {
+		e.debugOn()
+	}
 	if v.cells != nil {
 		v.cells(e)
 	} else {
@@ -1281,10 +1286,7 @@ func (e *l88Env) debugOn() {
 }
 
 // debugRead is the device's log lines for the debug, filtered and redacted, and turns the debug off.
-func (e *l88Env) debugRead() string { return e.debugReadLast(250) }
-
-// debugReadLast is debugRead keeping the last keep lines of each command's output.
-func (e *l88Env) debugReadLast(keep int) string {
+func (e *l88Env) debugRead() string {
 	d, ok := l88Debug[e.l.p.name]
 	if !ok {
 		return ""
@@ -1297,8 +1299,8 @@ func (e *l88Env) debugReadLast(keep int) string {
 				out += "\n(" + err.Error() + ")"
 			}
 			lines := strings.Split(e.n.redact(l88Evidence(out)), "\n")
-			if len(lines) > keep {
-				lines = lines[len(lines)-keep:]
+			if len(lines) > 250 {
+				lines = lines[len(lines)-250:]
 			}
 			fmt.Fprintf(&b, "\n`%s`:\n%s\n", cmd, strings.Join(lines, "\n"))
 		}
