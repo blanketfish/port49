@@ -3611,10 +3611,14 @@ devices still need a manual disconnect. <code>port49 policy test</code> warns wh
 never asks about a command.</p>
 </div>
 <div class="admonition warning">
-<p class="admonition-title">Unmeasured</p>
-<p>Whether Junos re-authorizes more than once, so whether a revocation made after the first
-re-authorization ever reaches the session, is unknown (<a href="../../reference/lab-register/#l40">L40</a>, open). Do not rely on a revocation
-reaching a Junos session before its device ends it.</p>
+<p class="admonition-title">Junos re-checks a session only once</p>
+<p>Junos re-authorizes an open session one interval after login, and no second request came within
+20 minutes. A revocation made after that first check did not reach the session: it stayed open and
+kept working. Close it on the device, for example with <code>request system logout user &lt;name&gt;</code> (a
+Junos command the lab did not run). Measured on vJunos-router
+23.4R2-S2.1 and vSRX3 21.4R3.15 (<a href="../../reference/lab-register/#l40">L40</a>, closed:
+<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md">vJunos-router</a>,
+<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md">vSRX</a>).</p>
 </div>
 <p>Two other limits. <code>--mine</code> and <code>--device</code> leave no mark, so if anyone else used your token, your next login
 on that device re-admits their session: close it on the device, or have an operator revoke the principal.
