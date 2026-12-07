@@ -177,3 +177,59 @@ func TestL93DebugWindowDropsCredentialWordsAndHex(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestGradeL93EOFIsARefusalOnlyWithXRsFailureLine(t *testing.T) {
+	const eof = "ssh: handshake failed: EOF"
+	const reset = "read tcp 172.100.100.1:41000->172.100.100.61:22: read: connection reset by peer"
+	run := func(err string, marks map[string]int) l93Run {
+		r := l93Run3(false, false, false)
+		for i := range r.Attempts {
+			r.Attempts[i].Err = err
+			r.Attempts[i].Marks = marks
+		}
+		return r
+	}
+	for _, tc := range []struct {
+		name  string
+		err   string
+		marks map[string]int
+		want  string // "" is a refusal, graded final
+	}{
+		{"EOF with XR's failure line", eof, map[string]int{"auth_failed": 1}, ""},
+		{"EOF without one", eof, map[string]int{"fallback": 1}, "not an authentication refusal"},
+		{"EOF with no marks", eof, nil, "not an authentication refusal"},
+		{"a reset with the line", reset, map[string]int{"auth_failed": 1}, "not an authentication refusal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gradeL93(run(tc.err, tc.marks))
+			if tc.want == "" {
+				if g.Answer != "final" || g.Invalid != "" {
+					t.Fatalf("got %+v", g)
+				}
+				return
+			}
+			if g.Verdict != "INVALID" || !strings.Contains(g.Invalid, tc.want) {
+				t.Fatalf("got %+v", g)
+			}
+		})
+	}
+}
+
+func TestL93DebugSpanSaysWhatTheReadHeld(t *testing.T) {
+	const p = "RP/0/RP0/CPU0:Dec  7 13:"
+	debug := strings.Join([]string{
+		"`show logging | include tacacs`:",
+		p + "55:01.100 UTC: tacacsd[1139]: Message type : 3",
+		"a line with no clock",
+		p + "56:30.250 UTC: tacacsd[1139]: Enter enque function",
+	}, "\n")
+	got := l93DebugSpan(debug, 2026)
+	for _, want := range []string{"4 lines", "2 with a clock", "first 2026-12-07T13:55:01Z", "last 2026-12-07T13:56:30Z"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	if got := l93DebugSpan("", 2026); !strings.Contains(got, "0 lines") || !strings.Contains(got, "none with an XR clock") {
+		t.Errorf("empty read: %q", got)
+	}
+}

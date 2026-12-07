@@ -86,6 +86,11 @@ func l93Cells(e *l88Env) {
 	// with the 250-line cap lifted so attempt 1 is not pushed out.
 	debug := e.debugReadLast(5000)
 	year := time.Now().UTC().Year()
+	// What the read held against the windows, so an empty window can be told from an empty read.
+	e.n.fact("device debug read: " + l93DebugSpan(debug, year))
+	for i, w := range windows {
+		e.n.fact(fmt.Sprintf("graded attempt %d window: %s to %s", i+1, w[0].UTC().Format(time.RFC3339), w[1].UTC().Format(time.RFC3339)))
+	}
 	for i := range run.Attempts {
 		w := windows[i]
 		run.Attempts[i].Debug = l93DebugWindow(debug, w[0], w[1], year)

@@ -47,10 +47,15 @@ func (a l93Attempt) errText() string {
 	return a.Err
 }
 
-// l93AuthRefusal is whether an SSH error is the device's refusal after the authentication exchange ran
-// (isAuthRejection's wording), not a timeout or a broken handshake.
-func l93AuthRefusal(err string) bool {
-	return strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain")
+// l93AuthRefusal is whether an SSH error is the device's refusal after the authentication exchange ran.
+// "unable to authenticate" (isAuthRejection's wording) is one. XR may instead drop the connection during
+// userauth, which x/crypto/ssh reports as "handshake failed: EOF": that counts only when the attempt's
+// debug window holds XR's own authentication-failure line (the mark auth_failed). A reset or a timeout never does.
+func l93AuthRefusal(err string, marks map[string]int) bool {
+	if strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain") {
+		return true
+	}
+	return strings.HasSuffix(err, "handshake failed: EOF") && marks["auth_failed"] > 0
 }
 
 const l93ErrorRedeem = "deny store_unavailable"
@@ -83,7 +88,7 @@ func gradeL93(r l93Run) l93Grade {
 		if !a.LoggedIn && a.Err == "" {
 			return invalid(fmt.Sprintf("attempt %d: not logged in but no error recorded", i+1))
 		}
-		if !a.LoggedIn && !l93AuthRefusal(a.Err) {
+		if !a.LoggedIn && !l93AuthRefusal(a.Err, a.Marks) {
 			return invalid(fmt.Sprintf("attempt %d: the login failed with an error that is not an authentication refusal (%s)", i+1, a.Err))
 		}
 	}
@@ -131,4 +136,32 @@ func l93DebugWindow(debug string, from, to time.Time, year int) []string {
 		out = append(out, ln)
 	}
 	return out
+}
+
+// l93DebugSpan says what a debug read held: its line count, how many lines carry an XR clock, and the first
+// and last clock, in UTC. It holds no line text, so it is safe for the note.
+func l93DebugSpan(debug string, year int) string {
+	lines := strings.Split(debug, "\n")
+	n := 0
+	var first, last time.Time
+	for _, ln := range lines {
+		at, ok := l95LineAt(ln, year)
+		if !ok {
+			continue
+		}
+		if n == 0 || at.Before(first) {
+			first = at
+		}
+		if n == 0 || at.After(last) {
+			last = at
+		}
+		n++
+	}
+	if debug == "" {
+		lines = nil
+	}
+	if n == 0 {
+		return fmt.Sprintf("%d lines, none with an XR clock", len(lines))
+	}
+	return fmt.Sprintf("%d lines, %d with a clock, first %s, last %s", len(lines), n, first.Format(time.RFC3339), last.Format(time.RFC3339))
 }
