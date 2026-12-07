@@ -261,6 +261,13 @@ entries:
     rows: [L38]
     env: {PORT49_LAB_REMEASURE: L38}
     notes: [tests/lab/results/L38-cisco_iosxe.md]
+  - id: L40
+    measured_minutes: 74.2
+    run: '^TestJunosRepeatedReauthorization$'
+    platforms: vjunos,vsrx
+    rows: [L40]
+    env: {PORT49_LAB_REMEASURE: L40}
+    notes: [tests/lab/results/L40-juniper_vjunos-router.md, tests/lab/results/L40-juniper_vsrx.md]
   - id: L41
     measured_minutes: 17.9
     run: '^TestL41GoDarkMidSession$'

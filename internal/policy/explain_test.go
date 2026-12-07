@@ -97,7 +97,7 @@ func TestExplainStatesDecision21sLimit(t *testing.T) {
 				"next authorization request", "§13 decision 21")
 		// Junos re-authorizes with authorization-time-interval set (L36) whether
 		// or not the platform set projects; a non-projected Junos has no classes.
-		mustContain(t, out, "authorization-time-interval", "L36-juniper_", "L40, open",
+		mustContain(t, out, "authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device",
 			"Otherwise none of them reaches a live session there")
 		if strings.Contains(out, "idle-timeout") {
 			t.Errorf("%q: a platform that projects nothing is told of a class idle-timeout:\n%s", line, out)

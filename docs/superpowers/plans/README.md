@@ -3102,8 +3102,8 @@ the same session, written back, is denied too: `store_unavailable`, counted as
     context, and a session revoked before its first re-authorization was denied at it (`FAIL`,
     `credential_revoked`). The device did not end the session on the denial: its next command
     printed an error. Revocation reaches a Junos session at its first re-authorization, up to
-    the interval after login. Whether a later one comes is unmeasured (§15 L40); until then
-    treat a session past its first re-authorization as not reached.
+    the interval after login. No later one came within 20 minutes of the first (§15 L40, closed 2026-12-06): treat a
+    session past its first re-authorization as not reached, and close it on the device.
 - **What an etcd outage does.**
   - **At start:** nothing listens, and `/readyz` says `waiting for the store`. Devices use their
     local method, and break-glass works. port49d waits up to `start_timeout`, then exits 1. With
@@ -3263,8 +3263,8 @@ labpcap audit fails.
   - IOS-XE's refusal once port49d went dark (`L35-cisco_iosxe.md`), against `quarantine-cisco_iosxe.md`'s
     `show privilege` that ran with port49d stopped: L38 settled that neither the command nor the
     session's last answer changes the refusal; why quarantine's ran is unexplained.
-- **Lab, unassigned:** §15 L40 (open), whether a Junos session is re-authorized more than once
-  (L36 measured the first re-authorization after login only).
+- **Lab, unassigned:** §15 L40 closed 2026-12-06 (`tests/lab/results/L40-juniper_*.md`): a Junos
+  session is re-authorized once, one interval after login, and not again on either image.
 - **7f:**
   - Go-dark proper: the N-failures/M-passes listener control replaces Ruling 11's coarse
     close-and-wait.
@@ -3659,8 +3659,8 @@ L36 (vJunos-router and vSRX3, `authorization-time-interval 15`): 15m0s after log
 restarted, the device re-authorized the open session and A answered `PASS_ADD` from the
 context the store kept. A second session, revoked 1s after its login, was denied at its first
 re-authorization (`FAIL`, record `deny credential_revoked`, 1ms) and the device left the session
-open: its next `show version` printed an 83-byte error. L40 is open: nothing here says whether
-a second re-authorization ever comes.
+open: its next `show version` printed an 83-byte error. L40 (closed 2026-12-06) later measured that
+no second re-authorization came within 20 minutes of the first.
 
 **7e-2's operator notes, as built.** Each is what an operator sees and does.
 
@@ -3903,7 +3903,7 @@ harness (`startSplit`).
   - **A copy's extra fields** on a readable entry are lost at the rewrite; the revocation
     survives.
   - **Per-image device behaviour not measured:** a Junos session's re-authorization after the
-    first (L40, open). The vJunos-router's first run (a note in `L36-juniper_vjunos-router.md`) is
+    first (L40, closed 2026-12-06: none within 20 minutes of the first). The vJunos-router's first run (a note in `L36-juniper_vjunos-router.md`) is
     one observation with no capture; it asserts nothing here.
   - **7c's M3** (a `revoke` record for a mark that could not be written) and the bulk lift stay
     unassigned, as the carries table said.

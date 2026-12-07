@@ -272,9 +272,9 @@ Results notes: [L39-docker-proxy-off-arista_eos.md](https://github.com/blanketfi
 
 ### [L40](#l40) {#l40}
 
-**Open.** On Junos, whether `authorization-time-interval` re-authorizes a session more than once: after the first re-authorization (`L36-*.md` saw one, 15 minutes after login), whether a second request comes one interval later, and so whether a revocation made after …
+**Closed**, measured 2026-12-06. On Junos, whether `authorization-time-interval` re-authorizes a session more than once: after the first re-authorization (`L36-*.md` saw one, 15 minutes after login), whether a second request comes one interval later, and so whether a revocation made after …
 
-No results note yet.
+Results notes: [L40-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md), [L40-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md)
 
 ### [L41](#l41) {#l41}
 

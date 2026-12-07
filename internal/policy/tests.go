@@ -123,7 +123,9 @@ func sessionOnlyLimit(platformName string, dialect platform.Dialect) string {
 	out := controls + ", which the device makes after login only where authorization-time-interval is set: one " +
 		"re-authorization an interval after login was measured, and port49 denied a revoked principal there without " +
 		"the device ending the session (the session's next command printed an error, '^', instead of output; " +
-		"tests/lab/results/L36-juniper_*.md; whether it asks again is L40, open). " +
+		"tests/lab/results/L36-juniper_*.md). It asks only that once: no second request came within 20 minutes, " +
+		"so a control made after the first re-authorization did not reach the session; close it on the device " +
+		"(tests/lab/results/L40-juniper_*.md). " +
 		"Otherwise none of them reaches a live session there"
 	if dialect.Projected() {
 		out += ", and what ends an idle one is the class idle-timeout port49 platform export --classes renders " +
