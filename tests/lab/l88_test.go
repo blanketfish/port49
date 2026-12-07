@@ -27,7 +27,21 @@ import (
 // TestL88 loads the shipped reference AAA configuration (deploy/device-aaa) on each
 // selected image and measures spec section 15's L88 cells against it. One selector per run.
 func TestL88(t *testing.T) {
-	if err := labOccupyForRun(labLockPath, "TestL88 pid "+strconv.Itoa(os.Getpid())); err != nil {
+	// Both kinds of row: the note name carries the selector where a default row shares the name.
+	for _, p := range l88Start(t, "TestL88 pid "+strconv.Itoa(os.Getpid())) {
+		p := p
+		if _, ok := l88Refs[p.name]; !ok {
+			continue
+		}
+		t.Run(p.name, func(t *testing.T) { l88Run(t, labFor(t, p)) })
+	}
+}
+
+// l88Start takes the lab for who (labOccupyForRun, labGuardAt), refuses a containerlab topology already up,
+// and returns the selected rows, default and opt-in.
+func l88Start(t *testing.T, who string) []platform {
+	t.Helper()
+	if err := labOccupyForRun(labLockPath, who); err != nil {
 		t.Fatal(err)
 	}
 	if err := labGuardAt(l66StopSentinel, "/", l66DiskFloorMB); err != nil {
@@ -42,14 +56,7 @@ func TestL88(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Both kinds of row: the note name carries the selector where a default row shares the name.
-	for _, p := range append(rowsFor(sel, false), rowsFor(sel, true)...) {
-		p := p
-		if _, ok := l88Refs[p.name]; !ok {
-			continue
-		}
-		t.Run(p.name, func(t *testing.T) { l88Run(t, labFor(t, p)) })
-	}
+	return append(rowsFor(sel, false), rowsFor(sel, true)...)
 }
 
 type l88Env struct {
@@ -400,30 +407,17 @@ func (e *l88Env) cellA() {
 	// until its dead time runs out (XR 26.1.1 and IOS XE; cell e waits the same way). The
 	// attempt is repeated every 10 s for up to 5 minutes until port49 sees one; the attempts
 	// that never reached port49 are recorded, and the one that did is judged.
+	s := e.loginUntilSeen(l88DenyUser, e.pw, 5*time.Minute)
 	var (
-		err    error
-		took   time.Duration
-		recs   []map[string]any
+		err    = s.Err
+		took   = s.Took
+		recs   = s.Recs
 		before []string
-		start  = time.Now()
 	)
-	for {
-		off := e.l.mark()
-		t0 := time.Now()
-		var cl *ssh.Client
-		cl, err = e.l.dial(l88DenyUser, e.pw, 120*time.Second)
-		took = time.Since(t0)
-		if err == nil {
-			cl.Close()
-		}
-		recs = e.l.waitForRecords(off, 10*time.Second, func(rs []map[string]any) bool { return redeemFor(rs, l88DenyUser) != nil })
-		if redeemFor(recs, l88DenyUser) != nil || time.Since(start) > 5*time.Minute {
-			break
-		}
-		before = append(before, fmt.Sprintf("+%s logged in %v without port49 seeing it", time.Since(start).Round(time.Second), err == nil))
-		time.Sleep(10 * time.Second)
+	for _, b := range s.Before {
+		before = append(before, b.String())
 	}
-	seenAt := time.Since(start).Round(time.Second)
+	seenAt := s.SeenAt
 	window := fmt.Sprintf("attempts %d, port49 first saw one at +%s", len(before)+1, seenAt)
 	if redeemFor(recs, l88DenyUser) == nil {
 		window = fmt.Sprintf("attempts %d, port49 saw none in %s (the 5 minute cap)", len(before)+1, seenAt)
@@ -452,6 +446,56 @@ func (e *l88Env) cellA() {
 		e.t.Errorf("cell a: no port49 denial for the attempt")
 	default:
 		e.n.cell("a", "PASS", obs, summarize(recs))
+	}
+}
+
+// l88Try is one attempt port49 did not see.
+type l88Try struct {
+	After    time.Duration // from the first attempt
+	LoggedIn bool
+}
+
+// String is "+12s logged in true without port49 seeing it".
+func (t l88Try) String() string {
+	return fmt.Sprintf("+%s logged in %v without port49 seeing it", t.After, t.LoggedIn)
+}
+
+// l88Seen is a login retried until port49 logged a redeem for its user, or the limit passed.
+type l88Seen struct {
+	At     time.Time        // the last attempt's start
+	Took   time.Duration    // its SSH login time
+	Err    error            // its SSH error; nil is logged in
+	Recs   []map[string]any // port49's records from its start
+	Before []l88Try         // the attempts before it that port49 did not see
+	SeenAt time.Duration    // the last attempt's start, from the first's
+	Seen   bool             // port49 logged a redeem for the user
+}
+
+// loginUntilSeen dials user every 10 s until port49 logs a redeem for user or limit passes. A device in its
+// dead window answers locally with no packet (XR 26.1.1 and IOS XE).
+func (e *l88Env) loginUntilSeen(user, pw string, limit time.Duration) l88Seen {
+	var s l88Seen
+	start := time.Now()
+	for {
+		off := e.l.mark()
+		s.At = time.Now()
+		var cl *ssh.Client
+		cl, s.Err = e.l.dial(user, pw, 120*time.Second)
+		s.Took = time.Since(s.At)
+		if s.Err == nil {
+			cl.Close()
+		}
+		s.Recs = e.l.waitForRecords(off, 10*time.Second, func(rs []map[string]any) bool { return redeemFor(rs, user) != nil })
+		s.SeenAt = s.At.Sub(start).Round(time.Second)
+		if redeemFor(s.Recs, user) != nil {
+			s.Seen = true
+			return s
+		}
+		if time.Since(start) > limit {
+			return s
+		}
+		s.Before = append(s.Before, l88Try{After: time.Since(start).Round(time.Second), LoggedIn: s.Err == nil})
+		time.Sleep(10 * time.Second)
 	}
 }
 
