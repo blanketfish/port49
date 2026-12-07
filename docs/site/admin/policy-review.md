@@ -190,4 +190,4 @@ ceiling warning act at the next authorization request. On Junos the device makes
 platform the device is not known to make one, and the note says not to rely on these controls.
 
 !!! warning "Only one re-authorization"
-    Junos re-authorizes an open session once, one interval after login, and not again ([L40](../reference/lab-register.md#l40), closed). A control made after that first check does not reach the session, so do not rely on these controls to end a live Junos session. Close it on the device instead.
+    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../reference/lab-register.md#l40), closed). A control made after that first check did not reach the session, so do not rely on these controls to end a live Junos session. Close it on the device instead, for example with `request system logout user <name>` (a Junos command the lab did not run).

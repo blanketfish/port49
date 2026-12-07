@@ -71,9 +71,10 @@ certificate at its CA so it cannot renew.
     never asks about a command.
 
 !!! warning "Junos re-checks a session only once"
-    Junos re-authorizes an open session one interval after login and never again. A revocation made
-    after that first check does not reach the session: it stays open and keeps working. Close it on
-    the device, for example with `request system logout user <name>`. Measured on vJunos-router
+    Junos re-authorizes an open session one interval after login, and no second request came within
+    20 minutes. A revocation made after that first check did not reach the session: it stayed open and
+    kept working. Close it on the device, for example with `request system logout user <name>` (a
+    Junos command the lab did not run). Measured on vJunos-router
     23.4R2-S2.1 and vSRX3 21.4R3.15 ([L40](../reference/lab-register.md#l40), closed:
     [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md),
     [vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md)).

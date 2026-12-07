@@ -76,7 +76,7 @@ The login classes and the remote template user are not in the files. They come f
     An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as `show configuration security` was not enforced and that regex denies of `xml-mode` did not stop `xml-mode netconf` ([operator-reported note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md)). The lab did not run those commands on hardware.
 
 !!! warning "Only one re-authorization"
-    Junos re-authorizes an open session once, one interval after login, and not again: no second request came within 20 minutes on either image ([L40](../../reference/lab-register.md#l40), closed). A revocation made after that first check does not reach the session. Close it on the device, for example with `request system logout user <name>`.
+    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../../reference/lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device, for example with `request system logout user <name>` (a Junos command the lab did not run).
 
 ## Lab evidence
 
