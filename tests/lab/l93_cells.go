@@ -111,9 +111,17 @@ func l93IsFail(redeems []string) bool {
 // gradeL93 grades the run: the first INVALID cause wins, else final, falls_through or mixed by the logins.
 func gradeL93(r l93Run) l93Grade {
 	var g l93Grade
+	local := false // a break-glass login XR took locally during the ERROR phase (after attempt 1)
 	for i, a := range r.Attempts {
-		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s",
-			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire))
+		row := fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s",
+			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire)
+		// Before attempt 1 a local login is XR's dead window after the fault restart; later it is XR letting
+		// break-glass in while the ERROR was being served.
+		if i > 0 && a.UnseenIn > 0 {
+			local = true
+			row += fmt.Sprintf("; LOCAL LOGIN IN THE ERROR PHASE: %d before attempt %d", a.UnseenIn, i+1)
+		}
+		g.Rows = append(g.Rows, row)
 	}
 	g.Shapes = l93ShapesSentence(r)
 	invalid := func(why string) l93Grade {
@@ -167,6 +175,9 @@ func gradeL93(r l93Run) l93Grade {
 		}
 	}
 	switch {
+	case in == 0 && local:
+		// Refused when port49 saw it, yet let in locally between: a measured fall-through for a human read.
+		g.Answer, g.Verdict = "mixed", "OBSERVED"
 	case in == 0:
 		g.Answer, g.Verdict = "final", "PASS"
 	case in == len(r.Attempts):

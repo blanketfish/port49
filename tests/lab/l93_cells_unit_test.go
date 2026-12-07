@@ -204,6 +204,39 @@ func TestGradeL93RowsShowRedeemsAndUnseen(t *testing.T) {
 			t.Errorf("row %q lacks %q", g.Rows[0], want)
 		}
 	}
+	// A local login before attempt 1 is XR's dead window after the restart: expected, not graded.
+	if g.Answer != "final" {
+		t.Errorf("UnseenIn on attempt 1 graded %+v, want final", g)
+	}
+	for _, ln := range g.Rows {
+		if strings.Contains(ln, "IN THE ERROR PHASE") {
+			t.Errorf("row %q flags a local login on attempt 1", ln)
+		}
+	}
+}
+
+func TestGradeL93ALocalLoginBeforeALaterAttemptIsMixed(t *testing.T) {
+	for _, at := range []int{1, 2} {
+		r := l93Run3(false, false, false)
+		r.Attempts[at].Unseen = 2
+		r.Attempts[at].UnseenIn = 1
+		g := gradeL93(r)
+		if g.Answer != "mixed" || g.Verdict != "OBSERVED" || g.Invalid != "" {
+			t.Fatalf("attempt %d: got %+v", at+1, g)
+		}
+		if !strings.Contains(g.Rows[at], "LOCAL LOGIN IN THE ERROR PHASE: 1 before attempt") {
+			t.Errorf("row %q does not say which attempt and how many", g.Rows[at])
+		}
+		if strings.Contains(g.Rows[0], "IN THE ERROR PHASE") {
+			t.Errorf("attempt 1's row is flagged: %q", g.Rows[0])
+		}
+	}
+	// Unseen attempts that did not log in say nothing.
+	r := l93Run3(false, false, false)
+	r.Attempts[1].Unseen = 3
+	if g := gradeL93(r); g.Answer != "final" {
+		t.Errorf("unseen refusals graded %+v", g)
+	}
 }
 
 func TestL93ShapesSentenceSaysEachAnswerOnceWithItsCount(t *testing.T) {
