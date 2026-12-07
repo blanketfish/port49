@@ -2,7 +2,6 @@ package lab
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -18,24 +17,33 @@ type l93Attempt struct {
 	At       time.Time
 	Took     time.Duration
 	LoggedIn bool
-	Err      string         // the SSH error text when it did not log in
-	Redeems  []string       // "verdict reason" of each redeem record for breakglass, in log order
-	Unseen   int            // attempts before it that port49 did not see
-	UnseenIn int            // of those, how many logged in
-	Wire     string         // l88Wire's header-only line for [At-1s, At+Took+2s]
-	Debug    []string       // l93DebugWindow over the same window
-	Marks    map[string]int // l95Marks over the same window
+	Err      string   // the SSH error text when it did not log in
+	Redeems  []string // "verdict reason" of each redeem record for breakglass, in log order
+	Unseen   int      // attempts before it that port49 did not see
+	UnseenIn int      // of those, how many logged in
+	Wire     string   // l88Wire's header-only line for [At-1s, At+Took+2s]
+}
+
+// l93Calib is cell c: a break-glass login, port49d healthy, that port49 answers with a FAIL. It shows what
+// the device's SSH answer looks like for a refusal, so an EOF can be read against it.
+type l93Calib struct {
+	Seen     bool // port49 logged a redeem for breakglass
+	LoggedIn bool
+	Err      string
+	Redeems  []string
+	Took     time.Duration
 }
 
 type l93Run struct {
 	Attempts  []l93Attempt
+	Calib     l93Calib
 	ControlOK bool // L88 cell b's verdict is PASS
 }
 
 type l93Grade struct {
 	Answer  string   // "final", "falls_through", "mixed"; "" when Invalid
 	Verdict string   // cell a: "PASS" (final), "OBSERVED" (falls_through, mixed), "INVALID"
-	Invalid string   // the first INVALID cause, in the plan's order
+	Invalid string   // the first INVALID cause
 	Rows    []string // one line per attempt for the cell's observation
 }
 
@@ -47,25 +55,37 @@ func (a l93Attempt) errText() string {
 	return a.Err
 }
 
-// l93AuthRefusal is whether an SSH error is the device's refusal after the authentication exchange ran.
-// "unable to authenticate" (isAuthRejection's wording) is one. XR may instead drop the connection during
-// userauth, which x/crypto/ssh reports as "handshake failed: EOF": that counts only when the attempt's
-// debug window holds XR's own authentication-failure line (the mark auth_failed). A reset or a timeout never does.
-func l93AuthRefusal(err string, marks map[string]int) bool {
-	if strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain") {
-		return true
+// l93Shape names an SSH error: "unable to authenticate" (isAuthRejection's wording, the device ran the
+// authentication exchange and refused), "EOF" (the device dropped the connection during the handshake,
+// which XR may do for a refusal), or "other" (a reset, a timeout, anything else).
+func l93Shape(err string) string {
+	switch {
+	case strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain"):
+		return "unable to authenticate"
+	case strings.HasSuffix(err, "handshake failed: EOF"):
+		return "EOF"
 	}
-	return strings.HasSuffix(err, "handshake failed: EOF") && marks["auth_failed"] > 0
+	return "other"
 }
 
 const l93ErrorRedeem = "deny store_unavailable"
+
+// l93IsFail is whether every redeem is a deny other than the ERROR one, and there is at least one.
+func l93IsFail(redeems []string) bool {
+	for _, r := range redeems {
+		if !strings.HasPrefix(r, "deny ") || r == l93ErrorRedeem {
+			return false
+		}
+	}
+	return len(redeems) > 0
+}
 
 // gradeL93 grades the run: the first INVALID cause wins, else final, falls_through or mixed by the logins.
 func gradeL93(r l93Run) l93Grade {
 	var g l93Grade
 	for i, a := range r.Attempts {
-		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s; debug marks %v",
-			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire, a.Marks))
+		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s",
+			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire))
 	}
 	invalid := func(why string) l93Grade {
 		g.Verdict, g.Invalid = "INVALID", why
@@ -73,6 +93,15 @@ func gradeL93(r l93Run) l93Grade {
 	}
 	if !r.ControlOK {
 		return invalid("the control (L88 cell b, break-glass with port49d stopped) did not pass, so the local account is not shown good")
+	}
+	c := r.Calib
+	switch {
+	case !c.Seen:
+		return invalid("cell c (the FAIL calibration, port49d healthy) was not seen by port49")
+	case c.LoggedIn:
+		return invalid("cell c (the FAIL calibration) logged in, so a refusal was not shown")
+	case !l93IsFail(c.Redeems):
+		return invalid(fmt.Sprintf("cell c: port49's redeems %v are not a FAIL (a deny other than %s)", c.Redeems, "store_unavailable"))
 	}
 	if len(r.Attempts) < l93Attempts {
 		return invalid(fmt.Sprintf("fewer than %d graded attempts (%d): port49 saw no attempt within %s", l93Attempts, len(r.Attempts), l93SeenWithin))
@@ -85,21 +114,26 @@ func gradeL93(r l93Run) l93Grade {
 		}
 	}
 	for i, a := range r.Attempts {
-		if !a.LoggedIn && a.Err == "" {
+		if a.LoggedIn {
+			continue
+		}
+		if a.Err == "" {
 			return invalid(fmt.Sprintf("attempt %d: not logged in but no error recorded", i+1))
 		}
-		if !a.LoggedIn && !l93AuthRefusal(a.Err, a.Marks) {
+		switch shape := l93Shape(a.Err); shape {
+		case "unable to authenticate":
+		case "EOF":
+			// An EOF is a refusal only where the same answer came for a FAIL.
+			if cs := l93Shape(c.Err); cs != shape {
+				return invalid(fmt.Sprintf("attempt %d: the error is %s but cell c's FAIL showed %s, so the EOF is not shown to be a refusal", i+1, shape, cs))
+			}
+		default:
 			return invalid(fmt.Sprintf("attempt %d: the login failed with an error that is not an authentication refusal (%s)", i+1, a.Err))
 		}
 	}
 	for i, a := range r.Attempts {
 		if !slices.Contains(a.Redeems, l93ErrorRedeem) {
 			return invalid(fmt.Sprintf("attempt %d: no %q redeem, so the ERROR was not served", i+1, l93ErrorRedeem))
-		}
-	}
-	for i, a := range r.Attempts {
-		if len(a.Debug) == 0 {
-			return invalid(fmt.Sprintf("attempt %d: no device debug line in its window", i+1))
 		}
 	}
 	in := 0
@@ -117,131 +151,4 @@ func gradeL93(r l93Run) l93Grade {
 		g.Answer, g.Verdict = "mixed", "OBSERVED"
 	}
 	return g
-}
-
-var l93Secret = regexp.MustCompile(`(?i)password|token|secret|eyJ|payload`)
-
-// l93DebugWindow is debug's distinct lines, in first-seen order, whose XR clock (l95LineAt with year) is in
-// [from, to], without a line that matches (?i)password|token|secret|eyJ|payload or ddHexView.
-func l93DebugWindow(debug string, from, to time.Time, year int) []string {
-	var out []string
-	for _, ln := range strings.Split(debug, "\n") {
-		at, ok := l95LineAt(ln, year)
-		if !ok || at.Before(from) || at.After(to) {
-			continue
-		}
-		if l93Dropped(ln) || slices.Contains(out, ln) {
-			continue
-		}
-		out = append(out, ln)
-	}
-	return out
-}
-
-// l93DebugSpan says what a debug read held: its line count, how many lines carry an XR clock, and the first
-// and last clock, in UTC. It holds no line text, so it is safe for the note.
-func l93DebugSpan(debug string, year int) string {
-	lines := strings.Split(debug, "\n")
-	n := 0
-	var first, last time.Time
-	for _, ln := range lines {
-		at, ok := l95LineAt(ln, year)
-		if !ok {
-			continue
-		}
-		if n == 0 || at.Before(first) {
-			first = at
-		}
-		if n == 0 || at.After(last) {
-			last = at
-		}
-		n++
-	}
-	if debug == "" {
-		lines = nil
-	}
-	if n == 0 {
-		return fmt.Sprintf("%d lines, none with an XR clock", len(lines))
-	}
-	return fmt.Sprintf("%d lines, %d with a clock, first %s, last %s", len(lines), n, first.Format(time.RFC3339), last.Format(time.RFC3339))
-}
-
-// l93Dropped is whether a debug line may not reach the note: a credential word or a hex dump.
-func l93Dropped(ln string) bool { return l93Secret.MatchString(ln) || ddHexView(ln) }
-
-// l93RawInWindow is how many of debug's lines have an XR clock in [from, to], before any filter.
-func l93RawInWindow(debug string, from, to time.Time, year int) int {
-	n := 0
-	for _, ln := range strings.Split(debug, "\n") {
-		if at, ok := l95LineAt(ln, year); ok && !at.Before(from) && !at.After(to) {
-			n++
-		}
-	}
-	return n
-}
-
-const (
-	l93AppendixBefore = 14 * time.Second
-	l93AppendixAfter  = 10 * time.Second
-	l93AppendixCap    = 200
-)
-
-// l93DebugAppendix is every debug line with an XR clock from l93AppendixBefore ahead of the first window to
-// l93AppendixAfter after the last, past the same drops as l93DebugWindow (no de-duplication), at most
-// l93AppendixCap lines, the first ones. It is a second view for when a window came back empty.
-func l93DebugAppendix(debug string, windows [][2]time.Time, year int) []string {
-	if len(windows) == 0 {
-		return nil
-	}
-	from, to := windows[0][0], windows[0][1]
-	for _, w := range windows {
-		if w[0].Before(from) {
-			from = w[0]
-		}
-		if w[1].After(to) {
-			to = w[1]
-		}
-	}
-	from, to = from.Add(-l93AppendixBefore), to.Add(l93AppendixAfter)
-	var out []string
-	for _, ln := range strings.Split(debug, "\n") {
-		at, ok := l95LineAt(ln, year)
-		if !ok || at.Before(from) || at.After(to) || l93Dropped(ln) {
-			continue
-		}
-		if len(out) == l93AppendixCap {
-			break
-		}
-		out = append(out, ln)
-	}
-	return out
-}
-
-// l93Out is one command's output the capture session returned while the cell ran.
-type l93Out struct{ Cmd, Out string }
-
-// l93KeepTee is the outputs the capture session returned during the cell (a keepalive's output holds the
-// debug lines XR printed to the terminal meanwhile), through the same deviceDebugFilter scrub as Collect's
-// text, in order, joined by newlines. A leak discards all of it (errDeviceDebugLeak). The raw text is not returned.
-func l93KeepTee(f deviceDebugFilter, outs []l93Out) (deviceDebugKept, error) {
-	var kept []string
-	for _, o := range outs {
-		k, err := f.KeepSource(ddWithoutEcho(o.Out, o.Cmd, false), false)
-		if err != nil {
-			return "", err
-		}
-		if k != "" {
-			kept = append(kept, string(k))
-		}
-	}
-	return deviceDebugKept(strings.Join(kept, "\n")), nil
-}
-
-// l93QuietTries is how many `show clock` tries wait for the terminal to go quiet before the log is read.
-const l93QuietTries = 5
-
-// l93Quiet is whether a command's output holds no debug line from the device: no tacacsd and no "debug" word.
-func l93Quiet(out string) bool {
-	l := strings.ToLower(out)
-	return !strings.Contains(l, "tacacsd") && !strings.Contains(l, "debug")
 }
