@@ -1,0 +1,108 @@
+//go:build lab
+
+package lab
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+const xrErrorClaim = "IOS XR over plain TCP under the reference configuration: whether an authentication ERROR " +
+	"is final, so that a break-glass login is refused while port49 answers ERROR (spec §15 L93)."
+
+// TestL93 measures spec section 15's L93: on XRd 26.1.1 over plain TCP, under the reference configuration
+// (two servers, the second a refused address), whether an authentication ERROR from port49 is final. It runs
+// on the L88 plumbing, as L87 does. One selector per run: PORT49_LAB_PLATFORMS=xrd261.
+func TestL93(t *testing.T) {
+	rows := l88Start(t, "TestL93 pid "+strconv.Itoa(os.Getpid()))
+	ran := 0
+	for _, p := range rows {
+		p := p
+		if p.sel != "xrd261" {
+			continue
+		}
+		ran++
+		t.Run(p.name, func(t *testing.T) {
+			l := labFor(t, p)
+			l.guardClosed(t, "L93")
+			if os.Getenv("PORT49_L88_TLS") != "" || os.Getenv("PORT49_L88_XR_VRF") != "" {
+				t.Fatal("INVALID: L93 is plain TCP in the default VRF, as the reference's first form (unset PORT49_L88_TLS and PORT49_L88_XR_VRF)")
+			}
+			l88RunAs(t, l, l88Variant{id: "L93", noteName: "L93-cisco_xrd.md", cells: l93Cells})
+		})
+	}
+	if ran == 0 {
+		t.Fatal("INVALID: the selection names no XRd 26.1.1 row (PORT49_LAB_PLATFORMS=xrd261)")
+	}
+}
+
+func l93Cells(e *l88Env) {
+	e.n.fact(xrErrorClaim)
+	stopCap := e.l.capture(e.t, "L93")
+	e.n.capture(e.l.evidencePath)
+	defer stopCap()
+
+	f := e.l87Daemon()
+	f.set(e.t, "store_unavailable")
+	var (
+		run     l93Run
+		windows [][2]time.Time
+	)
+	for i := 0; i < l93Attempts; i++ {
+		s := e.loginUntilSeen(breakglassUser, breakglassPassword, l93SeenWithin)
+		if !s.Seen {
+			break
+		}
+		e.l.flushCapture(e.t)
+		a := l93Attempt{At: s.At, Took: s.Took, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Unseen: len(s.Before)}
+		for _, b := range s.Before {
+			if b.LoggedIn {
+				a.UnseenIn++
+			}
+		}
+		from, to := s.At.Add(-time.Second), s.At.Add(s.Took+2*time.Second)
+		a.Wire = l88Wire(e.l, from, to)
+		run.Attempts = append(run.Attempts, a)
+		windows = append(windows, [2]time.Time{from, to})
+	}
+	f.set(e.t, "")
+
+	debug := e.debugRead()
+	year := time.Now().UTC().Year()
+	for i := range run.Attempts {
+		w := windows[i]
+		run.Attempts[i].Debug = l93DebugWindow(debug, w[0], w[1], year)
+		run.Attempts[i].Marks = l95Marks(strings.Join(run.Attempts[i].Debug, "\n"), w[0], w[1], year)
+	}
+
+	e.cellB()
+	for _, c := range e.n.cells {
+		if c.id == "b" {
+			run.ControlOK = c.verdict == "PASS"
+		}
+	}
+
+	g := gradeL93(run)
+	obs := "authentication answered ERROR by the first server (fault switch store_unavailable); the second server is a refused address. " +
+		strings.Join(g.Rows, ". ")
+	if g.Invalid != "" {
+		obs += ". INVALID for closing (L93 stays open): " + g.Invalid
+	} else {
+		obs += ". **Measured:** " + g.Answer
+	}
+	var ev strings.Builder
+	for i, a := range run.Attempts {
+		fmt.Fprintf(&ev, "attempt %d\n%s\n", i+1, strings.Join(a.Debug, "\n"))
+	}
+	e.n.cell("a", g.Verdict, e.n.redact(obs), e.n.redact(ev.String()))
+	if g.Invalid != "" {
+		e.t.Errorf("cell a INVALID: %s", e.n.mask(g.Invalid))
+	}
+	if g.Answer == "mixed" {
+		e.t.Errorf("cell a: mixed answer, some attempts refused and some logged in; a human reads the note")
+	}
+}
