@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -282,5 +283,42 @@ func TestL93DebugAppendixWithNoLinesAndTheCap(t *testing.T) {
 	}
 	if got := l93DebugAppendix(strings.Join(b, "\n"), w, 2026); len(got) != l93AppendixCap {
 		t.Errorf("cap: %d lines", len(got))
+	}
+}
+
+func TestL93KeepTeeKeepsDebugInAKeepalivesOutputAndScrubsASecret(t *testing.T) {
+	fac := ddFacility["iosxr"]
+	outs := []l93Out{
+		{"show clock", "show clock\r\nRP/0/RP0/CPU0:xrd1#" + fac + "Message type : 3\r\n" + fac + "Enter enque function\r\nMon Dec  7 14:53:40.000 UTC\r\nRP/0/RP0/CPU0:xrd1#"},
+		{"show clock", fac + "the key is " + ddSentinelKey + " here\r\n" + fac + "Selected next server : 172.100.100.2/0\r\n"},
+	}
+	kept, err := l93KeepTee(ddTestFilter("iosxr"), outs)
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	for _, want := range []string{"Message type : 3", "Enter enque function", "Selected next server"} {
+		if !strings.Contains(string(kept), want) {
+			t.Errorf("kept lacks %q:\n%s", want, kept)
+		}
+	}
+	if strings.Contains(string(kept), ddSentinelKey) {
+		t.Error("a known secret reached the kept text")
+	}
+	if strings.Index(string(kept), "Message type") > strings.Index(string(kept), "Selected next server") {
+		t.Error("the outputs are out of order")
+	}
+}
+
+func TestL93KeepTeeDiscardsAllAfterALeak(t *testing.T) {
+	broken := ddRedactSecrets
+	t.Cleanup(func() { ddRedactSecrets = broken })
+	ddRedactSecrets = func([]string) func(string) string { return func(s string) string { return s } }
+	fac := ddFacility["iosxr"]
+	kept, err := l93KeepTee(ddTestFilter("iosxr"), []l93Out{
+		{"show clock", fac + "ok line"},
+		{"show clock", fac + "leak " + ddSentinelKey},
+	})
+	if !errors.Is(err, errDeviceDebugLeak) || kept != "" {
+		t.Fatalf("err %v, %d bytes kept", err, len(kept))
 	}
 }

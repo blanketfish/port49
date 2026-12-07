@@ -216,3 +216,23 @@ func l93DebugAppendix(debug string, windows [][2]time.Time, year int) []string {
 	}
 	return out
 }
+
+// l93Out is one command's output the capture session returned while the cell ran.
+type l93Out struct{ Cmd, Out string }
+
+// l93KeepTee is the outputs the capture session returned during the cell (a keepalive's output holds the
+// debug lines XR printed to the terminal meanwhile), through the same deviceDebugFilter scrub as Collect's
+// text, in order, joined by newlines. A leak discards all of it (errDeviceDebugLeak). The raw text is not returned.
+func l93KeepTee(f deviceDebugFilter, outs []l93Out) (deviceDebugKept, error) {
+	var kept []string
+	for _, o := range outs {
+		k, err := f.KeepSource(ddWithoutEcho(o.Out, o.Cmd, false), false)
+		if err != nil {
+			return "", err
+		}
+		if k != "" {
+			kept = append(kept, string(k))
+		}
+	}
+	return deviceDebugKept(strings.Join(kept, "\n")), nil
+}

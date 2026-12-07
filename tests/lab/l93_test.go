@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -63,6 +64,9 @@ func l93Cells(e *l88Env) {
 	var sample, shapes, flags []string
 	filter := deviceDebugFilter{Platform: "iosxr", Secrets: func() []string { return ddKnownSecrets(e.n.secrets) }}
 	run0 := ddArmRun(c, filter, func() []string { return ddKnownSecrets(e.n.secrets) }, "iosxr", &rawLines, &sample, &shapes, &flags, nil)
+	// XR prints a session's debug to that session's terminal, so the keepalive's output carries the attempts'
+	// debug lines. Each keepalive output is kept and filtered like Collect's, and goes first.
+	var tee []l93Out
 	kept, derr := captureDeviceDebug(filter, run0, func() error {
 		// A harmless command keeps the session from idling out through a dead window.
 		stop, done := make(chan struct{}), make(chan struct{})
@@ -73,7 +77,8 @@ func l93Cells(e *l88Env) {
 				case <-stop:
 					return
 				case <-time.After(30 * time.Second):
-					_, _ = c.sendExpect("show clock", 30*time.Second, c.prompt)
+					out, _ := c.sendExpect("show clock", 30*time.Second, c.prompt)
+					tee = append(tee, l93Out{"show clock", out})
 				}
 			}
 		}()
@@ -109,6 +114,13 @@ func l93Cells(e *l88Env) {
 		return nil
 	})
 	f.set(e.t, "")
+	teeKept, terr := l93KeepTee(filter, tee)
+	if terr != nil {
+		derr = errors.Join(derr, terr)
+	}
+	if teeKept != "" {
+		kept = teeKept + "\n" + kept
+	}
 	if derr != nil {
 		e.n.fact("device debug capture: " + e.n.redact(oneLine(derr.Error())))
 	}
