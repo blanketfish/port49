@@ -584,9 +584,9 @@ Results notes: [L88-nokia_srlinux-tls.md](https://github.com/blanketfish/port49/
 
 ### [L93](#l93) {#l93}
 
-**Open.** IOS XR over plain TCP under the reference configuration: whether an authentication ERROR is final.
+**Closed**, measured 2026-12-07. IOS XR over plain TCP under the reference configuration: whether an authentication ERROR is final.
 
-No results note yet.
+Results notes: [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md)
 
 ### [L94](#l94) {#l94}
 

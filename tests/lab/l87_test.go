@@ -22,26 +22,12 @@ import (
 // on a store that stopped answering. It runs on the L88 plumbing: the reference loaded, the lab's
 // management address, the teardown. One selector per run: PORT49_LAB_PLATFORMS=srlinux.
 func TestL87(t *testing.T) {
-	if err := labOccupyForRun(labLockPath, "TestL87 pid "+strconv.Itoa(os.Getpid())); err != nil {
-		t.Fatal(err)
-	}
-	if err := labGuardAt(l66StopSentinel, "/", l66DiskFloorMB); err != nil {
-		t.Fatal(err)
-	}
+	rows := l88Start(t, "TestL87 pid "+strconv.Itoa(os.Getpid()))
 	if os.Getenv("PORT49_LAB_ETCD_BIN") == "" {
 		t.Fatal("INVALID: PORT49_LAB_ETCD_BIN names no directory holding etcd, etcdctl and etcdutl v3.6.15; cell (b) needs a real etcd to pause")
 	}
-	if out, err := exec.Command("docker", "ps", "--filter", "label=containerlab", "--format", "{{.Names}}").Output(); err != nil {
-		t.Fatalf("INVALID: docker ps: %v", err)
-	} else if s := strings.TrimSpace(string(out)); s != "" {
-		t.Fatalf("a containerlab topology is already up (%s): the lab is single-occupant", strings.ReplaceAll(s, "\n", ", "))
-	}
-	sel, _, err := platformSelection()
-	if err != nil {
-		t.Fatal(err)
-	}
 	ran := 0
-	for _, p := range append(rowsFor(sel, false), rowsFor(sel, true)...) {
+	for _, p := range rows {
 		p := p
 		if p.name != "nokia_srlinux" {
 			continue

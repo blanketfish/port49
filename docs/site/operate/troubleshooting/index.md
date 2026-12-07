@@ -97,9 +97,9 @@ login, not the offline revoke in [Revoking access](../../admin/revocation.md).
   port49d returns from a stop. The cells are in
   [`deploy/device-aaa/README.md`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md).
 
-!!! warning "Unmeasured"
-    Whether an authentication `ERROR` is final on Cisco IOS XR over plain TCP is not measured ([L93](../../reference/lab-register.md#l93),
-    open). Plan as if break-glass is refused until port49d closes its listener, and keep a console path.
+!!! warning "Cisco IOS XR refuses break-glass on an ERROR"
+    On IOS XR over plain TCP, an authentication `ERROR` is final: break-glass is refused until port49d stops
+    listening ([L93](../../reference/lab-register.md#l93), closed). Keep a console path.
 
 **Do this:** to get to break-glass at once, stop port49d: the devices then find TCP 49 refused and use their
 local method. Otherwise wait for the listener to close, or for the device's window to end. Keep a console or

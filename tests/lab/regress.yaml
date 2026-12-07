@@ -325,6 +325,15 @@ entries:
     env: {PORT49_L95: "1", PORT49_LAB_REMEASURE: L95}
     timeout_minutes: 60
     notes: [tests/lab/results/L95-cisco_xrd.md]
+  - id: L93
+    measured_minutes: 2.3
+    target: lab-l93
+    run: '^TestL93$'
+    platforms: xrd261
+    rows: [L93]
+    env: {PORT49_LAB_REMEASURE: L93}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L93-cisco_xrd.md]
   - id: L90
     measured_minutes: 3.2
     run: '^TestL90$'
