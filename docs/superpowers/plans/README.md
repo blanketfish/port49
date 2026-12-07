@@ -3264,7 +3264,9 @@ labpcap audit fails.
     `show privilege` that ran with port49d stopped: L38 settled that neither the command nor the
     session's last answer changes the refusal; why quarantine's ran is unexplained.
 - **Lab, unassigned:** §15 L40 closed 2026-12-06 (`tests/lab/results/L40-juniper_*.md`): a Junos
-  session is re-authorized once, one interval after login, and not again on either image.
+  session is re-authorized once, one interval after login, and not again on either image. §15 L93 closed
+  2026-12-07 (`tests/lab/results/L93-cisco_xrd.md`): on XRd over plain TCP an authentication ERROR is final;
+  break-glass is refused until port49d stops.
 - **7f:**
   - Go-dark proper: the N-failures/M-passes listener control replaces Ruling 11's coarse
     close-and-wait.
