@@ -189,5 +189,5 @@ ceiling warning act at the next authorization request. On Junos the device makes
 `authorization-time-interval` is set ([Junos](devices/juniper-junos.md#what-the-lab-measured)). On any other session-only
 platform the device is not known to make one, and the note says not to rely on these controls.
 
-!!! warning "Unmeasured: a second re-authorization"
-    Whether Junos re-authorizes an open session more than once, so whether a control made after the first ever reaches it, is unknown ([L40](../reference/lab-register.md#l40), open). Do not rely on these controls to end a live Junos session.
+!!! warning "Only one re-authorization"
+    Junos re-authorizes an open session once, one interval after login, and not again ([L40](../reference/lab-register.md#l40), closed). A control made after that first check does not reach the session, so do not rely on these controls to end a live Junos session. Close it on the device instead.

@@ -70,10 +70,13 @@ certificate at its CA so it cannot renew.
     devices still need a manual disconnect. `port49 policy test` warns when a test names a platform that
     never asks about a command.
 
-!!! warning "Unmeasured"
-    Whether Junos re-authorizes more than once, so whether a revocation made after the first
-    re-authorization ever reaches the session, is unknown ([L40](../reference/lab-register.md#l40), open). Do not rely on a revocation
-    reaching a Junos session before its device ends it.
+!!! warning "Junos re-checks a session only once"
+    Junos re-authorizes an open session one interval after login and never again. A revocation made
+    after that first check does not reach the session: it stays open and keeps working. Close it on
+    the device, for example with `request system logout user <name>`. Measured on vJunos-router
+    23.4R2-S2.1 and vSRX3 21.4R3.15 ([L40](../reference/lab-register.md#l40), closed:
+    [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md),
+    [vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md)).
 
 Two other limits. `--mine` and `--device` leave no mark, so if anyone else used your token, your next login
 on that device re-admits their session: close it on the device, or have an operator revoke the principal.

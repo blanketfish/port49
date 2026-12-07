@@ -75,8 +75,8 @@ The login classes and the remote template user are not in the files. They come f
 !!! warning "Unmeasured: SRX hardware command denies"
     An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as `show configuration security` was not enforced and that regex denies of `xml-mode` did not stop `xml-mode netconf` ([operator-reported note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md)). The lab did not run those commands on hardware.
 
-!!! warning "Unmeasured: a second re-authorization"
-    Whether Junos re-authorizes an open session more than once, so whether a revocation made after the first ever reaches it, is unknown ([L40](../../reference/lab-register.md#l40), open). Do not rely on a revocation reaching a Junos session before the device ends it.
+!!! warning "Only one re-authorization"
+    Junos re-authorizes an open session once, one interval after login, and not again: no second request came within 20 minutes on either image ([L40](../../reference/lab-register.md#l40), closed). A revocation made after that first check does not reach the session. Close it on the device, for example with `request system logout user <name>`.
 
 ## Lab evidence
 
