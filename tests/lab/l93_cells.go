@@ -115,11 +115,7 @@ func gradeL93(r l93Run) l93Grade {
 		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s",
 			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire))
 	}
-	var says []string
-	for _, a := range r.Attempts {
-		says = append(says, l93Says(a.LoggedIn, a.Shape))
-	}
-	g.Shapes = fmt.Sprintf("XR answered a FAIL (cell c) with %s and each ERROR attempt with %s", l93Says(r.Calib.LoggedIn, r.Calib.Shape), strings.Join(says, ", "))
+	g.Shapes = l93ShapesSentence(r)
 	invalid := func(why string) l93Grade {
 		g.Verdict, g.Invalid = "INVALID", why
 		return g
@@ -179,4 +175,33 @@ func gradeL93(r l93Run) l93Grade {
 		g.Answer, g.Verdict = "mixed", "OBSERVED"
 	}
 	return g
+}
+
+// l93ShapesSentence says what XR answered to the FAIL and to the ERROR attempts, each distinct answer once
+// with its count.
+func l93ShapesSentence(r l93Run) string {
+	var order []string
+	count := map[string]int{}
+	for _, a := range r.Attempts {
+		w := l93Says(a.LoggedIn, a.Shape)
+		if count[w] == 0 {
+			order = append(order, w)
+		}
+		count[w]++
+	}
+	fail := fmt.Sprintf("XR answered a FAIL (cell c) with %s", l93Says(r.Calib.LoggedIn, r.Calib.Shape))
+	n := len(r.Attempts)
+	switch {
+	case n == 0:
+		return fail + ", and no ERROR attempt was graded"
+	case len(order) == 1 && n == 1:
+		return fail + ", and the ERROR attempt by " + order[0]
+	case len(order) == 1:
+		return fmt.Sprintf("%s, and each of the %d ERROR attempts by %s", fail, n, order[0])
+	}
+	var parts []string
+	for _, w := range order {
+		parts = append(parts, fmt.Sprintf("%d by %s", count[w], w))
+	}
+	return fmt.Sprintf("%s, and the %d ERROR attempts: %s", fail, n, strings.Join(parts, ", "))
 }

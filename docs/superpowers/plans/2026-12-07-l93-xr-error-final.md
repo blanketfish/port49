@@ -289,12 +289,12 @@ check the first 5 minutes yourself):
 ```bash
 make build
 D=<run dir>; mkdir -m 700 -p "$D/tmp"
-flock /tmp/port49-lab.lock env TMPDIR="$D/tmp" PORT49_LAB_ETCD_BIN=/mnt/images/etcd-v3.6.15 \
+env TMPDIR="$D/tmp" PORT49_LAB_ETCD_BIN=/mnt/images/etcd-v3.6.15 \
   PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL93$' -count=1 -v -timeout 60m \
   > "$D/run.log" 2>&1
 ```
 
-`PORT49_LAB_ETCD_BIN` is harmless here; L93 starts no etcd. Expect about 10 to 20 minutes (XRd boots in about
+The harness takes the lab lock itself, so no outer `flock` (it makes the run fail). `PORT49_LAB_ETCD_BIN` is harmless here; L93 starts no etcd. Expect about 10 to 20 minutes (XRd boots in about
 70 s; the reference load and debug take a few minutes; each graded attempt may wait out a dead window). Read
 `$D/run.log` only through
 `grep -v -i 'password\|token\|secret\|eyJ\|payload' | sed -E 's/[A-Za-z0-9_+\/=.-]{24,}/<LONG>/g'`.

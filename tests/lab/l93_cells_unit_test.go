@@ -205,3 +205,21 @@ func TestGradeL93RowsShowRedeemsAndUnseen(t *testing.T) {
 		}
 	}
 }
+
+func TestL93ShapesSentenceSaysEachAnswerOnceWithItsCount(t *testing.T) {
+	same := l93WithErr(l93Run3(false, false, false), l93EOFErr)
+	want := "XR answered a FAIL (cell c) with an SSH authentication failure, and each of the 3 ERROR attempts by closing the connection (EOF) without logging in"
+	if got := l93ShapesSentence(same); got != want {
+		t.Errorf("same: %q", got)
+	}
+	mixed := l93Run3(false, true, false)
+	mixed.Attempts[0].Err, mixed.Attempts[0].Shape = l93EOFErr, "EOF"
+	want = "XR answered a FAIL (cell c) with an SSH authentication failure, and the 3 ERROR attempts: " +
+		"1 by closing the connection (EOF) without logging in, 1 by a login, 1 by an SSH authentication failure"
+	if got := l93ShapesSentence(mixed); got != want {
+		t.Errorf("mixed: %q", got)
+	}
+	if got := l93ShapesSentence(l93Run3()); !strings.Contains(got, "no ERROR attempt") {
+		t.Errorf("none: %q", got)
+	}
+}
