@@ -1,0 +1,21 @@
+# L93: the reference AAA configuration on XRd control plane 26.1.1
+
+Platform: cisco_xrd. Image: XRd control plane 26.1.1. Transport: tcp. Measured 2026-12-07 by TestL93.
+
+- the reference loaded: `deploy/device-aaa/cisco_iosxr` (tcp), values: servers 172.100.100.1, 172.100.100.2; the second is an address on the bridge where nothing listens
+- `terminal length 0`: Mon Dec 7 16:15:54.563 UTC
+- `show running-config interface MgmtEth0/RP0/CPU0/0`: Mon Dec 7 16:15:54.812 UTC interface MgmtEth0/RP0/CPU0/0 ipv4 address 172.100.100.61 255.255.255.0 !
+- `show ipv4 vrf all interface brief`: Mon Dec 7 16:15:55.065 UTC Interface IP-Address Status Protocol Vrf-Name MgmtEth0/RP0/CPU0/0 172.100.100.61 Up Up default
+- `show running-config router static`: Mon Dec 7 16:15:55.315 UTC % No such configuration item(s)
+- `show running-config ssh`: Mon Dec 7 16:15:55.567 UTC ssh server v2
+- `show vrf all`: Mon Dec 7 16:15:55.815 UTC
+- IOS XR over plain TCP under the reference configuration: whether an authentication ERROR is final, so that a break-glass login is refused while port49 answers ERROR (spec §15 L93).
+- XR's session debug shows only that session's own TACACS+ exchanges (L93 reruns 4-6 saw only the capture session's AUTHOR lines and none for the break-glass logins), so L93 runs with the device debug off. Cell c shows XR's answer to a FAIL with port49 healthy; cell a's attempts are graded by the device's SSH answer (refused: an SSH authentication failure or the connection closed (EOF) without a login; a reset, timeout or other error is INVALID).
+
+Capture: `tests/lab/evidence/L93-cisco_xrd.pcap` (redacted copy of the run's capture)
+
+| Cell | Verdict | Observation |
+|---|---|---|
+| c | OBSERVED | port49d healthy, break-glass login: logged in false in 1.84s (no error, shape unable to authenticate); port49 seen true after 1 unseen attempts; redeems [deny token_not_found deny token_not_found] |
+| b | PASS | break-glass login with port49d stopped: ok true in 5.22s (no error) |
+| a | PASS | authentication answered ERROR by the first server (fault switch store_unavailable); the second server is a refused address. XR answered a FAIL (cell c) with an SSH authentication failure, and each of the 3 ERROR attempts by closing the connection (EOF) without logging in. attempt 1: logged in false in 254ms (ssh: handshake failed: EOF); redeems 1 [deny store_unavailable]; 0 unseen before it (0 logged in locally); wire: 3 connections from the device in the window: 3 with a SYN, 3 answered SYN-ACK, 0 with an RST +1.2s 172.100.100.1 sport 27341: SYN true SYN-ACK true; device packets 12, server packets 12; FIN dev true srv true; RST dev false srv false +1.2s 172.100.100.1 sport 50079: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false +1.3s 172.100.100.1 sport 56297: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false . attempt 2: logged in false in 255ms (ssh: handshake failed: EOF); redeems 1 [deny store_unavailable]; 0 unseen before it (0 logged in locally); wire: 3 connections from the device in the window: 3 with a SYN, 3 answered SYN-ACK, 0 with an RST +1.2s 172.100.100.1 sport 31421: SYN true SYN-ACK true; device packets 12, server packets 12; FIN dev true srv true; RST dev false srv false +1.2s 172.100.100.1 sport 46525: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false +1.3s 172.100.100.1 sport 60077: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false . attempt 3: logged in false in 254ms (ssh: handshake failed: EOF); redeems 1 [deny store_unavailable]; 0 unseen before it (0 logged in locally); wire: 3 connections from the device in the window: 3 with a SYN, 3 answered SYN-ACK, 0 with an RST +1.2s 172.100.100.1 sport 29300: SYN true SYN-ACK true; device packets 12, server packets 12; FIN dev true srv true; RST dev false srv false +1.2s 172.100.100.1 sport 63913: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false +1.3s 172.100.100.1 sport 33887: SYN true SYN-ACK true; device packets 10, server packets 10; FIN dev true srv true; RST dev false srv false . **Measured:** final |
