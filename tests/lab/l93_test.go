@@ -46,45 +46,74 @@ func l93Cells(e *l88Env) {
 	e.n.capture(e.l.evidencePath)
 	defer stopCap()
 
+	// XR drops a session's debug when the session ends, so one session carries it all: it is opened with
+	// port49d stopped (break-glass answers locally then), before the fault switch, and captureDeviceDebug
+	// turns debug on, runs the attempts, collects and turns debug off on it.
+	e.must("stopping port49d", e.l.stopDaemon())
+	c, err := l88Opener(e.l.p)(e.l)
+	e.must("opening the break-glass CLI", err)
+	defer c.Close()
 	f := e.l87Daemon()
 	f.set(e.t, "store_unavailable")
 	var (
 		run     l93Run
 		windows [][2]time.Time
 	)
-	for i := 0; i < l93Attempts; i++ {
-		s := e.loginUntilSeen(breakglassUser, breakglassPassword, l93SeenWithin)
-		if !s.Seen {
-			var tries []string
+	var rawLines int
+	var sample, shapes, flags []string
+	filter := deviceDebugFilter{Platform: "iosxr", Secrets: func() []string { return ddKnownSecrets(e.n.secrets) }}
+	run0 := ddArmRun(c, filter, func() []string { return ddKnownSecrets(e.n.secrets) }, "iosxr", &rawLines, &sample, &shapes, &flags, nil)
+	kept, derr := captureDeviceDebug(filter, run0, func() error {
+		// A harmless command keeps the session from idling out through a dead window.
+		stop, done := make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(30 * time.Second):
+					_, _ = c.sendExpect("show clock", 30*time.Second, c.prompt)
+				}
+			}
+		}()
+		defer func() { close(stop); <-done }()
+		for i := 0; i < l93Attempts; i++ {
+			s := e.loginUntilSeen(breakglassUser, breakglassPassword, l93SeenWithin)
+			if !s.Seen {
+				var tries []string
+				for _, b := range s.Before {
+					tries = append(tries, b.String())
+				}
+				e.n.fact(fmt.Sprintf("graded attempt %d: port49 saw none in %s; the attempts it did not see: %s", i+1, s.Elapsed, strings.Join(tries, "; ")))
+				break
+			}
+			e.l.flushCapture(e.t)
+			// Let the device finish what it asks after the first request, then read the records again.
+			time.Sleep(3 * time.Second)
+			s.Recs = e.l.recordsSince(s.Off)
+			a := l93Attempt{At: s.At, Took: s.Took, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Unseen: len(s.Before)}
+			if s.Err != nil {
+				a.Err = l73Err(s.Err)
+			}
 			for _, b := range s.Before {
-				tries = append(tries, b.String())
+				if b.LoggedIn {
+					a.UnseenIn++
+				}
 			}
-			e.n.fact(fmt.Sprintf("graded attempt %d: port49 saw none in %s; the attempts it did not see: %s", i+1, s.Elapsed, strings.Join(tries, "; ")))
-			break
+			from, to := s.At.Add(-time.Second), s.At.Add(s.Took+2*time.Second)
+			a.Wire = l88Wire(e.l, from, to)
+			run.Attempts = append(run.Attempts, a)
+			windows = append(windows, [2]time.Time{from, to})
 		}
-		e.l.flushCapture(e.t)
-		// Let the device finish what it asks after the first request, then read the records again.
-		time.Sleep(3 * time.Second)
-		s.Recs = e.l.recordsSince(s.Off)
-		a := l93Attempt{At: s.At, Took: s.Took, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Unseen: len(s.Before)}
-		if s.Err != nil {
-			a.Err = l73Err(s.Err)
-		}
-		for _, b := range s.Before {
-			if b.LoggedIn {
-				a.UnseenIn++
-			}
-		}
-		from, to := s.At.Add(-time.Second), s.At.Add(s.Took+2*time.Second)
-		a.Wire = l88Wire(e.l, from, to)
-		run.Attempts = append(run.Attempts, a)
-		windows = append(windows, [2]time.Time{from, to})
-	}
+		return nil
+	})
 	f.set(e.t, "")
-
-	// One read after the last attempt (a read stops port49d, which would end the fault and start a dead window),
-	// with the 250-line cap lifted so attempt 1 is not pushed out.
-	debug := e.debugReadLast(5000)
+	if derr != nil {
+		e.n.fact("device debug capture: " + e.n.redact(oneLine(derr.Error())))
+	}
+	e.n.fact(fmt.Sprintf("device debug capture on one session: %d raw log lines, %d kept", rawLines, ddArmLineCount(deviceDebugKept(kept))))
+	debug := string(kept)
 	year := time.Now().UTC().Year()
 	// What the read held against the windows, so an empty window can be told from an empty read.
 	e.n.fact("device debug read: " + l93DebugSpan(debug, year))
