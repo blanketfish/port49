@@ -80,7 +80,10 @@ func gradeL93(r l93Run) l93Grade {
 		}
 	}
 	for i, a := range r.Attempts {
-		if !a.LoggedIn && a.Err != "" && !l93AuthRefusal(a.Err) {
+		if !a.LoggedIn && a.Err == "" {
+			return invalid(fmt.Sprintf("attempt %d: not logged in but no error recorded", i+1))
+		}
+		if !a.LoggedIn && !l93AuthRefusal(a.Err) {
 			return invalid(fmt.Sprintf("attempt %d: the login failed with an error that is not an authentication refusal (%s)", i+1, a.Err))
 		}
 	}

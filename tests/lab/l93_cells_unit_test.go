@@ -13,7 +13,7 @@ var l93T0 = time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 
 // l93Att is a graded attempt that port49 saw answer ERROR.
 func l93Att(loggedIn bool, redeems ...string) l93Attempt {
-	return l93Attempt{
+	a := l93Attempt{
 		At:       l93T0,
 		Took:     3 * time.Second,
 		LoggedIn: loggedIn,
@@ -22,6 +22,10 @@ func l93Att(loggedIn bool, redeems ...string) l93Attempt {
 		Debug:    []string{"RP/0/RP0/CPU0:Dec  7 10:00:01.000 UTC: tacacsd[1139]: Enter enque function"},
 		Marks:    map[string]int{"fallback": 1},
 	}
+	if !loggedIn {
+		a.Err = "ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain"
+	}
+	return a
 }
 
 var l93Deny = "deny store_unavailable"
@@ -105,6 +109,8 @@ func TestGradeL93InvalidCauses(t *testing.T) {
 	timeout.Attempts[1].Err = "dial tcp 172.100.100.61:22: i/o timeout"
 	handshake := l93Run3(false, false, false)
 	handshake.Attempts[2].Err = "ssh: handshake failed: EOF"
+	noErr := l93Run3(false, false, false)
+	noErr.Attempts[1].Err = ""
 	flap := l93Run3(false, false, false)
 	flap.Attempts[0].Redeems = []string{l93Deny, "deny token_not_found"}
 	for _, tc := range []struct {
@@ -114,6 +120,7 @@ func TestGradeL93InvalidCauses(t *testing.T) {
 	}{
 		{"6 a timeout is not a refusal", timeout, "not an authentication refusal"},
 		{"6 a broken handshake is not a refusal", handshake, "not an authentication refusal"},
+		{"6 refused with no error recorded", noErr, "no error recorded"},
 		{"7 a flapping fault", flap, "flapped"},
 		{"1 control failed", noControl, "control"},
 		{"2 fewer than three attempts", twoOnly, "fewer than 3"},
