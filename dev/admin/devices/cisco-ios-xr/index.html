@@ -3659,8 +3659,8 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 <p>The reference file says that XR reserves <code>default</code> as a VRF name and refuses <code>vrf default</code> under the group, reverting the whole commit, and that each TLS option after the port ends its line, so each is a line of its own for the same host. These come from the file's own comments; no results note shows the device saying either, and no device debug was captured. Follow the file, and read <code>show configuration failed</code> if a commit reverts.</p>
 </div>
 <div class="admonition warning">
-<p class="admonition-title">Unmeasured: an ERROR over plain TCP</p>
-<p>Whether XR falls to its local method when port49 answers ERROR over TACACS+ on port 49 is unknown (<a href="../../../reference/lab-register/#l93">L93</a>, open). The qualification run saw break-glass refused after the ERROR (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd.md">the qualification note</a>), and no register row measured it. Plan as if it is refused.</p>
+<p class="admonition-title">An ERROR from port49 locks out break-glass</p>
+<p>Over plain TCP with the reference configuration, an authentication ERROR from port49 is final. While port49 answered ERROR, break-glass was refused in all three tries: XR closed the SSH connection and did not try its local method. Once port49d was stopped, break-glass logged in (<a href="../../../reference/lab-register/#l93">L93</a>, closed: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">the results note</a>). During a store outage, stop port49d to reach break-glass, or use the console.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: commands in sessions already open</p>
@@ -3714,6 +3714,13 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 <td>XRd control plane 26.1.1</td>
 <td>2026-11-04</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md">L88-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l93">L93 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a></td>
 </tr>
 <tr>
 <td><a href="../../../reference/lab-register/#l94">L94 (open)</a></td>

@@ -3780,9 +3780,9 @@ login, not the offline revoke in <a href="../../admin/revocation/">Revoking acce
   <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md"><code>deploy/device-aaa/README.md</code></a>.</li>
 </ul>
 <div class="admonition warning">
-<p class="admonition-title">Unmeasured</p>
-<p>Whether an authentication <code>ERROR</code> is final on Cisco IOS XR over plain TCP is not measured (<a href="../../reference/lab-register/#l93">L93</a>,
-open). Plan as if break-glass is refused until port49d closes its listener, and keep a console path.</p>
+<p class="admonition-title">Cisco IOS XR refuses break-glass on an ERROR</p>
+<p>On IOS XR over plain TCP, an authentication <code>ERROR</code> is final: break-glass is refused until port49d stops
+listening (<a href="../../reference/lab-register/#l93">L93</a>, closed). Keep a console path.</p>
 </div>
 <p><strong>Do this:</strong> to get to break-glass at once, stop port49d: the devices then find TCP 49 refused and use their
 local method. Otherwise wait for the listener to close, or for the device's window to end. Keep a console or
