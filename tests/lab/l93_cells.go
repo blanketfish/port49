@@ -18,6 +18,7 @@ type l93Attempt struct {
 	At       time.Time
 	Took     time.Duration
 	LoggedIn bool
+	Err      string         // the SSH error text when it did not log in
 	Redeems  []string       // "verdict reason" of each redeem record for breakglass, in log order
 	Unseen   int            // attempts before it that port49 did not see
 	UnseenIn int            // of those, how many logged in
@@ -38,14 +39,28 @@ type l93Grade struct {
 	Rows    []string // one line per attempt for the cell's observation
 }
 
+// errText is the login's outcome for a row.
+func (a l93Attempt) errText() string {
+	if a.Err == "" {
+		return "no error"
+	}
+	return a.Err
+}
+
+// l93AuthRefusal is whether an SSH error is the device's refusal after the authentication exchange ran
+// (isAuthRejection's wording), not a timeout or a broken handshake.
+func l93AuthRefusal(err string) bool {
+	return strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain")
+}
+
 const l93ErrorRedeem = "deny store_unavailable"
 
 // gradeL93 grades the run: the first INVALID cause wins, else final, falls_through or mixed by the logins.
 func gradeL93(r l93Run) l93Grade {
 	var g l93Grade
 	for i, a := range r.Attempts {
-		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s; redeems %d %v; %d unseen before it (%d logged in locally); wire: %s; debug marks %v",
-			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire, a.Marks))
+		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s; debug marks %v",
+			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire, a.Marks))
 	}
 	invalid := func(why string) l93Grade {
 		g.Verdict, g.Invalid = "INVALID", why
@@ -59,9 +74,14 @@ func gradeL93(r l93Run) l93Grade {
 	}
 	for i, a := range r.Attempts {
 		for _, rd := range a.Redeems {
-			if strings.HasPrefix(rd, "permit") {
-				return invalid(fmt.Sprintf("attempt %d: port49 logged a permit redeem (%s)", i+1, rd))
+			if rd != l93ErrorRedeem {
+				return invalid(fmt.Sprintf("attempt %d: redeem %q is not %q: the fault flapped or did not take", i+1, rd, l93ErrorRedeem))
 			}
+		}
+	}
+	for i, a := range r.Attempts {
+		if !a.LoggedIn && a.Err != "" && !l93AuthRefusal(a.Err) {
+			return invalid(fmt.Sprintf("attempt %d: the login failed with an error that is not an authentication refusal (%s)", i+1, a.Err))
 		}
 	}
 	for i, a := range r.Attempts {

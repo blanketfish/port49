@@ -34,6 +34,16 @@ func l93Run3(in ...bool) l93Run {
 	return r
 }
 
+func TestGradeL93FinalNeedsAnSSHRefusalError(t *testing.T) {
+	r := l93Run3(false, false, false)
+	for i := range r.Attempts {
+		r.Attempts[i].Err = "ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain"
+	}
+	if g := gradeL93(r); g.Answer != "final" {
+		t.Fatalf("got %+v", g)
+	}
+}
+
 func TestGradeL93Final(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -91,11 +101,20 @@ func TestGradeL93InvalidCauses(t *testing.T) {
 	noRedeems.Attempts[0].Redeems = nil
 	noDebug := l93Run3(false, false, false)
 	noDebug.Attempts[1].Debug = nil
+	timeout := l93Run3(false, false, false)
+	timeout.Attempts[1].Err = "dial tcp 172.100.100.61:22: i/o timeout"
+	handshake := l93Run3(false, false, false)
+	handshake.Attempts[2].Err = "ssh: handshake failed: EOF"
+	flap := l93Run3(false, false, false)
+	flap.Attempts[0].Redeems = []string{l93Deny, "deny token_not_found"}
 	for _, tc := range []struct {
 		name string
 		run  l93Run
 		want string
 	}{
+		{"6 a timeout is not a refusal", timeout, "not an authentication refusal"},
+		{"6 a broken handshake is not a refusal", handshake, "not an authentication refusal"},
+		{"7 a flapping fault", flap, "flapped"},
 		{"1 control failed", noControl, "control"},
 		{"2 fewer than three attempts", twoOnly, "fewer than 3"},
 		{"3 a permit", permit, "permit"},
