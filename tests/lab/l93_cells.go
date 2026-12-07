@@ -1,0 +1,111 @@
+package lab
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	l93Attempts   = 3               // graded break-glass attempts under the ERROR
+	l93SeenWithin = 5 * time.Minute // loginUntilSeen's limit per attempt (XR's dead window, L88 a, e, f)
+)
+
+// l93Attempt is one break-glass login port49 saw while the fault switch answered ERROR.
+type l93Attempt struct {
+	At       time.Time
+	Took     time.Duration
+	LoggedIn bool
+	Redeems  []string       // "verdict reason" of each redeem record for breakglass, in log order
+	Unseen   int            // attempts before it that port49 did not see
+	UnseenIn int            // of those, how many logged in
+	Wire     string         // l88Wire's header-only line for [At-1s, At+Took+2s]
+	Debug    []string       // l93DebugWindow over the same window
+	Marks    map[string]int // l95Marks over the same window
+}
+
+type l93Run struct {
+	Attempts  []l93Attempt
+	ControlOK bool // L88 cell b's verdict is PASS
+}
+
+type l93Grade struct {
+	Answer  string   // "final", "falls_through", "mixed"; "" when Invalid
+	Verdict string   // cell a: "PASS" (final), "OBSERVED" (falls_through, mixed), "INVALID"
+	Invalid string   // the first INVALID cause, in the plan's order
+	Rows    []string // one line per attempt for the cell's observation
+}
+
+const l93ErrorRedeem = "deny store_unavailable"
+
+// gradeL93 grades the run: the first INVALID cause wins, else final, falls_through or mixed by the logins.
+func gradeL93(r l93Run) l93Grade {
+	var g l93Grade
+	for i, a := range r.Attempts {
+		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s; redeems %d %v; %d unseen before it (%d logged in locally); wire: %s; debug marks %v",
+			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire, a.Marks))
+	}
+	invalid := func(why string) l93Grade {
+		g.Verdict, g.Invalid = "INVALID", why
+		return g
+	}
+	if !r.ControlOK {
+		return invalid("the control (L88 cell b, break-glass with port49d stopped) did not pass, so the local account is not shown good")
+	}
+	if len(r.Attempts) < l93Attempts {
+		return invalid(fmt.Sprintf("fewer than %d graded attempts (%d): port49 saw no attempt within %s", l93Attempts, len(r.Attempts), l93SeenWithin))
+	}
+	for i, a := range r.Attempts {
+		for _, rd := range a.Redeems {
+			if strings.HasPrefix(rd, "permit") {
+				return invalid(fmt.Sprintf("attempt %d: port49 logged a permit redeem (%s)", i+1, rd))
+			}
+		}
+	}
+	for i, a := range r.Attempts {
+		if !slices.Contains(a.Redeems, l93ErrorRedeem) {
+			return invalid(fmt.Sprintf("attempt %d: no %q redeem, so the ERROR was not served", i+1, l93ErrorRedeem))
+		}
+	}
+	for i, a := range r.Attempts {
+		if len(a.Debug) == 0 {
+			return invalid(fmt.Sprintf("attempt %d: no device debug line in its window", i+1))
+		}
+	}
+	in := 0
+	for _, a := range r.Attempts {
+		if a.LoggedIn {
+			in++
+		}
+	}
+	switch {
+	case in == 0:
+		g.Answer, g.Verdict = "final", "PASS"
+	case in == len(r.Attempts):
+		g.Answer, g.Verdict = "falls_through", "OBSERVED"
+	default:
+		g.Answer, g.Verdict = "mixed", "OBSERVED"
+	}
+	return g
+}
+
+var l93Secret = regexp.MustCompile(`(?i)password|token|secret|eyJ|payload`)
+
+// l93DebugWindow is debug's distinct lines, in first-seen order, whose XR clock (l95LineAt with year) is in
+// [from, to], without a line that matches (?i)password|token|secret|eyJ|payload or ddHexView.
+func l93DebugWindow(debug string, from, to time.Time, year int) []string {
+	var out []string
+	for _, ln := range strings.Split(debug, "\n") {
+		at, ok := l95LineAt(ln, year)
+		if !ok || at.Before(from) || at.After(to) {
+			continue
+		}
+		if l93Secret.MatchString(ln) || ddHexView(ln) || slices.Contains(out, ln) {
+			continue
+		}
+		out = append(out, ln)
+	}
+	return out
+}

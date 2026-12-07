@@ -1,0 +1,153 @@
+//go:build lab
+
+package lab
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+var l93T0 = time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+
+// l93Att is a graded attempt that port49 saw answer ERROR.
+func l93Att(loggedIn bool, redeems ...string) l93Attempt {
+	return l93Attempt{
+		At:       l93T0,
+		Took:     3 * time.Second,
+		LoggedIn: loggedIn,
+		Redeems:  redeems,
+		Wire:     "1 connection to 172.100.100.1:49",
+		Debug:    []string{"RP/0/RP0/CPU0:Dec  7 10:00:01.000 UTC: tacacsd[1139]: Enter enque function"},
+		Marks:    map[string]int{"fallback": 1},
+	}
+}
+
+var l93Deny = "deny store_unavailable"
+
+func l93Run3(in ...bool) l93Run {
+	r := l93Run{ControlOK: true}
+	for _, li := range in {
+		r.Attempts = append(r.Attempts, l93Att(li, l93Deny))
+	}
+	return r
+}
+
+func TestGradeL93Final(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  l93Run
+	}{{"refused three times", l93Run3(false, false, false)}} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gradeL93(tc.run)
+			if g.Answer != "final" || g.Verdict != "PASS" || g.Invalid != "" || len(g.Rows) != 3 {
+				t.Fatalf("got %+v", g)
+			}
+		})
+	}
+}
+
+func TestGradeL93FallsThrough(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  l93Run
+	}{{"logged in three times", l93Run3(true, true, true)}} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gradeL93(tc.run)
+			if g.Answer != "falls_through" || g.Verdict != "OBSERVED" || g.Invalid != "" || len(g.Rows) != 3 {
+				t.Fatalf("got %+v", g)
+			}
+		})
+	}
+}
+
+func TestGradeL93Mixed(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  l93Run
+	}{
+		{"two refused one in", l93Run3(false, true, false)},
+		{"one refused two in", l93Run3(true, false, true)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gradeL93(tc.run)
+			if g.Answer != "mixed" || g.Verdict != "OBSERVED" || g.Invalid != "" {
+				t.Fatalf("got %+v", g)
+			}
+		})
+	}
+}
+
+func TestGradeL93InvalidCauses(t *testing.T) {
+	noControl := l93Run3(false, false, false)
+	noControl.ControlOK = false
+	twoOnly := l93Run3(false, false)
+	permit := l93Run3(false, false, false)
+	permit.Attempts[1].Redeems = []string{l93Deny, "permit token_redeemed"}
+	notFound := l93Run3(false, false, false)
+	notFound.Attempts[2].Redeems = []string{"deny token_not_found"}
+	noRedeems := l93Run3(false, false, false)
+	noRedeems.Attempts[0].Redeems = nil
+	noDebug := l93Run3(false, false, false)
+	noDebug.Attempts[1].Debug = nil
+	for _, tc := range []struct {
+		name string
+		run  l93Run
+		want string
+	}{
+		{"1 control failed", noControl, "control"},
+		{"2 fewer than three attempts", twoOnly, "fewer than 3"},
+		{"3 a permit", permit, "permit"},
+		{"4 deny token_not_found", notFound, "store_unavailable"},
+		{"4 no redeems", noRedeems, "store_unavailable"},
+		{"5 no debug line", noDebug, "debug"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gradeL93(tc.run)
+			if g.Answer != "" || g.Verdict != "INVALID" || !strings.Contains(g.Invalid, tc.want) {
+				t.Fatalf("got %+v, want INVALID naming %q", g, tc.want)
+			}
+		})
+	}
+}
+
+func TestGradeL93RowsShowRedeemsAndUnseen(t *testing.T) {
+	r := l93Run3(false, false, false)
+	r.Attempts[0].Redeems = []string{l93Deny, l93Deny}
+	r.Attempts[0].Unseen = 2
+	r.Attempts[0].UnseenIn = 1
+	r.Attempts[0].Wire = "2 connections, one to 172.100.100.2:49"
+	g := gradeL93(r)
+	if len(g.Rows) != 3 {
+		t.Fatalf("rows %v", g.Rows)
+	}
+	for _, want := range []string{"redeems 2", "2 unseen before it (1 logged in locally)", "wire: 2 connections, one to 172.100.100.2:49"} {
+		if !strings.Contains(g.Rows[0], want) {
+			t.Errorf("row %q lacks %q", g.Rows[0], want)
+		}
+	}
+}
+
+func TestL93DebugWindowDropsCredentialWordsAndHex(t *testing.T) {
+	const p = "RP/0/RP0/CPU0:Dec  7 10:00:"
+	keep := p + "10.500 UTC: tacacsd[1139]: Enter enque function"
+	debug := strings.Join([]string{
+		keep,
+		p + "09.000 UTC: tacacsd[1139]: one second before the window",
+		p + "12.001 UTC: tacacsd[1139]: one second after the window",
+		p + "11.000 UTC: tacacsd[1139]: the password is read here",
+		p + "11.100 UTC: tacacsd[1139]: payload follows",
+		p + "11.200 UTC: tacacsd[1139]: 0a1b2c3d 4e5f6071 8293a4b5 c6d7e8f9",
+		"tacacsd[1139]: a line with no clock",
+		keep,
+		p + "11.300 UTC: tacacsd[1139]: Server marked down",
+	}, "\n")
+	from := l93T0.Add(10 * time.Second)
+	to := l93T0.Add(12 * time.Second)
+	got := l93DebugWindow(debug, from, to, 2026)
+	want := []string{keep, p + "11.300 UTC: tacacsd[1139]: Server marked down"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
