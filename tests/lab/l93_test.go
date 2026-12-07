@@ -60,9 +60,10 @@ func l93Cells(e *l88Env) {
 	run.Calib = l93Calib{Seen: s.Seen, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Took: s.Took}
 	if s.Err != nil {
 		run.Calib.Err = l73Err(s.Err)
+		run.Calib.Shape = l93ShapeOf(s.Err)
 	}
 	cobs := fmt.Sprintf("port49d healthy, break-glass login: logged in %v in %s (%s); port49 seen %v after %d unseen attempts; redeems %v",
-		run.Calib.LoggedIn, s.Took.Round(time.Millisecond), l93ErrText(run.Calib.Err), s.Seen, len(s.Before), run.Calib.Redeems)
+		run.Calib.LoggedIn, s.Took.Round(time.Millisecond), l93ErrText(run.Calib.Err)+", shape "+run.Calib.Shape, s.Seen, len(s.Before), run.Calib.Redeems)
 	switch {
 	case !s.Seen:
 		e.n.cell("c", "INVALID", e.n.redact(cobs+": port49 did not see the attempt"), "")
@@ -94,6 +95,7 @@ func l93Cells(e *l88Env) {
 		a := l93Attempt{At: s.At, Took: s.Took, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Unseen: len(s.Before)}
 		if s.Err != nil {
 			a.Err = l73Err(s.Err)
+			a.Shape = l93ShapeOf(s.Err)
 		}
 		for _, b := range s.Before {
 			if b.LoggedIn {
@@ -115,7 +117,7 @@ func l93Cells(e *l88Env) {
 
 	g := gradeL93(run)
 	obs := "authentication answered ERROR by the first server (fault switch store_unavailable); the second server is a refused address. " +
-		strings.Join(g.Rows, ". ")
+		g.Shapes + ". " + strings.Join(g.Rows, ". ")
 	if g.Invalid != "" {
 		obs += ". INVALID for closing (L93 stays open): " + g.Invalid
 	} else {
@@ -136,3 +138,7 @@ func l93ErrText(err string) string {
 	}
 	return err
 }
+
+// l93ShapeOf is the shape of err's raw text, in memory. The raw error is never written; the scrub (l73Err)
+// blanks an error that names a credential word, so the shape is taken before it.
+func l93ShapeOf(err error) string { return l93Shape(err.Error()) }

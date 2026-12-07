@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -27,14 +28,14 @@ func l93Att(loggedIn bool, redeems ...string) l93Attempt {
 		Wire:     "1 connection to 172.100.100.1:49",
 	}
 	if !loggedIn {
-		a.Err = l93AuthErr
+		a.Err, a.Shape = l93AuthErr, l93Shape(l93AuthErr)
 	}
 	return a
 }
 
 // l93Cal is a calibration (cell c) that port49 saw answer FAIL, refused with err.
 func l93Cal(err string) l93Calib {
-	return l93Calib{Seen: true, Err: err, Redeems: []string{"deny token_not_found"}, Took: time.Second}
+	return l93Calib{Seen: true, Err: err, Shape: l93Shape(err), Redeems: []string{"deny token_not_found"}, Took: time.Second}
 }
 
 func l93Run3(in ...bool) l93Run {
@@ -47,7 +48,7 @@ func l93Run3(in ...bool) l93Run {
 
 func l93WithErr(r l93Run, err string) l93Run {
 	for i := range r.Attempts {
-		r.Attempts[i].Err = err
+		r.Attempts[i].Err, r.Attempts[i].Shape = err, l93Shape(err)
 	}
 	return r
 }
@@ -80,46 +81,69 @@ func TestGradeL93Mixed(t *testing.T) {
 	}
 }
 
-func TestGradeL93EOFIsARefusalOnlyWhenCalibrated(t *testing.T) {
-	calibrated := l93WithErr(l93Run3(false, false, false), l93EOFErr)
-	calibrated.Calib = l93Cal(l93EOFErr)
-	if g := gradeL93(calibrated); g.Answer != "final" || g.Invalid != "" {
-		t.Fatalf("calibrated EOF: %+v", g)
+func TestGradeL93EOFIsAnERRORRefusalWhenCellCRefusedAFail(t *testing.T) {
+	// XR answers a FAIL with an SSH authentication failure and an ERROR by closing the connection.
+	ok := l93WithErr(l93Run3(false, false, false), l93EOFErr)
+	g := gradeL93(ok)
+	if g.Answer != "final" || g.Invalid != "" {
+		t.Fatalf("got %+v", g)
 	}
-	shapeDiffers := l93WithErr(l93Run3(false, false, false), l93EOFErr)
-	shapeDiffers.Calib = l93Cal(l93AuthErr)
+	for _, want := range []string{"an SSH authentication failure", "closing the connection (EOF)"} {
+		if !strings.Contains(g.Shapes, want) {
+			t.Errorf("shapes %q lacks %q", g.Shapes, want)
+		}
+	}
+	eofToo := l93WithErr(l93Run3(false, false, false), l93EOFErr)
+	eofToo.Calib = l93Cal(l93EOFErr)
+	if g := gradeL93(eofToo); g.Answer != "final" {
+		t.Fatalf("cell c EOF: %+v", g)
+	}
 	calLoggedIn := l93WithErr(l93Run3(false, false, false), l93EOFErr)
-	calLoggedIn.Calib = l93Cal(l93EOFErr)
-	calLoggedIn.Calib.LoggedIn, calLoggedIn.Calib.Err = true, ""
+	calLoggedIn.Calib.LoggedIn, calLoggedIn.Calib.Err, calLoggedIn.Calib.Shape = true, "", ""
 	calUnseen := l93WithErr(l93Run3(false, false, false), l93EOFErr)
-	calUnseen.Calib = l93Calib{Err: l93EOFErr}
+	calUnseen.Calib = l93Calib{Shape: "EOF"}
 	calNotFail := l93WithErr(l93Run3(false, false, false), l93EOFErr)
-	calNotFail.Calib = l93Cal(l93EOFErr)
 	calNotFail.Calib.Redeems = []string{"permit token_redeemed"}
+	calReset := l93WithErr(l93Run3(false, false, false), l93EOFErr)
+	calReset.Calib = l93Cal(l93ResetEr)
+	calTimeout := l93WithErr(l93Run3(false, false, false), l93EOFErr)
+	calTimeout.Calib = l93Cal("dial tcp 172.100.100.61:22: i/o timeout")
 	reset := l93WithErr(l93Run3(false, false, false), l93ResetEr)
-	reset.Calib = l93Cal(l93ResetEr)
+	timeout := l93WithErr(l93Run3(false, false, false), "ssh: handshake failed: context deadline exceeded")
 	for _, tc := range []struct {
 		name string
 		run  l93Run
-		want []string
+		want string
 	}{
-		{"cell c shows another shape", shapeDiffers, []string{"EOF", "unable to authenticate"}},
-		{"cell c logged in", calLoggedIn, []string{"cell c", "logged in"}},
-		{"cell c unseen", calUnseen, []string{"cell c", "not seen"}},
-		{"cell c not a FAIL", calNotFail, []string{"cell c", "FAIL"}},
-		{"a reset, even calibrated", reset, []string{"not an authentication refusal"}},
+		{"cell c logged in", calLoggedIn, "logged in"},
+		{"cell c unseen", calUnseen, "not seen"},
+		{"cell c not a FAIL", calNotFail, "FAIL"},
+		{"cell c a reset", calReset, "reset"},
+		{"cell c a timeout", calTimeout, "timeout"},
+		{"an attempt reset", reset, "reset"},
+		{"an attempt timed out", timeout, "timeout"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := gradeL93(tc.run)
-			if g.Answer != "" || g.Verdict != "INVALID" {
-				t.Fatalf("got %+v", g)
-			}
-			for _, w := range tc.want {
-				if !strings.Contains(g.Invalid, w) {
-					t.Errorf("%q lacks %q", g.Invalid, w)
-				}
+			if g.Answer != "" || g.Verdict != "INVALID" || !strings.Contains(g.Invalid, tc.want) {
+				t.Fatalf("got %+v, want INVALID naming %q", g, tc.want)
 			}
 		})
+	}
+}
+
+func TestL93ShapeOfAnErrorNamingPassword(t *testing.T) {
+	for err, want := range map[string]string{
+		l93AuthErr: "unable to authenticate",
+		l93EOFErr:  "EOF",
+		l93ResetEr: "reset",
+		"dial tcp 172.100.100.61:22: i/o timeout":          "timeout",
+		"ssh: handshake failed: context deadline exceeded": "timeout",
+		"ssh: handshake failed: read: broken pipe":         "other",
+	} {
+		if got := l93ShapeOf(errors.New(err)); got != want {
+			t.Errorf("%q: shape %q, want %q", err, got, want)
+		}
 	}
 }
 
@@ -134,11 +158,11 @@ func TestGradeL93InvalidCauses(t *testing.T) {
 	noRedeems := l93Run3(false, false, false)
 	noRedeems.Attempts[0].Redeems = nil
 	timeout := l93Run3(false, false, false)
-	timeout.Attempts[1].Err = "dial tcp 172.100.100.61:22: i/o timeout"
+	timeout.Attempts[1].Err, timeout.Attempts[1].Shape = "dial tcp 172.100.100.61:22: i/o timeout", "timeout"
 	handshake := l93Run3(false, false, false)
-	handshake.Attempts[2].Err = "ssh: handshake failed: read: broken pipe"
+	handshake.Attempts[2].Err, handshake.Attempts[2].Shape = "ssh: handshake failed: read: broken pipe", "other"
 	noErr := l93Run3(false, false, false)
-	noErr.Attempts[1].Err = ""
+	noErr.Attempts[1].Err, noErr.Attempts[1].Shape = "", ""
 	flap := l93Run3(false, false, false)
 	flap.Attempts[0].Redeems = []string{l93Deny, "deny token_not_found"}
 	for _, tc := range []struct {

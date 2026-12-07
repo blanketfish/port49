@@ -17,7 +17,8 @@ type l93Attempt struct {
 	At       time.Time
 	Took     time.Duration
 	LoggedIn bool
-	Err      string   // the SSH error text when it did not log in
+	Err      string   // the SSH error text, scrubbed, when it did not log in
+	Shape    string   // l93Shape of the raw error, computed in memory before any scrub; "" when logged in
 	Redeems  []string // "verdict reason" of each redeem record for breakglass, in log order
 	Unseen   int      // attempts before it that port49 did not see
 	UnseenIn int      // of those, how many logged in
@@ -29,7 +30,8 @@ type l93Attempt struct {
 type l93Calib struct {
 	Seen     bool // port49 logged a redeem for breakglass
 	LoggedIn bool
-	Err      string
+	Err      string // scrubbed
+	Shape    string // l93Shape of the raw error; "" when logged in
 	Redeems  []string
 	Took     time.Duration
 }
@@ -45,6 +47,7 @@ type l93Grade struct {
 	Verdict string   // cell a: "PASS" (final), "OBSERVED" (falls_through, mixed), "INVALID"
 	Invalid string   // the first INVALID cause
 	Rows    []string // one line per attempt for the cell's observation
+	Shapes  string   // what XR answered to the FAIL and to each ERROR, in words
 }
 
 // errText is the login's outcome for a row.
@@ -55,18 +58,43 @@ func (a l93Attempt) errText() string {
 	return a.Err
 }
 
-// l93Shape names an SSH error: "unable to authenticate" (isAuthRejection's wording, the device ran the
-// authentication exchange and refused), "EOF" (the device dropped the connection during the handshake,
-// which XR may do for a refusal), or "other" (a reset, a timeout, anything else).
+// l93Shape names an SSH error by its raw text (never the scrubbed text: the scrub drops the line "unable to
+// authenticate, attempted methods [none password]" for holding a credential word). Only the token is kept.
+// "unable to authenticate" is the device running the authentication exchange and refusing; "EOF" is the device
+// closing the connection during the handshake; "reset" and "timeout" are transport failures; "other" is the rest.
 func l93Shape(err string) string {
+	l := strings.ToLower(err)
 	switch {
-	case strings.Contains(err, "unable to authenticate") || strings.Contains(err, "no supported methods remain"):
+	case strings.Contains(l, "unable to authenticate") || strings.Contains(l, "no supported methods remain"):
 		return "unable to authenticate"
 	case strings.HasSuffix(err, "handshake failed: EOF"):
 		return "EOF"
+	case strings.Contains(l, "connection reset"):
+		return "reset"
+	case strings.Contains(l, "i/o timeout") || strings.Contains(l, "deadline exceeded") || strings.Contains(l, "timed out"):
+		return "timeout"
 	}
 	return "other"
 }
+
+// l93Says is a shape in words for the observation.
+func l93Says(loggedIn bool, shape string) string {
+	switch {
+	case loggedIn:
+		return "a login"
+	case shape == "unable to authenticate":
+		return "an SSH authentication failure"
+	case shape == "EOF":
+		return "closing the connection (EOF) without logging in"
+	case shape == "":
+		return "no recorded error"
+	}
+	return "a " + shape + " error"
+}
+
+// l93Refusal is whether a shape is XR refusing the login: an SSH authentication failure, or the connection
+// closed (XR answers a FAIL with the first and an ERROR with the second).
+func l93Refusal(shape string) bool { return shape == "unable to authenticate" || shape == "EOF" }
 
 const l93ErrorRedeem = "deny store_unavailable"
 
@@ -87,6 +115,11 @@ func gradeL93(r l93Run) l93Grade {
 		g.Rows = append(g.Rows, fmt.Sprintf("attempt %d: logged in %v in %s (%s); redeems %d %v; %d unseen before it (%d logged in locally); wire: %s",
 			i+1, a.LoggedIn, a.Took.Round(time.Millisecond), a.errText(), len(a.Redeems), a.Redeems, a.Unseen, a.UnseenIn, a.Wire))
 	}
+	var says []string
+	for _, a := range r.Attempts {
+		says = append(says, l93Says(a.LoggedIn, a.Shape))
+	}
+	g.Shapes = fmt.Sprintf("XR answered a FAIL (cell c) with %s and each ERROR attempt with %s", l93Says(r.Calib.LoggedIn, r.Calib.Shape), strings.Join(says, ", "))
 	invalid := func(why string) l93Grade {
 		g.Verdict, g.Invalid = "INVALID", why
 		return g
@@ -102,6 +135,8 @@ func gradeL93(r l93Run) l93Grade {
 		return invalid("cell c (the FAIL calibration) logged in, so a refusal was not shown")
 	case !l93IsFail(c.Redeems):
 		return invalid(fmt.Sprintf("cell c: port49's redeems %v are not a FAIL (a deny other than %s)", c.Redeems, "store_unavailable"))
+	case !l93Refusal(c.Shape):
+		return invalid(fmt.Sprintf("cell c: the FAIL was answered with %q, not an SSH authentication failure or a closed connection", c.Shape))
 	}
 	if len(r.Attempts) < l93Attempts {
 		return invalid(fmt.Sprintf("fewer than %d graded attempts (%d): port49 saw no attempt within %s", l93Attempts, len(r.Attempts), l93SeenWithin))
@@ -117,18 +152,11 @@ func gradeL93(r l93Run) l93Grade {
 		if a.LoggedIn {
 			continue
 		}
-		if a.Err == "" {
+		if a.Shape == "" {
 			return invalid(fmt.Sprintf("attempt %d: not logged in but no error recorded", i+1))
 		}
-		switch shape := l93Shape(a.Err); shape {
-		case "unable to authenticate":
-		case "EOF":
-			// An EOF is a refusal only where the same answer came for a FAIL.
-			if cs := l93Shape(c.Err); cs != shape {
-				return invalid(fmt.Sprintf("attempt %d: the error is %s but cell c's FAIL showed %s, so the EOF is not shown to be a refusal", i+1, shape, cs))
-			}
-		default:
-			return invalid(fmt.Sprintf("attempt %d: the login failed with an error that is not an authentication refusal (%s)", i+1, a.Err))
+		if !l93Refusal(a.Shape) {
+			return invalid(fmt.Sprintf("attempt %d: the login failed with a %s error, not an authentication refusal", i+1, a.Shape))
 		}
 	}
 	for i, a := range r.Attempts {
