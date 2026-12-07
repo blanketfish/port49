@@ -55,10 +55,21 @@ func l93Cells(e *l88Env) {
 	for i := 0; i < l93Attempts; i++ {
 		s := e.loginUntilSeen(breakglassUser, breakglassPassword, l93SeenWithin)
 		if !s.Seen {
+			var tries []string
+			for _, b := range s.Before {
+				tries = append(tries, b.String())
+			}
+			e.n.fact(fmt.Sprintf("graded attempt %d: port49 saw none in %s; the attempts it did not see: %s", i+1, s.Elapsed, strings.Join(tries, "; ")))
 			break
 		}
 		e.l.flushCapture(e.t)
+		// Let the device finish what it asks after the first request, then read the records again.
+		time.Sleep(3 * time.Second)
+		s.Recs = e.l.recordsSince(s.Off)
 		a := l93Attempt{At: s.At, Took: s.Took, LoggedIn: s.Err == nil, Redeems: l87Redeems(s.Recs, breakglassUser), Unseen: len(s.Before)}
+		if s.Err != nil {
+			a.Err = l73Err(s.Err)
+		}
 		for _, b := range s.Before {
 			if b.LoggedIn {
 				a.UnseenIn++
@@ -71,7 +82,9 @@ func l93Cells(e *l88Env) {
 	}
 	f.set(e.t, "")
 
-	debug := e.debugRead()
+	// One read after the last attempt (a read stops port49d, which would end the fault and start a dead window),
+	// with the 250-line cap lifted so attempt 1 is not pushed out.
+	debug := e.debugReadLast(5000)
 	year := time.Now().UTC().Year()
 	for i := range run.Attempts {
 		w := windows[i]

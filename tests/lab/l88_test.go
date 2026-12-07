@@ -420,7 +420,7 @@ func (e *l88Env) cellA() {
 	seenAt := s.SeenAt
 	window := fmt.Sprintf("attempts %d, port49 first saw one at +%s", len(before)+1, seenAt)
 	if redeemFor(recs, l88DenyUser) == nil {
-		window = fmt.Sprintf("attempts %d, port49 saw none in %s (the 5 minute cap)", len(before)+1, seenAt)
+		window = fmt.Sprintf("attempts %d, port49 saw none in %s (the 5 minute cap)", len(before)+1, s.Elapsed)
 	}
 	if len(before) > 0 {
 		e.n.fact("cell a: before an attempt reached port49 the denied user was tried " + fmt.Sprint(len(before)) + " times: " + strings.Join(before, "; "))
@@ -462,13 +462,15 @@ func (t l88Try) String() string {
 
 // l88Seen is a login retried until port49 logged a redeem for its user, or the limit passed.
 type l88Seen struct {
-	At     time.Time        // the last attempt's start
-	Took   time.Duration    // its SSH login time
-	Err    error            // its SSH error; nil is logged in
-	Recs   []map[string]any // port49's records from its start
-	Before []l88Try         // the attempts before it that port49 did not see
-	SeenAt time.Duration    // the last attempt's start, from the first's
-	Seen   bool             // port49 logged a redeem for the user
+	At      time.Time        // the last attempt's start
+	Took    time.Duration    // its SSH login time
+	Err     error            // its SSH error; nil is logged in
+	Recs    []map[string]any // port49's records from its start
+	Before  []l88Try         // the attempts before it that port49 did not see
+	SeenAt  time.Duration    // the last attempt's start, from the first's
+	Elapsed time.Duration    // from the first attempt to the return
+	Off     int64            // the log offset at the last attempt's start
+	Seen    bool             // port49 logged a redeem for the user
 }
 
 // loginUntilSeen dials user every 10 s until port49 logs a redeem for user or limit passes. A device in its
@@ -479,6 +481,7 @@ func (e *l88Env) loginUntilSeen(user, pw string, limit time.Duration) l88Seen {
 	for {
 		off := e.l.mark()
 		s.At = time.Now()
+		s.Off = off
 		var cl *ssh.Client
 		cl, s.Err = e.l.dial(user, pw, 120*time.Second)
 		s.Took = time.Since(s.At)
@@ -487,6 +490,7 @@ func (e *l88Env) loginUntilSeen(user, pw string, limit time.Duration) l88Seen {
 		}
 		s.Recs = e.l.waitForRecords(off, 10*time.Second, func(rs []map[string]any) bool { return redeemFor(rs, user) != nil })
 		s.SeenAt = s.At.Sub(start).Round(time.Second)
+		s.Elapsed = time.Since(start).Round(time.Second)
 		if redeemFor(s.Recs, user) != nil {
 			s.Seen = true
 			return s
@@ -1277,7 +1281,10 @@ func (e *l88Env) debugOn() {
 }
 
 // debugRead is the device's log lines for the debug, filtered and redacted, and turns the debug off.
-func (e *l88Env) debugRead() string {
+func (e *l88Env) debugRead() string { return e.debugReadLast(250) }
+
+// debugReadLast is debugRead keeping the last keep lines of each command's output.
+func (e *l88Env) debugReadLast(keep int) string {
 	d, ok := l88Debug[e.l.p.name]
 	if !ok {
 		return ""
@@ -1290,8 +1297,8 @@ func (e *l88Env) debugRead() string {
 				out += "\n(" + err.Error() + ")"
 			}
 			lines := strings.Split(e.n.redact(l88Evidence(out)), "\n")
-			if len(lines) > 250 {
-				lines = lines[len(lines)-250:]
+			if len(lines) > keep {
+				lines = lines[len(lines)-keep:]
 			}
 			fmt.Fprintf(&b, "\n`%s`:\n%s\n", cmd, strings.Join(lines, "\n"))
 		}
