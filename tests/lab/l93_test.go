@@ -32,7 +32,7 @@ func TestL93(t *testing.T) {
 			if os.Getenv("PORT49_L88_TLS") != "" || os.Getenv("PORT49_L88_XR_VRF") != "" {
 				t.Fatal("INVALID: L93 is plain TCP in the default VRF, as the reference's first form (unset PORT49_L88_TLS and PORT49_L88_XR_VRF)")
 			}
-			l88RunAs(t, l, l88Variant{id: "L93", noteName: "L93-cisco_xrd.md", cells: l93Cells})
+			l88RunAs(t, l, l88Variant{id: "L93", noteName: "L93-cisco_xrd.md", cells: l93Cells, noDebug: true})
 		})
 	}
 	if ran == 0 {
@@ -42,7 +42,7 @@ func TestL93(t *testing.T) {
 
 func l93Cells(e *l88Env) {
 	e.n.fact(xrErrorClaim)
-	e.n.fact("XR's session debug shows only that session's own TACACS+ exchanges (L93 reruns 4-6 saw only the capture session's AUTHOR lines and none for the break-glass logins), so L93 grades on the device's SSH answer, calibrated by cell c.")
+	e.n.fact("XR's session debug shows only that session's own TACACS+ exchanges (L93 reruns 4-6 saw only the capture session's AUTHOR lines and none for the break-glass logins), so L93 runs with the device debug off. Cell c shows XR's answer to a FAIL with port49 healthy; cell a's attempts are graded by the device's SSH answer (refused: an SSH authentication failure or the connection closed (EOF) without a login; a reset, timeout or other error is INVALID).")
 	stopCap := e.l.capture(e.t, "L93")
 	e.n.capture(e.l.evidencePath)
 	defer stopCap()
@@ -63,7 +63,7 @@ func l93Cells(e *l88Env) {
 		run.Calib.Shape = l93ShapeOf(s.Err)
 	}
 	cobs := fmt.Sprintf("port49d healthy, break-glass login: logged in %v in %s (%s); port49 seen %v after %d unseen attempts; redeems %v",
-		run.Calib.LoggedIn, s.Took.Round(time.Millisecond), l93ErrText(run.Calib.Err)+", shape "+run.Calib.Shape, s.Seen, len(s.Before), run.Calib.Redeems)
+		run.Calib.LoggedIn, s.Took.Round(time.Millisecond), run.Calib.errText()+", shape "+run.Calib.Shape, s.Seen, len(s.Before), run.Calib.Redeems)
 	switch {
 	case !s.Seen:
 		e.n.cell("c", "INVALID", e.n.redact(cobs+": port49 did not see the attempt"), "")
@@ -71,6 +71,8 @@ func l93Cells(e *l88Env) {
 		e.n.cell("c", "INVALID", e.n.redact(cobs+": it logged in, so no refusal was shown"), "")
 	case !l93IsFail(run.Calib.Redeems):
 		e.n.cell("c", "INVALID", e.n.redact(cobs+": port49's answer was not a FAIL"), "")
+	case !l93Refusal(run.Calib.Shape):
+		e.n.cell("c", "INVALID", e.n.redact(cobs+": the device's answer was not an SSH authentication failure or a closed connection"), "")
 	default:
 		e.n.cell("c", "OBSERVED", e.n.redact(cobs), "")
 	}
@@ -130,13 +132,6 @@ func l93Cells(e *l88Env) {
 	if g.Answer == "mixed" {
 		e.t.Errorf("cell a: mixed answer, some attempts refused and some logged in; a human reads the note")
 	}
-}
-
-func l93ErrText(err string) string {
-	if err == "" {
-		return "no error"
-	}
-	return err
 }
 
 // l93ShapeOf is the shape of err's raw text, in memory. The raw error is never written; the scrub (l73Err)

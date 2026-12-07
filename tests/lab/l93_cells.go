@@ -98,6 +98,14 @@ func l93Refusal(shape string) bool { return shape == "unable to authenticate" ||
 
 const l93ErrorRedeem = "deny store_unavailable"
 
+// errText is the calibration login's outcome for the note.
+func (c l93Calib) errText() string {
+	if c.Err == "" {
+		return "no error"
+	}
+	return c.Err
+}
+
 // l93IsFail is whether every redeem is a deny other than the ERROR one, and there is at least one.
 func l93IsFail(redeems []string) bool {
 	for _, r := range redeems {
