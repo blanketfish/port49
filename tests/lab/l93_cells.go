@@ -130,7 +130,7 @@ func l93DebugWindow(debug string, from, to time.Time, year int) []string {
 		if !ok || at.Before(from) || at.After(to) {
 			continue
 		}
-		if l93Secret.MatchString(ln) || ddHexView(ln) || slices.Contains(out, ln) {
+		if l93Dropped(ln) || slices.Contains(out, ln) {
 			continue
 		}
 		out = append(out, ln)
@@ -164,4 +164,55 @@ func l93DebugSpan(debug string, year int) string {
 		return fmt.Sprintf("%d lines, none with an XR clock", len(lines))
 	}
 	return fmt.Sprintf("%d lines, %d with a clock, first %s, last %s", len(lines), n, first.Format(time.RFC3339), last.Format(time.RFC3339))
+}
+
+// l93Dropped is whether a debug line may not reach the note: a credential word or a hex dump.
+func l93Dropped(ln string) bool { return l93Secret.MatchString(ln) || ddHexView(ln) }
+
+// l93RawInWindow is how many of debug's lines have an XR clock in [from, to], before any filter.
+func l93RawInWindow(debug string, from, to time.Time, year int) int {
+	n := 0
+	for _, ln := range strings.Split(debug, "\n") {
+		if at, ok := l95LineAt(ln, year); ok && !at.Before(from) && !at.After(to) {
+			n++
+		}
+	}
+	return n
+}
+
+const (
+	l93AppendixBefore = 14 * time.Second
+	l93AppendixAfter  = 10 * time.Second
+	l93AppendixCap    = 200
+)
+
+// l93DebugAppendix is every debug line with an XR clock from l93AppendixBefore ahead of the first window to
+// l93AppendixAfter after the last, past the same drops as l93DebugWindow (no de-duplication), at most
+// l93AppendixCap lines, the first ones. It is a second view for when a window came back empty.
+func l93DebugAppendix(debug string, windows [][2]time.Time, year int) []string {
+	if len(windows) == 0 {
+		return nil
+	}
+	from, to := windows[0][0], windows[0][1]
+	for _, w := range windows {
+		if w[0].Before(from) {
+			from = w[0]
+		}
+		if w[1].After(to) {
+			to = w[1]
+		}
+	}
+	from, to = from.Add(-l93AppendixBefore), to.Add(l93AppendixAfter)
+	var out []string
+	for _, ln := range strings.Split(debug, "\n") {
+		at, ok := l95LineAt(ln, year)
+		if !ok || at.Before(from) || at.After(to) || l93Dropped(ln) {
+			continue
+		}
+		if len(out) == l93AppendixCap {
+			break
+		}
+		out = append(out, ln)
+	}
+	return out
 }

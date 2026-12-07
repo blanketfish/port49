@@ -233,3 +233,54 @@ func TestL93DebugSpanSaysWhatTheReadHeld(t *testing.T) {
 		t.Errorf("empty read: %q", got)
 	}
 }
+
+func TestL93DebugAppendixShowsWhatTheWindowFiltersDropped(t *testing.T) {
+	const p = "RP/0/RP0/CPU0:Dec  7 10:00:"
+	w := [][2]time.Time{{l93T0.Add(30 * time.Second), l93T0.Add(33 * time.Second)}}
+	inWin := p + "31.000 UTC: tacacsd[1139]: the password is read here"
+	before := p + "20.000 UTC: tacacsd[1139]: Message type : 3"
+	debug := strings.Join([]string{
+		p + "10.000 UTC: tacacsd[1139]: too early (more than 14 s before)",
+		before,
+		inWin,
+		p + "31.500 UTC: tacacsd[1139]: 0a1b2c3d 4e5f6071 8293a4b5 c6d7e8f9",
+		p + "32.000 UTC: tacacsd[1139]: Enter enque function",
+		p + "32.000 UTC: tacacsd[1139]: Enter enque function",
+		p + "42.000 UTC: tacacsd[1139]: ten seconds after, kept",
+		p + "44.000 UTC: tacacsd[1139]: too late",
+		"a line with no clock",
+	}, "\n")
+	if n := l93RawInWindow(debug, w[0][0], w[0][1], 2026); n != 4 {
+		t.Errorf("raw lines in the window %d, want 4", n)
+	}
+	if got := l93DebugWindow(debug, w[0][0], w[0][1], 2026); len(got) != 1 {
+		t.Errorf("window kept %q, want one line", got)
+	}
+	got := l93DebugAppendix(debug, w, 2026)
+	want := []string{before, p + "32.000 UTC: tacacsd[1139]: Enter enque function", p + "32.000 UTC: tacacsd[1139]: Enter enque function", p + "42.000 UTC: tacacsd[1139]: ten seconds after, kept"}
+	if !slices.Equal(got, want) {
+		t.Errorf("appendix %q, want %q", got, want)
+	}
+	for _, ln := range got {
+		if ln == inWin {
+			t.Error("the credential-word line reached the appendix")
+		}
+	}
+}
+
+func TestL93DebugAppendixWithNoLinesAndTheCap(t *testing.T) {
+	w := [][2]time.Time{{l93T0, l93T0.Add(3 * time.Second)}}
+	if got := l93DebugAppendix("no clock here\nnor here", w, 2026); len(got) != 0 {
+		t.Errorf("got %q", got)
+	}
+	if got := l93DebugAppendix("x", nil, 2026); got != nil {
+		t.Errorf("no windows: %q", got)
+	}
+	var b []string
+	for i := 0; i < 300; i++ {
+		b = append(b, "RP/0/RP0/CPU0:Dec  7 10:00:01.000 UTC: tacacsd[1139]: line "+strings.Repeat("x", i%5)+string(rune('a'+i%26)))
+	}
+	if got := l93DebugAppendix(strings.Join(b, "\n"), w, 2026); len(got) != l93AppendixCap {
+		t.Errorf("cap: %d lines", len(got))
+	}
+}

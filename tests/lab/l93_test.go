@@ -88,13 +88,16 @@ func l93Cells(e *l88Env) {
 	year := time.Now().UTC().Year()
 	// What the read held against the windows, so an empty window can be told from an empty read.
 	e.n.fact("device debug read: " + l93DebugSpan(debug, year))
+	empty := false
 	for i, w := range windows {
-		e.n.fact(fmt.Sprintf("graded attempt %d window: %s to %s", i+1, w[0].UTC().Format(time.RFC3339), w[1].UTC().Format(time.RFC3339)))
+		raw := l93RawInWindow(debug, w[0], w[1], year)
+		e.n.fact(fmt.Sprintf("graded attempt %d window: %s to %s; %d raw debug lines in it before the filters", i+1, w[0].UTC().Format(time.RFC3339), w[1].UTC().Format(time.RFC3339), raw))
 	}
 	for i := range run.Attempts {
 		w := windows[i]
 		run.Attempts[i].Debug = l93DebugWindow(debug, w[0], w[1], year)
 		run.Attempts[i].Marks = l95Marks(strings.Join(run.Attempts[i].Debug, "\n"), w[0], w[1], year)
+		empty = empty || len(run.Attempts[i].Debug) == 0
 	}
 
 	e.cellB()
@@ -115,6 +118,11 @@ func l93Cells(e *l88Env) {
 	var ev strings.Builder
 	for i, a := range run.Attempts {
 		fmt.Fprintf(&ev, "attempt %d\n%s\n", i+1, strings.Join(a.Debug, "\n"))
+	}
+	if empty {
+		ap := l93DebugAppendix(debug, windows, year)
+		fmt.Fprintf(&ev, "appendix: every debug line from %s before the first window to %s after the last, past the same filters, %d lines (cap %d)\n%s\n",
+			l93AppendixBefore, l93AppendixAfter, len(ap), l93AppendixCap, strings.Join(ap, "\n"))
 	}
 	e.n.cell("a", g.Verdict, e.n.redact(obs), e.n.redact(ev.String()))
 	if g.Invalid != "" {
