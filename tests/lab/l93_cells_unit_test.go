@@ -322,3 +322,19 @@ func TestL93KeepTeeDiscardsAllAfterALeak(t *testing.T) {
 		t.Fatalf("err %v, %d bytes kept", err, len(kept))
 	}
 }
+
+func TestL93QuietSeesDebugOnTheTerminal(t *testing.T) {
+	fac := ddFacility["iosxr"]
+	for _, tc := range []struct {
+		name, out string
+		want      bool
+	}{
+		{"clock only", "show clock\r\nMon Dec  7 15:34:33.000 UTC\r\nRP/0/RP0/CPU0:xrd1#", true},
+		{"interleaved debug", "RP/0/RP0/CPU0:xrd1#" + fac + "Message type : 3\r\nMon Dec  7 15:34:33.000 UTC", false},
+		{"a debug word", "debug tacacs enabled", false},
+	} {
+		if got := l93Quiet(tc.out); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}

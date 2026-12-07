@@ -63,7 +63,16 @@ func l93Cells(e *l88Env) {
 	var rawLines int
 	var sample, shapes, flags []string
 	filter := deviceDebugFilter{Platform: "iosxr", Secrets: func() []string { return ddKnownSecrets(e.n.secrets) }}
-	run0 := ddArmRun(c, filter, func() []string { return ddKnownSecrets(e.n.secrets) }, "iosxr", &rawLines, &sample, &shapes, &flags, nil)
+	arm := ddArmRun(c, filter, func() []string { return ddKnownSecrets(e.n.secrets) }, "iosxr", &rawLines, &sample, &shapes, &flags, nil)
+	// The raw `show logging` output is never kept here: only its size and clock span go in the note.
+	var listing string
+	run0 := func(cmd string) (string, error) {
+		out, err := arm(cmd)
+		if cmd == "show logging" {
+			listing = l93DebugSpan(out, time.Now().UTC().Year())
+		}
+		return out, err
+	}
 	// XR prints a session's debug to that session's terminal, so the keepalive's output carries the attempts'
 	// debug lines. Each keepalive output is kept and filtered like Collect's, and goes first.
 	var tee []l93Out
@@ -82,7 +91,15 @@ func l93Cells(e *l88Env) {
 				}
 			}
 		}()
-		defer func() { close(stop); <-done }()
+		stopped := false
+		stopKA := func() {
+			if !stopped {
+				stopped = true
+				close(stop)
+				<-done
+			}
+		}
+		defer stopKA()
 		for i := 0; i < l93Attempts; i++ {
 			s := e.loginUntilSeen(breakglassUser, breakglassPassword, l93SeenWithin)
 			if !s.Seen {
@@ -111,6 +128,22 @@ func l93Cells(e *l88Env) {
 			run.Attempts = append(run.Attempts, a)
 			windows = append(windows, [2]time.Time{from, to})
 		}
+		// Debug keeps printing to the terminal, and its lines interleave with the prompt, so the collect's
+		// `show logging` would come back cut short. Debug goes off first, then the terminal is let go quiet.
+		stopKA()
+		if _, err := run0("undebug all"); err != nil {
+			e.n.fact("device debug: undebug all before the read: " + e.n.redact(oneLine(err.Error())))
+		}
+		quiet := false
+		for try := 1; try <= l93QuietTries && !quiet; try++ {
+			out, _ := c.sendExpect("show clock", 30*time.Second, c.prompt)
+			tee = append(tee, l93Out{"show clock", out})
+			quiet = l93Quiet(out)
+			if !quiet {
+				time.Sleep(2 * time.Second)
+			}
+		}
+		e.n.fact(fmt.Sprintf("the terminal went quiet before `show logging`: %v", quiet))
 		return nil
 	})
 	f.set(e.t, "")
@@ -124,6 +157,7 @@ func l93Cells(e *l88Env) {
 	if derr != nil {
 		e.n.fact("device debug capture: " + e.n.redact(oneLine(derr.Error())))
 	}
+	e.n.fact("the `show logging` output itself: " + listing)
 	e.n.fact(fmt.Sprintf("device debug capture on one session: %d raw log lines, %d kept", rawLines, ddArmLineCount(deviceDebugKept(kept))))
 	debug := string(kept)
 	year := time.Now().UTC().Year()

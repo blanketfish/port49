@@ -236,3 +236,12 @@ func l93KeepTee(f deviceDebugFilter, outs []l93Out) (deviceDebugKept, error) {
 	}
 	return deviceDebugKept(strings.Join(kept, "\n")), nil
 }
+
+// l93QuietTries is how many `show clock` tries wait for the terminal to go quiet before the log is read.
+const l93QuietTries = 5
+
+// l93Quiet is whether a command's output holds no debug line from the device: no tacacsd and no "debug" word.
+func l93Quiet(out string) bool {
+	l := strings.ToLower(out)
+	return !strings.Contains(l, "tacacsd") && !strings.Contains(l, "debug")
+}
