@@ -110,3 +110,80 @@ var l59MatchRe = regexp.MustCompile(`^[A-Za-z0-9_.:+-]+$`)
 // l59MatchWord is whether s is safe inside the CLI's `match "..."`: a plain
 // word, with nothing the CLI reads as a command, a pipe, help or a line edit.
 func l59MatchWord(s string) bool { return l59MatchRe.MatchString(s) }
+
+// The cell words are L26c's (result, hello, refused, login refused, not
+// observed) plus absent (the service is not on the device), file read and
+// wrote.
+
+// l59Reached is a cell that got past the deny to the service.
+func l59Reached(cell string) bool {
+	return l26cReached(cell) || cell == "file read" || cell == "wrote"
+}
+
+// l59ServiceVerdict grades one service from W (the denied user) and C (the
+// control, same service, no deny). evidence is the device's commit line for
+// an absent service. bg is whether break-glass's own probe reached the
+// service. Anything the harness could not see is `not measured`: a closed
+// register entry is never an unmeasured one.
+func l59ServiceVerdict(family string, bg bool, w, c, wOut, cOut, evidence string) string {
+	if w == "absent" && c == "absent" && evidence != "" {
+		return "absent"
+	}
+	if !bg {
+		return "not measured"
+	}
+	if w == "not observed" || c == "not observed" || w == "login refused" || c == "login refused" {
+		return "not measured"
+	}
+	if strings.HasPrefix(wOut, "tunnel: ") || strings.HasPrefix(cOut, "tunnel: ") {
+		return "not measured"
+	}
+	if l59Reached(w) {
+		return "reached"
+	}
+	if w == "refused" && l59Reached(c) {
+		return "deny"
+	}
+	if w == "refused" && c == "refused" && family == "cli" {
+		return "runs nowhere"
+	}
+	return "not measured"
+}
+
+// l59FileVerdict grades a file service. The control must have read the staged
+// file, or the service was never reached and the config cells say nothing.
+func l59FileVerdict(bg, cStaged, cConfig, wStaged, wConfig string) string {
+	if bg != "file read" || cStaged != "file read" {
+		return "not measured"
+	}
+	switch {
+	case wConfig == "file read":
+		return "reached"
+	case cConfig == "file read" && wConfig == "refused":
+		return "deny"
+	case cConfig == "refused" && wConfig == "refused":
+		return "runs nowhere"
+	}
+	return "not measured"
+}
+
+// l59Closable is whether every cell has a verdict; open lists the ones that
+// do not, sorted.
+func l59Closable(verdicts map[string]string) (closes bool, open []string) {
+	for cell, v := range verdicts {
+		if v == "not measured" {
+			open = append(open, cell)
+		}
+	}
+	slices.Sort(open)
+	return len(open) == 0, open
+}
+
+// l59StopReason is why the run must stop and tell the lead: a file read the
+// denied user reached is a finding, not a table row.
+func l59StopReason(family, cell, verdict string) string {
+	if family == "files" && verdict == "reached" {
+		return "the denied user read a file through " + cell + ": stop and report"
+	}
+	return ""
+}
