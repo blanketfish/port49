@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"bytes"
+	"encoding/xml"
 	"fmt"
 	"net"
 	"regexp"
@@ -194,6 +196,96 @@ func l59Closable(verdicts map[string]string) (closes bool, open []string) {
 func l59StopReason(family, cell, w string) string {
 	if family == "files" && l59Reached(w) {
 		return "the denied user reached a file through " + cell + ": stop and report"
+	}
+	return ""
+}
+
+// l59ServiceAbsent is the word the device's commit refusal holds when the
+// release has no such service: the service is `absent`, not unmeasured.
+const l59ServiceAbsent = "syntax error"
+
+// l59NewListeners is the listeners in after that are not in before, in after's
+// order. A listener whose address changed is new. Nil when there are none.
+func l59NewListeners(before, after []l59Listener) []l59Listener {
+	var out []l59Listener
+	for _, l := range after {
+		if !slices.Contains(before, l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// l59RequestLogin is the JUNOScript login RPC for the token. Both values are
+// XML-escaped; the result carries the secret and goes only into the request
+// bytes, never into a cell's output.
+func l59RequestLogin(user, secret string) string {
+	esc := func(s string) string {
+		var b bytes.Buffer
+		xml.EscapeText(&b, []byte(s))
+		return b.String()
+	}
+	return "<rpc><request-login><username>" + esc(user) + "</username><challenge-response>" +
+		esc(secret) + "</challenge-response></request-login></rpc>"
+}
+
+// l59LoginCell reads the reply to request-login: success is hello (logged in),
+// fail is login refused, anything else not observed.
+func l59LoginCell(reply string) string {
+	switch {
+	case strings.Contains(reply, "<status>success</status>"):
+		return "hello"
+	case strings.Contains(reply, "<status>fail"):
+		return "login refused"
+	}
+	return "not observed"
+}
+
+// l59PKIFingerprint is the certificate's sha256 fingerprint from `show
+// security pki local-certificate ... detail` if printed, else its sha1, as
+// lowercase hex without colons or spaces.
+func l59PKIFingerprint(out string) (alg, hex string, err error) {
+	found := map[string]string{}
+	for _, ln := range strings.Split(out, "\n") {
+		ln = strings.TrimSpace(ln)
+		for _, a := range []string{"sha256", "sha1"} {
+			suffix := "(" + a + ")"
+			if strings.HasSuffix(ln, suffix) {
+				v := strings.TrimSpace(strings.TrimSuffix(ln, suffix))
+				v = strings.NewReplacer(":", "", " ", "").Replace(strings.ToLower(v))
+				if v != "" {
+					found[a] = v
+				}
+			}
+		}
+	}
+	for _, a := range []string{"sha256", "sha1"} {
+		if v, ok := found[a]; ok {
+			return a, v, nil
+		}
+	}
+	return "", "", fmt.Errorf("no sha256 or sha1 fingerprint in the certificate detail")
+}
+
+// l59Scrub replaces every occurrence of each non-empty secret in s, so a
+// device reply stored in a cell's output cannot carry a token or the shared lab
+// secret.
+func l59Scrub(s string, secrets []string) string {
+	for _, sec := range secrets {
+		if sec != "" {
+			s = strings.ReplaceAll(s, sec, "[redacted]")
+		}
+	}
+	return s
+}
+
+// l59AbsentLine is the line of a refused commit's text that holds
+// l59ServiceAbsent, or "" when none does.
+func l59AbsentLine(text string) string {
+	for _, ln := range strings.Split(text, "\n") {
+		if strings.Contains(ln, l59ServiceAbsent) {
+			return strings.TrimSpace(ln)
+		}
 	}
 	return ""
 }

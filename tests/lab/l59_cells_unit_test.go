@@ -4,6 +4,7 @@ package lab
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
@@ -225,5 +226,88 @@ func TestL59StopReason(t *testing.T) {
 		if r := l59StopReason(c[0], c[1], c[2]); r != "" {
 			t.Errorf("%v must not stop, got %q", c, r)
 		}
+	}
+}
+
+func TestL59RequestLoginEscapes(t *testing.T) {
+	got := l59RequestLogin("u<ser", "a<b&c")
+	if !strings.Contains(got, "<challenge-response>a&lt;b&amp;c</challenge-response>") {
+		t.Errorf("secret not escaped: %s", got)
+	}
+	if !strings.Contains(got, "<username>u&lt;ser</username>") {
+		t.Errorf("user not escaped: %s", got)
+	}
+	if !strings.HasPrefix(got, "<rpc><request-login>") || !strings.HasSuffix(got, "</request-login></rpc>") {
+		t.Errorf("shape: %s", got)
+	}
+	if strings.Contains(got, "a<b&c") {
+		t.Error("the raw secret appears in the request")
+	}
+}
+
+func TestL59LoginCell(t *testing.T) {
+	cases := map[string]string{
+		"<rpc-reply><status>success</status></rpc-reply>": "hello",
+		"<rpc-reply><status>fail</status></rpc-reply>":    "login refused",
+		"<rpc-reply><status>fail":                         "login refused",
+		"garbage":                                         "not observed",
+		"":                                                "not observed",
+	}
+	for in, want := range cases {
+		if got := l59LoginCell(in); got != want {
+			t.Errorf("l59LoginCell(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestL59PKIFingerprint(t *testing.T) {
+	both := "Certificate identifier: p49-l59\n  Fingerprint:\n    ab:CD:01:02 (sha1)\n    AA:bb:CC:dd:ee (sha256)\n"
+	alg, hex, err := l59PKIFingerprint(both)
+	if err != nil || alg != "sha256" || hex != "aabbccddee" {
+		t.Errorf("both: %q %q %v", alg, hex, err)
+	}
+	alg, hex, err = l59PKIFingerprint("  Fingerprint:\n    ab:CD:01:02 (sha1)\n")
+	if err != nil || alg != "sha1" || hex != "abcd0102" {
+		t.Errorf("sha1 only: %q %q %v", alg, hex, err)
+	}
+	alg, hex, err = l59PKIFingerprint("  Fingerprint:\n    ab cd 01 (sha1)\n    11 22 (sha256)\n")
+	if err != nil || alg != "sha256" || hex != "1122" {
+		t.Errorf("spaces: %q %q %v", alg, hex, err)
+	}
+	if _, _, err := l59PKIFingerprint("Certificate identifier: p49-l59\n"); err == nil {
+		t.Error("no fingerprint must error")
+	}
+}
+
+func TestL59NewListeners(t *testing.T) {
+	before := []l59Listener{{"*", 22}, {"*", 830}}
+	after := []l59Listener{{"*", 22}, {"*", 830}, {"*", 3220}}
+	if got := l59NewListeners(before, after); !slices.Equal(got, []l59Listener{{"*", 3220}}) {
+		t.Errorf("new = %v", got)
+	}
+	if got := l59NewListeners(before, before); got != nil {
+		t.Errorf("identical lists = %v, want nil", got)
+	}
+	moved := []l59Listener{{"*", 22}, {"10.0.0.15", 830}}
+	if got := l59NewListeners(before, moved); !slices.Equal(got, []l59Listener{{"10.0.0.15", 830}}) {
+		t.Errorf("a changed address must count as new: %v", got)
+	}
+}
+
+func TestL59ServiceAbsent(t *testing.T) {
+	if l59ServiceAbsent != "syntax error" {
+		t.Fatalf("l59ServiceAbsent = %q", l59ServiceAbsent)
+	}
+}
+
+func TestL59ScrubAndAbsentLine(t *testing.T) {
+	if got := l59Scrub("a tok123 b tok123", []string{"tok123", ""}); strings.Contains(got, "tok123") {
+		t.Errorf("scrub left the secret: %q", got)
+	}
+	if got := l59AbsentLine("ok\n  ^syntax error, expecting <command>.\nx"); got != "^syntax error, expecting <command>." {
+		t.Errorf("absent line = %q", got)
+	}
+	if got := l59AbsentLine("commit failed"); got != "" {
+		t.Errorf("absent line = %q, want empty", got)
 	}
 }
