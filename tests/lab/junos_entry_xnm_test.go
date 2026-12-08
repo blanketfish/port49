@@ -322,8 +322,8 @@ const xnmClientHello = `<?xml version="1.0" encoding="us-ascii"?>` + "\n" +
 
 // entryXnm opens a JUNOScript session over the device's xnm-ssh service
 // (TCP 3220) with the next token: the SSH connection rides break-glass's
-// direct-tcpip channel to target (127.0.0.1:3220 for L26c) inside the VM, as REST's does, so
-// no port needs forwarding through vrnetlab. It reads the device's greeting,
+// direct-tcpip channel to target (127.0.0.1:3220 for L26c) inside the VM, as
+// REST's does, so no port needs forwarding through vrnetlab. It reads the device's greeting,
 // sends the client's and `get-software-information`, and records hello,
 // refused or the result. The tunnel is break-glass's; the session is the
 // class's token.

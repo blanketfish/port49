@@ -5,6 +5,7 @@ package lab
 import (
 	"fmt"
 	"net"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,3 +104,9 @@ func l59RestVariants(fxp0 string) [][]string {
 		{port, "set system services rest http addresses " + fxp0},
 	}
 }
+
+var l59MatchRe = regexp.MustCompile(`^[A-Za-z0-9_.:+-]+$`)
+
+// l59MatchWord is whether s is safe inside the CLI's `match "..."`: a plain
+// word, with nothing the CLI reads as a command, a pipe, help or a line edit.
+func l59MatchWord(s string) bool { return l59MatchRe.MatchString(s) }

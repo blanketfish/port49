@@ -5,7 +5,6 @@ package lab
 import (
 	"encoding/base64"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -119,7 +118,7 @@ func (l *lab) l59DeviceDebug(t *testing.T, cell string, secrets func() []string,
 // dropped says so in numbers.
 func (l *lab) l59ServiceLog(t *testing.T, match string, secrets func() []string) string {
 	t.Helper()
-	if match == "" || strings.ContainsAny(match, "\"\\\n") {
+	if !l59MatchWord(match) {
 		t.Fatalf("INVALID: the log match %q is not a plain word", match)
 	}
 	c := l.l59BreakGlassCLI(t, "the service log")
@@ -139,11 +138,12 @@ func (l *lab) l59ServiceLog(t *testing.T, match string, secrets func() []string)
 	return fmt.Sprintf("%s\nfilter drops: %s", string(kept), drops.String())
 }
 
-// l59Secrets is poolSecrets plus, for each minted pair, the base64 of
-// user:token (the REST basic-auth form), which a log or a header can carry.
+// l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always
+// in the list, plus, for each minted pair, the base64 of user:token (the REST
+// basic-auth form), which a log or a header can carry.
 func l59Secrets(l *lab) func() []string {
 	return func() []string {
-		out := poolSecrets()
+		out := ddKnownSecrets(poolSecrets())
 		runSeedsMu.Lock()
 		seeds := append([]labcreds.SeedToken(nil), runSeeds...)
 		runSeedsMu.Unlock()

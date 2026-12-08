@@ -5,6 +5,8 @@ package lab
 import (
 	"slices"
 	"testing"
+
+	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
 
 const l59ConnectionsOut = `Active Internet connections (including servers)
@@ -63,5 +65,31 @@ func TestL59RestVariants(t *testing.T) {
 	}
 	if len(v[1]) != 2 || v[1][1] != "set system services rest http addresses 10.0.0.15" {
 		t.Errorf("second variant = %v", v[1])
+	}
+}
+
+func TestL59MatchWord(t *testing.T) {
+	for _, bad := range []string{"x\rrequest system reboot", "a?", "a\tb", "\x15", `a"b`, "", "a b", "a|b", `a\b`, "a\nb"} {
+		if l59MatchWord(bad) {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	for _, ok := range []string{"p49-l59", "sshd", "10.0.0.1:830"} {
+		if !l59MatchWord(ok) {
+			t.Errorf("%q must pass", ok)
+		}
+	}
+}
+
+// The lab TACACS+ key is always in the secret list, whatever the pool holds.
+func TestL59SecretsHoldTheLabKey(t *testing.T) {
+	found := false
+	for _, s := range l59Secrets(nil)() {
+		if s == labcreds.Key {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the lab TACACS+ key is missing from l59Secrets")
 	}
 }
