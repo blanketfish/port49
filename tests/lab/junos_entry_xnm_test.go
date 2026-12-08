@@ -322,12 +322,12 @@ const xnmClientHello = `<?xml version="1.0" encoding="us-ascii"?>` + "\n" +
 
 // entryXnm opens a JUNOScript session over the device's xnm-ssh service
 // (TCP 3220) with the next token: the SSH connection rides break-glass's
-// direct-tcpip channel to 127.0.0.1:3220 inside the VM, as REST's does, so
+// direct-tcpip channel to target (127.0.0.1:3220 for L26c) inside the VM, as REST's does, so
 // no port needs forwarding through vrnetlab. It reads the device's greeting,
 // sends the client's and `get-software-information`, and records hello,
 // refused or the result. The tunnel is break-glass's; the session is the
 // class's token.
-func (l *lab) entryXnm(t *testing.T, r l26cRun) {
+func (l *lab) entryXnm(t *testing.T, r l26cRun, target, rpcKey, rpc string) {
 	t.Helper()
 	const key = "xnm-ssh"
 	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
@@ -338,14 +338,14 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun) {
 	defer tunnel.Close()
 	off := l.mark()
 	user, secret := l.nextLogin(t)
-	nc, err := tunnel.Dial("tcp", "127.0.0.1:3220")
+	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
-		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to 3220: "+oneLine(err.Error())
+		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error())
 		return
 	}
 	cfg := labSSHConfig(user, secret)
 	cfg.Timeout = 60 * time.Second
-	sc, chans, reqs, err := ssh.NewClientConn(nc, "127.0.0.1:3220", cfg)
+	sc, chans, reqs, err := ssh.NewClientConn(nc, target, cfg)
 	if err != nil {
 		nc.Close()
 		cell := "not observed"
@@ -393,9 +393,9 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun) {
 	if r.cells[key] != "hello" {
 		return
 	}
-	fmt.Fprint(stdin, xnmClientHello+"<rpc><get-software-information/></rpc>\n")
+	fmt.Fprint(stdin, xnmClientHello+"<rpc>"+rpc+"</rpc>\n")
 	reply := strings.TrimPrefix(out.wait(60*time.Second, "</rpc-reply>", "<xnm:error"), greeting)
-	r.outs[xnmRPCKey], r.cells[xnmRPCKey] = firstLines(reply, 12), xnmRPCCell(reply, out.isClosed())
+	r.outs[rpcKey], r.cells[rpcKey] = firstLines(reply, 12), xnmRPCCell(reply, out.isClosed())
 	fmt.Fprint(stdin, "</junoscript>\n")
 }
 
@@ -459,7 +459,7 @@ func TestL26cEntryXnm(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: port49d with %s: %v", v.name, v.attrs, err)
 			}
-			l.entryXnm(t, r)
+			l.entryXnm(t, r, "127.0.0.1:3220", xnmRPCKey, "<get-software-information/>")
 		}
 		bootAfter := l.entryUptime(t)
 		alive, aliveWhy := xnmAlive(bootBefore, bootAfter, runs["C"].cells[xnmRPCKey], time.Since(started))

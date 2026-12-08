@@ -516,12 +516,12 @@ func scpRead(c *ssh.Client, path string) (int64, error) {
 }
 
 // entryREST asks the REST API for the configuration's host name, through an
-// SSH connection's direct-tcpip channel to 127.0.0.1:3000 inside the VM (so no
+// SSH connection's direct-tcpip channel to target (host:port inside the VM; so no
 // port needs forwarding through vrnetlab), with a token as basic auth. The
 // tunnel is break-glass's: who carries the TCP stream says nothing about the
 // request, and a token spent on it is one fewer for the cells. The request is
 // the class's token, since REST authenticates each request (L15).
-func (l *lab) entryREST(t *testing.T, r l26cRun) {
+func (l *lab) entryREST(t *testing.T, r l26cRun, target string) {
 	t.Helper()
 	const key = "rest: get-configuration"
 	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
@@ -534,11 +534,11 @@ func (l *lab) entryREST(t *testing.T, r l26cRun) {
 	var dialErr error
 	hc := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
-			c, err := tunnel.Dial("tcp", "127.0.0.1:3000")
+			c, err := tunnel.Dial("tcp", target)
 			dialErr = err
 			return c, err
 		}}}
-	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/rpc", strings.NewReader(getConfigHost))
+	req, _ := http.NewRequest(http.MethodPost, "http://"+target+"/rpc", strings.NewReader(getConfigHost))
 	req.Header.Set("Content-Type", "application/xml")
 	req.SetBasicAuth(user, secret)
 	resp, err := hc.Do(req)
@@ -633,7 +633,7 @@ func TestL26cEntryScripts(t *testing.T) {
 					r.cells["op url: script"] = "not observed"
 				}
 				c.Close()
-				l.entryREST(t, r)
+				l.entryREST(t, r, "127.0.0.1:3000")
 			} else {
 				// The login sets port49d's reply for the scp token after it.
 				c, run, _ := l.junosLogin(t, "scripts Vw", v.attrs)
