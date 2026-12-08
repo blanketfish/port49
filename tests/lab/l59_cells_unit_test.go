@@ -172,7 +172,8 @@ func TestL59FileVerdict(t *testing.T) {
 		{"W reached", fr, fr, fr, fr, fr, "reached"},
 		{"W reached, staged read refused", fr, fr, fr, rf, fr, "reached"},
 		{"runs nowhere", fr, fr, rf, fr, rf, "runs nowhere"},
-		{"control refused config, W refused", fr, fr, rf, fr, rf, "runs nowhere"},
+		{"runs nowhere, staged read refused for W", fr, fr, rf, rf, rf, "runs nowhere"},
+		{"control refused config, W not observed", fr, fr, rf, fr, "not observed", "not measured"},
 		{"control never reached service", fr, rf, rf, rf, rf, "not measured"},
 		{"both staged reads refused", fr, rf, fr, rf, rf, "not measured"},
 		{"break-glass failed", rf, fr, fr, fr, rf, "not measured"},
@@ -188,7 +189,7 @@ func TestL59FileVerdict(t *testing.T) {
 }
 
 func TestL59Closable(t *testing.T) {
-	closes, open := l59Closable(map[string]string{"rest": "deny", "xnm-ssh": "reached", "scp": "absent"})
+	closes, open := l59Closable(map[string]string{"rest": "deny", "xnm-ssh": "reached", "scp": "absent", "cli": "runs nowhere"})
 	if !closes || len(open) != 0 {
 		t.Errorf("all graded: closes = %v, open = %v", closes, open)
 	}
@@ -196,13 +197,31 @@ func TestL59Closable(t *testing.T) {
 	if closes || !slices.Equal(open, []string{"ftp", "xnm-ssl"}) {
 		t.Errorf("two open: closes = %v, open = %v", closes, open)
 	}
+	if closes, _ := l59Closable(map[string]string{}); closes {
+		t.Error("an empty map must not close")
+	}
+	if closes, _ := l59Closable(nil); closes {
+		t.Error("a nil map must not close")
+	}
+	closes, open = l59Closable(map[string]string{"rest": "deny", "b": ""})
+	if closes || !slices.Equal(open, []string{"b"}) {
+		t.Errorf("empty verdict: closes = %v, open = %v", closes, open)
+	}
+	closes, open = l59Closable(map[string]string{"rest": "deny", "c": "denied"})
+	if closes || !slices.Equal(open, []string{"c"}) {
+		t.Errorf("typo verdict: closes = %v, open = %v", closes, open)
+	}
 }
 
+// The stop follows W's raw outcome, not the grade: a denied user reading a
+// file is a security item even when the control or the tunnel did not measure.
 func TestL59StopReason(t *testing.T) {
-	if l59StopReason("files", "scp", "reached") == "" {
-		t.Error("files/reached must stop")
+	for _, w := range []string{"file read", "wrote"} {
+		if l59StopReason("files", "scp", w) == "" {
+			t.Errorf("files family, W %q must stop", w)
+		}
 	}
-	for _, c := range [][3]string{{"rpc", "rest", "reached"}, {"files", "scp", "deny"}, {"files", "scp", "not measured"}, {"cli", "x", "reached"}} {
+	for _, c := range [][3]string{{"rpc", "rest", "result"}, {"cli", "x", "result"}, {"files", "scp", "refused"}, {"files", "scp", "not observed"}, {"files", "scp", "login refused"}, {"files", "scp", "absent"}} {
 		if r := l59StopReason(c[0], c[1], c[2]); r != "" {
 			t.Errorf("%v must not stop, got %q", c, r)
 		}

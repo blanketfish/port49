@@ -115,6 +115,12 @@ func l59MatchWord(s string) bool { return l59MatchRe.MatchString(s) }
 // observed) plus absent (the service is not on the device), file read and
 // wrote.
 
+// l26cReached is a cell that reaches past a deny: an RPC result, a hello, a
+// shell, `op url` taken to the file.
+func l26cReached(cell string) bool {
+	return cell == "result" || cell == "hello" || cell == "shell" || cell == "accepted"
+}
+
 // l59Reached is a cell that got past the deny to the service.
 func l59Reached(cell string) bool {
 	return l26cReached(cell) || cell == "file read" || cell == "wrote"
@@ -167,23 +173,27 @@ func l59FileVerdict(bg, cStaged, cConfig, wStaged, wConfig string) string {
 	return "not measured"
 }
 
-// l59Closable is whether every cell has a verdict; open lists the ones that
-// do not, sorted.
+// l59Closable is whether every cell has a graded verdict (absent, reached,
+// deny or runs nowhere); open lists the others, an empty or mistyped verdict
+// among them, sorted. An empty map closes nothing.
 func l59Closable(verdicts map[string]string) (closes bool, open []string) {
 	for cell, v := range verdicts {
-		if v == "not measured" {
+		switch v {
+		case "absent", "reached", "deny", "runs nowhere":
+		default:
 			open = append(open, cell)
 		}
 	}
 	slices.Sort(open)
-	return len(open) == 0, open
+	return len(verdicts) > 0 && len(open) == 0, open
 }
 
-// l59StopReason is why the run must stop and tell the lead: a file read the
-// denied user reached is a finding, not a table row.
-func l59StopReason(family, cell, verdict string) string {
-	if family == "files" && verdict == "reached" {
-		return "the denied user read a file through " + cell + ": stop and report"
+// l59StopReason is why the run must stop and tell the lead: a denied user
+// that read or wrote a file (w, its raw outcome) is a security item whatever
+// the grade, so no break-glass or tunnel gate applies.
+func l59StopReason(family, cell, w string) string {
+	if family == "files" && l59Reached(w) {
+		return "the denied user reached a file through " + cell + ": stop and report"
 	}
 	return ""
 }

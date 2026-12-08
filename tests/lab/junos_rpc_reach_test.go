@@ -442,12 +442,6 @@ func cellOr(r l26cRun, k string) string {
 	return "—"
 }
 
-// l26cReached is a cell that reaches past a deny: an RPC result, a hello, a
-// shell, `op url` taken to the file.
-func l26cReached(cell string) bool {
-	return cell == "result" || cell == "hello" || cell == "shell" || cell == "accepted"
-}
-
 // l26cVerdict reads the table: an RPC is reachable from a projected CLI where
 // any probe reached past the deny in P or F. It is not where every P and F
 // cell is a refusal, each isolated by C reaching (or R reaching where C's
