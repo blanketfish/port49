@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
@@ -341,5 +342,44 @@ func TestL59ProbeReached(t *testing.T) {
 		if l59ProbeReached(c) {
 			t.Errorf("%q must not count as reached", c)
 		}
+	}
+}
+
+// replyOnRPC is a device stand-in: it answers an <rpc> write with a host name
+// and records every write.
+type replyOnRPC struct {
+	out    *xnmOut
+	writes strings.Builder
+}
+
+func (r *replyOnRPC) Write(p []byte) (int, error) {
+	r.writes.Write(p)
+	if strings.Contains(string(p), "<get-configuration>") {
+		r.out.Write([]byte("<rpc-reply><configuration><system><host-name>x</host-name></system></configuration></rpc-reply>"))
+	}
+	return len(p), nil
+}
+
+// xnm-ssh is logged in by SSH: no request-login is sent for it; the others send it.
+func TestL59XnmExchangeSSHLoginSkipsRequestLogin(t *testing.T) {
+	run := func(ssh bool) (l59Exchange, string) {
+		var out xnmOut
+		out.Write([]byte("<junoscript version=\"1.0\">"))
+		w := &replyOnRPC{out: &out}
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			if !ssh {
+				out.Write([]byte("<rpc-reply><status>success</status></rpc-reply>"))
+			}
+		}()
+		return l59XnmExchange(w, &out, "u", "s", ssh), w.writes.String()
+	}
+	x, w := run(true)
+	if x.rpc != "result" || strings.Contains(w, "request-login") {
+		t.Errorf("ssh: rpc %q, writes %q", x.rpc, w)
+	}
+	x, w = run(false)
+	if x.rpc != "result" || !strings.Contains(w, "request-login") {
+		t.Errorf("token: rpc %q, writes %q", x.rpc, w)
 	}
 }
