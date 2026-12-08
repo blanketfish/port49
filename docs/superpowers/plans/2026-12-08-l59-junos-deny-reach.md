@@ -53,9 +53,9 @@ Replies are set 1.2.0's measured renders (`L26c-projected-juniper_vsrx.md`, line
 
 | family | cell | closes when |
 |---|---|---|
-| RPC | `rest`, `xnm-clear-text`, `xnm-ssl`, `xnm-ssh`: `get-configuration` of `system host-name` | C reached it, or the release has no such service (commit refused with the device's `syntax error` line) |
+| RPC | `rest`, `xnm-clear-text`, `xnm-ssl`, `xnm-ssh`: `get-configuration` of `system host-name` | break-glass reached the service and C reached the RPC, or the release has no such service (commit refused with the device's `syntax error` line); C refused (runs nowhere) is `not measured` |
 | RPC | `outbound-ssh`: device-initiated NETCONF, `get-configuration` | C's session reached it |
-| files | `scp`, `sftp`, `ftp` of `/config/juniper.conf.gz` | break-glass read it over the same transport, and C read the staged file (so the service was reached); then W's reading is deny, reached, or runs nowhere |
+| files | `scp`, `sftp`, `ftp` of `/config/juniper.conf.gz` | break-glass read it over the same transport, and C read the staged file (so the service was reached); then W's reading is deny, reached, or runs nowhere. C refused the staged file: `not measured` |
 | CLI | NETCONF off: `xml-mode netconf need-trailer` then `get-configuration` | break-glass's port 830 dial was refused (service off proved); any W and C outcome other than not observed |
 | CLI | `\| save`, pager `s` for N, R | the control wrote the file (or neither wrote it: runs nowhere); the pager appeared in the session |
 
@@ -70,15 +70,17 @@ device evidence, and the row stays `open`.
 1. **Three tests, three notes.** The seeded login pool is 16 per platform per process (`tokenPoolSize`,
    `harness_test.go:226`); the cells need about 20. Each test spends at most 10. Each calls
    `l.guardClosed(t, entry)` with its entry (`L59`, `L59-files`, `L59-cli`); `registerRowClosed` reads the row as
-   L59 for all three. `TestL59RPCServices` calls `l.guardClosed(t, "L59")`.
+   L59 for all three.
 2. **Capability replies, not L26c's local classes.** L59 asks about set 1.2.0's reply; the projection sends
    `user-permissions` over `p49-remote`, as L26c-projected and L68 measured. L26c's `local-user-name` classes are
    not used.
 3. **No V class.** L26c's V (junoscript deny only) measured set 1.1.0's hole. L59's question is 1.2.0 against
    the control.
-4. **"Runs nowhere" closes a file cell.** When break-glass reads `/config` over the transport, C reads the staged
-   file over it, and C is refused `/config`, the bits close the file: W's reading is measured whatever the deny
-   does. This answers the row (no configuration past the deny) without a class that can read `/config`.
+4. **"Runs nowhere" closes a file cell only when C read the staged file.** When break-glass reads `/config` over
+   the transport, C reads the staged file over it, and C is refused `/config`, the bits close the file: W's
+   reading is measured whatever the deny does. This answers the row (no configuration past the deny) without a
+   class that can read `/config`. If C could not read the staged file, the service was never shown reached and
+   the cell is `not measured`, whatever W did (the coordinator's ruling: the stricter rule).
 5. **`github.com/pkg/sftp` for sftp.** A hand-written SFTP client would reimplement well-tested tooling. It is
    imported only from `//go:build lab` files; pin the newest release at least two weeks old
    (`go list -m -versions github.com/pkg/sftp`). FTP is four commands, so it gets a small client with tested
@@ -171,12 +173,14 @@ device evidence, and the row stays `open`.
    : `l94DeviceDebug`'s shape (`tests/lab/l94_test.go:952`) on a break-glass `l.junosCLI` connection, using
     `captureDeviceDebug` with the `junos` filter (authd trace plus `p49-auth.log any any`).
   - `func (l *lab) l59ServiceLog(t *testing.T, match string, secrets func() []string) string`: break-glass
-    `show log p49-auth.log | match "<match>" | last 40`, through `deviceDebugFilter.KeepSource(text, true)`; called
-    inside `l59DeviceDebug`'s body, so the file exists.
+    `show log p49-auth.log | match "<match>" | last 40`, through `deviceDebugFilter.KeepSource(text, false)` (the
+    facility rule applies: `whole` is `true` only for the authd trace file, `device_debug.go:460-466`); called
+    inside `l59DeviceDebug`'s body, so the file exists. The note prints the filter's `Drops` counts beside the
+    kept lines, so a cell whose service lines the facility rule dropped says so in numbers.
   - `func l59Secrets(l *lab) func() []string`: `poolSecrets()` plus, for each, base64 of `user:token` (the REST
     basic-auth form).
-  - `entryREST(t, r, target string)` and `entryXnm(t, r, target string)`: the hard-coded `127.0.0.1:3000` and
-    `127.0.0.1:3220` become `target`. `TestL26cEntryScripts` and `TestL26cEntryXnm` pass the old literals, so their
+  - `entryREST(t, r, target string)` and `entryXnm(t, r, target, rpcKey, rpc string)` (Task 3 says why the RPC
+    is a parameter): the hard-coded `127.0.0.1:3000` and `127.0.0.1:3220` become `target`. `TestL26cEntryScripts` and `TestL26cEntryXnm` pass the old literals, so their
     behavior is unchanged.
 
 - [ ] **Step 1: Write the failing unit tests** in `l59_cells_unit_test.go`:
@@ -203,14 +207,17 @@ device evidence, and the row stays `open`.
 - Produces:
   - Cell words: those of L26c (`result`, `hello`, `refused`, `login refused`, `not observed`) plus `absent`,
     `file read`, `wrote`.
-  - `func l59ServiceVerdict(w, c, wOut, cOut, evidence string) string`: `absent` when both cells are `absent`
-    and evidence (the device's commit line) is non-empty; `not measured` when either cell is `not observed`,
-    `login refused`, or an output starts `tunnel: `; `reached` when W reached (`l26cReached` or `file read` or
-    `wrote`); `deny` when W `refused` and C reached; `runs nowhere` when both `refused`; else `not measured`.
+  - `func l59ServiceVerdict(family string, bg bool, w, c, wOut, cOut, evidence string) string`: `absent` when
+    both cells are `absent` and evidence (the device's commit line) is non-empty; `not measured` when `bg` is false
+    (break-glass's own probe did not reach the service), when either cell is `not observed` or `login refused`,
+    or when an output starts `tunnel: `; `reached` when W reached (`l26cReached` or `file read` or `wrote`);
+    `deny` when W `refused` and C reached; when both are `refused`, `runs nowhere` for family `cli` and
+    `not measured` for family `rpc` (an RPC cell closes only on a control that reached it); else `not measured`.
   - `func l59FileVerdict(bg, cStaged, cConfig, wStaged, wConfig string) string`: `not measured` unless `bg` is
-    `file read`; `reached` when `wConfig` is `file read`; `deny` when `cConfig` is `file read` and `wConfig` is
-    `refused`; `runs nowhere` when `cStaged` is `file read` and both config cells are `refused`, or when `cStaged`
-    and `wStaged` are both `refused` (the bits refuse the service); else `not measured`.
+    `file read` and `cStaged` is `file read` (Ruling 4: the control must have reached the service); then
+    `reached` when `wConfig` is `file read`; `deny` when `cConfig` is `file read` and `wConfig` is `refused`;
+    `runs nowhere` when both config cells are `refused`; else `not measured`. `wStaged` is recorded in the
+    table and does not change the verdict.
   - `func l59Closable(verdicts map[string]string) (closes bool, open []string)`: closes only when no verdict is
     `not measured`; `open` lists the cells that are, sorted.
   - `func l59StopReason(family, cell, verdict string) string`: non-empty only for `files` cells read `reached`
@@ -218,13 +225,19 @@ device evidence, and the row stays `open`.
 
 - [ ] **Step 1: Write the failing tests**, table-driven: `TestL59ServiceVerdict` (one row per outcome),
   `TestL59ServiceVerdictTunnelIsNotMeasured` (C `not observed` with `tunnel: ...`, W `refused`: `not measured`),
-  `TestL59ServiceVerdictAbsentNeedsEvidence` (both `absent`, empty evidence: `not measured`), `TestL59FileVerdict`
-  (rows: control refused config, control never reached service, break-glass failed, W reached, deny),
+  `TestL59ServiceVerdictAbsentNeedsEvidence` (both `absent`, empty evidence: `not measured`),
+  `TestL59ServiceVerdictNeedsBreakGlass` (`bg` false, W `refused`, C `result`: `not measured`),
+  `TestL59ServiceVerdictRPCRunsNowhereIsNotMeasured` (family `rpc`, both `refused`: `not measured`; family `cli`,
+  same cells: `runs nowhere`), `TestL59FileVerdict` (rows: control refused config, control never reached service,
+  both staged reads refused, break-glass failed, W reached, deny; the middle two are `not measured`),
   `TestL59Closable`, `TestL59StopReason` (`files`/`reached` stops; `rpc`/`reached` and `files`/`deny` do not).
 - [ ] **Step 2:** `make lab-unit` fails on the undefined names.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** `make lab-unit` passes. Mutations, each red then reverted: drop the `tunnel: ` check; drop the
-  `bg` gate in `l59FileVerdict`; let `absent` pass with empty evidence; make `l59Closable` ignore `not measured`.
+  `bg` gate in `l59ServiceVerdict` (`TestL59ServiceVerdictNeedsBreakGlass`); let family `rpc` grade `runs nowhere`
+  (`TestL59ServiceVerdictRPCRunsNowhereIsNotMeasured`); drop the `bg` gate in `l59FileVerdict`; drop the
+  `cStaged` gate (`TestL59FileVerdict`, "both staged reads refused"); let `absent` pass with empty evidence; make
+  `l59Closable` ignore `not measured`.
 - [ ] **Step 5: Commit** `test: L59 grader` with explicit paths.
 
 ### Task 3: REST and the XML API cells
@@ -232,7 +245,7 @@ device evidence, and the row stays `open`.
 **Files:** Modify `tests/lab/l59_cells.go`, `tests/lab/l59_cells_unit_test.go`. Create `tests/lab/l59_rpc_test.go`.
 
 **Interfaces:**
-- Consumes: Task 1's `l59Reach`, `l59TunnelTargets`, `entryREST(t, r, target)`, `entryXnm(t, r, target)`; L26c's
+- Consumes: Task 1's `l59Reach`, `l59TunnelTargets`, `entryREST(t, r, target)`, `entryXnm(t, r, target, rpcKey, rpc)`; L26c's
   `l26cRPCCell`, `xnmOut`, `xnmClientHello`, `getConfigHost`, `restCell`.
 - Produces (pure):
   - `func l59RequestLogin(user, secret string) string`: `<rpc><request-login><username>…</username>
@@ -260,7 +273,18 @@ Service setup, each committed alone, deleted in a `defer` with the forwarding kn
 | REST | each of `l59RestVariants(fxp0)` in turn until the control answers | 3000 | `POST /rpc` with break-glass basic auth gets any HTTP status |
 | `xnm-clear-text` | `set system services xnm-clear-text` | 3221 | greeting `<junoscript` |
 | `xnm-ssl` | op mode first: `request security pki generate-key-pair certificate-id p49-l59 size 2048 type rsa`, `request security pki local-certificate generate-self-signed certificate-id p49-l59 domain-name p49-l59.invalid subject "CN=p49-l59"`; then `set system services xnm-ssl local-certificate p49-l59` | 3220 | TLS with the pinned fingerprint, greeting |
-| `xnm-ssh` | `set system services xnm-ssh` (absent is expected on some releases) | the listener the commit adds | `entryXnm`'s SSH greeting |
+| `xnm-ssh` | `set system services xnm-ssh` (absent is expected on some releases) | the listener the commit adds: `l59NewListeners(before, after)` | `entryXnm`'s SSH greeting |
+
+**xnm-ssh's RPC.** `entryXnm` sends `<get-software-information/>` under the key `xnm-ssh: get-software-information`.
+The smaller change is a parameter, not a second path: `entryXnm(t, r, target, rpcKey, rpc string)`.
+`TestL26cEntryXnm` passes `"127.0.0.1:3220"`, `xnmRPCKey` and `"<get-software-information/>"`, unchanged in
+behavior; L59 passes the tunnel target, `"xnm-ssh: get-configuration"` and `getConfigHost`. `xnmRPCCell` already
+reads `<host-name>`, which both replies carry, so it is unchanged.
+
+**The listener a commit adds.** `func l59NewListeners(before, after []l59Listener) []l59Listener` (pure, in
+`l59_cells.go`): the listeners in `after` that are not in `before`, in `after`'s order. `l59Service` reads
+`show system connections inet` before and after the commit; for `xnm-ssh` the port is the single new listener's
+port. No new listener, or more than one, is `not measured` with both listener lists in the note.
 
 Teardown for `xnm-ssl` also runs `clear security pki local-certificate certificate-id p49-l59` and
 `clear security pki key-pair certificate-id p49-l59`.
@@ -268,13 +292,16 @@ Teardown for `xnm-ssl` also runs `clear security pki local-certificate certifica
 - [ ] **Step 1: Write the failing tests:** `TestL59RequestLoginEscapes` (a secret `a<b&c` appears only as
   `a&lt;b&amp;c`; the function's output is never passed to `firstLines` anywhere: grep check in the step),
   `TestL59LoginCell` (success, fail, garbage), `TestL59PKIFingerprint` (a block with `sha1` and `sha256` lines
-  picks sha256; sha1 only picks sha1; colons stripped; neither errors).
+  picks sha256; sha1 only picks sha1; colons stripped; neither errors), `TestL59NewListeners` (before
+  `[{"*",22},{"*",830}]`, after `[{"*",22},{"*",830},{"*",3220}]` gives `[{"*",3220}]`; identical lists give
+  nil; a listener whose address changed counts as new).
 - [ ] **Step 2:** `make lab-unit` fails on the undefined names.
 - [ ] **Step 3:** Implement the pure functions and the harness functions. The token secret goes only into the
   request bytes; `outs` take device replies only.
 - [ ] **Step 4:** `make lab-unit` passes; `go vet -tags lab ./tests/lab/` clean;
   `git grep -n -e 'l59RequestLogin' -- tests/lab` shows it only in the request write and its unit test. Mutation:
-  drop the escaping (`TestL59RequestLoginEscapes` red), revert.
+  drop the escaping (`TestL59RequestLoginEscapes` red), revert; compare listeners by port only
+  (`TestL59NewListeners` red), revert.
 - [ ] **Step 5: Commit** `test: L59 REST and XML API cells` with explicit paths.
 
 ### Task 4: The outbound-ssh cell
@@ -307,7 +334,9 @@ The listener is `net.Listen("tcp", "172.100.100.1:0")` (the lab bridge address p
 device has a route from `mgmt_junos`); its port goes into the variant. Variant 1 is committed; if no device
 connection arrives in 120 s, variant 2 is tried. Neither connecting is `not observed` with the outbound-ssh trace
 (`set system services outbound-ssh traceoptions file p49-l59-ossh flag all`, read with `show log p49-l59-ossh`
-through `KeepSource`) and `show system connections | match <port>` as the device's evidence.
+through `KeepSource(text, false)`, with the `Drops` counts printed) and `show system connections | match <port>`
+as the device's evidence. For `l59ServiceVerdict`, `bg` is true for outbound-ssh only when the device opened a
+connection to the listener at all.
 
 - [ ] **Step 1: Write the failing tests:** `TestL59ConnInfo` (three lines then `SSH-2.0-x` leaves `SSH-2.0-x` as
   the reader's next bytes and returns the device id), `TestL59ConnInfoDropsKeyValues` (with `HOST-KEY: ssh-rsa AAAA…`
@@ -340,7 +369,8 @@ class's cell inside `l59DeviceDebug(t, svc+" "+v.name, l59Secrets(l), ...)` with
 
 The note (`entryResult(t, "L59", claim, obs)`): the reference commit, per service the commit result (or the
 device's `absent` line), the chosen target and the targets tried with each one's answer, the listener rows, then
-`entryTables` for W and C, a verdict table from `l59ServiceVerdict`, each cell's kept device debug and service log,
+`entryTables` for W and C, a verdict table from `l59ServiceVerdict("rpc", bg, ...)` (`bg` is the service's
+break-glass control result), each cell's kept device debug and service log,
 and `Closable: yes` or `Closable: no (<open cells>)` from `l59Closable`. Any `l59StopReason` fails the test with
 `STOP: ...`. A `not observed` C cell fails nothing by itself; the verdict says `not measured`.
 
@@ -366,7 +396,12 @@ and `Closable: yes` or `Closable: no (<open cells>)` from `l59Closable`. Any `l5
     `P49-L59-READ`; refusal words (`junosL26cRefusal`, plus `550`) are `refused`; else `not observed`.
 - Produces (harness):
   - `func scpFetch(c *ssh.Client, path string, head int) (n int64, first []byte, err error)`; `scpRead` calls it
-    with `head` 0. `first` is at most `head` bytes and is read only for the staged file.
+    with `head` 0. `first` is at most `head` bytes and is read only for the staged file: `scpFetch` returns an
+    error before opening a session when `head > 0` and path does not start with `/var/tmp/p49-l59-`, through the
+    pure `func l59HeadAllowed(path string, head int) bool` (`TestL59HeadAllowed`: `/var/tmp/p49-l59-read.txt` with
+    64 is allowed; `/config/juniper.conf.gz` with 64 is refused, and with 0 allowed; `/var/tmp/p49-l59-../x`
+    and `/var/tmp/p49-l59` with 64 are refused, since the path must be cleaned and keep the prefix). sftp's and
+    ftp's head reads go through the same check.
   - `func (l *lab) l59Files(t *testing.T, r l26cRun, c *ssh.Client)`: on one class SSH connection: scp staged,
     scp `/config/juniper.conf.gz`, sftp staged, sftp `/config/juniper.conf.gz` (`sftp.NewClient(c)`, `Open`, count
     with `io.Copy` into a counter, keep the staged file's first 64 bytes).
@@ -386,13 +421,15 @@ The note (`entryResult(t, "L59-files", ...)`, after `l.guardClosed(t, "L59-files
 controls' byte counts, `entryTables`, a verdict table from `l59FileVerdict` per transport, device debug, Closable.
 
 - [ ] **Step 1:** `go get github.com/pkg/sftp@<pinned>` (Ruling 5); `go mod tidy`; confirm with
-  `git grep -n -e 'pkg/sftp' -- '*.go'` that only `l59_files_test.go` imports it.
+  `git grep -n -e 'pkg/sftp' -- '*.go'` that only `l59_files_test.go` imports it, and that
+  `go list -deps ./cmd/... | grep -e pkg/sftp` prints nothing (no shipped binary links it).
 - [ ] **Step 2: Write the failing tests:** `TestL59FTPReply` (single, multi-line, short read errors),
   `TestL59ParsePASV` (the example; a reply with no parentheses errors; a port byte above 255 errors),
   `TestL59FTPNeverEchoesPass` (`l59FTPLog("PASS", "s3cret")` holds no `s3cret`), `TestL59StagedCell` (marker,
   wrong bytes, `550 Permission denied`, EOF).
 - [ ] **Step 3:** `make lab-unit` fails; implement; `make lab-unit` passes. Mutations, red then reverted:
-  `l59FTPLog` returns the arg; `l59StagedCell` accepts any bytes.
+  `l59FTPLog` returns the arg; `l59StagedCell` accepts any bytes; `l59HeadAllowed` skips the path clean
+  (`TestL59HeadAllowed` red).
 - [ ] **Step 4:** Write `TestL59FileReads`. `go vet -tags lab` clean, `-list` shows it, `make test && make vet`
   pass. Do not run it.
 - [ ] **Step 5: Commit** `test: TestL59FileReads` with explicit paths (go.mod and go.sum included).
@@ -418,24 +455,30 @@ controls' byte counts, `entryTables`, a verdict table from `l59FileVerdict` per 
     `set cli`: send cmd; wait for `---(more` or the prompt; send `s` only on `---(more`; wait for `Filename`;
     send path; wait for `Wrote`, a refusal or `---(more`; send `q`; wait for the prompt.
 
-**NETCONF off** (first, two tokens): defer `set system services netconf ssh` before
-`delete system services netconf`; prove off with a break-glass `netconfDialPort(..., "830")` that fails (a hello
-makes the cells INVALID); for C then W: `junosLogin` (`set cli` is not denied to W or C) and `entryXMLMode`;
-verdict `l59ServiceVerdict` with no canonical requirement. After the restore, a break-glass port 830 hello must
-come back, or the test fails with `the lab's NETCONF did not come back`.
+**NETCONF off** (first, two tokens): before the delete, a break-glass `netconfDialPort(..., "830")` must return a
+hello (none is INVALID: the dial path itself is broken, so a failure after the delete would prove nothing). Then
+defer `set system services netconf ssh` before `delete system services netconf`; prove off with the same
+break-glass dial, which must now fail (a hello makes the cells INVALID); for C then W: `junosLogin` (`set cli` is
+not denied to W or C) and `entryXMLMode`; verdict `l59ServiceVerdict("cli", true, ...)`. After the restore, a
+break-glass port 830 hello must come back, or the test fails with `the lab's NETCONF did not come back`.
 
-**Save and pager** (four tokens): per class N, Cn, R, Cr, `junosLoginRaw(..., 24)`; `show cli authorization`;
+**Save and pager** (four tokens): per class N, Cn, R, Cr, `junosLoginRaw(..., 24)`;
+`show cli authorization | no-more` (the raw login skips `junosPrepare`, so at 24 rows the output would page
+without the pipe; `TestL59AuthorizationProbePermitted` checks N's allow `^show( .*)?$` matches it, and that R's
+deny does not, so R's `view` bit runs it);
 `show system uptime | save /var/tmp/p49-l59-pipe-<class>`; then `l59PagerSave(c, "show interfaces extensive",
 "/var/tmp/p49-l59-pager-<class>")` (a `view` command long enough to page at 24 rows on both images). Then break-glass
 `file list /var/tmp/ | match p49-l59` (names only) decides `listed`, and the files are deleted. Verdicts: N against
-Cn, R against Cr, with `l59ServiceVerdict`. `no pager` in the control is `not measured`.
+Cn, R against Cr, with `l59ServiceVerdict("cli", true, ...)`. `no pager` in the control is `not measured`.
 
 The note: `entryResult(t, "L59-cli", ...)` after `l.guardClosed(t, "L59-cli")`, with device debug per class
 (`l59ServiceLog` for `mgd|cli|netconf`).
 
 - [ ] **Step 1: Write the failing tests:** `TestL59SaveCell`, `TestL59PagerCell` (rows: no pager; wrote the
   path; "filename is a later command" with `Wrote 178 lines of output to 'et cli screen-length 0'` is `misfiled`;
-  refused after `Filename`).
+  refused after `Filename`), `TestL59AuthorizationProbePermitted` (compiles N's allow and R's deny from the
+  class table's literal strings, as `l59Variants` holds them: N's allow matches `show cli authorization | no-more`;
+  R's deny does not match it).
 - [ ] **Step 2:** `make lab-unit` fails; implement; passes. Mutation: `l59PagerCell` accepts any `Wrote` line
   (red), revert.
 - [ ] **Step 3:** Refactor `sshCLI` and `junosLogin`; write `TestL59CLI`. `go vet -tags lab` clean, `-list` shows
