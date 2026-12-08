@@ -289,3 +289,14 @@ func l59AbsentLine(text string) string {
 	}
 	return ""
 }
+
+// l59CommitAbsent is whether a failed commit shows the service absent: only a
+// syntax error from the service's own commit (phase "service"). The forwarding
+// knob's phase and every other error say nothing about the service.
+func l59CommitAbsent(phase, errText string) bool {
+	return phase == "service" && l59AbsentLine(errText) != ""
+}
+
+// l59ProbeReached is whether a break-glass probe's final cell proves the
+// service ran: an RPC result.
+func l59ProbeReached(cell string) bool { return cell == "result" }

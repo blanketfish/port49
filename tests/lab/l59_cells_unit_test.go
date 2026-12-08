@@ -311,3 +311,35 @@ func TestL59ScrubAndAbsentLine(t *testing.T) {
 		t.Errorf("absent line = %q, want empty", got)
 	}
 }
+
+// The service commit alone decides `absent`: a syntax error there. A knob
+// phase error, a certificate error or any other commit error is never absent.
+func TestL59CommitVerdict(t *testing.T) {
+	syn := "applying [set system services xnm-ssl]: x\n  ^syntax error, expecting <statement>"
+	cases := []struct {
+		name, phase, text string
+		want              bool
+	}{
+		{"syntax error on the service commit", "service", syn, true},
+		{"certificate error on the service commit", "service", "error: local-certificate p49-l59 not found", false},
+		{"other commit error", "service", "error: commit failed", false},
+		{"a knob syntax error alone", "knob", syn, false},
+	}
+	for _, c := range cases {
+		if got := l59CommitAbsent(c.phase, c.text); got != c.want {
+			t.Errorf("%s: absent = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Break-glass reach proves the service ran, not that a socket accepted.
+func TestL59ProbeReached(t *testing.T) {
+	if !l59ProbeReached("result") {
+		t.Error("result must count")
+	}
+	for _, c := range []string{"hello", "refused", "login refused", "not observed", ""} {
+		if l59ProbeReached(c) {
+			t.Errorf("%q must not count as reached", c)
+		}
+	}
+}

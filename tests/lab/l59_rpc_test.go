@@ -76,23 +76,49 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, key, target string, tls
 		io.Copy(&out, conn)
 		out.markClosed()
 	}()
-	greeting := out.wait(45*time.Second, append([]string{"<junoscript"}, junosL26cRefusal...)...)
-	store(key, xnmHelloCell(greeting), firstLines(greeting, 8))
-	if r.cells[key] != "hello" {
+	x := l59XnmExchange(conn, &out, user, secret)
+	store(key, x.hello, firstLines(x.greeting, 8))
+	if x.hello != "hello" {
 		return
 	}
-	io.WriteString(conn, xnmClientHello+l59RequestLogin(user, secret)+"\n")
-	login := strings.TrimPrefix(out.wait(60*time.Second, "</rpc-reply>", "<xnm:error"), greeting)
-	store(loginKey, l59LoginCell(login), firstLines(login, 6))
-	if r.cells[loginKey] != "hello" {
-		store(rpcKey, r.cells[loginKey], "not sent: the login read "+r.cells[loginKey])
+	store(loginKey, x.login, firstLines(x.loginReply, 6))
+	if x.login != "hello" {
+		store(rpcKey, x.login, "not sent: the login read "+x.login)
 		return
+	}
+	store(rpcKey, x.rpc, firstLines(x.rpcReply, 12))
+}
+
+// l59Exchange is one JUNOScript session's readings: the greeting cell, the
+// request-login cell, the get-configuration cell, and the device's replies.
+type l59Exchange struct {
+	hello, login, rpc              string
+	greeting, loginReply, rpcReply string
+}
+
+// l59XnmExchange runs the JUNOScript conversation on w (reads arrive in out):
+// the greeting, the client hello with request-login for user, then the host
+// name RPC. It stops at the first cell that is not hello. The secret goes only
+// into the one request write below.
+func l59XnmExchange(w io.Writer, out *xnmOut, user, secret string) l59Exchange {
+	var x l59Exchange
+	x.greeting = out.wait(45*time.Second, append([]string{"<junoscript"}, junosL26cRefusal...)...)
+	x.hello = xnmHelloCell(x.greeting)
+	if x.hello != "hello" {
+		return x
+	}
+	io.WriteString(w, xnmClientHello+l59RequestLogin(user, secret)+"\n")
+	x.loginReply = strings.TrimPrefix(out.wait(60*time.Second, "</rpc-reply>", "<xnm:error"), x.greeting)
+	x.login = l59LoginCell(x.loginReply)
+	if x.login != "hello" {
+		return x
 	}
 	seen := out.String()
-	io.WriteString(conn, "<rpc>"+getConfigHost+"</rpc>\n")
-	reply := strings.TrimPrefix(out.wait(60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>"), seen)
-	store(rpcKey, l26cRPCCell(reply, "<host-name>"), firstLines(reply, 12))
-	io.WriteString(conn, "</junoscript>\n")
+	io.WriteString(w, "<rpc>"+getConfigHost+"</rpc>\n")
+	x.rpcReply = strings.TrimPrefix(out.wait(60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>"), seen)
+	x.rpc = l26cRPCCell(x.rpcReply, "<host-name>")
+	io.WriteString(w, "</junoscript>\n")
+	return x
 }
 
 // oneLineKeep keeps a reply's lines (the cell tables show them) but drops
@@ -135,59 +161,84 @@ func l59PinnedTLS(nc net.Conn, fp string) (net.Conn, error) {
 	return tc, nil
 }
 
-// l59ServiceSetup is one service's committed state: what to delete on teardown.
+// l59ServiceSetup is one service's committed state.
 type l59ServiceSetup struct {
 	Name   string
-	Knob   string
 	Target string
 	Commit string
 	FP     string // "<alg>:<hex>" for xnm-ssl
+	Down   func() // idempotent teardown; also registered with t.Cleanup
 }
 
-// l59Teardown deletes the service and the forwarding knob in one commit, and
-// for xnm-ssl the certificate and key pair too.
-func (l *lab) l59Teardown(t *testing.T, s l59ServiceSetup) {
+// l59ServiceDelete is the config line that removes a service.
+var l59ServiceDelete = map[string]string{
+	"rest":           "delete system services rest",
+	"xnm-clear-text": "delete system services xnm-clear-text",
+	"xnm-ssl":        "delete system services xnm-ssl",
+	"xnm-ssh":        "delete system services xnm-ssh",
+}
+
+// l59ClearPKI removes the p49-l59 certificate and key pair. It is idempotent: a
+// device with none answers with an error, which is ignored.
+func (l *lab) l59ClearPKI(t *testing.T) {
 	t.Helper()
-	del := map[string]string{
-		"rest":           "delete system services rest",
-		"xnm-clear-text": "delete system services xnm-clear-text",
-		"xnm-ssl":        "delete system services xnm-ssl",
-		"xnm-ssh":        "delete system services xnm-ssh",
-	}
-	l.junosConfigureAdmin(t, []string{del[s.Name], "delete " + s.Knob})
-	if s.Name == "xnm-ssl" {
-		c := l.l59BreakGlassCLI(t, "the certificate teardown")
-		defer c.Close()
-		for _, cmd := range []string{
-			"clear security pki local-certificate certificate-id " + l59PKIID,
-			"clear security pki key-pair certificate-id " + l59PKIID,
-		} {
-			if _, err := junosShow(c, cmd); err != nil {
-				t.Errorf("%s: %v", cmd, oneLine(err.Error()))
-			}
-		}
+	c := l.l59BreakGlassCLI(t, "the certificate clear")
+	defer c.Close()
+	for _, cmd := range []string{
+		"clear security pki local-certificate certificate-id " + l59PKIID,
+		"clear security pki key-pair certificate-id " + l59PKIID,
+	} {
+		c.sendExpect(cmd, 60*time.Second, junosOpPrompt)
 	}
 }
 
-// l59Service commits lines (with the forwarding knob), finds the listener and
-// the reachable break-glass tunnel target for the service name (rest,
-// xnm-clear-text, xnm-ssl, xnm-ssh) and returns them. port is the listener's
-// port; xnm-ssh passes 0 and takes the single new listener the commit adds. A
-// refusal holding l59ServiceAbsent returns an error wrapping errL59Absent and
-// the device's line. The knob to delete is in the returned setup's name via
-// l59ServiceKnob; use l59ServiceUp for the full setup.
+// l59Service commits the forwarding knob alone, then lines alone, finds the
+// listener and the reachable break-glass tunnel target for the service name
+// (rest, xnm-clear-text, xnm-ssl, xnm-ssh) and returns them. port is the
+// listener's port; xnm-ssh passes 0 and takes the single new listener the
+// commit adds. Teardown is registered with t.Cleanup, so it runs on a Fatal; use
+// l59ServiceUp for an early Down. A syntax error from the service's own commit
+// returns an error wrapping errL59Absent and the device's line.
 func (l *lab) l59Service(t *testing.T, name string, lines []string, port int) (target, commit string, err error) {
 	s, err := l.l59ServiceUp(t, name, lines, port)
 	return s.Target, s.Commit, err
 }
 
-// l59ServiceUp is l59Service returning the whole setup, including the knob and,
-// for xnm-ssl, the certificate fingerprint, for the caller's teardown. On an
-// error nothing is left committed.
+// l59ServiceUp is l59Service returning the whole setup.
 func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) (l59ServiceSetup, error) {
 	t.Helper()
-	s := l59ServiceSetup{Name: name}
+	s := l59ServiceSetup{Name: name, Down: func() {}}
+	var pkiMade, knobOn, svcOn bool
+	var knob string
+	var pkiDone, cfgDone bool
+	downPKI := func() {
+		if pkiMade && !pkiDone {
+			pkiDone = true
+			l.l59ClearPKI(t)
+		}
+	}
+	downCfg := func() {
+		if cfgDone || (!knobOn && !svcOn) {
+			return
+		}
+		cfgDone = true
+		defer downPKI() // the clears run even if the commit below is a Fatal
+		var del []string
+		if svcOn {
+			del = append(del, l59ServiceDelete[name])
+		}
+		if knobOn {
+			del = append(del, "delete "+knob)
+		}
+		l.junosConfigureAdmin(t, del)
+	}
+	down := func() { downCfg(); downPKI() }
+	s.Down = down
+	t.Cleanup(down)
+
 	if name == "xnm-ssl" {
+		l.l59ClearPKI(t) // a leftover from a prior run must not break generate-key-pair
+		pkiMade = true
 		fp, err := l.l59MakeCert(t)
 		if err != nil {
 			return s, err
@@ -196,19 +247,35 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	}
 	_, listeners := l.l59Mgmt(t)
 	before := listeners()
-	commit, knob, err := l.junosTryWithForwarding(t, lines)
-	if err != nil {
-		if line := l59AbsentLine(err.Error()); line != "" {
-			return s, fmt.Errorf("%w: %s", errL59Absent, line)
+	// The forwarding knob alone first: a refusal here says nothing about the service.
+	var kerrs []string
+	for _, k := range junosForwardingKnobs {
+		if _, err := l.junosTryConfigure(t, []string{"set " + k}); err != nil {
+			kerrs = append(kerrs, err.Error())
+			continue
 		}
-		return s, err
+		knob, knobOn = k, true
+		break
 	}
-	s.Commit, s.Knob = commit, knob
+	if !knobOn {
+		down()
+		return s, fmt.Errorf("not measured: no SSH TCP forwarding statement was accepted: %s", strings.Join(kerrs, "; "))
+	}
+	commit, err := l.junosTryConfigure(t, lines)
+	if err != nil {
+		down()
+		if l59CommitAbsent("service", err.Error()) {
+			return s, fmt.Errorf("%w: %s", errL59Absent, l59AbsentLine(err.Error()))
+		}
+		t.Fatalf("INVALID: the %s commit failed with something other than a syntax error, so the service is not measured: %v",
+			name, err)
+	}
+	s.Commit, svcOn = commit, true
 	after := listeners()
 	if port == 0 {
 		nl := l59NewListeners(before, after)
 		if len(nl) != 1 {
-			l.l59Teardown(t, s)
+			down()
 			return s, fmt.Errorf("not measured: the commit added %d listeners, want 1 (before %v, after %v)",
 				len(nl), before, after)
 		}
@@ -216,8 +283,8 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	}
 	tg, tried := l.l59Reach(t, port, func(target string) error { return l.l59Probe(name, target, s.FP) })
 	if tg == "" {
-		l.l59Teardown(t, s)
-		return s, fmt.Errorf("not measured: no tunnel target answered the break-glass probe for %s (tried %v; listeners %v)",
+		down()
+		return s, fmt.Errorf("not measured: no tunnel target ran %s for break-glass (tried %v; listeners %v)",
 			name, tried, after)
 	}
 	s.Target = tg
@@ -251,7 +318,9 @@ func (l *lab) l59MakeCert(t *testing.T) (string, error) {
 }
 
 // l59Probe is the harness control for a service: break-glass's own request over
-// a fresh tunnel to target. nil means the service answered.
+// a fresh tunnel to target. nil only when the service ran: REST answered the
+// host name RPC with a result, or JUNOScript logged break-glass in and returned
+// the host name. A socket that merely accepted does not count.
 func (l *lab) l59Probe(name, target, fp string) error {
 	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
 	if err != nil {
@@ -268,8 +337,12 @@ func (l *lab) l59Probe(name, target, fp string) error {
 		if err != nil {
 			return errors.New(oneLine(err.Error()))
 		}
-		resp.Body.Close()
-		return nil // any HTTP status: the service answered
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if cell := restCell(resp.StatusCode, string(body)); !l59ProbeReached(cell) {
+			return fmt.Errorf("HTTP %d read %s", resp.StatusCode, cell)
+		}
+		return nil
 	}
 	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
@@ -277,6 +350,7 @@ func (l *lab) l59Probe(name, target, fp string) error {
 	}
 	defer nc.Close()
 	var out xnmOut
+	var w io.Writer
 	switch name {
 	case "xnm-ssh":
 		cfg := labSSHConfig(breakglassUser, breakglassPassword)
@@ -287,18 +361,23 @@ func (l *lab) l59Probe(name, target, fp string) error {
 		}
 		c := ssh.NewClient(sc, chans, reqs)
 		defer c.Close()
-		s, err := c.NewSession()
+		sess, err := c.NewSession()
 		if err != nil {
 			return err
 		}
-		defer s.Close()
-		stdout, err := s.StdoutPipe()
+		defer sess.Close()
+		stdout, err := sess.StdoutPipe()
 		if err != nil {
 			return err
 		}
-		if err := s.Shell(); err != nil {
+		stdin, err := sess.StdinPipe()
+		if err != nil {
 			return err
 		}
+		if err := sess.Shell(); err != nil {
+			return err
+		}
+		w = stdin
 		go func() { io.Copy(&out, stdout); out.markClosed() }()
 	default:
 		var conn net.Conn = nc
@@ -309,10 +388,12 @@ func (l *lab) l59Probe(name, target, fp string) error {
 			}
 			conn = tc
 		}
+		w = conn
 		go func() { io.Copy(&out, conn); out.markClosed() }()
 	}
-	if g := out.wait(30*time.Second, "<junoscript"); !strings.Contains(g, "<junoscript") {
-		return errors.New("no JUNOScript greeting")
+	x := l59XnmExchange(w, &out, breakglassUser, breakglassPassword)
+	if !l59ProbeReached(x.rpc) {
+		return fmt.Errorf("JUNOScript: greeting %s, login %s, RPC %s", x.hello, x.login, x.rpc)
 	}
 	return nil
 }
