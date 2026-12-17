@@ -38,13 +38,18 @@ on [Key rotation](key-rotation.md).
 
 ## First commands
 
-The policy tools run offline against the policy and inventory files, so nothing needs a broker. Check that the
-policy loads and passes its tests, then ask why one subject gets what it gets on one device:
+Run these on a workstation that has your policy and inventory files. They work offline, so no broker is needed.
 
-```sh
-port49 policy test --policy policy.yaml --inventory inventory.yaml
-port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
-```
+1. Check that the policy loads and passes its tests. Look for a last line that counts tests and failures, such as
+   `2 tests, 0 failed`:
 
-`policy test` ends with a count of tests and failures. `explain` prints the subject, the grants that matched, the roles,
-the level and the session age.
+    ```sh
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    ```
+
+2. Ask why one subject gets what it gets on one device. Look for the subject, the grants that matched, the roles, the
+   level and the session age:
+
+    ```sh
+    port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
+    ```
