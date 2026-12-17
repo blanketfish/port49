@@ -18,7 +18,7 @@ Find your symptom, then follow its link. Every entry has the same parts, in the 
 | Every login fails, or devices ask for a local password | [Cannot log in to any device](#i-cannot-log-in-to-any-device) |
 | A local account is refused on a device | [Device break-glass does not work](#break-glass-does-not-work) |
 | A session ended early | [A session ended early](#my-session-ended-early) |
-| `port49 token` or `port49 ssh` says the principal was revoked | [The principal was revoked](#it-says-the-principal-was-revoked) |
+| `port49 token` or `port49 ssh` says the principal was revoked | [The principal was revoked](#it-says-the-principal-was-revoked-at) |
 | `port49 revoke`, `port49 directory` or another admin command is refused | [An admin command is refused](#an-admin-command-is-refused) |
 | `port49 ssh` sends the device an empty password | [`port49 ssh` sends an empty password](#port49-ssh-sends-an-empty-password) |
 | An alert fired | [Alerts](#an-alert-fired) |
@@ -164,7 +164,7 @@ the denial names the cause.
 - Set `session.staleness_ceiling` to `0s` to quiet `context_stale`. That removes the limit on how old a
   verification may be.
 
-### "The principal was revoked" {#it-says-the-principal-was-revoked}
+### "The principal was revoked" {#it-says-the-principal-was-revoked-at}
 
 **You see:** `port49 token` or `port49 ssh` prints `this principal was revoked at <time>; nothing is minted
 for it until an operator lifts the revocation (port49 revoke --lift)`. For a certificate revoked at its CA:
