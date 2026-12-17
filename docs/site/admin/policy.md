@@ -91,19 +91,20 @@ widening is intended. [Policy tests](policy-tests.md) has the keys and a worked 
 
 ## Checking a change
 
-Run these before every merge, and in CI:
+Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
 
 ```sh
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
 ```
 
-To check, `policy test` ends with a count such as `2 tests, 0 failed` and exits 0. `explain` prints the subject, the
-grants that matched, the roles, the level and the session age for that device.
+Look for these results. `policy test` ends with a count such as `2 tests, 0 failed` and exits 0. `explain` prints the
+subject, the grants that matched, the roles, the level and the session age for that device.
 
-On the server, after an edit and before any restart, run `sudo -u port49d port49d check-config`. A reload that is
-refused keeps the old bundle and sets `port49_policy_file_refused`, but the file stays on disk for the next
-restart. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says what the check covers.
+On the server (where port49d runs), after an edit and before any restart, run `sudo -u port49d port49d check-config`.
+A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`, but the bad file stays on disk and
+the next restart refuses it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
+what the check covers.
 
 ### port49 policy diff
 

@@ -75,13 +75,17 @@ test passes on any device.
 
 ## Clearing a diff finding
 
-The test that clears each `policy diff` label is in the [diff's table](policy-review.md#port49-policy-diff). The test
-must be in the new file and must pass. A test that asserts only `api` does not clear a `PRINCIPAL` or `USERNAME` change,
-and a `USERNAME` change is cleared by a test naming any one of the subject's principals. A `PRINCIPAL` change whose new
-subject gains API rights also needs `api:` with the subject's whole list. A test that expects `deny` never clears a widening, since it cannot tell a deny
-rewritten narrower from one rewritten wider. Once a test clears a label, the diff still prints the change, in lowercase
-and marked, and passes: `EXPANDS:` becomes `expands (a policy test exercises it):`, and `RAISES:` becomes
-`raises (a session test asserts it):`.
+The test that clears each `policy diff` label is in the [diff's table](policy-review.md#port49-policy-diff). The rules:
+
+1. The test must be in the new file and must pass.
+2. A test that asserts only `api` does not clear a `PRINCIPAL` or `USERNAME` change.
+3. A `USERNAME` change is cleared by a test naming any one of the subject's principals.
+4. A `PRINCIPAL` change whose new subject gains API rights also needs `api:` with the subject's whole list.
+5. A test that expects `deny` never clears a widening, since it cannot tell a deny rewritten narrower from one rewritten
+   wider.
+
+Once a test clears a label, the diff still prints the change, in lowercase and marked, and passes: `EXPANDS:` becomes
+`expands (a policy test exercises it):`, and `RAISES:` becomes `raises (a session test asserts it):`.
 
 ## A worked example
 
