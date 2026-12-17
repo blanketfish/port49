@@ -1,7 +1,9 @@
 package lab
 
 import (
+	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +47,7 @@ func TestDeviceDebugRedactsALargeSecretPool(t *testing.T) {
 
 // A secret whose forms straddle the index/regexp split (forms of seven, eight
 // and nine bytes, and one with a non-ASCII byte) is redacted by each matcher.
-func TestDeviceDebugRedactionChunkBoundary(t *testing.T) {
+func TestDeviceDebugRedactionIndexRegexpBoundary(t *testing.T) {
 	forms := []string{"fkbnd7q", "fkbnd8qx", "fkbnd9qxy", "fkbndéqxy"}
 	redact := ddRedactSecrets(append(ddFakeSecrets(50), forms...))
 	for i, f := range forms {
@@ -57,7 +59,7 @@ func TestDeviceDebugRedactionChunkBoundary(t *testing.T) {
 
 // A form the index finds and one the regexp finds that overlap in the line
 // merge into one redaction; separate ones are each redacted.
-func TestDeviceDebugRedactionMergesOverlapAcrossChunks(t *testing.T) {
+func TestDeviceDebugRedactionMergesIndexAndRegexpOverlap(t *testing.T) {
 	forms := []string{"abcdefghi", "ghijk"} // indexed, regexp
 	redact := ddRedactSecrets(forms)
 	if got := redact("x abcdefghijk y"); got != "x <redacted> y" {
@@ -138,13 +140,93 @@ func TestDeviceDebugRedactionSmallListUnchanged(t *testing.T) {
 	}
 }
 
-// An alternation Go cannot compile never panics: the function withholds the
-// line. (A chunk limit of zero bytes is not reachable, so this checks the
-// largest single form, which compiles alone.)
-func TestDeviceDebugRedactionNeverPanicsOnHugeForm(t *testing.T) {
+// A huge indexed form never reaches the regexp and still redacts.
+func TestDeviceDebugRedactionHugeFormIsIndexed(t *testing.T) {
 	huge := strings.Repeat("k", 200<<10)
 	redact := ddRedactSecrets([]string{huge, "short1"})
-	if got := redact("a short1 b"); got != "a <redacted> b" && got != ddRedacted {
+	if got := redact("a short1 b " + huge); got != "a <redacted> b <redacted>" {
 		t.Errorf("a huge form changed what the redaction does: %q", got)
+	}
+}
+
+// A regexp that does not compile never panics: every line is withheld.
+func TestDeviceDebugRedactionCompileFailureWithholdsEveryLine(t *testing.T) {
+	orig := ddCompileRedact
+	t.Cleanup(func() { ddCompileRedact = orig })
+	ddCompileRedact = func(string) (*regexp.Regexp, error) { return nil, errors.New("too big") }
+	redact := ddRedactSecrets([]string{"short1", "abcdefgh123"})
+	for _, in := range []string{"a short1 b", "nothing here", ""} {
+		if got := redact(in); got != ddRedacted {
+			t.Errorf("redact(%q) = %q, want the line withheld", in, got)
+		}
+	}
+}
+
+// Overlapping occurrences of two forms never leave a piece of either: the
+// first probe has a regexp form that moves the combined scan past an indexed
+// form; the second two indexed forms that overlap.
+func TestDeviceDebugRedactionOverlappingFormsLeaveNoTail(t *testing.T) {
+	cases := []struct {
+		name  string
+		forms []string
+		line  string
+		want  string
+	}{
+		{"regexp then indexed", []string{"qrst", "stuvwxyz01", "0123456789abcdefghij"}, "qrstuvwxyz0123456789abcdefghij", "<redacted>"},
+		{"indexed then indexed", []string{"abcdefghij", "efghijklmnopqrstuvwxyz"}, "abcdefghijklmnopqrstuvwxyz", "<redacted>"},
+		{"indexed hides regexp", []string{"abcdefghij", "ghijklm"}, "abcdefghijklm", "<redacted>"},
+	}
+	for _, c := range cases {
+		if got := ddRedactSecrets(c.forms)(c.line); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Forms given shortest first (a bucket the sort must order) still redact whole.
+func TestDeviceDebugRedactionBucketsAreSortedLongestFirst(t *testing.T) {
+	redact := ddRedactSecrets([]string{"abcdefgh12", "abcdefgh1234567"})
+	if got := redact("x abcdefgh1234567 y"); got != "x <redacted> y" {
+		t.Errorf("a shorter form in the bucket left a tail: %q", got)
+	}
+}
+
+// A line with U+017F or U+212A, which (?i) folds to s and k, is withheld whole
+// when the index is in use.
+func TestDeviceDebugRedactionWithholdsFoldAmbiguousLines(t *testing.T) {
+	redact := ddRedactSecrets([]string{"fakesecret1", "short1"})
+	for _, in := range []string{"a fakeſecret1 b", "a faKesecret1 b"} {
+		if got := redact(in); got != ddRedacted {
+			t.Errorf("redact(%q) = %q, want the line withheld", in, got)
+		}
+	}
+	if got := redact("a fakesecret1 b"); got != "a <redacted> b" {
+		t.Errorf("an ordinary line was withheld: %q", got)
+	}
+}
+
+// A list of empty forms redacts nothing and does not panic.
+func TestDeviceDebugRedactionEmptyFormsAreIdentity(t *testing.T) {
+	if got := ddRedactSecrets([]string{""})("keep abc"); got != "keep abc" {
+		t.Errorf("an empty form changed the line: %q", got)
+	}
+}
+
+// One 20 KB line with a secret at each end redacts both, and fast.
+func TestDeviceDebugRedactionLongLineIsFast(t *testing.T) {
+	secrets := ddFakeSecrets(3000)
+	forms := ddSecretForms(secrets)
+	redact := ddRedactSecrets(forms)
+	filler := strings.Repeat("lorem ipsum ", 1700)
+	line := secrets[7] + filler + secrets[2999]
+	start := time.Now()
+	got := redact(line)
+	if strings.Contains(got, secrets[7]) || strings.Contains(got, secrets[2999]) {
+		t.Error("a secret survived in a long line")
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("a 20 KB line took %v, want under 2s", d)
+	} else {
+		t.Logf("20 KB line: %v", d)
 	}
 }

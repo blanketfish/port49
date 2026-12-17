@@ -378,6 +378,10 @@ func ddIsASCII(s string) bool {
 	return true
 }
 
+// ddCompileRedact compiles the regexp of the short and non-ASCII forms. It is a
+// variable so a test can make the compile fail.
+var ddCompileRedact = regexp.Compile
+
 // ddRedactSecrets compiles forms once into a function that replaces every one
 // of them in a line with <redacted>, leftmost and longest, any case. Long ASCII
 // forms are found by a literal index on their first ddPrefixLen bytes, so a
@@ -412,35 +416,43 @@ var ddRedactSecrets = func(forms []string) func(string) string {
 	var re *regexp.Regexp
 	if len(parts) > 0 {
 		var err error
-		if re, err = regexp.Compile(`(?i)` + strings.Join(parts, "|")); err != nil {
+		if re, err = ddCompileRedact(`(?i)` + strings.Join(parts, "|")); err != nil {
 			return func(string) string { return ddRedacted }
 		}
 		re.Longest()
 	}
 	if len(index) == 0 {
+		if re == nil {
+			return func(s string) string { return s }
+		}
 		return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
 	}
 	return func(s string) string {
+		// U+017F and U+212A fold to s and k under (?i) but not under the ASCII
+		// index: a line with one is withheld whole rather than half scrubbed.
+		if strings.ContainsAny(s, "ſK") {
+			return ddRedacted
+		}
+		// Every start is tried, so a form hidden behind another match is still
+		// found; the merge below unions the spans.
 		var spans [][2]int
 		low := ddASCIILower(s)
-		for i := 0; i+ddPrefixLen <= len(low); {
-			hit := 0
+		for i := 0; i+ddPrefixLen <= len(low); i++ {
 			for _, c := range index[low[i:i+ddPrefixLen]] {
 				if strings.HasPrefix(low[i:], c) {
-					hit = len(c)
+					spans = append(spans, [2]int{i, i + len(c)})
 					break
 				}
 			}
-			if hit == 0 {
-				i++
-				continue
-			}
-			spans = append(spans, [2]int{i, i + hit})
-			i += hit
 		}
 		if re != nil {
-			for _, m := range re.FindAllStringIndex(s, -1) {
-				spans = append(spans, [2]int{m[0], m[1]})
+			for i := 0; i < len(s); {
+				m := re.FindStringIndex(s[i:])
+				if m == nil {
+					break
+				}
+				spans = append(spans, [2]int{i + m[0], i + m[1]})
+				i += m[0] + 1
 			}
 		}
 		if len(spans) == 0 {
