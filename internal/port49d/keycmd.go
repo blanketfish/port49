@@ -22,7 +22,7 @@ import (
 // keyUsage is the one line every refusal to parse prints.
 const keyUsage = "usage: port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] " +
 	"[--daemon-user USER] [--broker-user USER], or port49d key device NAME [--dir DIR] " +
-	"[--device-owner USER] [--device-group GROUP]; a user or group given as a number is both uid and gid"
+	"[--device-owner USER] [--device-group GROUP], or port49d key inventory --dir DIR; a user or group given as a number is both uid and gid"
 
 const (
 	defaultSecretsDir = "/etc/port49/secrets"
@@ -134,6 +134,8 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 		return k.sealing(args[1:])
 	case "device":
 		return k.device(args[1:])
+	case "inventory":
+		return k.inventory(args[1:])
 	}
 	return k.usage("")
 }

@@ -657,7 +657,7 @@ The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.y
 | [`port49d init-enrollments`](#port49d-init-enrollments) | Create the directory enrollment store, beside the store, with this process's own keys. |
 | [`port49d init-issuer`](#port49d-init-issuer) | Create the broker's issuing CA in its state directory. |
 | [`port49d init-revocations`](#port49d-init-revocations) | Create the revocations file that broker.revocations_file names. |
-| [`port49d key`](#port49d-key) | Make the sealing key files, or one device's key file. |
+| [`port49d key`](#port49d-key) | Make the sealing key files, one device's key file, or the inventory service's signing key pair. |
 | [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which key group and version validate a packet captured at a device. |
 | [`port49d revoke`](#port49d-revoke) | Revoke or lift a revocation with port49d stopped, through the revocations file. |
 | [`port49d rotate-issuer`](#port49d-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
@@ -766,11 +766,12 @@ Exit codes: 0 the file was created, or was there and loads; 1 it would not; 2 us
 
 ### port49d key {#port49d-key}
 
-Make the sealing key files, or one device's key file.
+Make the sealing key files, one device's key file, or the inventory service's signing key pair.
 
 ```text
 port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] [--daemon-user USER] [--broker-user USER]
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
+port49d key inventory --dir DIR
 ```
 
 | Flag | Takes | Meaning |

@@ -88,7 +88,7 @@ var flagFuncs = map[string]string{
 }
 
 // flagSetNames lists the flag sets a command that is two forms in one takes its flags from.
-var flagSetNames = map[string][]string{"port49d key": {"key sealing", "key device"}}
+var flagSetNames = map[string][]string{"port49d key": {"key sealing", "key device", "key inventory"}}
 
 // clientCommandsAnchors is where docs/site/reference/client-commands.md says more about a command: the
 // exit codes and the output a script reads.
