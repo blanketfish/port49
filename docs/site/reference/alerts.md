@@ -156,7 +156,7 @@ file until it holds the key you intend.
 **Do this:** for `port49_admin_touch_refused` (a stolen token or a broken key) and
 `port49_per_login_mfa_refused` (a run of MFA proofs did not verify), read the `admin_touch` or
 `per_login_mfa` records for the principal and ask the person; revoke if it was not them. For a policy ticket,
-`port49 policy test` names the combinations of grants that port49 answers with a deny, and a refused policy file means an older policy
+`port49 policy test` names the users whose sessions are limited this way, and a refused policy file means an older policy
 is still serving: fix the file or its directory's mode.
 
 **Don't:** write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
@@ -434,13 +434,13 @@ increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 
 **Severity:** ticket. **For:** none.
 
-The policy in force has combinations of grants that port49 answers with a deny: those users get only the explicit allows. Run port49 policy test to name them.
+The policy in force has users whose grants port49 cannot express exactly on a device platform. Their sessions there may run only the commands port49 could express, and every other command is denied. Run port49 policy test to name them.
 
 ```promql
 port49_policy_fail_closed_compositions > 0
 ```
 
-**Source:** A policy in force with combinations of grants that port49 answers with a deny, so those users get only the explicit allows: `port49_policy_fail_closed_compositions` > 0
+**Source:** A policy in force with users whose grants port49 cannot express exactly on a device platform, so their sessions there may run only the commands port49 could express: `port49_policy_fail_closed_compositions` > 0
 
 **Why this threshold:** A standing condition of the policy, not an incident; a ticket the author sees.
 
@@ -490,7 +490,7 @@ port49_policy_bundle_matches_runner == 0
 
 **Severity:** ticket. **For:** 1m.
 
-A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker is running the store's upkeep.
+A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker running the store's upkeep has checked the policy bundle this broker serves.
 
 ```promql
 port49_broker_mint_gate_closed == 1
@@ -498,7 +498,7 @@ port49_broker_mint_gate_closed == 1
 
 **Source:** A broker that mints nothing: `port49_broker_mint_gate_closed` at 1 for a minute
 
-**Why this threshold:** The gate is closed from a start until the broker sees another process take over the store's upkeep, so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.
+**Why this threshold:** The gate is closed from a start until a takeover of the store's upkeep is done for the bundle it serves (its own or another broker's), so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.
 
 ### port49_devices_generic_platform {#port49_devices_generic_platform}
 
