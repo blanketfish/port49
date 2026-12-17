@@ -305,7 +305,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The policy in force has combinations of grants that port49 answers with a deny: those users get only the explicit allows. Run port49 policy test to name them."
+              summary: "The policy in force has users whose grants port49 cannot express exactly on a device platform. Their sessions there may run only the commands port49 could express, and every other command is denied. Run port49 policy test to name them."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_fail_closed_compositions"
   - interval: 1m
     input_series:
@@ -381,7 +381,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker is running the store's upkeep."
+              summary: "A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker running the store's upkeep has checked the policy bundle this broker serves."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_mint_gate_closed"
   - interval: 1m
     input_series:

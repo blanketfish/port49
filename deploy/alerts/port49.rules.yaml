@@ -102,7 +102,7 @@ groups:
         expr: "port49_policy_fail_closed_compositions > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "The policy in force has combinations of grants that port49 answers with a deny: those users get only the explicit allows. Run port49 policy test to name them."
+          summary: "The policy in force has users whose grants port49 cannot express exactly on a device platform. Their sessions there may run only the commands port49 could express, and every other command is denied. Run port49 policy test to name them."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_fail_closed_compositions"
       - alert: port49_policy_file_refused
         expr: "port49_policy_file_refused == 1"
@@ -130,7 +130,7 @@ groups:
         for: 1m
         labels: {severity: ticket}
         annotations:
-          summary: "A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker is running the store's upkeep."
+          summary: "A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker running the store's upkeep has checked the policy bundle this broker serves."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_mint_gate_closed"
       - alert: port49_devices_generic_platform
         expr: "port49_devices_generic_platform > 0"

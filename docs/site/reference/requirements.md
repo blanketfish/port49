@@ -79,8 +79,10 @@ must differ by far less than that.
       already spent. It widens an unspent token's window only up to that bound.
     - **A session's end time.** A session ends at its `auth_time` plus `max_session_age`. For a
       certificate login `auth_time` is the broker's own clock, and for OIDC the provider's, capped at the
-      broker's current time. Skew moves the end time by the skew. A broker behind makes a [context](../concepts/index.md#glossary) look
-      staler (`context_stale` sooner). A broker ahead cannot push a refresh time into the future.
+      broker's current time. Skew moves the end time by the skew.
+    - **A [context](../concepts/index.md#glossary)'s verification time.** It is capped at port49d's
+      clock: a broker behind makes a context look staler (`context_stale` sooner), and one ahead cannot
+      push it into the future.
 
     The memory store is one process and has one clock.
 
