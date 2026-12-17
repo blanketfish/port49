@@ -29,7 +29,8 @@ import (
 // The tunnel and the harness control are break-glass's; the session is the
 // token's.
 
-// l59PKIID is the certificate id the xnm-ssl cell generates and deletes.
+// l59PKIID is the id the xnm-ssl cell loads its certificate under in `security
+// certificates local`, and deletes.
 const l59PKIID = "p49-l59"
 
 // errL59Absent marks a service the release does not have (the commit's
@@ -184,29 +185,55 @@ type l59ServiceSetup struct {
 var l59ServiceDelete = map[string][]string{
 	"rest":           {"delete system services rest"},
 	"xnm-clear-text": {"delete system services xnm-clear-text"},
-	"xnm-ssl":        {"delete system services xnm-ssl"},
+	"xnm-ssl":        l59XnmSSLDel,
 	"xnm-ssh":        {"delete system services xnm-ssh"},
 	"ftp":            {"delete system services ftp"},
 }
 
-// l59ClearPKI removes the p49-l59 certificate and key pair. It is idempotent: a
-// device with none answers with an error, which is ignored.
-// A clear whose command could not be confirmed is returned as a note line.
-func (l *lab) l59ClearPKI(t *testing.T) (notes []string) {
+// l59XnmSSLSet and l59XnmSSLDel are the xnm-ssl cell's configuration lines.
+var l59XnmSSLSet, l59XnmSSLDel = l59XnmSSLLines()
+
+// l59RemoveXnmPEM deletes the staged certificate and key file from the device
+// (rm -f: a device with none is fine). The loaded certificate is removed by the
+// config delete in the service's teardown. A removal that could not be
+// confirmed is returned as a note line.
+func (l *lab) l59RemoveXnmPEM(t *testing.T) (notes []string) {
 	t.Helper()
-	c := l.l59BreakGlassCLI(t, "the certificate clear")
-	defer c.Close()
-	for _, cmd := range []string{
-		"clear security pki local-certificate certificate-id " + l59PKIID,
-		"clear security pki key-pair certificate-id " + l59PKIID,
-	} {
-		if _, err := c.sendExpect(cmd, 60*time.Second, junosOpPrompt); err != nil {
-			n := "PKI clear not confirmed: " + cmd + ": " + oneLine(err.Error())
-			t.Log(n)
-			notes = append(notes, n)
-		}
+	if err := l.l59Shell("rm -f " + l59XnmSSLPEM); err != nil {
+		n := "the staged xnm-ssl certificate file was not confirmed removed: " + oneLine(err.Error())
+		t.Log(n)
+		notes = append(notes, n)
 	}
 	return notes
+}
+
+// l59StageSecret writes lines to path on the device over a break-glass shell,
+// one short printf per line (a tty line holds about 1024 bytes), mode 600. Its
+// errors never carry the lines or the device's transcript: they hold a key.
+func (l *lab) l59StageSecret(path string, lines []string) error {
+	bg, err := l.junosCLI(breakglassUser, breakglassPassword)
+	if err != nil {
+		return errors.New("no break-glass CLI")
+	}
+	defer bg.Close()
+	if _, err := bg.sendExpect("start shell sh", junosPer, "$ ", "% "); err != nil {
+		return errors.New("start shell did not open")
+	}
+	if _, err := bg.sendExpect("umask 077; rm -f "+path+"; : > "+path, junosPer, "$ ", "% "); err != nil {
+		return errors.New("the file was not created")
+	}
+	for i, ln := range lines {
+		if strings.ContainsAny(ln, "'\n") {
+			return fmt.Errorf("line %d cannot be quoted", i+1)
+		}
+		if _, err := bg.sendExpect("printf '%s\\n' '"+ln+"' >> "+path, junosPer, "$ ", "% "); err != nil {
+			return fmt.Errorf("line %d was not written", i+1)
+		}
+	}
+	if _, err := bg.sendExpect("exit", junosPer, junosOpPrompt); err != nil {
+		return errors.New("the shell did not close")
+	}
+	return nil
 }
 
 // l59Service commits the forwarding knob alone, then lines alone, finds the
@@ -225,13 +252,13 @@ func (l *lab) l59Service(t *testing.T, name string, lines []string, port int) (t
 func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) (l59ServiceSetup, error) {
 	t.Helper()
 	s := l59ServiceSetup{Name: name, Down: func() {}, Notes: &[]string{}}
-	var pkiMade, knobOn, svcOn bool
+	var pemStaged, knobOn, svcOn bool
 	var knob string
-	var pkiDone, cfgDone bool
-	downPKI := func() {
-		if pkiMade && !pkiDone {
-			pkiDone = true
-			*s.Notes = append(*s.Notes, l.l59ClearPKI(t)...)
+	var pemDone, cfgDone bool
+	downPEM := func() {
+		if pemStaged && !pemDone {
+			pemDone = true
+			*s.Notes = append(*s.Notes, l.l59RemoveXnmPEM(t)...)
 		}
 	}
 	downCfg := func() {
@@ -239,7 +266,7 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 			return
 		}
 		cfgDone = true
-		defer downPKI() // the clears run even if the commit below is a Fatal
+		defer downPEM() // the file removal runs even if the commit below is a Fatal
 		var del []string
 		if svcOn {
 			del = append(del, l59ServiceDelete[name]...)
@@ -249,16 +276,21 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		}
 		l.junosConfigureAdmin(t, del)
 	}
-	down := func() { downCfg(); downPKI() }
+	down := func() { downCfg(); downPEM() }
 	s.Down = down
 	t.Cleanup(down)
 
 	if name == "xnm-ssl" {
-		*s.Notes = append(*s.Notes, l.l59ClearPKI(t)...) // a leftover from a prior run must not break generate-key-pair
-		pkiMade = true
-		fp, err := l.l59MakeCert(t)
+		// The key is made per run on the lab host, staged on the device and removed
+		// from it (config delete, then the file) by down. It is written nowhere else.
+		pemText, fp, err := l59HostCert()
 		if err != nil {
-			return s, err
+			return s, fmt.Errorf("not measured: the host certificate: %w", err)
+		}
+		pemStaged = true // set first: a half-written file is removed too
+		if err := l.l59StageSecret(l59XnmSSLPEM, strings.Split(strings.TrimSpace(pemText), "\n")); err != nil {
+			down()
+			return s, fmt.Errorf("not measured: the xnm-ssl certificate was not staged: %w", err)
 		}
 		s.FP = fp
 	}
@@ -318,32 +350,6 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	}
 	s.Target = tg
 	return s, nil
-}
-
-// l59MakeCert generates the self-signed certificate xnm-ssl needs (op mode) and
-// returns its pinned fingerprint as "<alg>:<hex>".
-func (l *lab) l59MakeCert(t *testing.T) (string, error) {
-	t.Helper()
-	c := l.l59BreakGlassCLI(t, "the xnm-ssl certificate")
-	defer c.Close()
-	for _, cmd := range []string{
-		"request security pki generate-key-pair certificate-id " + l59PKIID + " size 2048 type rsa",
-		"request security pki local-certificate generate-self-signed certificate-id " + l59PKIID +
-			` domain-name p49-l59.invalid subject "CN=p49-l59"`,
-	} {
-		if _, err := c.sendExpect(cmd, 120*time.Second, junosOpPrompt); err != nil {
-			return "", fmt.Errorf("not measured: %s: %s", cmd, oneLine(err.Error()))
-		}
-	}
-	out, err := junosShow(c, "show security pki local-certificate certificate-id "+l59PKIID+" detail")
-	if err != nil {
-		return "", fmt.Errorf("not measured: the certificate detail: %s", oneLine(err.Error()))
-	}
-	alg, fp, err := l59PKIFingerprint(out)
-	if err != nil {
-		return "", fmt.Errorf("not measured: %w", err)
-	}
-	return alg + ":" + fp, nil
 }
 
 // l59Probe is the harness control for a service: break-glass's own request over
@@ -913,7 +919,7 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 	case "xnm-clear-text":
 		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-clear-text"}, 3221)
 	case "xnm-ssl":
-		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssl local-certificate " + l59PKIID}, 3220)
+		s, err = l.l59ServiceUp(t, svc, l59XnmSSLSet, 3220)
 	case "xnm-ssh":
 		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssh"}, 0)
 	}

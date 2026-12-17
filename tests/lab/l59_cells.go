@@ -5,9 +5,17 @@ package lab
 import (
 	"bufio"
 	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"path"
 	"regexp"
@@ -245,30 +253,59 @@ func l59LoginCell(reply string) string {
 	return "not observed"
 }
 
-// l59PKIFingerprint is the certificate's sha256 fingerprint from `show
-// security pki local-certificate ... detail` if printed, else its sha1, as
-// lowercase hex without colons or spaces.
-func l59PKIFingerprint(out string) (alg, hex string, err error) {
-	found := map[string]string{}
-	for _, ln := range strings.Split(out, "\n") {
-		ln = strings.TrimSpace(ln)
-		for _, a := range []string{"sha256", "sha1"} {
-			suffix := "(" + a + ")"
-			if strings.HasSuffix(ln, suffix) {
-				v := strings.TrimSpace(strings.TrimSuffix(ln, suffix))
-				v = strings.NewReplacer(":", "", " ", "").Replace(strings.ToLower(v))
-				if v != "" {
-					found[a] = v
-				}
-			}
+// l59XnmSSLPEM is where the xnm-ssl certificate and key are staged on the
+// device. The service's `local-certificate` must name an entry under `security
+// certificates local`, which `load-key-file` fills from this file.
+const l59XnmSSLPEM = "/var/tmp/p49-l59-xnm.pem"
+
+// l59XnmSSLLines is the xnm-ssl cell's configuration: set loads the staged
+// certificate before the service names it; del removes the service first, then
+// the certificate. No line carries key material.
+func l59XnmSSLLines() (set, del []string) {
+	return []string{
+			"set security certificates local " + l59PKIID + " load-key-file " + l59XnmSSLPEM,
+			"set system services xnm-ssl local-certificate " + l59PKIID,
+		}, []string{
+			"delete system services xnm-ssl",
+			"delete security certificates local " + l59PKIID,
 		}
+}
+
+// l59HostCert makes a throwaway self-signed certificate and RSA key for one run,
+// in memory, and returns them as one PEM (key, then certificate) with the
+// certificate's pinned fingerprint "sha256:<hex>" of its DER. The key is never
+// written on the lab host; it goes only to the device and is deleted there.
+func l59HostCert() (pemText, fp string, err error) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return "", "", err
 	}
-	for _, a := range []string{"sha256", "sha1"} {
-		if v, ok := found[a]; ok {
-			return a, v, nil
-		}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 62))
+	if err != nil {
+		return "", "", err
 	}
-	return "", "", fmt.Errorf("no sha256 or sha1 fingerprint in the certificate detail")
+	tpl := &x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "p49-l59"},
+		DNSNames:     []string{"p49-l59.invalid"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		return "", "", err
+	}
+	var b bytes.Buffer
+	if err := pem.Encode(&b, &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}); err != nil {
+		return "", "", err
+	}
+	if err := pem.Encode(&b, &pem.Block{Type: "CERTIFICATE", Bytes: der}); err != nil {
+		return "", "", err
+	}
+	sum := sha256.Sum256(der)
+	return b.String(), "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
 // l59Scrub replaces every occurrence of each non-empty secret in s, so a

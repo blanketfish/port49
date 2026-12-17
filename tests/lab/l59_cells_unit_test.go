@@ -4,7 +4,11 @@ package lab
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -272,25 +276,6 @@ func TestL59LoginCell(t *testing.T) {
 		if got := l59LoginCell(in); got != want {
 			t.Errorf("l59LoginCell(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestL59PKIFingerprint(t *testing.T) {
-	both := "Certificate identifier: p49-l59\n  Fingerprint:\n    ab:CD:01:02 (sha1)\n    AA:bb:CC:dd:ee (sha256)\n"
-	alg, hex, err := l59PKIFingerprint(both)
-	if err != nil || alg != "sha256" || hex != "aabbccddee" {
-		t.Errorf("both: %q %q %v", alg, hex, err)
-	}
-	alg, hex, err = l59PKIFingerprint("  Fingerprint:\n    ab:CD:01:02 (sha1)\n")
-	if err != nil || alg != "sha1" || hex != "abcd0102" {
-		t.Errorf("sha1 only: %q %q %v", alg, hex, err)
-	}
-	alg, hex, err = l59PKIFingerprint("  Fingerprint:\n    ab cd 01 (sha1)\n    11 22 (sha256)\n")
-	if err != nil || alg != "sha256" || hex != "1122" {
-		t.Errorf("spaces: %q %q %v", alg, hex, err)
-	}
-	if _, _, err := l59PKIFingerprint("Certificate identifier: p49-l59\n"); err == nil {
-		t.Error("no fingerprint must error")
 	}
 }
 
@@ -877,5 +862,67 @@ func TestL59WaitListener(t *testing.T) {
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("the wait took %v, want it bounded near the deadline", d)
+	}
+}
+
+func TestL59XnmSSLLines(t *testing.T) {
+	set, del := l59XnmSSLLines()
+	load := "set security certificates local p49-l59 load-key-file /var/tmp/p49-l59-xnm.pem"
+	use := "set system services xnm-ssl local-certificate p49-l59"
+	li, ui := slices.Index(set, load), slices.Index(set, use)
+	if li < 0 || ui < 0 || li > ui {
+		t.Errorf("the certificate must be loaded before the service names it: %q", set)
+	}
+	for _, want := range []string{"delete system services xnm-ssl", "delete security certificates local p49-l59"} {
+		if !slices.Contains(del, want) {
+			t.Errorf("the teardown lacks %q: %q", want, del)
+		}
+	}
+	if i, j := slices.Index(del, "delete system services xnm-ssl"), slices.Index(del, "delete security certificates local p49-l59"); i > j {
+		t.Errorf("the service must go before the certificate it names: %q", del)
+	}
+	for _, ln := range append(slices.Clone(set), del...) {
+		if strings.Contains(ln, "BEGIN") || strings.Contains(ln, "PRIVATE") {
+			t.Errorf("a config line carries key material: %q", ln)
+		}
+	}
+	if !slices.Equal(l59ServiceDelete["xnm-ssl"], del) {
+		t.Errorf("the service teardown table differs from the lines' teardown: %q", l59ServiceDelete["xnm-ssl"])
+	}
+}
+
+func TestL59HostCertFingerprint(t *testing.T) {
+	pemText, fp, err := l59HostCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var der []byte
+	var sawKey bool
+	rest := []byte(pemText)
+	for {
+		var b *pem.Block
+		b, rest = pem.Decode(rest)
+		if b == nil {
+			break
+		}
+		switch b.Type {
+		case "CERTIFICATE":
+			der = b.Bytes
+		case "RSA PRIVATE KEY":
+			sawKey = true
+		}
+	}
+	if der == nil || !sawKey {
+		t.Fatalf("the PEM must hold a certificate and an RSA private key (cert %v, key %v)", der != nil, sawKey)
+	}
+	sum := sha256.Sum256(der)
+	if want := "sha256:" + hex.EncodeToString(sum[:]); fp != want {
+		t.Errorf("fingerprint %q, want %q", fp, want)
+	}
+	if _, err := tls.X509KeyPair([]byte(pemText), []byte(pemText)); err != nil {
+		t.Errorf("the certificate and key do not pair: %v", err)
+	}
+	if _, fp2, _ := l59HostCert(); fp2 == fp {
+		t.Error("two runs made the same certificate; the key must be made per run")
 	}
 }
