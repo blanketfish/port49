@@ -1455,6 +1455,29 @@ func TestL59EffectiveClosedNeedsAlive(t *testing.T) {
 	}
 }
 
+// The login name a cell spent rides beside the run's outputs, never in them:
+// L26c's notes render the outputs.
+func TestL59RunLoginIsNotAnOutput(t *testing.T) {
+	r := newL26cRun()
+	r.setLogin("alice04")
+	if got := r.login(); got != "alice04" {
+		t.Errorf("login = %q", got)
+	}
+	if len(r.outs) != 0 || len(r.cells) != 0 {
+		t.Errorf("the login leaked into the run: cells %v outs %v", r.cells, r.outs)
+	}
+	var lit l26cRun // a run built without newL26cRun records nothing and does not panic
+	lit.setLogin("x")
+	if lit.login() != "" {
+		t.Error("a bare run kept a login")
+	}
+	a, b := newL26cRun(), newL26cRun()
+	a.setLogin("alice01")
+	if b.login() != "" {
+		t.Error("one run's login showed in another")
+	}
+}
+
 // waitFrom reports the closed flag it read with the bytes it returned.
 func TestL59WaitFromReportsClosed(t *testing.T) {
 	var out xnmOut
@@ -1606,6 +1629,7 @@ func TestL59DeviceTags(t *testing.T) {
 		"Dec 17 17:27:09 vsrx mgd[5]: UI_Y: User 'alice04' noted rest: FOO: bar",               // an embedded tag
 		"Dec 17 17:27:09 vsrx mgd[6]: UI_Z: command 'x' User 'alice04'",                        // an embedded user
 		"Dec 17 17:27:10 vsrx sshd[9]: SSHD_W: noted rest: FOO: User 'alice04' x",              // an embedded tag, then a User
+		"Dec 17 17:27:11 vsrx rest-api[77]: REST_API_FOO: User 'alice04' x",                    // the REST daemon's own process name
 		"show log messages | match mgd " + secret,
 	}, "\n")
 	got := l59DeviceTags(raw, "alice04", "p49-bg")
@@ -1614,6 +1638,7 @@ func TestL59DeviceTags(t *testing.T) {
 		"jsd: JSD_FOO user=alice04",
 		"mgd: UI_CMDLINE_READ_LINE (harness)",
 		"mgd: UI_Y user=alice04",
+		"rest-api: REST_API_FOO user=alice04",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("tags = %q, want %q", got, want)

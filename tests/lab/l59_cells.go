@@ -608,7 +608,7 @@ func l59LoginOf(svc string, cells map[string]string) string {
 
 var (
 	// The syslog header (month, day, time, host), then <process>[pid]: TAG:.
-	l59TagLineRe = regexp.MustCompile(`^\S+\s+\d+\s+[\d:]+\s+\S+\s+(mgd|jsd|rest|xnm)(?:\[\d+\])?: ([A-Z][A-Z0-9_]+):\s*(.*)$`)
+	l59TagLineRe = regexp.MustCompile(`^\S+\s+\d+\s+[\d:]+\s+\S+\s+(mgd|jsd|rest-api|rest|xnm)(?:\[\d+\])?: ([A-Z][A-Z0-9_]+):\s*(.*)$`)
 	// The login the tag's message opens with.
 	l59TagUserRe = regexp.MustCompile(`^User '([A-Za-z0-9_.@-]{1,64})'`)
 )

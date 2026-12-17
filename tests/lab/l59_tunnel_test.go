@@ -308,10 +308,6 @@ func (l *lab) l59ServiceTags(t *testing.T, svc, user string) string {
 	return "device tags for " + user + " (syslog tag and login name only):\n" + b.String()
 }
 
-// l59UserKey is the run's outs key that holds the login name the class's cell
-// spent, which scopes the device tags to that class.
-const l59UserKey = "[login name]"
-
 // l59TunnelState is whether the break-glass SSH connection that carried a cell
 // still answers: a keepalive request with a reply, within 10s. A closed
 // service channel leaves the transport up; a dropped connection does not.

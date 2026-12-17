@@ -363,7 +363,7 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun, target, rpcKey, rpc string) {
 	defer l59MarkTunnel(r, tunnel, key, rpcKey) // L59's closed-session grade needs it; L26c ignores the extra keys
 	off := l.mark()
 	user, secret := l.nextLogin(t)
-	r.outs[l59UserKey] = user
+	r.setLogin(user)
 	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
 		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error())

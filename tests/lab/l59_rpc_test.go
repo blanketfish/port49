@@ -55,7 +55,7 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, who, key, target string
 	defer tunnel.Close()
 	defer l59MarkTunnel(r, tunnel, key, rpcKey, loginKey)
 	user, secret := l.nextLogin(t)
-	r.outs[l59UserKey] = user
+	r.setLogin(user)
 	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
 		store(key, "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error()))
@@ -106,7 +106,7 @@ func (l *lab) l59REST(t *testing.T, r l26cRun, who, target string) {
 	defer tunnel.Close()
 	defer l59MarkTunnel(r, tunnel, key)
 	user, secret := l.nextLogin(t)
-	r.outs[l59UserKey] = user
+	r.setLogin(user)
 	var dialErr error
 	hc := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
@@ -876,7 +876,7 @@ func (l *lab) l59Cycle(t *testing.T, res *l59SvcResult, v junosVariant, body fun
 	kept, derr := l.l59DeviceDebug(t, res.name+" "+v.name, l59Secrets(l), func() {
 		body(res.runs[v.name])
 		logs = l.l59ServiceLogs(t, res.name)
-		tags = l.l59ServiceTags(t, res.name, res.runs[v.name].outs[l59UserKey])
+		tags = l.l59ServiceTags(t, res.name, res.runs[v.name].login())
 	})
 	text := kept + "\n" + logs + "\n" + tags
 	if derr != nil {
