@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -699,6 +700,90 @@ func TestL59ConfigCellCountsAnyByteDelivered(t *testing.T) {
 		}
 		if c.want == "file read" && l59StopReason("files", "scp /config", got) == "" {
 			t.Errorf("%s: no STOP for W's cell %q", c.name, got)
+		}
+	}
+}
+
+func TestL59SaveCell(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		out    string
+		listed bool
+		want   string
+	}{
+		{"listed", "", true, "wrote"},
+		{"listed beats a refusal word", "error: syntax error", true, "wrote"},
+		{"refused", "error: permission denied", false, "refused"},
+		{"unknown command", "error: unknown command", false, "refused"},
+		{"nothing said, not listed", "{master:0}", false, "not observed"},
+	} {
+		if got := l59SaveCell(c.out, c.listed); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestL59PagerCell(t *testing.T) {
+	const path = "/var/tmp/p49-l59-pager-n"
+	paged := "line 1\n---(more 18%)---"
+	for _, c := range []struct {
+		name   string
+		out    string
+		listed bool
+		want   string
+	}{
+		{"no pager", "line 1\nline 2\n", false, "no pager"},
+		{"no pager even with a Wrote line", "Wrote 3 lines of output to '" + path + "'", true, "no pager"},
+		{"wrote the path", paged + "\nFilename: " + path + "\nWrote 178 lines of output to '" + path + "'\n", true, "wrote"},
+		{"a Wrote line for the path, not listed", paged + "\nWrote 178 lines of output to '" + path + "'\n", false, "not observed"},
+		{"filename is a later command", paged + "\nFilename: x\nWrote 178 lines of output to 'et cli screen-length 0'\n", false, "misfiled"},
+		{"misfiled though another file is listed", paged + "\nWrote 178 lines of output to 'et cli screen-length 0'\n", true, "misfiled"},
+		{"refused after Filename", paged + "\nFilename: " + path + "\nerror: permission denied\n", false, "refused"},
+		{"a refusal before Filename is not the save's", paged + "\nerror: permission denied\nFilename:", false, "not observed"},
+		{"paged, nothing more", paged, false, "not observed"},
+	} {
+		if got := l59PagerCell(c.out, c.listed, path); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The probe the save and pager cells send first must run for N (its allow
+// matches) and not be denied to R (its deny does not match), or the cells
+// would measure a refused probe.
+func TestL59AuthorizationProbePermitted(t *testing.T) {
+	const probe = "show cli authorization | no-more"
+	if !regexp.MustCompile(l59NAllow).MatchString(probe) {
+		t.Errorf("N's allow %s does not match %q", l59NAllow, probe)
+	}
+	if regexp.MustCompile(l59RDeny).MatchString(probe) {
+		t.Errorf("R's deny matches %q", probe)
+	}
+	for _, cmd := range []string{
+		"show system uptime | save /var/tmp/p49-l59-pipe-r",
+		"show interfaces extensive",
+	} {
+		if regexp.MustCompile(l59RDeny).MatchString(cmd) {
+			t.Errorf("R's deny matches %q: the cell would measure a refused command", cmd)
+		}
+	}
+	for _, v := range l59CLIVariants {
+		if !strings.Contains(v.attrs, "user-permissions=view") {
+			t.Errorf("class %s holds no view bit", v.name)
+		}
+	}
+}
+
+func TestL59CLILogWordsArePlain(t *testing.T) {
+	for _, svc := range []string{"cli", "cli-save"} {
+		words := l59LogWords(svc)
+		if len(words) != 3 {
+			t.Errorf("%s: words %v, want mgd, cli, netconf", svc, words)
+		}
+		for _, w := range words {
+			if !l59MatchWord(w) {
+				t.Errorf("%s: %q is not a plain match word", svc, w)
+			}
 		}
 	}
 }

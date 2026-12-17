@@ -728,6 +728,8 @@ func l59RPCKeys(svc string) []string {
 func l59LogWords(svc string) []string {
 	words := []string{"mgd", "jsd"}
 	switch svc {
+	case "cli", "cli-save":
+		return []string{"mgd", "cli", "netconf"}
 	case "rest":
 		words = append(words, "rest")
 	case "xnm-clear-text", "xnm-ssl":

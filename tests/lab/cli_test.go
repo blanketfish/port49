@@ -135,6 +135,12 @@ func (c *cliConn) transcript() string { return c.out.String() }
 // the device run its own CLI rather than a one-shot command interpreter, which
 // is what a configuration change needs on Junos.
 func (l *lab) sshCLI(user, password string) (*cliConn, error) {
+	return l.sshCLIRows(user, password, 200)
+}
+
+// sshCLIRows is sshCLI with a pty of rows lines: a short screen makes the
+// device page a long output without `set cli screen-length`.
+func (l *lab) sshCLIRows(user, password string, rows int) (*cliConn, error) {
 	c, err := l.dial(user, password, 60*time.Second)
 	if err != nil {
 		return nil, err
@@ -144,7 +150,7 @@ func (l *lab) sshCLI(user, password string) (*cliConn, error) {
 		c.Close()
 		return nil, err
 	}
-	if err := s.RequestPty("vt100", 200, 200, ssh.TerminalModes{ssh.ECHO: 0}); err != nil {
+	if err := s.RequestPty("vt100", rows, 200, ssh.TerminalModes{ssh.ECHO: 0}); err != nil {
 		s.Close()
 		c.Close()
 		return nil, fmt.Errorf("request pty: %w", err)

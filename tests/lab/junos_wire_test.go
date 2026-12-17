@@ -149,26 +149,8 @@ func (l *lab) junosConfigureAdmin(t *testing.T, lines []string) string {
 // run with loginErr set and no connection.
 func (l *lab) junosLogin(t *testing.T, name, attrs string) (*cliConn, junosRun, int64) {
 	t.Helper()
-	r := junosRun{name: name, attrs: attrs, outs: map[string]string{}}
-	cfg, err := l.derivedConfigCmd("junos-"+l16Slug(name), attrs, "", "")
-	if err == nil {
-		err = l.restart(cfg)
-	}
-	if err != nil {
-		t.Fatalf("%s: port49d with %s: %v", name, attrs, err)
-	}
-	off := l.mark()
-	user, secret := l.nextLogin(t)
-	r.user = user
-	c, err := l.sshCLI(user, secret)
-	if err == nil {
-		if _, err = c.expect(90*time.Second, junosOpPrompt); err != nil {
-			c.Close()
-		}
-	}
-	if err != nil {
-		r.loginErr = oneLine(err.Error())
-		r.loginRefused = isAuthRejection(err)
+	c, r, off := l.junosLoginRaw(t, name, attrs, 200)
+	if c == nil {
 		return nil, r, off
 	}
 	if err := junosPrepare(c); err != nil {
@@ -180,6 +162,36 @@ func (l *lab) junosLogin(t *testing.T, name, attrs string) (*cliConn, junosRun, 
 		t.Errorf("%s: `show cli authorization` not observed within %s: %v", name, junosPer, err)
 	} else {
 		r.auth = precReply(l16TrimEcho(out, "show cli authorization"))
+	}
+	return c, r, off
+}
+
+// junosLoginRaw is junosLogin up to the first prompt: port49d restarted with
+// attrs, one token, a pty of rows lines, and no `set cli screen-length 0`, so
+// the session pages as the device's screen does.
+func (l *lab) junosLoginRaw(t *testing.T, name, attrs string, rows int) (*cliConn, junosRun, int64) {
+	t.Helper()
+	r := junosRun{name: name, attrs: attrs, outs: map[string]string{}}
+	cfg, err := l.derivedConfigCmd("junos-"+l16Slug(name), attrs, "", "")
+	if err == nil {
+		err = l.restart(cfg)
+	}
+	if err != nil {
+		t.Fatalf("%s: port49d with %s: %v", name, attrs, err)
+	}
+	off := l.mark()
+	user, secret := l.nextLogin(t)
+	r.user = user
+	c, err := l.sshCLIRows(user, secret, rows)
+	if err == nil {
+		if _, err = c.expect(90*time.Second, junosOpPrompt); err != nil {
+			c.Close()
+		}
+	}
+	if err != nil {
+		r.loginErr = oneLine(err.Error())
+		r.loginRefused = isAuthRejection(err)
+		return nil, r, off
 	}
 	return c, r, off
 }

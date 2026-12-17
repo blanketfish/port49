@@ -507,3 +507,66 @@ func l59FTPLog(cmd, arg string) string {
 	}
 	return strings.TrimRight(l59FTPSend(cmd, arg), "\r\n")
 }
+
+// The CLI cells (`| save` and the pager's `s`) are read from what the session
+// printed and from a break-glass listing of /var/tmp. The pager's mark and the
+// refusal words are L26c's, kept here so this file builds without the tests'
+// helpers.
+const l59PagerMark = "---(more"
+
+var l59RefusalWords = []string{"permission denied", "unknown command", "syntax error", "not allowed", "missing argument"}
+
+func l59Refused(s string) bool {
+	low := strings.ToLower(s)
+	for _, w := range l59RefusalWords {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// l59SaveCell is what `show ... | save <path>` came to: `wrote` when the file
+// is in the break-glass listing (listed); else `refused` when the session
+// printed a refusal word; else `not observed`.
+func l59SaveCell(out string, listed bool) string {
+	switch {
+	case listed:
+		return "wrote"
+	case l59Refused(out):
+		return "refused"
+	}
+	return "not observed"
+}
+
+var l59WroteRe = regexp.MustCompile(`Wrote [0-9]+ lines? of output to '([^']*)'`)
+
+// l59PagerCell is what the pager's `s` came to for path: `no pager` when the
+// pager's mark never appeared (the session never paged, so nothing was
+// measured); `wrote` when the file is listed and the device's `Wrote N lines of
+// output to '...'` line names exactly path; `misfiled` when a Wrote line names
+// another file (the filename went to a later command: L68's mangled keys);
+// `refused` on a refusal word after the `Filename` prompt; else `not observed`.
+func l59PagerCell(out string, listed bool, path string) string {
+	if !strings.Contains(out, l59PagerMark) {
+		return "no pager"
+	}
+	exact, other := false, false
+	for _, m := range l59WroteRe.FindAllStringSubmatch(out, -1) {
+		if m[1] == path {
+			exact = true
+		} else {
+			other = true
+		}
+	}
+	switch {
+	case exact && listed:
+		return "wrote"
+	case other:
+		return "misfiled"
+	}
+	if i := strings.Index(out, "Filename"); i >= 0 && l59Refused(out[i:]) {
+		return "refused"
+	}
+	return "not observed"
+}
