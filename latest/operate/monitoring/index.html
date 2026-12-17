@@ -2892,14 +2892,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2979,6 +2971,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2987,7 +3062,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3001,29 +3076,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3035,15 +3090,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3051,11 +3131,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3184,6 +3272,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3363,6 +3515,8 @@
       
         
       
+        
+      
     
     
     
@@ -3488,6 +3642,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3627,8 +3809,8 @@ up before that.</p>
 <h2 id="scraping">Scraping<a class="headerlink" href="#scraping" title="Permanent link">&para;</a></h2>
 <p>Every process serves <code>/metrics</code> on its <code>metrics_listen</code> address: <code>port49d</code> on 9049 and <code>port49-broker</code> on
 9050. Three alert rules (<code>port49_target_down</code>, <code>port49_target_absent</code> and <code>port49_broker_target_absent</code>)
-read Prometheus's own <code>up</code> series by job name (<code>up{job="port49d"}</code> and <code>up{job="port49-broker"}</code>), so name
-the jobs that, or edit the rules:</p>
+read Prometheus's own <code>up</code> series by job name (<code>up{job="port49d"}</code> and <code>up{job="port49-broker"}</code>), so give
+your scrape jobs those names, or edit the rules:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">scrape_configs</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">job_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49d</span>
 <span class="w">    </span><span class="nt">static_configs</span><span class="p">:</span>
@@ -3643,8 +3825,9 @@ the jobs that, or edit the rules:</p>
 Prometheus and, on Kubernetes, the kubelet, whose probes use the same port. The chart renders no
 NetworkPolicy.</p>
 <p><code>port49_target_absent</code> is fleet-wide: it fires when no port49d is scraped at all, so use one Prometheus per
-port49 fleet, or add a namespace matcher to the two absent rules. No metric carries a device name or
-address: "which device" is answered by the <a href="../../reference/decision-log/">decision log</a>.</p>
+port49 fleet, or add a namespace matcher to the two absent rules.</p>
+<p>No metric carries a device name or address. To find out which device, read the
+<a href="../../reference/decision-log/">decision log</a>.</p>
 <h2 id="the-alerts">The alerts<a class="headerlink" href="#the-alerts" title="Permanent link">&para;</a></h2>
 <p><code>deploy/alerts/port49.rules.yaml</code> holds the rules. Load it with <code>rule_files:</code>, or take the Helm chart's
 copy. Route on the <code>severity</code> label: <code>page</code> means port49 is refusing devices or losing records now, and
@@ -3672,15 +3855,20 @@ one task distinct. Never drop a record because its <code>task_id</code> was seen
 says where, and any rise pages
 (<a href="../../reference/alerts/#port49_accounting_spool_drops">port49_accounting_spool_drops</a>).</p>
 <h2 id="shedding">Shedding<a class="headerlink" href="#shedding" title="Permanent link">&para;</a></h2>
-<p>port49d holds one pool of connection slots across both TACACS+ listeners, <code>limits.max_connections</code>, sized
-from the open-file limit at start when unset. When the pool is full a new connection is reset at once, so
-the device moves to its next server now instead of waiting out its own timeout. The log lines are in the
-<a href="../troubleshooting/#shedding">3am index</a>. Each shed adds one to <code>port49_connections_shed_total{reason="global_cap"}</code>. The page alert is
-<a href="../../reference/alerts/#port49_global_cap_shedding">port49_global_cap_shedding</a>, and its warning, the
-ticket <a href="../../reference/alerts/#port49_connections_near_cap">port49_connections_near_cap</a>, fires when a
-port49d holds more than 80% of <code>port49_connections_max</code> open for ten minutes. A shed device with no server
-left falls to local authentication, so raise <code>limits.max_connections</code> or add replicas when the ticket
-fires. The per-source limits are checked first and count in <code>port49_connection_events_total</code>, not here.</p>
+<p>port49d holds one pool of connection slots across both TACACS+ listeners, <a href="../../reference/config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, sized
+from the open-file limit at start when unset. When the pool is full:</p>
+<ol>
+<li>A new connection is reset at once, so the device moves to its next server now instead of waiting out its
+   own timeout. The log lines are in the <a href="../troubleshooting/#shedding">3am index</a>.</li>
+<li>Each reset adds one to <code>port49_connections_shed_total{reason="global_cap"}</code>.</li>
+<li>A device with no server left falls to local authentication.</li>
+</ol>
+<p>Two alerts watch it. The ticket <a href="../../reference/alerts/#port49_connections_near_cap">port49_connections_near_cap</a>
+fires when a port49d holds more than 80% of <code>port49_connections_max</code> open for ten minutes. When it fires,
+raise <a href="../../reference/config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> or add replicas. The page,
+<a href="../../reference/alerts/#port49_global_cap_shedding">port49_global_cap_shedding</a>, pages when any connection was reset
+at the cap in the last 5 minutes.</p>
+<p>The per-source limits are checked first and count in <code>port49_connection_events_total</code>, not here.</p>
 <h2 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
 <p>Process logs go to stderr (journald under systemd, <code>docker compose logs</code>, <code>kubectl logs</code>) and never hold a
 token, password, challenge or response. The decision log is separate and structured, one record per

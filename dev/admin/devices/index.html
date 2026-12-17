@@ -2781,14 +2781,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2868,6 +2860,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2876,7 +2951,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2890,29 +2965,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2924,15 +2979,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2940,11 +3020,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3073,6 +3161,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3252,6 +3404,8 @@
       
         
       
+        
+      
     
     
     
@@ -3377,6 +3531,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3521,7 +3703,7 @@
 
 
 <h1 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h1>
-<p>port49 serves unmodified network devices, so what a device does when port49 answers, refuses, errors or goes dark is the device's own behavior, measured in the lab. One page per platform says what the lab measured, what bites, and what nobody measured.</p>
+<p>port49 serves unmodified network devices, so what a device does when port49 answers, refuses, errors or stops answering (port49d closes its listeners) is the device's own behavior, measured in the lab. One page per platform says what the lab measured, what bites, and what nobody measured.</p>
 <table>
 <thead>
 <tr>
@@ -3732,7 +3914,7 @@
 </ul>
 <p>A row says only what its golden shows port49 answering. Everything else is on the device's page.</p>
 <h2 id="single-connection">Single-connection<a class="headerlink" href="#single-connection" title="Permanent link">&para;</a></h2>
-<p>Every TLS reference configuration turns <code>single-connection</code> on, and port49 offers it to NX-OS over TLS whether or not the device asks. NX-OS and IOS XR then share one connection among sessions; EOS, Junos and IOS-XE open one per login. port49d answers each session at once, so a login that waits out its failure delay (up to <code>limits.auth_failure_delay_max</code>, 2 s by default) or a request waiting on a slow store holds only its own session. The packets of one session are still answered in order.</p>
+<p>Every TLS reference configuration turns <code>single-connection</code> on, and port49 offers it to NX-OS over TLS whether or not the device asks. NX-OS and IOS XR then share one connection among sessions; EOS, Junos and IOS-XE open one per login. port49d answers each session at once, so a login that waits out its failure delay (up to <a href="../../reference/config/port49d/#limits-auth_failure_delay_max"><code>limits.auth_failure_delay_max</code></a>, 2 s by default) or a request waiting on a slow store holds only its own session. The packets of one session are still answered in order.</p>
 <p>At most 16 packets on one connection are in progress at a time, with no setting for it. A packet that breaks the protocol (a CONTINUE for a session it never started, more than 64 unfinished logins, a <code>seq_no</code> of 255) closes the connection at once, and the device's other sessions on it time out as after any close.</p>
 <p>RFC 8907 says nothing about the order of replies on a shared connection, so a reply can leave before an earlier request's reply on another session. The lab measured:</p>
 <ul>

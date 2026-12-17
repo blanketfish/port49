@@ -2906,14 +2906,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2993,6 +2985,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3001,7 +3076,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3015,29 +3090,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3049,15 +3104,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3065,11 +3145,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3198,6 +3286,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3377,6 +3529,8 @@
       
         
       
+        
+      
     
     
     
@@ -3502,6 +3656,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3657,7 +3839,7 @@ deny that matches the command, at every word. Otherwise the command is denied. T
 <li>A permit of <code>copy **</code> against a deny of <code>* * /^(tftp|ftp):/</code>: the permit names the command and the deny names the
   destination. Each wins a different word, neither dominates, and the deny stands.</li>
 </ul>
-<p>Prefer literals, <code>*</code> and classes to regexes. A regex is the one term whose reach <code>port49 policy diff</code> cannot
+<p>Prefer literals, <code>*</code> and classes to regexes. A regex is the one term whose reach <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> cannot
 enumerate. A regex in a deny may not turn case-insensitivity off, because port49 matches ignoring case and a
 case-sensitive deny could be walked past by changing the case of what is typed. A regex in a permit may.</p>
 <h3 id="output-modifiers">Output modifiers<a class="headerlink" href="#output-modifiers" title="Permanent link">&para;</a></h3>
@@ -3716,7 +3898,7 @@ attached-roles rule. It has no attribute a device could be missing, so it has no
 inventory, not a person. <code>security_log</code> makes a device joining or leaving a scope a security record in the log.</p>
 <p>It defaults to true for a scope that delivers a deny, so the log says when a device left the mitigation. A scope with
 <code>per_login_mfa</code> and a match key other than <code>name</code> must say <code>security_log: true</code> outright.</p>
-<p><code>security_log: false</code> on a deny-bearing scope is allowed, because the file chose it, and <code>port49 policy test</code> reports it:</p>
+<p><code>security_log: false</code> on a deny-bearing scope is allowed, because the file chose it, and <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports it:</p>
 <div class="highlight"><pre><span></span><code>report: deny_scope_unlogged: scope "eos_unpatched" delivers a deny and says security_log: false: an edit of
 os_version or platform that lifts the deny leaves no record (spec §5.5)
 </code></pre></div>

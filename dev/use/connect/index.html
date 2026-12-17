@@ -2893,14 +2893,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2980,6 +2972,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2988,7 +3063,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3002,29 +3077,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3036,15 +3091,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3052,11 +3132,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3185,6 +3273,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3364,6 +3516,8 @@
       
         
       
+        
+      
     
     
     
@@ -3502,6 +3656,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3623,25 +3805,26 @@
 
 
 <h1 id="connect-to-a-device">Connect to a device<a class="headerlink" href="#connect-to-a-device" title="Permanent link">&para;</a></h1>
-<p>You need to be <a href="../login/">logged in</a>. <code>port49 ssh</code> mints a token and connects in one command, and
-<code>port49 token</code> prints the token for a tool of your own.</p>
+<p>You need to be <a href="../login/">logged in</a>. <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> <a href="../../concepts/#glossary">mints</a> a token and
+connects in one command, and <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> prints the token for a tool of your own. Run both on your own
+machine.</p>
 <h2 id="1-connect-with-port49-ssh">1. Connect with port49 ssh<a class="headerlink" href="#1-connect-with-port49-ssh" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>core-sw01<span class="w">                          </span><span class="c1"># a shell</span>
 port49<span class="w"> </span>ssh<span class="w"> </span>core-sw01<span class="w"> </span>--<span class="w"> </span>show<span class="w"> </span>version<span class="w">          </span><span class="c1"># one command</span>
 port49<span class="w"> </span>ssh<span class="w"> </span>--port<span class="w"> </span><span class="m">2222</span><span class="w"> </span>--ttl<span class="w"> </span>30s<span class="w"> </span>core-sw01<span class="w">    </span><span class="c1"># another port, a shorter token</span>
 </code></pre></div>
-<p><code>port49 ssh</code> asks the agent for a token, runs your own OpenSSH (8.5 or later) with the token ready for the
+<p><a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> asks the agent for a token, runs your own OpenSSH (8.5 or later) with the token ready for the
 device's password prompt, and exits with ssh's status. To check, you get the device's prompt without typing
 a password. Its other flags are <code>--ssh PATH</code> for another OpenSSH, <code>--ssh-config FILE</code> for another
 <code>ssh_config</code>, and <code>-v</code>. Flags come before the device name, and the name may hold only letters, digits, <code>.</code>,
-<code>_</code> and <code>-</code>. For any other name, use <code>port49 token</code> and your own <code>ssh</code>.</p>
-<p>A login costs one attempt. The options <code>port49 ssh</code> passes to ssh are fixed: no public-key offers, one
+<code>_</code> and <code>-</code>. For any other name, use <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> and your own <code>ssh</code>.</p>
+<p>A login costs one attempt. The options <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> passes to ssh are fixed: no public-key offers, one
 password prompt, no connection sharing, no agent forwarding. The token goes only to the device it was minted
 for. A prompt from anything else on the way, such as a jump host that asks for its own password, is not
-answered with it, and if the device asks for the password a second time <code>port49 ssh</code> ends the connection.</p>
+answered with it, and if the device asks for the password a second time <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> ends the connection.</p>
 <h3 id="host-keys">Host keys<a class="headerlink" href="#host-keys" title="Permanent link">&para;</a></h3>
 <p>OpenSSH owns the device's host key. port49 does not pin one, keep a list, or add a trust step of its own.
-<code>port49 ssh</code> runs ssh with <code>StrictHostKeyChecking=accept-new</code>:</p>
+<a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> runs ssh with <code>StrictHostKeyChecking=accept-new</code>:</p>
 <ul>
 <li>A device met for the first time is accepted and filed in your <code>known_hosts</code>.</li>
 <li>A device whose key has changed is refused.</li>
@@ -3650,18 +3833,28 @@ answered with it, and if the device asks for the password a second time <code>po
 </ul>
 <p>Keys are filed under the device's name, lowercased, unless your <code>ssh_config</code> sets a <code>HostKeyAlias</code>.</p>
 <p>If ssh says <code>Host key verification failed</code>, the key filed under the device's name is not the one it
-presented. Verify the new key on the device's console, then remove the old one with <code>ssh-keygen -R &lt;device&gt;</code>
-(the message prints the exact command) and connect again. Do not remove it first and accept whatever
-answers.</p>
+presented:</p>
+<ol>
+<li>Verify the new key on the device's console.</li>
+<li>Remove the old one with <code>ssh-keygen -R &lt;device&gt;</code> (the message prints the exact command).</li>
+<li>Connect again.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Verify the key first</p>
+<p>Do not remove the old key first and accept whatever answers.</p>
+</div>
 <p>If your <code>ssh_config</code> points <code>UserKnownHostsFile</code> somewhere that cannot keep a key, such as <code>/dev/null</code>,
-<code>port49 ssh</code> refuses under <code>accept-new</code> before sending anything, because every connection would be a first
+<a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> refuses under <code>accept-new</code> before sending anything, because every connection would be a first
 contact. With your own <code>StrictHostKeyChecking yes</code> that refusal does not apply.</p>
 <h3 id="telling-port49s-refusals-from-sshs">Telling port49's refusals from ssh's<a class="headerlink" href="#telling-port49s-refusals-from-sshs" title="Permanent link">&para;</a></h3>
-<p>A remote command can exit 1, and so can <code>port49 ssh</code>. Look for a line that starts <code>port49 ssh:</code> on standard
-error. If it is there, port49 refused and sent nothing to the device. If ssh's own messages have no such
-prefix, ssh or the device failed. When ssh exits 255 after the device was sent the token, <code>port49 ssh:</code> adds
-a line saying so, with <code>port49 explain --device &lt;device&gt;</code> as the next step. The codes are in
-<a href="../../reference/client-commands/#exit-codes">Client commands</a>.</p>
+<p>A remote command can exit 1, and so can <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a>. To tell them apart, look at standard error:</p>
+<ol>
+<li>A line that starts <code>port49 ssh:</code> means port49 refused and sent nothing to the device.</li>
+<li>ssh messages with no such prefix mean ssh or the device failed.</li>
+<li>If ssh exits 255 after the device was sent the token, <code>port49 ssh:</code> adds a line saying so, with
+   <a href="../../reference/commands/#port49-explain"><code>port49 explain --device &lt;device&gt;</code></a> as the next step.</li>
+</ol>
+<p>The codes are in <a href="../../reference/client-commands/#exit-codes">Client commands</a>.</p>
 <h2 id="2-get-a-token-with-port49-token">2. Get a token with port49 token<a class="headerlink" href="#2-get-a-token-with-port49-token" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>token<span class="w"> </span>core-sw01<span class="w">            </span><span class="c1"># prints the login token, and nothing else, on stdout</span>
 port49<span class="w"> </span>token<span class="w"> </span>--ttl<span class="w"> </span>30s<span class="w"> </span>core-sw01<span class="w">  </span><span class="c1"># shorten the token's life below your token_ttl; never lengthens it</span>
@@ -3673,7 +3866,7 @@ standard output, and it is single use and short-lived. Policy sets its life: eac
 (<code>30s</code> to <code>900s</code>, in the <a href="../../reference/config/policy/">policy reference</a>) is how long it stays usable
 before its one login, and <code>--ttl</code> can only ask for less. How long the session on the device then lasts is the
 role's <a href="../../admin/roles-and-grants/#max_session_age"><code>max_session_age</code></a>.</p>
-<p>If a device's policy requires a second factor, <code>port49 token</code> asks for it before the mint: a touch on your
+<p>If a device's policy requires a second factor, <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> asks for it before the mint: a touch on your
 security key, or a sign-in at the identity provider. It prints which one. If the broker's store is not ready,
 the command retries by itself for up to 30 seconds, waiting the broker's own hint between tries, and then
 fails with the last answer. Without <code>--json</code>, only the login token is printed.</p>

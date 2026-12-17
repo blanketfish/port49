@@ -2881,14 +2881,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2968,6 +2960,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2976,7 +3051,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2990,29 +3065,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3024,15 +3079,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3040,11 +3120,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3173,6 +3261,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3352,6 +3504,8 @@
       
         
       
+        
+      
     
     
     
@@ -3490,6 +3644,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3602,7 +3784,8 @@
 <p>A person's session key can live on a YubiKey instead of in a file, and a device's policy can require a
 touch on that key at login. Only the client build of <code>port49</code> reads a YubiKey or a smartcard. The static
 build exits 2 on <code>port49 hwkey</code> and says it was built without PKCS#11 support, so
-<a href="../install-client/">install the client</a> build and its PKCS#11 module (<code>libykcs11</code>) first.</p>
+<a href="../install-client/">install the client</a> build and its PKCS#11 module (<code>libykcs11</code>) first. Run every command
+on this page on your own machine, with the key plugged in.</p>
 <h2 id="two-keys-on-one-token">Two keys on one token<a class="headerlink" href="#two-keys-on-one-token" title="Permanent link">&para;</a></h2>
 <p>A device that accepts <code>hardware_key_touch</code> needs two keys on the same YubiKey:</p>
 <table>
@@ -3619,13 +3802,13 @@ build exits 2 on <code>port49 hwkey</code> and says it was built without PKCS#11
 <td>The session key, which signs the login and each refresh</td>
 <td><code>9a</code>, or <code>9e</code> where a site keeps it</td>
 <td>PIN once, touch never</td>
-<td><code>issued_key</code></td>
+<td><a href="../../reference/config/client/#issued_key"><code>issued_key</code></a></td>
 </tr>
 <tr>
 <td>The touch key, which signs a challenge from the broker for each device that asks</td>
 <td><code>9c</code></td>
 <td>touch always</td>
-<td><code>touch_key</code></td>
+<td><a href="../../reference/config/client/#touch_key"><code>touch_key</code></a></td>
 </tr>
 </tbody>
 </table>
@@ -3634,7 +3817,8 @@ a file or the TPM cannot satisfy it, and a policy that accepts only <code>hardwa
 out. The keys are in the <a href="../../reference/config/port49d/"><code>port49d</code></a> (<code>broker.identity.per_login_mfa</code>) and
 <a href="../../reference/config/client/">client</a> references.</p>
 <h2 id="1-check-the-key">1. Check the key<a class="headerlink" href="#1-check-the-key" title="Permanent link">&para;</a></h2>
-<p><code>port49 hwkey status</code> reads the token and reports. It opens no key with the PIN and writes nothing.</p>
+<p>To see whether the key is ready, run <a href="../../reference/commands/#port49-hwkey-status"><code>port49 hwkey status</code></a>. It reads the token and reports. It opens no key
+with the PIN and writes nothing.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>hwkey<span class="w"> </span>status<span class="w">                 </span><span class="c1"># human lines</span>
 port49<span class="w"> </span>hwkey<span class="w"> </span>status<span class="w"> </span>--json<span class="w">          </span><span class="c1"># one JSON object, for a script</span>
 port49<span class="w"> </span>hwkey<span class="w"> </span>status<span class="w"> </span>--module<span class="w"> </span>&lt;path-to&gt;/libykcs11.so<span class="w"> </span>--token<span class="w"> </span><span class="m">1</span>
@@ -3647,7 +3831,7 @@ ok    session_slot
 ...
 ready
 </code></pre></div>
-<p>The roots are the broker's own, fetched over TLS and checked against the <code>broker_ca</code> in your config. The
+<p>The roots are the broker's own, fetched over TLS and checked against the <a href="../../reference/config/client/#broker_ca"><code>broker_ca</code></a> in your config. The
 line is <code>roots: from broker &lt;host&gt;</code>, or <code>roots: --roots &lt;file&gt;</code> when <code>--roots FILE</code> names a file instead,
 which is for offline use and wins over the broker. <code>--broker URL</code> names a different broker to ask.</p>
 <p>Each line after is a check, <code>ok</code> or <code>FAIL</code> with a reason: <code>session_slot</code>, <code>touch_slot</code>,
@@ -3668,13 +3852,13 @@ The attestation checks are the broker's own code. A serial is always shown maske
 cannot grant anything, because the broker applies its own roots. Take the file from the broker's
 administrator, not from the key.</p>
 <h2 id="2-set-the-key-up">2. Set the key up<a class="headerlink" href="#2-set-the-key-up" title="Permanent link">&para;</a></h2>
-<p><code>port49 hwkey setup</code> runs the same checks, and when all pass it writes <code>issued_key</code> and <code>touch_key</code> into
-your own config file and nothing else.</p>
+<p>To write the key into your config, run <a href="../../reference/commands/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. It runs the same checks, and when all pass it
+writes <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> and <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> into your own config file and nothing else.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>hwkey<span class="w"> </span>setup
 </code></pre></div>
-<p>To check, run <code>port49 hwkey status</code> again and look for <code>ready</code>.</p>
+<p>To check, run <a href="../../reference/commands/#port49-hwkey-status"><code>port49 hwkey status</code></a> again and look for <code>ready</code>.</p>
 <ul>
-<li>If <code>issued_key</code> or <code>touch_key</code> already names another key, <code>setup</code> shows both values and asks at a
+<li>If <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> or <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> already names another key, <code>setup</code> shows both values and asks at a
   terminal. With no terminal it changes nothing and exits 1. A key from <code>/etc/port49/config.yaml</code> is
   reported, not edited.</li>
 <li>When a check fails, it prints the commands to run. The key is made with <code>ykman</code>, which asks for the
@@ -3691,35 +3875,36 @@ ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEV
 - With more than one token present, <code>setup</code> lists them by number, model and masked label, exits 2, and wants
   <code>--token N</code>. A session key in the TPM, a file or the Secure Enclave is reported as not on a token.</p>
 <h2 id="3-log-in-with-the-key">3. Log in with the key<a class="headerlink" href="#3-log-in-with-the-key" title="Permanent link">&para;</a></h2>
-<p><code>port49 login</code> asks the key's PIN once, on the terminal, with echo off. The PIN is never on a command line,
+<p><a href="../../reference/commands/#port49-login"><code>port49 login</code></a> asks the key's PIN once, on the terminal, with echo off. The PIN is never on a command line,
 in the environment, or in a log. A wrong PIN is sent once and never retried. The message says
 <code>fewer tries are left</code> after the first wrong PIN and <code>one try is left before the key locks</code> after the
 second. A blocked PIN is unblocked with the PUK: <code>ykman piv access unblock-pin</code>.</p>
 <p>If the agent's connection drops, its reconnect is another use of the key and asks for the PIN or a touch
 again (<a href="../../concepts/tokens-receipts-contexts/#the-session">the session</a>). When a device asks for a touch,
-<code>port49 token</code> and <code>port49 ssh</code> say <code>touch your key now</code> and the token blinks. On the measured YubiKey an
+<a href="../../reference/commands/#port49-token"><code>port49 token</code></a> and <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> say <code>touch your key now</code> and the token blinks. On the measured YubiKey an
 untouched request ended after 14.4 seconds with <code>no touch within 15s; touch the key when it blinks and try
 again</code>, the key stayed unlocked, no PIN try was spent, and a touch right after the timeout signed with no
 PIN.</p>
 <div class="admonition warning">
 <p class="admonition-title">A wrong PIN typed anywhere on the machine logs the agent off the key</p>
-<p>A mistyped PIN in another process, such as a second terminal's <code>port49 login</code>, makes the token log the
+<p>A mistyped PIN in another process, such as a second terminal's <a href="../../reference/commands/#port49-login"><code>port49 login</code></a>, makes the token log the
 running agent's session off. The agent's next refresh says <code>your key needs its PIN: run port49 login</code>,
-and its status reads <code>locked</code>. This is intended behaviour, so log in again with <code>port49 login</code>. Never let
+and its status reads <code>locked</code>. This is intended behaviour, so log in again with <a href="../../reference/commands/#port49-login"><code>port49 login</code></a>. Never let
 a script try a PIN on a token that an agent holds: it logs the agent off each time and spends the
 token's tries.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">A lent key plus its PIN is the person's login</p>
-<p>The PIN is the only thing between whoever holds the key and <code>port49 login</code> as that person. Revoke the
-certificate or the principal as soon as a key is lent, lost or taken, and do not wait for the
-certificate to expire: see <a href="../../admin/revocation/">Administer: revocation</a>.</p>
+<p>The PIN is the only thing between whoever holds the key and <a href="../../reference/commands/#port49-login"><code>port49 login</code></a> as that person. As soon as a
+key is lent, lost or taken, <a href="../../concepts/#glossary">revoke</a> the certificate or the
+<a href="../../concepts/#glossary">principal</a>. Do not wait for the certificate to expire. See
+<a href="../../admin/revocation/">Administer: revocation</a>.</p>
 </div>
 <h2 id="what-has-not-been-measured">What has not been measured<a class="headerlink" href="#what-has-not-been-measured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured</p>
 <ul>
-<li><code>port49 hwkey status</code> and <code>setup</code> have not been run against a real YubiKey. How they behave there,
+<li><a href="../../reference/commands/#port49-hwkey-status"><code>port49 hwkey status</code></a> and <code>setup</code> have not been run against a real YubiKey. How they behave there,
   and whether <code>libykcs11</code> lists a slot's key when the slot holds no certificate, are unknown
   (<a href="../../reference/lab-register/#l91">L91</a>, open). The <code>ykman</code> lines above are what the commands print:
   read <code>ykman piv info</code> before and after.</li>
@@ -3727,13 +3912,13 @@ certificate to expire: see <a href="../../admin/revocation/">Administer: revocat
   FIPS, firmware 5.4.3, with libykcs11 2.7.2
   (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md">the lab note</a>). Other
   tokens, firmware and libykcs11 versions are unknown (<a href="../../reference/lab-register/#l60">L60</a>, open).</li>
-<li>Also unknown under <a href="../../reference/lab-register/#l60">L60</a>: whether a <code>port49 login</code> to the running agent puts it back on the key after a
-  wrong PIN typed in another process, whether <code>port49 token</code> still mints on the held connection after
+<li>Also unknown under <a href="../../reference/lab-register/#l60">L60</a>: whether a <a href="../../reference/commands/#port49-login"><code>port49 login</code></a> to the running agent puts it back on the key after a
+  wrong PIN typed in another process, whether <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> still mints on the held connection after
   it, what other processes using the token do to the agent, and whether parallel forks sharing one
   agent, such as Ansible workers, are asked for one touch or several when a device requires
   <code>hardware_key_touch</code>. The agent <a href="../connect/#many-devices-at-once">batches queued requests</a>. A mint
   whose caller gave up after its batch was sent still happens and its token goes unused, so the person
-  can revoke it. Run <code>port49 ssh &lt;device&gt;</code> once for such a device before a play.</li>
+  can revoke it. Run <a href="../../reference/commands/#port49-ssh"><code>port49 ssh &lt;device&gt;</code></a> once for such a device before a play.</li>
 <li>On macOS, <code>port49</code> accepts a PKCS#11 module the <code>admin</code> group can write, because Homebrew's prefix is
   group-writable by <code>admin</code>. The evidence is a CI run in which Homebrew's <code>libykcs11.dylib</code> was refused
   without the rule, and the hardware claims were measured on Linux. No register entry covers a YubiKey

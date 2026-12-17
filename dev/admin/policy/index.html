@@ -2889,14 +2889,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2976,6 +2968,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2984,7 +3059,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2998,29 +3073,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3032,15 +3087,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3048,11 +3128,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3181,6 +3269,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3360,6 +3512,8 @@
       
         
       
+        
+      
     
     
     
@@ -3485,6 +3639,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3727,20 +3909,21 @@ covers them. An unknown key, or a second document in the file, is refused, and t
 <p>A rule matches the whole command. <code>show bgp summary</code> does not match <code>show bgp summary detail</code> unless the rule ends in
 <code>**</code>. <a href="../policy-rules/">Rules and scopes</a> says what happens when a permit and a deny both match.</p>
 <h2 id="writing-tests">Writing tests<a class="headerlink" href="#writing-tests" title="Permanent link">&para;</a></h2>
-<p>The <code>tests:</code> block states what the policy should decide, and <code>port49 policy diff</code> reads passing tests as evidence that a
+<p>The <code>tests:</code> block states what the policy should decide, and <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> reads passing tests as evidence that a
 widening is intended. <a href="../policy-tests/">Policy tests</a> has the keys and a worked example.</p>
 <h2 id="checking-a-change">Checking a change<a class="headerlink" href="#checking-a-change" title="Permanent link">&para;</a></h2>
-<p>Run these before every merge, and in CI:</p>
+<p>Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 port49<span class="w"> </span>explain<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--subject<span class="w"> </span>netops<span class="w"> </span>--device<span class="w"> </span>leaf1
 </code></pre></div>
-<p>To check, <code>policy test</code> ends with a count such as <code>2 tests, 0 failed</code> and exits 0. <code>explain</code> prints the subject, the
-grants that matched, the roles, the level and the session age for that device.</p>
-<p>On the server, after an edit and before any restart, run <code>sudo -u port49d port49d check-config</code>. A reload that is
-refused keeps the old bundle and sets <code>port49_policy_file_refused</code>, but the file stays on disk for the next
-restart. The <a href="../../reference/config/port49d/#checking-a-config-before-a-restart">reference</a> says what the check covers.</p>
+<p>Look for these results. <code>policy test</code> ends with a count such as <code>2 tests, 0 failed</code> and exits 0. <code>explain</code> prints the
+subject, the grants that matched, the roles, the level and the session age for that device.</p>
+<p>On the server (where port49d runs), after an edit and before any restart, run <code>sudo -u port49d port49d check-config</code>.
+A reload that is refused keeps the old bundle and sets <code>port49_policy_file_refused</code>, but the bad file stays on disk and
+the next restart fails on it. The <a href="../../reference/config/port49d/#checking-a-config-before-a-restart">reference</a> says
+what the check covers.</p>
 <h3 id="port49-policy-diff">port49 policy diff<a class="headerlink" href="#port49-policy-diff" title="Permanent link">&para;</a></h3>
-<p><code>port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml</code> compares two versions of the
+<p><a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml</code></a> compares two versions of the
 policy for every subject on every device. It exits 1 on a widening that no test or <code>acknowledge:</code> entry accounts for.
 <a href="../policy-review/#port49-policy-diff">Reviewing a change</a> lists what it catches and how CI runs it.</p>
 

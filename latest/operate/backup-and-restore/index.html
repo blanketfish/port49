@@ -2926,14 +2926,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3013,6 +3005,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3021,7 +3096,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3035,29 +3110,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3069,15 +3124,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3085,11 +3165,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3218,6 +3306,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3397,6 +3549,8 @@
       
         
       
+        
+      
     
     
     
@@ -3522,6 +3676,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3690,7 +3872,8 @@
 
 <h1 id="backup-and-restore">Backup and restore<a class="headerlink" href="#backup-and-restore" title="Permanent link">&para;</a></h1>
 <p>Read the first section before you need it. A restore is the one routine operation that can admit a
-person you revoked, so its steps run in a fixed order and each safety step has a check.</p>
+person you <a href="../../concepts/#glossary">revoked</a>, so its steps run in a fixed order and each safety step has a
+check.</p>
 <h2 id="what-a-restore-does">What a restore does<a class="headerlink" href="#what-a-restore-does" title="Permanent link">&para;</a></h2>
 <p>A restore puts the store back to the moment of its snapshot. Two things follow, and the rest of this page
 exists to undo them:</p>
@@ -3719,13 +3902,13 @@ and the revocations are re-issued before any broker starts.</p>
 <tbody>
 <tr>
 <td>The etcd data of every cluster: the directory store, and each region's session store</td>
-<td>The revocation marks, second factors, pins and sessions. A snapshot holds the plaintext index (principal, device, username, certificate, <code>sid</code>): guard it as the store itself.</td>
+<td>The revocation marks, second factors, the links from principals to directory entries, and sessions. A snapshot holds the plaintext index (principal, device, username, certificate, <code>sid</code>): guard it as the store itself.</td>
 <td>the hourly <code>port49-etcd-snapshot</code> timer, from an etcd host</td>
 <td>each <code>etcd-N-data</code> volume</td>
 <td>the <code>port49-etcd-snapshot</code> CronJob (<code>examples/backup-cronjob.yaml</code>)</td>
 </tr>
 <tr>
-<td><code>broker.state_dir</code> of <strong>every</strong> broker: <code>marks.json</code>, <code>witness.json</code>, and <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> when the broker issues certificates</td>
+<td><a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> of <strong>every</strong> broker: <code>marks.json</code>, <code>witness.json</code>, and <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> when the broker issues certificates</td>
 <td><code>marks.json</code> puts back the revocations a restore lost. <code>witness.json</code> is how a broker tells a restore. The CA is the private key your devices trust: whoever reads the backup can issue certificates.</td>
 <td><code>/var/lib/port49-broker</code></td>
 <td>the <code>broker-state</code> volume</td>
@@ -3733,15 +3916,15 @@ and the revocations are re-issued before any broker starts.</p>
 </tr>
 <tr>
 <td>port49d's accounting spool and <code>&lt;accounting.spool_path&gt;.restore.json</code></td>
-<td><code>restore.json</code> is port49d's record of the restore witness, so a restart still knows the store was restored.</td>
+<td><code>restore.json</code> is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record.</td>
 <td><code>/var/spool/port49d</code></td>
 <td>the <code>port49d-spool</code> volume</td>
 <td>the port49d PVC (<code>/var/spool/port49d/data</code>)</td>
 </tr>
 <tr>
-<td>On the memory store only: the directory holding <code>broker.revocations_file</code></td>
+<td>On the memory store only: the directory holding <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a></td>
 <td>The broker runs inside port49d and keeps its state beside the revocations file: the marks, <code>enrollments.json</code> (the sealed enrollment store), the CRLs it verified, and <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> (with <code>-next</code> or <code>-previous</code> copies during a CA rotation). Whoever reads the backup can issue certificates. On etcd the store keeps the marks and none of this applies.</td>
-<td>the directory of <code>broker.revocations_file</code></td>
+<td>the directory of <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a></td>
 <td>same</td>
 <td>same</td>
 </tr>
@@ -3749,7 +3932,7 @@ and the revocations are re-issued before any broker starts.</p>
 <td>The enrollment store of a <code>directory_password</code> verifier</td>
 <td>Second factors. On etcd it is sealed records in the directory store; on the memory store it is <code>enrollments.json</code>, above.</td>
 <td>the daily <code>port49-enrollments-export</code> timer, on a broker host</td>
-<td>no job is shipped: run <code>port49-broker export-enrollments --out FILE</code> from your scheduler</td>
+<td>no job is shipped: run <a href="../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments --out FILE</code></a> from your scheduler</td>
 <td>the chart's <code>backup.enrollments</code> CronJob (off by default)</td>
 </tr>
 </tbody>
@@ -3764,8 +3947,8 @@ secrets manager. Two cautions:</p>
   envelope under the key current at export time. Keep every old key file, offline, as long as any backup holding its records
   is kept. <a href="../../admin/key-rotation/#backups-and-exports-need-every-key-that-sealed-their-records">Key rotation</a>
   has the rule and what a missing key costs.</li>
-<li><strong>Back up <code>broker.state_dir</code> with the broker's host, not from a different moment.</strong> A broker whose
-  <code>state_dir</code> survived the restore is the one that puts back the revocations the store lost, so the runbook
+<li><strong>Back up <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> with the broker's host, not from a different moment.</strong> A broker whose
+  <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived the restore is the one that puts back the revocations the store lost, so the runbook
   starts it first.</li>
 </ul>
 <h3 id="the-backup-jobs">The backup jobs<a class="headerlink" href="#the-backup-jobs" title="Permanent link">&para;</a></h3>
@@ -3781,7 +3964,7 @@ once by hand before you rely on its timer.</p>
 </div>
 <div class="tabbed-block">
 <p>The stack ships no backup job. Snapshot each <code>etcd-N-data</code> volume with etcd's own tooling, and schedule
-<code>port49-broker export-enrollments --out FILE</code> if you use directory password sign-in.</p>
+<a href="../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments --out FILE</code></a> if you use directory password sign-in.</p>
 </div>
 <div class="tabbed-block">
 <p>Two CronJobs follow one pattern. <code>examples/backup-cronjob.yaml</code> is the etcd snapshot, which needs etcd's
@@ -3795,8 +3978,8 @@ give its PVC a restrictive access mode. For a Velero backup of the volumes, see
 </div>
 </div>
 <h3 id="the-enrollments-export">The enrollments export<a class="headerlink" href="#the-enrollments-export" title="Permanent link">&para;</a></h3>
-<p><code>port49-broker export-enrollments --out FILE</code> writes the sealed enrollment store to a new file (mode 0600,
-never replacing one) and keeps 14 days. The store it reads is made once by <code>port49-broker init-enrollments</code>, in
+<p><a href="../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments --out FILE</code></a> writes the sealed enrollment store to a new file (mode 0600,
+never replacing one) and keeps 14 days. The store it reads is made once by <a href="../../reference/commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>, in
 each install guide.</p>
 <p>To restore from an export, as an admin with a key press:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>import<span class="w"> </span>&lt;<span class="w"> </span>enrollments-&lt;date&gt;.json
@@ -3816,7 +3999,7 @@ in three places, and the runbook adds a fourth, the delete.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>The delete is required in both cases where port49d cannot tell a restore: the restore also restored the
-spool directory or <code>broker.state_dir</code> (Velero, a volume snapshot), or port49d's spool directory is new or
+spool directory or <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> (Velero, a volume snapshot), or port49d's spool directory is new or
 lost. A restored token is redeemed a second time with no line saying so.</p>
 </div>
 <details class="info">
@@ -3828,20 +4011,20 @@ lost. A restored token is redeemed a second time with no line saying so.</p>
    floor: a token at or below it is refused <code>FAIL</code> with reason <code>token_spent</code>, once, and the user mints
    again. A token minted after the read is served. Each refusal adds one to
    <code>port49_redemption_restored_refused_total</code>.</li>
-<li><strong>The runner's purge.</strong> The broker that holds the keyspace compares <code>meta/witness</code> with its own
-   <code>broker.state_dir/witness.json</code>. A store below the record, or no record at all, makes it purge every
+<li><strong>The broker's purge.</strong> The broker that currently owns the store's records for its region compares
+   <code>meta/witness</code> with its own <code>broker.state_dir/witness.json</code>. A store below the record, or no record at all, makes it purge every
    unspent token and every once-only record (sign-in challenges, proofs, nonces).</li>
 <li><strong>The mint gate.</strong> While a purge is owed, that broker mints nothing, so a token is not minted into a
    purge that would delete it.</li>
 <li><strong>The delete,</strong> step 3 of the runbook, before any port49d or broker reaches the restored store.</li>
 </ol>
 <p>port49d tells a restore only from a record that is newer than the restored store. A broker with no
-<code>witness.json</code> (an empty or new <code>broker.state_dir</code>) purges once at its first takeover, which costs every
+<code>witness.json</code> (an empty or new <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>) purges once the first time it takes over the store's records, which costs every
 user one new token and is expected on a cold start of a whole fleet on new volumes.</p>
 </details>
 <details class="info">
 <summary>When port49 cannot tell</summary>
-<p>A new or lost spool has no <code>restore.json</code> and takes the restored witness as its first record. It logs
+<p>A new or lost spool has no <code>restore.json</code>, so port49d takes the restored store's state as its first record. It logs
 <code>port49d: store: no restore record at &lt;path&gt;: a restore made before this port49d's first read of the store cannot be told; after a restore, delete the unspent tokens before this port49d reaches the store (step 3 of Restoring etcd from a snapshot)</code>.</p>
 </details>
 <p>The lines and metrics a restore leaves, and what to do about each, are in the
@@ -3876,11 +4059,12 @@ reach the restored store before the delete and before the revocations are re-iss
 revoked principal</strong>.</p>
 <p><strong>Stop every <code>port49-broker</code></strong> (systemd: <code>systemctl stop port49-broker</code> on every broker host;
 containers: stop the <code>port49-broker</code> service; Helm: scale the broker StatefulSet to 0).</p>
-<p>port49d may run on: it goes dark while the store is down. <strong>Also stop every port49d</strong> in any of these
+<p>port49d may run on: while the store is down it closes its listeners, so devices use their local login.
+<strong>Also stop every port49d</strong> in any of these
 cases, because port49d may then not see the restore, and the delete below must land before it reaches
 the store:</p>
 <ul>
-<li>the restore also restored the spool directory or <code>broker.state_dir</code>;</li>
+<li>the restore also restored the spool directory or <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>;</li>
 <li>a port49d's spool is new;</li>
 <li>you cannot serve the restored store on loopback only (a StatefulSet cannot).</li>
 </ul>
@@ -3895,7 +4079,7 @@ the store:</p>
 flags unchanged, the peer URLs as they were so quorum forms). On systemd and containers, no port49d or
 broker can reach the restored store yet; on Helm only the stopped StatefulSets keep them off it.</p>
 <p>If the store was restored without <code>--bump-revision</code> anyway, also restart every port49d only after step
-5's first runner has said its put-back line. Two things go wrong otherwise:</p>
+5's first broker has logged its put-back line. Two things go wrong otherwise:</p>
 <ul>
 <li>a port49d restarted before then loads the restored marks, so it enforces none of the revocations the
   restore lost;</li>
@@ -3905,7 +4089,7 @@ broker can reach the restored store yet; on Helm only the stopped StatefulSets k
 </li>
 <li>
 <p><strong>Delete the unspent tokens and the judged records,</strong> on the loopback address, as etcd's root. Use your
-    store prefix (<code>stores.session.etcd.prefix</code>, <code>/port49/</code> by default):</p>
+    store prefix (<a href="../../reference/config/port49d/#stores-session-etcd-prefix"><code>stores.session.etcd.prefix</code></a>, <code>/port49/</code> by default):</p>
 <div class="highlight"><pre><span></span><code>etcdctl<span class="w"> </span>--endpoints<span class="w"> </span>https://127.0.0.1:2379<span class="w"> </span>del<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/t/
 etcdctl<span class="w"> </span>--endpoints<span class="w"> </span>https://127.0.0.1:2379<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged
 etcdctl<span class="w"> </span>--endpoints<span class="w"> </span>https://127.0.0.1:2379<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged_bundle
@@ -3921,35 +4105,36 @@ root; the Velero runbook uses it.</p>
     are:</p>
 <ul>
 <li>those made while every broker was down, since no broker saw them;</li>
-<li>if no broker's <code>state_dir</code> survived the restore, every revocation made since the snapshot.</li>
+<li>if no broker's <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived the restore, every revocation made since the snapshot.</li>
 </ul>
-<p>Run <code>port49-broker revoke --offline --principal &lt;principal&gt;</code> on a broker host as the broker's user
+<p>Run <a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline --principal &lt;principal&gt;</code></a> on a broker host as the broker's user
 (<code>sudo -u port49-broker</code>; as root it refuses and names the line). On Helm,
 <code>deploy/helm/port49/scripts/revoke-offline.sh</code> does the same from the repository root. It leaves the
 brokers at the 0 it finds.</p>
 </li>
 <li>
-<p><strong>Check <code>broker.policy_file</code> on every broker host</strong> before any broker starts. Step 3 deleted
+<p><strong>Check <a href="../../reference/config/port49d/#broker-policy_file"><code>broker.policy_file</code></a> on every broker host</strong> before any broker starts. Step 3 deleted
     <code>meta/judged</code>, so the reload guard at a broker's start has no judged bundle to check against. The first
     start says <code>no bundle has been judged on this keyspace; this start is not judged against one</code> and goes
     on, and a policy file the guard would have refused is not caught. Confirm each host holds the policy you
     mean to serve.</p>
-<p><strong>Start the brokers, first a broker whose <code>broker.state_dir</code> survived the restore.</strong> The first runner
+<p><strong>Start the brokers, first a broker whose <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> survived the restore.</strong> The first broker
 puts back only the revocations its own <code>marks.json</code> holds that the store lacks, and names them. A
-broker on an empty or new <code>state_dir</code> that runs first puts back none of the revocations made since the
-snapshot: its line says <code>had no marks.json at this start</code>. If no broker's <code>state_dir</code> survived, step 4
+broker on an empty or new <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> that runs first puts back none of the revocations made since the
+snapshot: its line says <code>had no marks.json at this start</code>. If no broker's <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived, step 4
 had to re-issue them all.</p>
-<p>The first runner also applies every mark to the restored contexts and purges the unspent tokens.
-<strong>Check:</strong> a runner printed <code>every unspent token is purged</code>. If none did, delete the restored tokens
+<p>The first broker also applies every mark to the restored contexts and purges the unspent tokens.
+<strong>Check:</strong> a broker printed <code>every unspent token is purged</code>. If none did, delete the restored tokens
 again as root (step 3). Then start any port49d you stopped.</p>
 </li>
 <li>
-<p><strong>Lift again,</strong> with <code>port49 revoke --lift</code>, any revocation that was lifted since the snapshot and that
+<p><strong>Lift again,</strong> with <a href="../../reference/commands/#port49-revoke"><code>port49 revoke --lift</code></a>, any revocation that was lifted since the snapshot and that
     the put-back line named.</p>
 </li>
 <li>
-<p><strong>Run <code>port49 directory forget</code> again</strong> for every pin forgotten since the snapshot: a restore brings the
-    old pin back (<a href="../stores/">Stores</a>).</p>
+<p><strong>Run <a href="../../reference/commands/#port49-directory-forget"><code>port49 directory forget</code></a> again</strong> for every principal you forgot since the snapshot: a restore
+    brings the old link to its directory entry back
+    (<a href="../stores/#forgetting-a-directory-membership">Stores</a>).</p>
 </li>
 <li>
 <p>If a replay fails <code>token_not_found</code> with the log line

@@ -16,7 +16,7 @@
         <link rel="prev" href="../port49-inventory/">
       
       
-        <link rel="next" href="../../reason-codes/">
+        <link rel="next" href="../../health-checks/">
       
       
         
@@ -2779,14 +2779,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2866,6 +2858,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../client-commands/" class="md-nav__link">
         
@@ -2874,7 +2949,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2888,29 +2963,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2920,17 +2975,44 @@
                 
   
   
+    
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+  
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2938,11 +3020,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3142,6 +3232,70 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
               
                 
   
@@ -3308,6 +3462,8 @@
       
         
       
+        
+      
     
     
     
@@ -3446,6 +3602,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3515,7 +3699,7 @@
 <h1 id="client-configuration-reference">Client configuration reference<a class="headerlink" href="#client-configuration-reference" title="Permanent link">&para;</a></h1>
 <p><code>config.yaml</code> is the operator's own file, <code>~/.port49/config.yaml</code> (or the file <code>PORT49_CONFIG</code> names, or
 <code>--config</code>), laid over the system-wide <code>/etc/port49/config.yaml</code> that the install may ship. Every key is
-optional, and <code>port49 login</code> takes each key its flags leave out from here. A key in your file replaces the
+optional, and <a href="../../commands/#port49-login"><code>port49 login</code></a> takes each key its flags leave out from here. A key in your file replaces the
 same key in the system file.</p>
 <p>Whoever can write these files chooses which broker you trust, so a file, or a directory holding one, that
 anyone else can write is refused and never read. An unknown key or a second YAML document is refused.</p>
@@ -3532,67 +3716,67 @@ expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</c
 </thead>
 <tbody>
 <tr>
-<td><code>broker</code></td>
+<td><a id="broker"></a><code>broker</code></td>
 <td>string</td>
 <td>The broker to log in to. The client dials it directly and ignores <code>HTTPS_PROXY</code>, so the host must reach the broker without a proxy.</td>
 </tr>
 <tr>
-<td><code>broker_ca</code></td>
+<td><a id="broker_ca"></a><code>broker_ca</code></td>
 <td>string</td>
 <td>The CA file that pins the broker's certificate. Read once, and held to the same ownership rule as the config file.</td>
 </tr>
 <tr>
-<td><code>cert</code></td>
+<td><a id="cert"></a><code>cert</code></td>
 <td>string</td>
 <td>Your certificate file, for <code>method: x509</code>.</td>
 </tr>
 <tr>
-<td><code>key</code></td>
+<td><a id="key"></a><code>key</code></td>
 <td>string</td>
 <td>Your private key: a file, or a key reference on a hardware token.</td>
 </tr>
 <tr>
-<td><code>method</code></td>
+<td><a id="method"></a><code>method</code></td>
 <td>string</td>
-<td>How <code>port49 login</code> authenticates: <code>x509</code> (default), <code>oidc</code> (a sign-in at your identity provider, for which the broker issues a certificate) or <code>directory</code> (a sign-in by directory password, name and authenticator code).</td>
+<td>How <a href="../../commands/#port49-login"><code>port49 login</code></a> authenticates: <code>x509</code> (default), <code>oidc</code> (a sign-in at your identity provider, for which the broker issues a certificate) or <code>directory</code> (a sign-in by directory password, name and authenticator code).</td>
 </tr>
 <tr>
-<td><code>sign_in_name</code></td>
+<td><a id="sign_in_name"></a><code>sign_in_name</code></td>
 <td>string</td>
 <td>The name the directory knows you by, offered at the directory sign-in's name prompt. Default: your login name.</td>
 </tr>
 <tr>
-<td><code>oidc_issuer</code></td>
+<td><a id="oidc_issuer"></a><code>oidc_issuer</code></td>
 <td>string</td>
 <td>Which identity provider to sign in at, when the broker lists several.</td>
 </tr>
 <tr>
-<td><code>oidc_ca</code></td>
+<td><a id="oidc_ca"></a><code>oidc_ca</code></td>
 <td>string</td>
 <td>The CA that issued the identity provider's TLS certificate. Unset means the system roots.</td>
 </tr>
 <tr>
-<td><code>oidc_redirect_port</code></td>
+<td><a id="oidc_redirect_port"></a><code>oidc_redirect_port</code></td>
 <td>integer</td>
 <td>The loopback port the sign-in returns to, <code>0</code> to <code>65535</code>. <code>0</code> picks a free one.</td>
 </tr>
 <tr>
-<td><code>broker_crl</code></td>
+<td><a id="broker_crl"></a><code>broker_crl</code></td>
 <td>string</td>
 <td>Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: <code>check</code> (default) refuses a revoked certificate and says when a list cannot be obtained, <code>require</code> refuses in that case too, <code>off</code> checks nothing.</td>
 </tr>
 <tr>
-<td><code>touch_key</code></td>
+<td><a id="touch_key"></a><code>touch_key</code></td>
 <td>string</td>
 <td>A key reference on the same token as <code>key</code>, whose touch the agent may use.</td>
 </tr>
 <tr>
-<td><code>issued_key_store</code></td>
+<td><a id="issued_key_store"></a><code>issued_key_store</code></td>
 <td>string</td>
 <td>Where the key of a certificate the broker issues lives: <code>auto</code>, <code>file</code>, <code>tpm</code>, <code>secure_enclave</code> or <code>pkcs11</code>.</td>
 </tr>
 <tr>
-<td><code>issued_key</code></td>
+<td><a id="issued_key"></a><code>issued_key</code></td>
 <td>string</td>
 <td>The key reference for <code>issued_key_store: tpm</code> or <code>pkcs11</code>. It starts with <code>pkcs11:</code>, <code>tpm:</code> or <code>secure-enclave:</code>.</td>
 </tr>

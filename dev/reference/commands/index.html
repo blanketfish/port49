@@ -1,0 +1,7322 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.">
+      
+      
+      
+        <link rel="canonical" href="https://blanketfish.github.io/port49/latest/reference/commands/">
+      
+      
+        <link rel="prev" href="../requirements/">
+      
+      
+        <link rel="next" href="../client-commands/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Command reference - port49</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#command-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              This is not the latest release's documentation. <a href="../../.."><strong>Go to the latest.</strong></a>
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="port49" class="md-header__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            port49
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Command reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="port49" class="md-nav__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    port49
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/tokens-receipts-contexts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tokens, receipts and contexts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/identities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revocation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/trust-domains/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trust domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operate/deploy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    systemd
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    systemd
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/systemd/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/systemd/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/systemd/troubleshoot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshoot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Containers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Containers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/containers/trial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Try it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/containers/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/containers/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/containers/troubleshoot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshoot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Helm
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/helm/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/helm/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/helm/troubleshoot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshoot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/helm/velero/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up with Velero
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operate/troubleshooting/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/stores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stores
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS (RFC 9887)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/backup-and-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions and upgrades
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../use/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign in
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sign in
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/install-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/login/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect to a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/hardware-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../admin/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administer
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Administer
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign-in backends
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sign-in backends
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/sign-in/oidc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OIDC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/sign-in/x509/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client certificates (x509)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/sign-in/directory-password/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Directory password
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/directory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The directory (LDAP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workloads
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workloads
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/workloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workloads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/workloads-oxidized/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oxidized and step-ca
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/workloads-kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kubernetes service accounts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/policy-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rules and scopes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/roles-and-grants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and grants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/policy-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/policy-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reviewing a change
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/platform-sets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platform sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/admin-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revoking access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/key-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Key rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../admin/devices/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devices
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6_9" id="__nav_6_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Devices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/arista-eos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arista EOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/cisco-ios-xe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/cisco-nx-os/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco NX-OS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/cisco-ios-xr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/juniper-junos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Juniper Junos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/nokia-sr-linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nokia SR Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/devices/other-platforms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Other platforms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Automation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/ansible/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible collection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI agents quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/setup-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI agents setup runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#port49" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 version
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 login
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-refresh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 refresh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-ssh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 ssh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-workload-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 workload token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-workload-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 workload identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-explain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 explain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-replay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy replay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-keygen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory keygen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-access-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 access review
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-grants-remove" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 grants remove
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-devices-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 devices check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-devices-capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 devices capabilities
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-keys-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 keys status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-keys-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 keys show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-hwkey-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 hwkey setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-hwkey-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 hwkey status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 store status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-forget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory forget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-reset-second-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory reset-second-factor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-unlock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory unlock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory import
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49d">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49d-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49d
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-export-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d export-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-revocations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-revocations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-keys-diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d keys-diagnose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-rotate-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d rotate-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-store-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d store-roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49-broker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49-broker">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49-broker
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-export-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker export-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-forget-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker forget-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-init-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker init-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-init-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker init-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-rotate-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker rotate-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49-inventory">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49-inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client-commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client exit codes and JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration files
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reason-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reason codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decision-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lab-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lab register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../contributing/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/qualification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Qualification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/deployment-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#port49" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 version
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 login
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-refresh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 refresh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-ssh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 ssh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-workload-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 workload token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-workload-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 workload identity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-explain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 explain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-replay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy replay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-policy-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 policy diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-keygen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 inventory keygen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-access-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 access review
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-grants-remove" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 grants remove
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-platform-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 platform upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-devices-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 devices check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-devices-capabilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 devices capabilities
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-keys-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 keys status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-keys-show" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 keys show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-hwkey-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 hwkey setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-hwkey-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 hwkey status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 store status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-forget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory forget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-reset-second-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory reset-second-factor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-unlock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory unlock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-directory-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49 directory import
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49d">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49d-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49d
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-export-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d export-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-init-revocations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d init-revocations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-keys-diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d keys-diagnose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-rotate-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d rotate-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49d-store-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d store-roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49-broker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49-broker">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49-broker
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-check-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker check-config
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-export-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker export-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-forget-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker forget-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-init-enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker init-enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-init-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker init-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-revoke" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker revoke
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-rotate-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker rotate-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="port49-inventory">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running port49-inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-inventory-healthcheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory healthcheck
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!-- generated by make docs from code; do not edit -->
+
+<h1 id="command-reference">Command reference<a class="headerlink" href="#command-reference" title="Permanent link">&para;</a></h1>
+<p>Every command of the four programs, written from their code. A command or flag that is not here does not exist.
+A script should read a command's exit code, not its text. The exit codes and JSON output of the client
+commands are in <a href="../client-commands/">Client commands</a>.</p>
+<h2 id="port49">port49<a class="headerlink" href="#port49" title="Permanent link">&para;</a></h2>
+<p>The operator's client. <a href="./#port49-login"><code>port49 login</code></a> starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#port49-version"><code>port49 version</code></a></td>
+<td>Print the version.</td>
+</tr>
+<tr>
+<td><a href="#port49-login"><code>port49 login</code></a></td>
+<td>Sign in to the broker and start the agent that holds your session.</td>
+</tr>
+<tr>
+<td><a href="#port49-token"><code>port49 token</code></a></td>
+<td>Mint a login token for one device through your agent.</td>
+</tr>
+<tr>
+<td><a href="#port49-refresh"><code>port49 refresh</code></a></td>
+<td>Re-authenticate your session and extend the live sessions your policy still grants.</td>
+</tr>
+<tr>
+<td><a href="#port49-identity"><code>port49 identity</code></a></td>
+<td>Show who the broker takes you to be.</td>
+</tr>
+<tr>
+<td><a href="#port49-ssh"><code>port49 ssh</code></a></td>
+<td>Mint a token and run your OpenSSH to a device with it.</td>
+</tr>
+<tr>
+<td><a href="#port49-workload-token"><code>port49 workload token</code></a></td>
+<td>Mint tokens for devices as a workload, with no agent.</td>
+</tr>
+<tr>
+<td><a href="#port49-workload-identity"><code>port49 workload identity</code></a></td>
+<td>Show who the broker takes a workload to be.</td>
+</tr>
+<tr>
+<td><a href="#port49-explain"><code>port49 explain</code></a></td>
+<td>Show the decision for a device, a subject and a command, with its one reason.</td>
+</tr>
+<tr>
+<td><a href="#port49-policy-test"><code>port49 policy test</code></a></td>
+<td>Run a policy file's tests against an inventory.</td>
+</tr>
+<tr>
+<td><a href="#port49-policy-replay"><code>port49 policy replay</code></a></td>
+<td>Replay decision log records against a policy and report any whose decision changes.</td>
+</tr>
+<tr>
+<td><a href="#port49-policy-diff"><code>port49 policy diff</code></a></td>
+<td>Compare two versions of a policy and list the changes that need a review.</td>
+</tr>
+<tr>
+<td><a href="#port49-inventory-diff"><code>port49 inventory diff</code></a></td>
+<td>Show what a change to the inventory does to the bundle, and whether port49d would load it.</td>
+</tr>
+<tr>
+<td><a href="#port49-inventory-sync"><code>port49 inventory sync</code></a></td>
+<td>Ask the inventory service to sync now and say what it did.</td>
+</tr>
+<tr>
+<td><a href="#port49-inventory-export"><code>port49 inventory export</code></a></td>
+<td>Write the bundle the inventory service publishes as an inventory file.</td>
+</tr>
+<tr>
+<td><a href="#port49-inventory-keygen"><code>port49 inventory keygen</code></a></td>
+<td>Make the inventory service's signing key pair.</td>
+</tr>
+<tr>
+<td><a href="#port49-access-review"><code>port49 access review</code></a></td>
+<td>List every grant one subject holds, for an access review.</td>
+</tr>
+<tr>
+<td><a href="#port49-grants-remove"><code>port49 grants remove</code></a></td>
+<td>Remove a subject's grants from the policy file.</td>
+</tr>
+<tr>
+<td><a href="#port49-platform-list"><code>port49 platform list</code></a></td>
+<td>List the platforms, where each adapter comes from and how it was verified.</td>
+</tr>
+<tr>
+<td><a href="#port49-platform-show"><code>port49 platform show</code></a></td>
+<td>Print one platform's adapter.</td>
+</tr>
+<tr>
+<td><a href="#port49-platform-export"><code>port49 platform export</code></a></td>
+<td>Write platform adapters as files, for an upstream pull request.</td>
+</tr>
+<tr>
+<td><a href="#port49-platform-upgrade"><code>port49 platform upgrade</code></a></td>
+<td>Report what moving to a newer platform set changes.</td>
+</tr>
+<tr>
+<td><a href="#port49-devices-check-config"><code>port49 devices check-config</code></a></td>
+<td>Check a device's configuration file against what its platform needs.</td>
+</tr>
+<tr>
+<td><a href="#port49-devices-capabilities"><code>port49 devices capabilities</code></a></td>
+<td>Compare what each device declares with what it did, from decision logs.</td>
+</tr>
+<tr>
+<td><a href="#port49-keys-status"><code>port49 keys status</code></a></td>
+<td>Show each key's versions and their roles, from the policy and decision logs.</td>
+</tr>
+<tr>
+<td><a href="#port49-keys-show"><code>port49 keys show</code></a></td>
+<td>Show which key a device matches and which version to provision.</td>
+</tr>
+<tr>
+<td><a href="#port49-hwkey-setup"><code>port49 hwkey setup</code></a></td>
+<td>Check the security key, then write issued_key and touch_key to the config.</td>
+</tr>
+<tr>
+<td><a href="#port49-hwkey-status"><code>port49 hwkey status</code></a></td>
+<td>Check the security key that hardware_key_touch needs, changing nothing.</td>
+</tr>
+<tr>
+<td><a href="#port49-store-status"><code>port49 store status</code></a></td>
+<td>Show each store as a running port49d or port49-broker sees it.</td>
+</tr>
+<tr>
+<td><a href="#port49-revoke"><code>port49 revoke</code></a></td>
+<td>Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them.</td>
+</tr>
+<tr>
+<td><a href="#port49-directory-forget"><code>port49 directory forget</code></a></td>
+<td>Forget a principal's directory membership and the entry it is pinned to.</td>
+</tr>
+<tr>
+<td><a href="#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a></td>
+<td>Let a person who lost their authenticator enroll again.</td>
+</tr>
+<tr>
+<td><a href="#port49-directory-unlock"><code>port49 directory unlock</code></a></td>
+<td>Clear a person's failed directory password sign-ins.</td>
+</tr>
+<tr>
+<td><a href="#port49-directory-import"><code>port49 directory import</code></a></td>
+<td>Restore the enrollment store from an export.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-version">port49 version<a class="headerlink" href="#port49-version" title="Permanent link">&para;</a></h3>
+<p>Print the version.</p>
+<div class="highlight"><pre><span></span><code>port49 version
+</code></pre></div>
+<p>Prints the version; port49d, port49-broker and port49-inventory take --version.</p>
+<h3 id="port49-login">port49 login<a class="headerlink" href="#port49-login" title="Permanent link">&para;</a></h3>
+<p>Sign in to the broker and start the agent that holds your session.</p>
+<div class="highlight"><pre><span></span><code>port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--touch-key REF] [--cert FILE --key FILE |
+             --oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port N] [--no-browser] [--sign-in] |
+             --directory [--name NAME] [--sign-in]]
+port49 login [--config FILE] [--broker URL] --delete-key
+</code></pre></div>
+<p>Each flag overrides its key in ~/.port49/config.yaml, or the file $PORT49_CONFIG names, each of whose keys overrides /etc/port49/config.yaml's; --oidc signs in at your identity provider and holds the certificate the broker issues, signing in again when it has under a quarter of its life left, or with --sign-in; --directory asks your directory name, password and authenticator code at the terminal, enrolling the authenticator on first use, and holds the certificate the broker issues in the same way.</p>
+<p>Issued_key_store: secure_enclave: deletes this Mac's Secure Enclave keys for the broker and the certificate held for them, after asking; the next login makes one key.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker</code></td>
+<td>string</td>
+<td>the broker, https://host:port</td>
+</tr>
+<tr>
+<td><code>--broker-ca</code></td>
+<td>string</td>
+<td>the CA that issued the broker's certificate (PEM)</td>
+</tr>
+<tr>
+<td><code>--broker-crl</code></td>
+<td>string</td>
+<td>the broker certificate's CRL check: check refuses a revoked one; require also one it cannot check; off</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>your client certificate (PEM)</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>your port49 config file, over /etc/port49/config.yaml key by key; each flag overrides its key</td>
+</tr>
+<tr>
+<td><code>--delete-key</code></td>
+<td>nothing</td>
+<td>with issued_key_store: secure_enclave: delete this Mac's Secure Enclave keys for the broker, and the certificate held for them, after asking; logs in to nothing</td>
+</tr>
+<tr>
+<td><code>--directory</code></td>
+<td>nothing</td>
+<td>sign in with your directory password and authenticator code, and hold the certificate the broker issues, in place of your own</td>
+</tr>
+<tr>
+<td><code>--issuer</code></td>
+<td>string</td>
+<td>with --oidc: which provider, when the broker lists several</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (PEM)</td>
+</tr>
+<tr>
+<td><code>--name</code></td>
+<td>string</td>
+<td>with --directory: the name your directory knows you by (sign_in_name in the config file); the login user's otherwise</td>
+</tr>
+<tr>
+<td><code>--no-browser</code></td>
+<td>nothing</td>
+<td>with --oidc: open no browser; print the address to sign in at</td>
+</tr>
+<tr>
+<td><code>--oidc</code></td>
+<td>nothing</td>
+<td>sign in at the identity provider the broker lists, and hold the certificate the broker issues, in place of your own</td>
+</tr>
+<tr>
+<td><code>--oidc-ca</code></td>
+<td>string</td>
+<td>with --oidc: the CA that issued your identity provider's certificate (PEM); the system's roots otherwise</td>
+</tr>
+<tr>
+<td><code>--redirect-port</code></td>
+<td>number</td>
+<td>with --oidc: the loopback port the sign-in returns to; 0 picks a free one</td>
+</tr>
+<tr>
+<td><code>--sign-in</code></td>
+<td>nothing</td>
+<td>with --oidc or --directory: sign in again even while your certificate has life left</td>
+</tr>
+<tr>
+<td><code>--touch-key</code></td>
+<td>string</td>
+<td>a key reference on the same token as --key, whose touch the agent may use (touch_key in the config file)</td>
+</tr>
+</tbody>
+</table>
+<p>More on its exit codes and output: <a href="../client-commands/#exit-codes">Client commands</a>.</p>
+<h3 id="port49-token">port49 token<a class="headerlink" href="#port49-token" title="Permanent link">&para;</a></h3>
+<p>Mint a login token for one device through your agent.</p>
+<div class="highlight"><pre><span></span><code>port49 token [--enable] [--ttl DURATION] [--json] DEVICE
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--enable</code></td>
+<td>nothing</td>
+<td>mint an enable token beside the login one (printed with --json)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>print the broker's whole answer as JSON, enable token included</td>
+</tr>
+<tr>
+<td><code>--ttl</code></td>
+<td>duration</td>
+<td>ask for this lifetime; the broker clamps it to your policy's token_ttl</td>
+</tr>
+</tbody>
+</table>
+<p>More on its exit codes and output: <a href="../client-commands/#port49-token-json">Client commands</a>.</p>
+<h3 id="port49-refresh">port49 refresh<a class="headerlink" href="#port49-refresh" title="Permanent link">&para;</a></h3>
+<p>Re-authenticate your session and extend the live sessions your policy still grants.</p>
+<div class="highlight"><pre><span></span><code>port49 refresh
+</code></pre></div>
+<h3 id="port49-identity">port49 identity<a class="headerlink" href="#port49-identity" title="Permanent link">&para;</a></h3>
+<p>Show who the broker takes you to be.</p>
+<div class="highlight"><pre><span></span><code>port49 identity [--json]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>print the broker's answer as JSON</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-ssh">port49 ssh<a class="headerlink" href="#port49-ssh" title="Permanent link">&para;</a></h3>
+<p>Mint a token and run your OpenSSH to a device with it.</p>
+<div class="highlight"><pre><span></span><code>port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
+           DEVICE [-- COMMAND...]
+</code></pre></div>
+<p>Mints through your agent and runs your OpenSSH, 8.5 or later; host keys are your OpenSSH known_hosts', accepted at first contact and refused if changed; exits with ssh's status.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--port</code></td>
+<td>number</td>
+<td>the device's SSH port (default: ssh's, 22 unless your ssh_config says otherwise)</td>
+</tr>
+<tr>
+<td><code>--ssh</code></td>
+<td>string</td>
+<td>the OpenSSH client to run, 8.5 or later. Default: <code>ssh</code>.</td>
+</tr>
+<tr>
+<td><code>--ssh-config</code></td>
+<td>string</td>
+<td>an ssh_config to read in place of ~/.ssh/config (ssh -F)</td>
+</tr>
+<tr>
+<td><code>--ttl</code></td>
+<td>duration</td>
+<td>ask for this token lifetime; the broker clamps it to your policy's token_ttl</td>
+</tr>
+<tr>
+<td><code>-v</code></td>
+<td>nothing</td>
+<td>ssh -v: say each step of the connection and its authentication</td>
+</tr>
+</tbody>
+</table>
+<p>More on its exit codes and output: <a href="../client-commands/#exit-codes">Client commands</a>.</p>
+<h3 id="port49-workload-token">port49 workload token<a class="headerlink" href="#port49-workload-token" title="Permanent link">&para;</a></h3>
+<p>Mint tokens for devices as a workload, with no agent.</p>
+<div class="highlight"><pre><span></span><code>port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
+                      [--devices-file FILE]
+                      [--enable] [--ttl DURATION] [--purpose TEXT] [--format tsv|json] [--out FILE]
+                      [--deadline DURATION] [--scope NAME | DEVICE...]
+</code></pre></div>
+<p>No agent: the certificate and key, or the pod's projected service account token (--token-file), are read each run; under cron, always --out, since cron mails a job's stdout; exits 1 when some devices were written and some not, 75 when the broker did not answer by the deadline, 77 when nothing was minted and a run again will not change that.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker</code></td>
+<td>string</td>
+<td>the broker, https://host:port</td>
+</tr>
+<tr>
+<td><code>--broker-ca</code></td>
+<td>string</td>
+<td>the CA that issued the broker's certificate (PEM)</td>
+</tr>
+<tr>
+<td><code>--broker-crl</code></td>
+<td>string</td>
+<td>the broker certificate's CRL check: check refuses a revoked one; require also one it cannot check; off</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>the workload's certificate (PEM), read at every run</td>
+</tr>
+<tr>
+<td><code>--deadline</code></td>
+<td>duration</td>
+<td>how long to retry a broker that cannot answer now</td>
+</tr>
+<tr>
+<td><code>--devices-file</code></td>
+<td>string</td>
+<td>a file of device names, one a line (# comments and blank lines skipped)</td>
+</tr>
+<tr>
+<td><code>--enable</code></td>
+<td>nothing</td>
+<td>mint an enable token beside each login one</td>
+</tr>
+<tr>
+<td><code>--format</code></td>
+<td>string</td>
+<td>tsv (device, address, platform, username, login[, enable], expires_at) or json. Default: <code>tsv</code>.</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (PEM, readable by its owner alone), or a key reference (pkcs11:…;pin-source=file:///path, tpm:file=…): a workload has no terminal, so a token's PIN is read from the reference's pin-source</td>
+</tr>
+<tr>
+<td><code>--out</code></td>
+<td>string</td>
+<td>write the tokens here (0600, replaced whole) instead of stdout</td>
+</tr>
+<tr>
+<td><code>--purpose</code></td>
+<td>string</td>
+<td>said in the mint record, e.g. "oxidized nightly backup"</td>
+</tr>
+<tr>
+<td><code>--scope</code></td>
+<td>string</td>
+<td>mint every device this scope selects that the workload holds a grant on, in place of DEVICE... and --devices-file (decision 42)</td>
+</tr>
+<tr>
+<td><code>--token-file</code></td>
+<td>string</td>
+<td>a projected service account token (the pod's serviceAccountToken volume), read at every request, in place of --cert and --key</td>
+</tr>
+<tr>
+<td><code>--touch-key</code></td>
+<td>string</td>
+<td>a key reference on the same token as --key, touched to prove a device's per-login second factor (pkcs11:…;pin-source=file:///path); without it such a device is reported, not minted</td>
+</tr>
+<tr>
+<td><code>--ttl</code></td>
+<td>duration</td>
+<td>ask for this lifetime; the broker clamps it to the subject's token_ttl</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 every device written; 1 some devices written and some not; 2 usage; 75 the broker did not answer by the deadline; 77 nothing was minted and a run again will not change that.</p>
+<h3 id="port49-workload-identity">port49 workload identity<a class="headerlink" href="#port49-workload-identity" title="Permanent link">&para;</a></h3>
+<p>Show who the broker takes a workload to be.</p>
+<div class="highlight"><pre><span></span><code>port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE) [--json]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker</code></td>
+<td>string</td>
+<td>the broker, https://host:port</td>
+</tr>
+<tr>
+<td><code>--broker-ca</code></td>
+<td>string</td>
+<td>the CA that issued the broker's certificate (PEM)</td>
+</tr>
+<tr>
+<td><code>--broker-crl</code></td>
+<td>string</td>
+<td>the broker certificate's CRL check: check refuses a revoked one; require also one it cannot check; off</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>the workload's certificate (PEM), read at every run</td>
+</tr>
+<tr>
+<td><code>--deadline</code></td>
+<td>duration</td>
+<td>how long to retry a broker that cannot answer now</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>print the broker's answer as JSON</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (PEM, readable by its owner alone), or a key reference (pkcs11:…;pin-source=file:///path, tpm:file=…): a workload has no terminal, so a token's PIN is read from the reference's pin-source</td>
+</tr>
+<tr>
+<td><code>--token-file</code></td>
+<td>string</td>
+<td>a projected service account token (the pod's serviceAccountToken volume), read at every request, in place of --cert and --key</td>
+</tr>
+<tr>
+<td><code>--touch-key</code></td>
+<td>string</td>
+<td>a key reference on the same token as --key, touched to prove a device's per-login second factor (pkcs11:…;pin-source=file:///path); without it such a device is reported, not minted</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-explain">port49 explain<a class="headerlink" href="#port49-explain" title="Permanent link">&para;</a></h3>
+<p>Show the decision for a device, a subject and a command, with its one reason.</p>
+<div class="highlight"><pre><span></span><code>port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
+               [--command "LINE"] [--show-attributes]
+port49 explain --device NAME [--command "LINE"] [--principal ID]
+</code></pre></div>
+<p>Asks the broker through your agent; --principal another needs api: explain_others.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--command</code></td>
+<td>string</td>
+<td>the command line, quoted; omit it to see the session</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td>string</td>
+<td>the device, by its inventory name</td>
+</tr>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--principal</code></td>
+<td>string</td>
+<td>or the principal, e.g. user:alice@example.com</td>
+</tr>
+<tr>
+<td><code>--show-attributes</code></td>
+<td>nothing</td>
+<td>show the session attributes and where each came from</td>
+</tr>
+<tr>
+<td><code>--subject</code></td>
+<td>string</td>
+<td>the subject, by its name in the policy</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-policy-test">port49 policy test<a class="headerlink" href="#port49-policy-test" title="Permanent link">&para;</a></h3>
+<p>Run a policy file's tests against an inventory.</p>
+<div class="highlight"><pre><span></span><code>port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
+</code></pre></div>
+<p>--config reads key_secret_refs alone; the key sets are the policy's.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>port49d.yaml, for its key_secret_refs alone (the default allowance without it): this is not a port49d.yaml validator; no secret is read</td>
+</tr>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-policy-replay">port49 policy replay<a class="headerlink" href="#port49-policy-replay" title="Permanent link">&para;</a></h3>
+<p>Replay decision log records against a policy and report any whose decision changes.</p>
+<div class="highlight"><pre><span></span><code>port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--line</code></td>
+<td>number</td>
+<td>replay only the record on this line of the log</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-policy-diff">port49 policy diff<a class="headerlink" href="#port49-policy-diff" title="Permanent link">&para;</a></h3>
+<p>Compare two versions of a policy and list the changes that need a review.</p>
+<div class="highlight"><pre><span></span><code>port49 policy diff --old FILE --new FILE --inventory FILE
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--new</code></td>
+<td>string</td>
+<td>the policy file as the change would leave it</td>
+</tr>
+<tr>
+<td><code>--old</code></td>
+<td>string</td>
+<td>the policy file as it is</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-inventory-diff">port49 inventory diff<a class="headerlink" href="#port49-inventory-diff" title="Permanent link">&para;</a></h3>
+<p>Show what a change to the inventory does to the bundle, and whether port49d would load it.</p>
+<div class="highlight"><pre><span></span><code>port49 inventory diff --policy FILE [--new-policy FILE] [--max-removed-percent N | --config PORT49D_YAML]
+                      OLD_INVENTORY NEW_INVENTORY
+port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
+</code></pre></div>
+<p>Waits up to 1 minute for the service's answer.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ca</code></td>
+<td>string</td>
+<td>the CA file that issues the service's certificate, and nothing else</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>the client certificate the service names you by</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>port49d.yaml, for inventory.max_removed_percent as port49d reads it; no secret is read</td>
+</tr>
+<tr>
+<td><code>--from</code></td>
+<td>number</td>
+<td>with --service: the sequence of the bundle to diff from</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (owner-only)</td>
+</tr>
+<tr>
+<td><code>--max-removed-percent</code></td>
+<td>number</td>
+<td>port49d.yaml's inventory.max_removed_percent. Default: <code>10</code>.</td>
+</tr>
+<tr>
+<td><code>--new-policy</code></td>
+<td>string</td>
+<td>the policy the new one is loaded against (default: --policy)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy the old inventory is loaded against</td>
+</tr>
+<tr>
+<td><code>--service</code></td>
+<td>string</td>
+<td>the inventory service, https://host[:port]</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-inventory-sync">port49 inventory sync<a class="headerlink" href="#port49-inventory-sync" title="Permanent link">&para;</a></h3>
+<p>Ask the inventory service to sync now and say what it did.</p>
+<div class="highlight"><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE
+</code></pre></div>
+<p>Waits up to 6 minutes for the service's answer.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ca</code></td>
+<td>string</td>
+<td>the CA file that issues the service's certificate, and nothing else</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>the client certificate the service names you by</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (owner-only)</td>
+</tr>
+<tr>
+<td><code>--service</code></td>
+<td>string</td>
+<td>the inventory service, https://host[:port]</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the service published, or found nothing changed; 1 otherwise.</p>
+<h3 id="port49-inventory-export">port49 inventory export<a class="headerlink" href="#port49-inventory-export" title="Permanent link">&para;</a></h3>
+<p>Write the bundle the inventory service publishes as an inventory file.</p>
+<div class="highlight"><pre><span></span><code>port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE [--from SEQUENCE] [--out FILE]
+</code></pre></div>
+<p>--out is written 0600, never over an existing file.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ca</code></td>
+<td>string</td>
+<td>the CA file that issues the service's certificate, and nothing else</td>
+</tr>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>the client certificate the service names you by</td>
+</tr>
+<tr>
+<td><code>--from</code></td>
+<td>number</td>
+<td>a bundle's sequence in the service's history (default: the bundle it publishes)</td>
+</tr>
+<tr>
+<td><code>--key</code></td>
+<td>string</td>
+<td>its private key (owner-only)</td>
+</tr>
+<tr>
+<td><code>--out</code></td>
+<td>string</td>
+<td>the file to write, which must not exist, mode 0600 (default: standard output)</td>
+</tr>
+<tr>
+<td><code>--service</code></td>
+<td>string</td>
+<td>the inventory service, https://host[:port]</td>
+</tr>
+<tr>
+<td><code>--verify-key</code></td>
+<td>value</td>
+<td>the service's public key (signing.pub), as port49d's verify_key_files holds it; once per key</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-inventory-keygen">port49 inventory keygen<a class="headerlink" href="#port49-inventory-keygen" title="Permanent link">&para;</a></h3>
+<p>Make the inventory service's signing key pair.</p>
+<div class="highlight"><pre><span></span><code>port49 inventory keygen --dir DIR
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dir</code></td>
+<td>string</td>
+<td>the directory to write signing.key and signing.pub into</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-access-review">port49 access review<a class="headerlink" href="#port49-access-review" title="Permanent link">&para;</a></h3>
+<p>List every grant one subject holds, for an access review.</p>
+<div class="highlight"><pre><span></span><code>port49 access review --policy FILE --inventory FILE --subject NAME
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--subject</code></td>
+<td>string</td>
+<td>the subject, by its name in the policy</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-grants-remove">port49 grants remove<a class="headerlink" href="#port49-grants-remove" title="Permanent link">&para;</a></h3>
+<p>Remove a subject's grants from the policy file.</p>
+<div class="highlight"><pre><span></span><code>port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --pr [--remote R] [--base B]]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--base</code></td>
+<td>string</td>
+<td>the branch --pr asks to merge into. Default: <code>main</code>.</td>
+</tr>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--pr</code></td>
+<td>nothing</td>
+<td>open a pull request that carries the removal, leaving the checkout alone</td>
+</tr>
+<tr>
+<td><code>--remote</code></td>
+<td>string</td>
+<td>the remote --pr pushes its branch to. Default: <code>origin</code>.</td>
+</tr>
+<tr>
+<td><code>--subject</code></td>
+<td>string</td>
+<td>the subject to offboard, by its name in the policy</td>
+</tr>
+<tr>
+<td><code>--write</code></td>
+<td>nothing</td>
+<td>replace the policy file instead of printing the result</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-platform-list">port49 platform list<a class="headerlink" href="#port49-platform-list" title="Permanent link">&para;</a></h3>
+<p>List the platforms, where each adapter comes from and how it was verified.</p>
+<div class="highlight"><pre><span></span><code>port49 platform list [--set VERSION | --policy FILE --inventory FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--set</code></td>
+<td>string</td>
+<td>the built-in platform set, when no --policy is given</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-platform-show">port49 platform show<a class="headerlink" href="#port49-platform-show" title="Permanent link">&para;</a></h3>
+<p>Print one platform's adapter.</p>
+<div class="highlight"><pre><span></span><code>port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--set</code></td>
+<td>string</td>
+<td>the built-in platform set, when no --policy is given</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-platform-export">port49 platform export<a class="headerlink" href="#port49-platform-export" title="Permanent link">&para;</a></h3>
+<p>Write platform adapters as files, for an upstream pull request.</p>
+<div class="highlight"><pre><span></span><code>port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
+                       --classes --config PORT49D_YAML PLATFORM)
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--all</code></td>
+<td>nothing</td>
+<td>every platform, one file each in --dir (export only)</td>
+</tr>
+<tr>
+<td><code>--classes</code></td>
+<td>nothing</td>
+<td>a projected platform's reference device configuration, as set lines (export only)</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>port49d.yaml: its session.max_session_age_default is the idle-timeout of a class whose roles name no max_session_age; the policy's roles set the rest (with --classes)</td>
+</tr>
+<tr>
+<td><code>--dir</code></td>
+<td>string</td>
+<td>the directory --all writes to</td>
+</tr>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--set</code></td>
+<td>string</td>
+<td>the built-in platform set, when no --policy is given</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-platform-upgrade">port49 platform upgrade<a class="headerlink" href="#port49-platform-upgrade" title="Permanent link">&para;</a></h3>
+<p>Report what moving to a newer platform set changes.</p>
+<div class="highlight"><pre><span></span><code>port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--to</code></td>
+<td>string</td>
+<td>the platform set to pin</td>
+</tr>
+<tr>
+<td><code>--write</code></td>
+<td>nothing</td>
+<td>rewrite the pin in the policy file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-devices-check-config">port49 devices check-config<a class="headerlink" href="#port49-devices-check-config" title="Permanent link">&para;</a></h3>
+<p>Check a device's configuration file against what its platform needs.</p>
+<div class="highlight"><pre><span></span><code>port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
+</code></pre></div>
+<p>--device NAME CONFIGFILE | --batch CONFIGFILE...</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--batch</code></td>
+<td>nothing</td>
+<td>check each CONFIGFILE against the inventory device its file name names, as it is or less its last extension (srx-01.conf is srx-01): the CI form</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>port49d.yaml, whose session.max_session_age_default is the idle-timeout of a template class whose roles name no max_session_age; the policy's roles set the rest (required on a projected platform; under --batch, ignored by the others)</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td>string</td>
+<td>the device the configuration is from, by its inventory name</td>
+</tr>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-devices-capabilities">port49 devices capabilities<a class="headerlink" href="#port49-devices-capabilities" title="Permanent link">&para;</a></h3>
+<p>Compare what each device declares with what it did, from decision logs.</p>
+<div class="highlight"><pre><span></span><code>port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--since</code></td>
+<td>duration</td>
+<td>read only the records within this long of the newest one (default: all)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 1 a finding a cron job should page on: a contradiction between what a device declares and what it did.</p>
+<h3 id="port49-keys-status">port49 keys status<a class="headerlink" href="#port49-keys-status" title="Permanent link">&para;</a></h3>
+<p>Show each key's versions and their roles, from the policy and decision logs.</p>
+<div class="highlight"><pre><span></span><code>port49 keys status --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+<tr>
+<td><code>--since</code></td>
+<td>duration</td>
+<td>read only the records within this long of the newest one (default: all)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-keys-show">port49 keys show<a class="headerlink" href="#port49-keys-show" title="Permanent link">&para;</a></h3>
+<p>Show which key a device matches and which version to provision.</p>
+<div class="highlight"><pre><span></span><code>port49 keys show --policy FILE --inventory FILE DEVICE
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--inventory</code></td>
+<td>string</td>
+<td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--policy</code></td>
+<td>string</td>
+<td>the policy file</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-hwkey-setup">port49 hwkey setup<a class="headerlink" href="#port49-hwkey-setup" title="Permanent link">&para;</a></h3>
+<p>Check the security key, then write issued_key and touch_key to the config.</p>
+<div class="highlight"><pre><span></span><code>port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker</code></td>
+<td>string</td>
+<td>the broker to fetch the attestation roots from (the config's broker by default)</td>
+</tr>
+<tr>
+<td><code>--module</code></td>
+<td>string</td>
+<td>the PKCS#11 module (libykcs11); found on this system when left out</td>
+</tr>
+<tr>
+<td><code>--roots</code></td>
+<td>string</td>
+<td>the attestation roots (PEM), in place of the broker's</td>
+</tr>
+<tr>
+<td><code>--session-slot</code></td>
+<td>string</td>
+<td>the PIV slot of the session key: 9a, or 9e where a site keeps it. Default: <code>9a</code>.</td>
+</tr>
+<tr>
+<td><code>--token</code></td>
+<td>number</td>
+<td>which token, by its number in the list, when the module shows more than one</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 ready, or the keys written; 1 action needed; 2 an error.</p>
+<p>More on its exit codes and output: <a href="../client-commands/#port49-hwkey">Client commands</a>.</p>
+<h3 id="port49-hwkey-status">port49 hwkey status<a class="headerlink" href="#port49-hwkey-status" title="Permanent link">&para;</a></h3>
+<p>Check the security key that hardware_key_touch needs, changing nothing.</p>
+<div class="highlight"><pre><span></span><code>port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
+</code></pre></div>
+<p>Check the security key hardware_key_touch needs, read-only on the token; setup writes issued_key and touch_key when every check passes, and prints the ykman commands for what is missing; exits 0 ready, 1 action needed, 2 error.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker</code></td>
+<td>string</td>
+<td>the broker to fetch the attestation roots from (the config's broker by default)</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>status: print the report as JSON</td>
+</tr>
+<tr>
+<td><code>--module</code></td>
+<td>string</td>
+<td>the PKCS#11 module (libykcs11); found on this system when left out</td>
+</tr>
+<tr>
+<td><code>--roots</code></td>
+<td>string</td>
+<td>the attestation roots (PEM), in place of the broker's</td>
+</tr>
+<tr>
+<td><code>--session-slot</code></td>
+<td>string</td>
+<td>the PIV slot of the session key: 9a, or 9e where a site keeps it. Default: <code>9a</code>.</td>
+</tr>
+<tr>
+<td><code>--token</code></td>
+<td>number</td>
+<td>which token, by its number in the list, when the module shows more than one</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 ready; 1 action needed; 2 an error.</p>
+<p>More on its exit codes and output: <a href="../client-commands/#port49-hwkey">Client commands</a>.</p>
+<h3 id="port49-store-status">port49 store status<a class="headerlink" href="#port49-store-status" title="Permanent link">&para;</a></h3>
+<p>Show each store as a running port49d or port49-broker sees it.</p>
+<div class="highlight"><pre><span></span><code>port49 store status [--metrics ADDR]
+</code></pre></div>
+<p>Reads GET /store/status on the metrics listener of port49d or port49-broker: each store as that process sees it, backend, members, reachable, the directory cache's age; exits 3 when a store does not answer.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--metrics</code></td>
+<td>string</td>
+<td>the metrics_listen address of port49d or port49-broker (host:port). Default: <code>127.0.0.1:9049</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 every store answers; 3 a store does not answer; 1 the listener did not answer, or another status is running; 2 usage.</p>
+<p>More on its exit codes and output: <a href="../client-commands/#port49-store-status">Client commands</a>.</p>
+<h3 id="port49-revoke">port49 revoke<a class="headerlink" href="#port49-revoke" title="Permanent link">&para;</a></h3>
+<p>Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them.</p>
+<div class="highlight"><pre><span></span><code>port49 revoke (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX | --device NAME --username NAME) [--yes]
+port49 revoke --sid SID --sid-issuer ISSUER
+port49 revoke --lift (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+port49 revoke --list
+port49 revoke --mine [--device NAME --username NAME]
+</code></pre></div>
+<p>Through your agent, under your api: rights: revoke_others, or lift_revocations for --lift and --list. Every write but --mine asks for a press of your security key, bound to that one request; --principal asks first on a terminal unless --yes; --sid ends one OIDC session; --mine leaves no mark and asks for no press; exits 3 when the revocation is in force but incomplete or not saved.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--cert</code></td>
+<td>string</td>
+<td>a file holding the one certificate (PEM or DER); its issuer and serial are read from it</td>
+</tr>
+<tr>
+<td><code>--cert-issuer</code></td>
+<td>string</td>
+<td>the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)</td>
+</tr>
+<tr>
+<td><code>--cert-serial</code></td>
+<td>string</td>
+<td>the certificate's serial, in hex</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td>string</td>
+<td>one device, by its inventory name, with --username (and --mine for your own session there)</td>
+</tr>
+<tr>
+<td><code>--lift</code></td>
+<td>nothing</td>
+<td>lift the revocation instead</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>nothing</td>
+<td>list the revocations in force</td>
+</tr>
+<tr>
+<td><code>--mine</code></td>
+<td>nothing</td>
+<td>end your own sessions and delete your own unspent tokens; leaves no mark, asks for no touch</td>
+</tr>
+<tr>
+<td><code>--principal</code></td>
+<td>string</td>
+<td>the principal, as the log names it: user:alice@example.com</td>
+</tr>
+<tr>
+<td><code>--sid</code></td>
+<td>string</td>
+<td>end one OIDC session by its sid, as a back-channel logout does; with --sid-issuer</td>
+</tr>
+<tr>
+<td><code>--sid-issuer</code></td>
+<td>string</td>
+<td>with --sid: the provider's issuer URL, as the broker's log names it</td>
+</tr>
+<tr>
+<td><code>--username</code></td>
+<td>string</td>
+<td>with --device: the device-facing username</td>
+</tr>
+<tr>
+<td><code>--yes</code></td>
+<td>nothing</td>
+<td>with --principal: do not ask before revoking</td>
+</tr>
+</tbody>
+</table>
+<p>More on its exit codes and output: <a href="../client-commands/#port49-revoke">Client commands</a>.</p>
+<h3 id="port49-directory-forget">port49 directory forget<a class="headerlink" href="#port49-directory-forget" title="Permanent link">&para;</a></h3>
+<p>Forget a principal's directory membership and the entry it is pinned to.</p>
+<div class="highlight"><pre><span></span><code>port49 directory forget PRINCIPAL
+</code></pre></div>
+<p>Forget a principal's directory membership and the entry it is pinned to: for an entry deleted and re-created, once you have confirmed it is the same person.</p>
+<h3 id="port49-directory-reset-second-factor">port49 directory reset-second-factor<a class="headerlink" href="#port49-directory-reset-second-factor" title="Permanent link">&para;</a></h3>
+<p>Let a person who lost their authenticator enroll again.</p>
+<div class="highlight"><pre><span></span><code>port49 directory reset-second-factor (PRINCIPAL | --all)
+</code></pre></div>
+<p>A person who lost their authenticator may enroll again for the broker's reopen_for; --all reopens it for every entry with no active second factor, and replaces a lost enrollment store, keeping the unreadable file beside it.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--all</code></td>
+<td>nothing</td>
+<td>reopen enrollment for every entry with no active second factor, and replace a lost store</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-directory-unlock">port49 directory unlock<a class="headerlink" href="#port49-directory-unlock" title="Permanent link">&para;</a></h3>
+<p>Clear a person's failed directory password sign-ins.</p>
+<div class="highlight"><pre><span></span><code>port49 directory unlock PRINCIPAL
+</code></pre></div>
+<p>Clear a person's failed password sign-ins.</p>
+<h3 id="port49-directory-import">port49 directory import<a class="headerlink" href="#port49-directory-import" title="Permanent link">&para;</a></h3>
+<p>Restore the enrollment store from an export.</p>
+<div class="highlight"><pre><span></span><code>port49 directory import [--replace] &lt; FILE
+</code></pre></div>
+<p>Restore the enrollment store from an export; each directory command asks for a press of your security key, through your agent. Making the export and creating the store are on the broker host: port49-broker export-enrollments, init-enrollments.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--replace</code></td>
+<td>nothing</td>
+<td>replace a store holding a second factor enrolled or reset after the export</td>
+</tr>
+</tbody>
+</table>
+<h2 id="port49d">port49d<a class="headerlink" href="#port49d" title="Permanent link">&para;</a></h2>
+<p>The TACACS+ server. With no subcommand it runs. Each subcommand reads <code>port49d.yaml</code> and starts nothing.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#port49d"><code>port49d</code></a></td>
+<td>Run the TACACS+ server.</td>
+</tr>
+<tr>
+<td><a href="#port49d-check-config"><code>port49d check-config</code></a></td>
+<td>Run every offline check a start makes, without starting anything.</td>
+</tr>
+<tr>
+<td><a href="#port49d-export-enrollments"><code>port49d export-enrollments</code></a></td>
+<td>Write the sealed enrollment export to a new file or a pipe.</td>
+</tr>
+<tr>
+<td><a href="#port49d-healthcheck"><code>port49d healthcheck</code></a></td>
+<td>Probe a running port49d: /healthz, or /readyz with --ready.</td>
+</tr>
+<tr>
+<td><a href="#port49d-init-enrollments"><code>port49d init-enrollments</code></a></td>
+<td>Create the directory enrollment store, beside the store, with this process's own keys.</td>
+</tr>
+<tr>
+<td><a href="#port49d-init-issuer"><code>port49d init-issuer</code></a></td>
+<td>Create the broker's issuing CA in its state directory.</td>
+</tr>
+<tr>
+<td><a href="#port49d-init-revocations"><code>port49d init-revocations</code></a></td>
+<td>Create the revocations file that broker.revocations_file names.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key"><code>port49d key</code></a></td>
+<td>Make the sealing key files, or one device's key file.</td>
+</tr>
+<tr>
+<td><a href="#port49d-keys-diagnose"><code>port49d keys-diagnose</code></a></td>
+<td>Find which key group and version validate a packet captured at a device.</td>
+</tr>
+<tr>
+<td><a href="#port49d-revoke"><code>port49d revoke</code></a></td>
+<td>Revoke or lift a revocation with port49d stopped, through the revocations file.</td>
+</tr>
+<tr>
+<td><a href="#port49d-rotate-issuer"><code>port49d rotate-issuer</code></a></td>
+<td>Stage or promote a new issuing CA in the broker's state directory.</td>
+</tr>
+<tr>
+<td><a href="#port49d-store-roles"><code>port49d store-roles</code></a></td>
+<td>Print the etcdctl commands that create port49's roles and users in each store.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49d-running">Running port49d<a class="headerlink" href="#port49d-running" title="Permanent link">&para;</a></h3>
+<p>Run the TACACS+ server.</p>
+<div class="highlight"><pre><span></span><code>port49d [--config FILE] [--version]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d.yaml. Default: <code>/etc/port49/port49d.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--version</code></td>
+<td>nothing</td>
+<td>print the version and exit</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49d-check-config">port49d check-config<a class="headerlink" href="#port49d-check-config" title="Permanent link">&para;</a></h3>
+<p>Run every offline check a start makes, without starting anything.</p>
+<div class="highlight"><pre><span></span><code>port49d check-config [--config FILE] [--as-root]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--as-root</code></td>
+<td>nothing</td>
+<td>run as root, for a port49d that runs as root</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.</p>
+<h3 id="port49d-export-enrollments">port49d export-enrollments<a class="headerlink" href="#port49d-export-enrollments" title="Permanent link">&para;</a></h3>
+<p>Write the sealed enrollment export to a new file or a pipe.</p>
+<div class="highlight"><pre><span></span><code>port49d export-enrollments [--config FILE] [--out FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d's yaml</td>
+</tr>
+<tr>
+<td><code>--out</code></td>
+<td>string</td>
+<td>export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.</p>
+<h3 id="port49d-healthcheck">port49d healthcheck<a class="headerlink" href="#port49d-healthcheck" title="Permanent link">&para;</a></h3>
+<p>Probe a running port49d: /healthz, or /readyz with --ready.</p>
+<div class="highlight"><pre><span></span><code>port49d healthcheck [--ready] [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d's yaml</td>
+</tr>
+<tr>
+<td><code>--ready</code></td>
+<td>nothing</td>
+<td>probe /readyz (readiness) instead of /healthz (liveness)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.</p>
+<h3 id="port49d-init-enrollments">port49d init-enrollments<a class="headerlink" href="#port49d-init-enrollments" title="Permanent link">&para;</a></h3>
+<p>Create the directory enrollment store, beside the store, with this process's own keys.</p>
+<div class="highlight"><pre><span></span><code>port49d init-enrollments [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d's yaml</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage.</p>
+<h3 id="port49d-init-issuer">port49d init-issuer<a class="headerlink" href="#port49d-init-issuer" title="Permanent link">&para;</a></h3>
+<p>Create the broker's issuing CA in its state directory.</p>
+<div class="highlight"><pre><span></span><code>port49d init-issuer [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done, or found done; 1 it would not; 2 usage.</p>
+<h3 id="port49d-init-revocations">port49d init-revocations<a class="headerlink" href="#port49d-init-revocations" title="Permanent link">&para;</a></h3>
+<p>Create the revocations file that broker.revocations_file names.</p>
+<div class="highlight"><pre><span></span><code>port49d init-revocations [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d.yaml. Default: <code>/etc/port49/port49d.yaml</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the file was created, or was there and loads; 1 it would not; 2 usage.</p>
+<h3 id="port49d-key">port49d key<a class="headerlink" href="#port49d-key" title="Permanent link">&para;</a></h3>
+<p>Make the sealing key files, or one device's key file.</p>
+<div class="highlight"><pre><span></span><code>port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] [--daemon-user USER] [--broker-user USER]
+port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker-dir</code></td>
+<td>string</td>
+<td>the broker's file goes here instead (default --dir)</td>
+</tr>
+<tr>
+<td><code>--broker-user</code></td>
+<td>string</td>
+<td>owner of broker-encryption.key. Default: <code>port49-broker</code>.</td>
+</tr>
+<tr>
+<td><code>--daemon-user</code></td>
+<td>string</td>
+<td>owner of encryption.key. Default: <code>port49d</code>.</td>
+</tr>
+<tr>
+<td><code>--device-group</code></td>
+<td>string</td>
+<td>group of the file. Default: <code>port49d</code>.</td>
+</tr>
+<tr>
+<td><code>--device-owner</code></td>
+<td>string</td>
+<td>owner of the file. Default: <code>root</code>.</td>
+</tr>
+<tr>
+<td><code>--dir</code></td>
+<td>string</td>
+<td>destination directory</td>
+</tr>
+<tr>
+<td><code>--id</code></td>
+<td>string</td>
+<td>key id: encryption-<id>.key</td>
+</tr>
+<tr>
+<td><code>--import</code></td>
+<td>string</td>
+<td>install the pair from this 32-byte copy instead of drawing</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49d-keys-diagnose">port49d keys-diagnose<a class="headerlink" href="#port49d-keys-diagnose" title="Permanent link">&para;</a></h3>
+<p>Find which key group and version validate a packet captured at a device.</p>
+<div class="highlight"><pre><span></span><code>port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--capture</code></td>
+<td>string</td>
+<td>a classic pcap file taken at the device's side, or - for standard input</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d.yaml. Default: <code>/etc/port49/port49d.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td>string</td>
+<td>the device's name in the inventory</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 a key validates; 1 none does, or the capture holds no packet from the device; 2 usage.</p>
+<h3 id="port49d-revoke">port49d revoke<a class="headerlink" href="#port49d-revoke" title="Permanent link">&para;</a></h3>
+<p>Revoke or lift a revocation with port49d stopped, through the revocations file.</p>
+<div class="highlight"><pre><span></span><code>port49d revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--cert-issuer</code></td>
+<td>string</td>
+<td>the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)</td>
+</tr>
+<tr>
+<td><code>--cert-serial</code></td>
+<td>string</td>
+<td>the certificate's serial, in hex</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d's yaml</td>
+</tr>
+<tr>
+<td><code>--lift</code></td>
+<td>nothing</td>
+<td>lift the revocation instead</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>nothing</td>
+<td>list the revocations in force, each with its origin</td>
+</tr>
+<tr>
+<td><code>--offline</code></td>
+<td>nothing</td>
+<td>revoke offline, with every port49d down</td>
+</tr>
+<tr>
+<td><code>--principal</code></td>
+<td>string</td>
+<td>the principal, as the log names it: user:alice@example.com</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.</p>
+<h3 id="port49d-rotate-issuer">port49d rotate-issuer<a class="headerlink" href="#port49d-rotate-issuer" title="Permanent link">&para;</a></h3>
+<p>Stage or promote a new issuing CA in the broker's state directory.</p>
+<div class="highlight"><pre><span></span><code>port49d rotate-issuer [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done, or found done; 1 it would not; 2 usage.</p>
+<h3 id="port49d-store-roles">port49d store-roles<a class="headerlink" href="#port49d-store-roles" title="Permanent link">&para;</a></h3>
+<p>Print the etcdctl commands that create port49's roles and users in each store.</p>
+<div class="highlight"><pre><span></span><code>port49d store-roles [--config FILE] [--broker-config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--broker-config</code></td>
+<td>string</td>
+<td>path to port49-broker.yaml. Default: <code>/etc/port49/port49-broker.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49d.yaml. Default: <code>/etc/port49/port49d.yaml</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="port49-broker">port49-broker<a class="headerlink" href="#port49-broker" title="Permanent link">&para;</a></h2>
+<p>The broker, a process of its own on etcd. With no subcommand it runs.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#port49-broker"><code>port49-broker</code></a></td>
+<td>Run the broker.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-check-config"><code>port49-broker check-config</code></a></td>
+<td>Run every offline check a start makes, without starting anything.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-export-enrollments"><code>port49-broker export-enrollments</code></a></td>
+<td>Write the sealed enrollment export to a new file or a pipe.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-forget-issuer"><code>port49-broker forget-issuer</code></a></td>
+<td>Remove the store's issuing CA record, for when every broker lost the CA.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-healthcheck"><code>port49-broker healthcheck</code></a></td>
+<td>Probe a running broker: /healthz, or /readyz with --ready.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a></td>
+<td>Create the directory enrollment store, beside the store, with this process's own keys.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a></td>
+<td>Create the broker's issuing CA in its state directory.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-revoke"><code>port49-broker revoke</code></a></td>
+<td>Revoke or lift a revocation with every broker down, through the store.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a></td>
+<td>Stage or promote a new issuing CA in the broker's state directory.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-broker-running">Running port49-broker<a class="headerlink" href="#port49-broker-running" title="Permanent link">&para;</a></h3>
+<p>Run the broker.</p>
+<div class="highlight"><pre><span></span><code>port49-broker [--config FILE] [--version]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker.yaml. Default: <code>/etc/port49/port49-broker.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--version</code></td>
+<td>nothing</td>
+<td>print the version and exit</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-broker-check-config">port49-broker check-config<a class="headerlink" href="#port49-broker-check-config" title="Permanent link">&para;</a></h3>
+<p>Run every offline check a start makes, without starting anything.</p>
+<div class="highlight"><pre><span></span><code>port49-broker check-config [--config FILE] [--as-root]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--as-root</code></td>
+<td>nothing</td>
+<td>run as root, for a port49-broker that runs as root</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.</p>
+<h3 id="port49-broker-export-enrollments">port49-broker export-enrollments<a class="headerlink" href="#port49-broker-export-enrollments" title="Permanent link">&para;</a></h3>
+<p>Write the sealed enrollment export to a new file or a pipe.</p>
+<div class="highlight"><pre><span></span><code>port49-broker export-enrollments [--config FILE] [--out FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker's yaml</td>
+</tr>
+<tr>
+<td><code>--out</code></td>
+<td>string</td>
+<td>export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.</p>
+<h3 id="port49-broker-forget-issuer">port49-broker forget-issuer<a class="headerlink" href="#port49-broker-forget-issuer" title="Permanent link">&para;</a></h3>
+<p>Remove the store's issuing CA record, for when every broker lost the CA.</p>
+<div class="highlight"><pre><span></span><code>port49-broker forget-issuer --current sha256:HEX [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker.yaml. Default: <code>/etc/port49/port49-broker.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--current</code></td>
+<td>string</td>
+<td>the fingerprint of the issuing CA to forget, sha256:<hex></td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-broker-healthcheck">port49-broker healthcheck<a class="headerlink" href="#port49-broker-healthcheck" title="Permanent link">&para;</a></h3>
+<p>Probe a running broker: /healthz, or /readyz with --ready.</p>
+<div class="highlight"><pre><span></span><code>port49-broker healthcheck [--ready] [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker's yaml</td>
+</tr>
+<tr>
+<td><code>--ready</code></td>
+<td>nothing</td>
+<td>probe /readyz (readiness) instead of /healthz (liveness)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.</p>
+<h3 id="port49-broker-init-enrollments">port49-broker init-enrollments<a class="headerlink" href="#port49-broker-init-enrollments" title="Permanent link">&para;</a></h3>
+<p>Create the directory enrollment store, beside the store, with this process's own keys.</p>
+<div class="highlight"><pre><span></span><code>port49-broker init-enrollments [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker's yaml</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage.</p>
+<h3 id="port49-broker-init-issuer">port49-broker init-issuer<a class="headerlink" href="#port49-broker-init-issuer" title="Permanent link">&para;</a></h3>
+<p>Create the broker's issuing CA in its state directory.</p>
+<div class="highlight"><pre><span></span><code>port49-broker init-issuer [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done, or found done; 1 it would not; 2 usage.</p>
+<h3 id="port49-broker-revoke">port49-broker revoke<a class="headerlink" href="#port49-broker-revoke" title="Permanent link">&para;</a></h3>
+<p>Revoke or lift a revocation with every broker down, through the store.</p>
+<div class="highlight"><pre><span></span><code>port49-broker revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--cert-issuer</code></td>
+<td>string</td>
+<td>the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)</td>
+</tr>
+<tr>
+<td><code>--cert-serial</code></td>
+<td>string</td>
+<td>the certificate's serial, in hex</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-broker's yaml</td>
+</tr>
+<tr>
+<td><code>--lift</code></td>
+<td>nothing</td>
+<td>lift the revocation instead</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>nothing</td>
+<td>list the revocations in force, each with its origin</td>
+</tr>
+<tr>
+<td><code>--offline</code></td>
+<td>nothing</td>
+<td>revoke offline, with every port49-broker down</td>
+</tr>
+<tr>
+<td><code>--principal</code></td>
+<td>string</td>
+<td>the principal, as the log names it: user:alice@example.com</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.</p>
+<h3 id="port49-broker-rotate-issuer">port49-broker rotate-issuer<a class="headerlink" href="#port49-broker-rotate-issuer" title="Permanent link">&para;</a></h3>
+<p>Stage or promote a new issuing CA in the broker's state directory.</p>
+<div class="highlight"><pre><span></span><code>port49-broker rotate-issuer [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to the config file</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 done, or found done; 1 it would not; 2 usage.</p>
+<h2 id="port49-inventory">port49-inventory<a class="headerlink" href="#port49-inventory" title="Permanent link">&para;</a></h2>
+<p>The inventory service. With no subcommand it runs.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#port49-inventory"><code>port49-inventory</code></a></td>
+<td>Run the inventory service.</td>
+</tr>
+<tr>
+<td><a href="#port49-inventory-healthcheck"><code>port49-inventory healthcheck</code></a></td>
+<td>Probe a running inventory service: /healthz, or /readyz with --ready.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-inventory-running">Running port49-inventory<a class="headerlink" href="#port49-inventory-running" title="Permanent link">&para;</a></h3>
+<p>Run the inventory service.</p>
+<div class="highlight"><pre><span></span><code>port49-inventory [--config FILE] [--version]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-inventory.yaml. Default: <code>/etc/port49-inventory/port49-inventory.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>--version</code></td>
+<td>nothing</td>
+<td>print the version and exit</td>
+</tr>
+</tbody>
+</table>
+<h3 id="port49-inventory-healthcheck">port49-inventory healthcheck<a class="headerlink" href="#port49-inventory-healthcheck" title="Permanent link">&para;</a></h3>
+<p>Probe a running inventory service: /healthz, or /readyz with --ready.</p>
+<div class="highlight"><pre><span></span><code>port49-inventory healthcheck [--ready] [--config FILE]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--config</code></td>
+<td>string</td>
+<td>path to port49-inventory's yaml</td>
+</tr>
+<tr>
+<td><code>--ready</code></td>
+<td>nothing</td>
+<td>probe /readyz (readiness) instead of /healthz (liveness)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

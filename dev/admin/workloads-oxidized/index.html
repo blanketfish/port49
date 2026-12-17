@@ -2949,14 +2949,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3036,6 +3028,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3044,7 +3119,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3058,29 +3133,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3092,15 +3147,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3108,11 +3188,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3241,6 +3329,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3420,6 +3572,8 @@
       
         
       
+        
+      
     
     
     
@@ -3545,6 +3699,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3887,7 +4069,7 @@ it listed and leaves it alone. Only IP literals are visited.</p>
   makes every window mint the whole fleet twice, which doubles the broker's mint load and audit records
   for that window: fix or remove the node. A node that first appears in the second mint is visited too.</li>
 <li><strong>Concurrency is unmeasured.</strong> <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l90">L90</a> swept one device; up to 32 visits append to <code>known_hosts</code> at once,
-  which OpenSSH does with one small append each. A lost line fails closed: the node is named and tried
+  which OpenSSH does with one small append each. If a line is lost, the visit to that node fails safely: the node is named and tried
   again at the next window.</li>
 <li><strong>Needs</strong> <code>ssh</code>, <code>ssh-keygen</code> and <code>timeout</code> on the wrapper's host. A missing one is named and the run
   exits 2 with <code>router.db</code> untouched.</li>
@@ -3931,9 +4113,9 @@ chase etcd.</p>
 <p>The broker's stderr says <code>mints wait for a takeover to judge bundle ...</code> and then
 <code>mints open: ...</code>, and <code>port49_broker_mint_gate_closed</code> reads 1 meanwhile. <code>/readyz</code> stays
 200. A rolling restart on the same policy is never held.</p>
-<p>A replica whose policy file differs from the runner's stays held until the files agree (its
-<code>port49_policy_bundle_matches_runner</code> is 0). When the runner's takeover could not judge
-every context (the directory or the IdP unreachable), the runner says <code>N live context(s)
+<p>A broker whose policy file differs from that of the broker holding the region's records stays held until the files agree (its
+<code>port49_policy_bundle_matches_runner</code> is 0). When that broker took over and could not check
+every context (the directory or the IdP unreachable), it says <code>N live context(s)
 left unjudged at the takeover</code>. Its own broker mints, and the other replicas stay held
 until its settle pass records the bundle.
 - <strong>Exit 77</strong>: nothing was minted and running again will not change it: an expired certificate

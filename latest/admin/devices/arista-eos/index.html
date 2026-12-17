@@ -2883,14 +2883,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2970,6 +2962,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../../reference/client-commands/" class="md-nav__link">
         
@@ -2978,7 +3053,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2992,29 +3067,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3026,15 +3081,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3042,11 +3122,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3175,6 +3263,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3354,6 +3506,8 @@
       
         
       
+        
+      
     
     
     
@@ -3492,6 +3646,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3603,7 +3785,7 @@
 <h1 id="arista-eos">Arista EOS<a class="headerlink" href="#arista-eos" title="Permanent link">&para;</a></h1>
 <p>EOS sends its leaf certificate alone over RFC 9887, so set <code>intermediates_file</code> under <code>tls_listener</code> in <code>port49d.yaml</code> to give port49 the intermediate it needs to verify that leaf. EOS also dials 300, the RFC's port, when none is set, and refuses a server certificate that does not name the address it was configured with (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cells a, d and e). Measured on vEOS-lab 4.31.2F (TCP) and cEOS-lab 4.36.3M (TCP and RFC 9887).</p>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
-<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg"><code>arista_eos.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg"><code>arista_eos-tls.cfg</code></a> (RFC 9887, EOS 4.36.1F or later). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account by hand. The lines that matter, quoted from the files:</p>
+<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg"><code>arista_eos.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg"><code>arista_eos-tls.cfg</code></a> (RFC 9887, EOS 4.36.1F or later). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the <a href="../../../concepts/#glossary">break-glass</a> account (the device's local login) by hand. The lines that matter, quoted from the files:</p>
 <div class="highlight"><pre><span></span><code>ip tacacs vrf &lt;MGMT_VRF&gt; source-interface &lt;SOURCE_INTERFACE&gt;
 tacacs-server host &lt;PORT49_1&gt; vrf &lt;MGMT_VRF&gt; key 0 &lt;KEY&gt;
 aaa group server tacacs+ port49
@@ -3621,10 +3803,10 @@ tacacs-server host &lt;PORT49_1&gt; tls vrf &lt;MGMT_VRF&gt; single-connection p
 <ul>
 <li>A deny port49 answers is never tried locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
 <li>An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL <code>store_unavailable</code>, and does not go on to local, so the person is thrown out (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>). <a href="../../../operate/troubleshooting/#break-glass-does-not-work">Troubleshooting</a> says what to do.</li>
-<li>With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS; with port49d dark, in 150 ms and 2.5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cells b and d).</li>
-<li>While port49 is dark, commands in sessions that were already open ran under local authorization, so a command port49 would deny is then decided locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a>, cell 3).</li>
+<li>With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS; with port49d's listeners closed, in 150 ms and 2.5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cells b and d).</li>
+<li>While port49d has closed its listeners, commands in sessions that were already open ran under local authorization, so a command port49 would deny is then decided locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a>, cell 3).</li>
 <li>With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell f).</li>
-<li>Over RFC 9887 on cEOS 4.36.3M: break-glass in 2.3 s with port49d stopped and 2.4 s dark, and a token login through the second server in 2.9 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
+<li>Over RFC 9887 on cEOS 4.36.3M: break-glass in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login through the second server in 2.9 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
 <li>Over RFC 9887 EOS sends no server name and offers a session ticket, which port49 accepted 11 of 11 times (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cells c and g).</li>
 <li>Break-glass with single-connection on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a>).</li>
 <li>With <code>single-connection</code> set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command; commands answered in 0.25 s with three failing logins under way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a>).</li>
@@ -3639,7 +3821,7 @@ tacacs-server host &lt;PORT49_1&gt; tls vrf &lt;MGMT_VRF&gt; single-connection p
 <h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the source-interface clause</p>
-<p>The EOS reference adds <code>ip tacacs vrf &lt;MGMT_VRF&gt; source-interface &lt;SOURCE_INTERFACE&gt;</code>; the lab's own startup config pinned none. The reference README reports that the clause loaded as shipped, in the default VRF, on vEOS and cEOS, which this page cannot confirm against a note line. Check that port49 sees the source address you pinned.</p>
+<p>The EOS reference adds <code>ip tacacs vrf &lt;MGMT_VRF&gt; source-interface &lt;SOURCE_INTERFACE&gt;</code>; the lab's own startup config set none. The reference README reports that the clause loaded as shipped, in the default VRF, on vEOS and cEOS, which this page cannot confirm against a note line. Check that port49 sees the source address you pinned.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: other EOS releases and hardware</p>

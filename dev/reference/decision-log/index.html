@@ -2779,14 +2779,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2866,6 +2858,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../client-commands/" class="md-nav__link">
         
@@ -2874,7 +2949,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2888,29 +2963,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2922,15 +2977,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2938,11 +3018,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3071,6 +3159,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3369,6 +3521,8 @@
       
         
       
+        
+      
     
     
     
@@ -3494,6 +3648,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3761,22 +3943,22 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>directory_forget</code></td>
 <td>broker</td>
-<td>An operator ran <code>port49 directory forget</code> for a principal, which deleted the principal's directory membership and the entry it was pinned to. The <code>forget</code> block holds the entry.</td>
+<td>An operator ran <a href="../commands/#port49-directory-forget"><code>port49 directory forget</code></a> for a principal, which deleted the principal's directory membership and the entry it was pinned to. The <code>forget</code> block holds the entry.</td>
 </tr>
 <tr>
 <td><code>second_factor_reset</code></td>
 <td>broker</td>
-<td>An operator reset a person's second factor (<code>port49 directory reset-second-factor</code>), or <code>port49-broker init-enrollments</code> created the enrollment store. The <code>second_factor_reset</code> block holds the cleared enrollment.</td>
+<td>An operator reset a person's second factor (<a href="../commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a>), or <a href="../commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> created the enrollment store. The <code>second_factor_reset</code> block holds the cleared enrollment.</td>
 </tr>
 <tr>
 <td><code>sign_in_unlock</code></td>
 <td>broker</td>
-<td>An operator cleared a principal's failed-attempt count (<code>port49 directory unlock</code>). The <code>sign_in_unlock</code> block holds the count the broker held.</td>
+<td>An operator cleared a principal's failed-attempt count (<a href="../commands/#port49-directory-unlock"><code>port49 directory unlock</code></a>). The <code>sign_in_unlock</code> block holds the count the broker held.</td>
 </tr>
 <tr>
 <td><code>enrollments_import</code></td>
 <td>broker</td>
-<td>An operator ran <code>port49 directory import</code>, which filled or replaced the enrollment store. The <code>enrollments_import</code> block holds the record count and the export time.</td>
+<td>An operator ran <a href="../commands/#port49-directory-import"><code>port49 directory import</code></a>, which filled or replaced the enrollment store. The <code>enrollments_import</code> block holds the record count and the export time.</td>
 </tr>
 <tr>
 <td><code>generic_platform</code></td>
@@ -3963,7 +4145,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>device.key_version</code></td>
 <td>integer</td>
-<td>The version of that key. <code>port49 keys status</code> reads a rotation's phase-out from it.</td>
+<td>The version of that key. <a href="../commands/#port49-keys-status"><code>port49 keys status</code></a> reads a rotation's phase-out from it.</td>
 </tr>
 <tr>
 <td><code>device.transport</code></td>
@@ -4488,7 +4670,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>revocation.saved</code></td>
 <td>boolean</td>
-<td>Whether <code>broker.revocations_file</code> was written. Present for a standing mark only: absent for a self or key revocation, which writes none, and on a broker that keeps no <code>revocations_file</code>.</td>
+<td>Whether <a href="../config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a> was written. Present for a standing mark only: absent for a self or key revocation, which writes none, and on a broker that keeps no <code>revocations_file</code>.</td>
 </tr>
 <tr>
 <td><code>revocation.error</code></td>
@@ -4518,7 +4700,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>certificate.serial</code></td>
 <td>string</td>
-<td>The serial of the certificate issued, as <code>port49 revoke --cert-serial</code> takes it.</td>
+<td>The serial of the certificate issued, as <a href="../commands/#port49-revoke"><code>port49 revoke --cert-serial</code></a> takes it.</td>
 </tr>
 <tr>
 <td><code>certificate.issuer</code></td>
@@ -4705,7 +4887,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 </tr>
 <tr>
 <td><code>unknown_ca</code></td>
-<td>Its chain reaches no <code>client_ca_file</code> anchor.</td>
+<td>Its chain reaches no <a href="../config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> anchor.</td>
 <td>yes</td>
 </tr>
 <tr>

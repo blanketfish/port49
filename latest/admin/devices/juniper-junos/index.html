@@ -2883,14 +2883,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2970,6 +2962,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../../reference/client-commands/" class="md-nav__link">
         
@@ -2978,7 +3053,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2992,29 +3067,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3026,15 +3081,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3042,11 +3122,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3175,6 +3263,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3354,6 +3506,8 @@
       
         
       
+        
+      
     
     
     
@@ -3492,6 +3646,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3601,7 +3783,7 @@
 
 
 <h1 id="juniper-junos">Juniper Junos<a class="headerlink" href="#juniper-junos" title="Permanent link">&para;</a></h1>
-<p>Set <code>authentication-order tacplus</code> alone, as the reference file does, so that no local password sits behind port49 (what listing <code>password</code> after it does is boxed under Unmeasured). While port49 answers ERROR, the ERROR is final and break-glass waits until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>). The platforms are vJunos-router, vSRX and SRX hardware. The lab measured nothing on hardware: what is unmeasured on SRX and on hardware is boxed under Unmeasured.</p>
+<p>Set <code>authentication-order tacplus</code> alone, as the reference file does, so that no local password sits behind port49 (what listing <code>password</code> after it does is boxed under Unmeasured). While port49 answers ERROR, the ERROR is final and <a href="../../../concepts/#glossary">break-glass</a> (the device's local login) waits until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>). The platforms are vJunos-router, vSRX and SRX hardware. The lab measured nothing on hardware: what is unmeasured on SRX and on hardware is boxed under Unmeasured.</p>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
 <p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set"><code>juniper_junos.set</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set"><code>juniper_junos-tls.set</code></a> (RFC 9887, Junos 26.2R1 or later on routing and switching platforms) with <code>load set terminal</code>. The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account's password by hand: no file holds one. The lines that matter, quoted from the files:</p>
 <div class="highlight"><pre><span></span><code>delete system authentication-order
@@ -3617,17 +3799,17 @@ set system tacplus-server &lt;PORT49_1&gt; tls trusted-ca-group port49
 set system tacplus-server &lt;PORT49_1&gt; tls mutual-authentication certificate-id &lt;CERT_ID&gt;
 set system tacplus-server &lt;PORT49_1&gt; single-connection
 </code></pre></div>
-<p>The login classes and the remote template user are not in the files. They come from your policy: run <code>port49 platform export --classes --config port49d.yaml juniper_junos</code> and load its output after the reference file. Each class's <code>idle-timeout</code> is the least ceiling of the sessions landing in it.</p>
+<p>The login classes and the remote template user are not in the files. They come from your policy: run <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes --config port49d.yaml juniper_junos</code></a> and load its output after the reference file. Each class's <code>idle-timeout</code> is the least ceiling of the sessions landing in it.</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <ul>
-<li>With port49d stopped, break-glass logs in in 20 to 40 ms; with port49d dark it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
+<li>With port49d stopped, break-glass logs in in 20 to 40 ms; with port49d's listeners closed it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
 <li>An ERROR is final. Break-glass waits until port49d closes its listener (about 5.5 s at the defaults, bounded at 10.5 s) and then logs in; on 26.2R1.7 the first break-glass login landed at once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a>, cell c, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>). <a href="../../../operate/troubleshooting/#break-glass-does-not-work">Troubleshooting</a> and the <a href="../../../operate/troubleshooting/failure-matrix/#at-3am">failure matrix</a> say what to do while you wait.</li>
 <li>The first server resetting at accept, the second answering: a token login succeeded in 160 to 180 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cell f).</li>
-<li><code>idle-timeout</code> per login class: the largest value the device accepts is 4294967295 minutes, and the next value fails the commit. <code>port49 platform export --classes</code> stops there (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i).</li>
+<li><code>idle-timeout</code> per login class: the largest value the device accepts is 4294967295 minutes, and the next value fails the commit. <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes</code></a> stops there (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i).</li>
 <li>A live shell keeps its access until logout. Junos asks port49 only at login unless <code>authorization-time-interval</code> is set; with it set, Junos asked again once, a revoked principal was denied there, and the denial did not end the session (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L36-juniper_vjunos-router.md">L36-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L36-juniper_vsrx.md">L36-juniper_vsrx.md</a>). <a href="../../../concepts/revocation/#what-revocation-cannot-do">Revocation</a> has the consequence.</li>
-<li>Platform set 1.2.0 adds <code>junoscript **</code> and <code>op **</code> denies to a reply where a deny is the only guard beneath a sent bit; set 1.3.0 adds <code>view-configuration</code> to the bits a reply may send with its reach denied. Over an SSH exec channel, <code>xml-mode netconf need-trailer</code> was refused with set 1.2.0's reply and reached NETCONF with a deny of <code>show configuration</code> alone and with no deny (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>). <a href="../../platform-sets/">Platform sets</a> says how to pin a set and <code>port49 platform upgrade</code> how to move one.</li>
+<li>Platform set 1.2.0 adds <code>junoscript **</code> and <code>op **</code> denies to a reply where a deny is the only guard beneath a sent bit; set 1.3.0 adds <code>view-configuration</code> to the bits a reply may send with its reach denied. Over an SSH exec channel, <code>xml-mode netconf need-trailer</code> was refused with set 1.2.0's reply and reached NETCONF with a deny of <code>show configuration</code> alone and with no deny (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>). <a href="../../platform-sets/">Platform sets</a> says how to pin a set and <a href="../../../reference/commands/#port49-platform-upgrade"><code>port49 platform upgrade</code></a> how to move one.</li>
 <li>Over RFC 9887 on vJunos-router 26.2R1.7: with no port set the device dials 49, it sends the literal server address as the SNI name, and it sends its leaf and its intermediate certificate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cells a, c, e).</li>
-<li>The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged: break-glass in 40 ms with port49d stopped and 190 ms dark, and a token login through the second server in 190 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a>).</li>
+<li>The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged: break-glass in 40 ms with port49d stopped and 190 ms with its listeners closed, and a token login through the second server in 190 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a>).</li>
 <li>A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a>).</li>
 <li>With <code>single-connection</code> set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a>).</li>
 </ul>
@@ -3635,7 +3817,7 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <ul>
 <li>The device sends the server's IP address as the SNI name over TLS. If you set <code>server_names</code> in port49d's <code>tls_listener</code>, list every address the device may dial, or leave it unset: otherwise the device sees an <code>internal_error</code> alert and port49d logs <code>tls_refused</code> with <code>sni_mismatch</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell c). See <a href="../../../operate/tls/">TLS</a>.</li>
 <li>Mutual TLS is <code>tls mutual-authentication certificate-id</code> on the server and on the accounting destination. Vendor documentation puts the TLS client at Junos 26.2R1 on routing and switching platforms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>).</li>
-<li><code>idle-timeout</code> is per login class, so it comes from <code>port49 platform export --classes</code>, not from the reference file (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i).</li>
+<li><code>idle-timeout</code> is per login class, so it comes from <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes</code></a>, not from the reference file (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i).</li>
 <li><code>source-address</code> must be an address the box holds on the routing instance; an address it does not hold never leaves it. Accounting destinations need the routing instance too, or the records never leave (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>).</li>
 <li>A <code>junoscript</code> deny closes the CLI's <code>xml-mode</code> route and that session's NETCONF on the images the lab ran; it is set 1.2.0 or later that sends it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>).</li>
 <li>An ERROR is final: keep a console path for the seconds break-glass waits (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>).</li>

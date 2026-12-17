@@ -2839,14 +2839,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2926,6 +2918,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2934,7 +3009,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2948,29 +3023,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2982,15 +3037,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2998,11 +3078,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3131,6 +3219,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3310,6 +3462,8 @@
       
         
       
+        
+      
     
     
     
@@ -3448,6 +3602,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3515,7 +3697,7 @@
 <h1 id="platform-sets">Platform sets<a class="headerlink" href="#platform-sets" title="Permanent link">&para;</a></h1>
 <p>The shipped adapters say what each platform's reply looks like, which commands it sends and how its privilege is
 rendered. They come in numbered platform sets, and your policy pins one with <code>platform_set:</code>. A policy that pins none
-renders with <code>1.0.0</code> on every later binary, so upgrading port49 never changes what a policy renders. <code>port49 platform list</code>
+renders with <code>1.0.0</code> on every later binary, so upgrading port49 never changes what a policy renders. <a href="../../reference/commands/#port49-platform-list"><code>port49 platform list</code></a>
 and <code>show</code> print the newest set unless you pass <code>--set</code> or the policy. Only <code>juniper_junos</code> differs between the sets.</p>
 <table>
 <thead>
@@ -3551,12 +3733,21 @@ and so is what these replies do on a Junos release or hardware family the lab di
 the device before you rely on it there.</p>
 </div>
 <h2 id="move-to-a-newer-set">Move to a newer set<a class="headerlink" href="#move-to-a-newer-set" title="Permanent link">&para;</a></h2>
-<p>A moved pin changes what the policy renders, so moving it is a reviewed change. Do not edit <code>platform_set</code> by hand. Run:</p>
+<div class="admonition warning">
+<p class="admonition-title">Do not edit <code>platform_set</code> by hand</p>
+<p>A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.</p>
+</div>
+<p>On a workstation that has the policy and the inventory, run:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span>upgrade<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--to<span class="w"> </span><span class="m">1</span>.3.0
 </code></pre></div>
-<p>It prints what the move changes: each adapter key that differs on a platform your inventory has and how many devices and
-subjects it reaches, the <code>acknowledge:</code> entry each gated key needs, each key a <code>platforms:</code> block keeps its own value
-for, and what the move would quarantine or fail closed. For a policy pinned to <code>1.1.0</code> with one Junos device:</p>
+<p>It prints what the move changes:</p>
+<ul>
+<li>each adapter key that differs on a platform your inventory has, and how many devices and subjects it reaches;</li>
+<li>the <code>acknowledge:</code> entry each gated key needs;</li>
+<li>each key a <code>platforms:</code> block keeps its own value for;</li>
+<li>what the move would quarantine, or turn into a reply that refuses (a projection refusal).</li>
+</ul>
+<p>For a policy pinned to <code>1.1.0</code> with one Junos device:</p>
 <div class="highlight"><pre><span></span><code>platform_set 1.1.0 -&gt; 1.3.0
   platforms.juniper_junos.rpc_entry_denies
     null -&gt; ["junoscript **","op **"]
@@ -3569,9 +3760,13 @@ for, and what the move would quarantine or fail closed. For a policy pinned to <
   port49 policy diff fails on the move until every gated entry above is under acknowledge: (spec §12); it also shows the replies the move changes
 </code></pre></div>
 <p>The <code>&lt;sha256&gt;</code> placeholders stand for the 64-character digests the tool prints. The command writes nothing unless you
-add <code>--write</code>, which rewrites the pin and nothing else. Then commit the policy, run <code>port49 policy diff</code>, and add the
-<a href="../policy-review/#acknowledge"><code>acknowledge:</code></a> entries it asks for, each with a reason a reviewer can read. The diff fails
-on the move until each gated key is acknowledged.</p>
+add <code>--write</code>, which rewrites the pin and nothing else. Then:</p>
+<ol>
+<li>Commit the policy.</li>
+<li>Run <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a>. It fails on the move until each gated key is acknowledged.</li>
+<li>Add the <a href="../policy-review/#acknowledge"><code>acknowledge:</code></a> entries it asks for, each with a reason a reviewer can read.</li>
+<li>Run <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> again and look for a pass.</li>
+</ol>
 
 
 

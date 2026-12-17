@@ -2889,14 +2889,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2976,6 +2968,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2984,7 +3059,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2998,29 +3073,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3032,15 +3087,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3048,11 +3128,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3181,6 +3269,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3360,6 +3512,8 @@
       
         
       
+        
+      
     
     
     
@@ -3498,6 +3652,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3614,7 +3796,8 @@
 
 <h1 id="workloads">Workloads<a class="headerlink" href="#workloads" title="Permanent link">&para;</a></h1>
 <p>A workload is a program that logs in to devices without a person: a configuration backup, a compliance check, a
-deployment job. It has an identity of its own, so its access is granted, logged and revoked apart from any person's.</p>
+deployment job. It has an identity of its own, so its access is granted, logged and <a href="../../concepts/#glossary">revoked</a>
+apart from any person's.</p>
 <table>
 <thead>
 <tr>
@@ -3644,15 +3827,17 @@ deployment job. It has an identity of its own, so its access is granted, logged 
 </table>
 <p>Neither is required. The concepts are on <a href="../../concepts/identities/">Identities</a> and
 <a href="../../concepts/trust-domains/">Trust domains</a>. How a workload becomes a subject, and why it gets its own device login,
-is on <a href="../roles-and-grants/#machine_group">Roles and grants</a>. The workload anchor and the people's anchor must be in
-unrelated hierarchies, so that nothing a workload CA signs can be read as a person.</p>
+is on <a href="../roles-and-grants/#machine_group">Roles and grants</a>. The workloads' trust anchor and the people's trust anchor
+must be in unrelated hierarchies, so that nothing a workload CA signs can be read as a person.</p>
+<p>A static host with no workload certificate yet gets one from step-ca or SPIRE, with its SPIFFE ID as a URI SAN. It then
+signs in as the first row. port49 does not issue workload identities itself. It checks the ones you already have.</p>
 <h2 id="workload-certificates-and-step-ca">Workload certificates and step-ca<a class="headerlink" href="#workload-certificates-and-step-ca" title="Permanent link">&para;</a></h2>
 <p>The host holds a certificate valid for a few hours, a renewal timer replaces it, and the broker verifies it against the
 CA you name in <code>broker.identity.machines</code> (<a href="../../reference/config/port49d/">port49d reference</a>). The
 <a href="../workloads-oxidized/">Oxidized guide</a> uses <a href="https://smallstep.com/docs/step-ca">step-ca</a> and has the provisioner's
 <code>step-ca-workload.tpl</code>, the broker's verifier, enrolling, renewing and the bad-day table. Give each host its own
 provisioner, with the SPIFFE ID fixed in its template, so a host can only obtain its own name. For an immediate stop,
-use <code>port49 revoke</code> (<a href="../revocation/">Revocation</a>) instead of waiting for the CA's CRL.</p>
+use <a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> (<a href="../revocation/">Revocation</a>) instead of waiting for the CA's CRL.</p>
 <div class="admonition warning">
 <p class="admonition-title">The certificate must name the CA's CRL</p>
 <p>A certificate whose CRL distribution points do not name step-ca's CRL is refused
@@ -3671,7 +3856,7 @@ comes from the entry) and never sits beside <code>group:</code> or <code>identit
 <span class="w">    </span><span class="nt">identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"spiffe://example.com/host/backup-01"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">svc-backup</span>
 </code></pre></div>
-<p><code>port49 policy test</code> reports <code>group_subject</code> for the first and <code>workload_no_username</code> for a subject with no
+<p><a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports <code>group_subject</code> for the first and <code>workload_no_username</code> for a subject with no
 <code>username</code>, which then mints only under <code>broker.identity.machines[].directory</code>
 (<a href="../roles-and-grants/#machine_group">Roles and grants</a>).</p>
 <h3 id="opting-in">Opting in<a class="headerlink" href="#opting-in" title="Permanent link">&para;</a></h3>
@@ -3692,15 +3877,18 @@ and all four keys are required:</p>
 <ul>
 <li><code>kind: spiffe_id</code> is the only kind. The entry holds the workload's SPIFFE ID in <code>attribute</code>.</li>
 <li><code>attribute</code> has <strong>no default</strong>, and the config refuses the attribute <code>broker.directory</code> uses for <code>username_attribute</code>
-  or <code>principal_attribute</code>. Use <code>uid</code> or <code>description</code>. <strong>Never <code>wWWHomePage</code> or <code>url</code> on Active Directory:</strong> the
-  entry itself can write those whatever the OU's ACL says, so a workload could put another workload's SPIFFE ID on
-  itself (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-windows_ad.md">L50</a>). port49d says so
-  at start if you choose one.</li>
+  or <code>principal_attribute</code>. Use <code>uid</code> or <code>description</code>.</li>
 <li><code>allow_weak: true</code> acknowledges that a SPIFFE ID is matched by a lookup, not a signature, so the mapping is only as
   strong as who can write <code>attribute</code>. <code>issuers</code> are the RFC 4514 DNs of the CAs whose certificates it accepts.</li>
 </ul>
-<p><strong>Every workload this verifier accepts then needs exactly one entry</strong>, those whose subject names them in <code>identity:</code>
-included. port49d prints the rule at start.</p>
+<div class="admonition warning">
+<p class="admonition-title">Never use <code>wWWHomePage</code> or <code>url</code> on Active Directory</p>
+<p>The entry itself can write those whatever the OU's ACL says, so a workload could put another workload's SPIFFE ID on
+itself (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-windows_ad.md">L50</a>). port49d says
+so at start if you choose one.</p>
+</div>
+<p>Every workload this <a href="../../concepts/#glossary">verifier</a> accepts then needs exactly one entry, including those whose subject
+names them in <code>identity:</code>. port49d prints the rule at start. What the workload sees when that fails:</p>
 <table>
 <thead>
 <tr>
@@ -3726,27 +3914,33 @@ included. port49d prints the rule at start.</p>
 <td>restore the directory; pre-warm keeps recently mapped workloads working until then</td>
 </tr>
 <tr>
-<td>The directory is down longer than <code>session.staleness_ceiling</code></td>
+<td>The directory is down longer than <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a></td>
 <td>live device sessions deny <code>context_stale</code></td>
 <td>the same</td>
 </tr>
 </tbody>
 </table>
-<p>Keep pre-warm on: it lets a mapped workload mint through a short directory outage. A workload whose entry changed
-identity (a host rebuilt with a new directory entry) is released from its pin with
-<code>port49 directory forget spiffe://example.com/host/backup-01</code>, run through your agent. It needs the <code>forget_principals</code>
-right and a press of your security key. The login name comes from the subject's <code>username:</code>, else from the entry's
-<code>username_attribute</code>; the entry needs a unique canonical one either way.</p>
+<p>Keep pre-warm on: it lets a mapped workload <a href="../../concepts/#glossary">mint</a> through a short directory outage.</p>
+<p>port49 ties a workload to the directory entry it first saw. If a host is rebuilt with a new directory entry, release the
+tie from your workstation, through your agent:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>forget<span class="w"> </span>spiffe://example.com/host/backup-01
+</code></pre></div>
+<p>It needs the <code>forget_principals</code> right and a press of your security key. The login name comes from the subject's
+<code>username:</code>, else from the entry's <code>username_attribute</code>. Either way the entry needs a unique canonical one.</p>
 <h3 id="who-can-write-the-attribute">Who can write the attribute<a class="headerlink" href="#who-can-write-the-attribute" title="Permanent link">&para;</a></h3>
 <p>Whoever can write <code>attribute</code> on an entry decides which workload takes that entry's group memberships. Make it writable
 <strong>only by directory administrators</strong> and alert on writes to it: Windows event 5136 or 4662, and on Samba
 <code>dsdb_json_audit</code> at level 5. port49 prescribes no deny ACL; the measured behavior is in the
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-samba_ad.md">L50 note for Samba</a>.</p>
-<p><strong>A person's entry is never a workload.</strong> An entry that holds a SPIFFE ID in <code>attribute</code> is refused as a person, and the
-reverse. One window remains: a SPIFFE ID written onto a person's entry takes effect at the next directory refresh,
-while <code>port49 revoke --principal user:&lt;email&gt;</code> is immediate, so until then the entry could serve both domains. Only a
-directory administrator can open it, the same person who could add the user to any group. If it happens, revoke the
-person, then fix the entry (<a href="../revocation/">Revocation</a>).</p>
+<p>A person's entry is never a workload. An entry that holds a SPIFFE ID in <code>attribute</code> is refused as a person, and the
+reverse.</p>
+<div class="admonition warning">
+<p class="admonition-title">One short window remains</p>
+<p>A SPIFFE ID written onto a person's entry takes effect at the next directory refresh, while
+<a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal user:&lt;email&gt;</code></a> is immediate. Until the refresh, the entry could serve both domains. Only a
+directory administrator can open this window, the same person who could add the user to any group. If it happens,
+revoke the person, then fix the entry (<a href="../revocation/">Revocation</a>).</p>
+</div>
 <p>The directory itself is configured under <code>broker.directory</code>; see <a href="../directory/">The directory</a>.</p>
 <h2 id="kubernetes-service-accounts">Kubernetes service accounts<a class="headerlink" href="#kubernetes-service-accounts" title="Permanent link">&para;</a></h2>
 <p>The pod's projected token is the identity, with no CA to run and no secret at rest. The kubelet writes and rotates the

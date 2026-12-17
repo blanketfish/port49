@@ -2779,14 +2779,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2866,6 +2858,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2874,7 +2949,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2888,29 +2963,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2922,15 +2977,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2938,11 +3018,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3071,6 +3159,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3250,6 +3402,8 @@
       
         
       
+        
+      
     
     
     
@@ -3375,6 +3529,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3541,7 +3723,7 @@ one your team already operates.</p>
   (<a href="../../reference/requirements/#device-source-address">requirements</a>).</li>
 <li>etcd has three members, at or above the version floor, on a disk that keeps up
   (<a href="../../reference/requirements/#etcd">requirements</a>).</li>
-<li><code>broker.state_dir</code> is on a volume that survives a restart
+<li><a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> is on a volume that survives a restart
   (<a href="../../reference/requirements/#broker-state-dir">requirements</a>).</li>
 <li>Every broker host and every <code>port49d</code> host keeps its clock on NTP
   (<a href="../../reference/requirements/#clocks">requirements</a>).</li>
@@ -3549,9 +3731,37 @@ one your team already operates.</p>
 <h2 id="first-install">First install<a class="headerlink" href="#first-install" title="Permanent link">&para;</a></h2>
 <p>Run these once per etcd cluster, in this order. The Install guide for your deployment has each as a step.</p>
 <ol>
-<li><code>port49d store-roles</code> prints the <code>etcdctl</code> commands that create port49's two etcd roles. Run them as etcd's root.</li>
-<li><code>port49-broker init-issuer</code>, on one broker only, when the broker issues certificates.</li>
-<li><code>port49-broker init-enrollments</code>, only for directory password sign-in, before the broker's first start.</li>
+<li>
+<p>Create port49's two etcd roles. Run <a href="../../reference/commands/#port49d-store-roles"><code>port49d store-roles</code></a> on the server. It reads your config and prints
+   the <code>etcdctl</code> commands to run as etcd's root. It changes nothing itself. Look for the two roles and two
+   users in the output:</p>
+<div class="highlight"><pre><span></span><code>etcdctl role add port49_daemon
+etcdctl role grant-permission port49_daemon readwrite --prefix=true /port49/v1/t/
+...
+etcdctl role grant-permission port49_daemon read --prefix=true /port49/v1/rv/
+...
+etcdctl role add port49_broker
+etcdctl role grant-permission port49_broker readwrite --prefix=true /port49/v1/
+etcdctl user add port49d --no-password
+etcdctl user grant-role port49d port49_daemon
+etcdctl user add port49-broker --no-password
+etcdctl user grant-role port49-broker port49_broker
+# then, if auth is not enabled yet: etcdctl user add root --no-password &amp;&amp; ...
+</code></pre></div>
+<ol>
+<li>The broker's role can read and write every port49 key. The daemon's role can write only what a
+   login needs. It can read the revocation marks (<code>rv/</code>) but not write them, so a stolen daemon
+   credential cannot lift a revocation.</li>
+<li>Each user is named after the common name of that component's etcd client certificate. <code>--no-password</code>
+   means the user logs in with its certificate.</li>
+<li>The last comment matters: until etcd authentication is enabled, the roles do nothing.</li>
+</ol>
+<p>With a separate session store the command prints one section per etcd cluster, and you run each as that
+cluster's root. It prints an error and no commands, and exits 1, when the two components share a
+certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
+2. <a href="../../reference/commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>, on one broker only, when the broker issues certificates.
+3. <a href="../../reference/commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>, only for directory password sign-in, before the broker's first start.</p>
+</li>
 </ol>
 <p>The people who sign in install the <a href="../../use/install-client/">client</a>.</p>
 

@@ -2909,14 +2909,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2996,6 +2988,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3004,7 +3079,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3018,29 +3093,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3052,15 +3107,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3068,11 +3148,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3201,6 +3289,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3380,6 +3532,8 @@
       
         
       
+        
+      
     
     
     
@@ -3505,6 +3659,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3664,8 +3846,9 @@ library only.</p>
 <div class="highlight"><pre><span></span><code>pip install ./clients/python            # the library
 pip install './clients/python[netmiko]' # and Netmiko, for port49.netmiko
 </code></pre></div>
-<p><code>port49</code> must be on <code>PATH</code> (or pass <code>Agent(port49="/opt/port49/bin/port49")</code>), and <code>port49 login</code>
-must have started an agent.</p>
+<p>Run these on the machine that runs your scripts. <code>port49</code> must be on <code>PATH</code> (or pass
+<code>Agent(port49="/opt/port49/bin/port49")</code>), and <code>port49 login</code> must have started an agent. To check, run
+<code>port49 identity</code>, which prints who the broker thinks you are.</p>
 <h2 id="use">Use<a class="headerlink" href="#use" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">port49</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span><span class="p">,</span> <span class="n">Denied</span><span class="p">,</span> <span class="n">MFARequired</span>
 
@@ -3698,12 +3881,15 @@ must have started an agent.</p>
 <ul>
 <li>A scope that selects nothing returns empty <code>tokens</code> and <code>refused</code>. So does a run where every
   device was denied (the CLI exits 77 for that): the denies are in <code>refused</code>, and nothing raises.</li>
-<li>A run that <strong>stopped</strong> before it finished never returns: the CLI says so (<code>stopped</code>), and the
-  library raises the class of that code (<code>broker_unavailable</code> and <code>connection_changed</code> are
-  <code>Temporary</code>, <code>broker_refused</code> is <code>BrokerRefused</code>, <code>agent_error</code> is <code>Port49Error</code>). The tokens
-  minted so far are on <code>.results</code>, and every device the run left is in <code>.results.refused</code> under
-  the stopping code. No answer at all is <code>Temporary</code> for exit 75 and <code>Final</code> for exit 77 (the
-  certificate expired: nothing can mint until someone acts).</li>
+<li>A run that <strong>stopped</strong> before it finished never returns. The CLI says so (<code>stopped</code>), and the
+  library raises the class of that code: <code>broker_unavailable</code> and <code>connection_changed</code> are
+  <code>Temporary</code>, <code>broker_refused</code> is <code>BrokerRefused</code>, <code>agent_error</code> is <code>Port49Error</code>.<ul>
+<li>The tokens minted so far are on <code>.results</code>.</li>
+<li>Every device the run left is in <code>.results.refused</code> under the stopping code.</li>
+<li>No answer at all is <code>Temporary</code> for exit 75 and <code>Final</code> for exit 77 (the certificate expired:
+  nothing can mint until someone acts).</li>
+</ul>
+</li>
 <li><strong>The library never reruns a workload run</strong>, not even on <code>Temporary</code>. The CLI already retries
   each page within its <code>--deadline</code> under one Idempotency-Key; when that runs out, the page in
   flight may already be minted at the broker with its answer lost, and a new run has a new key,
@@ -3887,28 +4073,41 @@ type, <code>connect</code> can refuse with <code>host_key_changed</code> until t
 <p>A refusal after the mint leaves that token unused; it expires. That Paramiko refuses a wrong key
 before it authenticates was measured on 2026-10-14 (<code>tests/lab/results/L65-&lt;platform&gt;.md</code>).</p>
 <h2 id="what-is-retried-and-why">What is retried, and why<a class="headerlink" href="#what-is-retried-and-why" title="Permanent link">&para;</a></h2>
-<p><code>token</code> runs again, at most <code>attempts</code> times (default 3) with a 1 s, 2 s, 4 s ... wait between,
-only for a code that means nothing was sent to mint with: <code>revocation_running</code> (a revocation
-sweep is on) and <code>connection_changed</code>. A <code>connection_changed</code> retry asks for a second touch,
-since the touch is bound to the connection that changed.</p>
-<p>Never retried: <code>broker_unavailable</code> (the request may have reached the broker before it died, and
-a rerun would mint again and hold another candidate slot until the first token expires; it is
-<code>Temporary</code>, so the caller decides), a key or PIN failure (a locked key would burn its tries),
-<code>touch_timeout</code> (the person did not touch; running again would only prompt them again unasked),
-a deny, <code>broker_refused</code>, a lost session.</p>
+<p><code>token</code> runs again, at most <code>attempts</code> times (default 3), with a 1 s, 2 s, 4 s ... wait between. It
+retries only for a code that means nothing was sent to mint with:</p>
+<ul>
+<li><code>revocation_running</code>: a revocation sweep is on.</li>
+<li><code>connection_changed</code>: a retry asks for a second touch, because the touch is bound to the connection that
+  changed.</li>
+</ul>
+<p>These are never retried:</p>
+<ul>
+<li><code>broker_unavailable</code>. The request may have reached the broker before it died, and a rerun would mint
+  again and hold another candidate slot until the first token expires. It is <code>Temporary</code>, so the caller
+  decides.</li>
+<li>A key or PIN failure, because a locked key would burn its tries.</li>
+<li><code>touch_timeout</code>. The person did not touch, and running again would only prompt them again unasked.</li>
+<li>A deny, <code>broker_refused</code> and a lost session.</li>
+</ul>
 <h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
 <p>The token is never in argv, the environment, a log or a <code>repr</code>. It is read from the CLI's stdout
-and handed to Netmiko (or Ansible) only. <code>connect</code>'s connection holds it as Netmiko's <code>password</code> and
-<code>secret</code>, which Netmiko logs in again with, and Netmiko's own log filter holds it to mask it, until
-<code>disconnect()</code>: call <code>disconnect()</code>, or use the connection as a context manager, when done. An exception
-<code>connect</code> raises has its frames' locals cleared, in its traceback and in the tracebacks it chains, except a
-generator's or coroutine's frame or one still running, which hold no token on this path, so a traceback printed
-with its locals shows no token. Netmiko masks the token in its DEBUG log and session log; everything else the
-session sends is logged in full, so keep DEBUG off in production. No exception, <code>repr</code> or failed-parse error carries the
-CLI's stdout. Once a call returns or raises, the library keeps no copy of the CLI's stdout, even if a program the CLI
-started (a wrapper's background job) holds that stdout open: the library reads and drops whatever that program prints
-until it closes it, and never closes the pipe under it. The CLI's stderr (a touch prompt, a sign-in URL) is passed to your stderr as it
-comes; pass <code>Agent(stderr=file)</code> to send it elsewhere.</p>
+and handed to Netmiko (or Ansible) only.</p>
+<ul>
+<li><strong>The connection holds the token until you close it.</strong> <code>connect</code>'s connection keeps it as Netmiko's
+  <code>password</code> and <code>secret</code>, which Netmiko logs in again with, and Netmiko's own log filter holds it to mask
+  it. Call <code>disconnect()</code>, or use the connection as a context manager, when done.</li>
+<li><strong>A traceback shows no token.</strong> An exception <code>connect</code> raises has its frames' locals cleared, in its
+  traceback and in the tracebacks it chains, except a generator's or coroutine's frame or one still running,
+  which hold no token on this path. So a traceback printed with its locals shows no token.</li>
+<li><strong>Keep DEBUG off in production.</strong> Netmiko masks the token in its DEBUG log and session log, but everything
+  else the session sends is logged in full.</li>
+<li><strong>No exception, <code>repr</code> or failed-parse error carries the CLI's stdout.</strong> Once a call returns or raises,
+  the library keeps no copy of it, even if a program the CLI started (a wrapper's background job) holds that
+  stdout open. The library reads and drops whatever that program prints until it closes it, and never closes
+  the pipe under it.</li>
+<li><strong>The CLI's stderr</strong> (a touch prompt, a sign-in URL) is passed to your stderr as it comes. Pass
+  <code>Agent(stderr=file)</code> to send it elsewhere.</li>
+</ul>
 
 
 

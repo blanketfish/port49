@@ -2878,14 +2878,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2965,6 +2957,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../../reference/client-commands/" class="md-nav__link">
         
@@ -2973,7 +3048,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2987,29 +3062,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3021,15 +3076,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3037,11 +3117,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3170,6 +3258,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3349,6 +3501,8 @@
       
         
       
+        
+      
     
     
     
@@ -3487,6 +3641,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3596,8 +3778,8 @@
 <h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p>Name the CA. A broker that only takes client certificates sets <code>broker.client_ca_file</code>. A broker that also takes
-   OIDC names the CA in an <code>identity:</code> block, which replaces <code>client_ca_file</code>:</p>
+<p>Name the CA. A broker that only takes client certificates sets <a href="../../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a>. A broker that also takes
+   OIDC names the CA in an <code>identity:</code> block, which replaces <a href="../../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
@@ -3605,9 +3787,9 @@
 </code></pre></div>
 </li>
 <li>
-<p>Say how revocation is checked. <code>certificate_status</code> is required wherever a client certificate verifier is
-   configured, in the broker block and in the <code>tls_listener</code> block, so skipping the check is always a choice you wrote
-   down. The shipped configs ask each certificate's own OCSP responder. To use CRLs, name each under <code>crls:</code>:</p>
+<p>Say how revocation is checked. <code>certificate_status</code> is required wherever a client certificate
+   <a href="../../../concepts/#glossary">verifier</a> (a configured way of checking a credential) is configured, in the broker block
+   and in the <code>tls_listener</code> block, so skipping the check is always a choice you wrote down. The shipped configs ask each certificate's own OCSP responder. To use CRLs, name each under <code>crls:</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">crls</span><span class="p">:</span>
@@ -3620,11 +3802,11 @@
 </code></pre></div>
 </li>
 <li>
-<p>Restart the broker, then sign in with a test certificate. To check, run:</p>
+<p>Restart the broker, then sign in with a test certificate. On a workstation, run:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>login<span class="w"> </span>--broker<span class="w"> </span>https://&lt;broker&gt;:&lt;port&gt;<span class="w"> </span>--broker-ca<span class="w"> </span>&lt;broker-ca.pem&gt;<span class="w"> </span>--cert<span class="w"> </span>&lt;client-cert.pem&gt;<span class="w"> </span>--key<span class="w"> </span>&lt;client-key.pem&gt;
 </code></pre></div>
-<p>Success prints <code>port49: logged in to &lt;broker&gt;; the session ends at &lt;time&gt;</code>. A broker that cannot find a status
-source answers <code>certificate_status_unavailable</code> (see below).</p>
+<p>Look for <code>port49: logged in to &lt;broker&gt;; the session ends at &lt;time&gt;</code>. A broker that cannot find a status source
+answers <code>certificate_status_unavailable</code> (<a href="#when-the-status-is-unknown">below</a>).</p>
 </li>
 </ol>
 <div class="admonition warning">
@@ -3632,32 +3814,35 @@ source answers <code>certificate_status_unavailable</code> (see below).</p>
 <p>AD CS and step-ca often have none. The shipped setting refuses every certificate whose CA names no responder, and the
 broker's log says why.</p>
 </div>
-<p>Never set <code>disabled: true</code> outside a trial. It checks nothing, takes no other key, and port49d says so at every start:
-<code>certificate status checking is disabled (broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until `port49 revoke --cert`</code>.
-The device side is on <a href="../../../operate/tls/#revocation">TLS</a>. Every key is in the
-<a href="../../../reference/config/port49d/">port49d reference</a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Never set <code>disabled: true</code> outside a trial</p>
+<p>It checks nothing and takes no other key. port49d says so at every start:
+<code>certificate status checking is disabled (broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until `port49 revoke --cert`</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">disabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div>
+</div>
+<p>The device side is on <a href="../../../operate/tls/#revocation">TLS</a>. Every key is in the
+<a href="../../../reference/config/port49d/">port49d reference</a>.</p>
 <h2 id="the-sources">The sources<a class="headerlink" href="#the-sources" title="Permanent link">&para;</a></h2>
 <p>A CRL is a <code>file</code> or an <code>http(s)</code> <code>url</code> (exactly one), a unique <code>name</code> (lowercase letters, digits and <code>_</code>) and a
 required <code>issuer_file</code>. Lists are fetched or re-read every <code>refresh_interval</code> (10 minutes by default, 1 minute to 24 hours). A CRL
 served over https from a private CA needs that CA's root in the broker's trust store, the system's or a file named by
 <code>SSL_CERT_FILE</code> in the broker's environment (on systemd, <code>systemctl edit port49-broker</code>). An OCSP block takes a fixed
 <code>responder</code> or <code>use_aia: true</code>, and <code>hash: sha1</code> for a responder that knows no SHA-256 CertID. Each verified list is kept
-as <code>crl-&lt;name&gt;.der</code> in <code>broker.state_dir</code> (beside <code>broker.revocations_file</code> for a single-process port49d), so a restart during a publisher outage keeps serving it. Back these up with
+as <code>crl-&lt;name&gt;.der</code> in <a href="../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> (beside <a href="../../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a> for a single-process port49d), so a restart during a publisher outage keeps serving it. Back these up with
 the rest of the state.</p>
 <h3 id="issuer_file">issuer_file<a class="headerlink" href="#issuer_file" title="Permanent link">&para;</a></h3>
 <p><code>issuer_file</code> is the CA certificate that signs the list. port49d refuses to start, naming the source, unless the file
-holds exactly one PEM block, a CA certificate, that is the trust anchor (<code>client_ca_file</code>, or the x509 trust anchor of a
+holds exactly one PEM block, a CA certificate, that is the trust anchor (<a href="../../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>, or the x509 trust anchor of a
 workload verifier) or was signed by it. A list for an issuer the broker does not already trust would vouch for
 certificates it never trusted.</p>
 <p>A list is used only if it verifies against that certificate: signed by it, a matching issuer name and authority key
 identifier, not dated in the future, no weak algorithm. A delta CRL, a list with a critical extension port49 does not
 understand, or one scoped in a way its certificates do not name is refused and counted at
 <code>port49_crl_loads_total{outcome="refused"}</code>.</p>
-<p>An intermediate CA needs the root's list too. Name the root's CRL (<code>issuer_file</code> is your <code>client_ca_file</code> anchor), or
+<p>An intermediate CA needs the root's list too. Name the root's CRL (<code>issuer_file</code> is your <a href="../../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> anchor), or
 every certificate under the intermediate is refused, because nothing else says whether the intermediate was revoked. An
 OCSP responder the root signs for covers it as well. At start port49d says which CA nothing covers and never refuses to
 start over it. Under <code>on_unavailable: refuse</code> the line is <code>certificates issued by &lt;CA&gt; will be refused ...: nothing
@@ -3670,16 +3855,16 @@ OCSP responder is down.</p>
 <ul>
 <li><code>refuse</code> (the default) answers <code>503 certificate_status_unavailable</code> with <code>Retry-After: 60</code>, reason
   <code>trust_domain_unresolved</code>. The agent is told to try again and nothing is minted for that certificate.</li>
-<li><code>allow</code> fails open. The connection is admitted and the broker says so (<code>admitting a certificate whose revocation
-  status cannot be established</code>). Logins keep working through an outage, and a certificate revoked during it gets in
-  until the list returns. It is the reviewed escape, not a setting to leave on.</li>
+<li><code>allow</code> admits the certificate when status cannot be checked, and the broker says so (<code>admitting a certificate whose
+  revocation status cannot be established</code>). Logins keep working through an outage, and a certificate revoked during it
+  gets in until the list returns. It is the reviewed escape, not a setting to leave on.</li>
 </ul>
 <p>An issuer with no CRL or OCSP source follows the same setting. Under <code>refuse</code> its certificates are refused until a
 source covers them, so retrying does not help: add the CRL. Under <code>allow</code> a certificate from an issuer nothing covers is
 admitted with its revocation status unchecked.</p>
 <p>A certificate a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with <code>credential_revoked</code> at
 login and at every mint. If it holds a connection, a device session or an unspent token, port49d also marks it as
-<code>port49 revoke --cert</code> would, with origin <code>crl &lt;name&gt;</code> or <code>ocsp &lt;responder&gt;</code>. A revoked issuing CA is refused and not
+<a href="../../../reference/commands/#port49-revoke"><code>port49 revoke --cert</code></a> would, with origin <code>crl &lt;name&gt;</code> or <code>ocsp &lt;responder&gt;</code>. A revoked issuing CA is refused and not
 marked. <a href="../../revocation/#lifting">Revoking access</a> says why lifting such a mark does not help. Freshness follows the
 broker's clock, so an NTP step forward can make a fresh list stale: keep time synchronized on every broker host.</p>
 <p>Alert an hour before a list passes its next update, at <code>time() - port49_crl_next_update_timestamp_seconds &gt; -3600</code>, and

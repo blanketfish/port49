@@ -2870,14 +2870,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2957,6 +2949,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2965,7 +3040,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2979,29 +3054,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3013,15 +3068,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3029,11 +3109,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3162,6 +3250,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3341,6 +3493,8 @@
       
         
       
+        
+      
     
     
     
@@ -3479,6 +3633,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3577,8 +3759,9 @@
 
 
 <h1 id="tokens-receipts-and-contexts">Tokens, receipts and contexts<a class="headerlink" href="#tokens-receipts-and-contexts" title="Permanent link">&para;</a></h1>
-<p>A device login touches three stored records. The broker writes the token at mint, and port49d writes the
-receipt and the login context at redemption.</p>
+<p>A device login touches three stored records. The broker writes the <a href="../#glossary">token</a> when it
+<a href="../#glossary">mints</a> it. port49d writes the <a href="../#glossary">receipt</a> and the
+<a href="../#glossary">context</a> when the device presents the token.</p>
 <h2 id="the-session">The session<a class="headerlink" href="#the-session" title="Permanent link">&para;</a></h2>
 <p>The person's session lasts hours, stays with the agent and is never sent to a device. The device token is
 minted from it automatically, so no long-lived credential is ever pasted into a device. The agent holds one
@@ -3591,28 +3774,28 @@ connection for being idle.</p>
 <li>A reconnect is another use of the key, so a hardware key asks for its PIN or a touch again. The broker
   turns TLS session resumption off.</li>
 <li>Each new connection gets a fresh <code>auth_time</code>, and a context's end is <code>auth_time</code> plus <code>max_session_age</code>.
-  A context minted after a reconnect can outlast the end the agent states, and so can a device-side ceiling
-  counted from it.</li>
-<li>The session ends at its end time, on a revocation, when the broker stops trusting the certificate, or when
-  the agent exits.</li>
+  A context minted after a reconnect can outlast the end the agent states, and so can a limit the device
+  counts from it.</li>
+<li>The session ends at its end time, on a <a href="../revocation/">revocation</a>, when the broker stops trusting the
+  certificate, or when the agent exits.</li>
 </ul>
 <h2 id="the-token">The token<a class="headerlink" href="#the-token" title="Permanent link">&para;</a></h2>
 <p>A token is an opaque handle: exactly 30 letters and digits, with no prefix and no separator, like
 <code>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code> (a stand-in, not a value). It carries no claims. The identity, the groups
 and the device it is valid for live in the store, so deleting a token ends it at once.</p>
 <ul>
-<li>One device. The token is stored under <code>(nas, username)</code>: the device (the NAS, in TACACS+ terms) and the
-  device-facing username. port49d names the device from the connection's source address, through the
-  inventory, never from anything the device sends. A token cut for another device is <code>device_mismatch</code>,
-  which does not occur in normal operation, so alert on it.</li>
-<li>One use. Redemption is an atomic match-and-delete. A cap on the set of tokens (<code>candidate_cap_reached</code>)
-  refuses a mint, never a redemption.</li>
-<li>Short TTL, per subject. <code>token_ttl</code> is 30 to 900 seconds, set per subject in
-  <a href="../../reference/config/policy/">policy</a>. A longer TTL widens replay for an unspent token, so size it to
-  the sweep.</li>
-<li>Encrypted at rest with a key held by the broker and port49d, so a store dump alone yields no credential.
-  See <a href="../../operate/secrets/">Secrets</a>.</li>
-<li>Expiry is read on port49d's clock. Keep every broker and port49d host on NTP; the
+<li><strong>One device.</strong> The token is stored under <code>(nas, username)</code>: the device (the NAS, in TACACS+ terms) and
+  the device-facing username. port49d names the device from the connection's source address, through the
+  inventory, never from anything the device sends. A token minted for another device is
+  <code>device_mismatch</code>, which does not occur in normal operation, so alert on it.</li>
+<li><strong>One use.</strong> Redemption is an atomic match-and-delete. A cap on the set of tokens
+  (<code>candidate_cap_reached</code>) refuses a mint, never a redemption.</li>
+<li><strong>Short life, set per subject.</strong> <code>token_ttl</code> is 30 to 900 seconds, set per subject in
+  <a href="../../reference/config/policy/">policy</a>. A longer <code>token_ttl</code> widens replay for an unspent token, so size
+  it to a run that visits many devices.</li>
+<li><strong>Encrypted at rest</strong> with a key held by the broker and port49d, so a store dump alone yields no
+  credential. See <a href="../../operate/secrets/">Secrets</a>.</li>
+<li><strong>Expiry is read on port49d's clock.</strong> Keep every broker and port49d host on NTP; the
   <a href="../../reference/requirements/#clocks">requirements</a> say what skew does.</li>
 </ul>
 <p>An <code>enable</code> login gets a pair: a login token and an enable token, both bound to the device, both single use,
@@ -3622,27 +3805,33 @@ sharing a TTL.</p>
 keyed by <code>(nas, username, credential_sha256)</code>. The key holds a hash of what was presented, the token for PAP
 and ASCII and the exchange for CHAP. A byte-identical retransmission gets the stored decision
 (<code>receipt_replayed</code>) and the same context. A different password for the same user is judged on its own.</p>
-<p>A receipt is a sliding window. Each presentation it answers extends it by <code>receipt_idle_ttl</code> (default
-15 minutes), up to <code>receipt_max_age</code> (default 2 hours) from the first redemption. A presentation past either
-bound is a plain FAIL on the wire, as a wrong password is, and the log says <code>token_spent</code>. Interactive logins
-present once and never slide. The receipt key does not include the line (<code>port</code>), so a spent token replays on
-that device over any transport until the window ends. The two keys, in the
-<a href="../../reference/config/port49d/">port49d configuration reference</a>, bound a leaked spent token, so keep them
-short. <a href="../../reference/reason-codes/">Reason codes</a> lists what else <code>token_spent</code> covers.</p>
+<p>A receipt works as a window that a reused token keeps open:</p>
+<ol>
+<li>A used token keeps working on that device for a while. Devices retry, and automation logs in many times
+   per task.</li>
+<li>Each reuse pushes the end of the window out by <a href="../../reference/config/port49d/#receipt_idle_ttl"><code>receipt_idle_ttl</code></a> (default 15 minutes), but never past
+   <a href="../../reference/config/port49d/#receipt_max_age"><code>receipt_max_age</code></a> (default 2 hours) after the first use.</li>
+<li>After that the token is refused like a wrong password, and the log says <code>token_spent</code>. <a href="../../reference/reason-codes/">Reason
+   codes</a> lists what else <code>token_spent</code> covers.</li>
+<li>A person at a prompt uses a token once, so the window never matters to them.</li>
+<li>The window covers the whole device, not one line (<code>port</code>). A copied token that was already used works on
+   that device over any transport until the window closes, so keep both settings short. They are in the
+   <a href="../../reference/config/port49d/">port49d configuration reference</a>.</li>
+</ol>
 <p>Client libraries differ in how often they authenticate. On EOS, pyeapi authenticated once per task (10 <code>authorize_session</code> records for ten tasks, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md">the arista_eos note</a>).
 On NX-OS, NAPALM's <code>nxos</code> driver made 23 for ten tasks, all in one context (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-cisco_nxos.md">the cisco_nxos note</a>).</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured</p>
 <p>Whether any other client library, or any other platform, authenticates more or fewer times per task
-is unknown (<a href="../../reference/lab-register/#l15">L15</a>, open). Do not size <code>receipt_idle_ttl</code> on a count you have not measured for your
+is unknown (<a href="../../reference/lab-register/#l15">L15</a>, open). Do not size <a href="../../reference/config/port49d/#receipt_idle_ttl"><code>receipt_idle_ttl</code></a> on a count you have not measured for your
 own client.</p>
 </div>
 <h2 id="the-login-context">The login context<a class="headerlink" href="#the-login-context" title="Permanent link">&para;</a></h2>
 <p>A context is "this principal's authorization on this device". port49d creates it only on a successful
 redemption, keyed <code>(nas, username)</code>. A session port49 did not authenticate has no context, so it is denied.
-It records the principal, the groups, the privilege, the compiled policy for this device, the credential that
-authorized it, the session clock and a revocation mark. The device never sends the credential, so the context
-is the only place port49d can learn who it is talking to.</p>
+It records the <a href="../#glossary">principal</a>, the groups, the privilege, the compiled policy for this
+device, the credential that authorized it, the session clock and a revocation mark. The device never sends
+the credential, so the context is the only place port49d can learn who it is talking to.</p>
 <ul>
 <li><strong>Keyed on the username, not the line.</strong> <code>port</code> and <code>rem_addr</code> are recorded for the log and accounting and
   are part of no key, because a device does not present the same <code>port</code> at login and at authorization.</li>
@@ -3652,19 +3841,28 @@ is the only place port49d can learn who it is talking to.</p>
 <li><strong>It belongs to one principal.</strong> A login by anyone else under that username starts a
   fresh context and logs the replacement (<code>session.replaced_ctx_id</code>). Usernames are unique per
   subject, so this happens only if that check was bypassed.</li>
-<li><strong>It ends</strong> when its session ceiling (a role's <code>max_session_age</code>, counted from the person's
-  authentication) passes, when it sits idle past <code>context_idle_ttl</code>, or when it is
-  <a href="../revocation/">revoked</a>. If the broker is unreachable past <code>session.staleness_ceiling</code>, port49d denies
-  <code>context_stale</code> and keeps the context, so recovery resumes it.</li>
 <li><strong>It is sealed.</strong> Every field the authorizer trusts is encrypted and bound to its <code>(nas, username)</code> key, so
-  a store write cannot raise a privilege, lift a revocation or move a record to another device. A writer to the store can still
-  put back a record port49 sealed earlier, so protect store write access.</li>
+  a store write cannot raise a privilege, lift a revocation or move a record to another device. A writer to
+  the store can still put back a record port49 sealed earlier, so protect store write access.</li>
 </ul>
+<p>A context ends when any of these happens:</p>
+<ol>
+<li>The session end passes: a role's <code>max_session_age</code>, counted from the person's authentication.</li>
+<li>It sits idle past <a href="../../reference/config/port49d/#context_idle_ttl"><code>context_idle_ttl</code></a>.</li>
+<li>It is <a href="../revocation/">revoked</a>.</li>
+</ol>
+<p>Past <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours) a context does not end. The broker has been unreachable that
+long, or it could not verify the person's directory membership that long. Then:</p>
+<ol>
+<li>port49d refuses the request, and the log says <code>context_stale</code>.</li>
+<li>port49d keeps the context.</li>
+<li>When the broker refreshes the context, it works again with no new login.</li>
+</ol>
 <div class="admonition warning">
 <p class="admonition-title">Session control stops at the device</p>
 <p>TACACS+ has no server-to-device disconnect. Everything above stops port49 from authorizing. It
-does not close a connection. A platform that asks port49 only at login never asks again, so a ceiling
-or a revocation reaches a context nobody reads there. Junos is one, unless its
+does not close a connection. A platform that asks port49 only at login never asks again, so a session
+end or a revocation reaches a context nobody reads there. Junos is one, unless its
 <code>authorization-time-interval</code> is set. <a href="../revocation/">Revocation</a> has what was measured.</p>
 </div>
 

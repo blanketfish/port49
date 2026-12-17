@@ -2931,14 +2931,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3018,6 +3010,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3026,7 +3101,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3040,29 +3115,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3074,15 +3129,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3090,11 +3170,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3223,6 +3311,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3402,6 +3554,8 @@
       
         
       
+        
+      
     
     
     
@@ -3527,6 +3681,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3721,7 +3903,7 @@ says.</p>
 </tr>
 <tr>
 <td>RFC 9887 (TLS 1.3, mutual)</td>
-<td><code>tls_listener.listen</code></td>
+<td><a href="../../reference/config/port49d/#tls_listener-listen"><code>tls_listener.listen</code></a></td>
 <td><code>:300</code></td>
 <td><code>transport: tls</code></td>
 </tr>
@@ -3762,7 +3944,7 @@ same files where port49d can read them, and publish 300 beside 49 on the port49d
 <span class="w">        </span><span class="nt">issuer_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/device-ca.pem</span>
 </code></pre></div>
 <p><code>cert_file</code> holds the server chain, leaf first, and its key must be owned by port49's user or root with no
-group or other bit. <code>client_ca_file</code> holds the anchors a device certificate chains to, and
+group or other bit. <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> holds the anchors a device certificate chains to, and
 <code>intermediates_file</code> the issuing CAs, so a device that sends only its leaf still verifies.
 <code>certificate_status</code> is required: CRLs, OCSP, or <code>disabled: true</code>, always a written choice. The other keys
 are in the <a href="../../reference/config/port49d/#tls_listener">reference</a>.</p>
@@ -3770,7 +3952,7 @@ are in the <a href="../../reference/config/port49d/#tls_listener">reference</a>.
 while the server certificate is in date.</p>
 <h2 id="how-a-device-is-identified">How a device is identified<a class="headerlink" href="#how-a-device-is-identified" title="Permanent link">&para;</a></h2>
 <p>A device is the inventory record its source address belongs to, and its certificate must name it, by name
-or by address (<code>tls_listener.device_identity.match</code>, both on by default):</p>
+or by address (<a href="../../reference/config/port49d/#tls_listener-device_identity-match"><code>tls_listener.device_identity.match</code></a>, both on by default):</p>
 <ul>
 <li>A <code>dns_name</code> equal to the device's inventory <code>name</code>, or to the name under a suffix in
   <code>device_identity.dns_suffixes</code>, ignoring case and a trailing dot. A wildcard never names a device.</li>
@@ -3801,7 +3983,7 @@ name and address the device might be configured with.</p>
 <code>no_client_certificate</code>. The lines, the SNI behavior and what is unmeasured are on <a href="../../admin/devices/juniper-junos/">Juniper Junos</a>.</p>
 <h2 id="revocation">Revocation<a class="headerlink" href="#revocation" title="Permanent link">&para;</a></h2>
 <p><code>certificate_status</code> is required, so skipping the check is a choice you wrote down. With CRLs, port49d
-fetches each list every <code>refresh_interval</code> (10 minutes by default), keeps what it verified in <code>state_dir</code>,
+fetches each list every <code>refresh_interval</code> (10 minutes by default), keeps what it verified in <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a>,
 and checks OCSP if you configure it. A revoked certificate completes the handshake and is then reset with
 no alert, recorded <code>certificate_revoked</code>.</p>
 <p>When a certificate's status cannot be established (a CRL source down past the list's <code>nextUpdate</code>),
@@ -3810,7 +3992,7 @@ no alert, recorded <code>certificate_revoked</code>.</p>
 <code>on_unavailable: allow</code> admits the connection and says so.</p>
 <h2 id="migrating-a-device-from-tcp-to-tls">Migrating a device from <code>tcp</code> to <code>tls</code><a class="headerlink" href="#migrating-a-device-from-tcp-to-tls" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Issue the device a client certificate (<code>clientAuth</code>) from a CA in <code>client_ca_file</code>, naming the device by
+<li>Issue the device a client certificate (<code>clientAuth</code>) from a CA in <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>, naming the device by
    its inventory name or address. If the device sends only its leaf, put the issuing CA in
    <code>intermediates_file</code>.</li>
 <li>Start the TLS listener beside the RFC 8907 one.</li>
@@ -3899,8 +4081,8 @@ is a header on the wire.</p>
 </tr>
 <tr>
 <td>The device CA rotated</td>
-<td><code>unknown_ca</code> per device once <code>client_ca_file</code> lost the old CA. Open connections close at their next packet.</td>
-<td>Keep both CAs in <code>client_ca_file</code> until every device has re-enrolled and <code>outcome="unknown_ca"</code> is at zero.</td>
+<td><code>unknown_ca</code> per device once <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> lost the old CA. Open connections close at their next packet.</td>
+<td>Keep both CAs in <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> until every device has re-enrolled and <code>outcome="unknown_ca"</code> is at zero.</td>
 </tr>
 <tr>
 <td>The CRL is unreachable</td>
@@ -3940,14 +4122,22 @@ is a header on the wire.</p>
 </tbody>
 </table>
 <h3 id="ios-xe-and-a-down-store">IOS XE and a down store<a class="headerlink" href="#ios-xe-and-a-down-store" title="Permanent link">&para;</a></h3>
-<p>On IOS XE and XRd over TLS, a store outage that makes port49 answer ERROR also locks out the local break-glass
-account. Keep a console way in. When port49d closes its listeners instead, the device uses its local method
+<div class="admonition warning">
+<p class="admonition-title">A store outage can lock out the local account</p>
+<p>On IOS XE and XRd over TLS, a store outage that makes port49 answer <code>ERROR</code> also locks out the device's
+local <a href="../../concepts/#glossary">break-glass</a> account. Keep a console way in.</p>
+</div>
+<p>port49d answers <code>ERROR</code> only until it closes its listeners, about 5.5 seconds at the defaults. After that
+the device uses its local login
 (<a href="../stores/#when-the-session-store-is-the-one-that-is-down">Stores</a>).</p>
 <h2 id="reloads">Reloads<a class="headerlink" href="#reloads" title="Permanent link">&para;</a></h2>
-<p>An edit to any <code>tls_listener:</code> key needs a restart. The certificate, key, CA and intermediates files are
-re-read every <code>reload_interval</code> (1 minute by default) and at SIGHUP, so a CA rotation needs no restart. Metrics
-that carry a <code>component</code> label need <code>sum by (component)</code> or <code>ignoring(component)</code> before a division
-(<a href="../../reference/alerts/#notes">alerts notes</a>).</p>
+<ol>
+<li>An edit to any <code>tls_listener:</code> key needs a restart.</li>
+<li>The certificate, key, CA and intermediates files are re-read every <code>reload_interval</code> (1 minute by default)
+   and at SIGHUP, so a CA rotation needs no restart.</li>
+<li>Metrics that carry a <code>component</code> label need <code>sum by (component)</code> or <code>ignoring(component)</code> before a
+   division (<a href="../../reference/alerts/#notes">alerts notes</a>).</li>
+</ol>
 
 
 

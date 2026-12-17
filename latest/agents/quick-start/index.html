@@ -2942,14 +2942,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3029,6 +3021,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3037,7 +3112,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3051,29 +3126,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3085,15 +3140,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3101,11 +3181,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3234,6 +3322,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3413,6 +3565,8 @@
       
         
       
+        
+      
     
     
     
@@ -3538,6 +3692,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3726,7 +3908,7 @@ It gets an identity of its own, a grant of its own, and a record of its own in t
 who sets that up and the agent that reads this before it acts are the readers.</p>
 <h2 id="the-rules">The rules<a class="headerlink" href="#the-rules" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>The agent never holds a person's login.</strong> It does not run <code>port49 login</code>, and it is never started from
+<li><strong>The agent never holds a person's login.</strong> It does not run <a href="../../reference/commands/#port49-login"><code>port49 login</code></a>, and it is never started from
    a person's shell with that person's agent running: its commands would be recorded under the person.</li>
 <li>
 <p><strong>The agent has a subject of its own, with the narrowest roles.</strong> The subject names the agent's one
@@ -3736,7 +3918,8 @@ who sets that up and the agent that reads this before it acts are the readers.</
    <a href="../../admin/roles-and-grants/#machine_group">Roles and grants</a>).</p>
 </li>
 <li>
-<p><strong>The tooling mints and presents the token. The token never enters the agent's context.</strong> Use one of
+<p><strong>The tooling <a href="../../concepts/#glossary">mints</a> and presents the token. The token never enters the
+   agent's context.</strong> Use one of
    these two, each of which hands the token to the connection and nowhere else:</p>
 <ul>
 <li>the Ansible lookup, which reads the token from the <code>port49</code> command</li>
@@ -3744,7 +3927,7 @@ who sets that up and the agent that reads this before it acts are the readers.</
   agent's own certificate (<a href="#4b-or-run-it-from-python">step 4b</a>)</li>
 </ul>
 <p>Never use <code>port49.Agent</code>, and never call <code>connect</code> without <code>workload=</code>: both use a person's session.
-Never run <code>port49 token</code>, <code>port49 workload token</code> or <code>port49 ssh</code> in a shell: each uses a person's
+Never run <a href="../../reference/commands/#port49-token"><code>port49 token</code></a>, <a href="../../reference/commands/#port49-workload-token"><code>port49 workload token</code></a> or <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> in a shell: each uses a person's
 login or prints the token on standard output, which is the transcript. Never print, log or <code>cat</code> a
 token, a key file, a password, an ID token, or a dump of the environment. Keep <code>no_log: true</code> on every
 Ansible task that holds one. The agent passes the key file's path to the tooling and never opens it. It never reads a file under
@@ -3754,7 +3937,8 @@ the secrets directories (<a href="../../operate/secrets/">Secrets</a>).</p>
 <p><strong>A refusal arrives as a reason code.</strong> The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.</p>
 </li>
-<li><strong>Every command is recorded under the agent's principal</strong> (<a href="#5-what-is-recorded">what is recorded</a>).</li>
+<li><strong>Every command is recorded under the agent's <a href="../../concepts/#glossary">principal</a></strong>
+   (<a href="#5-what-is-recorded">what is recorded</a>).</li>
 <li><strong>A device that asks for a person's second factor stays human: the agent's subject has no grant on it</strong>
    (<a href="#per_login_mfa_required-devices-stay-human">per_login_mfa_required devices</a>).</li>
 <li><strong>The agent never calls <code>Workload.tokens()</code> or prints its result:</strong> <code>res.tokens</code> holds tokens.</li>
@@ -3803,8 +3987,8 @@ from the tooling it already runs:</p>
   <code>no_log</code> task and show only <code>censored</code>. The lookup also raises the same message as a <code>[WARNING]</code> line
   beside it: read the code there. On 2.19 and later, the task's error holds it.</li>
 <li><strong>A second factor is <code>per_login_mfa_required</code></strong>, and the Python <code>MFARequired</code> message advises a person's
-  <code>port49 ssh &lt;device&gt;</code>. <strong><code>port49 ssh</code> is a person's path (rule 1).
-  An agent runs neither it nor <code>port49 token</code>.</strong> It stops and asks a human
+  <a href="../../reference/commands/#port49-ssh"><code>port49 ssh &lt;device&gt;</code></a>. <strong><a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> is a person's path (rule 1).
+  An agent runs neither it nor <a href="../../reference/commands/#port49-token"><code>port49 token</code></a>.</strong> It stops and asks a human
   (<a href="#per_login_mfa_required-devices-stay-human">below</a>).</li>
 </ul>
 <h2 id="per_login_mfa_required-devices-stay-human"><code>per_login_mfa_required</code> devices stay human<a class="headerlink" href="#per_login_mfa_required-devices-stay-human" title="Permanent link">&para;</a></h2>
@@ -3878,8 +4062,9 @@ username, and the grant ties it to the <code>dc_fabric</code> scope with the rea
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">agent_readonly</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">,</span><span class="nt"> command</span><span class="p">:</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">session-config"</span><span class="p p-Indicator">,</span><span class="nt"> expect</span><span class="p">:</span><span class="w"> </span><span class="nv">deny</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">agent_readonly</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> command</span><span class="p">:</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">version"</span><span class="p p-Indicator">,</span><span class="nt"> expect</span><span class="p">:</span><span class="w"> </span><span class="nv">deny</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p><strong>The permits list the <code>show</code> commands the agent needs.</strong> That allow-list is the fence. A <code>show</code> that prints the device's configuration prints its AAA lines and its local users'
-secrets into the agent's context, so the role also denies each of them.</p>
+<p><strong>The permits list the <code>show</code> commands the agent needs.</strong> That allow-list is what protects the agent. A
+<code>show</code> that prints the device's configuration prints its AAA lines and its local users' secrets into the
+agent's context, so the role also denies each of them.</p>
 <p><strong>Over SSH, the denies also hold if someone later widens the permit to <code>show **</code>:</strong> each of the four is then
 <code>deny no_permit_dominates_deny</code>, because an interactive SSH session on <code>arista_eos</code> sends the command with
 its words spelled out, so <code>sh run</code> reaches port49 as <code>show running-config</code>
@@ -3901,6 +4086,8 @@ and a role widened to <code>show **</code> would permit it. The allow-list is wh
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> platform</span><span class="p">:</span><span class="w"> </span><span class="nv">arista_eos</span><span class="p p-Indicator">,</span><span class="nt"> addresses</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">192.0.2.2</span><span class="p p-Indicator">],</span><span class="nt"> attributes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="nv">dc1</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">core</span><span class="p p-Indicator">}}</span>
 </code></pre></div>
 <h3 id="2-check-the-policy-before-it-is-merged">2. Check the policy before it is merged<a class="headerlink" href="#2-check-the-policy-before-it-is-merged" title="Permanent link">&para;</a></h3>
+<p>Run this on the workstation that holds the policy and inventory files. It is offline and needs no broker.
+To check, look for the final line <code>7 tests, 0 failed</code>.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>platform_set: 1.3.0
@@ -3918,6 +4105,8 @@ PASS agent_readonly on core1: "show version" -&gt; deny no_grants_matched
 device that stays human. A human reads this output and merges the policy
 (<a href="../setup-runbook/#stop-and-ask-a-human">why</a>).</p>
 <h3 id="3-the-agents-own-check">3. The agent's own check<a class="headerlink" href="#3-the-agents-own-check" title="Permanent link">&para;</a></h3>
+<p>To see which rule answers one command, run this on the same workstation. Read the first line of the output:
+<code>permit</code> or <code>deny</code>, then the reason code.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>explain<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--subject<span class="w"> </span>agent_readonly<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--command<span class="w"> </span><span class="s2">"show version"</span>
 </code></pre></div>
@@ -3933,10 +4122,10 @@ device that stays human. A human reads this output and merges the policy
   rule        show version (read_only) [3 3]
 note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says (spec §9, §12)
 </code></pre></div>
-<p><code>port49 explain</code> is offline, prints no secret, and exits 0 for a permit or a deny. Read its first line.</p>
+<p><a href="../../reference/commands/#port49-explain"><code>port49 explain</code></a> is offline, prints no secret, and exits 0 for a permit or a deny.</p>
 <h3 id="4-run-a-show-command-through-the-ansible-lookup">4. Run a <code>show</code> command through the Ansible lookup<a class="headerlink" href="#4-run-a-show-command-through-the-ansible-lookup" title="Permanent link">&para;</a></h3>
 <p>The play mints once, in a <code>set_fact</code> with <code>no_log: true</code>, in workload mode: giving all four of <code>broker</code>,
-<code>broker_ca</code>, <code>cert</code> and <code>key</code> makes the lookup run <code>port49 workload token</code> instead of using any person's
+<a href="../../reference/config/client/#broker_ca"><code>broker_ca</code></a>, <code>cert</code> and <code>key</code> makes the lookup run <a href="../../reference/commands/#port49-workload-token"><code>port49 workload token</code></a> instead of using any person's
 agent. The certificate and key stay in files that only the agent can read. Never open them.</p>
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">hosts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">leaf1</span>
 <span class="w">  </span><span class="nt">gather_facts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
@@ -3969,12 +4158,12 @@ the mint or the command task to see output, and never <code>debug</code> <code>p
 <code>gather_facts: false</code>, the mint first, and <code>| default(omit)</code> as shown, for the reasons on
 <a href="../../automation/ansible/">Ansible collection</a>.</p>
 <p>If the mint is refused, the play stops for that host: report the line that holds the code, and stop (see the
-table above for where it is on each ansible-core version). <strong>Always give all four of <code>broker</code>, <code>broker_ca</code>,
+table above for where it is on each ansible-core version). <strong>Always give all four of <code>broker</code>, <a href="../../reference/config/client/#broker_ca"><code>broker_ca</code></a>,
 <code>cert</code> and <code>key</code>.</strong> Leave out any one, and the lookup would use a person's agent instead of the agent's
 certificate. A Kubernetes service-account agent is a human's setup
 (<a href="../../admin/workloads/#kubernetes-service-accounts">Workloads</a>).</p>
 <h3 id="4b-or-run-it-from-python">4b. Or run it from Python<a class="headerlink" href="#4b-or-run-it-from-python" title="Permanent link">&para;</a></h3>
-<p><code>port49.netmiko.connect</code> with <code>workload=</code> mints through <code>port49 workload token</code> with the agent's certificate,
+<p><code>port49.netmiko.connect</code> with <code>workload=</code> mints through <a href="../../reference/commands/#port49-workload-token"><code>port49 workload token</code></a> with the agent's certificate,
 checks the device's host key under its inventory name before the token is sent
 (<a href="../../automation/python/">Python library</a>), and returns a Netmiko
 connection. <strong>The token reaches no return value except the connection itself</strong>, and is in no exception or

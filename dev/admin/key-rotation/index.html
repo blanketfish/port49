@@ -2954,14 +2954,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3041,6 +3033,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3049,7 +3124,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3063,29 +3138,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3097,15 +3152,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3113,11 +3193,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3246,6 +3334,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3425,6 +3577,8 @@
       
         
       
+        
+      
     
     
     
@@ -3550,6 +3704,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3770,10 +3952,12 @@ field is in the <a href="../../reference/config/policy/">policy reference</a>.</
 file, never an edit.</p>
 <ol>
 <li>
-<p>Make the new key as a <strong>new file</strong>, owned and moded as
-   <a href="../../operate/secrets/#the-secret-file-rule">the secret-file rule</a> says. The command refuses a name that exists,
-   prints where the key is and never the key. The key is 32 hex characters you can type into the device's CLI (<code>tacacs-server key</code>, <code>key</code>, <code>secret</code>); the
-   newline the file ends in is dropped when it is read. Type it in from the file.</p>
+<p>Make the new key as a <strong>new file</strong> (your deployment's tab says where to run it), owned and moded as
+   <a href="../../operate/secrets/#the-secret-file-rule">the secret-file rule</a> says. Give each version its own name, such as
+   <code>core-v1</code> and <code>core-v2</code>. The name is only a convention: the policy's <code>secret_ref</code> points at the file. The command
+   refuses a name that exists (<code>&lt;path&gt; exists; pick a new key id</code>, exit 1), prints where the key is and never the key.
+   The key is 32 hex characters you can type into the device's CLI (<code>tacacs-server key</code>, <code>key</code>, <code>secret</code>). The newline
+   the file ends in is dropped when it is read. Type it in from the file.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3790,19 +3974,21 @@ file, never an edit.</p>
 <code>file:/run/port49/keys/tacacs_v2</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>Add the key to the device keys Secret as <code>&lt;ref&gt;_v&lt;N&gt;</code>, for example <code>core_v2</code> (recreate the Secret with both
-<code>--from-file</code> entries, never a literal), or add a remote key and an entry to the ExternalSecret.</p>
+<p>The device keys Secret holds one entry per key version. Give each version its own name, such as <code>core_v1</code> and
+<code>core_v2</code>. The policy's <code>secret_ref</code> points at it. Never overwrite a version that is still in use. Recreate the
+Secret with both <code>--from-file</code> entries, never a literal, or add a remote key and an entry to the
+ExternalSecret.</p>
 </div>
 </div>
 </div>
 </li>
 <li>
 <p>Edit the policy: the new version becomes <code>current</code>, the old one moves to <code>accept</code> with a <code>retire_after</code> date. Run
-   <code>port49 policy test</code> and <code>port49 policy diff</code> in CI. <code>policy test</code> refuses a <code>secret_ref</code> outside
+   <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> and <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> in CI. <code>policy test</code> refuses a <code>secret_ref</code> outside
    <code>key_secret_refs</code>, and <code>diff</code> names any version that now points at a different reference.</p>
 </li>
 <li>
-<p>Apply the policy. A new version is in force for the next packet, and no open connection is cut.</p>
+<p>Apply the policy. A new version is in force for the next packet, and no open connection is closed.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3810,7 +3996,7 @@ file, never an edit.</p>
 </div>
 <div class="tabbed-block">
 <p><code>docker compose up -d</code> copies <code>config/policy.yaml</code> into both <code>-etc</code> volumes. port49d reads it at
-<code>policy.watch_interval</code> (5 s here), so <code>port49_key_secret_files_changed</code> stays 0.</p>
+<a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> (5 s here), so <code>port49_key_secret_files_changed</code> stays 0.</p>
 </div>
 <div class="tabbed-block">
 <p><code>helm upgrade</code> with <code>--set-file policy=policy.yaml</code>.</p>
@@ -3819,7 +4005,7 @@ file, never an edit.</p>
 </div>
 </li>
 <li>
-<p>Put the new key on each device. <code>port49 keys show --policy FILE --inventory FILE DEVICE</code> says which key set a device
+<p>Put the new key on each device. <a href="../../reference/commands/#port49-keys-show"><code>port49 keys show --policy FILE --inventory FILE DEVICE</code></a> says which key set a device
    is admitted under, by which rule, and which version to provision. It never prints the secret.</p>
 </li>
 <li>Watch the old version empty out (below), then remove it.</li>
@@ -3850,35 +4036,45 @@ file is back or the policy no longer names the version</code>). A restart would 
 leaving two replicas with two secrets for one version.</p>
 </details>
 <h3 id="phase-out-the-old-version">Phase out the old version<a class="headerlink" href="#phase-out-the-old-version" title="Permanent link">&para;</a></h3>
-<p><code>retire_after</code> is the last day (UTC) an <code>accept</code> version admits a device. From midnight after it, the version admits
-none: the device's next packet on it is a struck failure and the connection is reset at once, so its next connections
-meet the strike backoff (<code>held_refused</code>). A policy edit that removes a version or moves it to <code>retired</code> resets
-connections on it at their next packet, with no strike. <code>port49 policy test</code> reports an <code>accept</code> version with no
-<code>retire_after</code> as indefinitely accepted, which is what rotation exists to prevent.</p>
-<p>To see who is still on the old version:</p>
+<p><code>retire_after</code> is the last day (UTC) an <code>accept</code> version admits a device. What happens at the deadline:</p>
+<ol>
+<li>From midnight after it, the version admits no device.</li>
+<li>A device's next packet on it is a struck failure, and the connection is reset at once.</li>
+<li>Its next connections meet the strike backoff (<code>held_refused</code>).</li>
+</ol>
+<p>A policy edit that removes a version or moves it to <code>retired</code> resets connections on it at their next packet, with no
+strike. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports an <code>accept</code> version with no <code>retire_after</code> as indefinitely accepted, which is what
+rotation exists to prevent.</p>
+<p>To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
+each device and the version it last presented:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>/var/log/port49/port49d.log
 </code></pre></div>
-<p>It infers, from each device's latest validated login, which version the device presented. The same fact is the gauge
-<code>port49_key_version_devices{key_ref,version}</code> and, for how long is left, <code>port49_key_retirement_seconds</code>. The alerts
+<p>It infers the version from each device's latest validated login. The same fact is the gauge
+<code>port49_key_version_devices{key_ref,version}</code>, and <code>port49_key_retirement_seconds</code> says how long is left. The alerts
 <a href="../../reference/alerts/#port49_key_retirement_within_7d">port49_key_retirement_within_7d</a> and
 <a href="../../reference/alerts/#port49_key_retirement_within_1d">port49_key_retirement_within_1d</a> fire before a device is locked
 out (<a href="../../reference/metrics/">metrics</a>).</p>
-<p>A device that cannot log in after a rotation: <code>port49d keys-diagnose --device NAME --capture FILE</code> takes a capture of the
-device's first packet, tries every version port49d holds, retired ones included, and says which validates. It prints no
-byte of the packet or of a key.</p>
-<p>A key held by exactly one device is reported under <code>key_ref="single_device"</code> and <code>version="any"</code>, because a metric label never names a
-device: <code>port49 keys status</code> says which device is on which version. The name is reserved
+<p>If a device cannot log in after a rotation, run this on the port49d host. It takes a capture of the device's first
+packet, tries every version port49d holds (retired ones too) and says which one validates. It prints no byte of the
+packet or of a key:</p>
+<div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>keys-diagnose<span class="w"> </span>--device<span class="w"> </span>NAME<span class="w"> </span>--capture<span class="w"> </span>FILE
+</code></pre></div>
+<p>A key held by exactly one device is reported under <code>key_ref="single_device"</code> and <code>version="any"</code>, because a metric label
+never names a device. <a href="../../reference/commands/#port49-keys-status"><code>port49 keys status</code></a> says which device is on which version. The name is reserved
 (<a href="../../reference/config/inventory/">inventory</a>, <a href="../../reference/metrics/">metrics</a>).</p>
 <h2 id="the-encryption-key">The <code>encryption:</code> key<a class="headerlink" href="#the-encryption-key" title="Permanent link">&para;</a></h2>
-<p>port49 seals tokens, receipts, contexts, directory memberships and pins, and second-factor records at rest under
-<code>encryption.current</code>. <code>encryption.previous</code> is an optional second key that records can still be opened with, which is
-what makes rotation possible. Both are 32 bytes (<a href="../../reference/config/port49d/#encryption">reference</a>). Every region
-holds the same set, and the key is the same value in port49d and in the broker.</p>
-<p><strong>Always give a new key a new id.</strong> The ids label every sealed record. port49 refuses a <code>previous</code> whose id equals
-<code>current</code>'s, but it cannot see a new secret put under an old id: records sealed earlier then fail to open, with no
-warning at the start.</p>
-<p>Rotation is three steps. <strong>Finish each step in every region, on every port49d and every port49-broker, before you
-begin the next.</strong> Each is a configuration change and a restart.</p>
+<p>port49 seals tokens, <a href="../../concepts/#glossary">receipts</a>, <a href="../../concepts/#glossary">contexts</a>, directory memberships and
+directory pins (the record that ties a principal to its directory entry), and second-factor records at rest under <code>encryption.current</code>. <code>encryption.previous</code> is an optional
+second key that records can still be opened with, which is what makes rotation possible. Both are 32 bytes
+(<a href="../../reference/config/port49d/#encryption">reference</a>). Every region holds the same set, and the key is the same value
+in port49d and in the broker.</p>
+<div class="admonition warning">
+<p class="admonition-title">Always give a new key a new id</p>
+<p>The ids label every sealed record. port49 refuses a <code>previous</code> whose id equals <code>current</code>'s, but it cannot see a new
+secret put under an old id. Records sealed earlier then fail to open, with no warning at the start.</p>
+</div>
+<p>Rotation is three steps. Finish each step in every region, on every port49d and every port49-broker, before you begin
+the next. Each is a configuration change and a restart.</p>
 <ol>
 <li><strong>Add the new key as <code>previous</code></strong> everywhere. The old key stays <code>current</code>. Nothing is sealed under the new key yet,
    but every process can now open what either key seals.</li>
@@ -3886,9 +4082,13 @@ begin the next.</strong> Each is a configuration change and a restart.</p>
    can still open the new records, because step 1 gave it the key.</li>
 <li><strong>Remove <code>previous</code></strong> everywhere, only when <a href="#before-step-3">the waits below</a> are over.</li>
 </ol>
-<p>The order cannot change. In step 1 no process seals under the new key. In step 2 every process holds both keys, so the
-swap can go one process at a time. Step 3 is the only step that makes records unreadable, so it is last: run early, it
-opens nothing a not-yet-swapped neighbor still seals under the old key.</p>
+<p>The order cannot change:</p>
+<ul>
+<li>In step 1 no process seals under the new key.</li>
+<li>In step 2 every process holds both keys, so the swap can go one process at a time.</li>
+<li>Step 3 is the only step that makes records unreadable, so it is last. Run early, a process that dropped <code>previous</code> could not
+  open what a not-yet-swapped neighbor still seals under the old key.</li>
+</ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">systemd</label><label for="__tabbed_3_2">Containers</label><label for="__tabbed_3_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3923,8 +4123,8 @@ refuses a <code>previous</code> with no file, the same id, or the same file as <
 </div>
 </div>
 </div>
-<p>A process whose keys lack the id the directory store currently holds refuses to start, naming the store and the id. See
-also <a href="../../operate/stores/#one-set-of-encryption-keys-everywhere">Stores</a>.</p>
+<p>A process whose keys lack the id the <a href="../../concepts/#glossary">directory store</a> currently holds refuses to start, naming
+the store and the id. See also <a href="../../operate/stores/#one-set-of-encryption-keys-everywhere">Stores</a>.</p>
 <details class="info">
 <summary>A process that starts without the session store's key</summary>
 <p>The start goes on: port49d (and <code>port49-broker</code>, in its own name) says so, sessions sealed under that key are
@@ -3939,7 +4139,7 @@ re-sealed by the broker's scheduled directory pass (every <code>refresh_interval
 <p class="admonition-title">Step 3 is the only step that loses data</p>
 <p>Records still under the old key after step 3 do not open. A token is dropped and counted in
 <code>port49_crypt_open_failures_total{record="token"}</code>, a session's context is denied <code>store_unavailable</code>, and a
-second factor is never treated as "not enrolled": run <code>port49 directory reset-second-factor</code> for it.</p>
+second factor is never treated as "not enrolled": run <a href="../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a> for it.</p>
 </div>
 <details class="info">
 <summary>Second factors</summary>
@@ -3951,12 +4151,12 @@ encryption.previous cannot be retired while they are sealed under it</code>, do 
 <summary>Tokens, receipts and contexts</summary>
 <p>The scheduled pass does not re-seal these. After step 2 has finished everywhere, wait for the <strong>largest</strong> of:</p>
 <ul>
-<li><code>session.max_session_age_default</code> plus <code>session.grace_window</code> (12 hours plus 10 minutes by default; a policy role
+<li><a href="../../reference/config/port49d/#session-max_session_age_default"><code>session.max_session_age_default</code></a> plus <a href="../../reference/config/port49d/#session-grace_window"><code>session.grace_window</code></a> (12 hours plus 10 minutes by default; a policy role
   can only lower it);</li>
-<li><code>receipt_max_age</code> (2 hours by default);</li>
-<li><code>session.staleness_ceiling</code> (4 hours by default, the age of the snapshots a stopped process is read from);</li>
+<li><a href="../../reference/config/port49d/#receipt_max_age"><code>receipt_max_age</code></a> (2 hours by default);</li>
+<li><a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours by default, the longest port49 will serve from a saved copy);</li>
 <li>20 minutes (a token lives at most 15, and the idempotency records that carry minted tokens are kept under 20);</li>
-<li>the <strong>directory membership lease</strong> (24 hours: <code>broker.directory.grace</code> is capped at 24 hours, and the lease is
+<li>the <strong>directory membership lease</strong> (24 hours: <a href="../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a> is capped at 24 hours, and the lease is
   the larger of the two).</li>
 </ul>
 <p>The lease counts because every verify reads a principal's membership record before it rewrites it, so a record sealed
@@ -3970,10 +4170,11 @@ no expiry, so it never ages out. After step 2 has finished everywhere, wait for 
 step-2 restart (<code>port49_directory_pins_reseal_last_complete_timestamp_seconds</code> later than that restart) <strong>with
 <code>port49_directory_pins_sealed_previous</code> at 0.</strong></p>
 <ul>
-<li>Read both on the replica that holds the keyspace (<code>port49_store_keyspace_held</code> 1), because a replica that handed
-  it over keeps its last pass's values until it restarts. Any region's holder will do.</li>
-<li>The gauges are absent until a runner completes its first pass after it starts, and on a single shared store,
-  where a membership record has a lease and there is no pin to re-seal.</li>
+<li>Read both on the replica that holds the store's records for its region (<code>port49_store_keyspace_held</code> 1). A
+  replica that handed them to another process keeps its last pass's values until it restarts. Any region's holder
+  will do.</li>
+<li>The gauges are absent until the process that re-seals pins completes its first pass after it starts. They are
+  also absent on a single shared store, where a membership record has a lease and there is no pin to re-seal.</li>
 </ul>
 <p>Its budget is half <code>refresh_interval</code>, so a large fleet can take several intervals to finish its first pass. While
 step 2 rolls out, regions on different <code>current</code> keys move pins back and forth: finish step 2 promptly. The lines
@@ -3995,7 +4196,7 @@ last one's step 3. Only pins have a gauge; a second factor is under <code>curren
 (<a href="../../operate/backup-and-restore/#what-to-back-up">Backup and restore</a>).</p>
 <h2 id="the-issuing-ca">The issuing CA<a class="headerlink" href="#the-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>This applies only when the broker issues certificates (<code>broker.identity.issuance</code> is set). Every broker on one store
-must issue from the same CA: two files in <code>broker.state_dir</code>, <code>issuing-ca.pem</code> and <code>issuing-ca.key</code>. The store records
+must issue from the same CA: two files in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>, <code>issuing-ca.pem</code> and <code>issuing-ca.key</code>. The store records
 the CA's fingerprint, never its key. First install is a step in each install guide: run <code>init-issuer</code> <strong>once</strong>, on one
 broker, then copy both files to the others and never run <code>init-issuer</code> on a second broker, which would make a different
 CA. Each broker's start prints <code>issuing as &lt;subject&gt; (sha256:&lt;fingerprint&gt;), valid until &lt;date&gt;</code>; the fingerprints must
@@ -4033,8 +4234,8 @@ CA), restarting every broker after each. The alerts
 <a href="../../reference/alerts/#port49_issuing_ca_expiring">port49_issuing_ca_expiring</a> and
 <a href="../../reference/alerts/#port49_issuing_ca_missing">port49_issuing_ca_missing</a> say when.</p>
 <h2 id="the-inventory-services-signing-key">The inventory service's signing key<a class="headerlink" href="#the-inventory-services-signing-key" title="Permanent link">&para;</a></h2>
-<p>The inventory service signs each bundle with <code>signing_key_file</code>. port49d verifies every bundle against the public keys in
-<code>inventory.service.verify_key_files</code>: list two while the key rotates, the old key's and the new key's, and SIGHUP
+<p>The inventory service signs each bundle with <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>. port49d verifies every bundle against the public keys in
+<a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>: list two while the key rotates, the old key's and the new key's, and SIGHUP
 re-reads the list. The fields are in the <a href="../../reference/config/port49-inventory/">service reference</a> and the
 <a href="../../reference/config/port49d/">port49d reference</a>.</p>
 <p>A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list

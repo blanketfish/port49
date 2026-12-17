@@ -2883,14 +2883,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2970,6 +2962,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../../reference/client-commands/" class="md-nav__link">
         
@@ -2978,7 +3053,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2992,29 +3067,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3026,15 +3081,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3042,11 +3122,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3175,6 +3263,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3354,6 +3506,8 @@
       
         
       
+        
+      
     
     
     
@@ -3492,6 +3646,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3601,7 +3783,7 @@
 
 
 <h1 id="cisco-ios-xe">Cisco IOS XE<a class="headerlink" href="#cisco-ios-xe" title="Permanent link">&para;</a></h1>
-<p>IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and break-glass fails too, so keep a path that does not depend on port49 answering (the console, or a second reachable server) for the time port49's store is down (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>; over TLS it was final too, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.</p>
+<p>IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and <a href="../../../concepts/#glossary">break-glass</a> (the device's local login) fails too, so keep a path that does not depend on port49 answering (the console, or a second reachable server) for the time port49's store is down (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>; over TLS it was final too, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.</p>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
 <p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg"><code>cisco_iosxe.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg"><code>cisco_iosxe-tls.cfg</code></a> (RFC 9887, IOS XE 17.18.1 or later). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account by hand, with a password only you know. The lines that matter, quoted from the files:</p>
 <div class="highlight"><pre><span></span><code>aaa group server tacacs+ port49
@@ -3625,7 +3807,7 @@ aaa authorization config-commands
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A deny port49 answers is never tried locally: break-glass is not a way around it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a>).</li>
-<li>With port49d stopped, break-glass logs in in 20 to 30 ms, and with port49d dark in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
+<li>With port49d stopped, break-glass logs in in 20 to 30 ms, and with port49d's listeners closed in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
 <li>While port49 answers ERROR, break-glass is refused; with port49d's listener closed it logs in in 60 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>, cells a and c). <a href="../../../operate/troubleshooting/#break-glass-does-not-work">Troubleshooting</a> says what to do while you wait.</li>
 <li>Over TCP the device answers locally for 30 to 39 s after port49d returns from a stop, or after the first server fails: a token login in that window is refused with nothing sent to port49, and break-glass works (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells f2 and f3). The device has no configurable dead time: the lab's image offered no setting (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
 <li>Over TLS on 17.18.02, after port49d declined or reset the handshakes, the client sent port49d nothing and answered locally for 57 to 67 s. This was measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>

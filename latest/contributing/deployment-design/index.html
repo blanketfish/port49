@@ -16,6 +16,8 @@
         <link rel="prev" href="../releasing/">
       
       
+        <link rel="next" href="../docs-style/">
+      
       
         
       
@@ -2775,14 +2777,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2862,6 +2856,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2870,7 +2947,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2884,29 +2961,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2918,15 +2975,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2934,11 +3016,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3067,6 +3157,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3240,6 +3394,8 @@
       
         
           
+        
+      
         
       
         
@@ -3516,6 +3672,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3662,31 +3846,35 @@ holds both etcd identities. The package creates them with <code>sysusers.d</code
 <p><code>port49d</code> needs no file capability to bind port 49. The unit grants <code>CAP_NET_BIND_SERVICE</code> as an
 ambient capability and bounds the process to it.</p>
 <h3 id="protectsystemtrue-not-strict">ProtectSystem=true, not strict<a class="headerlink" href="#protectsystemtrue-not-strict" title="Permanent link">&para;</a></h3>
-<p>The secret-file fence refuses a key or secret directory that a group or another user can write. It
-excuses that check on a read-only mount, since nothing there can change. <code>ProtectSystem=strict</code> or
-<code>full</code>, or <code>ReadOnlyPaths=/etc</code>, would make <code>/etc</code> read-only inside the unit, so a group-writable
-<code>/etc/port49</code> on the host would pass the fence. <code>ProtectSystem=true</code> makes only <code>/usr</code>, <code>/boot</code> and
-<code>/efi</code> read-only. The units also set <code>NoNewPrivileges=yes</code>, <code>PrivateTmp=yes</code>, <code>ProtectHome=yes</code> and a
-capability bound, which leave <code>/etc</code> writable. The unit test in <code>tests/shapes</code> holds each of these.</p>
+<p>port49 won't read a key or secret if any directory above it can be written by a group or by other
+users, because they could replace the file. It skips this check for a directory above the one holding
+the file when that directory is on a read-only mount, since nothing there can change. The directory
+holding the file is never skipped, because a read-only bind of a host directory that others can write
+is still writable on the host (<code>internal/fence/fence_linux.go:129</code>, <code>:383</code>). See <a href="../../operate/secrets/#the-secret-file-rule">the secret-file rule</a>.</p>
+<p><code>ProtectSystem=strict</code> or <code>full</code>, or <code>ReadOnlyPaths=/etc</code>, would make <code>/etc</code> read-only inside the unit.
+A group-writable <code>/etc/port49</code> on the host would then pass the check, and port49 would read keys from a
+directory that others can write. <code>ProtectSystem=true</code> makes only <code>/usr</code>, <code>/boot</code> and <code>/efi</code> read-only.
+The units also set <code>NoNewPrivileges=yes</code>, <code>PrivateTmp=yes</code>, <code>ProtectHome=yes</code> and a capability bound,
+which leave <code>/etc</code> writable. The unit test in <code>tests/shapes</code> holds each of these.</p>
 <h2 id="helm-the-volume-root">Helm: the volume root<a class="headerlink" href="#helm-the-volume-root" title="Permanent link">&para;</a></h2>
 <p>The chart sets <code>fsGroup: 65532</code> with <code>fsGroupChangePolicy: OnRootMismatch</code>, and <code>fsGroup</code> also acts on a
 PVC's root. Two rules meet there.</p>
 <p>With <code>OnRootMismatch</code>, the kubelet walks the whole volume at a pod's start unless the root is group
-65532, includes 0770 and has setgid. Its walk adds group write to everything it reaches. port49's file
-fence refuses a group-writable directory above a file it reads, unless the directory is sticky and
-root-owned.</p>
+65532, includes 0770 and has setgid. Its walk adds group write to everything it reaches. port49 refuses
+to read a file under a group-writable directory, unless the directory is sticky and root-owned.</p>
 <p>So the <code>data-dir</code> init container, running as root before the process starts, does three things:</p>
 <ol>
-<li>It sets the volume root to <code>root:65532</code> mode 3770. The kubelet then never walks it again, and the
-   fence excuses it.</li>
+<li>It sets the volume root to <code>root:65532</code> mode 3770. The kubelet then never walks it again, and
+   port49 accepts the sticky, root-owned directory.</li>
 <li>It makes the data directory with an explicit <code>chmod 0700</code>.</li>
 <li>It repairs everything below the data directory to owner-only, so a walk that happens anyway (a
    restore, or a driver that walks regardless) changes nothing the process sees.</li>
 </ol>
-<p>No fenced file (policy, inventory, device keys, the sealing key) lives on a PVC. A cluster that forbids
-root init containers needs a volume root provisioned 3770 <code>root:65532</code> instead. If <code>data-dir</code> fails,
-the pod sits in <code>Init:</code> and <code>kubectl describe pod</code> says why, so nothing starts half-fenced. That the
-key Secret volume is readable under <code>fsGroup</code> was measured in <a href="../../reference/lab-register/#l82">L82</a>.</p>
+<p>The files port49 checks this way (policy, inventory, device keys, the sealing key) never live on a PVC.
+A cluster that forbids root init containers needs a volume root provisioned 3770 <code>root:65532</code> instead.
+If <code>data-dir</code> fails, the pod sits in <code>Init:</code> and <code>kubectl describe pod</code> says why, so nothing starts with
+the wrong permissions. That the key Secret volume is readable under <code>fsGroup</code> was measured in
+<a href="../../reference/lab-register/#l82">L82</a>.</p>
 <h2 id="helm-the-service-and-the-pods-ports">Helm: the Service and the pod's ports<a class="headerlink" href="#helm-the-service-and-the-pods-ports" title="Permanent link">&para;</a></h2>
 <p>The TLS listener's Service has the same traffic policy as the TACACS+ one. Its port was not dialled.
 The pod sets <code>net.ipv4.ip_unprivileged_port_start</code> to 0 so the non-root process can bind 49, and a cluster
@@ -3713,7 +3901,7 @@ inferred to be 0, not read.</p>
 </tr>
 <tr>
 <td><code>make compose-smoke</code></td>
-<td>Brings the Compose stack up on a fresh PKI, logs a device in, recreates every container with its volumes kept, and checks that the session, a token minted before the recreate and the broker's <code>broker.state_dir</code> survived. It also checks that port49d names all three etcd members at or above the version floor, that a device key version added by writing a file takes effect with no restart, that an admin revoke with no key press is refused, that the break-glass revoke and lift work, and that no secret is in any container's environment. CI runs it on every pull request.</td>
+<td>Brings the Compose stack up on a fresh PKI, logs a device in, recreates every container with its volumes kept, and checks that the session, a token <a href="../../concepts/#glossary">minted</a> before the recreate and the broker's <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> survived. It also checks that port49d names all three etcd members at or above the version floor, that a device key version added by writing a file takes effect with no restart, that an admin revoke with no key press is refused, that the <a href="../../concepts/#glossary">break-glass</a> revoke and lift work, and that no secret is in any container's environment. CI runs it on every pull request.</td>
 </tr>
 <tr>
 <td><code>make kind-smoke</code>, <code>make kind-smoke-red</code></td>

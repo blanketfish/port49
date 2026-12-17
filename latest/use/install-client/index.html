@@ -2870,14 +2870,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2957,6 +2949,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2965,7 +3040,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2979,29 +3054,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3013,15 +3068,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3029,11 +3109,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3162,6 +3250,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3341,6 +3493,8 @@
       
         
       
+        
+      
     
     
     
@@ -3479,6 +3633,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3578,7 +3760,8 @@
 
 <h1 id="install-the-client">Install the client<a class="headerlink" href="#install-the-client" title="Permanent link">&para;</a></h1>
 <p>The client runs on the machines where people sign in, not on the server. The Python library and the
-Ansible lookup both drive the <code>port49</code> command, so install it first.</p>
+Ansible lookup both drive the <code>port49</code> command, so install it first. Run every command on this page on that
+machine.</p>
 <p>The release has two builds of <code>port49</code>, and both are <code>/usr/bin/port49</code>, so no archive and no package holds
 both. The client build (the <code>port49</code> package and archive, for Linux and macOS on amd64 and arm64) reads
 PKCS#11 keys such as a YubiKey or a smartcard, the TPM on Linux and file keys, and loads the system's PKCS#11
@@ -3597,9 +3780,10 @@ sha256sum<span class="w"> </span>--ignore-missing<span class="w"> </span>-c<span
 tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span><span class="w"> </span>port49
 </code></pre></div>
 <p>To check, the <code>sha256sum</code> line prints the archive's name followed by <code>: OK</code>. On macOS, use <code>darwin</code> in the
-archive name and <code>shasum -a 256 --ignore-missing -c SHA256SUMS</code>. <code>gh attestation verify
-port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanketfish/port49</code> checks that the release workflow
-built the archive.</p>
+archive name and <code>shasum -a 256 --ignore-missing -c SHA256SUMS</code>.</p>
+<p>To check that the release workflow built the archive, run:</p>
+<div class="highlight"><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_<span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span>_linux_amd64.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+</code></pre></div>
 <h2 id="2-install-it-with-mode-0755">2. Install it with mode 0755<a class="headerlink" href="#2-install-it-with-mode-0755" title="Permanent link">&para;</a></h2>
 <p>Install <code>port49</code> with mode <code>0755</code>, owned by root, with no setgid bit and no file capabilities. The
 packages and the image already do. If you copy the binary by hand, do the same:</p>
@@ -3609,15 +3793,19 @@ port49<span class="w"> </span>--version
 <p>To check, the second command prints <code>port49</code> and the release version.</p>
 <div class="admonition info">
 <p class="admonition-title">Why the mode matters</p>
-<p><code>port49 ssh</code> tells <code>ssh</code> to run <code>port49</code> itself as <code>SSH_ASKPASS</code>, by the path <code>/proc/&lt;pid&gt;/exe</code>. A
+<p><a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> tells <code>ssh</code> to run <code>port49</code> itself as <code>SSH_ASKPASS</code>, by the path <code>/proc/&lt;pid&gt;/exe</code>. A
 setgid or capability-bearing binary makes that path unexecutable for the <code>ssh</code> process, and <code>ssh</code> then
 sends the device an empty password, so the login fails.</p>
 </div>
 <h2 id="3-set-up-pkcs11-for-a-yubikey">3. Set up PKCS#11 for a YubiKey<a class="headerlink" href="#3-set-up-pkcs11-for-a-yubikey" title="Permanent link">&para;</a></h2>
 <p>Skip this step if your key is a file or in a TPM. A hardware key needs the YubiKey PKCS#11 module,
-<code>libykcs11</code>. <code>port49 hwkey setup</code> and <code>port49 hwkey status</code> find it in this order: the <code>--module</code> flag,
-then the <code>module-path</code> of a key already in your config, then a probe of the system paths where a package
-installs it.</p>
+<code>libykcs11</code>. <a href="../../reference/commands/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> and <a href="../../reference/commands/#port49-hwkey-status"><code>port49 hwkey status</code></a> find it in this order:</p>
+<ol>
+<li>The <code>--module</code> flag.</li>
+<li>The <code>module-path</code> of a key already in your config.</li>
+<li>A probe of the system paths where a package installs it.</li>
+</ol>
+<p>Install the package for your system, on your own machine:</p>
 <ul>
 <li>On Debian and Ubuntu the <code>ykcs11</code> package installs <code>libykcs11.so</code> under <code>/usr/lib/&lt;multiarch&gt;/</code>, which
   is probed.</li>

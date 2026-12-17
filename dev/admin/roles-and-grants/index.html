@@ -2934,14 +2934,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3021,6 +3013,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3029,7 +3104,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3043,29 +3118,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3077,15 +3132,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3093,11 +3173,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3226,6 +3314,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3405,6 +3557,8 @@
       
         
       
+        
+      
     
     
     
@@ -3530,6 +3684,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3727,9 +3909,9 @@ Every key is in the <a href="../../reference/config/policy/">policy reference</a
 </ul>
 <h3 id="max_session_age"><code>max_session_age</code><a class="headerlink" href="#max_session_age" title="Permanent link">&para;</a></h3>
 <p><code>max_session_age</code> is how long a person's session on a device may last: at least <code>1m</code>, or <code>never</code>. The ceiling is the
-least across the roles that compose on that device. A role that says nothing takes <code>session.max_session_age_default</code>
+least across the roles that compose on that device. A role that says nothing takes <a href="../../reference/config/port49d/#session-max_session_age_default"><code>session.max_session_age_default</code></a>
 (12 hours unless you set it in <a href="../../reference/config/port49d/">port49d.yaml</a>), and if every role says <code>never</code>, so does
-the session. <code>port49 explain</code> prints one of these lines:</p>
+the session. <a href="../../reference/commands/#port49-explain"><code>port49 explain</code></a> prints one of these lines:</p>
 <div class="highlight"><pre><span></span><code>max_session_age 8h0m0s (the least of its roles')
 max_session_age the lesser of 8h0m0s and session.max_session_age_default
 max_session_age session.max_session_age_default (no role names a finite one)
@@ -3737,7 +3919,7 @@ max_session_age never (every role says never)
 </code></pre></div>
 <p>They mean: every role names a duration; one names none; the default decides; no ceiling. Shortening a role reaches live
 sessions at the next policy refresh. Lengthening it, or <code>never</code>, reaches a person's sessions only when they run
-<code>port49 refresh</code> or log in again. <code>port49 policy diff</code> prints a
+<a href="../../reference/commands/#port49-refresh"><code>port49 refresh</code></a> or log in again. <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> prints a
 <a href="../policy-review/#the-ceiling-line"><code>session ceiling:</code> line</a> for the change.</p>
 <h2 id="subjects">Subjects<a class="headerlink" href="#subjects" title="Permanent link">&para;</a></h2>
 <p>A subject is exactly one of three things:</p>
@@ -3792,25 +3974,29 @@ device login. Members take the username their own entry gives, or the one an <co
 <code>identity:</code> subject for a <code>user:</code> principal, declare none when <code>broker.directory</code> is on. A literal machine identity
 declares one (<code>username: svc-config-backup</code> above): lowercase printable ASCII, never <code>remote</code>, a <code>p49-</code> name or a
 platform's system user. A subject whose identities are all SPIFFE IDs may leave it out where the directory mapping
-supplies one, and an offline <code>port49 policy test</code> reports <code>workload_no_username</code>.</p>
+supplies one, and an offline <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports <code>workload_no_username</code>.</p>
 <h3 id="api-rights"><code>api:</code> rights<a class="headerlink" href="#api-rights" title="Permanent link">&para;</a></h3>
-<p>A principal may always mint for itself, end its own sessions (<code>port49 revoke --mine</code>) and explain its own decisions.
-Acting on other people is a right the subject declares:</p>
+<p>A <a href="../../concepts/#glossary">principal</a> may always <a href="../../concepts/#glossary">mint</a> for itself, end its own sessions
+(<a href="../../reference/commands/#port49-revoke"><code>port49 revoke --mine</code></a>) and explain its own decisions. Acting on other people is a right the subject declares:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netops_oncall</span>
 <span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=netops-oncall,ou=groups,dc=example,dc=com"</span>
 <span class="w">    </span><span class="nt">token_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">300s</span>
 <span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">explain_others</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<p>The <a href="../../reference/config/policy/">policy reference</a> lists every right. <code>revoke_others</code> and <code>lift_revocations</code> revoke
-and lift, and both list the revocations. <code>explain_others</code> explains another person. <code>forget_principals</code>,
-<code>reset_second_factor</code>, <code>unlock_sign_in</code> and <code>import_enrollments</code> manage directory pins, second factors, locked sign-ins
-and the enrollment store. Everything but <code>explain_others</code> and the list needs a press of the person's security key, bound
-to that one call, so an exposed certificate or agent session alone authorizes nothing admin-level. <code>sync</code>, <code>keys_show</code>
-and <code>replay</code> are reserved and grant nothing. A broker with no attestation roots refuses every admin call (<a href="../admin-access/">Admin
-access</a>).</p>
-<p>CI treats an <code>api:</code> list as a grant of authority over other people's sessions. <code>port49 policy test</code> prints a
-<code>report: api_rights</code> line per subject, and <code>port49 policy diff</code> fails on a subject that gains a right until a session
+<p>The <a href="../../reference/config/policy/">policy reference</a> lists every right. In short:</p>
+<ul>
+<li><code>revoke_others</code> and <code>lift_revocations</code> revoke and lift, and both list the revocations.</li>
+<li><code>explain_others</code> explains another person.</li>
+<li><code>forget_principals</code>, <code>reset_second_factor</code>, <code>unlock_sign_in</code> and <code>import_enrollments</code> manage directory pins, second
+  factors, locked sign-ins and the enrollment store.</li>
+<li><code>sync</code>, <code>keys_show</code> and <code>replay</code> are reserved and grant nothing.</li>
+</ul>
+<p>Everything but <code>explain_others</code> and the list needs a press of the person's security key, bound to that one call, so an
+exposed certificate or agent session alone authorizes nothing admin-level. A broker with no attestation roots refuses
+every admin call (<a href="../admin-access/">Admin access</a>).</p>
+<p>CI treats an <code>api:</code> list as a grant of authority over other people's sessions. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> prints a
+<code>report: api_rights</code> line per subject, and <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> fails on a subject that gains a right until a session
 test asserts the whole list (<a href="../policy-tests/#session-tests">Tests</a>):</p>
 <div class="highlight"><pre><span></span><code><span class="nt">tests</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">netops_oncall</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">,</span><span class="nt"> api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">explain_others</span><span class="p p-Indicator">]}</span>
@@ -3846,30 +4032,40 @@ daily sign-in. Write <code>per_login_mfa:</code> on <code>defaults:</code>, a ro
 <span class="w">    </span><span class="nt">on_missing</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">exclude</span><span class="w">             </span><span class="c1"># the grant is earned by data</span>
 </code></pre></div>
 <p>The scope that carries the requirement is <code>include</code>, so a device whose <code>tier</code> is missing is still held to it. A grant on
-an include scope is refused, so the grant goes on <code>core_access</code>, a second scope with the same match. <code>port49 explain</code> on
+an include scope is refused, so the grant goes on <code>core_access</code>, a second scope with the same match. <a href="../../reference/commands/#port49-explain"><code>port49 explain</code></a> on
 <code>core1</code> prints <code>per_login_mfa accept hardware_key_touch (defaults ∩ scope core); reuse_for 5m (scope core); applies to humans</code>.
-Do not put the requirement on an <code>on_missing: exclude</code> scope to be able to grant on it: <code>port49 policy test</code> reports
+Do not put the requirement on an <code>on_missing: exclude</code> scope to be able to grant on it: <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports
 <code>per_login_mfa_on_missing_exclude</code>, because a sync that drops <code>tier</code> lifts the proof from the device.</p>
-<p><code>accept</code> is <code>hardware_key_touch</code> (a touch on the token holding the session key), <code>idp_mfa</code> (a fresh identity-provider
-sign-in showing a second factor) or both, and <code>reuse_for</code> runs from <code>0m</code> to <code>8h</code> (<code>15m</code> by default). Leaving the block
-out means no requirement; there is no <code>none</code>. The strictest level wins: on a device the requirement is the intersection
-of the <code>accept</code> lists of every level that applies, with the least <code>reuse_for</code>, and an empty intersection is a load error.
-A scope that selects by an attribute other than <code>name</code> must declare <code>on_missing</code> and <code>security_log: true</code>. A machine
-principal is exempt unless a level sets <code>applies_to_machines: true</code>, and then proves with <code>hardware_key_touch</code> alone. An
-unmet requirement answers <code>deny</code> with <code>per_login_mfa_required</code>, or <code>per_login_mfa_unavailable</code> when no method this broker
-can verify satisfies it. It gates logins and refreshes, never a live session: adding one revokes nothing.</p>
-<p><code>port49 policy diff</code> fails, as <code>per_login_mfa_weakened</code>, on a weakening that no session test asserts. The test must be
+<p>The keys:</p>
+<ul>
+<li><code>accept</code> is <code>hardware_key_touch</code> (a touch on the token holding the session key), <code>idp_mfa</code> (a fresh
+  identity-provider sign-in showing a second factor) or both.</li>
+<li><code>reuse_for</code> runs from <code>0m</code> to <code>8h</code> (<code>15m</code> by default).</li>
+<li>Leaving the block out means no requirement. There is no <code>none</code>.</li>
+</ul>
+<p>How the levels combine and what a refusal looks like:</p>
+<ol>
+<li>The strictest level wins. On a device the requirement is the intersection of the <code>accept</code> lists of every level that
+   applies, with the least <code>reuse_for</code>. An empty intersection is a load error.</li>
+<li>A scope that selects by an attribute other than <code>name</code> must declare <code>on_missing</code> and <code>security_log: true</code>.</li>
+<li>A machine principal is exempt unless a level sets <code>applies_to_machines: true</code>, and then it proves with
+   <code>hardware_key_touch</code> alone.</li>
+<li>An unmet requirement answers <code>deny</code> with <code>per_login_mfa_required</code>, or <code>per_login_mfa_unavailable</code> when no method this
+   broker can verify satisfies it.</li>
+<li>It gates logins and refreshes, never a live session. Adding one revokes nothing.</li>
+</ol>
+<p><a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> fails, as <code>per_login_mfa_weakened</code>, on a weakening that no session test asserts. The test must be
 new or changed against the old file. Widening the scope above to <code>accept: [hardware_key_touch, idp_mfa]</code> prints this and
 exits 1:</p>
 <div class="highlight"><pre><span></span><code>per_login_mfa_weakened: netops on core1: accept [hardware_key_touch] reuse_for 5m (defaults ∩ scope core) -&gt; accept [hardware_key_touch, idp_mfa] reuse_for 5m (defaults ∩ scope core); no session test asserts it: add {subject: netops, device: core1, per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 5m}}
 </code></pre></div>
 <h2 id="reading-why-a-grant-applied">Reading why a grant applied<a class="headerlink" href="#reading-why-a-grant-applied" title="Permanent link">&para;</a></h2>
-<p><code>port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1</code> shows the grants that
+<p><a href="../../reference/commands/#port49-explain"><code>port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1</code></a> shows the grants that
 matched, the roles, the level, the ceiling, the session age and the <code>per_login_mfa</code> requirement for one device
-(<a href="../policy-review/#port49-explain">Reviewing a change</a>). Signed in, <code>port49 identity</code> prints whom the broker resolves
-you to (subject, grants, <code>api:</code> rights), and <code>port49 explain --device NAME</code> asks the broker from the policy in force.
-<code>port49 access review --policy FILE --inventory FILE --subject NAME</code> prints one subject's grant table.</p>
-<p>To offboard a machine subject or a literal identity, run <code>port49 grants remove --subject NAME</code>. It prints the policy
+(<a href="../policy-review/#port49-explain">Reviewing a change</a>). Signed in, <a href="../../reference/commands/#port49-identity"><code>port49 identity</code></a> prints whom the broker resolves
+you to (subject, grants, <code>api:</code> rights), and <a href="../../reference/commands/#port49-explain"><code>port49 explain --device NAME</code></a> asks the broker from the policy in force.
+<a href="../../reference/commands/#port49-access-review"><code>port49 access review --policy FILE --inventory FILE --subject NAME</code></a> prints one subject's grant table.</p>
+<p>To offboard a machine subject or a literal identity, run <a href="../../reference/commands/#port49-grants-remove"><code>port49 grants remove --subject NAME</code></a>. It prints the policy
 without the subject's grants and its block, <code>--write</code> replaces the file, and <code>--pr</code> opens the pull request that carries
 the removal. The result must load against the inventory before anything is written. People in a directory group are
 offboarded in the directory.</p>

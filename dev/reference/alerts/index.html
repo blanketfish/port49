@@ -2779,14 +2779,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2866,6 +2858,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../client-commands/" class="md-nav__link">
         
@@ -2874,7 +2949,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2888,29 +2963,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2922,15 +2977,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2938,11 +3018,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3071,6 +3159,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -4360,6 +4512,8 @@
       
         
       
+        
+      
     
     
     
@@ -4485,6 +4639,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -5646,7 +5828,7 @@ decision log answers "which devices". The labels used are bounded: <code>instanc
 <h2 id="thresholds-and-defaults">Thresholds and defaults<a class="headerlink" href="#thresholds-and-defaults" title="Permanent link">&para;</a></h2>
 <p>Each row pairs what an alert covers with the rule that answers it.</p>
 <p><strong>A threshold that follows a setting assumes that setting's default.</strong> The defaults are <code>close_after</code>
-5, <code>broker.refresh_interval</code> 5m, <code>jwks_max_age</code> 24h, <code>expiry_warning_fraction</code> 0.33 and
+5, <a href="../config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a> 5m, <code>jwks_max_age</code> 24h, <code>expiry_warning_fraction</code> 0.33 and
 <code>staleness_ceiling</code> 4h. Edit the rule if you set another. The <code>hold_ttl</code> rules are the exception: they
 use multiples of the 15s <code>hold_ttl</code> default that hold at any allowed setting (10s to 1m), so they need
 no edit.</p>
@@ -5663,7 +5845,7 @@ no edit.</p>
 that divides or compares two such series one-to-one fails to match across components: aggregate with
 <code>sum by (...)</code> or match with <code>ignoring(component)</code>. Every rule here names its component or needs
 no match.</p>
-<p><strong>A dark etcd member costs up to 12 s.</strong> gRPC raises a keepalive below 10 s to 10 s, plus a 2 s
+<p><strong>An etcd member that stops answering costs up to 12 s.</strong> gRPC raises a keepalive below 10 s to 10 s, plus a 2 s
 timeout, so a dropped link to one member stalls the marks watch (events resume on another member)
 and an unhedged call for that long. Reads and the opted-in mark writes are hedged, other writes are
 not, so no alert can fire faster than that; the <code>for:</code> of the store rules is longer than 12 s
@@ -5676,7 +5858,7 @@ when the listeners reopen.</p>
 <p><strong>Series that exist only where the thing does.</strong> <code>port49_store_directory_reachable</code>,
 <code>port49_store_directory_confirmed_timestamp_seconds</code>, <code>port49_store_keyspace_held</code> and
 <code>port49_directory_refresh_last_complete_timestamp_seconds</code> are created by the code that starts what
-they watch (the etcd store, the keyspace runner, the scheduled refresh), at 0. On the memory backend,
+they watch (the etcd store, the store's upkeep, the scheduled refresh), at 0. On the memory backend,
 the default, they do not exist, so no alert on <code>== 0</code> or on age has a series to fire on. Where a gauge
 cannot work that way, a <code>*_configured</code> gauge says whether to expect it: <code>port49_issuing_ca_configured</code>,
 <code>port49_directory_password_configured</code>.</p>
@@ -5692,16 +5874,16 @@ cannot work that way, a <code>*_configured</code> gauge says whether to expect i
 - <code>port49_store_directory_stale</code> requires its timestamp above 0 (a process that has not yet confirmed
   is <code>port49_store_directory_unreachable</code> and <code>port49_store_feed_down</code>).
 - <code>port49_directory_refresh_stale</code> and <code>port49_directory_refresh_half_ceiling</code> take the freshest
-  refresh across all runner-capable replicas, so a replica that lost the hold, whose gauge stops
+  refresh across all replicas that can run the store's upkeep, so a replica that stopped running it, whose gauge stops
   moving, does not alarm; and they require the newest such process to have been up as long as the
   threshold, so a restart is quiet but a restart in the middle of a directory outage (the gauge reads 0
-  until a pass completes) still fires. Both wait 15 minutes (<code>for:</code>), which covers a runner failover:
-  the new runner's series sits at 0 until its first pass completes. They read <code>last_over_time(...[1d])</code>,
+  until a pass completes) still fires. Both wait 15 minutes (<code>for:</code>), which covers a failover of the
+  store's upkeep: the new upkeep broker's series sits at 0 until its first pass completes. They read <code>last_over_time(...[1d])</code>,
   so they keep firing for a day after every broker is gone, when no series is left to read.
 - <code>port49_inventory_snapshot_stale</code> is the spec's expression with its NaN arm and no gate: a process
   that never watches the inventory reads 0, and one waiting for its first snapshot reads NaN before
   its listener opens, which is the case the NaN arm exists for.
-- <code>port49_store_keyspace_unheld</code> sums over the processes that run a keyspace runner, and fires for a
+- <code>port49_store_keyspace_unheld</code> sums over the processes that run the store's upkeep, and fires for a
   day after the last one disappears (a crashed fleet exports no 0): <code>count(last_over_time(...[1d]))
   unless count(...)</code>. A memory-backend install never had the series, so it never fires.
 - The key-retirement rules leave out the spec's uptime gate (spec, key rotation: line 5578). That only makes them
@@ -5739,18 +5921,18 @@ file until it holds the key you intend.</p>
 <p><strong>Do this:</strong> for <code>port49_admin_touch_refused</code> (a stolen token or a broken key) and
 <code>port49_per_login_mfa_refused</code> (a run of MFA proofs did not verify), read the <code>admin_touch</code> or
 <code>per_login_mfa</code> records for the principal and ask the person; revoke if it was not them. For a policy ticket,
-<code>port49 policy test</code> names the compositions that fail closed, and a refused policy file means an older policy
+<a href="../commands/#port49-policy-test"><code>port49 policy test</code></a> names the users whose sessions are limited this way, and a refused policy file means an older policy
 is still serving: fix the file or its directory's mode.</p>
 <p><strong>Don't:</strong> write off a touch refusal as a flaky key. Don't read <code>port49_policy_file_refused</code> as "the change
 took effect".</p>
 <h4 id="stores">Stores<a class="headerlink" href="#stores" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> run <code>port49 store status</code>, then follow <a href="https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am">a cut region at 3am</a>.
-While a region cannot read the directory, revocations made elsewhere do not reach it: to cut someone off
+<p><strong>Do this:</strong> run <a href="../commands/#port49-store-status"><code>port49 store status</code></a>, then follow <a href="https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am">a cut region at 3am</a>.
+While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 <code>port49_store_health_failures_close</code> the listeners reopen by themselves once the store answers. For
 <code>port49_crypt_store_key_unknown</code>, fix the key window (a mis-set <code>PORT49_ENC_V1</code>) before anything else.</p>
-<p><strong>Don't:</strong> restart port49d to clear a store alert: a process that restarts in a cut serves from a snapshot
-only up to <code>session.staleness_ceiling</code>. Don't alert on or probe <code>/readyz</code> for store health. Don't point a new
+<p><strong>Don't:</strong> restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
+only up to <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>. Don't alert on or probe <code>/readyz</code> for store health. Don't point a new
 key at an old store: give a new key a new id.</p>
 <h4 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> read the handshake alert's <code>outcome</code> and find its row in
@@ -5760,18 +5942,18 @@ server-certificate alerts.</p>
 listener declines it.</p>
 <h4 id="identity-providers-and-restores">Identity providers and restores<a class="headerlink" href="#identity-providers-and-restores" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> for <code>port49_redemption_restore_unjudged</code>, fix the store or the daemon role's read of
-<code>meta/witness</code>; the log line carries the store's own error. Stop port49d only to let devices fall to
-break-glass at once. For a detected restore, follow <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>.</p>
+<code>meta/witness</code>; the log line carries the store's own error. Stop port49d only to make devices use their local login
+at once. For a detected restore, follow <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>.</p>
 <p><strong>Don't:</strong> expect a restart to clear the unjudged page: it clears when a read of <code>meta/witness</code> answers.
 Don't skip re-issuing the revocations a restore lost.</p>
 <h4 id="directory-and-password-sign-in">Directory and password sign-in<a class="headerlink" href="#directory-and-password-sign-in" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> for the refresh page, restore the directory servers before the ceiling: at it, every live
+<p><strong>Do this:</strong> for the refresh page, restore the directory servers before <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached: then every live
 session is denied <code>context_stale</code>. For a lost enrollment store, restore the file or run
-<code>port49 directory import</code> from the export (<a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>). When the
+<a href="../commands/#port49-directory-import"><code>port49 directory import</code></a> from the export (<a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left <code>/var/lib/port49/enrollments.json</code> owned by uid 1000, it reads
 <code>the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it</code>. The file is
-<code>enrollments.json</code> in <code>broker.state_dir</code>, or beside <code>broker.revocations_file</code> when that is unset.</p>
+<code>enrollments.json</code> in <a href="../config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>, or beside <a href="../config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a> when that is unset.</p>
 <p>A burst of slow mints with <code>port49_directory_server_up</code> still 1 is a directory server that stopped answering
 (<a href="https://blanketfish.github.io/port49/latest/admin/directory/#a-server-that-stops-answering">The directory</a>).</p>
 <p><strong>Don't:</strong> run <code>init-enrollments</code> to fix a lost store on an install that had enrolled people: it makes an
@@ -5786,19 +5968,19 @@ treat <code>foreign</code> as a port49 bug before you check the device's local a
 (<a href="https://blanketfish.github.io/port49/latest/operate/monitoring/#accounting-is-delivered-at-least-once">monitoring</a>).</p>
 <h4 id="inventory">Inventory<a class="headerlink" href="#inventory" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> read the inventory service's log. The fleet keeps authenticating on the snapshot in force, and
-nothing fails closed. For <code>port49_inventory_privilege_changes</code>, the <code>inventory_change</code> record names the
+no login is refused because of it. For <code>port49_inventory_privilege_changes</code>, the <code>inventory_change</code> record names the
 device: review it.</p>
 <p>For the page <code>port49_inventory_address_moved</code>, an address left one device and landed on another in a single
 swap or restart. Find the <code>inventory_change</code> record with <code>change.kind: address_moved</code>: <code>change.address</code> is the address,
 <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now. On an RFC 8907
 (<code>transport: tcp</code>) device whose key comes from a CIDR or attribute key group, the shared key admits the whole
 range, so the move lets the new name's grants be used from hardware that held another's. Ask who edited the
-source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use <code>transport: tls</code> or a name
-pin to a per-device key, which a moved address does not reach.</p>
+source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use <code>transport: tls</code> or give the device its own
+key by name, which a moved address does not reach.</p>
 <p><strong>Don't:</strong> restart port49d to refresh the inventory: the bundle in force keeps serving until a good one
 arrives.</p>
 <h4 id="etcd">etcd<a class="headerlink" href="#etcd" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> bring back a quorum. A dark member costs up to 12 seconds; a lost quorum stops the store, and
+<p><strong>Do this:</strong> bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers <code>store_unavailable</code> and then closes its listeners. For a full database, compact and
 defragment as etcd's documentation describes, before it reaches its quota. For a slow disk, see
 <a href="https://blanketfish.github.io/port49/latest/operate/monitoring/#disks">monitoring</a>.</p>
@@ -5842,18 +6024,18 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Ten minutes at 80% is a trend, not a burst; the page above covers the cap itself.</p>
 <h3 id="port49_unadmitted_source">port49_unadmitted_source<a class="headerlink" href="#port49_unadmitted_source" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A connection came from a source address that is not in the inventory; a device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this. The unvalidated record's unvalidated.source names the address.</p>
+<p>A connection came from a source address that is not in the inventory; a device whose source address changed looks like this: an unpinned source-interface, an uplink failover, a renumbered loopback or the wrong VRF. The log record's unvalidated.source field names the address.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_unvalidated_packets_total</span><span class="p">{</span><span class="nl">diagnosis</span><span class="o">=</span><span class="p">"</span><span class="s">unadmitted_source</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Connections from a source address not in the inventory: <code>increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) &gt; 0</code></p>
 <p><strong>Why this threshold:</strong> A device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this: its token logins fail and break-glass works. The <code>unvalidated</code> records carry the address in <code>unvalidated.source</code>.</p>
 <h3 id="port49_token_clock_skew">port49_token_clock_skew<a class="headerlink" href="#port49_token_clock_skew" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A port49d read a token minted more than a second ahead of its own clock: a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP; a broker clock behind by a token_ttl mints tokens that are dead on arrival.</p>
+<p>A port49d read a token minted more than a second ahead of its own clock, so a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP. A broker clock behind by a token_ttl mints tokens that are already expired.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_token_minted_ahead_total</span><span class="p">[</span><span class="s">15m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker's clock runs ahead of a port49d's: <code>port49_token_minted_ahead_total</code> increasing</p>
-<p><strong>Why this threshold:</strong> Expiry on etcd is the record's, read against port49d's clock, so a skewed pair shifts every token's life by the skew. A token minted more than a second in port49d's future is read directly from the record. A broker behind by a token_ttl cannot be seen this way (its tokens are dead on arrival); the fix is the same, NTP on every broker and port49d host.</p>
+<p><strong>Why this threshold:</strong> Expiry on etcd is the record's, read against port49d's clock, so a skewed pair shifts every token's life by the skew. A token minted more than a second in port49d's future is read directly from the record. A broker behind by a token_ttl cannot be seen this way (its tokens are already expired when minted); the fix is the same, NTP on every broker and port49d host.</p>
 <h3 id="port49_key_secret_files_changed">port49_key_secret_files_changed<a class="headerlink" href="#port49_key_secret_files_changed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
 <p>A key version's secret file changed or cannot be read; the held secret stays in force until the next start.</p>
@@ -5898,10 +6080,10 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Someone holds an admin credential without the touch; no benign cause repeats.</p>
 <h3 id="port49_policy_fail_closed_compositions">port49_policy_fail_closed_compositions<a class="headerlink" href="#port49_policy_fail_closed_compositions" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>The policy in force has compositions answered fail-closed: those users are denied all but the allows; port49 policy test names them.</p>
+<p>The policy in force has users whose grants port49 cannot express exactly on a device platform. Their sessions there may run only the commands port49 could express, and every other command is denied. Run port49 policy test to name them.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_fail_closed_compositions</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
-<p><strong>Source:</strong> A policy in force that answers some compositions fail-closed: <code>port49_policy_fail_closed_compositions</code> &gt; 0</p>
+<p><strong>Source:</strong> A policy in force with users whose grants port49 cannot express exactly on a device platform, so their sessions there may run only the commands port49 could express: <code>port49_policy_fail_closed_compositions</code> &gt; 0</p>
 <p><strong>Why this threshold:</strong> A standing condition of the policy, not an incident; a ticket the author sees.</p>
 <h3 id="port49_policy_file_refused">port49_policy_file_refused<a class="headerlink" href="#port49_policy_file_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
@@ -5919,18 +6101,18 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> A pass takes seconds; two minutes is a stuck settle pass.</p>
 <h3 id="port49_policy_bundle_mismatch">port49_policy_bundle_mismatch<a class="headerlink" href="#port49_policy_bundle_mismatch" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>A broker or port49d serves a policy bundle other than the runner's; its tokens or admissions carry another policy until it reloads.</p>
+<p>A broker or port49d serves a policy bundle other than the one the broker running the store's upkeep holds; its tokens or admissions carry another policy until it reloads.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_bundle_matches_runner</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
-<p><strong>Source:</strong> A broker serving a policy bundle other than the runner's: <code>port49_policy_bundle_matches_runner</code> 0 for longer than twice <code>broker.policy_watch_interval</code></p>
+<p><strong>Source:</strong> A broker serving a policy bundle other than the one the broker running the store's upkeep holds: <code>port49_policy_bundle_matches_runner</code> 0 for longer than twice <a href="../config/port49d/#broker-policy_watch_interval"><code>broker.policy_watch_interval</code></a></p>
 <p><strong>Why this threshold:</strong> Five minutes outlasts twice the watch interval and the settle delay at their defaults; raise it if the intervals are raised.</p>
 <h3 id="port49_broker_mint_gate_closed">port49_broker_mint_gate_closed<a class="headerlink" href="#port49_broker_mint_gate_closed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>A broker mints nothing: its mint gate has been closed for over a minute; the store does not answer, or no runner judges its bundle.</p>
+<p>A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker running the store's upkeep has checked the policy bundle this broker serves.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_broker_mint_gate_closed</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker that mints nothing: <code>port49_broker_mint_gate_closed</code> at 1 for a minute</p>
-<p><strong>Why this threshold:</strong> The gate is closed from a start until a takeover is seen, so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.</p>
+<p><strong>Why this threshold:</strong> The gate is closed from a start until a takeover of the store's upkeep is done for the bundle it serves (its own or another broker's), so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.</p>
 <h3 id="port49_devices_generic_platform">port49_devices_generic_platform<a class="headerlink" href="#port49_devices_generic_platform" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
 <p>Admitted devices are served by the generic adapter: their platform has no adapter, and their commands are judged without its knowledge.</p>
@@ -5958,7 +6140,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_directory_reachable</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A process that cannot read the directory store: <code>port49_store_directory_reachable == 0</code> for 1m</p>
-<p><strong>Why this threshold:</strong> A cut region keeps logging devices in on stale marks, so one minute is a real partition.</p>
+<p><strong>Why this threshold:</strong> A region that cannot reach the directory keeps logging devices in on stale marks, so one minute is a real partition.</p>
 <h3 id="port49_store_directory_stale">port49_store_directory_stale<a class="headerlink" href="#port49_store_directory_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
 <p>This process last confirmed its copy of the directory store over a minute ago, whatever the reason; its revocation marks may be stale.</p>
@@ -5972,35 +6154,35 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_logouts_pending</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Back-channel logouts accepted but not yet in the directory store: <code>port49_store_logouts_pending &gt; 0</code> for 5m</p>
-<p><strong>Why this threshold:</strong> A cut region holds logouts the others have not seen; five minutes is longer than a blip.</p>
+<p><strong>Why this threshold:</strong> A region that cannot reach the directory holds logouts the others have not seen; five minutes is longer than a blip.</p>
 <h3 id="port49_store_marks_feed_down">port49_store_marks_feed_down<a class="headerlink" href="#port49_store_marks_feed_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
-<p>The marks feed is down: revocation marks written elsewhere do not reach this process.</p>
+<p>The watch on revocation marks has stopped: marks written elsewhere do not reach this process.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_up</span><span class="p">{</span><span class="nl">feed</span><span class="o">=</span><span class="p">"</span><span class="s">marks</span><span class="p">"}</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> The marks feed down, so revocation marks written elsewhere do not arrive: <code>port49_store_feed_up{feed="marks"} == 0</code></p>
 <p><strong>Why this threshold:</strong> Revocation rides this feed; a minute is four times the 15s <code>hold_ttl</code> default and the longest <code>hold_ttl</code> allows (10s to 1m), so at any setting the feed has been down for a full hold.</p>
 <h3 id="port49_store_feed_down">port49_store_feed_down<a class="headerlink" href="#port49_store_feed_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>A store feed other than marks is down (contexts, or a split broker's pins or logouts): this process misses other replicas' writes, and its directory copy is not confirmed.</p>
+<p>A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_up</span><span class="p">{</span><span class="nl">feed</span><span class="o">!=</span><span class="p">"</span><span class="s">marks</span><span class="p">"}</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A store feed other than marks down: <code>port49_store_feed_up{feed}</code> 0 for longer than <code>hold_ttl</code></p>
 <p><strong>Why this threshold:</strong> A minute is four times the 15s <code>hold_ttl</code> default and the longest <code>hold_ttl</code> allows (10s to 1m). Every feed but marks, which pages, so a feed added later is covered.</p>
 <h3 id="port49_store_feed_legs_colocated">port49_store_feed_legs_colocated<a class="headerlink" href="#port49_store_feed_legs_colocated" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>Both legs of the {{ $labels.feed }} feed's watch are on one etcd member: port49 reaches only one etcd member for this feed, so check the other members; that member going dark stalls the feed.</p>
+<p>Both watch connections for the {{ $labels.feed }} records are on one etcd member, so port49 reaches only one member for them. Check why the other members are not used; if that member stops answering, the watch stalls.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_legs_colocated</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
-<p><strong>Source:</strong> Both legs of a feed's watch on one etcd member: <code>port49_store_feed_legs_colocated</code> at 1 for 10m</p>
-<p><strong>Why this threshold:</strong> Both legs of a feed's watch on one member is no redundancy against that member going dark; the move apart is tried from 2 s doubling to 30 s, so ten minutes is a cluster where no other member is reachable for this feed. A client with one etcd endpoint never moves a leg and holds the gauge at 0 (colocation is not a fault there); port49d logs once at start that the feeds share one member.</p>
+<p><strong>Source:</strong> Both watch connections for one set of records on one etcd member: <code>port49_store_feed_legs_colocated</code> at 1 for 10m</p>
+<p><strong>Why this threshold:</strong> Two watch connections on one member give no protection if that member stops answering; port49 tries to move one apart, from 2 s doubling to 30 s, so ten minutes is a cluster where no other member is reachable for these records. A client with one etcd endpoint never moves a connection and holds the gauge at 0 (colocation is not a fault there); port49d logs once at start that the watches share one member.</p>
 <h3 id="port49_store_circuit_open">port49_store_circuit_open<a class="headerlink" href="#port49_store_circuit_open" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>A store pool's circuit is open: its calls fail at once until a probe succeeds.</p>
+<p>port49 has stopped sending one kind of request to the store for a short while (the pool label says which: token, context or bulk): those calls fail at once until a probe succeeds.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_circuit_open</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
-<p><strong>Source:</strong> A store pool's circuit open, so its calls fail at once</p>
-<p><strong>Why this threshold:</strong> The rule fires for every <code>{component, pool}</code> series, and what an open circuit costs depends on which. On port49d (<code>component="daemon"</code>), a <code>token</code> or <code>context</code> pool open for <code>hold_ttl</code> (the 15s <code>hold_ttl</code> default) closes the listeners, so a minute is four times that and this ticket follows the close; it does not warn before it. A <code>bulk</code> pool never closes them: logins and commands are unaffected and the scans (the refresh, a revocation by principal, a start's purge) fail until a probe succeeds. On port49-broker (<code>component="broker"</code>) no circuit closes anything, because its guards never stop; mints, refreshes and revocations through the open pool fail. The component <code>broker_enrollments</code> refuses password sign-in and second-factor enrollment through its open pool, and closes nothing.</p>
+<p><strong>Source:</strong> port49 has stopped sending one kind of request to the store for a short while, so those calls fail at once</p>
+<p><strong>Why this threshold:</strong> The rule fires for every <code>{component, pool}</code> series, and what the stop costs depends on which. On port49d (<code>component="daemon"</code>), a <code>token</code> or <code>context</code> pool open for <code>hold_ttl</code> (the 15s <code>hold_ttl</code> default) closes the listeners, so a minute is four times that and this ticket follows the close; it does not warn before it. A <code>bulk</code> pool never closes them: logins and commands are unaffected and the scans (the refresh, a revocation by principal, a start's purge) fail until a probe succeeds. On port49-broker (<code>component="broker"</code>) a stopped pool closes nothing, because its guards never stop; mints, refreshes and revocations through that pool fail. The component <code>broker_enrollments</code> refuses password sign-in and second-factor enrollment through its stopped pool, and closes nothing.</p>
 <h3 id="port49_contexts_reindexed">port49_contexts_reindexed<a class="headerlink" href="#port49_contexts_reindexed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
 <p>Live login contexts were found missing from the index: an index record was deleted in the store.</p>
@@ -6024,11 +6206,11 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> A refused call is a role or credential fault that retries cannot fix.</p>
 <h3 id="port49_store_keyspace_unheld">port49_store_keyspace_unheld<a class="headerlink" href="#port49_store_keyspace_unheld" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 2m.</p>
-<p>No port49-broker replica holds the store keyspace: no runner is judging bundles, purging or refreshing contexts.</p>
+<p>No port49-broker replica is running the store's upkeep: nothing is checking policy bundles, purging or refreshing contexts.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="k">sum</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="o">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="k">count</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="ow">unless</span><span class="w"> </span><span class="k">count</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="o">))</span>
 </code></pre></div>
-<p><strong>Source:</strong> No broker replica holding the store keyspace: the sum of <code>port49_store_keyspace_held</code> over port49-broker's replicas 0 for twice <code>hold_ttl</code></p>
-<p><strong>Why this threshold:</strong> Two minutes is eight times the 15s <code>hold_ttl</code> default, and exactly twice the longest <code>hold_ttl</code> allows (1m), so it holds at any setting. The series exists only on a process that runs a keyspace runner, so the memory backend, with none, raises nothing. The second arm covers every broker gone (a crashed fleet exports no 0): series seen in the last day and none now, so it fires for a day after the brokers vanish, then stops.</p>
+<p><strong>Source:</strong> No broker replica running the store's upkeep: the sum of <code>port49_store_keyspace_held</code> over port49-broker's replicas 0 for twice <code>hold_ttl</code></p>
+<p><strong>Why this threshold:</strong> Two minutes is eight times the 15s <code>hold_ttl</code> default, and exactly twice the longest <code>hold_ttl</code> allows (1m), so it holds at any setting. The series exists only on a process that runs the store's upkeep, so the memory backend, which has none, raises nothing. The second arm covers every broker gone (a crashed fleet exports no 0): series seen in the last day and none now, so it fires for a day after the brokers vanish, then stops.</p>
 <h3 id="port49_store_client_cert_expiring">port49_store_client_cert_expiring<a class="headerlink" href="#port49_store_client_cert_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
 <p>A component's etcd client certificate expires within 30 days.</p>
@@ -6052,32 +6234,32 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> The counter is the only witness; the token is dropped from its candidates with no error.</p>
 <h3 id="port49_directory_pins_unopenable">port49_directory_pins_unopenable<a class="headerlink" href="#port49_directory_pins_unopenable" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A directory pin opens under neither encryption key: its principal cannot bind, mint or refresh.</p>
+<p>port49's record tying a principal to its directory entry opens under neither encryption key: that principal cannot be matched to the entry, mint or refresh.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_pins_unopenable</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_store_keyspace_held</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
-<p><strong>Source:</strong> A directory pin that opens under neither encryption key: <code>port49_directory_pins_unopenable</code> above 0 on the replica holding the keyspace</p>
-<p><strong>Why this threshold:</strong> One principal is locked out until the key that sealed the pin is back as <code>encryption.previous</code> or the pin is forgotten; the pass never deletes it. Gated on <code>port49_store_keyspace_held == 1</code>, since a replica that handed over keeps its last value.</p>
+<p><strong>Source:</strong> A record tying a principal to its directory entry that opens under neither encryption key: <code>port49_directory_pins_unopenable</code> above 0 on the replica running the store's upkeep</p>
+<p><strong>Why this threshold:</strong> One principal is locked out until the key that sealed the record is back as <code>encryption.previous</code> or the record is forgotten; the pass never deletes it. Gated on <code>port49_store_keyspace_held == 1</code>, since a replica that handed over keeps its last value.</p>
 <h3 id="port49_store_feed_rescans">port49_store_feed_rescans<a class="headerlink" href="#port49_store_feed_rescans" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A feed's watch was compacted and rescanned the store; the feed lagged.</p>
+<p>A watch on the store was compacted and port49 rescanned the store; that watch lagged.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_store_feed_rescans_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A feed whose watch was compacted and rescanned the store: any increase of <code>port49_store_feed_rescans_total</code></p>
 <p><strong>Why this threshold:</strong> A rescan means a watch fell behind compaction; repeated, the feed is too slow.</p>
 <h3 id="port49_ledger_pending">port49_ledger_pending<a class="headerlink" href="#port49_ledger_pending" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>The runner's ledger record is behind: a context put back at one would be taken after a restart.</p>
+<p>The ledger record kept by the broker running the store's upkeep is behind: a context put back at one would be taken after a restart.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_ledger_pending</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
-<p><strong>Source:</strong> The runner's ledger record behind: <code>port49_ledger_pending</code> above 0 for a minute</p>
+<p><strong>Source:</strong> The ledger record kept by the broker running the store's upkeep is behind: <code>port49_ledger_pending</code> above 0 for a minute</p>
 <p><strong>Why this threshold:</strong> A write takes a round trip; a minute is a record that cannot be written.</p>
 <h3 id="port49_ledger_behind">port49_ledger_behind<a class="headerlink" href="#port49_ledger_behind" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>The runner's ledger keeper runs with its context feed down; the record does not follow other processes' logins.</p>
+<p>The ledger keeper in the broker running the store's upkeep runs with its watch on contexts stopped; the record does not follow other processes' logins.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_ledger_behind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
-<p><strong>Source:</strong> The runner's ledger keeper running with its context feed down: <code>port49_ledger_behind</code> at 1</p>
-<p><strong>Why this threshold:</strong> One minute rides out a feed reconnect.</p>
+<p><strong>Source:</strong> The ledger keeper in the broker running the store's upkeep, running with its watch on contexts stopped: <code>port49_ledger_behind</code> at 1</p>
+<p><strong>Why this threshold:</strong> One minute rides out a watch reconnect.</p>
 <h3 id="port49_store_health_failures_close">port49_store_health_failures_close<a class="headerlink" href="#port49_store_health_failures_close" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
 <p>port49d closed its TACACS+ listeners: its store health checks failed close_after times in a row. Break-glass logins use local passwords until it reopens.</p>
@@ -6150,7 +6332,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> A downgrade is silent otherwise.</p>
 <h3 id="port49_oidc_keys_stale">port49_oidc_keys_stale<a class="headerlink" href="#port49_oidc_keys_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>An OIDC issuer's keys were never fetched since this process started, or last fetched over 12h ago, half of jwks_max_age at its default; tokens are refused once they are 24.</p>
+<p>An OIDC issuer's keys have not been fetched since this process started, or were last fetched over 12h ago (half of jwks_max_age, 24h by default); tokens are refused once the keys are 24h old.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">port49_oidc_keys_last_success_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">12</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span>
 </code></pre></div>
 <p><strong>Source:</strong> An OIDC provider outage that keeps its keys from being fetched: <code>time() - port49_oidc_keys_last_success_timestamp_seconds &gt; jwks_max_age / 2 or absent(...)</code>, with a <code>for:</code> of a few minutes</p>
@@ -6178,7 +6360,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Each replica counts a certificate once per 24h, so any increase of the sum is a late renewer.</p>
 <h3 id="port49_redemption_restore_unjudged">port49_redemption_restore_unjudged<a class="headerlink" href="#port49_redemption_restore_unjudged" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 2m.</p>
-<p>port49d cannot read meta/witness, so it cannot tell whether its store was restored, and refuses every token login (store_unavailable) until it can; check the store and the daemon role's read of meta/witness; stopping port49d lets devices fall to break-glass</p>
+<p>port49d cannot read meta/witness (its record of the store's last state), so it cannot tell whether its store was restored. It refuses every token login (store_unavailable) until it can. Check the store and the daemon role's read of meta/witness. Stopping port49d lets devices use their local login.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_redemption_restore_unjudged</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A port49d that cannot tell whether its store was restored: <code>port49_redemption_restore_unjudged</code> at 1</p>
@@ -6192,18 +6374,18 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Fires for a day after port49d finds its store restored (the gauge holds the time); the restore runbook on the backup and restore page is the work, and revocations made after the snapshot are lost until it is followed. The 0 of a port49d that never found one is skipped.</p>
 <h3 id="port49_directory_refresh_stale">port49_directory_refresh_stale<a class="headerlink" href="#port49_directory_refresh_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 15m.</p>
-<p>No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling.</p>
+<p>No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">300</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">()</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">process_start_time_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">300</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> No scheduled directory refresh completed for three intervals: <code>time() - port49_directory_refresh_last_complete_timestamp_seconds &gt; 3 × refresh_interval</code></p>
-<p><strong>Why this threshold:</strong> 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a runner that lost the hold does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new runner's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone.</p>
+<p><strong>Why this threshold:</strong> 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a broker that stopped running the store's upkeep does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new upkeep broker's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone.</p>
 <h3 id="port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling<a class="headerlink" href="#port49_directory_refresh_half_ceiling" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 15m.</p>
-<p>No directory refresh has verified every principal for half of session.staleness_ceiling (4h at its default); at the ceiling every live session denies context_stale. Escapes: session.staleness_ceiling: 0s with a port49d restart, or stop port49d so break-glass applies.</p>
+<p>No directory refresh has verified every principal for half of session.staleness_ceiling (4h by default). When session.staleness_ceiling is reached, every live session is denied with context_stale. To avoid that, set session.staleness_ceiling: 0s and restart port49d, or stop port49d so devices use their local login.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">()</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">process_start_time_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> No directory refresh completed for half the staleness ceiling: <code>time() - port49_directory_refresh_last_complete_timestamp_seconds &gt; session.staleness_ceiling / 2</code></p>
-<p><strong>Why this threshold:</strong> 7200 is half the default ceiling; set half yours. Same form and 15m <code>for:</code> as port49_directory_refresh_stale. A page: at the ceiling sessions are denied.</p>
+<p><strong>Why this threshold:</strong> 7200 is half the default <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>; set half yours. Same form and 15m <code>for:</code> as port49_directory_refresh_stale. A page: once <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached, sessions are denied.</p>
 <h3 id="port49_directory_lookups_ambiguous">port49_directory_lookups_ambiguous<a class="headerlink" href="#port49_directory_lookups_ambiguous" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
 <p>A directory lookup matched more than one principal and was refused identity_ambiguous.</p>
@@ -6213,7 +6395,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Each is a user refused; the directory holds two entries for one name.</p>
 <h3 id="port49_directory_server_down">port49_directory_server_down<a class="headerlink" href="#port49_directory_server_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>A directory server's breaker is open; queries go to another server, or fail if there is none.</p>
+<p>port49 has stopped querying a directory server after repeated failures; queries go to another server, or fail if there is none.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_server_up</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A directory server down: <code>port49_directory_server_up == 0</code> for a while</p>
@@ -6311,10 +6493,10 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> The state directory is full or unwritable.</p>
 <h3 id="port49_inventory_snapshot_stale">port49_inventory_snapshot_stale<a class="headerlink" href="#port49_inventory_snapshot_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and nothing fails closed.</p>
+<p>The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_snapshot_age_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">86400</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nv">port49_inventory_snapshot_age_seconds</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nv">port49_inventory_snapshot_age_seconds</span>
 </code></pre></div>
-<p><strong>Source:</strong> A stale inventory snapshot: <code>port49_inventory_snapshot_age_seconds</code> raises an alarm, never a fail-closed</p>
+<p><strong>Source:</strong> A stale inventory snapshot: <code>port49_inventory_snapshot_age_seconds</code> raises an alarm and never refuses a login</p>
 <p><strong>Why this threshold:</strong> 86400 is a day; set your sync cadence times a few. The NaN arm (no snapshot yet) is the spec's own expression. Not gated: a process that never watches the inventory reads 0, and one that waits for its first snapshot reads NaN from before its listener opens, which is the case the NaN arm is for.</p>
 <h3 id="port49_inventory_policy_mismatch">port49_inventory_policy_mismatch<a class="headerlink" href="#port49_inventory_policy_mismatch" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
@@ -6339,7 +6521,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is <code>device_added</code>). The same swap also raises <code>port49_inventory_privilege_changes</code> through the <code>address_added</code> it writes, or the <code>device_added</code> for a new name (no ticket if that device is refused or quarantined, since that <code>device_added</code> is not a security change). A move across two swaps, removed in one and added in the next, is not seen. A restart onto a changed inventory is seen by every process that kept its earlier bundle (<a href="https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory">Inventory</a>); a first start is not.</p>
 <h3 id="etcd_no_leader">etcd_no_leader<a class="headerlink" href="#etcd_no_leader" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
-<p>An etcd member has no leader; a dark member costs up to 12 s, a lost quorum stops the store.</p>
+<p>An etcd member has no leader; a member that stops answering costs up to 12 s, and a lost quorum stops the store.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">etcd_server_has_leader</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> An etcd member with no leader: <code>etcd_server_has_leader == 0</code></p>

@@ -2883,14 +2883,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2970,6 +2962,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2978,7 +3053,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2992,29 +3067,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3026,15 +3081,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3042,11 +3122,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3175,6 +3263,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3354,6 +3506,8 @@
       
         
       
+        
+      
     
     
     
@@ -3492,6 +3646,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3603,9 +3785,9 @@
 <h1 id="policy-tests">Policy tests<a class="headerlink" href="#policy-tests" title="Permanent link">&para;</a></h1>
 <p>Tests are the policy's own statement of what it should decide. They do two jobs:</p>
 <ul>
-<li><code>port49 policy test</code> runs every test and fails when one does not hold, so a change that breaks an intended decision
+<li><a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> runs every test and fails when one does not hold, so a change that breaks an intended decision
   fails CI.</li>
-<li><code>port49 policy diff</code> reads the passing tests in the new file as the author's evidence that a widening of access is
+<li><a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> reads the passing tests in the new file as the author's evidence that a widening of access is
   intended. A widening that no test, or <a href="../policy-review/#acknowledge"><code>acknowledge:</code></a> entry, accounts for fails the
   diff.</li>
 </ul>
@@ -3640,7 +3822,7 @@ that command on a device. A session test has no <code>command:</code> and assert
 </tbody>
 </table>
 <p>Give <code>subject</code> or <code>principal</code>, exactly one. A device the inventory does not name fails the test.</p>
-<p>A test is answered as the broker answers a mint, as <code>port49 explain</code> does: a subject with no grant on the device is a
+<p>A test is answered as the broker answers a mint, as <a href="../../reference/commands/#port49-explain"><code>port49 explain</code></a> does: a subject with no grant on the device is a
 deny, <code>no_grants_matched</code>, a device with no platform is refused, <code>device_unconfigured</code>, any subject on a quarantined
 device is a deny, <code>device_quarantined</code>, and a mint the broker would refuse permits nothing.</p>
 <h2 id="command-tests">Command tests<a class="headerlink" href="#command-tests" title="Permanent link">&para;</a></h2>
@@ -3732,13 +3914,17 @@ minted a token on the device with every value it names:</p>
 exception is a test that asserts <code>api</code> and nothing else: API rights belong to the subject, not to a session, so that
 test passes on any device.</p>
 <h2 id="clearing-a-diff-finding">Clearing a diff finding<a class="headerlink" href="#clearing-a-diff-finding" title="Permanent link">&para;</a></h2>
-<p>The test that clears each <code>policy diff</code> label is in the <a href="../policy-review/#port49-policy-diff">diff's table</a>. The test
-must be in the new file and must pass. A test that asserts only <code>api</code> does not clear a <code>PRINCIPAL</code> or <code>USERNAME</code> change,
-and a <code>USERNAME</code> change is cleared by a test naming any one of the subject's principals. A <code>PRINCIPAL</code> change whose new
-subject gains API rights also needs <code>api:</code> with the subject's whole list. A test that expects <code>deny</code> never clears a widening, since it cannot tell a deny
-rewritten narrower from one rewritten wider. Once a test clears a label, the diff still prints the change, in lowercase
-and marked, and passes: <code>EXPANDS:</code> becomes <code>expands (a policy test exercises it):</code>, and <code>RAISES:</code> becomes
-<code>raises (a session test asserts it):</code>.</p>
+<p>The test that clears each <code>policy diff</code> label is in the <a href="../policy-review/#port49-policy-diff">diff's table</a>. The rules:</p>
+<ol>
+<li>The test must be in the new file and must pass.</li>
+<li>A test that asserts only <code>api</code> does not clear a <code>PRINCIPAL</code> or <code>USERNAME</code> change.</li>
+<li>A <code>USERNAME</code> change is cleared by a test naming any one of the subject's principals.</li>
+<li>A <code>PRINCIPAL</code> change whose new subject gains API rights also needs <code>api:</code> with the subject's whole list.</li>
+<li>A test that expects <code>deny</code> never clears a widening, since it cannot tell a deny rewritten narrower from one rewritten
+   wider.</li>
+</ol>
+<p>Once a test clears a label, the diff still prints the change, in lowercase and marked, and passes: <code>EXPANDS:</code> becomes
+<code>expands (a policy test exercises it):</code>, and <code>RAISES:</code> becomes <code>raises (a session test asserts it):</code>.</p>
 <h2 id="a-worked-example">A worked example<a class="headerlink" href="#a-worked-example" title="Permanent link">&para;</a></h2>
 <p>The <code>read_only</code> role from <a href="../policy/#the-pieces">the policy</a> gains a deny, and a test pins it:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">roles</span><span class="p">:</span>
@@ -3754,11 +3940,11 @@ and marked, and passes: <code>EXPANDS:</code> becomes <code>expands (a policy te
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">netops</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">,</span><span class="nt"> command</span><span class="p">:</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config"</span><span class="p p-Indicator">,</span><span class="nt"> expect</span><span class="p">:</span><span class="w"> </span><span class="nv">deny</span><span class="p p-Indicator">,</span><span class="nt"> reason</span><span class="p">:</span><span class="w"> </span><span class="nv">no_permit_dominates_deny</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>A pull request now deletes the <code>deny:</code> line, which lets <code>netops</code> read the running configuration. The test that pinned
-the deny fails first. <code>port49 policy test</code> on the new file prints:</p>
+the deny fails first. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> on the new file prints:</p>
 <div class="highlight"><pre><span></span><code>FAIL netops on leaf1: "show running-config" -&gt; permit permit_dominates, want deny no_permit_dominates_deny
 3 tests, 1 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 </code></pre></div>
-<p>and exits 1. <code>port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml</code> shows the
+<p>and exits 1. <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml</code></a> shows the
 widening, one line per command form the deny used to cover, and exits 1:</p>
 <div class="highlight"><pre><span></span><code>EXPANDS: netops on leaf1: "show running-config" was denied by "show running-config **" (read_only), now permitted by "show **" (read_only)
 EXPANDS: netops on leaf1: "show running-config &lt;any other argument&gt;" was denied by "show running-config **" (read_only), now permitted by "show **" (read_only)
@@ -3768,8 +3954,8 @@ EXPANDS: netops on leaf1: "show running-config &lt;any other argument&gt; &lt;an
 <p>If the change is intended, say so with a test. Turn the old test around:</p>
 <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">netops</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">,</span><span class="nt"> command</span><span class="p">:</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config"</span><span class="p p-Indicator">,</span><span class="nt"> expect</span><span class="p">:</span><span class="w"> </span><span class="nv">permit</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p>Now <code>port49 policy test</code> prints <code>PASS netops on leaf1: "show running-config" -&gt; permit permit_dominates</code> and exits 0.
-<code>port49 policy diff</code> prints the same three changes as <code>expands (a policy test exercises it)</code> and exits 0. The reviewer
+<p>Now <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> prints <code>PASS netops on leaf1: "show running-config" -&gt; permit permit_dominates</code> and exits 0.
+<a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> prints the same three changes as <code>expands (a policy test exercises it)</code> and exits 0. The reviewer
 sees one changed test line beside the removed deny, so the widening is written down and tested. The
 <a href="../policy-review/#run-the-checks-in-ci">CI job</a> blocks the first version of the pull request and passes the second.</p>
 <p>A privilege raise works the same way, with a session test. If the same pull request had changed <code>read_only</code>'s

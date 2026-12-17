@@ -2859,14 +2859,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2946,6 +2938,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -2954,7 +3029,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2968,29 +3043,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3002,15 +3057,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3018,11 +3098,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3151,6 +3239,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3330,6 +3482,8 @@
       
         
       
+        
+      
     
     
     
@@ -3468,6 +3622,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3555,12 +3737,16 @@
 
 
 <h1 id="admin-access">Admin access<a class="headerlink" href="#admin-access" title="Permanent link">&para;</a></h1>
-<p>You run <code>port49 revoke</code> and <code>port49 directory ...</code> on your own workstation, through your agent. Nothing is run on the
-server host. Each admin-level write needs the right in the policy and a press of your security key, once per operation,
-so an exposed certificate or token alone authorizes nothing admin-level.</p>
-<p>The broker needs three things: the attestation roots, the right in the policy, and a session key on each admin's
-security key.</p>
+<p>Admin commands are <a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> and <code>port49 directory ...</code>. You run them on your own workstation, through your agent,
+and never on the server host. Each one needs two things: the right in the policy, and a press of your security key,
+once per operation. An exposed certificate or token alone authorizes nothing admin-level.</p>
+<div class="admonition warning">
+<p class="admonition-title">Do this soon after install</p>
+<p>Until the broker has the attestation roots (step 1), it refuses every admin call. Only the
+<a href="../revocation/#break-glass">break-glass revoke</a> still works.</p>
+</div>
 <h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
+<p>You need the attestation roots on the broker, the right in the policy, and a session key on each admin's security key.</p>
 <ol>
 <li>
 <p>Give the broker Yubico's PIV attestation roots as a PEM file. It checks each admin's key against them. There is
@@ -3568,7 +3754,7 @@ security key.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Name the file from the <code>identity:</code> block, which replaces <code>client_ca_file</code>:</p>
+<p>On the broker host, name the file from the <code>identity:</code> block, which replaces <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
@@ -3581,12 +3767,16 @@ security key.</p>
 <div class="tabbed-block">
 <p>Put the PEM roots in <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code>. <code>setup</code> copies it to
 <code>/etc/port49/broker/attestation-roots.pem</code>, the path the broker config's
-<code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code> names. After you change the file, run:</p>
+<a href="../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></a> should name. The shipped
+<code>config/port49-broker.yaml</code> does not: replace <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> with its commented-out <code>identity:</code> block
+and add <code>per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}</code>
+to it, then restart the broker. After you change the roots file later, run this where you run
+<code>docker compose</code>:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>HUP<span class="w"> </span>port49-broker
 </code></pre></div>
-<p>The broker re-reads the roots file at SIGHUP. A file it cannot use keeps the roots in force and logs one line
-saying so.</p>
+<p>The broker re-reads the roots file at SIGHUP. A file it cannot use keeps the old roots in force and logs one
+line saying so.</p>
 </div>
 <div class="tabbed-block">
 <p>Put <code>attestation-roots.pem</code> in a ConfigMap and name it with <code>broker.attestationRootsConfigMap</code>. Without it, every
@@ -3604,31 +3794,30 @@ admin call is refused 503.</p>
 <p>The rights are listed under <a href="../roles-and-grants/#api-rights"><code>api:</code> rights</a>.</p>
 </li>
 <li>
-<p>Each admin logs in with a session key on their security key, which is <code>key: pkcs11:...</code> in their client config
-   (<a href="../../use/hardware-keys/">Hardware keys</a>):</p>
+<p>On your workstation, each admin logs in with a session key on their security key. It is <code>key: pkcs11:...</code> in their
+   client config (<a href="../../use/hardware-keys/">Hardware keys</a>):</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>login
 </code></pre></div>
 </li>
 <li>
-<p>To check, run <code>port49 identity</code>, which lists your <code>api:</code> rights, then ask for something harmless that needs a touch:</p>
+<p>Check it from your workstation. <a href="../../reference/commands/#port49-identity"><code>port49 identity</code></a> lists your <code>api:</code> rights. The second command needs a touch and
+   changes nothing:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>identity
 port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w"> </span>--principal<span class="w"> </span>user:nobody@example.com
 </code></pre></div>
-<p>The second command asks for a touch. When the roots and the right are in place, the broker answers
-<code>no such revocation is in force</code>, and nothing changed. <code>port49 revoke --list</code> also shows what is in force and
-needs the right but no touch.</p>
+<p>Look for <code>no such revocation is in force</code> after the touch. That answer means the roots and the right are in place.
+<a href="../../reference/commands/#port49-revoke"><code>port49 revoke --list</code></a> also shows what is in force, and needs the right but no touch.</p>
 </li>
 </ol>
 <h2 id="how-many-admins">How many admins<a class="headerlink" href="#how-many-admins" title="Permanent link">&para;</a></h2>
-<p>Several admins can share one directory group: a <code>group:</code> subject can hold the <code>api:</code> right. Also name at least two by
-<code>identity:</code>, as above, because a group's rights resolve through the directory, which may be down when you need them.</p>
+<p>Name at least two admins by <code>identity:</code>, as in step 2. A <code>group:</code> subject can also hold the <code>api:</code> right, so several
+admins can share one directory group. But a group's rights resolve through the directory, which may be down when you
+need them.</p>
 <h2 id="when-an-admin-call-is-refused">When an admin call is refused<a class="headerlink" href="#when-an-admin-call-is-refused" title="Permanent link">&para;</a></h2>
-<p>The words each refusal prints and the fix are in the
-<a href="../../operate/troubleshooting/">3am index</a>. The ones that depend on the deployment, such as an attestation that
-does not chain or a store that is down, are on the troubleshoot page for
-<a href="../../operate/systemd/troubleshoot/">systemd</a>, <a href="../../operate/containers/troubleshoot/">containers</a> or
-<a href="../../operate/helm/troubleshoot/">Helm</a>. With every broker down, use the
-<a href="../revocation/">break-glass revoke</a>.</p>
+<p>The words each refusal prints, and the fix, are in the <a href="../../operate/troubleshooting/">3am index</a>. The ones that
+depend on the deployment, such as an attestation that does not chain or a store that is down, are on the troubleshoot
+page for <a href="../../operate/systemd/troubleshoot/">systemd</a>, <a href="../../operate/containers/troubleshoot/">containers</a> or
+<a href="../../operate/helm/troubleshoot/">Helm</a>. With every broker down, use the <a href="../revocation/#break-glass">break-glass revoke</a>.</p>
 
 
 

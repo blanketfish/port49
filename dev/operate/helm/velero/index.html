@@ -2889,14 +2889,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2976,6 +2968,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../../reference/client-commands/" class="md-nav__link">
         
@@ -2984,7 +3059,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2998,29 +3073,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3032,15 +3087,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3048,11 +3128,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3181,6 +3269,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3360,6 +3512,8 @@
       
         
       
+        
+      
     
     
     
@@ -3498,6 +3652,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3613,11 +3795,20 @@
 
 
 <h1 id="back-up-with-velero">Back up with Velero<a class="headerlink" href="#back-up-with-velero" title="Permanent link">&para;</a></h1>
-<p>A Velero restore that includes <code>port49-etcd</code> is a store restore. It was measured on kind with Velero 1.18.4 and its
-node agent (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L89-kind.md">L89-kind.md</a>): a backup of
-both StatefulSets, a deleted namespace and a restore left both ready with no fence refusal, the issuing CA unchanged,
-and a mint and a login working; a restore with the StatefulSets at 0 replicas hung; and the restore order below, with
-the pods running and then scaled to 0, completed with <code>marks.json</code>, the CA and the spool intact. The runbook below is the repository's own file, so it matches the chart you run.</p>
+<p>A Velero restore that includes <code>port49-etcd</code> is a store restore, so the runbook below applies. It is the
+repository's own file, so it matches the chart you run.</p>
+<details class="info">
+<summary>What was measured</summary>
+<p>On kind with Velero 1.18.4 and its node agent
+(<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L89-kind.md">L89-kind.md</a>):</p>
+<ul>
+<li>A backup of both StatefulSets, a deleted namespace and a restore left both ready, with no refusal from
+  the init containers' ownership check, the issuing CA unchanged, and a mint and a login working.</li>
+<li>A restore with the StatefulSets at 0 replicas hung.</li>
+<li>The restore order below, with the pods running and then scaled to 0, completed with <code>marks.json</code>, the CA
+  and the spool intact.</li>
+</ul>
+</details>
 <h2 id="what-the-backup-holds">What the backup holds<a class="headerlink" href="#what-the-backup-holds" title="Permanent link">&para;</a></h2>
 <p>The backup holds <code>issuing-ca.key</code>, the issuing CA's private key, in each broker's <code>state/</code> directory,
 the broker state, and the accounting spool of each port49d. Whoever reads the bucket and the repository
@@ -3656,19 +3847,28 @@ the reference, and a digest makes that name invalid. Give it the tag, then check
 <code>imageID</code> (<code>kubectl -n velero get pods -o jsonpath='{..initContainerStatuses[*].imageID}'</code>) against the
 digest you reviewed, or mirror the plugin by tag into a registry you control.</p>
 <h2 id="restore">Restore<a class="headerlink" href="#restore" title="Permanent link">&para;</a></h2>
-<p><strong>A Velero restore that includes <code>port49-etcd</code> is a store restore</strong>, and a store restore
-rolls the revocation marks back too. It loses every revocation and lift made since the
-backup, so a revoked principal or certificate is admitted again until it is re-issued, and it brings back
-every token redeemed since, redeemable again while it has not expired. The backup also restores port49d's
-<code>&lt;accounting.spool_path&gt;.restore.json</code> and the brokers' <code>witness.json</code> with the store (two port49d with spools in one directory each keep their own record). port49d can then tell the restore only if
-<code>&lt;accounting.spool_path&gt;.restore.json</code> is newer than the etcd copy, which is usual on a store with writes in the backup window and
-not so on an idle one, and a broker tells it on the same terms (its <code>witness.json</code> is then newer than the
-restored witness), and purges once more and says so at its first takeover: the token delete (step 3 of
-<a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot">Restoring etcd from a snapshot</a>) is
-required, and it must land before port49d or a broker reaches the restored store. A Velero restore cannot
-use <code>--bump-revision</code>, so when port49d does tell the restore it also arms the 5-minute band: see "What
-you see after step 9" below. So the restore is made in this order, with nothing reaching the store until
-the end.</p>
+<p>A Velero restore that includes <code>port49-etcd</code> is a store restore. It puts the store back to the moment of the
+backup.</p>
+<div class="admonition warning">
+<p class="admonition-title">A restore brings back revoked access</p>
+<ul>
+<li>Revocations made since the backup are lost, so a revoked principal or certificate is admitted again
+  until you re-issue the revocation.</li>
+<li>Lifts made since the backup are lost, so a lifted person is blocked again.</li>
+<li>Tokens used since the backup work again until they expire.</li>
+</ul>
+<p>Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. No broker or port49d may
+reach the restored store before step 9, so steps 2 and 8 finish first. Step 2 is step 3 of
+<a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot">Restoring etcd from a snapshot</a>.</p>
+</div>
+<p>Do not count on port49d or the broker noticing the restore. The backup also restores port49d's
+<code>&lt;accounting.spool_path&gt;.restore.json</code> and the brokers' <code>witness.json</code>. port49d can tell the restore only if its
+<code>restore.json</code> is newer than the etcd copy, which is usual on a store with writes in the backup window and not
+on an idle one. A broker tells it on the same terms: its <code>witness.json</code> is then newer than the restored one.
+When a broker tells it, it purges once more the first time it takes over the store's records, and says so.
+When port49d tells it, it also arms the 5-minute window, because a Velero restore cannot use
+<code>--bump-revision</code>: see "What you see after step 9" below. So make the restore in the order below, with nothing
+reaching the store until the end.</p>
 <p>Run step 2 in this directory (<code>deploy/helm/port49/examples/velero/</code>), which holds <code>restore-unspent.yaml</code>;
 step 8 from the repository root. <code>&lt;release&gt;</code> is your Helm release name, <code>&lt;backup&gt;</code> the Velero backup,
 <code>&lt;brokers&gt;</code> and <code>&lt;port49d&gt;</code> the <code>broker.replicas</code> and <code>port49d.replicas</code> you run, <code>&lt;prefix&gt;</code> the store
@@ -3863,7 +4063,7 @@ database survives that is unmeasured. <a href="https://blanketfish.github.io/por
 <p>The data-directory init containers refuse a volume whose files are not owned by uid 65532 (see the
 chart README), so what a restore does to ownership, group and mode matters. <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l89">L89</a> (a) measured it on kind:
 owner, group and mode of <code>state/</code>, <code>issuing-ca.key</code> and the spool directory were unchanged, and both
-StatefulSets became ready with no fence refusal.</p>
+StatefulSets became ready with no refusal from the init containers' ownership check.</p>
 
 
 

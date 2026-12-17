@@ -2779,14 +2779,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2866,6 +2858,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../client-commands/" class="md-nav__link">
         
@@ -2874,7 +2949,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -2888,29 +2963,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -2920,17 +2975,44 @@
                 
   
   
+    
   
   
-    <li class="md-nav__item">
-      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+  
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -2938,11 +3020,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3153,6 +3243,70 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
               
                 
   
@@ -3319,6 +3473,8 @@
       
         
       
+        
+      
     
     
     
@@ -3457,6 +3613,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3552,32 +3736,32 @@ loads, with a notice, until it is moved; where both files have one, the policy f
 </thead>
 <tbody>
 <tr>
-<td><code>devices.[].name</code></td>
+<td><a id="devices-name"></a><code>devices.[].name</code></td>
 <td>string</td>
 <td>The device's name, which policy scopes, tests and the log use.</td>
 </tr>
 <tr>
-<td><code>devices.[].platform</code></td>
+<td><a id="devices-platform"></a><code>devices.[].platform</code></td>
 <td>string</td>
 <td>The device's platform, lowercase letters, digits and <code>_</code>, matching an adapter in the pinned platform set or one the policy file defines. A platform with no adapter gets the generic one.</td>
 </tr>
 <tr>
-<td><code>devices.[].addresses</code></td>
+<td><a id="devices-addresses"></a><code>devices.[].addresses</code></td>
 <td>list of string</td>
 <td>The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address.</td>
 </tr>
 <tr>
-<td><code>devices.[].attributes</code></td>
+<td><a id="devices-attributes"></a><code>devices.[].attributes</code></td>
 <td>map of string</td>
 <td>Free key and value pairs, such as <code>site</code>, <code>role</code> and <code>os_version</code>, that scopes match on and key groups can match on.</td>
 </tr>
 <tr>
-<td><code>devices.[].key_ref</code></td>
+<td><a id="devices-key_ref"></a><code>devices.[].key_ref</code></td>
 <td>string</td>
 <td>Pins the device to one key, by name. The key is a name that the policy file's <code>keys:</code> block (or port49d's) defines; it never holds the secret.</td>
 </tr>
 <tr>
-<td><code>devices.[].transport</code></td>
+<td><a id="devices-transport"></a><code>devices.[].transport</code></td>
 <td>string</td>
 <td>How the device speaks TACACS+: <code>tcp</code> (default), obfuscated under a shared key, or <code>tls</code>, mutual TLS with no shared key. Any other value makes the device refused rather than the file.</td>
 </tr>
@@ -3594,17 +3778,17 @@ loads, with a notice, until it is moved; where both files have one, the policy f
 </thead>
 <tbody>
 <tr>
-<td><code>key_groups.[].match.cidr</code></td>
+<td><a id="key_groups-match-cidr"></a><code>key_groups.[].match.cidr</code></td>
 <td>string</td>
 <td>Matches the devices whose address is in this prefix, written without host bits. A group needs <code>cidr</code> or <code>attributes</code>; one with neither is refused.</td>
 </tr>
 <tr>
-<td><code>key_groups.[].match.attributes</code></td>
+<td><a id="key_groups-match-attributes"></a><code>key_groups.[].match.attributes</code></td>
 <td>map of string</td>
 <td>Matches the devices whose attributes equal all of these pairs.</td>
 </tr>
 <tr>
-<td><code>key_groups.[].key_ref</code></td>
+<td><a id="key_groups-key_ref"></a><code>key_groups.[].key_ref</code></td>
 <td>string</td>
 <td>The key that devices in the group are admitted under. Required. A key name: lowercase letters, digits and <code>_</code>, starting with a letter, at most 64, and not the reserved <code>single_device</code>.</td>
 </tr>

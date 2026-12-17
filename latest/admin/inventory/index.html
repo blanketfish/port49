@@ -2948,14 +2948,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -3035,6 +3027,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3043,7 +3118,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3057,29 +3132,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3091,15 +3146,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3107,11 +3187,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3240,6 +3328,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3419,6 +3571,8 @@
       
         
       
+        
+      
     
     
     
@@ -3544,6 +3698,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3739,9 +3921,15 @@ attributes policy scopes can match. A device that is not in it gets no answer at
 inventory is as much an access control as the policy is. The policy is a separate file (<a href="../policy/">Policy</a>); the keys
 a device is admitted under are in the policy's <code>key_groups:</code> (<a href="../key-rotation/#device-keys">Key rotation</a>).</p>
 <h2 id="who-may-write-the-inventory">Who may write the inventory<a class="headerlink" href="#who-may-write-the-inventory" title="Permanent link">&para;</a></h2>
-<p>Write access to the inventory, or to the source of truth behind it, is privilege-granting. Scopes match on device
-attributes and names, the mint hands a device's addresses to SSH clients, and a record can pin a key. Whoever can edit
-those moves a device into or out of a scope with no policy change.</p>
+<div class="admonition warning">
+<p class="admonition-title">Inventory write access is a privilege</p>
+<p>Write access to the inventory, or to the source of truth behind it (NetBox, Nautobot), grants access. Scopes match on
+device attributes and names, the <a href="../../concepts/#glossary">mint</a> hands a device's addresses to SSH clients, and a record
+can pin a key. Whoever can edit those moves a device into or out of a scope with no policy change. Give write access
+only to people you would let change the policy. <a href="../../concepts/trust-domains/">Trust domains</a> explains how this
+reaches each kind of grant.</p>
+</div>
+<p>How to limit the risk:</p>
 <ul>
 <li>On an RFC 8907 device whose key comes from a shared CIDR or attribute key group, port49d names the connection by its
   source address alone. So a shared key plus inventory write access lets anyone who can add or move an address use any
@@ -3752,13 +3940,17 @@ those moves a device into or out of a scope with no policy change.</p>
   same writers can change.</li>
 <li>Give a connector's token read access to devices and nothing more. A webhook's secret lets its holder trigger a sync
   and nothing else.</li>
-<li>Review <code>port49 inventory diff</code> for every change: it shows scope changes and added addresses, and an address that
-  moves between devices pages as <code>port49_inventory_address_moved</code>. A restart is compared with the bundle that process
-  last had in force (kept beside its accounting spool, or in <code>broker.state_dir</code>), so an edit applied by a Helm upgrade
-  or <code>systemctl restart</code> pages too. A process's first start has nothing to compare with, and a restore from backup
-  brings an older copy back, so the first start after it reports the changes since the backup again. A baseline
-  copied from another install reports that fleet's differences, so do not copy one.</li>
-<li>port49d refuses <code>inventory_file</code>, at start and at every reload, if anyone but its own user or root could have written
+<li>Review <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> for every change. It shows scope changes and added addresses. An address that moves
+  between devices pages as <code>port49_inventory_address_moved</code>. This also covers edits that arrive with a restart:<ul>
+<li>A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
+  <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>), so an edit applied by a Helm upgrade or <code>systemctl restart</code> pages too.</li>
+<li>A process's first start has nothing to compare with.</li>
+<li>A restore from backup brings an older copy back, so the first start after it reports the changes since the
+  backup again.</li>
+<li>A baseline copied from another install reports that fleet's differences, so do not copy one.</li>
+</ul>
+</li>
+<li>port49d refuses <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, at start and at every reload, if anyone but its own user or root could have written
   the file or its directory.</li>
 </ul>
 <h2 id="two-ways-to-supply-it">Two ways to supply it<a class="headerlink" href="#two-ways-to-supply-it" title="Permanent link">&para;</a></h2>
@@ -3766,7 +3958,7 @@ those moves a device into or out of a scope with no policy change.</p>
 <thead>
 <tr>
 <th></th>
-<th><code>inventory_file</code></th>
+<th><a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a></th>
 <th><code>inventory.service</code></th>
 </tr>
 </thead>
@@ -3783,7 +3975,7 @@ those moves a device into or out of a scope with no policy change.</p>
 </tr>
 <tr>
 <td>Use it for</td>
-<td>a lab, a small fleet, CI, <code>port49 explain</code> against a device that does not exist</td>
+<td>a lab, a small fleet, CI, <a href="../../reference/commands/#port49-explain"><code>port49 explain</code></a> against a device that does not exist</td>
 <td>a fleet whose source of truth is a NetBox or a Nautobot</td>
 </tr>
 <tr>
@@ -3793,7 +3985,7 @@ those moves a device into or out of a scope with no policy change.</p>
 </tr>
 </tbody>
 </table>
-<p>port49d takes exactly one: <code>inventory_file</code>, or <code>inventory.service</code> with no <code>inventory_file</code>. Naming both is refused at
+<p>port49d takes exactly one: <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, or <code>inventory.service</code> with no <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>. Naming both is refused at
 start. Both need a policy: the bundle port49d serves is built from the inventory and the policy together.</p>
 <h2 id="the-inventory-file">The inventory file<a class="headerlink" href="#the-inventory-file" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="nt">devices</span><span class="p">:</span>
@@ -3802,28 +3994,32 @@ start. Both need a policy: the bundle port49d serves is built from the inventory
 </code></pre></div>
 <p>Every key is in the <a href="../../reference/config/inventory/">inventory file reference</a>. An unknown key, a second YAML
 document, a device named twice or without a name, or one address given to two devices refuses the whole file.</p>
-<p><strong>List every address a device may connect from.</strong> TACACS+ is often sourced from a loopback or a management interface.
-A device that connects from an address the file does not list is closed with an <code>unvalidated</code> record whose diagnosis
-is <code>unadmitted_source</code>, and nothing in it points back at the inventory. Pin the source interface in the device's AAA configuration (<code>ip tacacs source-interface</code> or the
-platform's equivalent). An address written as IPv4-mapped IPv6 (<code>::ffff:10.1.1.1</code>) is read as the IPv4 address, so
-listing both forms on two devices is the usual one-address-on-two-devices refusal, and a key group <code>cidr</code> in the mapped
-form is refused at load.</p>
+<div class="admonition warning">
+<p class="admonition-title">List every address a device may connect from</p>
+<p>TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
+does not list is closed with an <code>unvalidated</code> record whose diagnosis is <code>unadmitted_source</code>, and nothing in it
+points back at the inventory. Fix the source interface in the device's AAA configuration (<code>ip tacacs
+source-interface</code> or the platform's equivalent), so the address never changes.</p>
+</div>
+<p>An address written as IPv4-mapped IPv6 (<code>::ffff:10.1.1.1</code>) is read as the IPv4 address. Listing both forms on two
+devices is therefore the usual one-address-on-two-devices refusal, and a key group <code>cidr</code> in the mapped form is refused
+at load.</p>
 <p><code>attributes:</code> are the free keys that policy scopes match on, such as <code>site</code> and <code>role</code>. A scope that matches an
 attribute the device lacks is decided by the scope's <code>on_missing:</code> (<a href="../policy/">Policy</a>).</p>
-<p>port49d re-reads the file at SIGHUP and on the policy watch ticker (<code>broker.policy_watch_interval</code>, or
-<code>policy.watch_interval</code> with no <code>broker:</code> block; 5s by default). A change loads once two reads in a row agree, so an
+<p>port49d re-reads the file at SIGHUP and on the policy watch ticker (<a href="../../reference/config/port49d/#broker-policy_watch_interval"><code>broker.policy_watch_interval</code></a>, or
+<a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> with no <code>broker:</code> block; 5s by default). A change loads once two reads in a row agree, so an
 edit takes effect within two intervals. Write the file to a new name, then rename it. A file that does not load, or is
 refused by the removal bound below, leaves the previous inventory serving and sets <code>port49_inventory_file_refused</code>.</p>
 <h2 id="the-inventory-service">The inventory service<a class="headerlink" href="#the-inventory-service" title="Permanent link">&para;</a></h2>
 <p><code>port49-inventory</code> reads one or more sources, checks the result against the policy and publishes a bundle signed with an
-Ed25519 key. port49d polls it (<code>inventory.service.poll_interval</code>, 30 seconds by default), verifies every bundle against
-<code>inventory.service.verify_key_files</code> and applies one only when it is newer than the one in force. The service speaks
+Ed25519 key. port49d polls it (<a href="../../reference/config/port49d/#inventory-service-poll_interval"><code>inventory.service.poll_interval</code></a>, 30 seconds by default), verifies every bundle against
+<a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> and applies one only when it is newer than the one in force. The service speaks
 mutual TLS. <code>readers</code> may fetch the bundle and <code>syncers</code> may also start a sync. Their names are exact: <code>user:&lt;email&gt;</code> in
 lower case, or a certificate's URI SAN such as <code>spiffe://...</code>. <code>*</code> is not a wildcard. It re-reads its configuration only
 at a restart; a SIGHUP starts a sync.</p>
 <p>A source is synced at its <code>interval</code> (default <code>10m</code>, <code>1m</code> to <code>24h</code>, on the service or on one source), at the service's
 start (which refuses to serve with no snapshot at all), when NetBox or Nautobot sends a webhook for a source that names
-a <code>webhook_secret_ref</code>, and on demand with <code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE</code>.</p>
+a <code>webhook_secret_ref</code>, and on demand with <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE</code></a>.</p>
 <p><strong>Size <code>interval</code> to how long a change may wait.</strong> No measured NetBox or Nautobot release sends a refused delivery again
 at its defaults (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md">NetBox</a>,
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md">Nautobot</a>). When a webhook is lost,
@@ -3842,25 +4038,26 @@ lines and the releases the lab measured are in the <a href="../../reference/conf
 <span class="w">    </span><span class="nt">verify_key_files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">/etc/port49/inventory-signing.pub</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/lib/port49/inventory</span>
 </code></pre></div>
-<p><code>state_dir</code> holds the last bundle port49d applied, so a restart needs no service
-(<a href="../../reference/config/port49d/">the other keys</a>). List two <code>verify_key_files</code> while the service's signing key
+<p><a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> holds the last bundle port49d applied, so a restart needs no service
+(<a href="../../reference/config/port49d/">the other keys</a>). List two <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a> while the service's signing key
 rotates (<a href="../key-rotation/#the-inventory-services-signing-key">Key rotation</a>).</p>
-<p>If the service is down, <strong>nothing fails closed</strong>: the fleet keeps authenticating on the bundle in force. The alerts
-(<a href="../../reference/alerts/#inventory">Alerts</a>) say the service is failing, its bundle is refused or
-its snapshot is stale.</p>
+<p>If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
+<a href="../../reference/alerts/#inventory">alerts</a> tell you the service is failing, its bundle is refused or its snapshot is
+stale.</p>
 <h2 id="the-removal-bound-max_removed_percent">The removal bound: <code>max_removed_percent</code><a class="headerlink" href="#the-removal-bound-max_removed_percent" title="Permanent link">&para;</a></h2>
 <p>A partly available source, a mistyped filter or a short NetBox page would otherwise silently deauthorize the fleet. So
 every sync, and every inventory reload in port49d, is <strong>refused</strong> when it takes more than <code>max_removed_percent</code> of the
 devices in force out of service: removed, newly refused admission, or left with no address. The default is <strong>10</strong>, on
-the service (<code>safety.max_removed_percent</code>, or a source's own <code>safety:</code>) and in port49d (<code>inventory.max_removed_percent</code>).
+the service (<a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, or a source's own <code>safety:</code>) and in port49d (<a href="../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a>).
 <code>0</code> refuses every removal and <code>100</code> turns the bound off.</p>
 <p>A refused change keeps the last good snapshot serving and raises <code>port49_inventory_sync_refused</code> on the service, or
 <code>port49_inventory_file_refused</code> or <code>port49_inventory_bundle_refused</code> in port49d. An empty inventory, and one the policy
 admits no device of, are refused whatever the bound says.</p>
-<p><code>port49 inventory diff</code> runs the same check offline. For a ten-device <code>old.yaml</code> and a <code>new.yaml</code> without the last two
-devices:</p>
+<p><a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> runs the same check offline, on a workstation or in CI, so you can see a refusal before the
+change ships. For a ten-device <code>old.yaml</code> and a <code>new.yaml</code> without the last two devices:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
 </code></pre></div>
+<p>Look for the final <code>refused:</code> line, and a nonzero exit:</p>
 <div class="highlight"><pre><span></span><code>bundle sha256:&lt;digest&gt; → sha256:&lt;digest&gt;: +0 device(s), -2, 0 changed
   device removed edge1 (cisco_iosxe)
   device removed edge2 (cisco_iosxe)
@@ -3873,9 +4070,9 @@ inventory (inventory.max_removed_percent 20%)</code> and exit 0.</p>
 <h3 id="a-deliberate-large-removal">A deliberate large removal<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h3>
 <p>Decommissioning more than a tenth of the fleet is a planned change. Raise <strong>both</strong> bounds, in this order:</p>
 <ol>
-<li>If the devices come from the service, raise <code>safety.max_removed_percent</code> (or the source's own) in
+<li>If the devices come from the service, raise <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> (or the source's own) in
    <code>port49-inventory.yaml</code> and restart the service.</li>
-<li>In <code>port49d.yaml</code>, raise <code>inventory.max_removed_percent</code> and send SIGHUP to port49d. This bound is also the only
+<li>In <code>port49d.yaml</code>, raise <a href="../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> and send SIGHUP to port49d. This bound is also the only
    check on what port49d's own policy edit does to admission, so it applies to a policy edit that newly refuses or
    quarantines devices.</li>
 <li>Make the change, watch it apply, and <strong>lower both back</strong>.</li>
@@ -3892,7 +4089,7 @@ every inventory change fleet-wide, so port49 <strong>quarantines the device</str
 <ul>
 <li>port49d's reload line counts them (<code>inventory reloaded (...): ...; N device(s) quarantined now, M before; ...</code>), and
   each is logged with its cause at start and at every reload that loads. <code>port49_devices_quarantined</code> is the count in
-  force. <code>port49 policy test</code> ends with <code>... 0 quarantined, 0 projection refusals</code>.</li>
+  force. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> ends with <code>... 0 quarantined, 0 projection refusals</code>.</li>
 <li>A mint for the device is refused <code>device_quarantined</code>, and its connection is <strong>closed without a reply</strong>, as for
   <code>device_unknown</code>.</li>
 </ul>
@@ -3901,8 +4098,8 @@ every inventory change fleet-wide, so port49 <strong>quarantines the device</str
 the device is suspect. The way out is the change the cause names: a policy edit, an adapter or platform-set change,
 or a corrected attribute in the source. Do not weaken a ceiling to make the check pass.</p>
 <h2 id="verifying-a-change-before-it-lands">Verifying a change before it lands<a class="headerlink" href="#verifying-a-change-before-it-lands" title="Permanent link">&para;</a></h2>
-<p><code>port49 policy test --policy FILE --inventory FILE</code> reports quarantines and refusals; the rest is in
-<a href="../policy-review/">Policy review</a>. <code>port49 inventory export --service URL ... --verify-key FILE</code> writes a verified
+<p><a href="../../reference/commands/#port49-policy-test"><code>port49 policy test --policy FILE --inventory FILE</code></a> reports quarantines and refusals; the rest is in
+<a href="../policy-review/">Policy review</a>. <a href="../../reference/commands/#port49-inventory-export"><code>port49 inventory export --service URL ... --verify-key FILE</code></a> writes a verified
 copy of the published bundle; without <code>--from</code> it accepts an older genuine bundle, so read the header's sequence
 first.</p>
 

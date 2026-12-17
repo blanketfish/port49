@@ -2909,14 +2909,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -2996,6 +2988,89 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../reference/client-commands/" class="md-nav__link">
         
@@ -3004,7 +3079,7 @@
   <span class="md-ellipsis">
     
   
-    Client commands
+    Client exit codes and JSON
   
 
     
@@ -3018,29 +3093,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Health checks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -3052,15 +3107,40 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_3" id="__nav_8_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Configuration files
   
 
     
@@ -3068,11 +3148,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3201,6 +3289,70 @@
     
   
     Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/troubleshooting/failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
   
 
     
@@ -3380,6 +3532,8 @@
       
         
       
+        
+      
     
     
     
@@ -3505,6 +3659,34 @@
     
   
     Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
   
 
     
@@ -3655,11 +3837,15 @@
 
 
 <h1 id="revoking-access">Revoking access<a class="headerlink" href="#revoking-access" title="Permanent link">&para;</a></h1>
-<p><a href="../../concepts/revocation/">Revocation</a> explains what happens and what it cannot do. Below are the commands and how to
+<p>To <a href="../../concepts/#glossary">revoke</a> is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
+<a href="../../concepts/revocation/">Revocation</a> explains what happens and what it cannot do. Below are the commands and how to
 read the answer. Checking your CA's revocation lists is on <a href="../sign-in/x509/">Client certificate sign-in</a>.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
-<p>Run <code>port49 login</code> first. Revoking needs the <code>revoke_others</code> right, lifting needs <code>lift_revocations</code>, and every write
-but <code>--mine</code> needs a press of your security key (<a href="../admin-access/">Admin access</a>).</p>
+<p>Run all of these on your workstation, through your agent, after <a href="../../reference/commands/#port49-login"><code>port49 login</code></a>.</p>
+<ul>
+<li>Revoking needs the <code>revoke_others</code> right, and lifting needs <code>lift_revocations</code>.</li>
+<li>Every write but <code>--mine</code> needs a press of your security key (<a href="../admin-access/">Admin access</a>).</li>
+</ul>
 <h2 id="revoking">Revoking<a class="headerlink" href="#revoking" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3672,39 +3858,47 @@ but <code>--mine</code> needs a press of your security key (<a href="../admin-ac
 <tbody>
 <tr>
 <td>a person or workload, everywhere</td>
-<td><code>port49 revoke --principal user:alice@example.com</code></td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal user:alice@example.com</code></a></td>
 <td>yes</td>
 </tr>
 <tr>
 <td>one certificate</td>
-<td><code>port49 revoke --cert alice.pem</code></td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --cert alice.pem</code></a></td>
 <td>yes</td>
 </tr>
 <tr>
 <td>whoever holds one device login</td>
-<td><code>port49 revoke --device leaf1 --username alice</code></td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --device leaf1 --username alice</code></a></td>
 <td>no</td>
 </tr>
 <tr>
 <td>one OIDC session</td>
-<td><code>port49 revoke --sid &lt;sid&gt; --sid-issuer &lt;issuer&gt;</code></td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --sid &lt;sid&gt; --sid-issuer &lt;issuer&gt;</code></a></td>
 <td>no</td>
 </tr>
 <tr>
 <td>your own sessions</td>
-<td><code>port49 revoke --mine</code></td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --mine</code></a></td>
 <td>no</td>
 </tr>
 </tbody>
 </table>
-<p>On a terminal, <code>--principal</code> asks <code>revoke &lt;principal&gt; everywhere? ... [y/N]</code> first; <code>--yes</code> skips it, and a script with
-no terminal is not asked. The answer begins with a <code>target:</code> line naming the policy subject the principal belongs to.
-If it says <code>no subject in the policy in force names it</code>, check the spelling: the mark is written anyway, so a typo of
-a colleague's address revokes nobody. The spellings are on <a href="../../concepts/identities/">Identities</a>.</p>
-<p><code>port49 revoke --list</code> shows what is in force, with each origin (<code>api &lt;who&gt;</code> for an operator, <code>crl &lt;name&gt;</code> or
-<code>ocsp &lt;responder&gt;</code> for a CA's revocation). A <code>--mine</code>, <code>--device</code> or <code>--sid</code> revocation leaves no mark, so it is not
-listed; the decision log's <code>revoke</code> record names each, with <code>revocation.by</code> of <code>self</code>, <code>key</code> or a logout. A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.
-Exit codes, and how to read exit 1 and 3: <a href="../../reference/client-commands/#port49-revoke">Client commands</a>.</p>
+<p>What to expect from <code>--principal</code>:</p>
+<ol>
+<li>On a terminal, it asks <code>revoke &lt;principal&gt; everywhere? ... [y/N]</code> first. <code>--yes</code> skips the question, and a script
+   with no terminal is not asked.</li>
+<li>The answer begins with a <code>target:</code> line naming the policy subject the <a href="../../concepts/#glossary">principal</a> belongs to.</li>
+<li>If that line says <code>no subject in the policy in force names it</code>, check the spelling. The mark is written anyway, so a
+   typo of a colleague's address revokes nobody. The spellings are on <a href="../../concepts/identities/">Identities</a>.</li>
+</ol>
+<p>To see what is in force, run <a href="../../reference/commands/#port49-revoke"><code>port49 revoke --list</code></a>. Each line has an origin: <code>api &lt;who&gt;</code> for an operator, or <code>crl &lt;name&gt;</code>
+or <code>ocsp &lt;responder&gt;</code> for a CA's revocation.</p>
+<ul>
+<li>A <code>--mine</code>, <code>--device</code> or <code>--sid</code> revocation leaves no mark, so it is not listed. The decision log's <code>revoke</code> record
+  names each, with <code>revocation.by</code> of <code>self</code>, <code>key</code> or a logout.</li>
+<li>A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.</li>
+</ul>
+<p>Exit codes, and how to read exit 1 and 3: <a href="../../reference/client-commands/#port49-revoke">Client commands</a>.</p>
 <h3 id="name-a-certificate-by-file">Name a certificate by file<a class="headerlink" href="#name-a-certificate-by-file" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--cert<span class="w"> </span>alice.pem
 </code></pre></div>
@@ -3712,19 +3906,27 @@ Exit codes, and how to read exit 1 and 3: <a href="../../reference/client-comman
 <div class="highlight"><pre><span></span><code>port49 revoke: alice.pem: subject "CN=alice,O=Example", issuer "CN=Example Issuing CA,O=Example", serial 0x2a
 </code></pre></div>
 <p>The file must hold one certificate, PEM or DER. A file with a private key, more than one certificate (a chain would
-revoke the CA's serial and say it did) or more than 1 MiB is refused. The by-hand form is <code>--cert-issuer DN
---cert-serial HEX</code>, both required, for when you have no file. The issuer must be spelled as Go prints it (RFC 2253); a
-different spelling matches nothing, and the report says so. The serial is hexadecimal: colons, a <code>0x</code> and leading zeros
-are dropped, and digits alone are read as hex, though <code>openssl</code> prints a small serial in decimal first
-(<code>4096 (0x1000)</code>). The report warns when that may have happened: revoke again with <code>--cert FILE</code>, which sends the serial as explicit hex, then lift the
-wrong one.</p>
-<p>A certificate revocation closes that certificate's held connections, deletes unspent tokens and marks its live
-contexts. The principal's other certificates keep working, except that unspent tokens are deleted by <code>(device,
-username)</code>, so they lose theirs on those devices and can mint again. A workload renews under a new serial the mark does
-not name, so revoke the workload's principal too, and the certificate at your CA so it cannot renew.</p>
+revoke the CA's serial and say it did) or more than 1 MiB is refused.</p>
+<p>With no file, give both <code>--cert-issuer DN --cert-serial HEX</code>:</p>
+<ul>
+<li>Spell the issuer as Go prints it (RFC 2253). A different spelling matches nothing, and the report says so.</li>
+<li>The serial is hexadecimal. Colons, a <code>0x</code> and leading zeros are dropped, and digits alone are read as hex.</li>
+<li><code>openssl</code> prints a small serial in decimal first (<code>4096 (0x1000)</code>), which is easy to paste wrong. The report warns
+  when that may have happened. Revoke again with <code>--cert FILE</code>, which sends the serial as explicit hex, then lift the
+  wrong one.</li>
+</ul>
+<p>What a certificate revocation does:</p>
+<ol>
+<li>It closes that certificate's held connections.</li>
+<li>It deletes the certificate's unspent tokens and marks its live contexts.</li>
+<li>The principal's other certificates keep working, except that unspent tokens are deleted by <code>(device, username)</code>. They
+   lose theirs on those devices and can mint again.</li>
+<li>A workload renews under a new serial that the mark does not name. So revoke the workload's principal too, and revoke
+   the certificate at your CA so it cannot renew.</li>
+</ol>
 <h3 id="a-stolen-laptop">A stolen laptop<a class="headerlink" href="#a-stolen-laptop" title="Permanent link">&para;</a></h3>
 <ol>
-<li><code>port49 revoke --principal user:alice@example.com</code> now. It stops every mint, closes the person's held connections
+<li><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal user:alice@example.com</code></a> now. It stops every mint, closes the person's held connections
    and refuses the agent's next request.</li>
 <li>
 <p>Close the device sessions the report names, with the device's own tools. Why TACACS+ cannot do it is on
@@ -3744,20 +3946,23 @@ port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w
 <p>A lift needs <code>lift_revocations</code> and a touch. It restores nothing: contexts the revocation marked stay revoked until a
 login with a token minted after the lift joins them. On a principal that is not revoked it answers
 <code>no such revocation is in force</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">A mark from your CA is not yours to lift</p>
 <p>A mark whose origin is <code>crl &lt;name&gt;</code> or <code>ocsp &lt;responder&gt;</code> was written because the CA revoked the certificate. The
-person is told to request a new one, and no lift is offered. <code>--lift --cert</code> is no fix: the next connection checks the
-CA again and is refused, or, with the list stale, answered <code>certificate_status_unavailable</code>, or admitted under
-<code>on_unavailable: allow</code>. Lift such a mark only after the CA has unrevoked the certificate. A <code>certificateHold</code> entry is
-never marked.</p>
+person is told to request a new one, and no lift is offered. <code>--lift --cert</code> is no fix: the next connection checks
+the CA again and is refused. With the list stale, it is answered <code>certificate_status_unavailable</code>, or admitted under
+<code>on_unavailable: allow</code>. Lift such a mark only after the CA has unrevoked the certificate. A <code>certificateHold</code> entry
+is never marked.</p>
+</div>
 <h2 id="where-marks-are-kept">Where marks are kept<a class="headerlink" href="#where-marks-are-kept" title="Permanent link">&para;</a></h2>
-<p>A standing mark is in the session store and is read by every broker.</p>
+<p>A standing mark is kept in the <a href="../../concepts/#glossary">directory store</a> and is read by every broker.</p>
 <ul>
-<li>A broker on etcd (the normal split) keeps each mark in the store and a copy in <code>broker.state_dir</code>, which puts a mark
+<li>A broker on etcd (the normal split) keeps each mark in the store and a copy in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>, which puts a mark
   back after a store restore. Back that directory up (<a href="../../operate/backup-and-restore/">Backup and restore</a>).</li>
-<li>A single-process port49d on the memory store also writes every mark to <code>broker.revocations_file</code>
+<li>A single-process port49d on the memory store also writes every mark to <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>
   (<a href="../../operate/stores/#the-memory-store">The memory store</a>).</li>
 </ul>
-<p>When the file could not be written, the report says <code>NOT saved to broker.revocations_file</code>, <code>port49 revoke</code> exits 3 and
+<p>When the file could not be written, the report says <code>NOT saved to broker.revocations_file</code>, <a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> exits 3 and
 <code>port49_revocations_file_failed</code> is 1. Revoke again once the disk is fixed
 (<a href="../../operate/troubleshooting/#revocations-file-failed">Revocations file failed</a>).</p>
 <h2 id="break-glass">Break-glass<a class="headerlink" href="#break-glass" title="Permanent link">&para;</a></h2>
@@ -3766,8 +3971,8 @@ never marked.</p>
 <p>Offline revocation stops issuance fleet-wide while the brokers are down. Use it only when no admin can reach a
 running broker.</p>
 </div>
-<p>Run it with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and names the <code>sudo -u</code>
-line to use, because the files it writes belong to that user.</p>
+<p>Run it on the broker host, with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and
+names the <code>sudo -u</code> line to use, because the files it writes belong to that user.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3775,9 +3980,9 @@ line to use, because the files it writes belong to that user.</p>
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>revoke<span class="w"> </span>--offline<span class="w"> </span>--principal<span class="w"> </span>user:bob@example.com
 systemctl<span class="w"> </span>start<span class="w"> </span>port49-broker
 </code></pre></div>
-<p><code>port49-broker revoke --offline --list</code> shows the marks. It revokes through the store, so etcd must be up, and keeps
-the copy in <code>broker.state_dir</code>. A port49d that runs its
-broker in process has <code>port49d revoke --offline</code>, which writes <code>broker.revocations_file</code>.</p>
+<p><a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline --list</code></a> shows the marks. It revokes through the store, so etcd must be up, and keeps
+the copy in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>. A port49d that runs its
+broker in process has <a href="../../reference/commands/#port49d-revoke"><code>port49d revoke --offline</code></a>, which writes <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>port49-broker
@@ -3785,15 +3990,15 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>revoke<span class="w"> </span>--offline<span class="w"> </span>--list
 docker<span class="w"> </span>compose<span class="w"> </span>start<span class="w"> </span>port49-broker
 </code></pre></div>
-<p><code>--lift</code> instead of the principal's revoke lifts it. <code>port49 store status --metrics 127.0.0.1:9050</code> reads the
+<p><code>--lift</code> instead of the principal's revoke lifts it. <a href="../../reference/commands/#port49-store-status"><code>port49 store status --metrics 127.0.0.1:9050</code></a> reads the
 broker's stores on the metrics port.</p>
 </div>
 <div class="tabbed-block">
 <p>When no broker is reachable:</p>
 <div class="highlight"><pre><span></span><code>scripts/revoke-offline.sh<span class="w"> </span>&lt;ns&gt;<span class="w"> </span>&lt;release&gt;<span class="w"> </span>--<span class="w"> </span>--principal<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>--lift<span class="p">|</span>--list<span class="o">]</span>
 </code></pre></div>
-<p>It scales the brokers to 0, runs <code>port49-broker revoke --offline</code> against broker-0's volume, and scales back on
-every exit. The chart is on etcd, which keeps the marks (with a copy in <code>broker.state_dir</code>), so it has no
+<p>It scales the brokers to 0, runs <a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline</code></a> against broker-0's volume, and scales back on
+every exit. The chart is on etcd, which keeps the marks (with a copy in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>), so it has no
 <code>init-revocations</code> step.</p>
 </div>
 </div>
