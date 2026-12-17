@@ -13,8 +13,8 @@ up before that.
 
 Every process serves `/metrics` on its `metrics_listen` address: `port49d` on 9049 and `port49-broker` on
 9050. Three alert rules (`port49_target_down`, `port49_target_absent` and `port49_broker_target_absent`)
-read Prometheus's own `up` series by job name (`up{job="port49d"}` and `up{job="port49-broker"}`), so name
-the jobs that, or edit the rules:
+read Prometheus's own `up` series by job name (`up{job="port49d"}` and `up{job="port49-broker"}`), so give
+your scrape jobs those names, or edit the rules:
 
 ```yaml
 scrape_configs:
@@ -34,8 +34,10 @@ Prometheus and, on Kubernetes, the kubelet, whose probes use the same port. The 
 NetworkPolicy.
 
 `port49_target_absent` is fleet-wide: it fires when no port49d is scraped at all, so use one Prometheus per
-port49 fleet, or add a namespace matcher to the two absent rules. No metric carries a device name or
-address: "which device" is answered by the [decision log](../reference/decision-log.md).
+port49 fleet, or add a namespace matcher to the two absent rules.
+
+No metric carries a device name or address. To find out which device, read the
+[decision log](../reference/decision-log.md).
 
 ## The alerts
 
@@ -74,14 +76,20 @@ says where, and any rise pages
 ## Shedding
 
 port49d holds one pool of connection slots across both TACACS+ listeners, `limits.max_connections`, sized
-from the open-file limit at start when unset. When the pool is full a new connection is reset at once, so
-the device moves to its next server now instead of waiting out its own timeout. The log lines are in the
-[3am index](troubleshooting/index.md#shedding). Each shed adds one to `port49_connections_shed_total{reason="global_cap"}`. The page alert is
-[port49_global_cap_shedding](../reference/alerts.md#port49_global_cap_shedding), and its warning, the
-ticket [port49_connections_near_cap](../reference/alerts.md#port49_connections_near_cap), fires when a
-port49d holds more than 80% of `port49_connections_max` open for ten minutes. A shed device with no server
-left falls to local authentication, so raise `limits.max_connections` or add replicas when the ticket
-fires. The per-source limits are checked first and count in `port49_connection_events_total`, not here.
+from the open-file limit at start when unset. When the pool is full:
+
+1. A new connection is reset at once, so the device moves to its next server now instead of waiting out its
+   own timeout. The log lines are in the [3am index](troubleshooting/index.md#shedding).
+2. Each reset adds one to `port49_connections_shed_total{reason="global_cap"}`.
+3. A device with no server left falls to local authentication.
+
+Two alerts watch it. The ticket [port49_connections_near_cap](../reference/alerts.md#port49_connections_near_cap)
+fires when a port49d holds more than 80% of `port49_connections_max` open for ten minutes. When it fires,
+raise `limits.max_connections` or add replicas. The page,
+[port49_global_cap_shedding](../reference/alerts.md#port49_global_cap_shedding), pages when any connection was reset
+at the cap in the last 5 minutes.
+
+The per-source limits are checked first and count in `port49_connection_events_total`, not here.
 
 ## Logs
 

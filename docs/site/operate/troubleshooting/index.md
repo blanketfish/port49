@@ -32,8 +32,9 @@ These three answer most first questions.
 
 1. **Is port49d serving?** Run `curl <port49d-host>:9049/readyz`. A `200` means it is serving. A `503` with
    `waiting for the store` means its store is failing and it has closed its TACACS+ listener.
-2. **Does each store answer?** Run `port49 store status` on a host that reaches the metrics port. It prints
-   each store's state and exits 3 when one does not answer.
+2. **Does each store answer?** On the server, where port49d runs, run `port49 store status`. It prints
+   each store's state and exits 3 when one does not answer
+   ([how to run it per deployment](../stores.md#port49-store-status)).
 3. **What would port49 do for this person on this device?** Have the person run
    `port49 explain --device <device>`. It asks the broker, through their agent, and names the grant and the
    reason.
@@ -56,7 +57,7 @@ These three answer most first questions.
 | The record says | Cause | Fix |
 |---|---|---|
 | `no_grants_matched` | No grant of theirs selects this device. | Fix the grant or the device's inventory entry. |
-| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../../concepts/tokens-receipts-contexts.md)). | The person mints a new one with `port49 token`. |
+| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../../concepts/tokens-receipts-contexts.md)). | The person [mints](../../concepts/index.md) a new one with `port49 token`. |
 | `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Give the device the current key (`port49 keys show`). |
 | `unvalidated`, `diagnosis: unadmitted_source` | The source address is not in the inventory. `unvalidated.source` names it. A device whose address changed looks like this. | Fix the device's address in the inventory. |
 | `unvalidated`, `diagnosis: transport_mismatch` | The device reached the listener for the other transport (TCP or TLS). | Point the device at the right port. |
@@ -85,7 +86,7 @@ These three answer most first questions.
 | What you find | Cause | Fix |
 |---|---|---|
 | `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused and use their local login. | Start port49d. Use break-glass meanwhile. |
-| `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [a cut region at 3am](../stores.md#a-cut-region-at-3am). |
+| `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
 | Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. |
 | `port49_redemption_restore_unjudged` is firing | port49d cannot read `meta/witness` after a restore, so it refuses every token login until a read answers. | See [the session store was restored](#the-session-store-was-restored-from-a-snapshot). |
 
@@ -99,8 +100,9 @@ The [failure matrix](failure-matrix.md#at-3am) says what each device does in eac
 
 ### Device break-glass does not work {#break-glass-does-not-work}
 
-**You see:** a device refuses a local account while port49 is failing. (This is the device's own local
-login. The offline revoke is a different thing, in [Revoking access](../../admin/revocation.md).)
+**You see:** a device refuses a local account while port49 is failing. This is the device's own
+[break-glass](../../concepts/index.md) login. The offline revoke is a different thing, in
+[Revoking access](../../admin/revocation.md).
 
 **Check:**
 
@@ -151,7 +153,7 @@ the denial names the cause.
 | Cause | Fix |
 |---|---|
 | The session reached `max_session_age`, or a token ran past `receipt_idle_ttl` or `receipt_max_age` (`token_spent`). | Expected. The person signs in again. |
-| An administrator revoked the person ([revocation](../../concepts/revocation.md)). | Read the `revoke` record: it says who and why. |
+| An administrator [revoked](../../concepts/index.md) the person ([how revocation works](../../concepts/revocation.md)). | Read the `revoke` record: it says who and why. |
 | An OIDC back-channel logout ended it. | Expected. The person signs in again. |
 | A policy change withdrew their grant, or the directory no longer maps them. | Fix the policy or the directory entry, if it was a mistake. |
 | `context_stale`: no directory refresh verified them for `session.staleness_ceiling` (4 hours by default). [port49_directory_refresh_half_ceiling](../../reference/alerts.md#port49_directory_refresh_half_ceiling) pages at half of that. | Restore the directory servers. The person signs in again once a refresh passes. |
@@ -228,7 +230,7 @@ Every alert's `runbook_url` opens its own section of the [alerts reference](../.
 | Connections | [Do and don't](../../reference/alerts.md#connections), and [Shedding](#shedding) |
 | Keys and the issuing CA | [Do and don't](../../reference/alerts.md#keys-and-the-issuing-ca) |
 | Policy, mint and admin calls | [Do and don't](../../reference/alerts.md#policy-mint-and-admin-calls) |
-| Stores | [Do and don't](../../reference/alerts.md#stores), and [a cut region at 3am](../stores.md#a-cut-region-at-3am) |
+| Stores | [Do and don't](../../reference/alerts.md#stores), and [a region loses the directory at 3am](../stores.md#a-cut-region-at-3am) |
 | TLS (RFC 9887) | [Do and don't](../../reference/alerts.md#tls-rfc-9887), and [what you see at 3am](../tls.md#what-you-see-at-3am) |
 | Identity providers and restores | [Do and don't](../../reference/alerts.md#identity-providers-and-restores) |
 | Directory and password sign-in | [Do and don't](../../reference/alerts.md#directory-and-password-sign-in) |
@@ -263,7 +265,8 @@ Each **You see** is the line as port49 writes it, with `<…>` for the part that
 | `the session store was restored from a snapshot` | [The session store was restored](#the-session-store-was-restored-from-a-snapshot) |
 | `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
 | `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
-| `directory store: <principal>'s pin does not open` | [A directory pin does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
+| `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
+| `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
 | `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
 
@@ -278,12 +281,12 @@ copy it last read. A forget made in another region has not arrived here yet.
 
 1. Restore the link to the directory store. `port49 store status` shows which store is down, and
    [port49_store_directory_unreachable](../../reference/alerts.md#port49_store_directory_unreachable) fires.
-2. Nothing else. When the link heals, the forget reaches the region by itself
+2. Nothing else. When the link comes back, the forget reaches the region by itself
    ([stores](../stores.md#forgetting-a-directory-membership)).
 
 **Don't:**
 
-- Run `port49 directory forget` in the cut region. It is refused there. Run it from a region that reaches the
+- Run `port49 directory forget` in the region that cannot reach the directory. It is refused there. Run it from a region that reaches the
   directory.
 - Size the outage by counting these lines.
 
@@ -397,14 +400,15 @@ alerts are under [Connections](../../reference/alerts.md#connections).
 
 **Don't:** treat it as an outage. Devices are sent to their next server on purpose.
 
-### A directory pin does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
+### A saved directory entry does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
 
 **You see:** `directory store: <principal>'s pin does not open` and the alert
-[port49_directory_pins_unopenable](../../reference/alerts.md#port49_directory_pins_unopenable), on the broker
-that holds the keyspace (`port49_store_keyspace_held` 1).
+[port49_directory_pins_unopenable](../../reference/alerts.md#port49_directory_pins_unopenable), on the one
+broker that owns the store's records for its region (`port49_store_keyspace_held` 1).
 
-**It means:** the broker could not open a pinned principal's stored directory entry, which is encrypted under
-the `encryption:` key. Sign-in, mint and refresh fail for that principal.
+**It means:** port49 ties each principal to the directory entry it first saw (its "pin"), and stores that
+entry encrypted under the `encryption:` key. The broker could not open the stored entry for this principal.
+Sign-in, mint and refresh fail for that principal.
 
 **Do this:**
 
@@ -436,6 +440,24 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
     - `directory store: <principal>'s pin could not be written under the current key (...)`: that pin is
       counted in `port49_directory_pins_sealed_previous`, and the pass goes on.
     - `directory store: the re-seal of pins ran out of its <budget> budget after sealing N pins (M did not open); the next pass goes on from there`.
+
+### A secret's directory is writable {#a-secrets-directory-is-writable}
+
+**You see:** `<path> is mode <mode>, writable by others than its owner`, for example
+`the directory /etc/port49 is mode drwxrwxr-x, writable by others than its owner`.
+
+**It means:** port49 refuses to read a key or secret file when the file, or any directory above it, can be
+written by a group or by other users, because they could replace the file
+([the secret-file rule](../secrets.md#the-secret-file-rule)). The line names the path.
+
+**Do this:**
+
+1. On the server, remove the extra write bit from the path the line names, for example
+   `chmod 750 /etc/port49`.
+2. Restart the process that refused. It re-reads the file at start.
+3. Look for the refusal to be gone from its log.
+
+**Don't:** loosen the file's own mode to get past it. The check is about who can replace the file.
 
 ### A directory outage past 24 hours {#a-directory-outage-past-24-hours}
 
