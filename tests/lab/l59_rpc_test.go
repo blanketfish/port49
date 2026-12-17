@@ -780,8 +780,10 @@ func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) 
 func (l *lab) l59ServiceLogs(t *testing.T, svc string) string {
 	t.Helper()
 	var b strings.Builder
+	list := l59Secrets(l)() // once per call, not once per word
+	secrets := func() []string { return list }
 	for _, w := range l59LogWords(svc) {
-		fmt.Fprintf(&b, "--- match %s:\n%s\n", w, l.l59ServiceLog(t, w, l59Secrets(l)))
+		fmt.Fprintf(&b, "--- match %s:\n%s\n", w, l.l59ServiceLog(t, w, secrets))
 	}
 	return b.String()
 }

@@ -354,20 +354,96 @@ func ddHexForms(secrets []string) []string {
 	return out
 }
 
+// ddRedactChunkBytes bounds the quoted pattern text of one compiled alternation,
+// far under Go's regexp size limit, which a run's whole secret pool can pass.
+const ddRedactChunkBytes = 16 << 10
+
 // ddRedactSecrets compiles forms once into a function that replaces every one
-// of them in a line with <redacted>, leftmost and longest. It is a variable so
-// the fail-closed test can break it.
+// of them in a line with <redacted>, leftmost and longest. The forms go into
+// alternations of bounded size, each matched against the original line; the
+// spans are merged, so a form in any chunk is redacted and an overlap becomes
+// one span. If a chunk cannot be compiled the function withholds every line
+// whole: a scrub it cannot trust never passes text on. It is a variable so the
+// fail-closed test can break it.
 var ddRedactSecrets = func(forms []string) func(string) string {
 	if len(forms) == 0 {
 		return func(s string) string { return s }
 	}
-	quoted := make([]string, len(forms))
-	for i, f := range forms {
-		quoted[i] = regexp.QuoteMeta(f)
+	seen := make(map[string]bool, len(forms))
+	var chunks []*regexp.Regexp
+	var parts []string
+	size := 0
+	flush := func() bool {
+		if len(parts) == 0 {
+			return true
+		}
+		re, err := regexp.Compile(`(?i)` + strings.Join(parts, "|"))
+		if err != nil {
+			return false
+		}
+		re.Longest()
+		chunks = append(chunks, re)
+		parts, size = parts[:0], 0
+		return true
 	}
-	re := regexp.MustCompile(`(?i)` + strings.Join(quoted, "|"))
-	re.Longest()
-	return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
+	for _, f := range forms {
+		if f == "" || seen[strings.ToLower(f)] {
+			continue
+		}
+		seen[strings.ToLower(f)] = true
+		q := regexp.QuoteMeta(f)
+		if size > 0 && size+len(q) > ddRedactChunkBytes && !flush() {
+			return func(string) string { return ddRedacted }
+		}
+		parts = append(parts, q)
+		size += len(q) + 1
+	}
+	if !flush() {
+		return func(string) string { return ddRedacted }
+	}
+	if len(chunks) == 0 {
+		return func(s string) string { return s }
+	}
+	if len(chunks) == 1 {
+		re := chunks[0]
+		return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
+	}
+	return func(s string) string {
+		var spans [][2]int
+		for _, re := range chunks {
+			for _, m := range re.FindAllStringIndex(s, -1) {
+				spans = append(spans, [2]int{m[0], m[1]})
+			}
+		}
+		if len(spans) == 0 {
+			return s
+		}
+		slices.SortFunc(spans, func(a, b [2]int) int {
+			if a[0] != b[0] {
+				return a[0] - b[0]
+			}
+			return b[1] - a[1]
+		})
+		var out strings.Builder
+		pos := 0
+		cur := spans[0]
+		emit := func(sp [2]int) {
+			out.WriteString(s[pos:sp[0]])
+			out.WriteString(ddRedacted)
+			pos = sp[1]
+		}
+		for _, sp := range spans[1:] {
+			if sp[0] < cur[1] {
+				cur[1] = max(cur[1], sp[1])
+				continue
+			}
+			emit(cur)
+			cur = sp
+		}
+		emit(cur)
+		out.WriteString(s[pos:])
+		return out.String()
+	}
 }
 
 // ddStrippedHex is whether line, its separators removed, holds the hex of a
