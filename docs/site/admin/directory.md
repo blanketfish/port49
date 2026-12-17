@@ -9,7 +9,7 @@ A directory (LDAP or Active Directory) supplies the people behind `group:` subje
 device login uses. It is also where [directory password sign-in](sign-in/directory-password.md) checks passwords. It is
 off until you configure `broker.directory`. Every key is in the [port49d reference](../reference/config/port49d.md).
 
-A [principal](../concepts/index.md) is the name port49 gives a person after checking their credential.
+A [principal](../concepts/index.md#glossary) is the name port49 gives a person after checking their credential.
 
 ## Connect it
 
@@ -66,7 +66,7 @@ A [principal](../concepts/index.md) is the name port49 gives a person after chec
 A directory outage never makes `/readyz` fail. What keeps working depends on how long it lasts:
 
 1. For `grace` (4h by default), a session on a stored membership goes on.
-2. Past `grace`, a [mint](../concepts/index.md) (a new token) or refresh is refused `directory_unavailable`.
+2. Past `grace`, a [mint](../concepts/index.md#glossary) (a new token) or refresh is refused `directory_unavailable`.
 3. Past `session.staleness_ceiling` (4h by default), a command is denied `context_stale`.
 
 [Troubleshooting](../operate/troubleshooting/index.md) shows what a stale copy looks like.

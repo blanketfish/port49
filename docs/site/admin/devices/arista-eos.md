@@ -12,7 +12,7 @@ EOS sends its leaf certificate alone over RFC 9887, so set `intermediates_file` 
 
 ## Reference configuration
 
-Load [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) (TACACS+ on port 49) or [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) (RFC 9887, EOS 4.36.1F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md) account (the device's local login) by hand. The lines that matter, quoted from the files:
+Load [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) (TACACS+ on port 49) or [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) (RFC 9887, EOS 4.36.1F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) by hand. The lines that matter, quoted from the files:
 
 ```text
 ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>

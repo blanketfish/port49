@@ -15,7 +15,7 @@ a device is admitted under are in the policy's `key_groups:` ([Key rotation](key
 
 !!! warning "Inventory write access is a privilege"
     Write access to the inventory, or to the source of truth behind it (NetBox, Nautobot), grants access. Scopes match on
-    device attributes and names, the [mint](../concepts/index.md) hands a device's addresses to SSH clients, and a record
+    device attributes and names, the [mint](../concepts/index.md#glossary) hands a device's addresses to SSH clients, and a record
     can pin a key. Whoever can edit those moves a device into or out of a scope with no policy change. Give write access
     only to people you would let change the policy. [Trust domains](../concepts/trust-domains.md) explains how this
     reaches each kind of grant.

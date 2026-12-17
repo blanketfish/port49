@@ -13,7 +13,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
 1. Turn on `broker.directory` ([The directory](../directory.md)).
 
-2. In the broker config, add the [verifier](../../concepts/index.md) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
    enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 

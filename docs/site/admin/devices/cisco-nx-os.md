@@ -11,7 +11,7 @@ NX-OS 10.6(2)F over TLS honors the single-connect port49 offers it: with the off
 
 ## Reference configuration
 
-Load [`cisco_nxos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos.cfg) (TACACS+ on port 49) or [`cisco_nxos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos-tls.cfg) (RFC 9887, NX-OS 10.6(1)F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md) account (the device's local login) by hand. The lines that matter, quoted from the files:
+Load [`cisco_nxos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos.cfg) (TACACS+ on port 49) or [`cisco_nxos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos-tls.cfg) (RFC 9887, NX-OS 10.6(1)F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) by hand. The lines that matter, quoted from the files:
 
 ```text
 feature tacacs+

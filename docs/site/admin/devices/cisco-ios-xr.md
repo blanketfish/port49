@@ -11,7 +11,7 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
 
 ## Reference configuration
 
-Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md) account (the device's local login) first, by hand, with a secret only you know.
+Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) first, by hand, with a secret only you know.
 
 Add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file. Without it, platform set 1.3.0 has no `cisco_iosxr` adapter, the generic adapter sends no priv-lvl, and XR refuses every command locally with `% This command is not authorized` while asking port49 about none; it fails safe, but nothing works ([QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md)). The block:
 

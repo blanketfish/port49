@@ -159,7 +159,7 @@ What the [L73](../reference/lab-register.md#l73) runs saw:
 
 !!! warning "A store outage can lock out the local account"
     On IOS XE and XRd over TLS, a store outage that makes port49 answer `ERROR` also locks out the device's
-    local [break-glass](../concepts/index.md) account. Keep a console way in.
+    local [break-glass](../concepts/index.md#glossary) account. Keep a console way in.
 
 port49d answers `ERROR` only until it closes its listeners, about 5.5 seconds at the defaults. After that
 the device uses its local login

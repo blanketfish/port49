@@ -6,7 +6,7 @@ description: What to back up, how to restore it, and what a restore does to live
 # Backup and restore
 
 Read the first section before you need it. A restore is the one routine operation that can admit a
-person you [revoked](../concepts/index.md), so its steps run in a fixed order and each safety step has a
+person you [revoked](../concepts/index.md#glossary), so its steps run in a fixed order and each safety step has a
 check.
 
 ## What a restore does

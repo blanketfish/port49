@@ -93,7 +93,7 @@ supplies one, and an offline `port49 policy test` reports `workload_no_username`
 
 ### `api:` rights
 
-A [principal](../concepts/index.md) may always [mint](../concepts/index.md) for itself, end its own sessions
+A [principal](../concepts/index.md#glossary) may always [mint](../concepts/index.md#glossary) for itself, end its own sessions
 (`port49 revoke --mine`) and explain its own decisions. Acting on other people is a right the subject declares:
 
 ```yaml

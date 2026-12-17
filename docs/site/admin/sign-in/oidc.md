@@ -15,7 +15,7 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
    provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the broker. The start line
    says how each issuer is fetched.
 
-2. In the broker config, add the [verifier](../../concepts/index.md) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
    turn on issuance:
 
     ```yaml

@@ -6,7 +6,7 @@ description: Giving a cron job or a pod its own identity at the device, with a w
 # Workloads
 
 A workload is a program that logs in to devices without a person: a configuration backup, a compliance check, a
-deployment job. It has an identity of its own, so its access is granted, logged and [revoked](../concepts/index.md)
+deployment job. It has an identity of its own, so its access is granted, logged and [revoked](../concepts/index.md#glossary)
 apart from any person's.
 
 | Identity | Proof | Principal | Use it when | Guide |
@@ -86,7 +86,7 @@ broker:
     itself ([L50](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-windows_ad.md)). port49d says
     so at start if you choose one.
 
-Every workload this [verifier](../concepts/index.md) accepts then needs exactly one entry, including those whose subject
+Every workload this [verifier](../concepts/index.md#glossary) accepts then needs exactly one entry, including those whose subject
 names them in `identity:`. port49d prints the rule at start. What the workload sees when that fails:
 
 | Situation | The workload sees | What to do |
@@ -96,7 +96,7 @@ names them in `identity:`. port49d prints the rule at start. What the workload s
 | The directory is down past `grace` | refused `directory_unavailable`, and `port49 workload` exits **75** | restore the directory; pre-warm keeps recently mapped workloads working until then |
 | The directory is down longer than `session.staleness_ceiling` | live device sessions deny `context_stale` | the same |
 
-Keep pre-warm on: it lets a mapped workload [mint](../concepts/index.md) through a short directory outage.
+Keep pre-warm on: it lets a mapped workload [mint](../concepts/index.md#glossary) through a short directory outage.
 
 port49 ties a workload to the directory entry it first saw. If a host is rebuilt with a new directory entry, release the
 tie from your workstation, through your agent:

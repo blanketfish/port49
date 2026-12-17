@@ -5,7 +5,7 @@ description: The directory and session stores port49 keeps state in, the single-
 
 # Stores
 
-port49 keeps its state in two stores: the [directory store and the session store](../concepts/index.md).
+port49 keeps its state in two stores: the [directory store and the session store](../concepts/index.md#glossary).
 The part to read before you need it is [a region loses the directory at 3am](#a-cut-region-at-3am).
 
 ## The two roles

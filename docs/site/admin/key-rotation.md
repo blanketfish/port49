@@ -155,7 +155,7 @@ never names a device. `port49 keys status` says which device is on which version
 
 ## The `encryption:` key
 
-port49 seals tokens, [receipts](../concepts/index.md), [contexts](../concepts/index.md), directory memberships and
+port49 seals tokens, [receipts](../concepts/index.md#glossary), [contexts](../concepts/index.md#glossary), directory memberships and
 directory pins (the record that ties a principal to its directory entry), and second-factor records at rest under `encryption.current`. `encryption.previous` is an optional
 second key that records can still be opened with, which is what makes rotation possible. Both are 32 bytes
 ([reference](../reference/config/port49d.md#encryption)). Every region holds the same set, and the key is the same value
@@ -217,7 +217,7 @@ The order cannot change:
     --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
     refuses a `previous` with no file, the same id, or the same file as `current`.
 
-A process whose keys lack the id the [directory store](../concepts/index.md) currently holds refuses to start, naming
+A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
 ??? info "A process that starts without the session store's key"
