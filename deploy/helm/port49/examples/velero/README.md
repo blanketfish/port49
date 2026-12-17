@@ -46,19 +46,28 @@ digest you reviewed, or mirror the plugin by tag into a registry you control.
 
 ## Restore
 
-**A Velero restore that includes `port49-etcd` is a store restore**, and a store restore
-rolls the revocation marks back too. It loses every revocation and lift made since the
-backup, so a revoked principal or certificate is admitted again until it is re-issued, and it brings back
-every token redeemed since, redeemable again while it has not expired. The backup also restores port49d's
-`<accounting.spool_path>.restore.json` and the brokers' `witness.json` with the store (two port49d with spools in one directory each keep their own record). port49d can then tell the restore only if
-`<accounting.spool_path>.restore.json` is newer than the etcd copy, which is usual on a store with writes in the backup window and
-not so on an idle one, and a broker tells it on the same terms (its `witness.json` is then newer than the
-restored witness), and purges once more and says so at its first takeover: the token delete (step 3 of
-[Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot)) is
-required, and it must land before port49d or a broker reaches the restored store. A Velero restore cannot
-use `--bump-revision`, so when port49d does tell the restore it also arms the 5-minute band: see "What
-you see after step 9" below. So the restore is made in this order, with nothing reaching the store until
-the end.
+A Velero restore that includes `port49-etcd` is a store restore. It puts the store back to the moment of the
+backup.
+
+!!! warning "A restore brings back revoked access"
+    - Revocations made since the backup are lost, so a revoked principal or certificate is admitted again
+      until you re-issue the revocation.
+    - Lifts made since the backup are lost, so a lifted person is blocked again.
+    - Tokens used since the backup work again until they expire.
+
+    Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. Nothing may reach the
+    restored store before step 2: the token delete (step 3 of
+    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot))
+    must land before port49d or a broker reaches it.
+
+Do not count on port49d or the broker noticing the restore. The backup also restores port49d's
+`<accounting.spool_path>.restore.json` and the brokers' `witness.json`. port49d can tell the restore only if its
+`restore.json` is newer than the etcd copy, which is usual on a store with writes in the backup window and not
+on an idle one. A broker tells it on the same terms: its `witness.json` is then newer than the restored one.
+When a broker tells it, it purges once more the first time it takes over the store's records, and says so.
+When port49d tells it, it also arms the 5-minute window, because a Velero restore cannot use
+`--bump-revision`: see "What you see after step 9" below. So make the restore in the order below, with nothing
+reaching the store until the end.
 
 Run step 2 in this directory (`deploy/helm/port49/examples/velero/`), which holds `restore-unspent.yaml`;
 step 8 from the repository root. `<release>` is your Helm release name, `<backup>` the Velero backup,
@@ -282,4 +291,4 @@ database survives that is unmeasured. [L89](https://blanketfish.github.io/port49
 The data-directory init containers refuse a volume whose files are not owned by uid 65532 (see the
 chart README), so what a restore does to ownership, group and mode matters. [L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) (a) measured it on kind:
 owner, group and mode of `state/`, `issuing-ca.key` and the spool directory were unchanged, and both
-StatefulSets became ready with no fence refusal.
+StatefulSets became ready with no restore refusal.

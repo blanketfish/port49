@@ -40,7 +40,35 @@ one your team already operates.
 
 Run these once per etcd cluster, in this order. The Install guide for your deployment has each as a step.
 
-1. `port49d store-roles` prints the `etcdctl` commands that create port49's two etcd roles. Run them as etcd's root.
+1. Create port49's two etcd roles. Run `port49d store-roles` on the server. It reads your config and prints
+   the `etcdctl` commands to run as etcd's root. It changes nothing itself. Look for the two roles and two
+   users in the output:
+
+    ```text
+    etcdctl role add port49_daemon
+    etcdctl role grant-permission port49_daemon readwrite --prefix=true /port49/v1/t/
+    ...
+    etcdctl role grant-permission port49_daemon read --prefix=true /port49/v1/rv/
+    ...
+    etcdctl role add port49_broker
+    etcdctl role grant-permission port49_broker readwrite --prefix=true /port49/v1/
+    etcdctl user add port49d --no-password
+    etcdctl user grant-role port49d port49_daemon
+    etcdctl user add port49-broker --no-password
+    etcdctl user grant-role port49-broker port49_broker
+    # then, if auth is not enabled yet: etcdctl user add root --no-password && ...
+    ```
+
+    1. The broker's role can read and write every port49 key. The daemon's role can write only what a
+       login needs. It can read the revocation marks (`rv/`) but not write them, so a stolen daemon
+       credential cannot lift a revocation.
+    2. Each user is named after the common name of that component's etcd client certificate. `--no-password`
+       means the user logs in with its certificate.
+    3. The last comment matters: until etcd authentication is enabled, the roles do nothing.
+
+    With a separate session store the command prints one section per etcd cluster, and you run each as that
+    cluster's root. It prints an error and no commands, and exits 1, when the two components share a
+    certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
 2. `port49-broker init-issuer`, on one broker only, when the broker issues certificates.
 3. `port49-broker init-enrollments`, only for directory password sign-in, before the broker's first start.
 

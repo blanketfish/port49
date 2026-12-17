@@ -55,7 +55,7 @@ files into a volume of its own, so no volume holds both etcd identities:
 | Volume | Holds | Mounted in |
 |---|---|---|
 | `port49d-etc` | `port49d.yaml`, policy, inventory, etcd CA, port49d's etcd certificate and key, `secrets/encryption.key` | port49d, read-only |
-| `port49d-keys` | the device keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
+| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
 | `broker-etc` | `port49-broker.yaml`, policy, inventory, etcd CA, the broker's etcd and TLS files, `secrets/broker-encryption.key` | port49-broker, read-only |
 | `etcd-pki` | the CA and the three members' certificates and keys | etcd-1..3, read-only |
 | `etcd-root` | etcd's root certificate and key, and `store-roles`' output | etcd-init only |
@@ -80,9 +80,14 @@ To check, run `docker image ls --filter 'reference=port49*:dev'`. It lists `port
 ## 2. Bring your own PKI and secrets
 
 Put them under `PORT49_COMPOSE_LOCAL`, in the layout `compose-pki` writes: `etcd/`, `broker/`,
-`keys/tacacs_v1` and `secrets/encryption.key` with `secrets/broker-encryption.key`. A device key is the
-shared secret you type into the device. The two sealing keys hold the same 32 bytes: make them once, with
-the setup image, and the command writes both files under those names. Make the device key the same way:
+`keys/tacacs_v1` and `secrets/encryption.key` with `secrets/broker-encryption.key`.
+
+1. The two sealing keys hold the same 32 bytes. Make them once, with the setup image. The command writes both
+   files under those names.
+2. The key for TACACS+ encrypts the traffic between a device and port49d, and a group of devices can share one.
+   You type it into each device. Make it the same way. The name is yours: `tacacs_v1` is only what the
+   example policy's `secret_ref` points at. Use a new name for each version and never overwrite one that is in
+   use.
 
 ```sh
 docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
@@ -92,7 +97,7 @@ docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
   key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
 ```
 
-To check, run `ls -l local/keys local/secrets`. The listing shows the device key and both sealing keys.
+To check, run `ls -l local/keys local/secrets`. The listing shows the key for TACACS+ and both sealing keys.
 
 ## 3. Edit the config
 
@@ -156,18 +161,7 @@ device, and masqueraded to the compose gateway for a device on another Docker ne
 !!! warning "Unmeasured"
     A connection that docker-proxy itself relays has not been measured.
 
-## 5. Keep broker.state_dir
-
-`broker.state_dir` holds the revocation marks, the witness and the issuing CA. Give each broker one named
-volume. Never use `--scale`, `deploy.replicas` or an anonymous volume. A second broker is a second service
-with a volume of its own. A fresh named volume copies uid 65532, mode 0700 from the image. A volume
-filled by hand and owned by root is not refused at start, but the first write fails. To fix it, run:
-
-```sh
-docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
-```
-
-## 6. Make the issuing CA
+## 5. Make the issuing CA
 
 Only when the broker issues certificates. On one broker:
 
@@ -187,9 +181,9 @@ docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22
 To check, run `docker compose logs port49-broker`. The `issuing as ... (sha256:...)` line has the same
 fingerprint on every broker.
 
-## 7. Create the enrollment store
+## 6. Create the enrollment store
 
-Only for directory password sign-in:
+Only for directory password sign-in. Run it once, by hand:
 
 ```sh
 docker compose run --rm port49-broker init-enrollments
@@ -197,6 +191,25 @@ docker compose run --rm port49-broker init-enrollments
 
 Success prints `created the enrollment store; password sign-in is on`. A broker that is already running
 finds the store within 30 seconds, and until then its sign-ins answer `enrollment_store_lost`.
+
+## 7. Set up admin access
+
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused: the broker says no admin
+call can run on it until its operator sets `attestation_roots_file`. Each admin needs a security key.
+
+1. Put Yubico's PIV attestation roots, as one PEM file, at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`.
+   `setup` copies it to `/etc/port49/broker/attestation-roots.pem`.
+2. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
+3. Run `docker compose up -d` and `docker compose kill -s HUP port49-broker`.
+4. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
+   touch. Look for the answer `no such revocation is in force`:
+
+    ```sh
+    port49 login
+    port49 revoke --lift --principal user:nobody@example.com
+    ```
+
+[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines.
 
 ## 8. First device and first login
 
@@ -213,11 +226,11 @@ etcd data volume and `broker-state`. For several regions, see
 are on [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 <!-- --8<-- [end:install] -->
 
-Compose's own `secrets:` is not used for device keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
+Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
 
 Break-glass revoke with the broker unreachable: [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/).
 
-Adding a device key version, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
 
 Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key).
 
@@ -267,27 +280,33 @@ check every grant.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-`docker compose logs port49d` (or `port49-broker`) holds the line.
+## port49d or the broker will not start
+
+To see why it failed, read its log: `docker compose logs port49d`, or `docker compose logs port49-broker`
+for the broker. The error names the file, setting or key that's wrong.
 
 `restart: unless-stopped` has no limit. A start that fails is tried again, with a restart delay that
 grows to a minute, until you fix the cause or `docker compose stop` it. So `docker compose ps` shows a
-restarting container, and the log repeats the line.
+restarting container, and the log repeats the line. A port49d whose etcd is down at boot comes back on its
+own when etcd does.
 
-A port49d whose etcd is down at boot comes back on its own when etcd does.
+To see every problem at once, run `docker compose run --rm --no-deps port49d check-config` (and the same with
+`port49-broker`). It lists every refusal, needs no etcd, and does not touch the running containers.
 
 ## When it will not start
 
 | Refusal | The line | Where | Fix |
 |---|---|---|---|
 | A secret file missing or unreadable | `config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied` (or the file it names); a key file: `config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...` | `docker compose logs port49d` | write the file as the volume table says (`setup` installs a key that is absent, and refuses one that differs; it never rewrites one) |
-| The fence refuses a directory | `...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...` | same | fix the mode the line names in the volume (`docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>`) |
+| port49d refuses a key file because a directory above it is writable by a group or others | `...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...` | same | fix the mode the line names in the volume (`docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>`) |
 | A key readable by a group the container is not in | `...is group-readable by gid N, which this process is not in (gid M); ...` | same | the container's group is 65532: `chgrp 65532` the file in the volume (`chmod 0600` only if the container's user owns the file: on a `root:65532` file it makes the key unreadable) |
 | The issuing CA differs from the store's | `issuance: this broker's issuing CA (...) is not the one the store records (...)` | `docker compose logs port49-broker` | copy `issuing-ca.pem` and `.key` from a broker that holds it |
 | Two brokers wrote the issuer record at once | `issuance: the store's issuing CA record kept changing under this start; start again` | `docker compose logs port49-broker` | start it again |
 | etcd below the floor | `etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...` | `docker compose logs port49d` | upgrade the member |
 | etcd unreachable at boot | a store refusal after `start_timeout` (30 s unless you set it), then the container restarts | `docker compose logs port49d` | nothing: it retries; start etcd |
 | `setup` stops the stack naming a key file | `keys are never replaced in place` | `docker compose logs setup` | the file in `local/` differs from the one in the volume: restore the original, or add a new version file |
-| The broker's first write fails on a root-owned volume | the broker cannot write `marks.json` or the witness | `docker compose logs port49-broker` | run the `chown` of install step 5 |
+| The broker's first write fails on a root-owned volume, which you filled by hand | the broker cannot write `marks.json` or the witness | `docker compose logs port49-broker` | `docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'` |
+| The revocations or the issuing CA are gone after an upgrade | the broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards | `docker compose config` shows no named volume on the broker | run one service and one named volume per broker, and restore from backup ([Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)) |
 
 ## When an admin command is refused
 
