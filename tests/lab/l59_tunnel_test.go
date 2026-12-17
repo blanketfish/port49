@@ -5,6 +5,7 @@ package lab
 import (
 	"encoding/base64"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,13 +73,122 @@ func (l *lab) l59AllListeners(t *testing.T) func() []l59Listener {
 	}
 }
 
+// The two configuration reads the probe and the reach address compare before and
+// after.
+const (
+	l59ServicesCmd = "show configuration system services | display set | no-more"
+	l59LO0Cmd      = "show configuration interfaces lo0 | display set | no-more"
+)
+
+// l59Snapshot is a `| display set` read as sorted set lines. The raw lines can
+// hold a secret (outbound-ssh), so a failed read never carries them unscrubbed.
+func (l *lab) l59Snapshot(t *testing.T, cmd string) []string {
+	t.Helper()
+	c := l.l59BreakGlassCLI(t, "a configuration snapshot")
+	defer c.Close()
+	out, err := c.sendExpect(cmd, 60*time.Second, junosOpPrompt)
+	if err != nil {
+		t.Fatalf("INVALID: the snapshot was not read: %v", hideKeys(oneLine(err.Error())))
+	}
+	return l59ServicesSnapshot(out)
+}
+
+// l59Filter is the debug filter's scrub for command output: KeepSource with
+// whole=true (these are not syslog lines, so the facility rule would drop them;
+// every other rule and the secret scrub apply). keep returns the scrubbed text,
+// or a withheld notice and a t.Errorf when a known value survives the scrub.
+func l59Filter(t *testing.T, l *lab) (keep func(text string) string, drops *ddDropCounts) {
+	drops = &ddDropCounts{}
+	filter := deviceDebugFilter{Platform: "junos", Secrets: l59Secrets(l), Drops: drops}
+	return func(text string) string {
+		kept, err := filter.KeepSource(text, true)
+		if err != nil {
+			t.Errorf("probe text withheld: %v", err)
+			return "(withheld: a known value survived the scrub)"
+		}
+		return string(kept)
+	}, drops
+}
+
+// l59SSHDLog is the last 20 sshd lines of `messages`, read over break-glass and
+// scrubbed. It says why a tunnel target did not open (sshd's own errno).
+func (l *lab) l59SSHDLog(t *testing.T) string {
+	t.Helper()
+	keep, drops := l59Filter(t, l)
+	c := l.l59BreakGlassCLI(t, "the sshd log")
+	defer c.Close()
+	const cmd = "show log messages | match sshd | last 20"
+	out, err := c.sendExpect(cmd, 90*time.Second, junosOpPrompt)
+	if err != nil {
+		return "sshd log: not read (" + hideKeys(oneLine(err.Error())) + ")"
+	}
+	return fmt.Sprintf("sshd log, last 20 lines:\n%s\nfilter drops: %s", keep(ddWithoutEcho(out, cmd, true)), drops.String())
+}
+
+// l59LabReach is the lab-only address on lo0.0 that gives master something to
+// connect to (a tunnel through break-glass opens its connections from master,
+// where the services listen).
+type l59LabReach struct {
+	Addr        string
+	Commit      string // the commit's word, "" when nothing was committed
+	Preexisting bool   // the address was already there; nothing is touched
+	RestoreOK   bool   // lo0 read back as found, once Down has run
+	Down        func() // idempotent; also registered with t.Cleanup
+}
+
+// Note is the note's line for the address, after Down has run.
+func (r *l59LabReach) Note(err error) string {
+	return l59ReachNote(r.Addr, r.Commit, r.Preexisting, r.RestoreOK, err)
+}
+
+// l59ReachUp reads lo0, adds l59ReachAddr only if it is absent, and registers its
+// removal (the shallowest node the commit created, by l59ReachTeardown) with
+// t.Cleanup before the commit; Down then reads lo0 back and requires it to equal
+// the first read. A refused commit returns an error naming the address and the
+// device's line; the other services then read `not measured` for that reason.
+func (l *lab) l59ReachUp(t *testing.T) (*l59LabReach, error) {
+	t.Helper()
+	r := &l59LabReach{Addr: l59ReachAddr, Down: func() {}}
+	before := l.l59Snapshot(t, l59LO0Cmd)
+	td := l59ReachTeardown(before, r.Addr)
+	if td == nil {
+		r.Preexisting, r.RestoreOK = true, true
+		return r, nil
+	}
+	on, done := false, false
+	r.Down = func() {
+		if done {
+			return
+		}
+		done = true
+		if on {
+			l.junosConfigureAdmin(t, td)
+		}
+		d := l59SetDiff(before, l.l59Snapshot(t, l59LO0Cmd))
+		r.RestoreOK = len(d) == 0
+		if !r.RestoreOK {
+			t.Errorf("lo0 after the lab reach address's removal differs from the one found (the device was left changed): %s",
+				hideKeys(strings.Join(d, "; ")))
+		}
+	}
+	t.Cleanup(r.Down)
+	out, err := l.junosTryConfigure(t, []string{l59ReachLine(r.Addr)})
+	if err != nil {
+		r.Down()
+		return r, fmt.Errorf("not measured: the lab reach address %s/32 on lo0.0 was refused: %s", r.Addr, oneLine(err.Error()))
+	}
+	r.Commit, on = commitWord(out), true
+	return r, nil
+}
+
 // l59Reach tries each dial target for a service on port with probe (the
 // caller's own break-glass-tunnelled request) and returns the first that
 // answers, or "" when none does. tried is every target attempted, in order.
-func (l *lab) l59Reach(t *testing.T, port int, probe func(target string) error) (target string, tried []string) {
+// reach is the lab reach address a wildcard listener is dialled on.
+func (l *lab) l59Reach(t *testing.T, port int, reach string, probe func(target string) error) (target string, tried []string) {
 	t.Helper()
-	fxp0, listeners := l.l59Mgmt(t)
-	for _, tg := range l59TunnelTargets(listeners(), port, fxp0) {
+	_, listeners := l.l59Mgmt(t)
+	for _, tg := range l59TunnelTargets(listeners(), port, reach) {
 		tried = append(tried, tg)
 		if probe(tg) == nil {
 			return tg, tried

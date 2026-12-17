@@ -44,18 +44,7 @@ func TestL59ReachProbe(t *testing.T) {
 		stop := l.capture(t, "L59-probe")
 		defer stop()
 
-		// KeepSource with whole=true: these are command outputs, not syslog lines,
-		// so the facility rule would drop them; every other rule and the scrub apply.
-		drops := &ddDropCounts{}
-		filter := deviceDebugFilter{Platform: "junos", Secrets: l59Secrets(l), Drops: drops}
-		keep := func(text string) string {
-			kept, err := filter.KeepSource(text, true)
-			if err != nil {
-				t.Errorf("probe text withheld: %v", err)
-				return "(withheld: a known value survived the scrub)"
-			}
-			return string(kept)
-		}
+		keep, drops := l59Filter(t, l)
 		oneKept := func(s string) string { // one line, "" stays ""
 			if s == "" {
 				return ""
@@ -74,19 +63,8 @@ func TestL59ReachProbe(t *testing.T) {
 			}
 			return keep(ddWithoutEcho(out, cmd, true))
 		}
-		// snapshot is a `| display set` read as sorted set lines. The raw lines can
-		// hold a secret (outbound-ssh), so an error never carries them unscrubbed.
-		snapshot := func(cmd string) []string {
-			c := l.l59BreakGlassCLI(t, "a configuration snapshot")
-			defer c.Close()
-			out, err := c.sendExpect(cmd, 60*time.Second, junosOpPrompt)
-			if err != nil {
-				t.Fatalf("INVALID: the snapshot was not read: %v", hideKeys(oneLine(err.Error())))
-			}
-			return l59ServicesSnapshot(out)
-		}
-		const servicesCmd = "show configuration system services | display set | no-more"
-		const lo0Cmd = "show configuration interfaces lo0 | display set | no-more"
+		snapshot := func(cmd string) []string { return l.l59Snapshot(t, cmd) }
+		const servicesCmd, lo0Cmd = l59ServicesCmd, l59LO0Cmd
 
 		// telnet is the device CLI's own client; each runs in a session of its own,
 		// and the escape and quit go at once so no service sees more than a connect.

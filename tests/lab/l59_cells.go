@@ -78,9 +78,12 @@ func l59ParseFxp0(out string) (string, error) {
 }
 
 // l59TunnelTargets are the host:port targets to dial for a service on port,
-// in order: each specific listener's address; for a wildcard listener, fxp0
-// then 127.0.0.1. Duplicates are dropped. Nil when nothing listens on port.
-func l59TunnelTargets(ls []l59Listener, port int, fxp0 string) []string {
+// in order: each specific listener's address; for a wildcard listener, the lab
+// reach address (127.0.0.1 on lo0.0). fxp0 is not offered: it lives in
+// mgmt_junos and a master socket, where these services listen and sshd opens
+// its forwarded connections, cannot reach it. Duplicates are dropped. Nil when
+// nothing listens on port, or only a wildcard does and reach is empty.
+func l59TunnelTargets(ls []l59Listener, port int, reach string) []string {
 	var out []string
 	add := func(host string) {
 		if host == "" {
@@ -96,8 +99,7 @@ func l59TunnelTargets(ls []l59Listener, port int, fxp0 string) []string {
 			continue
 		}
 		if l.Addr == "*" {
-			add(fxp0)
-			add("127.0.0.1")
+			add(reach)
 			continue
 		}
 		add(l.Addr)
@@ -105,14 +107,32 @@ func l59TunnelTargets(ls []l59Listener, port int, fxp0 string) []string {
 	return out
 }
 
-// l59RestVariants are the REST service's configurations to try, in order: the
-// port alone, then the port with the service bound to fxp0's address.
-func l59RestVariants(fxp0 string) [][]string {
-	const port = "set system services rest http port 3000"
-	return [][]string{
-		{port},
-		{port, "set system services rest http addresses " + fxp0},
+// l59RestVariants are the REST service's configurations to try: the port
+// alone. Binding it to fxp0's address (a mgmt_junos address the REST daemon in
+// master cannot own) is known to fail with "Address ... unavailable", so it is
+// not a variant.
+func l59RestVariants() [][]string {
+	return [][]string{{"set system services rest http port 3000"}}
+}
+
+// l59ReachAddr is the lab-only address put on lo0.0 so master, where the
+// services listen and sshd opens its forwarded connections, has something to
+// connect to.
+const l59ReachAddr = "127.0.0.1"
+
+// l59ReachNote is the note's line for the lo0 address: committed (commit is the
+// commit's word, as commitWord gives it), or already there (pre, not touched),
+// or refused (err); and whether lo0 read back as found.
+func l59ReachNote(addr, commit string, pre, restoredOK bool, err error) string {
+	if err != nil {
+		return "lab reach: " + strings.Join(strings.Fields(err.Error()), " ")
 	}
+	if pre {
+		return fmt.Sprintf("lab reach: `%s/32` was already on lo0.0: pre-existing, not touched. Service sessions show rem_addr %s.", addr, addr)
+	}
+	return fmt.Sprintf("lab reach: `%s` committed (%s) so master has an address the break-glass tunnel can connect to, then removed; "+
+		"lo0 read back as found: %v. Service sessions show rem_addr %s, not the 10.0.0.2 of the usual management path.",
+		l59ReachLine(addr), commit, restoredOK, addr)
 }
 
 var l59MatchRe = regexp.MustCompile(`^[A-Za-z0-9_.:+-]+$`)

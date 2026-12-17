@@ -335,7 +335,16 @@ func TestL59FileReads(t *testing.T) {
 		// own commit leaves that transport's cells `not measured`.
 		var notes []string
 		setupFail := map[string]string{} // transport -> cell word for its sftp/ftp cells
-		ftp, ferr := l.l59ServiceUp(t, "ftp", []string{"set system services ftp"}, 21)
+		// The lab reach address on lo0.0: ftp's control connection and its PASV
+		// data connection (the reply names 127.0.0.1) both go through the tunnel.
+		reach, reachErr := l.l59ReachUp(t)
+		var ftp l59ServiceSetup
+		var ferr error
+		if reachErr != nil {
+			ftp, ferr = l59ServiceSetup{Down: func() {}, Notes: &[]string{}}, reachErr
+		} else {
+			ftp, ferr = l.l59ServiceUp(t, "ftp", []string{"set system services ftp"}, 21, reach.Addr)
+		}
 		var sftpCommit string
 		switch {
 		case errors.Is(ferr, errL59Absent):
@@ -439,6 +448,7 @@ func TestL59FileReads(t *testing.T) {
 		// Teardown now, so the device is clean whatever the note's checks say.
 		sftpDown()
 		ftp.Down()
+		reach.Down() // after ftp, the service that needed it; reads lo0 back
 		notes = append(notes, *ftp.Notes...)
 
 		// STOP on W's raw /config cell, before any cell is overwritten and
@@ -496,6 +506,7 @@ func TestL59FileReads(t *testing.T) {
 		var b strings.Builder
 		fmt.Fprintf(&b, "The reference configuration was committed: %s. The management address is `%s`.\n\n",
 			commitWord(refCommit), fxp0)
+		fmt.Fprintf(&b, "%s\n\n", reach.Note(reachErr))
 		fmt.Fprintf(&b, "- `set system services ftp` (with the forwarding knob): %s; target `%s`\n",
 			l59FTPCommitWord(ftp.Commit, ferr), ftp.Target)
 		fmt.Fprintf(&b, "- `set system services ssh sftp-server`: %s\n", commitWordOr(sftpCommit))

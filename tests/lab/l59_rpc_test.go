@@ -236,20 +236,15 @@ func (l *lab) l59DeviceCert() (string, error) {
 	return fp, ferr
 }
 
-// l59Service commits the forwarding knob alone, then lines alone, finds the
+// l59ServiceUp commits the forwarding knob alone, then lines alone, finds the
 // listener and the reachable break-glass tunnel target for the service name
-// (rest, xnm-clear-text, xnm-ssl, xnm-ssh) and returns them. port is the
-// listener's port; xnm-ssh passes 0 and takes the single new listener the
-// commit adds. Teardown is registered with t.Cleanup, so it runs on a Fatal; use
-// l59ServiceUp for an early Down. A syntax error from the service's own commit
+// (rest, xnm-clear-text, xnm-ssl, xnm-ssh, ftp) and returns the setup. port is
+// the listener's port; xnm-ssh passes 0 and takes the single new listener the
+// commit adds. reach is the lo0 address a wildcard listener is dialled on (see
+// l59ReachUp). Teardown is registered with t.Cleanup, so it runs on a Fatal;
+// use Down for an early one. A syntax error from the service's own commit
 // returns an error wrapping errL59Absent and the device's line.
-func (l *lab) l59Service(t *testing.T, name string, lines []string, port int) (target, commit string, err error) {
-	s, err := l.l59ServiceUp(t, name, lines, port)
-	return s.Target, s.Commit, err
-}
-
-// l59ServiceUp is l59Service returning the whole setup.
-func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) (l59ServiceSetup, error) {
+func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int, reach string) (l59ServiceSetup, error) {
 	t.Helper()
 	s := l59ServiceSetup{Name: name, Down: func() {}, Notes: &[]string{}}
 	var pemStaged, knobOn, svcOn bool
@@ -335,7 +330,7 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		}
 		port = nl[0].Port
 	}
-	tg, tried := l.l59Reach(t, port, func(target string) error {
+	tg, tried := l.l59Reach(t, port, reach, func(target string) error {
 		perr := l.l59Probe(name, target, s.FP)
 		if perr != nil {
 			s.Tried = append(s.Tried, target+": "+oneLine(perr.Error()))
@@ -345,6 +340,8 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		return perr
 	})
 	if tg == "" {
+		// sshd's own words say why no target opened (the errno of its connect).
+		*s.Notes = append(*s.Notes, l.l59SSHDLog(t))
 		down()
 		return s, fmt.Errorf("not measured: no tunnel target ran %s for break-glass (tried %v; listeners %v)",
 			name, tried, after)
@@ -830,7 +827,7 @@ func (l *lab) l59Cycle(t *testing.T, res *l59SvcResult, v junosVariant, body fun
 // l59RunRPCService brings one service up, reads it as C then W, takes it down
 // and grades it. A service that cannot be set up is `absent` (the release has
 // no such service) or `not measured`, and the run goes on to the next service.
-func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() []l59Listener) *l59SvcResult {
+func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, listeners func() []l59Listener) *l59SvcResult {
 	t.Helper()
 	res := &l59SvcResult{name: svc, debug: map[string]string{},
 		runs: map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}}
@@ -899,12 +896,16 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 		return res
 	}
 
+	if reachErr != nil { // every tunnelled service needs the lab reach address
+		fail(reachErr)
+		return res
+	}
 	var s l59ServiceSetup
 	var err error
 	switch svc {
 	case "rest":
-		for i, lines := range l59RestVariants(fxp0) {
-			s, err = l.l59ServiceUp(t, svc, lines, 3000)
+		for i, lines := range l59RestVariants() {
+			s, err = l.l59ServiceUp(t, svc, lines, 3000, reach)
 			for _, tr := range s.Tried {
 				res.tried = append(res.tried, fmt.Sprintf("variant %d: %s", i+1, tr))
 			}
@@ -918,11 +919,11 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 			}
 		}
 	case "xnm-clear-text":
-		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-clear-text"}, 3221)
+		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-clear-text"}, 3221, reach)
 	case "xnm-ssl":
-		s, err = l.l59ServiceUp(t, svc, l59XnmSSLSet, 3220)
+		s, err = l.l59ServiceUp(t, svc, l59XnmSSLSet, 3220, reach)
 	case "xnm-ssh":
-		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssh"}, 0)
+		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssh"}, 0, reach)
 	}
 	if svc != "rest" { // rest collected each variant's targets in its loop
 		res.tried = s.Tried
@@ -989,10 +990,14 @@ func TestL59RPCServices(t *testing.T) {
 		defer l.l68RestoreDaemon(t)
 		fxp0, listeners := l.l59Mgmt(t)
 
+		// The lab reach address on lo0.0, once for the whole test; removed after the
+		// last service (and by t.Cleanup on any other path) and read back.
+		reach, reachErr := l.l59ReachUp(t)
 		var results []*l59SvcResult
 		for _, svc := range l59RPCServices {
-			results = append(results, l.l59RunRPCService(t, svc, fxp0, listeners))
+			results = append(results, l.l59RunRPCService(t, svc, reach.Addr, reachErr, listeners))
 		}
+		reach.Down()
 
 		runs := map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}
 		readings := map[string]string{}
@@ -1016,6 +1021,7 @@ func TestL59RPCServices(t *testing.T) {
 		var b strings.Builder
 		fmt.Fprintf(&b, "The reference configuration was committed: %s. The management address is `%s`.\n\n",
 			commitWord(refCommit), fxp0)
+		fmt.Fprintf(&b, "%s\n\n", reach.Note(reachErr))
 		for _, res := range results {
 			fmt.Fprintf(&b, "### Service `%s`\n\n", res.name)
 			switch {

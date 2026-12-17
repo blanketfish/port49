@@ -58,31 +58,50 @@ func TestL59ParseFxp0(t *testing.T) {
 
 func TestL59TunnelTargets(t *testing.T) {
 	cases := []struct {
-		name string
-		ls   []l59Listener
-		want []string
+		name  string
+		ls    []l59Listener
+		port  int
+		reach string
+		want  []string
 	}{
-		{"wildcard", []l59Listener{{"*", 3000}}, []string{"10.0.0.15:3000", "127.0.0.1:3000"}},
-		{"specific then wildcard", []l59Listener{{"10.0.0.15", 3000}, {"*", 3000}}, []string{"10.0.0.15:3000", "127.0.0.1:3000"}},
-		{"nothing on the port", []l59Listener{{"*", 22}, {"127.0.0.1", 3221}}, nil},
+		{"wildcard", []l59Listener{{"*", 3221}}, 3221, "127.0.0.1", []string{"127.0.0.1:3221"}},
+		{"specific then wildcard", []l59Listener{{"10.0.0.15", 3000}, {"*", 3000}}, 3000, "127.0.0.1", []string{"10.0.0.15:3000", "127.0.0.1:3000"}},
+		{"nothing on the port", []l59Listener{{"*", 22}, {"127.0.0.1", 3221}}, 3000, "127.0.0.1", nil},
+		{"no reach address", []l59Listener{{"*", 21}}, 21, "", nil},
 	}
 	for _, c := range cases {
-		if got := l59TunnelTargets(c.ls, 3000, "10.0.0.15"); !slices.Equal(got, c.want) {
+		if got := l59TunnelTargets(c.ls, c.port, c.reach); !slices.Equal(got, c.want) {
 			t.Errorf("%s: targets = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
 func TestL59RestVariants(t *testing.T) {
-	v := l59RestVariants("10.0.0.15")
-	if len(v) != 2 {
-		t.Fatalf("variants = %v, want 2", v)
+	v := l59RestVariants()
+	if len(v) != 1 {
+		t.Fatalf("variants = %v, want exactly one", v)
 	}
 	if !slices.Equal(v[0], []string{"set system services rest http port 3000"}) {
-		t.Errorf("first variant = %v", v[0])
+		t.Errorf("the variant = %v", v[0])
 	}
-	if len(v[1]) != 2 || v[1][1] != "set system services rest http addresses 10.0.0.15" {
-		t.Errorf("second variant = %v", v[1])
+}
+
+func TestL59ReachNote(t *testing.T) {
+	committed := l59ReachNote(l59ReachAddr, "commit complete", false, true, nil)
+	for _, want := range []string{"set interfaces lo0 unit 0 family inet address 127.0.0.1/32", "commit complete", "rem_addr 127.0.0.1", "read back as found: true"} {
+		if !strings.Contains(committed, want) {
+			t.Errorf("committed note lacks %q: %s", want, committed)
+		}
+	}
+	if pre := l59ReachNote(l59ReachAddr, "", true, true, nil); !strings.Contains(pre, "already on lo0.0") || strings.Contains(pre, "commit complete") {
+		t.Errorf("pre-existing note: %s", pre)
+	}
+	refused := l59ReachNote(l59ReachAddr, "", false, true, errors.New("not measured: refused: statement not allowed"))
+	if !strings.Contains(refused, "refused") || strings.Contains(refused, "rem_addr") {
+		t.Errorf("refused note: %s", refused)
+	}
+	if bad := l59ReachNote(l59ReachAddr, "commit complete", false, false, nil); !strings.Contains(bad, "read back as found: false") {
+		t.Errorf("a failed read-back must say so: %s", bad)
 	}
 }
 
