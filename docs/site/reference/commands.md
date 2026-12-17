@@ -814,7 +814,7 @@ port49d revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert
 | `--config` | string | path to port49d's yaml |
 | `--lift` | nothing | lift the revocation instead |
 | `--list` | nothing | list the revocations in force, each with its origin |
-| `--offline` | nothing | revoke through the store with every port49d down |
+| `--offline` | nothing | revoke offline, with every port49d down |
 | `--principal` | string | the principal, as the log names it: user:alice@example.com |
 
 Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.
@@ -976,7 +976,7 @@ port49-broker revoke --offline [--config FILE] (--principal P | --cert-issuer I 
 | `--config` | string | path to port49-broker's yaml |
 | `--lift` | nothing | lift the revocation instead |
 | `--list` | nothing | list the revocations in force, each with its origin |
-| `--offline` | nothing | revoke through the store with every port49-broker down |
+| `--offline` | nothing | revoke offline, with every port49-broker down |
 | `--principal` | string | the principal, as the log names it: user:alice@example.com |
 
 Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.

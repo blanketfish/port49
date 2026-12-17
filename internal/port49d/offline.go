@@ -51,7 +51,7 @@ type offlineFlags struct {
 func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineFlags, code int, stop bool) {
 	fs := flag.NewFlagSet(proc+" revoke", flag.ContinueOnError)
 	fs.SetOutput(out)
-	offline := fs.Bool("offline", false, "revoke through the store with every "+proc+" down")
+	offline := fs.Bool("offline", false, "revoke offline, with every "+proc+" down")
 	fs.StringVar(&f.cfgPath, "config", defCfg, "path to "+proc+"'s yaml")
 	fs.StringVar(&f.principal, "principal", "", "the principal, as the log names it: user:alice@example.com")
 	fs.StringVar(&f.issuer, "cert-issuer", "", "the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)")
