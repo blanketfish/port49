@@ -22,6 +22,11 @@ plugins:
       # version_selector stays at its default (true): Material's base.html draws its dropdown only when
       # the mike plugin's selector is on, and mike adds no selector of its own for the material theme.
 
+# Links a config key or a command named in a code span to its reference entry (docs/hooks/links.py; its
+# data is docs/hooks/links.json, written by `make docs`).
+hooks:
+  - docs/hooks/links.py
+
 theme:
   name: material
   # No third-party font requests: the site loads nothing from outside its own origin.
