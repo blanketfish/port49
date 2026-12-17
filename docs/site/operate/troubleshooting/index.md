@@ -266,6 +266,7 @@ Each **You see** is the line as port49 writes it, with `<…>` for the part that
 | `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
 | `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
 | `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
+| `two verifiers of <iss> accept it, so neither does (decision 39)` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
 | `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
@@ -440,6 +441,24 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
     - `directory store: <principal>'s pin could not be written under the current key (...)`: that pin is
       counted in `port49_directory_pins_sealed_previous`, and the pass goes on.
     - `directory store: the re-seal of pins ran out of its <budget> budget after sealing N pins (M did not open); the next pass goes on from there`.
+
+### Two identity entries accept one token {#two-identity-entries-accept-one-token}
+
+**You see:** `two verifiers of <iss> accept it, so neither does (decision 39)`, and the person or workload is refused with reason `invalid`.
+
+**It means:** two of your identity entries for the same provider (`<iss>`) both accept this token. port49 refuses
+rather than guess whether it belongs to a person or to a workload. Only a configuration mistake causes it.
+
+**Do this:**
+
+1. On the broker host, open `broker.identity` in the broker's config. Find the `humans` and `machines`
+   entries that name this provider.
+2. Tighten the one that should not match the token. It is usually a `machines` entry whose client list is
+   too broad, or two entries that share an audience.
+3. Apply the change (the [reference](../../reference/config/port49d.md) says which settings need a restart),
+   then have the person or workload try again. Look for the line to stop.
+
+**Don't:** widen either entry to make the login pass.
 
 ### A secret's directory is writable {#a-secrets-directory-is-writable}
 
