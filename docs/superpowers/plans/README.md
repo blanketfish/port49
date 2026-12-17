@@ -8759,6 +8759,16 @@ ruling 7 change wording only: no new kind, reason code or metric. Lab entries: n
 
 **Left:** a move across two swaps stays unseen (decision 61 ruling 5).
 
+## Server commands in port49d (Ryan, 2026-12-17)
+
+No plan file: eight small tasks, run from a working plan outside this directory (it is not a design §19 step group).
+
+Status: **written 2026-12-17** (branch `refactor/server-commands-port49d`; eight tasks). `port49` keeps only client
+commands (spec §13 decision 62). `port49 store status` becomes `port49d store-status` and `port49-broker
+store-status`; `port49 inventory keygen` becomes `port49d key inventory`. Both move outright, and so do the old
+refusals that named server commands (`keys diagnose`, `directory init-enrollments|export`). Lab entries: none;
+L74, L75 and L79 stand as measured under the old name.
+
 ---
 
 Plans 8–11 are small and may be merged into a neighbour when written. Renumber nothing;
