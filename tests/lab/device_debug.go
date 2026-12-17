@@ -354,63 +354,91 @@ func ddHexForms(secrets []string) []string {
 	return out
 }
 
-// ddRedactChunkBytes bounds the quoted pattern text of one compiled alternation,
-// far under Go's regexp size limit, which a run's whole secret pool can pass.
-const ddRedactChunkBytes = 16 << 10
+// ddPrefixLen is the key length of the literal index: a form of pure ASCII and
+// at least this many bytes is found by its first ddPrefixLen bytes.
+const ddPrefixLen = 8
+
+// ddASCIILower lowercases A-Z only, so byte offsets in the copy match the line.
+func ddASCIILower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
+
+func ddIsASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
 
 // ddRedactSecrets compiles forms once into a function that replaces every one
-// of them in a line with <redacted>, leftmost and longest. The forms go into
-// alternations of bounded size, each matched against the original line; the
-// spans are merged, so a form in any chunk is redacted and an overlap becomes
-// one span. If a chunk cannot be compiled the function withholds every line
-// whole: a scrub it cannot trust never passes text on. It is a variable so the
-// fail-closed test can break it.
+// of them in a line with <redacted>, leftmost and longest, any case. Long ASCII
+// forms are found by a literal index on their first ddPrefixLen bytes, so a
+// pool of thousands costs one map lookup per byte of line, not a regexp that
+// can pass Go's size limit. The rest (short or non-ASCII) go in one (?i)
+// regexp. Both match the original line; their spans are merged into one
+// <redacted> each. If the regexp cannot be compiled the function withholds
+// every line whole: a scrub it cannot trust never passes text on. It is a
+// variable so the fail-closed test can break it.
 var ddRedactSecrets = func(forms []string) func(string) string {
 	if len(forms) == 0 {
 		return func(s string) string { return s }
 	}
 	seen := make(map[string]bool, len(forms))
-	var chunks []*regexp.Regexp
+	index := map[string][]string{}
 	var parts []string
-	size := 0
-	flush := func() bool {
-		if len(parts) == 0 {
-			return true
-		}
-		re, err := regexp.Compile(`(?i)` + strings.Join(parts, "|"))
-		if err != nil {
-			return false
-		}
-		re.Longest()
-		chunks = append(chunks, re)
-		parts, size = parts[:0], 0
-		return true
-	}
 	for _, f := range forms {
+		low := ddASCIILower(f)
 		if f == "" || seen[strings.ToLower(f)] {
 			continue
 		}
 		seen[strings.ToLower(f)] = true
-		q := regexp.QuoteMeta(f)
-		if size > 0 && size+len(q) > ddRedactChunkBytes && !flush() {
+		if len(f) >= ddPrefixLen && ddIsASCII(f) {
+			index[low[:ddPrefixLen]] = append(index[low[:ddPrefixLen]], low)
+			continue
+		}
+		parts = append(parts, regexp.QuoteMeta(f))
+	}
+	for _, c := range index {
+		slices.SortStableFunc(c, func(a, b string) int { return len(b) - len(a) })
+	}
+	var re *regexp.Regexp
+	if len(parts) > 0 {
+		var err error
+		if re, err = regexp.Compile(`(?i)` + strings.Join(parts, "|")); err != nil {
 			return func(string) string { return ddRedacted }
 		}
-		parts = append(parts, q)
-		size += len(q) + 1
+		re.Longest()
 	}
-	if !flush() {
-		return func(string) string { return ddRedacted }
-	}
-	if len(chunks) == 0 {
-		return func(s string) string { return s }
-	}
-	if len(chunks) == 1 {
-		re := chunks[0]
+	if len(index) == 0 {
 		return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
 	}
 	return func(s string) string {
 		var spans [][2]int
-		for _, re := range chunks {
+		low := ddASCIILower(s)
+		for i := 0; i+ddPrefixLen <= len(low); {
+			hit := 0
+			for _, c := range index[low[i:i+ddPrefixLen]] {
+				if strings.HasPrefix(low[i:], c) {
+					hit = len(c)
+					break
+				}
+			}
+			if hit == 0 {
+				i++
+				continue
+			}
+			spans = append(spans, [2]int{i, i + hit})
+			i += hit
+		}
+		if re != nil {
 			for _, m := range re.FindAllStringIndex(s, -1) {
 				spans = append(spans, [2]int{m[0], m[1]})
 			}

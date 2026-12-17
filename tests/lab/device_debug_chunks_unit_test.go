@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The values here are generated fakes. Failure messages name an index, never a
@@ -42,43 +43,74 @@ func TestDeviceDebugRedactsALargeSecretPool(t *testing.T) {
 	}
 }
 
-// A secret whose forms are split by the chunk limit is still redacted by each.
+// A secret whose forms straddle the index/regexp split (forms of seven, eight
+// and nine bytes, and one with a non-ASCII byte) is redacted by each matcher.
 func TestDeviceDebugRedactionChunkBoundary(t *testing.T) {
-	forms := ddSecretForms([]string{"fkBoundaryQx1"})
-	// Pad the front with distinct filler so the chunk limit falls inside this
-	// secret's forms: forms are sorted longest first, so filler of the same
-	// length lands beside them.
-	var padded []string
-	n := 0
-	for size := 0; size < ddRedactChunkBytes-200; n++ {
-		f := fmt.Sprintf("zpad%06d%s", n, strings.Repeat("q", 40))
-		padded = append(padded, f)
-		size += len(f) + 1
-	}
-	all := append(append([]string{}, padded...), forms...)
-	redact := ddRedactSecrets(all)
+	forms := []string{"fkbnd7q", "fkbnd8qx", "fkbnd9qxy", "fkbndéqxy"}
+	redact := ddRedactSecrets(append(ddFakeSecrets(50), forms...))
 	for i, f := range forms {
 		if got := redact("a " + f + " b"); got != "a <redacted> b" {
 			t.Errorf("form %d of the straddling secret survived", i)
 		}
 	}
-	for i := 0; i < len(padded); i += 50 {
-		if got := redact("a " + padded[i] + " b"); got != "a <redacted> b" {
-			t.Errorf("filler %d survived", i)
-		}
+}
+
+// A form the index finds and one the regexp finds that overlap in the line
+// merge into one redaction; separate ones are each redacted.
+func TestDeviceDebugRedactionMergesOverlapAcrossChunks(t *testing.T) {
+	forms := []string{"abcdefghi", "ghijk"} // indexed, regexp
+	redact := ddRedactSecrets(forms)
+	if got := redact("x abcdefghijk y"); got != "x <redacted> y" {
+		t.Errorf("overlapping forms did not merge: %q", got)
+	}
+	if got := redact("x abcdefghi y ghijk z"); got != "x <redacted> y <redacted> z" {
+		t.Errorf("separate forms were not each redacted: %q", got)
 	}
 }
 
-// Forms in separate chunks that overlap in the line merge into one redaction.
-func TestDeviceDebugRedactionMergesOverlapAcrossChunks(t *testing.T) {
-	// the filler keeps the two overlapping forms in different chunks
-	forms := []string{"abcdef", strings.Repeat("m", ddRedactChunkBytes), "defghi"}
-	redact := ddRedactSecrets(forms)
-	if got := redact("x abcdefghi y"); got != "x <redacted> y" {
-		t.Errorf("overlapping forms did not merge: %q", got)
+// A form is matched in any case, whichever matcher holds it.
+func TestDeviceDebugRedactionIsCaseInsensitive(t *testing.T) {
+	forms := ddSecretForms([]string{"fkcase-secret-1"})
+	redact := ddRedactSecrets(append(ddFakeSecrets(20), forms...))
+	n := 0
+	for i, f := range forms {
+		if len(f) < 8 {
+			continue
+		}
+		n++
+		if got := redact("a " + strings.ToUpper(f) + " b"); got != "a <redacted> b" {
+			t.Errorf("form %d survived in upper case", i)
+		}
 	}
-	if got := redact("x abcdef y defghi z"); got != "x <redacted> y <redacted> z" {
-		t.Errorf("separate forms were not each redacted: %q", got)
+	hexForm := ddHexForms([]string{"fkcase-secret-1"})[0]
+	if got := redact("a " + strings.ToUpper(hexForm) + " b"); got != "a <redacted> b" {
+		t.Errorf("an upper case hex form survived")
+	}
+	if n == 0 {
+		t.Fatal("no form was long enough to test")
+	}
+}
+
+// 12000 fake secrets, 1000 lines of about 200 bytes: the whole scrub is fast.
+func TestDeviceDebugRedactionLargePoolIsFast(t *testing.T) {
+	secrets := ddFakeSecrets(12000)
+	forms := ddSecretForms(secrets) // not timed: the guard is the matcher, not the form list
+	start := time.Now()
+	redact := ddRedactSecrets(forms)
+	leaks := 0
+	for i := 0; i < 1000; i++ {
+		line := fmt.Sprintf("aaa: %03d tacacs ctx %s %s", i, strings.Repeat("lorem ipsum dolor ", 8), secrets[(i*12)%12000])
+		if got := redact(line); strings.Contains(got, secrets[(i*12)%12000]) {
+			leaks++
+		}
+	}
+	if leaks > 0 {
+		t.Errorf("%d lines kept a secret", leaks)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("the scrub took %v, want under 2s", d)
+	} else {
+		t.Logf("scrub of 12000 secrets, 1000 lines: %v", d)
 	}
 }
 
