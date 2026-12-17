@@ -30,8 +30,8 @@ Every page links a term here the first time it uses it.
 | port49d | The TACACS+ server the devices talk to. |
 | principal | The name port49 gives a person or workload after checking their credential, such as `user:alice@example.com` or `app:backup-job`. |
 | reason code | The word in the decision log that says why something was refused. |
-| receipt | A record that a token was used, so a device that retransmits a login gets the same answer. A reused token keeps working for that session only. |
-| revoke / lift | Revoke stops someone's access everywhere, before it would end on its own. Lift undoes a revoke. |
+| receipt | A record that a token was used, so a device that retransmits a login gets the same answer. Until its window closes, the same token is answered again on that device for that username. |
+| revoke / lift | Revoke ends access already granted, before it would end on its own: a person everywhere, one certificate, or one device login. Lift undoes a revoke. |
 | role | What may be done: command rules, a privilege level and a session length. |
 | scope | Which devices: a selector over inventory attributes. |
 | session | A person's sign-in, held by the agent until `max_session_age` (12 hours unless a role sets another). |

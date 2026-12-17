@@ -5,7 +5,7 @@ description: Revoke a person, a certificate or a session, close what revocation 
 
 # Revoking access
 
-To [revoke](../concepts/index.md#glossary) is to stop someone's access everywhere. To lift is to undo that.
+To [revoke](../concepts/index.md#glossary) is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
 [Revocation](../concepts/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
 read the answer. Checking your CA's revocation lists is on [Client certificate sign-in](sign-in/x509.md).
 
@@ -109,7 +109,7 @@ login with a token minted after the lift joins them. On a principal that is not 
 
 ## Where marks are kept
 
-A standing mark is kept in the [session store](../concepts/index.md#glossary) and is read by every broker.
+A standing mark is kept in the [directory store](../concepts/index.md#glossary) and is read by every broker.
 
 - A broker on etcd (the normal split) keeps each mark in the store and a copy in `broker.state_dir`, which puts a mark
   back after a store restore. Back that directory up ([Backup and restore](../operate/backup-and-restore.md)).

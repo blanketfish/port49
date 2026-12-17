@@ -103,7 +103,7 @@ subject, the grants that matched, the roles, the level and the session age for t
 
 On the server (where port49d runs), after an edit and before any restart, run `sudo -u port49d port49d check-config`.
 A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`, but the bad file stays on disk and
-the next restart refuses it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
+the next restart fails on it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
 what the check covers.
 
 ### port49 policy diff

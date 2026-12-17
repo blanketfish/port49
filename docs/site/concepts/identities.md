@@ -9,7 +9,7 @@ port49 has no user accounts or passwords of its own. Each thing that policy uses
 
 | Policy uses | Where it comes from | Example |
 |---|---|---|
-| The [principal](index.md#glossary) | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from an OIDC username or a certificate's subject |
+| The [principal](index.md#glossary) | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC `principal_claim`, or, for a certificate, the directory entry it maps to (`principal_attribute`) |
 | Groups | The directory (LDAP or Active Directory) when the token is [minted](index.md#glossary), never the credential | A `groups` claim inside an OIDC token is ignored |
 | The device | The [inventory](index.md#glossary), by the connection's source address | A scope that selects `site: dc1` |
 | The command | The device's authorization request | `show version` |
@@ -72,11 +72,11 @@ Wrong attempts are limited:
    is refused until the window ends.
 2. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past.
 3. A successful sign-in resets that person's count.
-4. 5 is below Active Directory's usual lockout, so port49 cannot lock an account.
+4. Keep your directory's lockout threshold above 9. The windows are fixed, so up to 9 failures can land across a window boundary (Active Directory's lockout is commonly 10).
    `port49 directory unlock <person>` clears a person's count.
 
-Only people sign in this way. A workload's directory entry, such as a service account port49 knows as a
-machine, is refused. Workloads use the paths below.
+Only people sign in this way. A workload's directory entry (one that holds a SPIFFE ID in the workload attribute) is
+refused. Workloads use the paths below.
 
 Extending a session at its end needs a fresh authentication event, which on the certificate paths is
 the key's signature over a nonce, so nothing secret crosses the wire again.

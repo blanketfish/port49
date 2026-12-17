@@ -83,7 +83,8 @@ accounts and workload entries are refused.
 1. Each person gets 5 failures, and each source address gets 50, in 15 minutes (`rate_limits`).
 2. Past either limit the answer is `429 sign_in_throttled`.
 3. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past the limit.
-4. At 3am, `port49 directory unlock <principal>` clears one person's count. Run it on your workstation, through your
+4. A successful sign-in clears that person's count.
+5. At 3am, `port49 directory unlock <principal>` clears one person's count. Run it on your workstation, through your
    agent.
 
 ## Enrolling the authenticator

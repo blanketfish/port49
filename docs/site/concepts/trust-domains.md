@@ -65,7 +65,7 @@ proof.
    presents, and `audience` for the API in the access token a service obtains. Each token fits one list,
    and that list decides the domain.
 3. Keep the certificate anchors in unrelated hierarchies. The broker refuses to start if one anchor
-   directly signs the other, and refuses a request whose chain shows a deeper overlap.
+   directly signs the other, and refuses any connection whose chain ends at both.
 4. For workloads, the rules are:
     - A workload never authenticates with a directory password.
     - The verifier's `filter` keeps a person-like service account out.
@@ -92,7 +92,7 @@ proof.
 
 ## port49's own certificates {#your-own-trust-domain}
 
-port49's CA is sealed inside port49. After an OIDC or directory-password sign-in, the broker issues a
+port49 runs a small CA of its own. Its key is a file in each issuing broker's `broker.state_dir`. After an OIDC or directory-password sign-in, the broker issues a
 short-lived certificate. It is the only thing port49 issues.
 
 - Only a broker that holds this CA reads the certificate. Devices never see it.

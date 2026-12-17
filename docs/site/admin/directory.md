@@ -77,7 +77,7 @@ A firewall that dropped its state can leave a directory server open but silent. 
 `broker.directory.query_timeout`, and the broker dials a new connection. You see a brief burst of slow mints, with
 `port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`.
 
-If a server keeps timing out, port49 stops sending it queries for a short while. That happens after
+If a server keeps timing out, port49 stops sending it queries until a probe, every `circuit_breaker.probe_interval` (1m), finds it answering. That happens after
 `circuit_breaker.failure_threshold` faults in a row, and `port49_directory_server_up` then drops to 0.
 
 ## Bind
