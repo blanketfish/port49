@@ -5,13 +5,16 @@ description: Revoke a person, a certificate or a session, close what revocation 
 
 # Revoking access
 
+To [revoke](../concepts/index.md) is to stop someone's access everywhere. To lift is to undo that.
 [Revocation](../concepts/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
 read the answer. Checking your CA's revocation lists is on [Client certificate sign-in](sign-in/x509.md).
 
 ## What you need
 
-Run `port49 login` first. Revoking needs the `revoke_others` right, lifting needs `lift_revocations`, and every write
-but `--mine` needs a press of your security key ([Admin access](admin-access.md)).
+Run all of these on your workstation, through your agent, after `port49 login`.
+
+- Revoking needs the `revoke_others` right, and lifting needs `lift_revocations`.
+- Every write but `--mine` needs a press of your security key ([Admin access](admin-access.md)).
 
 ## Revoking
 
@@ -23,14 +26,21 @@ but `--mine` needs a press of your security key ([Admin access](admin-access.md)
 | one OIDC session | `port49 revoke --sid <sid> --sid-issuer <issuer>` | no |
 | your own sessions | `port49 revoke --mine` | no |
 
-On a terminal, `--principal` asks `revoke <principal> everywhere? ... [y/N]` first; `--yes` skips it, and a script with
-no terminal is not asked. The answer begins with a `target:` line naming the policy subject the principal belongs to.
-If it says `no subject in the policy in force names it`, check the spelling: the mark is written anyway, so a typo of
-a colleague's address revokes nobody. The spellings are on [Identities](../concepts/identities.md).
+What to expect from `--principal`:
 
-`port49 revoke --list` shows what is in force, with each origin (`api <who>` for an operator, `crl <name>` or
-`ocsp <responder>` for a CA's revocation). A `--mine`, `--device` or `--sid` revocation leaves no mark, so it is not
-listed; the decision log's `revoke` record names each, with `revocation.by` of `self`, `key` or a logout. A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.
+1. On a terminal, it asks `revoke <principal> everywhere? ... [y/N]` first. `--yes` skips the question, and a script
+   with no terminal is not asked.
+2. The answer begins with a `target:` line naming the policy subject the [principal](../concepts/index.md) belongs to.
+3. If that line says `no subject in the policy in force names it`, check the spelling. The mark is written anyway, so a
+   typo of a colleague's address revokes nobody. The spellings are on [Identities](../concepts/identities.md).
+
+To see what is in force, run `port49 revoke --list`. Each line has an origin: `api <who>` for an operator, or `crl <name>`
+or `ocsp <responder>` for a CA's revocation.
+
+- A `--mine`, `--device` or `--sid` revocation leaves no mark, so it is not listed. The decision log's `revoke` record
+  names each, with `revocation.by` of `self`, `key` or a logout.
+- A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.
+
 Exit codes, and how to read exit 1 and 3: [Client commands](../reference/client-commands.md#port49-revoke).
 
 ### Name a certificate by file
@@ -46,17 +56,24 @@ port49 revoke: alice.pem: subject "CN=alice,O=Example", issuer "CN=Example Issui
 ```
 
 The file must hold one certificate, PEM or DER. A file with a private key, more than one certificate (a chain would
-revoke the CA's serial and say it did) or more than 1 MiB is refused. The by-hand form is `--cert-issuer DN
---cert-serial HEX`, both required, for when you have no file. The issuer must be spelled as Go prints it (RFC 2253); a
-different spelling matches nothing, and the report says so. The serial is hexadecimal: colons, a `0x` and leading zeros
-are dropped, and digits alone are read as hex, though `openssl` prints a small serial in decimal first
-(`4096 (0x1000)`). The report warns when that may have happened: revoke again with `--cert FILE`, which sends the serial as explicit hex, then lift the
-wrong one.
+revoke the CA's serial and say it did) or more than 1 MiB is refused.
 
-A certificate revocation closes that certificate's held connections, deletes unspent tokens and marks its live
-contexts. The principal's other certificates keep working, except that unspent tokens are deleted by `(device,
-username)`, so they lose theirs on those devices and can mint again. A workload renews under a new serial the mark does
-not name, so revoke the workload's principal too, and the certificate at your CA so it cannot renew.
+With no file, give both `--cert-issuer DN --cert-serial HEX`:
+
+- Spell the issuer as Go prints it (RFC 2253). A different spelling matches nothing, and the report says so.
+- The serial is hexadecimal. Colons, a `0x` and leading zeros are dropped, and digits alone are read as hex.
+- `openssl` prints a small serial in decimal first (`4096 (0x1000)`), which is easy to paste wrong. The report warns
+  when that may have happened. Revoke again with `--cert FILE`, which sends the serial as explicit hex, then lift the
+  wrong one.
+
+What a certificate revocation does:
+
+1. It closes that certificate's held connections.
+2. It deletes the certificate's unspent tokens and marks its live contexts.
+3. The principal's other certificates keep working, except that unspent tokens are deleted by `(device, username)`. They
+   lose theirs on those devices and can mint again.
+4. A workload renews under a new serial that the mark does not name. So revoke the workload's principal too, and revoke
+   the certificate at your CA so it cannot renew.
 
 ### A stolen laptop
 
@@ -83,15 +100,16 @@ A lift needs `lift_revocations` and a touch. It restores nothing: contexts the r
 login with a token minted after the lift joins them. On a principal that is not revoked it answers
 `no such revocation is in force`.
 
-A mark whose origin is `crl <name>` or `ocsp <responder>` was written because the CA revoked the certificate. The
-person is told to request a new one, and no lift is offered. `--lift --cert` is no fix: the next connection checks the
-CA again and is refused, or, with the list stale, answered `certificate_status_unavailable`, or admitted under
-`on_unavailable: allow`. Lift such a mark only after the CA has unrevoked the certificate. A `certificateHold` entry is
-never marked.
+!!! warning "A mark from your CA is not yours to lift"
+    A mark whose origin is `crl <name>` or `ocsp <responder>` was written because the CA revoked the certificate. The
+    person is told to request a new one, and no lift is offered. `--lift --cert` is no fix: the next connection checks
+    the CA again and is refused. With the list stale, it is answered `certificate_status_unavailable`, or admitted under
+    `on_unavailable: allow`. Lift such a mark only after the CA has unrevoked the certificate. A `certificateHold` entry
+    is never marked.
 
 ## Where marks are kept
 
-A standing mark is in the session store and is read by every broker.
+A standing mark is kept in the [session store](../concepts/index.md) and is read by every broker.
 
 - A broker on etcd (the normal split) keeps each mark in the store and a copy in `broker.state_dir`, which puts a mark
   back after a store restore. Back that directory up ([Backup and restore](../operate/backup-and-restore.md)).
@@ -108,8 +126,8 @@ When the file could not be written, the report says `NOT saved to broker.revocat
     Offline revocation stops issuance fleet-wide while the brokers are down. Use it only when no admin can reach a
     running broker.
 
-Run it with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and names the `sudo -u`
-line to use, because the files it writes belong to that user.
+Run it on the broker host, with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and
+names the `sudo -u` line to use, because the files it writes belong to that user.
 
 === "systemd"
 

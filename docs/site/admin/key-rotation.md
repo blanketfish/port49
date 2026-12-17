@@ -35,10 +35,12 @@ keys:
 port49d reads each key file once, when the version comes into force, and holds what it read. So a new version is a new
 file, never an edit.
 
-1. Make the new key as a **new file**, owned and moded as
-   [the secret-file rule](../operate/secrets.md#the-secret-file-rule) says. The command refuses a name that exists,
-   prints where the key is and never the key. The key is 32 hex characters you can type into the device's CLI (`tacacs-server key`, `key`, `secret`); the
-   newline the file ends in is dropped when it is read. Type it in from the file.
+1. On the port49d host, make the new key as a **new file**, owned and moded as
+   [the secret-file rule](../operate/secrets.md#the-secret-file-rule) says. Give each version its own name, such as
+   `core-v1` and `core-v2`. The name is only a convention: the policy's `secret_ref` points at the file. The command
+   refuses a name that exists (`<path> exists; pick a new key id`, exit 1), prints where the key is and never the key.
+   The key is 32 hex characters you can type into the device's CLI (`tacacs-server key`, `key`, `secret`). The newline
+   the file ends in is dropped when it is read. Type it in from the file.
 
     === "systemd"
 
@@ -62,13 +64,15 @@ file, never an edit.
 
     === "Helm"
 
-        Add the key to the device keys Secret as `<ref>_v<N>`, for example `core_v2` (recreate the Secret with both
-        `--from-file` entries, never a literal), or add a remote key and an entry to the ExternalSecret.
+        The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
+        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Recreate the
+        Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
+        ExternalSecret.
 
 2. Edit the policy: the new version becomes `current`, the old one moves to `accept` with a `retire_after` date. Run
    `port49 policy test` and `port49 policy diff` in CI. `policy test` refuses a `secret_ref` outside
    `key_secret_refs`, and `diff` names any version that now points at a different reference.
-3. Apply the policy. A new version is in force for the next packet, and no open connection is cut.
+3. Apply the policy. A new version is in force for the next packet, and no open connection is closed.
 
     === "systemd"
 
@@ -114,45 +118,55 @@ file under a new version.
 
 ### Phase out the old version
 
-`retire_after` is the last day (UTC) an `accept` version admits a device. From midnight after it, the version admits
-none: the device's next packet on it is a struck failure and the connection is reset at once, so its next connections
-meet the strike backoff (`held_refused`). A policy edit that removes a version or moves it to `retired` resets
-connections on it at their next packet, with no strike. `port49 policy test` reports an `accept` version with no
-`retire_after` as indefinitely accepted, which is what rotation exists to prevent.
+`retire_after` is the last day (UTC) an `accept` version admits a device. What happens at the deadline:
 
-To see who is still on the old version:
+1. From midnight after it, the version admits no device.
+2. A device's next packet on it is a struck failure, and the connection is reset at once.
+3. Its next connections meet the strike backoff (`held_refused`).
+
+A policy edit that removes a version or moves it to `retired` resets connections on it at their next packet, with no
+strike. `port49 policy test` reports an `accept` version with no `retire_after` as indefinitely accepted, which is what
+rotation exists to prevent.
+
+To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
+each device and the version it last presented:
 
 ```sh
 port49 keys status --policy policy.yaml --inventory inventory.yaml /var/log/port49/port49d.log
 ```
 
-It infers, from each device's latest validated login, which version the device presented. The same fact is the gauge
-`port49_key_version_devices{key_ref,version}` and, for how long is left, `port49_key_retirement_seconds`. The alerts
+It infers the version from each device's latest validated login. The same fact is the gauge
+`port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts
 [port49_key_retirement_within_7d](../reference/alerts.md#port49_key_retirement_within_7d) and
 [port49_key_retirement_within_1d](../reference/alerts.md#port49_key_retirement_within_1d) fire before a device is locked
 out ([metrics](../reference/metrics.md)).
 
-A device that cannot log in after a rotation: `port49d keys-diagnose --device NAME --capture FILE` takes a capture of the
-device's first packet, tries every version port49d holds, retired ones included, and says which validates. It prints no
-byte of the packet or of a key.
+If a device cannot log in after a rotation, run this on the port49d host. It takes a capture of the device's first
+packet, tries every version port49d holds (retired ones too) and says which one validates. It prints no byte of the
+packet or of a key:
 
-A key held by exactly one device is reported under `key_ref="single_device"` and `version="any"`, because a metric label never names a
-device: `port49 keys status` says which device is on which version. The name is reserved
+```sh
+port49d keys-diagnose --device NAME --capture FILE
+```
+
+A key held by exactly one device is reported under `key_ref="single_device"` and `version="any"`, because a metric label
+never names a device. `port49 keys status` says which device is on which version. The name is reserved
 ([inventory](../reference/config/inventory.md), [metrics](../reference/metrics.md)).
 
 ## The `encryption:` key
 
-port49 seals tokens, receipts, contexts, directory memberships and pins, and second-factor records at rest under
-`encryption.current`. `encryption.previous` is an optional second key that records can still be opened with, which is
-what makes rotation possible. Both are 32 bytes ([reference](../reference/config/port49d.md#encryption)). Every region
-holds the same set, and the key is the same value in port49d and in the broker.
+port49 seals tokens, [receipts](../concepts/index.md), [contexts](../concepts/index.md), directory memberships and
+directory pins (the record that ties a principal to its directory entry), and second-factor records at rest under `encryption.current`. `encryption.previous` is an optional
+second key that records can still be opened with, which is what makes rotation possible. Both are 32 bytes
+([reference](../reference/config/port49d.md#encryption)). Every region holds the same set, and the key is the same value
+in port49d and in the broker.
 
-**Always give a new key a new id.** The ids label every sealed record. port49 refuses a `previous` whose id equals
-`current`'s, but it cannot see a new secret put under an old id: records sealed earlier then fail to open, with no
-warning at the start.
+!!! warning "Always give a new key a new id"
+    The ids label every sealed record. port49 refuses a `previous` whose id equals `current`'s, but it cannot see a new
+    secret put under an old id. Records sealed earlier then fail to open, with no warning at the start.
 
-Rotation is three steps. **Finish each step in every region, on every port49d and every port49-broker, before you
-begin the next.** Each is a configuration change and a restart.
+Rotation is three steps. Finish each step in every region, on every port49d and every port49-broker, before you begin
+the next. Each is a configuration change and a restart.
 
 1. **Add the new key as `previous`** everywhere. The old key stays `current`. Nothing is sealed under the new key yet,
    but every process can now open what either key seals.
@@ -160,9 +174,12 @@ begin the next.** Each is a configuration change and a restart.
    can still open the new records, because step 1 gave it the key.
 3. **Remove `previous`** everywhere, only when [the waits below](#before-step-3) are over.
 
-The order cannot change. In step 1 no process seals under the new key. In step 2 every process holds both keys, so the
-swap can go one process at a time. Step 3 is the only step that makes records unreadable, so it is last: run early, it
-opens nothing a not-yet-swapped neighbor still seals under the old key.
+The order cannot change:
+
+- In step 1 no process seals under the new key.
+- In step 2 every process holds both keys, so the swap can go one process at a time.
+- Step 3 is the only step that makes records unreadable, so it is last. Run early, a process that dropped `previous` could not
+  open what a not-yet-swapped neighbor still seals under the old key.
 
 === "systemd"
 
@@ -200,8 +217,8 @@ opens nothing a not-yet-swapped neighbor still seals under the old key.
     --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
     refuses a `previous` with no file, the same id, or the same file as `current`.
 
-A process whose keys lack the id the directory store currently holds refuses to start, naming the store and the id. See
-also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
+A process whose keys lack the id the [directory store](../concepts/index.md) currently holds refuses to start, naming
+the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
 ??? info "A process that starts without the session store's key"
     The start goes on: port49d (and `port49-broker`, in its own name) says so, sessions sealed under that key are
@@ -230,7 +247,7 @@ re-sealed by the broker's scheduled directory pass (every `refresh_interval`); t
     - `session.max_session_age_default` plus `session.grace_window` (12 hours plus 10 minutes by default; a policy role
       can only lower it);
     - `receipt_max_age` (2 hours by default);
-    - `session.staleness_ceiling` (4 hours by default, the age of the snapshots a stopped process is read from);
+    - `session.staleness_ceiling` (4 hours by default, the longest port49 will serve from a saved copy);
     - 20 minutes (a token lives at most 15, and the idempotency records that carry minted tokens are kept under 20);
     - the **directory membership lease** (24 hours: `broker.directory.grace` is capped at 24 hours, and the lease is
       the larger of the two).
@@ -245,10 +262,11 @@ re-sealed by the broker's scheduled directory pass (every `refresh_interval`); t
     step-2 restart (`port49_directory_pins_reseal_last_complete_timestamp_seconds` later than that restart) **with
     `port49_directory_pins_sealed_previous` at 0.**
 
-    - Read both on the replica that holds the keyspace (`port49_store_keyspace_held` 1), because a replica that handed
-      it over keeps its last pass's values until it restarts. Any region's holder will do.
-    - The gauges are absent until a runner completes its first pass after it starts, and on a single shared store,
-      where a membership record has a lease and there is no pin to re-seal.
+    - Read both on the replica that holds the store's records for its region (`port49_store_keyspace_held` 1). A
+      replica that handed them to another process keeps its last pass's values until it restarts. Any region's holder
+      will do.
+    - The gauges are absent until the process that re-seals pins completes its first pass after it starts. They are
+      also absent on a single shared store, where a membership record has a lease and there is no pin to re-seal.
 
     Its budget is half `refresh_interval`, so a large fleet can take several intervals to finish its first pass. While
     step 2 rolls out, regions on different `current` keys move pins back and forth: finish step 2 promptly. The lines
