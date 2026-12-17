@@ -783,22 +783,6 @@ func TestL59ListingEmpty(t *testing.T) {
 	}
 }
 
-func TestL59DialRefused(t *testing.T) {
-	for _, c := range []struct {
-		err  error
-		want bool
-	}{
-		{errors.New("SSH to the NETCONF port 830: dial tcp 10.0.0.1:830: connect: connection refused"), true},
-		{errors.New("dial tcp 10.0.0.1:830: i/o timeout"), false},
-		{errors.New("ssh: unable to authenticate"), false},
-		{nil, false},
-	} {
-		if got := l59DialRefused(c.err); got != c.want {
-			t.Errorf("%v: got %v want %v", c.err, got, c.want)
-		}
-	}
-}
-
 func TestL59ExcerptKeepsTheVerdictLine(t *testing.T) {
 	var lines []string
 	for i := 0; i < 30; i++ {
@@ -924,5 +908,33 @@ func TestL59HostCertFingerprint(t *testing.T) {
 	}
 	if _, fp2, _ := l59HostCert(); fp2 == fp {
 		t.Error("two runs made the same certificate; the key must be made per run")
+	}
+}
+
+func TestL59NetconfOff(t *testing.T) {
+	none := []l59Listener{{Addr: "*", Port: 22}, {Addr: "*", Port: 3000}}
+	on := append(slices.Clone(none), l59Listener{Addr: "*", Port: 830})
+	for _, c := range []struct {
+		name string
+		ls   []l59Listener
+		err  error
+		want bool
+	}{
+		{"reset", none, errors.New("SSH to the NETCONF port 830: read: connection reset by peer"), true},
+		{"refused", none, errors.New("dial tcp 10.0.0.1:830: connect: connection refused"), true},
+		{"eof", none, errors.New("ssh: handshake failed: EOF"), true},
+		{"listener still up", on, errors.New("read: connection reset by peer"), false},
+		{"timeout", none, errors.New("dial tcp 10.0.0.1:830: i/o timeout"), false},
+		{"auth", none, errors.New("ssh: unable to authenticate"), false},
+		{"hello", none, nil, false},
+		{"hello, listener up", on, nil, false},
+	} {
+		got, why := l59NetconfOff(c.ls, c.err)
+		if got != c.want {
+			t.Errorf("%s: got %v (%s) want %v", c.name, got, why, c.want)
+		}
+		if why == "" {
+			t.Errorf("%s: no reason given", c.name)
+		}
 	}
 }

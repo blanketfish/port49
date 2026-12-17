@@ -626,3 +626,31 @@ func l59WaitListener(listeners func() []l59Listener, port int, total, every time
 		time.Sleep(every)
 	}
 }
+
+var l59EOFRe = regexp.MustCompile(`(?i)\beof\b`)
+
+// l59NetconfOff is whether the NETCONF service reads as off after `netconf ssh`
+// is deleted, and why or why not. The spec (§15 L59) defines the condition as
+// "with the NETCONF service off (`netconf ssh` deleted)": a configuration state,
+// not a refused TCP connect. Through vrnetlab, port 830 on the container is
+// QEMU's forward, which always accepts, so a refusal cannot occur. Off is read
+// from the device and the dial together: no listener on port 830 in `show
+// system connections inet`, and a dial that ended in a reset, a refusal or an
+// EOF with no NETCONF hello. A hello, a timeout or an authentication error does
+// not show it off.
+func l59NetconfOff(ls []l59Listener, dialErr error) (bool, string) {
+	for _, l := range ls {
+		if l.Port == 830 {
+			return false, fmt.Sprintf("the device still listens on port 830 (%s)", l.Addr)
+		}
+	}
+	if dialErr == nil {
+		return false, "a NETCONF hello came back"
+	}
+	msg := strings.ToLower(dialErr.Error())
+	switch {
+	case strings.Contains(msg, "connection reset"), strings.Contains(msg, "connection refused"), l59EOFRe.MatchString(msg):
+		return true, "no listener on port 830, and the dial ended without a hello: " + dialErr.Error()
+	}
+	return false, "the dial's end does not show the service off: " + dialErr.Error()
+}

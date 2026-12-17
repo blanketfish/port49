@@ -189,12 +189,6 @@ func l59ListingEmpty(out string) bool {
 	return true
 }
 
-// l59DialRefused is whether a dial error is the port refusing the connection:
-// the only error that shows a service off. A timeout or a login failure does not.
-func l59DialRefused(err error) bool {
-	return err != nil && strings.Contains(strings.ToLower(err.Error()), "connection refused")
-}
-
 // l59WaitHello waits up to a minute for a break-glass NETCONF hello on 830.
 func (l *lab) l59WaitHello() error {
 	var last error
@@ -360,32 +354,34 @@ func TestL59CLI(t *testing.T) {
 		} else {
 			// Proved off by the same break-glass dial. A hello is INVALID: the
 			// cells would measure a device with NETCONF on.
-			// Only a refused connection proves it off: a timeout or an auth
-			// error says nothing about the service.
-			var dialErr error
+			// Off per l59NetconfOff: no listener on 830 in the device's own
+			// connection table, and a dial that ended without a hello. Through
+			// vrnetlab a refusal cannot occur (see l59NetconfOff).
+			_, listeners := l.l59Mgmt(t)
 			off, helloSeen := false, false
+			var why string
 			for i := 0; i < 6 && !off; i++ {
 				n, _, err := l.netconfDialPort(breakglassUser, breakglassPassword, "830")
 				if err == nil {
 					n.Close()
 					helloSeen = true
 				} else {
-					helloSeen, dialErr = false, err
-					if l59DialRefused(err) {
-						off = true
-						break
-					}
+					helloSeen = false
+				}
+				off, why = l59NetconfOff(listeners(), err)
+				if off {
+					break
 				}
 				time.Sleep(5 * time.Second)
 			}
 			switch {
 			case off:
 				offWord = ""
-				notes = append(notes, "port 830 after the delete: "+evidence(dialErr.Error()))
+				notes = append(notes, "NETCONF off after the delete: "+evidence(why))
 			case helloSeen:
 				t.Fatalf("INVALID: a break-glass NETCONF hello still came back on port 830 after the delete")
 			default:
-				offWord = "not measured: port 830 was not shown refused: " + evidence(dialErr.Error())
+				offWord = "not measured: NETCONF was not shown off: " + evidence(why)
 				notes = append(notes, offWord)
 			}
 		}
