@@ -164,7 +164,8 @@ func TestDeviceDebugRedactionCompileFailureWithholdsEveryLine(t *testing.T) {
 
 // Overlapping occurrences of two forms never leave a piece of either: the
 // first probe has a regexp form that moves the combined scan past an indexed
-// form; the second two indexed forms that overlap.
+// form; the second two indexed forms that overlap; the last two regexp forms
+// that overlap, which a non-overlapping regexp advance would leave a tail of.
 func TestDeviceDebugRedactionOverlappingFormsLeaveNoTail(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -175,6 +176,8 @@ func TestDeviceDebugRedactionOverlappingFormsLeaveNoTail(t *testing.T) {
 		{"regexp then indexed", []string{"qrst", "stuvwxyz01", "0123456789abcdefghij"}, "qrstuvwxyz0123456789abcdefghij", "<redacted>"},
 		{"indexed then indexed", []string{"abcdefghij", "efghijklmnopqrstuvwxyz"}, "abcdefghijklmnopqrstuvwxyz", "<redacted>"},
 		{"indexed hides regexp", []string{"abcdefghij", "ghijklm"}, "abcdefghijklm", "<redacted>"},
+		// Two regexp forms that overlap: the regexp scan must try every start.
+		{"regexp then regexp", []string{"xxxxxxxxqr", "qrst", "stuvw"}, "xxxxxxxxqrstuvw", "<redacted>"},
 	}
 	for _, c := range cases {
 		if got := ddRedactSecrets(c.forms)(c.line); got != c.want {
