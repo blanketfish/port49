@@ -18,7 +18,13 @@ import (
 // around every deny port49 sends: `<get-configuration>` past `deny show
 // configuration **`.
 //
-// Whether it is sufficient is unmeasured (L59, open). With `netconf ssh`
+// L59 measured it (2026-12-17, tests/lab/results/L59-cli-juniper_*.md): with
+// `netconf ssh` deleted there was no listener on port 830, yet the control
+// (same bits, no deny) still opened NETCONF from the CLI with `xml-mode
+// netconf need-trailer` and read the configuration, so services-off alone is
+// not sufficient. Under set 1.1.0 this is bounded by option C: no
+// deny-guarded composition is sent, so the RPC reach is the bits'. With
+// `netconf ssh`
 // still configured, a projected CLI session opened NETCONF itself by typing
 // `xml-mode netconf need-trailer` and ran a native RPC its deny did not name,
 // within its bits (`view` without view-configuration got an empty
@@ -133,12 +139,13 @@ func groupSign(line string) bool {
 // 44 rulings 1 and 6).
 func NetconfForbidden(d Dialect) bool { return RPCServicesChecked(d) && len(d.RPCEntryDenies) == 0 }
 
-// rpcPastEntryDeny are the services that run RPCs and that no lab cell
-// measured set 1.2.0's entry deny closing, each a finding wherever its word
-// appears: REST (the lab's tunnel reached it in no cell, the control's
-// included, so G2 kept it; tests/lab/results/L26c-scripts-juniper_*.md),
-// J-Web and JET/gRPC/gNMI (no cell measures them), the XML API and
-// outbound-ssh (decision 44 ruling 6, *provisional on L59*).
+// rpcPastEntryDeny are the services that run RPCs, each a finding wherever
+// its word appears. L59 measured set 1.2.0's entry deny closing rest,
+// xnm-clear-text, xnm-ssl and outbound-ssh on both images
+// (tests/lab/results/L59-juniper_*.md); they stay findings until the
+// follow-up code PR passes them (decision 44 ruling 6, 2026-12-17). xnm-ssh
+// is absent on both releases, and J-Web and JET/gRPC/gNMI have no cell, so
+// those stay findings as unmeasured.
 var rpcPastEntryDeny = []string{"rest", "web-management", "extension-service", "xnm-ssh", "xnm-ssl",
 	"xnm-clear-text", "outbound-ssh"}
 
@@ -164,9 +171,11 @@ var rpcPastEntryDeny = []string{"rest", "web-management", "extension-service", "
 // 2026-10-12); dhcp and dhcp-local-server serve addresses; dns is a DNS
 // proxy and dynamic-dns a client updating one; finger answers who is logged
 // in; ftp serves files to a user who logs in; static-subscribers, subscriber-management and
-// subscriber-management-helper run broadband subscriber sessions. Whether a
-// `show configuration` deny holds against a file read of /config through
-// ftp, or ssh's sftp-server, is unmeasured (L59, open). The hierarchy's
+// subscriber-management-helper run broadband subscriber sessions. L59
+// measured /config unreadable over ftp, scp and sftp for a class holding
+// `clear network trace view view-configuration`, with or without the deny,
+// where break-glass read it (tests/lab/results/L59-files-juniper_*.md). The
+// hierarchy's
 // others stay off it: tftp-server serves files with no login, and
 // service-deployment, outbound-https, grpc-tunnel, webapi, flow-tap-dtcp,
 // jeb, http, netproxy, reverse, resource-monitor, bbe-stats-service and

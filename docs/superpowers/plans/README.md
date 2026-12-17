@@ -5853,8 +5853,13 @@ each task reviewed, most through one to three fix rounds. The ledger is
 - **Carried:**
   - **L59 (closed 2026-12-17):** REST, the XML API, `outbound-ssh`, the `/config` file reads and
     the NETCONF-off `xml-mode` cell were measured, and a readonly writes a file with `| save` or
-    the pager's `s` (`tests/lab/results/L59-*-juniper_*.md`). `rest`, the XML API and
-    `outbound-ssh` still fail check-config; passing them is a later plan's call.
+    the pager's `s` (`tests/lab/results/L59-*-juniper_*.md`).
+  - **Follow-up code PR: pass the four measured services.** `rest`, `xnm-clear-text`, `xnm-ssl`
+    and `outbound-ssh` fail check-config (`rpcPastEntryDeny`, `internal/platform/services.go`).
+    L59 measured the entry deny closing each on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15
+    (`L59-juniper_vjunos-router.md`, `L59-juniper_vsrx.md`). The PR passes them when the set
+    sends that deny. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
+    unmeasured (decision 44 ruling 6).
   - **`display inheritance` and a parked group:** whether it prints a `deactivate` or `protect
     apply-groups` line is unmeasured (review M4). check-config refuses one; its message names a
     parked group application as a cause and the remedy. The cell is `set apply-groups
@@ -5944,9 +5949,9 @@ each task reviewed, most through one to three fix rounds. The ledger is
     once; different files for one device are each checked. It prints `batch: N configurations
     checked, M failed`, lists the failed files, and exits 1 if any failed.
   - **Management services under 1.2.0.** NETCONF no longer fails check-config. Under `system
-    services`, `netconf`, `ssh` (with any option, `sftp-server` included; L59 measured `/config` unreadable over sftp) and
+    services`, `netconf`, `ssh` (with any option, `sftp-server` included; L59 measured `/config` unreadable over sftp for the measured class) and
     `telnet` pass with any option, and so do `database-replication`, `dhcp`, `dhcp-local-server`,
-    `dns`, `dynamic-dns`, `finger`, `ftp` (L59 measured `/config` unreadable over ftp), `static-subscribers`,
+    `dns`, `dynamic-dns`, `finger`, `ftp` (L59 measured `/config` unreadable over ftp for the measured class), `static-subscribers`,
     `subscriber-management` and `subscriber-management-helper`. Any other service there fails, and
     the finding quotes it: `service-deployment`, `outbound-https`, `tftp-server` or one port49 has
     never heard of. If one of yours serves no management session, report it and it is added with its
@@ -5954,7 +5959,8 @@ each task reviewed, most through one to three fix rounds. The ledger is
     (under 1.1.0 it was not read before). REST (`rest`), J-Web (`web-management`), JET/gRPC
     (`extension-service`), the XML API (`xnm-ssh`, `xnm-ssl`, `xnm-clear-text`) and `outbound-ssh`
     still fail wherever they are written. L59 (closed 2026-12-17) measured the `junoscript` deny
-    closing REST and the XML API; they stay findings until a plan passes them.
+    closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`; they stay findings until the
+    follow-up code PR (Carried, 9b1) passes them.
   - **No new reason code, metric or config key in `port49d.yaml`.** The decision log records the
     reply as before; the `junoscript` deny appears in it.
 

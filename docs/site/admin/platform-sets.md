@@ -20,8 +20,9 @@ and `show` print the newest set unless you pass `--set` or the policy. Only `jun
 The [Junos page](devices/juniper-junos.md) lists the two images these were measured on and links each note.
 
 !!! note "Measured"
-    Under set 1.2.0's reply, REST, the XML API and `outbound-ssh` were closed, and a readonly or operator could not
-    read `/config` over `scp`, `sftp` or `ftp` ([L59](../reference/lab-register.md#l59), closed). A readonly can still
+    Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed. A user
+    with the measured bits (`view`, `view-configuration`, `clear`, `network`, `trace`) could not read `/config` over
+    `scp`, `sftp` or `ftp`, with or without the deny ([L59](../reference/lab-register.md#l59), closed). A readonly can still
     write a file with `| save` or the pager's `s`. This holds on the two images measured; what these replies do on a Junos
     release or hardware family the lab did not run is unknown. Test a policy on the device before you rely on it there.
 
