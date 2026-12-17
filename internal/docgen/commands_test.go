@@ -2,6 +2,7 @@ package docgen
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -108,5 +109,31 @@ func TestTheLinkIndex(t *testing.T) {
 		if !strings.ContainsAny(k, "._") {
 			t.Errorf("%q is linked, and is a bare word", k)
 		}
+	}
+}
+
+// Every flag a command's usage text names is a flag its flag set registers, so the hand-written usage cannot
+// keep a flag the code dropped or renamed.
+func TestEveryUsageFlagIsARealFlag(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?:^|[\s\[(|])(--?[A-Za-z][A-Za-z0-9-]*)`)
+	checked := 0
+	for _, c := range cs {
+		have := map[string]bool{}
+		for _, f := range c.Flags {
+			have["-"+f.Name], have["--"+f.Name] = true, true
+		}
+		for _, m := range re.FindAllStringSubmatch(c.Usage, -1) {
+			checked++
+			if !have[m[1]] {
+				t.Errorf("%s: its usage names %s, which no flag set of it registers", c.Name, m[1])
+			}
+		}
+	}
+	if checked < 100 {
+		t.Errorf("checked only %d usage flags; the scan is broken", checked)
 	}
 }

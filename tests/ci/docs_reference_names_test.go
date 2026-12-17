@@ -147,7 +147,8 @@ func TestEveryDottedConfigKeyTheDocsNameIsInASchema(t *testing.T) {
 	}
 }
 
-// commandFlags is each command's flags from docgen: the flag sets' own, and every flag its usage names.
+// commandFlags is each command's flags from docgen: the flag sets' own and nothing else, so a renamed flag is not
+// excused by hand-written usage text (docgen's TestEveryUsageFlagIsARealFlag holds the two together).
 func commandFlags(t *testing.T) (words map[string]bool, flags map[string]map[string]bool) {
 	t.Helper()
 	cs, err := docgen.Commands(repoRoot)
@@ -155,14 +156,10 @@ func commandFlags(t *testing.T) (words map[string]bool, flags map[string]map[str
 		t.Fatal(err)
 	}
 	words, flags = map[string]bool{}, map[string]map[string]bool{}
-	flagRE := regexp.MustCompile(`(?:^|[\s\[(|])(--?[A-Za-z][A-Za-z0-9-]*)`)
 	for _, c := range cs {
 		fl := map[string]bool{}
 		for _, f := range c.Flags {
 			fl["-"+f.Name], fl["--"+f.Name] = true, true
-		}
-		for _, m := range flagRE.FindAllStringSubmatch(c.Usage, -1) {
-			fl[m[1]] = true
 		}
 		flags[c.Name] = fl
 		words[strings.Fields(c.Name)[0]] = true
