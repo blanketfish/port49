@@ -371,7 +371,9 @@ func yesNoClaims(t, heading string, add func(key, label, verdict string)) {
 		if len(claim) < 3 || len(claim) > 140 {
 			continue
 		}
-		add(heading+"\x00yn\x00"+claim, labelFor(heading, claim), t[m[2]:m[3]])
+		// A duration inside the claim ("seen within 30s of the commit") is a setting a rerun moves, so the key
+		// carries <d>, not the number; the label keeps the text.
+		add(heading+"\x00yn\x00"+durationRe.ReplaceAllString(claim, "<d>"), labelFor(heading, claim), t[m[2]:m[3]])
 	}
 }
 

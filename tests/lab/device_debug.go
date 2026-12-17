@@ -354,20 +354,136 @@ func ddHexForms(secrets []string) []string {
 	return out
 }
 
+// ddPrefixLen is the key length of the literal index: a form of pure ASCII and
+// at least this many bytes is found by its first ddPrefixLen bytes.
+const ddPrefixLen = 8
+
+// ddASCIILower lowercases A-Z only, so byte offsets in the copy match the line.
+func ddASCIILower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
+
+func ddIsASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// ddCompileRedact compiles the regexp of the short and non-ASCII forms. It is a
+// variable so a test can make the compile fail.
+var ddCompileRedact = regexp.Compile
+
 // ddRedactSecrets compiles forms once into a function that replaces every one
-// of them in a line with <redacted>, leftmost and longest. It is a variable so
-// the fail-closed test can break it.
+// of them in a line with <redacted>, leftmost and longest, any case. Long ASCII
+// forms are found by a literal index on their first ddPrefixLen bytes, so a
+// pool of thousands costs one map lookup per byte of line, not a regexp that
+// can pass Go's size limit. The rest (short or non-ASCII) go in one (?i)
+// regexp. Both match the original line; their spans are merged into one
+// <redacted> each. If the regexp cannot be compiled the function withholds
+// every line whole: a scrub it cannot trust never passes text on. It is a
+// variable so the fail-closed test can break it.
 var ddRedactSecrets = func(forms []string) func(string) string {
 	if len(forms) == 0 {
 		return func(s string) string { return s }
 	}
-	quoted := make([]string, len(forms))
-	for i, f := range forms {
-		quoted[i] = regexp.QuoteMeta(f)
+	seen := make(map[string]bool, len(forms))
+	index := map[string][]string{}
+	var parts []string
+	for _, f := range forms {
+		low := ddASCIILower(f)
+		if f == "" || seen[strings.ToLower(f)] {
+			continue
+		}
+		seen[strings.ToLower(f)] = true
+		if len(f) >= ddPrefixLen && ddIsASCII(f) {
+			index[low[:ddPrefixLen]] = append(index[low[:ddPrefixLen]], low)
+			continue
+		}
+		parts = append(parts, regexp.QuoteMeta(f))
 	}
-	re := regexp.MustCompile(`(?i)` + strings.Join(quoted, "|"))
-	re.Longest()
-	return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
+	for _, c := range index {
+		slices.SortStableFunc(c, func(a, b string) int { return len(b) - len(a) })
+	}
+	var re *regexp.Regexp
+	if len(parts) > 0 {
+		var err error
+		if re, err = ddCompileRedact(`(?i)` + strings.Join(parts, "|")); err != nil {
+			return func(string) string { return ddRedacted }
+		}
+		re.Longest()
+	}
+	if len(index) == 0 {
+		if re == nil {
+			return func(s string) string { return s }
+		}
+		return func(s string) string { return re.ReplaceAllLiteralString(s, ddRedacted) }
+	}
+	return func(s string) string {
+		// U+017F and U+212A fold to s and k under (?i) but not under the ASCII
+		// index: a line with one is withheld whole rather than half scrubbed.
+		if strings.ContainsAny(s, "ſK") {
+			return ddRedacted
+		}
+		// Every start is tried, so a form hidden behind another match is still
+		// found; the merge below unions the spans.
+		var spans [][2]int
+		low := ddASCIILower(s)
+		for i := 0; i+ddPrefixLen <= len(low); i++ {
+			for _, c := range index[low[i:i+ddPrefixLen]] {
+				if strings.HasPrefix(low[i:], c) {
+					spans = append(spans, [2]int{i, i + len(c)})
+					break
+				}
+			}
+		}
+		if re != nil {
+			for i := 0; i < len(s); {
+				m := re.FindStringIndex(s[i:])
+				if m == nil {
+					break
+				}
+				spans = append(spans, [2]int{i + m[0], i + m[1]})
+				i += m[0] + 1
+			}
+		}
+		if len(spans) == 0 {
+			return s
+		}
+		slices.SortFunc(spans, func(a, b [2]int) int {
+			if a[0] != b[0] {
+				return a[0] - b[0]
+			}
+			return b[1] - a[1]
+		})
+		var out strings.Builder
+		pos := 0
+		cur := spans[0]
+		emit := func(sp [2]int) {
+			out.WriteString(s[pos:sp[0]])
+			out.WriteString(ddRedacted)
+			pos = sp[1]
+		}
+		for _, sp := range spans[1:] {
+			if sp[0] < cur[1] {
+				cur[1] = max(cur[1], sp[1])
+				continue
+			}
+			emit(cur)
+			cur = sp
+		}
+		emit(cur)
+		out.WriteString(s[pos:])
+		return out.String()
+	}
 }
 
 // ddStrippedHex is whether line, its separators removed, holds the hex of a

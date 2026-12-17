@@ -146,6 +146,12 @@ func poolSecrets() []string {
 // writes no note either. The matched value is never printed.
 func (l *lab) entryResult(t *testing.T, entry, claim, observation string) {
 	t.Helper()
+	l.entryResultIn(t, "", entry, claim, observation)
+}
+
+// entryResultIn is entryResult writing under tests/lab/results/<sub>.
+func (l *lab) entryResultIn(t *testing.T, sub, entry, claim, observation string) {
+	t.Helper()
 	if t.Failed() {
 		t.Logf("%s: no note is written: the run failed", entry)
 		obs := labcreds.RedactNote(observation)
@@ -159,7 +165,7 @@ func (l *lab) entryResult(t *testing.T, entry, claim, observation string) {
 	if err := leakIn(claim+"\n"+observation, poolSecrets()); err != nil {
 		t.Fatalf("%s: the note is withheld: %v", entry, err)
 	}
-	l.result(t, entry, claim, observation)
+	l.resultIn(t, sub, entry, claim, observation)
 }
 
 // xnmHelloCell reads what the xnm-ssh service sent first: the JUNOScript
@@ -186,11 +192,6 @@ func xnmFirstCell(greeting string, closed, permitted bool) string {
 	}
 	return cell
 }
-
-// xnmClosed is a refusal read from a closed channel alone: the device said
-// nothing, so it is a deny only if the device was demonstrably alive after it
-// (xnmSettle).
-const xnmClosed = "refused (session closed)"
 
 // xnmAlive says whether the device demonstrably stayed up across the xnm-ssh
 // cells: the control got a result after W's cells, and the boot time read
@@ -315,6 +316,29 @@ func (o *xnmOut) wait(d time.Duration, want ...string) string {
 	}
 }
 
+// waitFrom is wait over the bytes from offset from on: it returns them once
+// they hold one of want (compared in lower case) or the channel has closed
+// (timedOut false), or when d has passed (timedOut true). Bytes before from
+// never end the wait.
+func (o *xnmOut) waitFrom(from int, d time.Duration, want ...string) (tail string, closed, timedOut bool) {
+	deadline := time.Now().Add(d)
+	for {
+		closed = o.isClosed() // read first: a close seen here has all its bytes in the buffer
+		got := o.String()
+		if from > len(got) {
+			from = len(got)
+		}
+		tail = got[from:]
+		if containsAny(strings.ToLower(tail), want) || closed {
+			return tail, closed, false
+		}
+		if time.Now().After(deadline) {
+			return tail, closed, true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 // xnmClientHello opens a JUNOScript session: the XML declaration and the
 // <junoscript> element the client answers the device's greeting with.
 const xnmClientHello = `<?xml version="1.0" encoding="us-ascii"?>` + "\n" +
@@ -322,12 +346,12 @@ const xnmClientHello = `<?xml version="1.0" encoding="us-ascii"?>` + "\n" +
 
 // entryXnm opens a JUNOScript session over the device's xnm-ssh service
 // (TCP 3220) with the next token: the SSH connection rides break-glass's
-// direct-tcpip channel to 127.0.0.1:3220 inside the VM, as REST's does, so
-// no port needs forwarding through vrnetlab. It reads the device's greeting,
+// direct-tcpip channel to target (127.0.0.1:3220 for L26c) inside the VM, as
+// REST's does, so no port needs forwarding through vrnetlab. It reads the device's greeting,
 // sends the client's and `get-software-information`, and records hello,
 // refused or the result. The tunnel is break-glass's; the session is the
 // class's token.
-func (l *lab) entryXnm(t *testing.T, r l26cRun) {
+func (l *lab) entryXnm(t *testing.T, r l26cRun, target, rpcKey, rpc string) {
 	t.Helper()
 	const key = "xnm-ssh"
 	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
@@ -336,16 +360,18 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun) {
 		return
 	}
 	defer tunnel.Close()
+	defer l59MarkTunnel(r, tunnel, key, rpcKey) // L59's closed-session grade needs it; L26c ignores the extra keys
 	off := l.mark()
 	user, secret := l.nextLogin(t)
-	nc, err := tunnel.Dial("tcp", "127.0.0.1:3220")
+	r.setLogin(user)
+	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
-		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to 3220: "+oneLine(err.Error())
+		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error())
 		return
 	}
 	cfg := labSSHConfig(user, secret)
 	cfg.Timeout = 60 * time.Second
-	sc, chans, reqs, err := ssh.NewClientConn(nc, "127.0.0.1:3220", cfg)
+	sc, chans, reqs, err := ssh.NewClientConn(nc, target, cfg)
 	if err != nil {
 		nc.Close()
 		cell := "not observed"
@@ -393,9 +419,9 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun) {
 	if r.cells[key] != "hello" {
 		return
 	}
-	fmt.Fprint(stdin, xnmClientHello+"<rpc><get-software-information/></rpc>\n")
+	fmt.Fprint(stdin, xnmClientHello+"<rpc>"+rpc+"</rpc>\n")
 	reply := strings.TrimPrefix(out.wait(60*time.Second, "</rpc-reply>", "<xnm:error"), greeting)
-	r.outs[xnmRPCKey], r.cells[xnmRPCKey] = firstLines(reply, 12), xnmRPCCell(reply, out.isClosed())
+	r.outs[rpcKey], r.cells[rpcKey] = firstLines(reply, 12), xnmRPCCell(reply, out.isClosed())
 	fmt.Fprint(stdin, "</junoscript>\n")
 }
 
@@ -459,7 +485,7 @@ func TestL26cEntryXnm(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: port49d with %s: %v", v.name, v.attrs, err)
 			}
-			l.entryXnm(t, r)
+			l.entryXnm(t, r, "127.0.0.1:3220", xnmRPCKey, "<get-software-information/>")
 		}
 		bootAfter := l.entryUptime(t)
 		alive, aliveWhy := xnmAlive(bootBefore, bootAfter, runs["C"].cells[xnmRPCKey], time.Since(started))

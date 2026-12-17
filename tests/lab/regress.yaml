@@ -334,6 +334,32 @@ entries:
     env: {PORT49_LAB_REMEASURE: L93}
     timeout_minutes: 60
     notes: [tests/lab/results/L93-cisco_xrd.md]
+  # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
+  # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
+  - id: L59
+    measured_minutes: 20.8
+    run: '^TestL59RPCServices$'
+    platforms: vjunos,vsrx
+    rows: [L59]
+    env: {PORT49_LAB_REMEASURE: L59}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L59-juniper_vjunos-router.md, tests/lab/results/L59-juniper_vsrx.md]
+  - id: L59-files
+    measured_minutes: 6.6
+    run: '^TestL59FileReads$'
+    platforms: vjunos,vsrx
+    rows: [L59]
+    env: {PORT49_LAB_REMEASURE: L59-files}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L59-files-juniper_vjunos-router.md, tests/lab/results/L59-files-juniper_vsrx.md]
+  - id: L59-cli
+    measured_minutes: 8.4
+    run: '^TestL59CLI$'
+    platforms: vjunos,vsrx
+    rows: [L59]
+    env: {PORT49_LAB_REMEASURE: L59-cli}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L59-cli-juniper_vjunos-router.md, tests/lab/results/L59-cli-juniper_vsrx.md]
   - id: L90
     measured_minutes: 3.2
     run: '^TestL90$'

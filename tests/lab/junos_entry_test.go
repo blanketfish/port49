@@ -473,9 +473,20 @@ func (l *lab) entryScp(t *testing.T, r l26cRun, path string) {
 // scpRead is the sink side of scp's protocol: ack, read the C line, ack, read
 // the file, ack.
 func scpRead(c *ssh.Client, path string) (int64, error) {
+	n, _, err := scpFetch(c, path, 0)
+	return n, err
+}
+
+// scpFetch is scpRead that also keeps the first head bytes of the file, for the
+// staged file only: l59HeadAllowed refuses a head of any other path before a
+// session is opened, so the configuration's bytes are never kept.
+func scpFetch(c *ssh.Client, path string, head int) (n int64, first []byte, err error) {
+	if !l59HeadAllowed(path, head) {
+		return 0, nil, fmt.Errorf("scp: keeping %d bytes of %s is not allowed", head, path)
+	}
 	s, err := c.NewSession()
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer s.Close()
 	// A hung scp -f must not hold the run: closing the session fails the reads.
@@ -485,14 +496,14 @@ func scpRead(c *ssh.Client, path string) (int64, error) {
 	var stderr xnmOut
 	s.Stderr = &stderr
 	if err := s.Start("scp -f " + path); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	in.Write([]byte{0})
 	var line []byte
 	buf := make([]byte, 1)
 	for {
 		if _, err := out.Read(buf); err != nil {
-			return 0, fmt.Errorf("scp: %v %s", err, oneLine(stderr.String()))
+			return 0, nil, fmt.Errorf("scp: %v %s", err, oneLine(stderr.String()))
 		}
 		if buf[0] == '\n' {
 			break
@@ -500,28 +511,29 @@ func scpRead(c *ssh.Client, path string) (int64, error) {
 		line = append(line, buf[0])
 		if len(line) == 1 && (line[0] == 1 || line[0] == 2) {
 			msg, _ := bufio.NewReader(out).ReadString('\n')
-			return 0, scpRefusal{strings.TrimSpace(msg) + " " + oneLine(stderr.String())}
+			return 0, nil, scpRefusal{strings.TrimSpace(msg) + " " + oneLine(stderr.String())}
 		}
 	}
 	var mode string
 	var size int64
 	var name string
 	if _, err := fmt.Sscanf(string(line), "C%s %d %s", &mode, &size, &name); err != nil {
-		return 0, fmt.Errorf("scp: %q %s", line, oneLine(stderr.String()))
+		return 0, nil, fmt.Errorf("scp: %q %s", line, oneLine(stderr.String()))
 	}
 	in.Write([]byte{0})
-	n, err := io.CopyN(io.Discard, out, size)
+	sink := &l59Sink{max: head}
+	n, err = io.CopyN(sink, out, size)
 	in.Write([]byte{0})
-	return n, err
+	return n, sink.head, err
 }
 
 // entryREST asks the REST API for the configuration's host name, through an
-// SSH connection's direct-tcpip channel to 127.0.0.1:3000 inside the VM (so no
+// SSH connection's direct-tcpip channel to target (host:port inside the VM; so no
 // port needs forwarding through vrnetlab), with a token as basic auth. The
 // tunnel is break-glass's: who carries the TCP stream says nothing about the
 // request, and a token spent on it is one fewer for the cells. The request is
 // the class's token, since REST authenticates each request (L15).
-func (l *lab) entryREST(t *testing.T, r l26cRun) {
+func (l *lab) entryREST(t *testing.T, r l26cRun, target string) {
 	t.Helper()
 	const key = "rest: get-configuration"
 	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
@@ -534,11 +546,11 @@ func (l *lab) entryREST(t *testing.T, r l26cRun) {
 	var dialErr error
 	hc := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
-			c, err := tunnel.Dial("tcp", "127.0.0.1:3000")
+			c, err := tunnel.Dial("tcp", target)
 			dialErr = err
 			return c, err
 		}}}
-	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/rpc", strings.NewReader(getConfigHost))
+	req, _ := http.NewRequest(http.MethodPost, "http://"+target+"/rpc", strings.NewReader(getConfigHost))
 	req.Header.Set("Content-Type", "application/xml")
 	req.SetBasicAuth(user, secret)
 	resp, err := hc.Do(req)
@@ -633,7 +645,7 @@ func TestL26cEntryScripts(t *testing.T) {
 					r.cells["op url: script"] = "not observed"
 				}
 				c.Close()
-				l.entryREST(t, r)
+				l.entryREST(t, r, "127.0.0.1:3000")
 			} else {
 				// The login sets port49d's reply for the scp token after it.
 				c, run, _ := l.junosLogin(t, "scripts Vw", v.attrs)

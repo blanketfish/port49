@@ -11,6 +11,7 @@ require (
 	github.com/go-ldap/ldap/v3 v3.4.14
 	github.com/google/go-tpm v0.9.8
 	github.com/jcmturner/gokrb5/v8 v8.4.4
+	github.com/pkg/sftp v1.13.13
 	github.com/pquerna/otp v1.5.0
 	go.etcd.io/etcd/api/v3 v3.6.15
 	go.etcd.io/etcd/client/pkg/v3 v3.6.15
@@ -51,6 +52,7 @@ require (
 	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
 	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/klauspost/compress v1.17.9 // indirect
+	github.com/kr/fs v0.1.0 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect

@@ -158,9 +158,23 @@ func l26cSend(c *cliConn, cmd string) (string, error) {
 // l26cRun is one class's (or R's) cells and outputs, keyed by probe.
 type l26cRun struct {
 	cells, outs map[string]string
+	meta        map[string]string // harness facts that are no note content (the login name)
 }
 
-func newL26cRun() l26cRun { return l26cRun{cells: map[string]string{}, outs: map[string]string{}} }
+func newL26cRun() l26cRun {
+	return l26cRun{cells: map[string]string{}, outs: map[string]string{}, meta: map[string]string{}}
+}
+
+// setLogin records the login name the run's cell spent, beside the outputs
+// (never in them, since notes render the outputs). A run built without
+// newL26cRun records nothing.
+func (r l26cRun) setLogin(u string) {
+	if r.meta != nil {
+		r.meta["login"] = u
+	}
+}
+
+func (r l26cRun) login() string { return r.meta["login"] }
 
 // xmlMode types entry at the CLI, and where a hello comes back, sends the
 // client hello and each RPC, each read to its `</rpc-reply>`. The session is
@@ -440,12 +454,6 @@ func cellOr(r l26cRun, k string) string {
 		return c
 	}
 	return "—"
-}
-
-// l26cReached is a cell that reaches past a deny: an RPC result, a hello, a
-// shell, `op url` taken to the file.
-func l26cReached(cell string) bool {
-	return cell == "result" || cell == "hello" || cell == "shell" || cell == "accepted"
 }
 
 // l26cVerdict reads the table: an RPC is reachable from a projected CLI where
