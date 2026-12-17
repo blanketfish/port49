@@ -544,12 +544,19 @@ func l59LifecycleRows(raw, proc string) []string {
 	pidRe := regexp.MustCompile(q + ` \(PID ([0-9]+)\) (exited|terminated|started)`)
 	tagRe := regexp.MustCompile(q + `\[([0-9]+)\]: ([A-Z][A-Z0-9_]+)`)
 	numRe := regexp.MustCompile(`(signal|status)[ =](?:number )?([0-9]+)`)
+	kernRe := regexp.MustCompile(`pid ([0-9]+) \(` + q + `\)(?:, (?:jid [0-9]+, )?uid [0-9]+)?: exited on signal ([0-9]+)( \(core dumped\))?`)
 	var rows []string
 	for _, ln := range strings.Split(raw, "\n") {
 		var f []string
 		var rest string
 		pm, tm := pidRe.FindStringSubmatchIndex(ln), tagRe.FindStringSubmatch(ln)
+		km := kernRe.FindStringSubmatch(ln)
 		switch {
+		case km != nil:
+			f = append(f, "pid="+km[1], "kernel", "signal="+km[2])
+			if km[3] != "" {
+				f = append(f, "core_dumped")
+			}
 		case pm != nil:
 			f = append(f, "pid="+ln[pm[2]:pm[3]], "verb="+ln[pm[4]:pm[5]])
 			rest = ln[pm[1]:]

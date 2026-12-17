@@ -1827,6 +1827,31 @@ func TestL59LifecycleRows(t *testing.T) {
 	}
 }
 
+// The kernel's own exit line keeps the PID, the signal number and the
+// core-dumped flag, nothing else of the line.
+func TestL59LifecycleKernelExit(t *testing.T) {
+	secret := l59FakeValue()
+	raw := strings.Join([]string{
+		"Dec 17 17:27:11 vsrx /kernel: pid 29997 (web-api), jid 0, uid 0: exited on signal 11 (core dumped) " + secret,
+		"Dec 17 17:27:12 vsrx /kernel: pid 30000 (web-api): exited on signal 6 " + secret,
+		"Dec 17 17:27:13 vsrx /kernel: pid 30001 (web-api), uid 0: exited on signal 9 (core dumped)",
+		"Dec 17 17:27:14 vsrx /kernel: pid 30002 (mgd), uid 0: exited on signal 11 " + secret,
+		"Dec 17 17:27:15 vsrx /kernel: pid 30003 (web-api), uid 0: exited normally " + secret,
+	}, "\n")
+	want := []string{
+		"time=Dec 17 17:27:11 pid=29997 kernel signal=11 core_dumped",
+		"time=Dec 17 17:27:12 pid=30000 kernel signal=6",
+		"time=Dec 17 17:27:13 pid=30001 kernel signal=9 core_dumped",
+	}
+	got := l59LifecycleRows(raw, "web-api")
+	if !slices.Equal(got, want) {
+		t.Errorf("rows = %q\nwant %q", got, want)
+	}
+	if strings.Contains(strings.Join(got, "\n"), secret) {
+		t.Error("a row carries the secret")
+	}
+}
+
 // Core dumps: the count, and only the web-api files' basename, size and time.
 func TestL59CoreDumps(t *testing.T) {
 	secret := l59FakeValue()

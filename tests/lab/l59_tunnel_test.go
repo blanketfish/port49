@@ -370,7 +370,7 @@ func (l *lab) l59RESTEvidence(t *testing.T) string {
 	c := l.l59BreakGlassCLI(t, "the REST daemon's lifecycle log")
 	defer c.Close()
 	proc := l59RESTProcNames[0]
-	logOut, lerr := c.sendExpect("show log messages | last 200", 60*time.Second, junosOpPrompt)
+	logOut, lerr := c.sendExpect("show log messages | last 500", 60*time.Second, junosOpPrompt)
 	coreOut, cerr := c.sendExpect("show system core-dumps", 60*time.Second, junosOpPrompt)
 	var parts []string
 	if lerr != nil {
