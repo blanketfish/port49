@@ -19,7 +19,8 @@ who sets that up and the agent that reads this before it acts are the readers.
    read-only role first, and widen it only when a human decides to ([Workloads](../admin/workloads.md),
    [Roles and grants](../admin/roles-and-grants.md#machine_group)).
 
-3. **The tooling mints and presents the token. The token never enters the agent's context.** Use one of
+3. **The tooling [mints](../concepts/index.md#glossary) and presents the token. The token never enters the
+   agent's context.** Use one of
    these two, each of which hands the token to the connection and nowhere else:
 
     - the Ansible lookup, which reads the token from the `port49` command
@@ -35,7 +36,8 @@ who sets that up and the agent that reads this before it acts are the readers.
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.
-5. **Every command is recorded under the agent's principal** ([what is recorded](#5-what-is-recorded)).
+5. **Every command is recorded under the agent's [principal](../concepts/index.md#glossary)**
+   ([what is recorded](#5-what-is-recorded)).
 6. **A device that asks for a person's second factor stays human: the agent's subject has no grant on it**
    ([per_login_mfa_required devices](#per_login_mfa_required-devices-stay-human)).
 7. **The agent never calls `Workload.tokens()` or prints its result:** `res.tokens` holds tokens.
@@ -145,8 +147,9 @@ tests:
   - {subject: agent_readonly, device: core1, command: "show version", expect: deny}
 ```
 
-**The permits list the `show` commands the agent needs.** That allow-list is the fence. A `show` that prints the device's configuration prints its AAA lines and its local users'
-secrets into the agent's context, so the role also denies each of them.
+**The permits list the `show` commands the agent needs.** That allow-list is what protects the agent. A
+`show` that prints the device's configuration prints its AAA lines and its local users' secrets into the
+agent's context, so the role also denies each of them.
 
 **Over SSH, the denies also hold if someone later widens the permit to `show **`:** each of the four is then
 `deny no_permit_dominates_deny`, because an interactive SSH session on `arista_eos` sends the command with
@@ -174,6 +177,9 @@ devices:
 
 ### 2. Check the policy before it is merged
 
+Run this on the workstation that holds the policy and inventory files. It is offline and needs no broker.
+To check, look for the final line `7 tests, 0 failed`.
+
 ```sh
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
@@ -197,6 +203,9 @@ device that stays human. A human reads this output and merges the policy
 
 ### 3. The agent's own check
 
+To see which rule answers one command, run this on the same workstation. Read the first line of the output:
+`permit` or `deny`, then the reason code.
+
 ```sh
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject agent_readonly \
   --device leaf1 --command "show version"
@@ -216,7 +225,7 @@ permit permit_dominates
 note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says (spec §9, §12)
 ```
 
-`port49 explain` is offline, prints no secret, and exits 0 for a permit or a deny. Read its first line.
+`port49 explain` is offline, prints no secret, and exits 0 for a permit or a deny.
 
 ### 4. Run a `show` command through the Ansible lookup
 
