@@ -107,6 +107,12 @@ A `sync:` entry of `type: netbox` or `nautobot` takes a `url`, a `ca_file`, a `t
 that names `platform`. The service honors `HTTPS_PROXY` and `NO_PROXY` for each source. Every key, the refusal
 lines and the releases the lab measured are in the [service reference](../reference/config/port49-inventory.md).
 
+### Making the signing key
+
+Make the signing key once, on the service's host: `port49d key inventory --dir /etc/port49-inventory`. It writes
+`signing.key` (0600, the service's `signing_key_file`) and `signing.pub` (copy it to each port49d's
+`verify_key_files`), never over an old one, and prints the key's id.
+
 ### Pointing port49d at the service
 
 ```yaml

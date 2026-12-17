@@ -117,12 +117,12 @@ store still answers. When the session store is the one that is down, see
 
 | What happened | What you see | What to do |
 |---|---|---|
-| The link to the directory goes down | Devices notice nothing. The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0, and `port49 store status` prints `unreachable` and exits 3. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. The marks catch up when it comes back. |
+| The link to the directory goes down | Devices notice nothing. The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0, and `port49d store-status` prints `unreachable` and exits 3. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. The marks catch up when it comes back. |
 | Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
 | A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region (`port49 revoke --lift`). |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
 | `port49 revoke`, `port49 directory unlock`, `reset-second-factor`, `init-enrollments` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
-| A restart while the directory is unreachable | It serves from a saved copy, and `port49 store status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than `session.staleness_ceiling` (4 hours). |
+| A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than `session.staleness_ceiling` (4 hours). |
 | A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after `start_timeout`. Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
 
 ??? info "How a restarted process keeps its revocations while the directory is unreachable"
@@ -136,7 +136,7 @@ store still answers. When the session store is the one that is down, see
        so deleting or replaying one copy cannot undo a revocation.
     3. The 4 hours count from the moment the process that saved the copy last confirmed it against the
        directory. A restart does not start them again.
-    4. `port49 store status` shows `(snapshot)` until the process reads the directory again.
+    4. `port49d store-status` shows `(snapshot)` until the process reads the directory again.
     5. When the link comes back and the process reads the directory, a key it lacks or another cluster's
        directory ends it with exit 1. Fix its `encryption:` or `stores:` block.
 
@@ -182,7 +182,7 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
       began. It does not count toward stopping a kind, so a rising count alone does not mean the store is
       unhealthy.
 
-## `port49 store status`
+## `port49d store-status`
 
 Run this on the server, where port49d runs: it asks that process for the state of each store.
 Run it to see which store is down and how old port49d's copy of the directory is.
@@ -190,23 +190,23 @@ Run it to see which store is down and how old port49d's copy of the directory is
 === "systemd"
 
     ```sh
-    port49 store status
+    port49d store-status
     ```
 
 === "Containers"
 
     ```sh
-    docker compose exec port49d port49 store status
+    docker compose exec port49d port49d store-status
     ```
 
 === "Helm"
 
     ```sh
-    kubectl -n port49 exec <pod> -- port49 store status
+    kubectl -n port49 exec <pod> -- port49d store-status
     ```
 
-It asks port49d on `127.0.0.1:9049`. For the broker, add `--metrics 127.0.0.1:9050`. For another address,
-give that process's `metrics_listen` address.
+It asks port49d on `127.0.0.1:9049`. On a broker, run `port49-broker store-status`, which asks
+`127.0.0.1:9050`. For another address, give that process's `metrics_listen` address with `--metrics`.
 
 It prints one line per store. Look for the backend, the etcd members answering out of those listed, whether the
 store is reachable, and the directory's cache age. Exit 0 means every store answers, 3 means one does not, and
@@ -258,7 +258,7 @@ An identity provider's back-channel logout ends that session's mints and refresh
 it arrives. When the region that receives it cannot reach the directory:
 
 1. The region applies the logout at once and the provider still gets 200.
-2. The logout stays pending. `port49_store_logouts_pending` and `port49 store status` count it
+2. The logout stays pending. `port49_store_logouts_pending` and `port49d store-status` count it
    (`N logouts pending`; [alert](../reference/alerts.md#port49_store_logouts_pending)).
 3. When the link comes back, the process that forwards pending logouts sends it to the other regions.
 4. To end the session in the other regions before then, run `port49 revoke --principal <principal>` from a

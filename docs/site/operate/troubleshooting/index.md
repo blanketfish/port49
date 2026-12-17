@@ -32,9 +32,9 @@ These three answer most first questions.
 
 1. **Is port49d serving?** Run `curl <port49d-host>:9049/readyz`. A `200` means it is serving. A `503` with
    `waiting for the store` means its store is failing and it has closed its TACACS+ listener.
-2. **Does each store answer?** On the server, where port49d runs, run `port49 store status`. It prints
+2. **Does each store answer?** On the server, where port49d runs, run `port49d store-status`. It prints
    each store's state and exits 3 when one does not answer
-   ([how to run it per deployment](../stores.md#port49-store-status)).
+   ([how to run it per deployment](../stores.md#port49d-store-status)).
 3. **What would port49 do for this person on this device?** Have the person run
    `port49 explain --device <device>`. It asks the broker, through their agent, and names the grant and the
    reason.
@@ -78,7 +78,7 @@ These three answer most first questions.
 
 **Check:**
 
-1. Run `curl <port49d-host>:9049/readyz` and `port49 store status` ([First checks](#first-checks)).
+1. Run `curl <port49d-host>:9049/readyz` and `port49d store-status` ([First checks](#first-checks)).
 2. Read the first alert that fired.
 
 **Cause and fix:**
@@ -280,7 +280,7 @@ copy it last read. A forget made in another region has not arrived here yet.
 
 **Do this:**
 
-1. Restore the link to the directory store. `port49 store status` shows which store is down, and
+1. Restore the link to the directory store. `port49d store-status` shows which store is down, and
    [port49_store_directory_unreachable](../../reference/alerts.md#port49_store_directory_unreachable) fires.
 2. Nothing else. When the link comes back, the forget reaches the region by itself
    ([stores](../stores.md#forgetting-a-directory-membership)).

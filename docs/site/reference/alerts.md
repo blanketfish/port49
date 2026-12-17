@@ -164,7 +164,7 @@ took effect".
 
 #### Stores
 
-**Do this:** run `port49 store status`, then follow [a cut region at 3am](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
+**Do this:** run `port49d store-status`, then follow [a cut region at 3am](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
