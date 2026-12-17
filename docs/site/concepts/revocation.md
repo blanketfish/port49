@@ -5,8 +5,9 @@ description: How port49 ends access that was already granted, and how quickly it
 
 # Revocation
 
-Short tokens let expiry do most of the work. Revocation is for a stolen laptop, an offboarding or a
-certificate that must stop now. It goes through the broker's API, so it needs no access to the store.
+Short tokens let expiry do most of the work. [Revoking](index.md#glossary) is for a stolen laptop, an
+offboarding or a certificate that must stop now. It goes through the broker's API, so it needs no access to
+the store.
 `port49 revoke` takes one target: a principal, a certificate, an OIDC session, one device login, or your own
 sessions. Revoking another principal needs the `revoke_others` right and a press of the operator's security
 key. The commands and rights are in [Administer: revoking access](../admin/revocation.md).
@@ -14,19 +15,25 @@ key. The commands and rights are in [Administer: revoking access](../admin/revoc
 A principal or certificate revocation leaves a standing mark, which stays in force until someone lifts it.
 It is kept in the store (with a copy in `broker.state_dir`), or, on the memory store, in
 `broker.revocations_file`, so a restart forgets nothing. A mark does not expire: the agent
-reconnects with the same key by itself, so a mark that a fresh handshake could outlive would be undone without
-anyone acting.
+reconnects with the same key by itself, so a mark that expired would be undone without anyone acting. Only a
+[lift](index.md#glossary) removes it.
 
 ## What happens, in order
 
-The mark is written first. The broker then closes the held connections it names, deletes unspent tokens for
-the principal or certificate, marks every live login context under it revoked and deletes its receipts. It
-reads and marks the contexts a second time to catch a redemption that was in flight.
+1. The broker writes the mark first.
+2. It closes the held connections the revocation names.
+3. It deletes unspent tokens for the principal or certificate.
+4. It marks every live context under it revoked and deletes its receipts.
+5. It reads and marks the contexts a second time, to catch a redemption that was in flight.
 
-The next mint by that principal is refused `credential_revoked`, which ends a person's agent session at its
-next request. A login with a token minted before the revocation is refused `credential_revoked` too, and a
-device's retransmission of an earlier login is answered `token_not_found`, because the receipt is gone. Each
-revocation is one `revoke` record in the [decision log](../reference/decision-log.md), naming what it
+After that:
+
+- The next mint by that principal is refused `credential_revoked`, which ends a person's agent session at
+  its next request.
+- A login with a token minted before the revocation is refused `credential_revoked` too.
+- A device's retransmission of an earlier login is answered `token_not_found`, because the receipt is gone.
+
+Each revocation is one `revoke` record in the [decision log](../reference/decision-log.md), naming what it
 reached and which live contexts it could not.
 
 ## Other things that revoke
@@ -79,10 +86,28 @@ certificate at its CA so it cannot renew.
     [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md),
     [vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md)).
 
-Two other limits. `--mine` and `--device` leave no mark, so if anyone else used your token, your next login
-on that device re-admits their session: close it on the device, or have an operator revoke the principal.
-And a key revocation is by principal or certificate only, so deleting unspent tokens by certificate also
-deletes the same principal's tokens from other certificates under the same device and username. The error is
-toward denying.
+Two other limits.
+
+### Revoking one session leaves no mark
+
+| Command | Who runs it | What it ends |
+|---|---|---|
+| `port49 revoke --mine` | anyone | their own sessions |
+| `port49 revoke --device leaf1 --username alice` | an admin | whoever is on `leaf1` as `alice` now |
+
+Neither leaves a standing mark. So this can happen:
+
+1. Alice's token is copied and used on `leaf1`.
+2. Alice runs `port49 revoke --mine`.
+3. Alice logs in again. Her new login uses the same `(device, username)` context, and that context lets the
+   copied session back in.
+4. Close the copied session on the device, or have an admin run `port49 revoke --principal user:alice@example.com`,
+   which leaves a mark.
+
+### Revoking a certificate also deletes tokens from her other certificate
+
+A certificate revocation deletes the person's unspent tokens by certificate. Say Alice has a laptop
+certificate and a desktop certificate. Revoking the laptop's also deletes her unspent tokens from the
+desktop certificate for the same device and username. She mints again. port49 errs toward denying.
 
 Who may revoke is policy: see [Policy](../admin/policy.md).

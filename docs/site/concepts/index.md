@@ -10,31 +10,38 @@ The device needs only standard TACACS+ configuration that names port49d as its s
 prompt it receives a short-lived, single-use token instead of a shared password, and port49d checks that
 token like any TACACS+ password.
 
-## Terms
+<span id="terms"></span>
+
+## Glossary {#glossary}
+
+Every page links a term here the first time it uses it.
 
 | Term | What it means |
 |---|---|
-| principal | The identity port49 derives from a credential: a person's `user:<email>`, or a workload's SPIFFE ID, Kubernetes service account or OIDC client id. |
-| workload | A machine that logs in to devices, such as a CI job, rather than a person. |
-| subject | Who, in policy: a directory group of people, a group of workloads, or named principals. |
-| role | What may be done: command rules, a privilege level and a session length. |
-| scope | Which devices: a selector over inventory attributes. |
+| agent | The background process `port49 login` starts on the person's host. It holds the session and asks the broker for tokens. |
+| break-glass | The device's local account, used when port49 cannot answer. |
+| broker | port49's HTTPS service. It checks who the person is, applies policy and mints tokens. |
+| context (login context) | port49d's record of one open device session, which later commands are checked against. It is stored per device and username. |
+| device (NAS) | A network device. port49d names it by looking up the connection's source address in the inventory. |
+| directory store | The etcd that holds people's records and revocations. Every region shares it. |
 | grant | Gives a subject some roles in a scope. |
 | inventory | The devices port49 knows, with addresses and attributes, from a file, NetBox or Nautobot. |
-| device (NAS) | A network device. port49d names it by looking up the connection's source address in the inventory. |
-| agent | The background process `port49 login` starts on the person's host. It holds the session and asks the broker for tokens. |
-| session | A person's sign-in, held by the agent until `max_session_age` (12 hours unless a role sets another). |
-| broker | port49's HTTPS service. It checks who the person is, applies policy and mints tokens. |
+| mint | Issue a short-lived, single-use token for one device. The broker mints; port49d redeems the token when the device presents it. |
 | port49d | The TACACS+ server the devices talk to. |
-| token | A single-use secret for one device and one username, good for 30 to 900 seconds, given to the device in place of a password. |
-| mint, redeem | The broker mints a token. port49d redeems it when the device presents it. |
-| receipt | port49d's record of a redeemed token, so a device that retransmits a login gets the same answer. |
-| login context | The stored record of one person's login on one device. Later authorizations on that device are answered from it. |
-| store | Where tokens, receipts and contexts live: etcd, or memory inside one process for a trial. |
-| trust domain | Which verifier validated a credential. A workload's trust domain can never act as a person's. |
-| revocation | Ending access already granted, before it would end on its own. |
-| break-glass | A local account on the device, for when port49 cannot answer. |
+| principal | The name port49 gives a person or workload after checking their credential, such as `user:alice@example.com` or `app:backup-job`. |
 | reason code | The word in the decision log that says why something was refused. |
+| receipt | A record that a token was used, so a device that retransmits a login gets the same answer. A reused token keeps working for that session only. |
+| revoke / lift | Revoke stops someone's access everywhere, before it would end on its own. Lift undoes a revoke. |
+| role | What may be done: command rules, a privilege level and a session length. |
+| scope | Which devices: a selector over inventory attributes. |
+| session | A person's sign-in, held by the agent until `max_session_age` (12 hours unless a role sets another). |
+| session store | The etcd that holds open sessions, tokens, receipts and contexts. There is one per region. |
+| store | Where tokens, receipts and contexts live: etcd, or memory inside one process for a trial. |
+| subject | Who, in policy: a directory group of people, a group of workloads, or named principals. |
+| token | A single-use secret for one device and one username, good for 30 to 900 seconds, given to the device in place of a password. |
+| trust domain | Whether a credential was accepted as a person's or as a workload's, decided by which verifier checked it. A workload can never act as a person. |
+| verifier | One configured way of checking a credential, such as your CA's certificates or your identity provider's tokens. Listed under `broker.identity.humans` or `broker.identity.machines`. |
+| workload | A machine that logs in to devices, such as a CI job, rather than a person. |
 
 ## One login, end to end
 
