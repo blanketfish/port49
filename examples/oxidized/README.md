@@ -183,7 +183,7 @@ it listed and leaves it alone. Only IP literals are visited.
   makes every window mint the whole fleet twice, which doubles the broker's mint load and audit records
   for that window: fix or remove the node. A node that first appears in the second mint is visited too.
 - **Concurrency is unmeasured.** [L90](https://blanketfish.github.io/port49/latest/reference/lab-register/#l90) swept one device; up to 32 visits append to `known_hosts` at once,
-  which OpenSSH does with one small append each. A lost line fails closed: the node is named and tried
+  which OpenSSH does with one small append each. If a line is lost, the visit to that node fails safely: the node is named and tried
   again at the next window.
 - **Needs** `ssh`, `ssh-keygen` and `timeout` on the wrapper's host. A missing one is named and the run
   exits 2 with `router.db` untouched.
@@ -228,9 +228,9 @@ it listed and leaves it alone. Only IP literals are visited.
         `mints open: ...`, and `port49_broker_mint_gate_closed` reads 1 meanwhile. `/readyz` stays
         200. A rolling restart on the same policy is never held.
 
-        A replica whose policy file differs from the runner's stays held until the files agree (its
-        `port49_policy_bundle_matches_runner` is 0). When the runner's takeover could not judge
-        every context (the directory or the IdP unreachable), the runner says `N live context(s)
+        A broker whose policy file differs from that of the broker holding the region's records stays held until the files agree (its
+        `port49_policy_bundle_matches_runner` is 0). When that broker took over and could not check
+        every context (the directory or the IdP unreachable), it says `N live context(s)
         left unjudged at the takeover`. Its own broker mints, and the other replicas stay held
         until its settle pass records the bundle.
 - **Exit 77**: nothing was minted and running again will not change it: an expired certificate

@@ -802,7 +802,7 @@ in the harness platform list and are not probed.
 `make lab-regions` (`go test -tags lab ./tests/lab/ -run '^TestRegions$' -timeout 120m`) on the lab
 host. It builds three network namespaces, `p49r1..3`, each joined by a veth to the host bridge
 `p49rbr0` (10.149.0.1/24). Region i is 10.149.0.(10+i). `tc netem delay 20ms` sits on each
-region's side, so region to region is 40ms round trip and host to region 20ms. The cut is iptables
+region's side, so region to region is 40ms round trip and host to region 20ms. The link loss is iptables
 in region 3's namespace dropping its traffic with the other two regions; the host still reaches it,
 so the harness keeps driving it. The directory etcd has one member per namespace; each region also
 runs a one-member session etcd on its own loopback, a port49-broker and a port49d. The TACACS+
@@ -941,8 +941,8 @@ only two stray pcaps were dropped.
 
 The first run passed 58 of 66 entries. Of the 8 that failed, all are resolved:
 
-- **[L35](https://blanketfish.github.io/port49/latest/reference/lab-register/#l35), [L37](https://blanketfish.github.io/port49/latest/reference/lab-register/#l37)**: the test expected an older release's circuit-open line; port49d now goes dark on its
-  store health checks (about 5 s). The verdict was fixed and both passed on the rerun.
+- **[L35](https://blanketfish.github.io/port49/latest/reference/lab-register/#l35), [L37](https://blanketfish.github.io/port49/latest/reference/lab-register/#l37)**: the test expected a log line an older release wrote; port49d now closes its listeners after its
+  store health checks fail (about 5 s). The verdict was fixed and both passed on the rerun.
 - **[L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) (five entries)**: the lookup failed for a name outside the inventory; fixed by PR #29, and [L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66)
   passed on the rerun.
 - **[L29](https://blanketfish.github.io/port49/latest/reference/lab-register/#l29)-reload on vjunos**: no connection open across the change was reset in the refused/rekeyed
