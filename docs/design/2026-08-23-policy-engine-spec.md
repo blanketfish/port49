@@ -5532,7 +5532,7 @@ malformed packet is a CPU amplifier available to anyone who can reach port 49.
 
 **What this cannot distinguish.** A wrong key on the device and wrong key material in the
 secret manager present identically — nothing validated, and the packet cannot say why. The
-report states `no known key matches` and does not guess; `keys diagnose` is the instrument for
+report states `no known key matches` and does not guess; `port49d keys-diagnose` is the instrument for
 narrowing it. Claiming a cause the evidence does not support would make the whole report
 untrustworthy.
 
@@ -6789,9 +6789,11 @@ owned `<device-owner>:<device-group>` (default `root:port49d`) 0440. `--id` and 
 digits, `-`, `_` and `.` only, no leading `.`, at most 128 characters; otherwise exit 2. `inventory` writes the
 inventory service's signing key (`signing.key`, 0600, port49-inventory's `signing_key_file`) and its public half
 (`signing.pub`, 0644, each port49d's `inventory.service.verify_key_files`), refuses to write over either, and prints
-the `key_id` (decision 62).
+the `key_id` (decision 62). `inventory` creates each file with O_EXCL at its final mode in `--dir` and chowns
+nothing. If the second file or the directory sync fails, it removes what it wrote. It exits 0 when it wrote both, 1 on
+a refusal or a failed write, and 2 on usage.
 
-Every file is created new, in the destination directory (never `/tmp`), mode 0600 while it is
+Every file `sealing` and `device` make is created new, in the destination directory (never `/tmp`), mode 0600 while it is
 written, and chowned and chmodded before it is linked into place with a hard link, which fails if
 the name is there. A name that exists, or a symlink at it, dangling or not, is refused, never
 replaced: `<file> exists; pick a new key id`; both names of a pair (and the pair's `--import` check) are
@@ -11572,7 +11574,7 @@ shapes; Kubernetes is native and never required.
   | `port49 directory import [--replace]` (socket) | API `POST /v1/directory/import`, new right `import_enrollments`, touch |
   | `port49 directory init-enrollments` (socket) | local subcommand `port49-broker init-enrollments` / `port49d init-enrollments`, install-time like `init-revocations` |
   | `port49 directory export` (socket) | local subcommand `port49-broker export-enrollments` / `port49d export-enrollments`: reads sealed bytes with the process's own store identity, so backups need no admin credential |
-  | `port49 store status` (both sockets) | `GET /store/status` on each process's metrics listener, read-only counts, no right; `port49d store-status --metrics ADDR` (decision 62) |
+  | `port49 store status` (both sockets) | `GET /store/status` on each process's metrics listener, read-only counts, no right; `port49d store-status` / `port49-broker store-status` (decision 62) |
   | `port49 keys diagnose` (port49d's socket) | local subcommand `port49d keys-diagnose --device D --capture FILE`, offline from a pcap; port49d stops holding an unvalidated packet in memory |
   | `port49 revoke --mine`; `explain_others` | unchanged, no touch |
   | `/v1/logout` (back-channel logout) | unchanged: the provider's signed act, not an admin call; no right, no touch |
@@ -12206,7 +12208,9 @@ commands move: `port49 store status` becomes `port49d store-status` and `port49-
 `--metrics` defaulting to its own process's listener (`127.0.0.1:9049`, `127.0.0.1:9050`); `port49 inventory keygen`
 becomes `port49d key inventory --dir`. Pre-beta, they move outright: no alias, and no refusal naming the new home.
 (4) L74, L75 and L79 measured `port49 store status`. The code moved unchanged, so their rows and notes stand as
-measured.
+measured. (5) The refusals that named a server command's home (`port49 keys diagnose`, `port49 directory
+init-enrollments` and `export`) are removed too, under the same pre-beta rule of no deprecation shims: `port49`
+prints its usage for them.
 
 ---
 
@@ -12635,7 +12639,7 @@ Beyond those already listed in the design document's §14:
   no reply is constructed from it, while still being identified in the report. With diagnostic
   retention disabled, the same request is refused and reports `no known key matches`.
 - **Cross-group probing is manual only**: no code path tests another key group's material on
-  validation failure; `keys diagnose` does, and names the group that matched.
+  validation failure; `port49d keys-diagnose` does, and names the group that matched.
 - **Attempt accounting**: repeated failures from one source are counted, rate-limited with
   backoff, and never cause the daemon to log the obfuscated body.
 - **Retirement**: past `retire_after` the version is refused; an empty `accept` set for an
