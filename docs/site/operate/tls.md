@@ -157,13 +157,18 @@ What the [L73](../reference/lab-register.md#l73) runs saw:
 
 ### IOS XE and a down store
 
-On IOS XE and XRd over TLS, a store outage that makes port49 answer ERROR also locks out the local break-glass
-account. Keep a console way in. When port49d closes its listeners instead, the device uses its local method
+!!! warning "A store outage can lock out the local account"
+    On IOS XE and XRd over TLS, a store outage that makes port49 answer `ERROR` also locks out the device's
+    local [break-glass](../concepts/index.md) account. Keep a console way in.
+
+port49d answers `ERROR` only until it closes its listeners, about 5.5 seconds at the defaults. After that
+the device uses its local login
 ([Stores](stores.md#when-the-session-store-is-the-one-that-is-down)).
 
 ## Reloads
 
-An edit to any `tls_listener:` key needs a restart. The certificate, key, CA and intermediates files are
-re-read every `reload_interval` (1 minute by default) and at SIGHUP, so a CA rotation needs no restart. Metrics
-that carry a `component` label need `sum by (component)` or `ignoring(component)` before a division
-([alerts notes](../reference/alerts.md#notes)).
+1. An edit to any `tls_listener:` key needs a restart.
+2. The certificate, key, CA and intermediates files are re-read every `reload_interval` (1 minute by default)
+   and at SIGHUP, so a CA rotation needs no restart.
+3. Metrics that carry a `component` label need `sum by (component)` or `ignoring(component)` before a
+   division ([alerts notes](../reference/alerts.md#notes)).
