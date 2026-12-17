@@ -91,7 +91,8 @@
 ## Reference
 
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
-- [Client commands](https://blanketfish.github.io/port49/latest/reference/client-commands/): The JSON output and exit codes of the port49 client commands.
+- [Commands](https://blanketfish.github.io/port49/latest/reference/commands/): Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.
+- [Client exit codes and JSON](https://blanketfish.github.io/port49/latest/reference/client-commands/): The JSON output and exit codes of the port49 client commands.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/operate/troubleshooting/failure-matrix/): What a device login does when each part of port49 is down.
 - [port49d configuration](https://blanketfish.github.io/port49/latest/reference/config/port49d/): Every key of port49d.yaml and port49-broker.yaml, with its type, default, bound and what a change needs.

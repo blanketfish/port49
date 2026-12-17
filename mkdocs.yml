@@ -161,7 +161,8 @@ nav:
       - AI agents setup runbook: agents/setup-runbook.md
   - Reference:
       - Requirements: reference/requirements.md
-      - Client commands: reference/client-commands.md
+      - Commands: reference/commands.md
+      - Client exit codes and JSON: reference/client-commands.md
       - Health checks: reference/health-checks.md
       - Failure matrix: operate/troubleshooting/failure-matrix.md
       - port49d configuration: reference/config/port49d.md

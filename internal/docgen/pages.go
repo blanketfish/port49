@@ -241,6 +241,14 @@ func Pages(root string) (map[string]string, error) {
 	if out[llmsPage], err = LLMsTxt(mk, filepath.Join(root, "docs", "site")); err != nil {
 		return nil, err
 	}
+	cs, err := Commands(root)
+	if err != nil {
+		return nil, err
+	}
+	out[commandsPage] = CommandsPage(cs)
+	if out[LinksPath], err = LinksJSON(cs); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
