@@ -2,7 +2,7 @@ package main
 
 // commandPurposes is what each `port49` command is for, in one line. internal/docgen reads it, with
 // the usage text and each command's flags, to write docs/site/reference/commands.md, so a command added
-// to usage and not listed here fails `make docs` and TestEveryCommandHasAPurpose. The key is the command as
+// to usage and not listed here fails `make docs`. The key is the command as
 // usage spells it, without the leading `port49 `.
 var commandPurposes = map[string]string{
 	"version":                       "Print the version.",
