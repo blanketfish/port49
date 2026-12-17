@@ -5860,6 +5860,13 @@ each task reviewed, most through one to three fix rounds. The ledger is
     (`L59-juniper_vjunos-router.md`, `L59-juniper_vsrx.md`). The PR passes them when the set
     sends that deny. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
     unmeasured (decision 44 ruling 6).
+  - **vSRX `web-api` restarts (lab follow-up).** On vSRX3 21.4R3.15 the `web-api` PID changed
+    across a TACACS+ user's REST request in four of four runs: across W (run 5), across C (run 7),
+    across both (run 8), across W (run 9). There were no exit log rows and no core files, and the
+    break-glass request never changed it. The grader counts W's empty reply only when W's own
+    request leaves the PID unchanged, so only run 7 measured the vSRX `rest` cell (the committed
+    note). vJunos-router 23.4R2-S2.1 kept its PIDs. Next: `web-api` traceoptions on vSRX and
+    repeat the REST cell until it is measured more than once, before any claim about the cause.
   - **`display inheritance` and a parked group:** whether it prints a `deactivate` or `protect
     apply-groups` line is unmeasured (review M4). check-config refuses one; its message names a
     parked group application as a cause and the remedy. The cell is `set apply-groups

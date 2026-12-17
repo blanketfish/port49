@@ -24,8 +24,7 @@ import (
 // netconf need-trailer` and read the configuration, so services-off alone is
 // not sufficient. Under set 1.1.0 this is bounded by option C: no
 // deny-guarded composition is sent, so the RPC reach is the bits'. With
-// `netconf ssh`
-// still configured, a projected CLI session opened NETCONF itself by typing
+// `netconf ssh` still configured, a projected CLI session opened NETCONF itself by typing
 // `xml-mode netconf need-trailer` and ran a native RPC its deny did not name,
 // within its bits (`view` without view-configuration got an empty
 // `<configuration>`); `op url` was accepted; the fail-closed reply's
