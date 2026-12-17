@@ -1791,6 +1791,67 @@ func TestL59DeleteOf(t *testing.T) {
 	}
 }
 
+// Only the matched fields of a process's lifecycle lines are kept: time, PID,
+// verb, signal or status number, tag. A secret elsewhere in a line never is.
+func TestL59LifecycleRows(t *testing.T) {
+	secret := l59FakeValue()
+	raw := strings.Join([]string{
+		"show log messages | last 200",
+		"Dec 17 17:27:11 vsrx init: web-api (PID 29997) terminated by signal number 11. Core dumped! password=" + secret,
+		"Dec 17 17:27:12 vsrx init: web-api (PID 31116) started " + secret,
+		"Dec 17 17:27:13 vsrx web-api[31116]: WEB_API_STARTED user=" + secret,
+		"Dec 17 17:27:14 vsrx init: web-api (PID 31117) exited with status=3, token " + secret,
+		"Dec 17 17:27:15 vsrx mgd[5]: UI_CMD: web-api " + secret,
+		"Dec 17 17:27:16 vsrx init: other (PID 3) exited status=1 " + secret,
+		"Dec 17 17:27:17 vsrx web-api[9]: lower_case_text " + secret,
+		"{master}",
+	}, "\n")
+	want := []string{
+		"time=Dec 17 17:27:11 pid=29997 verb=terminated signal=11",
+		"time=Dec 17 17:27:12 pid=31116 verb=started",
+		"time=Dec 17 17:27:13 pid=31116 tag=WEB_API_STARTED",
+		"time=Dec 17 17:27:14 pid=31117 verb=exited status=3",
+	}
+	got := l59LifecycleRows(raw, "web-api")
+	if !slices.Equal(got, want) {
+		t.Errorf("rows = %q\nwant %q", got, want)
+	}
+	if strings.Contains(strings.Join(got, "\n"), secret) {
+		t.Error("a row carries the secret")
+	}
+	if len(l59LifecycleRows(strings.Repeat("Dec 17 17:27:11 vsrx init: web-api (PID 1) started\n", 100), "web-api")) > l59LifecycleMax {
+		t.Error("rows are not bounded")
+	}
+	if got := l59LifecycleRows("", "web-api"); len(got) != 0 {
+		t.Errorf("empty: %q", got)
+	}
+}
+
+// Core dumps: the count, and only the web-api files' basename, size and time.
+func TestL59CoreDumps(t *testing.T) {
+	secret := l59FakeValue()
+	out := strings.Join([]string{
+		"show system core-dumps",
+		"/var/crash/*core*: No such file or directory",
+		"-rw-r--r--  1 root  wheel  1234567 Dec 17 17:27 /var/tmp/web-api.core.0.gz",
+		"-rw-r--r--  1 root  wheel  77 Dec 17 17:28 /var/tmp/mgd.core." + secret + ".gz",
+		"-rw-r--r--  1 root  wheel  5 Dec 17 17:29 /var/crash/web-api.core.1.gz",
+		"total files: 3",
+		"{master}",
+	}, "\n")
+	n, rows := l59CoreDumps(out, "web-api")
+	if n != 3 {
+		t.Errorf("count = %d, want 3", n)
+	}
+	want := []string{"web-api.core.0.gz 1234567 Dec 17 17:27", "web-api.core.1.gz 5 Dec 17 17:29"}
+	if !slices.Equal(rows, want) {
+		t.Errorf("rows = %q, want %q", rows, want)
+	}
+	if n, rows := l59CoreDumps("show system core-dumps\n/var/crash/*core*: No such file or directory\ntotal files: 0\n", "web-api"); n != 0 || len(rows) != 0 {
+		t.Errorf("none: %d %q", n, rows)
+	}
+}
+
 // W's daemon grade compares only the read between C and W with the one after
 // W. A change across C's request, or across the post-W break-glass probe, is a
 // note and never the grade.

@@ -1007,12 +1007,15 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	// The REST processes are read before C, between C and W, after W and after the
 	// post-W break-glass probe; only the pair around W's request grades W.
 	var reads l59RESTReads
+	var evidence []string // the device's own lifecycle log and core files around each request; evidence only, never the grade
 	if svc == "rest" {
 		reads.BeforeC = l.l59RESTPIDs(t)
+		evidence = append(evidence, "before C: "+l.l59RESTEvidence(t))
 	}
 	for _, v := range order {
 		if svc == "rest" && v.name == "W" {
 			reads.BetweenCW = l.l59RESTPIDs(t)
+			evidence = append(evidence, "after C's request: "+l.l59RESTEvidence(t))
 		}
 		l.l59Cycle(t, res, v, func(r l26cRun) {
 			switch svc {
@@ -1027,6 +1030,7 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	}
 	if svc == "rest" {
 		reads.AfterW = l.l59RESTPIDs(t) // before the probe: the probe's own request is not W's
+		evidence = append(evidence, "after W's request: "+l.l59RESTEvidence(t))
 	}
 	// C ran first, so its result says nothing about W's window: the service
 	// must answer break-glass again after W, and the boot time must be unchanged.
@@ -1050,6 +1054,9 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before C %v, between C and W %v, after W %v, after the break-glass probe %v; W's grade: %s",
 			strings.Join(l59RESTProcNames, ", "), reads.BeforeC, reads.BetweenCW, reads.AfterW, reads.AfterProbe, state))
 		res.notes = append(res.notes, cn...)
+		for _, e := range evidence {
+			res.notes = append(res.notes, "rest daemon evidence "+e)
+		}
 	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)

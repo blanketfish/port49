@@ -533,6 +533,63 @@ func l59PIDsChangeNames(names []string, before, after map[string][]int) string {
 	return strings.Join(bad, "; ")
 }
 
+// l59LifecycleMax bounds the rows kept from one log read.
+const l59LifecycleMax = 20
+
+// l59LifecycleRows are the lifecycle lines of process proc in a `show log
+// messages` read, reduced to the matched fields only.
+func l59LifecycleRows(raw, proc string) []string {
+	q := regexp.QuoteMeta(proc)
+	timeRe := regexp.MustCompile(`^([A-Z][a-z]{2}\s+\d+\s+\d\d:\d\d:\d\d)\s`)
+	pidRe := regexp.MustCompile(q + ` \(PID ([0-9]+)\) (exited|terminated|started)`)
+	tagRe := regexp.MustCompile(q + `\[([0-9]+)\]: ([A-Z][A-Z0-9_]+)`)
+	numRe := regexp.MustCompile(`(signal|status)[ =](?:number )?([0-9]+)`)
+	var rows []string
+	for _, ln := range strings.Split(raw, "\n") {
+		var f []string
+		var rest string
+		pm, tm := pidRe.FindStringSubmatchIndex(ln), tagRe.FindStringSubmatch(ln)
+		switch {
+		case pm != nil:
+			f = append(f, "pid="+ln[pm[2]:pm[3]], "verb="+ln[pm[4]:pm[5]])
+			rest = ln[pm[1]:]
+		case tm != nil:
+			f = append(f, "pid="+tm[1], "tag="+tm[2])
+		default:
+			continue
+		}
+		if n := numRe.FindStringSubmatch(rest); n != nil {
+			f = append(f, n[1]+"="+n[2])
+		}
+		if t := timeRe.FindStringSubmatch(ln); t != nil {
+			f = append([]string{"time=" + t[1]}, f...)
+		}
+		if rows = append(rows, strings.Join(f, " ")); len(rows) == l59LifecycleMax {
+			break
+		}
+	}
+	return rows
+}
+
+// l59CoreDumps is the number of core files in a `show system core-dumps` read
+// and, for proc's files only, "name size time".
+func l59CoreDumps(out, proc string) (int, []string) {
+	re := regexp.MustCompile(`^[-dlrwxs.+]{10}\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+([A-Z][a-z]{2}\s+\d+\s+[\d:]+)\s+(\S+)\s*$`)
+	n := 0
+	var rows []string
+	for _, ln := range strings.Split(out, "\n") {
+		m := re.FindStringSubmatch(strings.TrimSpace(ln))
+		if m == nil {
+			continue
+		}
+		n++
+		if base := m[3][strings.LastIndex(m[3], "/")+1:]; strings.Contains(base, proc) {
+			rows = append(rows, base+" "+m[1]+" "+m[2])
+		}
+	}
+	return n, rows
+}
+
 // l59RESTReads are the REST processes' PIDs at four points: before C, between C
 // and W, after W, and after the break-glass probe that follows W.
 type l59RESTReads struct{ BeforeC, BetweenCW, AfterW, AfterProbe map[string][]int }

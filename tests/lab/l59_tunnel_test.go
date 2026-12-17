@@ -362,6 +362,31 @@ func (l *lab) l59RESTPIDs(t *testing.T) map[string][]int {
 	return out
 }
 
+// l59RESTEvidence is the device's own record of the REST daemon's lifecycle: the
+// matched fields of its log lines and the core files, over break-glass. Nothing
+// else of either read is kept.
+func (l *lab) l59RESTEvidence(t *testing.T) string {
+	t.Helper()
+	c := l.l59BreakGlassCLI(t, "the REST daemon's lifecycle log")
+	defer c.Close()
+	proc := l59RESTProcNames[0]
+	logOut, lerr := c.sendExpect("show log messages | last 200", 60*time.Second, junosOpPrompt)
+	coreOut, cerr := c.sendExpect("show system core-dumps", 60*time.Second, junosOpPrompt)
+	var parts []string
+	if lerr != nil {
+		parts = append(parts, "log could not be read")
+	} else {
+		parts = append(parts, fmt.Sprintf("log rows %q", l59LifecycleRows(logOut, proc)))
+	}
+	if cerr != nil {
+		parts = append(parts, "core files could not be read")
+	} else {
+		n, rows := l59CoreDumps(coreOut, proc)
+		parts = append(parts, fmt.Sprintf("core files %d, %s: %q", n, proc, rows))
+	}
+	return strings.Join(parts, "; ")
+}
+
 // l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always
 // in the list, plus, for each minted pair, the base64 of user:token (the REST
 // basic-auth form), which a log or a header can carry.
