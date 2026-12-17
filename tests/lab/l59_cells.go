@@ -533,6 +533,26 @@ func l59PIDsChangeNames(names []string, before, after map[string][]int) string {
 	return strings.Join(bad, "; ")
 }
 
+// l59RESTReads are the REST processes' PIDs at four points: before C, between C
+// and W, after W, and after the break-glass probe that follows W.
+type l59RESTReads struct{ BeforeC, BetweenCW, AfterW, AfterProbe map[string][]int }
+
+// l59RESTContinuity grades W's daemon continuity from the read between C and W
+// against the one after W only; a change across C's request or across the
+// break-glass probe is a note, never the grade.
+func l59RESTContinuity(names []string, r l59RESTReads) (string, []string) {
+	var notes []string
+	if c := l59PIDsChangeNames(names, r.BeforeC, r.BetweenCW); c != "" {
+		notes = append(notes, c+" across C's request")
+	}
+	if p := l59PIDsChangeNames(names, r.AfterW, r.AfterProbe); p != "" {
+		notes = append(notes, p+" across a break-glass REST request")
+	} else {
+		notes = append(notes, "REST processes unchanged across a break-glass REST request")
+	}
+	return l59PIDsChangeNames(names, r.BetweenCW, r.AfterW), notes
+}
+
 // l59DeleteOf is the delete line for each `set` line committed: the teardown
 // removes exactly the statements the setup set, never a separate constant.
 func l59DeleteOf(set []string) []string {

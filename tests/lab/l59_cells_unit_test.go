@@ -1791,6 +1791,46 @@ func TestL59DeleteOf(t *testing.T) {
 	}
 }
 
+// W's daemon grade compares only the read between C and W with the one after
+// W. A change across C's request, or across the post-W break-glass probe, is a
+// note and never the grade.
+func TestL59RESTContinuity(t *testing.T) {
+	names := []string{"web-api", "lighttpd.crypto"}
+	same := map[string][]int{"web-api": {1}, "lighttpd.crypto": {2}}
+	moved := map[string][]int{"web-api": {9}, "lighttpd.crypto": {2}}
+	for _, c := range []struct {
+		name       string
+		r          l59RESTReads
+		daemon     string
+		noteHas    []string
+		noteHasNot []string
+	}{
+		{"all same", l59RESTReads{same, same, same, same}, "", []string{"unchanged across a break-glass REST request"}, []string{"across C's request"}},
+		{"changed across C only", l59RESTReads{same, moved, moved, moved}, "", []string{"web-api changed (1 -> 9) across C's request"}, nil},
+		{"changed across W", l59RESTReads{same, same, moved, moved}, "web-api changed (1 -> 9)", nil, []string{"across C's request"}},
+		{"W read missing after", l59RESTReads{same, same, nil, nil}, "web-api could not be read after W; lighttpd.crypto could not be read after W", nil, nil},
+		{"between read missing", l59RESTReads{same, nil, same, same}, "web-api could not be read before W; lighttpd.crypto could not be read before W", nil, nil},
+		{"changed across the break-glass probe", l59RESTReads{same, same, same, moved}, "", []string{"web-api changed (1 -> 9) across a break-glass REST request"}, nil},
+		{"probe read missing", l59RESTReads{same, same, same, nil}, "", []string{"web-api could not be read after W", "across a break-glass REST request"}, nil},
+	} {
+		daemon, notes := l59RESTContinuity(names, c.r)
+		if daemon != c.daemon {
+			t.Errorf("%s: daemon %q, want %q", c.name, daemon, c.daemon)
+		}
+		all := strings.Join(notes, "\n")
+		for _, w := range c.noteHas {
+			if !strings.Contains(all, w) {
+				t.Errorf("%s: notes %q lack %q", c.name, all, w)
+			}
+		}
+		for _, w := range c.noteHasNot {
+			if strings.Contains(all, w) {
+				t.Errorf("%s: notes %q have %q", c.name, all, w)
+			}
+		}
+	}
+}
+
 // A teardown runs once; a refused commit leaves nothing to undo, so it never
 // sends a delete the device would refuse.
 func TestL59Undo(t *testing.T) {

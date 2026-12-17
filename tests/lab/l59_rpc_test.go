@@ -1004,11 +1004,16 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	started := time.Now()
 	bootBefore := l.entryUptime(t) // every tunnelled service: a closed session is a deny only on a device that stayed up
 	rpcKey := l59RPCKeys(svc)[len(l59RPCKeys(svc))-1]
-	var pidsBefore map[string][]int
+	// The REST processes are read before C, between C and W, after W and after the
+	// post-W break-glass probe; only the pair around W's request grades W.
+	var reads l59RESTReads
 	if svc == "rest" {
-		pidsBefore = l.l59RESTPIDs(t) // the daemon must be the same process across W's request
+		reads.BeforeC = l.l59RESTPIDs(t)
 	}
 	for _, v := range order {
+		if svc == "rest" && v.name == "W" {
+			reads.BetweenCW = l.l59RESTPIDs(t)
+		}
 		l.l59Cycle(t, res, v, func(r l26cRun) {
 			switch svc {
 			case "rest":
@@ -1019,6 +1024,9 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 				l.l59JunoscriptCell(t, r, v.name, svc, s.Target, s.FP)
 			}
 		})
+	}
+	if svc == "rest" {
+		reads.AfterW = l.l59RESTPIDs(t) // before the probe: the probe's own request is not W's
 	}
 	// C ran first, so its result says nothing about W's window: the service
 	// must answer break-glass again after W, and the boot time must be unchanged.
@@ -1032,13 +1040,16 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	res.notes = append(res.notes, fmt.Sprintf("%s after W: break-glass probe %s; boot check: %v (%s); alive %v",
 		svc, probe, up, why, alive))
 	if svc == "rest" {
-		pidsAfter := l.l59RESTPIDs(t)
-		res.daemon = l59PIDsChangeNames(l59RESTProcNames, pidsBefore, pidsAfter)
+		reads.AfterProbe = l.l59RESTPIDs(t)
+		var cn []string
+		res.daemon, cn = l59RESTContinuity(l59RESTProcNames, reads)
 		state := "same process"
 		if res.daemon != "" {
 			state = res.daemon
 		}
-		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", strings.Join(l59RESTProcNames, ", "), pidsBefore, pidsAfter, state))
+		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before C %v, between C and W %v, after W %v, after the break-glass probe %v; W's grade: %s",
+			strings.Join(l59RESTProcNames, ", "), reads.BeforeC, reads.BetweenCW, reads.AfterW, reads.AfterProbe, state))
+		res.notes = append(res.notes, cn...)
 	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)
