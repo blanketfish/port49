@@ -238,6 +238,7 @@ sys.stdout.write(m.on_page_markdown(sys.stdin.read(), page, {}, None))
 		"```",
 		"Already [`port49 revoke`](other.md) stays one link.",
 		"!!! warning \"Run `port49 login`\"",
+		"``says: run `port49 revoke --cert` ``.",
 	}, "\n")
 	hook, err := filepath.Abs(filepath.Join(repoRoot, "docs", "hooks", "links.py"))
 	if err != nil {
@@ -251,8 +252,8 @@ sys.stdout.write(m.on_page_markdown(sys.stdin.read(), page, {}, None))
 		t.Fatalf("the hook failed: %v\n%s", err, b)
 	}
 	lines := strings.Split(string(b), "\n")
-	if len(lines) != 9 {
-		t.Fatalf("the hook returned %d lines, want 9:\n%s", len(lines), b)
+	if len(lines) != 10 {
+		t.Fatalf("the hook returned %d lines, want 10:\n%s", len(lines), b)
 	}
 	want := []string{
 		"[`broker.certificate_status.on_unavailable`](../reference/config/port49d.md#broker-certificate_status-on_unavailable)",
