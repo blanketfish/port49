@@ -1146,7 +1146,8 @@ func TestAnEndingAgentDeliversTheAnswerInFlight(t *testing.T) {
 // Decision 62: a server's commands are its own binary's. port49 has no store-status or key-making
 // command, and no stub that names where they went.
 func TestServerCommandsAreNotPort49s(t *testing.T) {
-	for _, args := range [][]string{{"store", "status"}, {"store"}, {"inventory", "keygen", "--dir", t.TempDir()}} {
+	for _, args := range [][]string{{"store", "status"}, {"store"}, {"inventory", "keygen", "--dir", t.TempDir()},
+		{"keys", "diagnose"}, {"directory", "init-enrollments"}, {"directory", "export"}} {
 		var out, errb bytes.Buffer
 		if code := run(args, &out, &errb); code != 2 || errb.String() != usage || out.Len() != 0 {
 			t.Errorf("%v: exit %d, stderr %q; want 2 and the usage text alone", args, code, errb.String())

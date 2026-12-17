@@ -19,7 +19,7 @@ var directoryStdin io.Reader = os.Stdin
 // the operator's side of the directory-password sign-in (plan 9e):
 // reset-second-factor, unlock and import. Each asks the broker through your
 // agent, under your api: rights and a press of your security key (spec
-// §5.1.6). init-enrollments and export are on the broker host, not here.
+// §5.1.6).
 //
 // forget asks it to forget a principal's directory membership and the entry
 // the principal is pinned to, so its next verification pins the entry the
@@ -40,11 +40,6 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 		all = fs.Bool("all", false, "reopen enrollment for every entry with no active second factor, and replace a lost store")
 	case "import":
 		replace = fs.Bool("replace", false, "replace a store holding a second factor enrolled or reset after the export")
-	case "init-enrollments", "export":
-		fmt.Fprintf(stderr, "%s: this runs on the broker host, where the store and its key are: run `port49-broker %s-"+
-			"enrollments`%s there\n", name, map[string]string{"init-enrollments": "init", "export": "export"}[args[0]],
-			map[string]string{"init-enrollments": "", "export": " > FILE"}[args[0]])
-		return 2
 	default:
 		fmt.Fprint(stderr, usage)
 		return 2
