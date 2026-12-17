@@ -108,7 +108,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A port49d read a token minted more than a second ahead of its own clock: a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP; a broker clock behind by a token_ttl mints tokens that are dead on arrival."
+              summary: "A port49d read a token minted more than a second ahead of its own clock, so a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP. A broker clock behind by a token_ttl mints tokens that are already expired."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_token_clock_skew"
   - interval: 1m
     input_series:
@@ -127,7 +127,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", diagnosis: "unadmitted_source", severity: "ticket"}
             exp_annotations:
-              summary: "A connection came from a source address that is not in the inventory; a device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this. The unvalidated record's unvalidated.source names the address."
+              summary: "A connection came from a source address that is not in the inventory; a device whose source address changed looks like this: an unpinned source-interface, an uplink failover, a renumbered loopback or the wrong VRF. The log record's unvalidated.source field names the address."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_unadmitted_source"
   # The first unadmitted source of a process: the series exists at 0 and the first event takes it to 1.
   - interval: 1m
@@ -139,7 +139,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", diagnosis: "unadmitted_source", severity: "ticket"}
             exp_annotations:
-              summary: "A connection came from a source address that is not in the inventory; a device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this. The unvalidated record's unvalidated.source names the address."
+              summary: "A connection came from a source address that is not in the inventory; a device whose source address changed looks like this: an unpinned source-interface, an uplink failover, a renumbered loopback or the wrong VRF. The log record's unvalidated.source field names the address."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_unadmitted_source"
   # Other diagnoses, and a count that stopped rising, do not fire it.
   - interval: 1m
@@ -305,7 +305,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The policy in force has compositions answered fail-closed: those users are denied all but the allows; port49 policy test names them."
+              summary: "The policy in force has combinations of grants that port49 answers with a deny: those users get only the explicit allows. Run port49 policy test to name them."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_fail_closed_compositions"
   - interval: 1m
     input_series:
@@ -362,7 +362,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A broker or port49d serves a policy bundle other than the runner's; its tokens or admissions carry another policy until it reloads."
+              summary: "A broker or port49d serves a policy bundle other than the one the broker running the store's upkeep holds; its tokens or admissions carry another policy until it reloads."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_bundle_mismatch"
   - interval: 1m
     input_series:
@@ -381,7 +381,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A broker mints nothing: its mint gate has been closed for over a minute; the store does not answer, or no runner judges its bundle."
+              summary: "A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker is running the store's upkeep."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_mint_gate_closed"
   - interval: 1m
     input_series:
@@ -403,7 +403,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "port49d cannot read meta/witness, so it cannot tell whether its store was restored, and refuses every token login (store_unavailable) until it can; check the store and the daemon role's read of meta/witness; stopping port49d lets devices fall to break-glass"
+              summary: "port49d cannot read meta/witness (its record of the store's last state), so it cannot tell whether its store was restored. It refuses every token login (store_unavailable) until it can. Check the store and the daemon role's read of meta/witness. Stopping port49d lets devices use their local login."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_redemption_restore_unjudged"
   - interval: 1m
     input_series:
@@ -520,7 +520,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "marks", severity: "page"}
             exp_annotations:
-              summary: "The marks feed is down: revocation marks written elsewhere do not reach this process."
+              summary: "The watch on revocation marks has stopped: marks written elsewhere do not reach this process."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_marks_feed_down"
   - interval: 1m
     input_series:
@@ -539,7 +539,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "marks", severity: "ticket"}
             exp_annotations:
-              summary: "Both legs of the marks feed's watch are on one etcd member: port49 reaches only one etcd member for this feed, so check the other members; that member going dark stalls the feed."
+              summary: "Both watch connections for the marks records are on one etcd member, so port49 reaches only one member for them. Check why the other members are not used; if that member stops answering, the watch stalls."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_legs_colocated"
   - interval: 1m
     input_series:
@@ -558,7 +558,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "contexts", severity: "ticket"}
             exp_annotations:
-              summary: "A store feed other than marks is down (contexts, or a split broker's pins or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
+              summary: "A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_down"
   - interval: 1m
     input_series:
@@ -569,7 +569,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "pins", severity: "ticket"}
             exp_annotations:
-              summary: "A store feed other than marks is down (contexts, or a split broker's pins or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
+              summary: "A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_down"
   - interval: 1m
     input_series:
@@ -580,7 +580,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "logouts", severity: "ticket"}
             exp_annotations:
-              summary: "A store feed other than marks is down (contexts, or a split broker's pins or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
+              summary: "A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_down"
   - interval: 1m
     input_series:
@@ -600,7 +600,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", component: "daemon", pool: "context", severity: "ticket"}
             exp_annotations:
-              summary: "A store pool's circuit is open: its calls fail at once until a probe succeeds."
+              summary: "port49 has stopped sending one kind of request to the store for a short while (the pool label says which: token, context or bulk): those calls fail at once until a probe succeeds."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_circuit_open"
   - interval: 1m
     input_series:
@@ -677,7 +677,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No port49-broker replica holds the store keyspace: no runner is judging bundles, purging or refreshing contexts."
+              summary: "No port49-broker replica is running the store's upkeep: nothing is checking policy bundles, purging or refreshing contexts."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_keyspace_unheld"
   - interval: 1m
     input_series:
@@ -689,7 +689,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No port49-broker replica holds the store keyspace: no runner is judging bundles, purging or refreshing contexts."
+              summary: "No port49-broker replica is running the store's upkeep: nothing is checking policy bundles, purging or refreshing contexts."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_keyspace_unheld"
   - interval: 1m
     input_series:
@@ -774,7 +774,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A directory pin opens under neither encryption key: its principal cannot bind, mint or refresh."
+              summary: "port49's record tying a principal to its directory entry opens under neither encryption key: that principal cannot be matched to the entry, mint or refresh."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_pins_unopenable"
   - interval: 1m
     input_series:
@@ -802,7 +802,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", feed: "marks", severity: "ticket"}
             exp_annotations:
-              summary: "A feed's watch was compacted and rescanned the store; the feed lagged."
+              summary: "A watch on the store was compacted and port49 rescanned the store; that watch lagged."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_rescans"
   - interval: 1m
     input_series:
@@ -821,7 +821,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The runner's ledger record is behind: a context put back at one would be taken after a restart."
+              summary: "The ledger record kept by the broker running the store's upkeep is behind: a context put back at one would be taken after a restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_ledger_pending"
   - interval: 1m
     input_series:
@@ -840,7 +840,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The runner's ledger keeper runs with its context feed down; the record does not follow other processes' logins."
+              summary: "The ledger keeper in the broker running the store's upkeep runs with its watch on contexts stopped; the record does not follow other processes' logins."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_ledger_behind"
   - interval: 1m
     input_series:
@@ -1049,7 +1049,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", issuer: "i", severity: "ticket"}
             exp_annotations:
-              summary: "An OIDC issuer's keys were never fetched since this process started, or last fetched over 12h ago, half of jwks_max_age at its default; tokens are refused once they are 24."
+              summary: "An OIDC issuer's keys have not been fetched since this process started, or were last fetched over 12h ago (half of jwks_max_age, 24h by default); tokens are refused once the keys are 24h old."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_oidc_keys_stale"
   - interval: 1m
     input_series:
@@ -1131,7 +1131,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling."
+              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1143,7 +1143,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling."
+              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1155,7 +1155,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling."
+              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1167,7 +1167,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling."
+              summary: "No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1214,7 +1214,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "page"}
             exp_annotations:
-              summary: "No directory refresh has verified every principal for half of session.staleness_ceiling (4h at its default); at the ceiling every live session denies context_stale. Escapes: session.staleness_ceiling: 0s with a port49d restart, or stop port49d so break-glass applies."
+              summary: "No directory refresh has verified every principal for half of session.staleness_ceiling (4h by default). When session.staleness_ceiling is reached, every live session is denied with context_stale. To avoid that, set session.staleness_ceiling: 0s and restart port49d, or stop port49d so devices use their local login."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_half_ceiling"
   - interval: 1m
     input_series:
@@ -1261,7 +1261,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", server: "ldap1:636", severity: "ticket"}
             exp_annotations:
-              summary: "A directory server's breaker is open; queries go to another server, or fail if there is none."
+              summary: "port49 has stopped querying a directory server after repeated failures; queries go to another server, or fail if there is none."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_server_down"
   - interval: 1m
     input_series:
@@ -1471,7 +1471,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and nothing fails closed."
+              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_snapshot_stale"
   - interval: 1m
     input_series:
@@ -1483,7 +1483,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and nothing fails closed."
+              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_snapshot_stale"
   - interval: 1m
     input_series:
@@ -1495,7 +1495,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and nothing fails closed."
+              summary: "The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_snapshot_stale"
   - interval: 1m
     input_series:
@@ -1804,7 +1804,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "e1", severity: "page"}
             exp_annotations:
-              summary: "An etcd member has no leader; a dark member costs up to 12 s, a lost quorum stops the store."
+              summary: "An etcd member has no leader; a member that stops answering costs up to 12 s, and a lost quorum stops the store."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#etcd_no_leader"
   - interval: 1m
     input_series:

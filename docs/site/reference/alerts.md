@@ -322,7 +322,7 @@ sum by (instance) (port49_connections{state="open"}) / on(instance) port49_conne
 
 **Severity:** ticket. **For:** none.
 
-A connection came from a source address that is not in the inventory; a device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this. The unvalidated record's unvalidated.source names the address.
+A connection came from a source address that is not in the inventory; a device whose source address changed looks like this: an unpinned source-interface, an uplink failover, a renumbered loopback or the wrong VRF. The log record's unvalidated.source field names the address.
 
 ```promql
 increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) > 0
@@ -336,7 +336,7 @@ increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) >
 
 **Severity:** ticket. **For:** none.
 
-A port49d read a token minted more than a second ahead of its own clock: a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP; a broker clock behind by a token_ttl mints tokens that are dead on arrival.
+A port49d read a token minted more than a second ahead of its own clock, so a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP. A broker clock behind by a token_ttl mints tokens that are already expired.
 
 ```promql
 increase(port49_token_minted_ahead_total[15m]) > 0
@@ -434,7 +434,7 @@ increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 
 **Severity:** ticket. **For:** none.
 
-The policy in force has compositions answered fail-closed: those users are denied all but the allows; port49 policy test names them.
+The policy in force has combinations of grants that port49 answers with a deny: those users get only the explicit allows. Run port49 policy test to name them.
 
 ```promql
 port49_policy_fail_closed_compositions > 0
@@ -476,7 +476,7 @@ port49_policy_refresh_pending == 1
 
 **Severity:** ticket. **For:** 5m.
 
-A broker or port49d serves a policy bundle other than the runner's; its tokens or admissions carry another policy until it reloads.
+A broker or port49d serves a policy bundle other than the one the broker running the store's upkeep holds; its tokens or admissions carry another policy until it reloads.
 
 ```promql
 port49_policy_bundle_matches_runner == 0
@@ -490,7 +490,7 @@ port49_policy_bundle_matches_runner == 0
 
 **Severity:** ticket. **For:** 1m.
 
-A broker mints nothing: its mint gate has been closed for over a minute; the store does not answer, or no runner judges its bundle.
+A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker is running the store's upkeep.
 
 ```promql
 port49_broker_mint_gate_closed == 1
@@ -588,7 +588,7 @@ port49_store_logouts_pending > 0
 
 **Severity:** page. **For:** 1m.
 
-The marks feed is down: revocation marks written elsewhere do not reach this process.
+The watch on revocation marks has stopped: marks written elsewhere do not reach this process.
 
 ```promql
 port49_store_feed_up{feed="marks"} == 0
@@ -602,7 +602,7 @@ port49_store_feed_up{feed="marks"} == 0
 
 **Severity:** ticket. **For:** 1m.
 
-A store feed other than marks is down (contexts, or a split broker's pins or logouts): this process misses other replicas' writes, and its directory copy is not confirmed.
+A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed.
 
 ```promql
 port49_store_feed_up{feed!="marks"} == 0
@@ -616,7 +616,7 @@ port49_store_feed_up{feed!="marks"} == 0
 
 **Severity:** ticket. **For:** 10m.
 
-Both legs of the {{ $labels.feed }} feed's watch are on one etcd member: port49 reaches only one etcd member for this feed, so check the other members; that member going dark stalls the feed.
+Both watch connections for the {{ $labels.feed }} records are on one etcd member, so port49 reaches only one member for them. Check why the other members are not used; if that member stops answering, the watch stalls.
 
 ```promql
 port49_store_feed_legs_colocated == 1
@@ -630,7 +630,7 @@ port49_store_feed_legs_colocated == 1
 
 **Severity:** ticket. **For:** 1m.
 
-A store pool's circuit is open: its calls fail at once until a probe succeeds.
+port49 has stopped sending one kind of request to the store for a short while (the pool label says which: token, context or bulk): those calls fail at once until a probe succeeds.
 
 ```promql
 port49_store_circuit_open == 1
@@ -686,7 +686,7 @@ increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 
 **Severity:** ticket. **For:** 2m.
 
-No port49-broker replica holds the store keyspace: no runner is judging bundles, purging or refreshing contexts.
+No port49-broker replica is running the store's upkeep: nothing is checking policy bundles, purging or refreshing contexts.
 
 ```promql
 (sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))
@@ -742,7 +742,7 @@ increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0
 
 **Severity:** ticket. **For:** none.
 
-A directory pin opens under neither encryption key: its principal cannot bind, mint or refresh.
+port49's record tying a principal to its directory entry opens under neither encryption key: that principal cannot be matched to the entry, mint or refresh.
 
 ```promql
 port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1
@@ -756,7 +756,7 @@ port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held
 
 **Severity:** ticket. **For:** none.
 
-A feed's watch was compacted and rescanned the store; the feed lagged.
+A watch on the store was compacted and port49 rescanned the store; that watch lagged.
 
 ```promql
 increase(port49_store_feed_rescans_total[10m]) > 0
@@ -770,7 +770,7 @@ increase(port49_store_feed_rescans_total[10m]) > 0
 
 **Severity:** ticket. **For:** 1m.
 
-The runner's ledger record is behind: a context put back at one would be taken after a restart.
+The ledger record kept by the broker running the store's upkeep is behind: a context put back at one would be taken after a restart.
 
 ```promql
 port49_ledger_pending > 0
@@ -784,7 +784,7 @@ port49_ledger_pending > 0
 
 **Severity:** ticket. **For:** 1m.
 
-The runner's ledger keeper runs with its context feed down; the record does not follow other processes' logins.
+The ledger keeper in the broker running the store's upkeep runs with its watch on contexts stopped; the record does not follow other processes' logins.
 
 ```promql
 port49_ledger_behind == 1
@@ -938,7 +938,7 @@ increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
 
 **Severity:** ticket. **For:** 5m.
 
-An OIDC issuer's keys were never fetched since this process started, or last fetched over 12h ago, half of jwks_max_age at its default; tokens are refused once they are 24.
+An OIDC issuer's keys have not been fetched since this process started, or were last fetched over 12h ago (half of jwks_max_age, 24h by default); tokens are refused once the keys are 24h old.
 
 ```promql
 time() - port49_oidc_keys_last_success_timestamp_seconds > 12 * 3600
@@ -994,7 +994,7 @@ sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0
 
 **Severity:** page. **For:** 2m.
 
-port49d cannot read meta/witness, so it cannot tell whether its store was restored, and refuses every token login (store_unavailable) until it can; check the store and the daemon role's read of meta/witness; stopping port49d lets devices fall to break-glass
+port49d cannot read meta/witness (its record of the store's last state), so it cannot tell whether its store was restored. It refuses every token login (store_unavailable) until it can. Check the store and the daemon role's read of meta/witness. Stopping port49d lets devices use their local login.
 
 ```promql
 port49_redemption_restore_unjudged == 1
@@ -1022,7 +1022,7 @@ port49d found its session store restored from a snapshot: tokens minted before t
 
 **Severity:** ticket. **For:** 15m.
 
-No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and will deny context_stale at the ceiling.
+No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached.
 
 ```promql
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300)
@@ -1036,7 +1036,7 @@ No scheduled directory refresh has verified every principal for over three refre
 
 **Severity:** page. **For:** 15m.
 
-No directory refresh has verified every principal for half of session.staleness_ceiling (4h at its default); at the ceiling every live session denies context_stale. Escapes: session.staleness_ceiling: 0s with a port49d restart, or stop port49d so break-glass applies.
+No directory refresh has verified every principal for half of session.staleness_ceiling (4h by default). When session.staleness_ceiling is reached, every live session is denied with context_stale. To avoid that, set session.staleness_ceiling: 0s and restart port49d, or stop port49d so devices use their local login.
 
 ```promql
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)
@@ -1064,7 +1064,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 **Severity:** ticket. **For:** 10m.
 
-A directory server's breaker is open; queries go to another server, or fail if there is none.
+port49 has stopped querying a directory server after repeated failures; queries go to another server, or fail if there is none.
 
 ```promql
 port49_directory_server_up == 0
@@ -1260,7 +1260,7 @@ port49_inventory_persist_failed == 1
 
 **Severity:** ticket. **For:** 5m.
 
-The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and nothing fails closed.
+The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it.
 
 ```promql
 port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds
@@ -1316,7 +1316,7 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 **Severity:** page. **For:** 1m.
 
-An etcd member has no leader; a dark member costs up to 12 s, a lost quorum stops the store.
+An etcd member has no leader; a member that stops answering costs up to 12 s, and a lost quorum stops the store.
 
 ```promql
 etcd_server_has_leader == 0
