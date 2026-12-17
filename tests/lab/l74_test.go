@@ -24,7 +24,7 @@ import (
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
 
-const l74Claim = "spec §15 L74, cell by cell (decision 51: the cache, fail closed, a process with no cache, the runner's reach, port49 store status)."
+const l74Claim = "spec §15 L74, cell by cell (decision 51: the cache, fail closed, a process with no cache, the runner's reach, port49d store-status)."
 
 // regionRow is one cell's line of a note.
 type regionRow struct {
@@ -170,19 +170,24 @@ func (w *regionWorld) failureLine(out string) string {
 	return "(no output that is safe to show)"
 }
 
-// storeStatus is `port49 store status` at region i's port49d, or its broker.
+// storeStatus is `port49d store-status` at region i's port49d, or its broker.
 func (w *regionWorld) storeStatus(addr string) (string, int, time.Duration) {
-	return w.port49("store", "status", "--metrics", addr)
+	return w.run(w.port49d, "store-status", "--metrics", addr)
 }
 
 // port49 runs the CLI and answers its output, exit code and duration.
 func (w *regionWorld) port49(args ...string) (string, int, time.Duration) {
+	return w.run(w.cli, args...)
+}
+
+// run runs the binary bin (the CLI, or a server binary) and answers its output, exit code and duration.
+func (w *regionWorld) run(bin string, args ...string) (string, int, time.Duration) {
 	start := time.Now()
 	// Bounded: a CLI waiting on a hung proxy would rest on the server's own
 	// timeouts alone.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, w.cli, args...)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = append(os.Environ(), "HOME="+w.home)
 	out, err := cmd.CombinedOutput()
 	code := 0
@@ -686,8 +691,8 @@ func l74CellsCToG(w *regionWorld, row func(id, claim, observed string, agrees bo
 	reach := metricOf(m, "port49_store_directory_reachable")
 	age := float64(time.Now().Unix()) - metricOf(m, "port49_store_directory_confirmed_timestamp_seconds")
 	row("c", "region 3 cut: an open session's command and a login with a token minted before the cut answered; "+
-		"port49 store status and its exit code; the two metrics",
-		fmt.Sprintf("command %s; login %s; `port49 store status` exit %d: %s; port49_store_directory_reachable %v; "+
+		"port49d store-status and its exit code; the two metrics",
+		fmt.Sprintf("command %s; login %s; `port49d store-status` exit %d: %s; port49_store_directory_reachable %v; "+
 			"confirmed %.0fs ago", cst, lst, code, strings.ReplaceAll(status, "\n", " / "), reach, age),
 		cst == "permit" && lst == "pass" && code == 3 && reach == 0)
 
@@ -856,10 +861,10 @@ func (c *regionCutState) heal() {
 	}
 }
 
-// (h) the members port49 store status prints with auth on, from region 1's port49d.
+// (h) the members port49d store-status prints with auth on, from region 1's port49d.
 func l74CellH(w *regionWorld, row func(id, claim, observed string, agrees bool)) {
 	out, code, _ := w.storeStatus(regionDaemonMetrics(1))
-	row("h", "with auth on, the members port49 store status prints: whether a non-root identity's member list and per-member status answer",
+	row("h", "with auth on, the members port49d store-status prints: whether a non-root identity's member list and per-member status answer",
 		fmt.Sprintf("exit %d: %s", code, strings.ReplaceAll(out, "\n", " / ")),
 		code == 0 && strings.Contains(out, "directory  etcd    3/3 members  reachable"))
 }
@@ -1219,7 +1224,7 @@ const l79Claim = "spec §15 L79 (decision 51's provisional ruling): whether a di
 
 var l79Cells = []l79Cell{
 	{ID: "j", Row: "L79", Cut: "iptables", Heal: 20 * time.Second,
-		Claim: "a lift sent from region 3 during the cut, reported \"could not be lifted, and stands\": whether the mark is deleted after the heal; what port49 store status and the logs say"},
+		Claim: "a lift sent from region 3 during the cut, reported \"could not be lifted, and stands\": whether the mark is deleted after the heal; what port49d store-status and the logs say"},
 	{ID: "k", Row: "L79", Cut: "iptables", Heal: 20 * time.Second,
 		Claim: "a revoke sent from region 3 during the cut, reported failed, with the mark lifted in region 1 meanwhile: whether the mark reappears after the heal (expected: it fails closed); what an operator sees"},
 }
