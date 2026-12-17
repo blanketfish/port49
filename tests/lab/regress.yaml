@@ -334,6 +334,8 @@ entries:
     env: {PORT49_LAB_REMEASURE: L93}
     timeout_minutes: 60
     notes: [tests/lab/results/L93-cisco_xrd.md]
+  # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
+  # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59
     measured_minutes: 20.8
     run: '^TestL59RPCServices$'

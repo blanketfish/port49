@@ -5860,13 +5860,27 @@ each task reviewed, most through one to three fix rounds. The ledger is
     (`L59-juniper_vjunos-router.md`, `L59-juniper_vsrx.md`). The PR passes them when the set
     sends that deny. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
     unmeasured (decision 44 ruling 6).
-  - **vSRX `web-api` restarts (lab follow-up).** On vSRX3 21.4R3.15 the `web-api` PID changed
-    across a TACACS+ user's REST request in four of four runs: across W (run 5), across C (run 7),
-    across both (run 8), across W (run 9). There were no exit log rows and no core files, and the
-    break-glass request never changed it. The grader counts W's empty reply only when W's own
-    request leaves the PID unchanged, so only run 7 measured the vSRX `rest` cell (the committed
-    note). vJunos-router 23.4R2-S2.1 kept its PIDs. Next: `web-api` traceoptions on vSRX and
-    repeat the REST cell until it is measured more than once, before any claim about the cause.
+  - **vSRX `web-api` restarts (lab follow-up).** On vSRX3 21.4R3.15 the `web-api` PID changed in
+    each of five runs: between the before-C and after-W reads, not split to a request (run 5,
+    a9c277ce); across W only (run 6, 629df9ad); across C only (run 7, 7dda049f, the committed note
+    and the measured deny, W's PID unchanged); across C and across W (run 8, a7001f7a); across W
+    only (run 9, a7001f7a). `lighttpd.crypto` never changed. No run had exit log rows or core
+    files, and the break-glass request never changed the PID. In every run W got the empty reply
+    and no configuration. The PID changed across W in more runs than across C, so the deny as a
+    cause is not ruled out; that is an open question for the traceoptions follow-up. The grader
+    counts W's empty reply only when W's own request leaves the PID unchanged, so only run 7
+    measured the vSRX `rest` cell. vJunos-router 23.4R2-S2.1 kept its PIDs in every run. Next:
+    `web-api` traceoptions on vSRX and repeat the REST cell until it is measured more than once,
+    before any claim about the cause. A later run that grades the vSRX `rest` cell "not measured"
+    is this restart, not a regression (a comment on the `L59` entry in `tests/lab/regress.yaml`).
+    Reading the committed vSRX note: its line 218, "C's session closed after 0s with 270 bytes and
+    no rpc-reply", uses the record format from before 9009fb29, which printed "closed" for any
+    multipart reply with no part content. C's cell is `result` because the 270 bytes carry the
+    host name. Runs 8 and 9 (a7001f7a) recorded the same 270-byte reply as "host name in preamble
+    at byte 172 of 270". Notes are harness output, so the committed note is not hand-edited.
+  - **L59 teardown has no pre-snapshot.** Service and knob teardown deletes what the test added,
+    without a snapshot of what was there before. That is safe only because the lab devices are
+    rebuilt for each run.
   - **`display inheritance` and a parked group:** whether it prints a `deactivate` or `protect
     apply-groups` line is unmeasured (review M4). check-config refuses one; its message names a
     parked group application as a cause and the remedy. The cell is `set apply-groups
