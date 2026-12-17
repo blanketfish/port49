@@ -90,7 +90,6 @@ const usage = `usage:
                         (waits up to 6 minutes for the service's answer)
   port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE [--from SEQUENCE] [--out FILE]
                         (--out is written 0600, never over an existing file)
-  port49 inventory keygen --dir DIR
   port49 access review --policy FILE --inventory FILE --subject NAME
   port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --pr [--remote R] [--base B]]
   port49 platform list [--set VERSION | --policy FILE --inventory FILE]
@@ -108,10 +107,6 @@ const usage = `usage:
                 (check the security key hardware_key_touch needs, read-only on the token; setup writes
                 issued_key and touch_key when every check passes, and prints the ykman commands for what
                 is missing; exits 0 ready, 1 action needed, 2 error)
-  port49 store status [--metrics ADDR]
-                (reads GET /store/status on the metrics listener of port49d or port49-broker: each
-                store as that process sees it, backend, members, reachable, the directory cache's
-                age; exits 3 when a store does not answer)
   port49 revoke (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX | --device NAME --username NAME) [--yes]
   port49 revoke --sid SID --sid-issuer ISSUER
   port49 revoke --lift (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
@@ -208,8 +203,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return keysCmd(args[1:], stdout, stderr)
 	case "hwkey":
 		return hwkeyCmd(args[1:], stdout, stderr)
-	case "store":
-		return storeCmd(args[1:], stdout, stderr)
 	case "revoke":
 		return revokeCmd(args[1:], stdout, stderr)
 	case "directory":

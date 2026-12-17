@@ -13,7 +13,7 @@ commands are in [Client commands](client-commands.md).
 
 ## port49
 
-The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker.
+The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker. A server's own commands are port49d's and port49-broker's.
 
 | Command | What it does |
 |---|---|
@@ -32,7 +32,6 @@ The operator's client. `port49 login` starts the agent that holds your session; 
 | [`port49 inventory diff`](#port49-inventory-diff) | Show what a change to the inventory does to the bundle, and whether port49d would load it. |
 | [`port49 inventory sync`](#port49-inventory-sync) | Ask the inventory service to sync now and say what it did. |
 | [`port49 inventory export`](#port49-inventory-export) | Write the bundle the inventory service publishes as an inventory file. |
-| [`port49 inventory keygen`](#port49-inventory-keygen) | Make the inventory service's signing key pair. |
 | [`port49 access review`](#port49-access-review) | List every grant one subject holds, for an access review. |
 | [`port49 grants remove`](#port49-grants-remove) | Remove a subject's grants from the policy file. |
 | [`port49 platform list`](#port49-platform-list) | List the platforms, where each adapter comes from and how it was verified. |
@@ -45,7 +44,6 @@ The operator's client. `port49 login` starts the agent that holds your session; 
 | [`port49 keys show`](#port49-keys-show) | Show which key a device matches and which version to provision. |
 | [`port49 hwkey setup`](#port49-hwkey-setup) | Check the security key, then write issued_key and touch_key to the config. |
 | [`port49 hwkey status`](#port49-hwkey-status) | Check the security key that hardware_key_touch needs, changing nothing. |
-| [`port49 store status`](#port49-store-status) | Show each store as a running port49d or port49-broker sees it. |
 | [`port49 revoke`](#port49-revoke) | Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them. |
 | [`port49 directory forget`](#port49-directory-forget) | Forget a principal's directory membership and the entry it is pinned to. |
 | [`port49 directory reset-second-factor`](#port49-directory-reset-second-factor) | Let a person who lost their authenticator enroll again. |
@@ -337,18 +335,6 @@ port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-
 | `--service` | string | the inventory service, https://host[:port] |
 | `--verify-key` | value | the service's public key (signing.pub), as port49d's verify_key_files holds it; once per key |
 
-### port49 inventory keygen {#port49-inventory-keygen}
-
-Make the inventory service's signing key pair.
-
-```text
-port49 inventory keygen --dir DIR
-```
-
-| Flag | Takes | Meaning |
-|---|---|---|
-| `--dir` | string | the directory to write signing.key and signing.pub into |
-
 ### port49 access review {#port49-access-review}
 
 List every grant one subject holds, for an access review.
@@ -546,24 +532,6 @@ Check the security key hardware_key_touch needs, read-only on the token; setup w
 Exit codes: 0 ready; 1 action needed; 2 an error.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
-
-### port49 store status {#port49-store-status}
-
-Show each store as a running port49d or port49-broker sees it.
-
-```text
-port49 store status [--metrics ADDR]
-```
-
-Reads GET /store/status on the metrics listener of port49d or port49-broker: each store as that process sees it, backend, members, reachable, the directory cache's age; exits 3 when a store does not answer.
-
-| Flag | Takes | Meaning |
-|---|---|---|
-| `--metrics` | string | the metrics_listen address of port49d or port49-broker (host:port). Default: `127.0.0.1:9049`. |
-
-Exit codes: 0 every store answers; 3 a store does not answer; 1 the listener did not answer, or another status is running; 2 usage.
-
-More on its exit codes and output: [Client commands](client-commands.md#port49-store-status).
 
 ### port49 revoke {#port49-revoke}
 

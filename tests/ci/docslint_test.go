@@ -419,7 +419,7 @@ func inventoryDispatch(t *testing.T) map[string]bool {
 }
 
 // hasSubcommand are the port49 commands whose second word is checked.
-var hasSubcommand = map[string]bool{"policy": true, "platform": true, "store": true, "directory": true,
+var hasSubcommand = map[string]bool{"policy": true, "platform": true, "directory": true,
 	"hwkey": true, "keys": true, "devices": true, "access": true, "grants": true, "inventory": true}
 
 var (
@@ -516,13 +516,13 @@ func TestEveryCommandTheDocsNameExists(t *testing.T) {
 // The scan has to find the commands it is meant to find, or a broken scan would pass every page.
 func TestTheCommandScanReadsTheDispatch(t *testing.T) {
 	port := portDispatch(t)
-	for top, sub := range map[string]string{"policy": "test", "platform": "list", "store": "status", "devices": "check-config",
+	for top, sub := range map[string]string{"policy": "test", "platform": "list", "devices": "check-config",
 		"access": "review", "grants": "remove", "keys": "status", "hwkey": "setup", "inventory": "sync", "directory": "forget"} {
 		if !port.top[top] || !port.sub[top][sub] {
 			t.Errorf("the scan does not find port49 %s %s", top, sub)
 		}
 	}
-	for _, bad := range []string{"trust", "start"} {
+	for _, bad := range []string{"trust", "start", "store"} {
 		if port.top[bad] {
 			t.Errorf("the scan finds port49 %s", bad)
 		}

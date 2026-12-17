@@ -80,7 +80,7 @@ func onePEMBlock(raw []byte, path string) (*pem.Block, error) {
 	return blk, nil
 }
 
-// EncodeEd25519 is priv as `port49 inventory keygen` writes it: the private
+// EncodeEd25519 is priv as `port49d key inventory` writes it: the private
 // key as PKCS#8, the public half as PKIX.
 func EncodeEd25519(priv ed25519.PrivateKey) (privPEM, pubPEM []byte, err error) {
 	der, err := x509.MarshalPKCS8PrivateKey(priv)

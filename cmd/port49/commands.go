@@ -20,7 +20,6 @@ var commandPurposes = map[string]string{
 	"inventory diff":                "Show what a change to the inventory does to the bundle, and whether port49d would load it.",
 	"inventory sync":                "Ask the inventory service to sync now and say what it did.",
 	"inventory export":              "Write the bundle the inventory service publishes as an inventory file.",
-	"inventory keygen":              "Make the inventory service's signing key pair.",
 	"access review":                 "List every grant one subject holds, for an access review.",
 	"grants remove":                 "Remove a subject's grants from the policy file.",
 	"platform list":                 "List the platforms, where each adapter comes from and how it was verified.",
@@ -33,7 +32,6 @@ var commandPurposes = map[string]string{
 	"keys show":                     "Show which key a device matches and which version to provision.",
 	"hwkey setup":                   "Check the security key, then write issued_key and touch_key to the config.",
 	"hwkey status":                  "Check the security key that hardware_key_touch needs, changing nothing.",
-	"store status":                  "Show each store as a running port49d or port49-broker sees it.",
 	"revoke":                        "Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them.",
 	"directory forget":              "Forget a principal's directory membership and the entry it is pinned to.",
 	"directory reset-second-factor": "Let a person who lost their authenticator enroll again.",
@@ -48,6 +46,5 @@ var commandExits = map[string]string{
 	"inventory sync":       "0 the service published, or found nothing changed; 1 otherwise.",
 	"hwkey setup":          "0 ready, or the keys written; 1 action needed; 2 an error.",
 	"hwkey status":         "0 ready; 1 action needed; 2 an error.",
-	"store status":         "0 every store answers; 3 a store does not answer; 1 the listener did not answer, or another status is running; 2 usage.",
 	"devices capabilities": "1 a finding a cron job should page on: a contradiction between what a device declares and what it did.",
 }

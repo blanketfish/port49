@@ -35,7 +35,7 @@ func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []struct{ cmd, flag string }{
-		{"port49 store status", "metrics"},     // a literal name
+		{"port49d store-status", "metrics"},    // bin+" store-status"
 		{"port49 login", "oidc"},               // sessionFlags.register
 		{"port49 platform show", "policy"},     // adapters.files.register
 		{"port49 hwkey status", "json"},        // one function for setup and status

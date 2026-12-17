@@ -83,7 +83,7 @@ func outageCause(err error) string {
 
 func sharedUpLine(proc string) string { return proc + ": store: answering again" }
 
-// ageText is d as port49 store status prints a cache age: tenths of a
+// ageText is d as port49d store-status prints a cache age: tenths of a
 // second under a minute, whole seconds above.
 func ageText(d time.Duration) string {
 	if d < time.Minute {

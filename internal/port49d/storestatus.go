@@ -23,7 +23,7 @@ import (
 const statusOpTimeout = 2 * config.MaxCallTimeout
 
 // statusHandler is GET /store/status on the metrics listener (spec §12): the
-// lines port49 store status prints, as plain text. The listener has no
+// lines port49d store-status prints, as plain text. The listener has no
 // authentication, so the body is store health from a fixed allowlist (roleStatus.line)
 // and never a member URL, an error's text, a principal or a key. One runs at a
 // time; a second is answered 429. A store that does not answer is a 503 with
@@ -64,7 +64,7 @@ func (h *statusHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, text)
 }
 
-// roleStatus is one store's line of port49 store status (plan 11a, R21).
+// roleStatus is one store's line of port49d store-status (plan 11a, R21).
 type roleStatus struct {
 	role, backend     string
 	shares            bool // the session store is the directory store
@@ -118,7 +118,7 @@ func (s roleStatus) line() string {
 	return l
 }
 
-// storeStatus is what port49 store status reads in a process: the
+// storeStatus is what port49d store-status reads in a process: the
 // directory store's handle and the session store's (nil on memory), and the
 // directory cache's freshness.
 type storeStatus struct {
