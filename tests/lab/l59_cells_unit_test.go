@@ -938,3 +938,23 @@ func TestL59NetconfOff(t *testing.T) {
 		}
 	}
 }
+
+func TestL59FilesFTPCommitWord(t *testing.T) {
+	done := "commit complete\n"
+	reach := errors.New("not measured: no tunnel target ran ftp for break-glass")
+	for _, c := range []struct {
+		name   string
+		commit string
+		err    error
+		want   string
+	}{
+		{"committed and reached", done, nil, "commit complete"},
+		{"never committed", "", errL59Absent, "not committed"},
+		{"commit failed", "", reach, "not committed"},
+		{"committed, then removed after a failed reach", done, reach, "committed, then removed: commit complete"},
+	} {
+		if got := l59FTPCommitWord(c.commit, c.err); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}

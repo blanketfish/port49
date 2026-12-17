@@ -336,7 +336,7 @@ func TestL59FileReads(t *testing.T) {
 		var notes []string
 		setupFail := map[string]string{} // transport -> cell word for its sftp/ftp cells
 		ftp, ferr := l.l59ServiceUp(t, "ftp", []string{"set system services ftp"}, 21)
-		var ftpCommit, sftpCommit string
+		var sftpCommit string
 		switch {
 		case errors.Is(ferr, errL59Absent):
 			setupFail["ftp"] = "absent"
@@ -344,8 +344,6 @@ func TestL59FileReads(t *testing.T) {
 		case ferr != nil:
 			setupFail["ftp"] = "not measured: " + oneLine(ferr.Error())
 			notes = append(notes, "ftp "+oneLine(ferr.Error()))
-		default:
-			ftpCommit = ftp.Commit
 		}
 		for _, tr := range ftp.Tried {
 			notes = append(notes, "ftp target tried: "+tr)
@@ -499,7 +497,7 @@ func TestL59FileReads(t *testing.T) {
 		fmt.Fprintf(&b, "The reference configuration was committed: %s. The management address is `%s`.\n\n",
 			commitWord(refCommit), fxp0)
 		fmt.Fprintf(&b, "- `set system services ftp` (with the forwarding knob): %s; target `%s`\n",
-			commitWordOr(ftpCommit), ftp.Target)
+			l59FTPCommitWord(ftp.Commit, ferr), ftp.Target)
 		fmt.Fprintf(&b, "- `set system services ssh sftp-server`: %s\n", commitWordOr(sftpCommit))
 		fmt.Fprintf(&b, "- the staged file `%s` (mode 644) holds the marker; its first %d bytes are the only bytes of any file kept\n",
 			l59StagedPath, l59HeadMax)
@@ -537,6 +535,16 @@ func TestL59FileReads(t *testing.T) {
 			"/config/juniper.conf.gz, against a control with the same bits and no deny and a staged file each "+
 			"transport must first read (spec §15 L59; plan L59 Task 6).", b.String())
 	})
+}
+
+// l59FTPCommitWord is the ftp commit's word for the note. A commit that
+// completed and was removed again because no target was reached is not "not
+// committed": setupErr is that failure, commit the output the commit gave.
+func l59FTPCommitWord(commit string, setupErr error) string {
+	if commit != "" && setupErr != nil {
+		return "committed, then removed: " + commitWord(commit)
+	}
+	return commitWordOr(commit)
 }
 
 // commitWordOr is commitWord, or "not committed" for no commit output.
