@@ -22,6 +22,10 @@ Where ansible-core lives in a pipx venv, `pipx inject ansible-core ./clients/pyt
 
 ## Use: mint once per host per play
 
+Run the play on the controller, after `port49 login`. The first task asks port49 for one token for each
+host. The other tasks use it as the device's password. To check, the play logs in to each device with no
+password prompt.
+
 ```yaml
 - hosts: leaves
   gather_facts: false
@@ -129,11 +133,12 @@ The library's README lists the codes and what to do for each.
 ## Secrets
 
 The token travels from the CLI's stdout to the lookup's return value and nowhere else: not argv,
-not the environment, not a log, not an exception. The lookup prints nothing. What Ansible does with
-the value is its own: it is in the task result of the `set_fact` (censored by `no_log`) and in any
-later task that templates it. A `debug` of the fact, or a task without `no_log` that receives
-`ansible_password`, prints or logs it at its own verbosity; keep `no_log` on those. Ansible has no
-way to mark one value secret, so `no_log` on every task that templates the token is the control.
+not the environment, not a log, not an exception. The lookup prints nothing.
+
+What Ansible does with the value is its own. It is in the task result of the `set_fact` (censored by
+`no_log`) and in any later task that templates it. A `debug` of the fact, or a task without `no_log`
+that receives `ansible_password`, prints or logs it at its own verbosity. Ansible has no way to mark one
+value secret, so keep `no_log` on every task that templates the token.
 
 ## Host keys
 

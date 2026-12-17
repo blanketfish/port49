@@ -5,8 +5,9 @@ description: Reach a network device with port49 ssh, or get a token from port49 
 
 # Connect to a device
 
-You need to be [logged in](login.md). `port49 ssh` mints a token and connects in one command, and
-`port49 token` prints the token for a tool of your own.
+You need to be [logged in](login.md). `port49 ssh` [mints](../concepts/index.md#glossary) a token and
+connects in one command, and `port49 token` prints the token for a tool of your own. Run both on your own
+machine.
 
 ## 1. Connect with port49 ssh
 
@@ -40,9 +41,14 @@ OpenSSH owns the device's host key. port49 does not pin one, keep a list, or add
 Keys are filed under the device's name, lowercased, unless your `ssh_config` sets a `HostKeyAlias`.
 
 If ssh says `Host key verification failed`, the key filed under the device's name is not the one it
-presented. Verify the new key on the device's console, then remove the old one with `ssh-keygen -R <device>`
-(the message prints the exact command) and connect again. Do not remove it first and accept whatever
-answers.
+presented:
+
+1. Verify the new key on the device's console.
+2. Remove the old one with `ssh-keygen -R <device>` (the message prints the exact command).
+3. Connect again.
+
+!!! warning "Verify the key first"
+    Do not remove the old key first and accept whatever answers.
 
 If your `ssh_config` points `UserKnownHostsFile` somewhere that cannot keep a key, such as `/dev/null`,
 `port49 ssh` refuses under `accept-new` before sending anything, because every connection would be a first
@@ -50,11 +56,14 @@ contact. With your own `StrictHostKeyChecking yes` that refusal does not apply.
 
 ### Telling port49's refusals from ssh's
 
-A remote command can exit 1, and so can `port49 ssh`. Look for a line that starts `port49 ssh:` on standard
-error. If it is there, port49 refused and sent nothing to the device. If ssh's own messages have no such
-prefix, ssh or the device failed. When ssh exits 255 after the device was sent the token, `port49 ssh:` adds
-a line saying so, with `port49 explain --device <device>` as the next step. The codes are in
-[Client commands](../reference/client-commands.md#exit-codes).
+A remote command can exit 1, and so can `port49 ssh`. To tell them apart, look at standard error:
+
+1. A line that starts `port49 ssh:` means port49 refused and sent nothing to the device.
+2. ssh messages with no such prefix mean ssh or the device failed.
+3. If ssh exits 255 after the device was sent the token, `port49 ssh:` adds a line saying so, with
+   `port49 explain --device <device>` as the next step.
+
+The codes are in [Client commands](../reference/client-commands.md#exit-codes).
 
 ## 2. Get a token with port49 token
 

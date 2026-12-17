@@ -21,7 +21,8 @@ own tool with `port49 token`. Your admin tells you which method applies to you.
 | The device | unmodified: it asks for a password and you give it a token |
 
 Before you start, install the [client](install-client.md) and get the broker's URL and CA from your admin.
-Then run:
+Then run these on your own machine. The first signs you in and starts the agent, and the second connects to
+a device and prints its prompt with no password to type:
 
 ```sh
 port49 login        # add your method's flags: see Log in

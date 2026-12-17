@@ -4,7 +4,7 @@ package ci
 func init() {
 	mustSay["concepts/index.md"] = []string{
 		"port49 gives people and workloads their own identity on network devices that only speak TACACS+.",
-		"## Terms",
+		"## Glossary {#glossary}",
 		"Two things follow from how a login works.",
 	}
 	mustSay["concepts/tokens-receipts-contexts.md"] = []string{
