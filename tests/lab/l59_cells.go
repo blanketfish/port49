@@ -570,3 +570,22 @@ func l59PagerCell(out string, listed bool, path string) string {
 	}
 	return "not observed"
 }
+
+// l59WaitListener reads the device's listeners every `every` until one is on
+// port or `total` has passed, and reports whether it was seen. A daemon such as
+// REST starts after the commit returns, so one read straight after the commit
+// can miss it.
+func l59WaitListener(listeners func() []l59Listener, port int, total, every time.Duration) bool {
+	deadline := time.Now().Add(total)
+	for {
+		for _, l := range listeners() {
+			if l.Port == port {
+				return true
+			}
+		}
+		if !time.Now().Add(every).Before(deadline) {
+			return false
+		}
+		time.Sleep(every)
+	}
+}

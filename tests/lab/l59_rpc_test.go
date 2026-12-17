@@ -287,6 +287,11 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		return s, fmt.Errorf("not measured: the %s commit failed with something other than a syntax error: %v", name, err)
 	}
 	s.Commit, svcOn = commit, true
+	if name == "rest" && port != 0 {
+		// The REST daemon starts after the commit returns: wait for its listener
+		// before the read below, or the read can miss it.
+		l59WaitListener(listeners, port, 30*time.Second, 2*time.Second)
+	}
 	after := listeners()
 	if port == 0 {
 		nl := l59NewListeners(before, after)

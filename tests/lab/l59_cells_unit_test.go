@@ -847,3 +847,35 @@ func TestL59SetLines(t *testing.T) {
 		t.Errorf("got %q want %q", got, want)
 	}
 }
+
+func TestL59WaitListener(t *testing.T) {
+	rest := l59Listener{Addr: "*", Port: 3000}
+	other := l59Listener{Addr: "*", Port: 22}
+	reads := 0
+	late := func() []l59Listener {
+		reads++
+		if reads < 3 {
+			return []l59Listener{other}
+		}
+		return []l59Listener{other, rest}
+	}
+	if !l59WaitListener(late, 3000, time.Second, time.Millisecond) {
+		t.Error("a listener that appeared on the third read was not found")
+	}
+	if reads != 3 {
+		t.Errorf("%d reads, want 3 (stop at the first read that shows the port)", reads)
+	}
+
+	reads = 0
+	never := func() []l59Listener { reads++; return []l59Listener{other} }
+	start := time.Now()
+	if l59WaitListener(never, 3000, 50*time.Millisecond, 5*time.Millisecond) {
+		t.Error("a port that never listened was reported up")
+	}
+	if reads < 2 {
+		t.Errorf("%d reads, want the wait to read more than once", reads)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("the wait took %v, want it bounded near the deadline", d)
+	}
+}
