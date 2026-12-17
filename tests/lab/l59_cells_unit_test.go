@@ -4,6 +4,7 @@ package lab
 
 import (
 	"bufio"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -1311,7 +1312,7 @@ func TestL59RESTRead(t *testing.T) {
 	if len(e.Parts) != 1 {
 		t.Fatalf("error body parts = %d", len(e.Parts))
 	}
-	if e.Parts[0].First != "xnm:error" || !strings.HasPrefix(e.Parts[0].Msg, "permission denied") || len([]rune(e.Parts[0].Msg)) > 200 {
+	if e.Parts[0].First != "xnm:error" || !strings.HasPrefix(e.Parts[0].Msg, "permission denied") || len([]rune(e.Parts[0].Msg)) > 4096 {
 		t.Errorf("error part: first %q, msg length %d", e.Parts[0].First, len(e.Parts[0].Msg))
 	}
 	p := l59RESTRead("application/xml", "<rpc-error><error-severity>error</error-severity></rpc-error>", nil)
@@ -1355,21 +1356,25 @@ func TestL59RESTCell(t *testing.T) {
 // A closed session is a deny only with all three: the device alive after W,
 // C's result on the same service, and W's login.
 func TestL59ClosedGrade(t *testing.T) {
-	if cell, why := l59ClosedGrade("W", true, "result", "hello"); cell != "refused" || why != "" {
-		t.Errorf("all three: %q, %q", cell, why)
+	ok := l59ClosedFacts{Alive: true, CRPC: "result", Login: "hello", Tunnel: "up"}
+	if cell, why := l59ClosedGrade("W", ok); cell != "refused" || why != "" {
+		t.Errorf("all conditions: %q, %q", cell, why)
 	}
+	with := func(f func(*l59ClosedFacts)) l59ClosedFacts { c := ok; f(&c); return c }
 	for _, c := range []struct {
-		name         string
-		alive        bool
-		cRPC, wLogin string
-		wantWhy      []string
+		name    string
+		facts   l59ClosedFacts
+		wantWhy []string
 	}{
-		{"not alive", false, "result", "hello", []string{"break-glass was not shown alive after W"}},
-		{"C no result", true, "refused", "hello", []string{"C read refused"}},
-		{"W login failed", true, "result", "login refused", []string{"W's login read login refused"}},
-		{"two fail", false, "not observed", "hello", []string{"break-glass was not shown alive after W", "C read not observed"}},
+		{"not alive", with(func(f *l59ClosedFacts) { f.Alive = false }), []string{"break-glass was not shown alive after W"}},
+		{"C no result", with(func(f *l59ClosedFacts) { f.CRPC = "refused" }), []string{"C read refused"}},
+		{"W login failed", with(func(f *l59ClosedFacts) { f.Login = "login refused" }), []string{"W's login read login refused"}},
+		{"two fail", with(func(f *l59ClosedFacts) { f.Alive, f.CRPC = false, "not observed" }), []string{"break-glass was not shown alive after W", "C read not observed"}},
+		{"tunnel down", with(func(f *l59ClosedFacts) { f.Tunnel = "down" }), []string{"and W's tunnel was down"}},
+		{"tunnel not checked", with(func(f *l59ClosedFacts) { f.Tunnel = "" }), []string{"W's tunnel was not checked"}},
+		{"daemon changed", with(func(f *l59ClosedFacts) { f.Daemon = "changed (5123 -> 5200)" }), []string{"the REST daemon was not shown continuous: changed (5123 -> 5200)"}},
 	} {
-		cell, why := l59ClosedGrade("W", c.alive, c.cRPC, c.wLogin)
+		cell, why := l59ClosedGrade("W", c.facts)
 		if cell != "not observed" || !strings.HasPrefix(why, "not measured: W's session closed with no reply and ") {
 			t.Errorf("%s: %q, %q", c.name, cell, why)
 		}
@@ -1402,6 +1407,7 @@ func TestL59EffectiveClosedNeedsAlive(t *testing.T) {
 		rpc := keys[len(keys)-1]
 		res.runs["W"].cells[rpc], res.runs["W"].outs[rpc] = xnmClosed, "W recorded"
 		res.runs["C"].cells[rpc] = cRPC
+		res.runs["W"].cells[rpc+" [tunnel]"] = "up"
 		switch svc {
 		case "xnm-ssh":
 			res.runs["W"].cells[svc] = "hello"
@@ -1428,6 +1434,154 @@ func TestL59EffectiveClosedNeedsAlive(t *testing.T) {
 	if cell, out := res.effective("W", true); cell != "not observed" || !strings.Contains(out, "W's login read login refused") {
 		t.Errorf("failed login: %q, %q", cell, out)
 	}
+	for _, svc := range []string{"rest", "xnm-clear-text", "xnm-ssl", "xnm-ssh"} {
+		keys := l59RPCKeys(svc)
+		rpc := keys[len(keys)-1]
+		res := build(svc, "result")
+		res.runs["W"].cells[rpc+" [tunnel]"] = "down"
+		if cell, out := res.effective("W", true); cell != "not observed" || !strings.Contains(out, "not measured: W's session closed with no reply and W's tunnel was down") {
+			t.Errorf("%s tunnel down: %q, %q", svc, cell, out)
+		}
+		res = build(svc, "result")
+		delete(res.runs["W"].cells, rpc+" [tunnel]")
+		if cell, _ := res.effective("W", true); cell != "not observed" {
+			t.Errorf("%s tunnel not checked: %q", svc, cell)
+		}
+	}
+	res = build("rest", "result")
+	res.daemon = "changed (5123 -> 5200)"
+	if cell, out := res.effective("W", true); cell != "not observed" || !strings.Contains(out, "the REST daemon was not shown continuous: changed (5123 -> 5200)") {
+		t.Errorf("daemon changed: %q, %q", cell, out)
+	}
+}
+
+// waitFrom reports the closed flag it read with the bytes it returned.
+func TestL59WaitFromReportsClosed(t *testing.T) {
+	var out xnmOut
+	out.Write([]byte("<junoscript>"))
+	tail, closed, timedOut := out.waitFrom(0, time.Second, "<junoscript")
+	if tail != "<junoscript>" || closed || timedOut {
+		t.Errorf("marker, open: %q closed %v timedOut %v", tail, closed, timedOut)
+	}
+	out.markClosed()
+	if tail, closed, timedOut = out.waitFrom(0, time.Second, "<host-name>"); tail != "<junoscript>" || !closed || timedOut {
+		t.Errorf("closed: %q closed %v timedOut %v", tail, closed, timedOut)
+	}
+	var open xnmOut
+	if _, closed, timedOut = open.waitFrom(0, 150*time.Millisecond, "<host-name>"); closed || !timedOut {
+		t.Errorf("hang: closed %v timedOut %v", closed, timedOut)
+	}
+}
+
+const l59PSOut = `show system processes | match rest-api
+{master}
+ 5200  ??  S      0:12.40 /usr/sbin/rest-api -N
+ 5123  ??  S      0:00.02 rest-api
+ 5300  ??  S      0:00.02 /usr/sbin/restart-foo
+ 5301  ??  S      0:00.02 /usr/sbin/mgd -N`
+
+func TestL59ProcPIDs(t *testing.T) {
+	if got := l59ProcPIDs(l59PSOut); !slices.Equal(got, []int{5123, 5200}) {
+		t.Errorf("pids = %v, want [5123 5200]", got)
+	}
+	if got := l59ProcPIDs("show system processes | match rest-api\n{master}\n"); len(got) != 0 {
+		t.Errorf("no process: %v", got)
+	}
+}
+
+func TestL59PIDsChange(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		before, after []int
+		want          string
+	}{
+		{"same", []int{5123}, []int{5123}, ""},
+		{"changed", []int{5123}, []int{5200}, "changed (5123 -> 5200)"},
+		{"another joined", []int{5123}, []int{5123, 5200}, "changed (5123 -> 5123 5200)"},
+		{"not read before", nil, []int{5123}, "could not be read before W"},
+		{"not read after", []int{5123}, nil, "could not be read after W"},
+	} {
+		if got := l59PIDsChange(c.before, c.after); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A body read that timed out is not a closed reply, whatever the parts hold.
+type l59TimeoutErr struct{}
+
+func (l59TimeoutErr) Error() string {
+	return "net/http: request canceled (Client.Timeout exceeded while reading body)"
+}
+func (l59TimeoutErr) Timeout() bool   { return true }
+func (l59TimeoutErr) Temporary() bool { return true }
+
+func TestL59RESTReadTimeoutIsNotClosed(t *testing.T) {
+	for name, err := range map[string]error{"net timeout": l59TimeoutErr{}, "deadline": context.DeadlineExceeded, "wrapped": fmt.Errorf("read: %w", context.DeadlineExceeded)} {
+		r := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, err)
+		if !r.ReadTimeout {
+			t.Errorf("%s: ReadTimeout not set", name)
+		}
+		if got := l59RESTCell(200, r, l59RESTBodyW); got != "not observed" {
+			t.Errorf("%s: cell %q, want not observed", name, got)
+		}
+	}
+	if r := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, io.ErrUnexpectedEOF); r.ReadTimeout {
+		t.Error("an unexpected EOF is no timeout")
+	}
+	// An error element read before the stall still grades.
+	xe := "--b\r\n\r\n<xnm:error><message>permission denied</message></xnm:error>\r\n--b"
+	r := l59RESTRead(l59FakeMultipartCT("b"), xe, l59TimeoutErr{})
+	if got := l59RESTCell(200, r, xe); got != "refused" {
+		t.Errorf("error part then timeout: %q", got)
+	}
+}
+
+// l59TestScrub is the KeepSource scrub the lab applies, knowing secrets.
+func l59TestScrub(secrets ...string) func(string) string {
+	f := deviceDebugFilter{Platform: "junos", Secrets: func() []string { return secrets }, Drops: &ddDropCounts{}}
+	return func(s string) string {
+		k, err := f.KeepSource(s, true)
+		if err != nil {
+			return "(withheld)"
+		}
+		return string(k)
+	}
+}
+
+// A value that straddles the 200th character leaves no prefix: the text is
+// scrubbed whole and cut after.
+func TestL59RESTRecordScrubsBeforeCut(t *testing.T) {
+	fake := l59FakeValue()
+	b64 := base64.StdEncoding.EncodeToString([]byte(fake))
+	scrub := l59TestScrub(fake, b64)
+	for name, v := range map[string]string{"literal 11 chars shown": fake, "base64 11 chars shown": b64} {
+		msg := strings.Repeat("lorem ", 31) + "xyz" + v + " tail"
+		body := "--b\r\n\r\n<xnm:error><message>" + msg + "</message></xnm:error>\r\n--b--\r\n"
+		rec := l59RESTRecord("W", 200, l59RESTRead(l59FakeMultipartCT("b"), body, nil), time.Second, scrub)
+		for _, w := range []string{fake[:4], b64[:4]} {
+			if strings.Contains(rec, w) {
+				t.Errorf("%s: a prefix %q survived: %q", name, w, rec)
+			}
+		}
+		i := strings.Index(rec, "error message: ")
+		if i < 0 {
+			t.Fatalf("%s: no message in the record: %q", name, rec)
+		}
+		if n := len([]rune(rec[i+len("error message: "):])); n > 200 || n < 150 {
+			t.Errorf("%s: message length %d, want 150 to 200", name, n)
+		}
+	}
+	// The same for a read error, and the raw text is bounded at 4 KiB.
+	rerr := errors.New(strings.Repeat("lorem ", 31) + "xyz" + fake)
+	rr := l59RESTRead(l59FakeMultipartCT("b"), l59RESTBodyW, rerr)
+	if rec := l59RESTRecord("W", 200, rr, time.Second, scrub); strings.Contains(rec, fake[:4]) {
+		t.Errorf("read error prefix survived: %q", rec)
+	}
+	big := l59RESTRead(l59FakeMultipartCT("b"), "--b\r\n\r\n<xnm:error><message>"+strings.Repeat("m", 9000)+"</message></xnm:error>\r\n--b--\r\n", nil)
+	if n := len(big.Parts[0].Msg); n != 4096 {
+		t.Errorf("raw message length %d, want 4096", n)
+	}
 }
 
 // l59FakeValue is a made-up value the tests plant in message text and expect
@@ -1442,19 +1596,23 @@ func TestL59DeviceTags(t *testing.T) {
 		"Dec 17 17:27:03 vsrx mgd[1234]: UI_CMDLINE_READ_LINE: User 'alice04', command 'show configuration " + secret + "'",
 		"Dec 17 17:27:04 vsrx jsd[22]: JSD_FOO: User 'alice04' ran stuff " + secret,
 		"Dec 17 17:27:04 vsrx sshd[9]: SSHD_THING: User 'alice04' " + secret,
-		"Dec 17 17:27:04 vsrx mgd[12]: no tag here, User 'bob' " + secret,
-		"Dec 17 17:27:05 vsrx rest[55]: REST_AUTH_FAIL: user 'carol' password=" + secret,
-		"Dec 17 17:27:06 vsrx xnm[7]: XNM_NOUSER: closed " + secret,
+		"Dec 17 17:27:04 vsrx mgd[12]: no tag here, User 'alice04' " + secret,
+		"Dec 17 17:27:05 vsrx rest[55]: REST_AUTH_FAIL: user 'alice04' password=" + secret, // lower-case user: not a leading User
+		"Dec 17 17:27:06 vsrx xnm[7]: XNM_NOUSER: closed " + secret,                        // no user: not the class's
 		"Dec 17 17:27:07 vsrx mgd[1]: UI_X: User 'odd name " + secret + "' x",
+		"Dec 17 17:27:08 vsrx mgd[2]: UI_BOB: User 'alice05', command 'x'",                     // another login
+		"Dec 17 17:27:08 vsrx mgd[3]: UI_CMDLINE_READ_LINE: User 'p49-bg', command 'show log'", // the harness
+		"Dec 17 17:27:09 vsrx sshd[9]: SSHD_X: User 'alice04' ran rest: FOO: " + secret,        // another process's text
+		"Dec 17 17:27:09 vsrx mgd[5]: UI_Y: User 'alice04' noted rest: FOO: bar",               // an embedded tag
+		"Dec 17 17:27:09 vsrx mgd[6]: UI_Z: command 'x' User 'alice04'",                        // an embedded user
 		"show log messages | match mgd " + secret,
 	}, "\n")
-	got := l59DeviceTags(raw)
+	got := l59DeviceTags(raw, "alice04", "p49-bg")
 	want := []string{
 		"mgd: UI_CMDLINE_READ_LINE user=alice04",
 		"jsd: JSD_FOO user=alice04",
-		"rest: REST_AUTH_FAIL user=carol",
-		"xnm: XNM_NOUSER",
-		"mgd: UI_X",
+		"mgd: UI_CMDLINE_READ_LINE (harness)",
+		"mgd: UI_Y user=alice04",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("tags = %q, want %q", got, want)

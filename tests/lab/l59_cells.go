@@ -5,6 +5,7 @@ package lab
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/pem"
@@ -15,6 +16,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -289,6 +291,11 @@ var (
 // l59MsgMax is the longest error message a note keeps.
 const l59MsgMax = 200
 
+// l59RawMax bounds the raw text a parsed reply holds (an error message, a read
+// error). The cut to l59MsgMax comes only after the scrub, so a value that
+// straddles the 200th character is redacted whole.
+const l59RawMax = 4096
+
 // l59Trunc folds s's white space to single spaces and keeps at most n runes.
 func l59Trunc(s string, n int) string {
 	r := []rune(strings.Join(strings.Fields(s), " "))
@@ -360,7 +367,7 @@ func l59XnmRecord(who string, closed bool, waited time.Duration, reply string, s
 		rec += fmt.Sprintf("\n%s's session closed after %s with %d bytes and no rpc-reply", who, waited, len(reply))
 	}
 	for i, m := range l59MessageRe.FindAllStringSubmatch(reply, 3) {
-		rec += fmt.Sprintf("\nerror message %d: %s", i+1, l59Trunc(scrub(m[1]), l59MsgMax))
+		rec += fmt.Sprintf("\nerror message %d: %s", i+1, l59Trunc(scrub(l59Trunc(m[1], l59RawMax)), l59MsgMax))
 	}
 	return rec
 }
@@ -383,6 +390,8 @@ type l59RESTReply struct {
 	CloseSeen bool
 	ReadErr   string
 	Total     int
+	// ReadTimeout is whether the body read ended on a timeout.
+	ReadTimeout bool
 }
 
 func l59PartOf(body string) l59Part {
@@ -392,7 +401,7 @@ func l59PartOf(body string) l59Part {
 	}
 	if p.First == "xnm:error" || p.First == "rpc-error" {
 		if m := l59MessageRe.FindStringSubmatch(body); m != nil {
-			p.Msg = l59Trunc(m[1], l59MsgMax)
+			p.Msg = l59Trunc(m[1], l59RawMax)
 		}
 	}
 	return p
@@ -403,7 +412,10 @@ func l59PartOf(body string) l59Part {
 func l59RESTRead(ct, body string, readErr error) l59RESTReply {
 	r := l59RESTReply{Total: len(body)}
 	if readErr != nil {
-		r.ReadErr = l59Trunc(readErr.Error(), l59MsgMax)
+		r.ReadErr = l59Trunc(readErr.Error(), l59RawMax)
+		var ne net.Error
+		r.ReadTimeout = errors.Is(readErr, context.DeadlineExceeded) || errors.Is(readErr, os.ErrDeadlineExceeded) ||
+			errors.As(readErr, &ne) && ne.Timeout()
 	}
 	mt, params, err := mime.ParseMediaType(ct)
 	if err != nil || !strings.HasPrefix(mt, "multipart/") || params["boundary"] == "" {
@@ -454,6 +466,9 @@ func l59RESTCell(status int, r l59RESTReply, body string) string {
 		return "refused"
 	}
 	if status == 200 && r.Multipart && !content {
+		if r.ReadTimeout {
+			return "not observed" // a stall past the client's timeout is no closed reply
+		}
 		return xnmClosed
 	}
 	return "not observed"
@@ -489,20 +504,84 @@ func l59RESTRecord(who string, status int, r l59RESTReply, elapsed time.Duration
 	return rec
 }
 
-// l59ClosedGrade grades a closed session: refused only with all three of the
-// device alive after the class's cells, the control's result on the same
-// service (cRPC) and the class's own login (wLogin). Otherwise not observed,
-// and why says which condition failed.
-func l59ClosedGrade(who string, alive bool, cRPC, wLogin string) (cell, why string) {
+// l59ClosedFacts are the readings a closed session is graded on.
+type l59ClosedFacts struct {
+	Alive  bool   // break-glass answered after W and the boot time held
+	CRPC   string // C's RPC cell on the same service
+	Login  string // W's login cell
+	Tunnel string // "up" when W's tunnel answered after the closed read
+	Daemon string // "" when the daemon was shown continuous, else why not
+}
+
+// l59RESTProcMatch is the `show system processes` filter for the REST daemon.
+const l59RESTProcMatch = "rest-api"
+
+var l59RESTProcRe = regexp.MustCompile(`(?:^|[\s/])rest-api(?:\s|$)`)
+
+// l59ProcPIDs is the process ids, sorted, of the lines of a `show system
+// processes | match rest-api` read that start with a number and name the REST
+// daemon. The echoed command and the prompt start with no number.
+func l59ProcPIDs(out string) []int {
+	var pids []int
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(ln)
+		if len(f) == 0 || !l59RESTProcRe.MatchString(ln) {
+			continue
+		}
+		if n, err := strconv.Atoi(f[0]); err == nil && !slices.Contains(pids, n) {
+			pids = append(pids, n)
+		}
+	}
+	slices.Sort(pids)
+	return pids
+}
+
+// l59PIDsChange is "" when the daemon's process ids are the same before and
+// after W, else why it was not shown continuous.
+func l59PIDsChange(before, after []int) string {
+	join := func(p []int) string {
+		s := make([]string, len(p))
+		for i, n := range p {
+			s[i] = strconv.Itoa(n)
+		}
+		return strings.Join(s, " ")
+	}
+	switch {
+	case len(before) == 0:
+		return "could not be read before W"
+	case len(after) == 0:
+		return "could not be read after W"
+	case !slices.Equal(before, after):
+		return fmt.Sprintf("changed (%s -> %s)", join(before), join(after))
+	}
+	return ""
+}
+
+// l59ClosedGrade grades a closed session: refused only with the device alive
+// after the class's cells, the control's result on the same service, the
+// class's own login, the class's tunnel shown up after the closed read, and
+// (REST) the daemon shown continuous. Otherwise not observed, and why says
+// which conditions failed.
+func l59ClosedGrade(who string, f l59ClosedFacts) (cell, why string) {
 	var bad []string
-	if !alive {
+	if !f.Alive {
 		bad = append(bad, "break-glass was not shown alive after "+who)
 	}
-	if cRPC != "result" {
-		bad = append(bad, "C read "+cRPC)
+	if f.CRPC != "result" {
+		bad = append(bad, "C read "+f.CRPC)
 	}
-	if wLogin != "hello" {
-		bad = append(bad, who+"'s login read "+wLogin)
+	if f.Login != "hello" {
+		bad = append(bad, who+"'s login read "+f.Login)
+	}
+	switch f.Tunnel {
+	case "up":
+	case "down":
+		bad = append(bad, who+"'s tunnel was down")
+	default:
+		bad = append(bad, who+"'s tunnel was not checked")
+	}
+	if f.Daemon != "" {
+		bad = append(bad, "the REST daemon was not shown continuous: "+f.Daemon)
 	}
 	if len(bad) == 0 {
 		return "refused", ""
@@ -528,23 +607,37 @@ func l59LoginOf(svc string, cells map[string]string) string {
 }
 
 var (
-	l59TagLineRe = regexp.MustCompile(`(?:^|\s)(mgd|jsd|rest|xnm)(?:\[\d+\])?: ([A-Z][A-Z0-9_]+):(.*)$`)
-	l59TagUserRe = regexp.MustCompile(`[Uu]ser '([A-Za-z0-9_.@-]{1,64})'`)
+	// The syslog header (month, day, time, host), then <process>[pid]: TAG:.
+	l59TagLineRe = regexp.MustCompile(`^\S+\s+\d+\s+[\d:]+\s+\S+\s+(mgd|jsd|rest|xnm)(?:\[\d+\])?: ([A-Z][A-Z0-9_]+):\s*(.*)$`)
+	// The login the tag's message opens with.
+	l59TagUserRe = regexp.MustCompile(`^User '([A-Za-z0-9_.@-]{1,64})'`)
 )
 
-// l59DeviceTags reduces device log lines to "<process>: <TAG>[ user=<login>]",
-// each once, in order. Only lines of the processes mgd, jsd, rest and xnm with a
-// syslog tag are kept; the message text, a command line or a body never is.
-func l59DeviceTags(raw string) []string {
+// l59DeviceTags reduces device log lines to "<process>: <TAG> user=<login>",
+// each once, in order, for the class's own login, and "<process>: <TAG>
+// (harness)" for the harness's (break-glass) own commands. Other logins, and
+// lines that open with no User, are dropped. Only lines of the processes mgd,
+// jsd, rest and xnm with a syslog tag after the header are read; the message
+// text, a command line or a body never is kept.
+func l59DeviceTags(raw, login, harness string) []string {
 	var out []string
 	for _, ln := range strings.Split(raw, "\n") {
-		m := l59TagLineRe.FindStringSubmatch(ln)
+		m := l59TagLineRe.FindStringSubmatch(strings.TrimSpace(ln))
 		if m == nil {
 			continue
 		}
-		s := m[1] + ": " + m[2]
-		if u := l59TagUserRe.FindStringSubmatch(m[3]); u != nil {
-			s += " user=" + u[1]
+		u := l59TagUserRe.FindStringSubmatch(m[3])
+		if u == nil {
+			continue
+		}
+		var s string
+		switch u[1] {
+		case login:
+			s = m[1] + ": " + m[2] + " user=" + u[1]
+		case harness:
+			s = m[1] + ": " + m[2] + " (harness)"
+		default:
+			continue
 		}
 		if !slices.Contains(out, s) {
 			out = append(out, s)

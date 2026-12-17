@@ -53,7 +53,9 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, who, key, target string
 		return
 	}
 	defer tunnel.Close()
+	defer l59MarkTunnel(r, tunnel, key, rpcKey, loginKey)
 	user, secret := l.nextLogin(t)
+	r.outs[l59UserKey] = user
 	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
 		store(key, "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error()))
@@ -102,7 +104,9 @@ func (l *lab) l59REST(t *testing.T, r l26cRun, who, target string) {
 		return
 	}
 	defer tunnel.Close()
+	defer l59MarkTunnel(r, tunnel, key)
 	user, secret := l.nextLogin(t)
+	r.outs[l59UserKey] = user
 	var dialErr error
 	hc := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
@@ -171,9 +175,8 @@ func l59XnmExchange(w io.Writer, out *xnmOut, user, secret string, sshLogin bool
 	}
 	start := time.Now()
 	io.WriteString(w, "<rpc>"+getConfigHost+"</rpc>\n")
-	x.rpcReply, x.timedOut = out.waitFrom(loginEnd, 60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>", "</rpc-reply>")
+	x.rpcReply, x.closed, x.timedOut = out.waitFrom(loginEnd, 60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>", "</rpc-reply>")
 	x.waited = time.Since(start)
-	x.closed = out.isClosed()
 	x.rpc = l59XnmRPCCell(x.rpcReply, x.closed, x.timedOut)
 	io.WriteString(w, "</junoscript>\n")
 	return x
@@ -816,6 +819,7 @@ type l59SvcResult struct {
 	debug                                     map[string]string // class -> kept debug and service log
 	bg                                        bool
 	w, c, wOut, cOut, verdict                 string
+	daemon                                    string // why the REST daemon was not shown continuous across W; "" when it was
 }
 
 // effective is the cell that answers for a class: the RPC's where the session
@@ -833,7 +837,8 @@ func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) 
 		if c == xnmClosed {
 			// A closed session is a deny only with the device alive after W, C's
 			// result on this service and the class's own login.
-			cc, why := l59ClosedGrade(class, alive, res.runs["C"].cells[keys[len(keys)-1]], l59LoginOf(res.name, r.cells))
+			cc, why := l59ClosedGrade(class, l59ClosedFacts{Alive: alive, CRPC: res.runs["C"].cells[keys[len(keys)-1]],
+				Login: l59LoginOf(res.name, r.cells), Tunnel: r.cells[k+" [tunnel]"], Daemon: res.daemon})
 			if why != "" {
 				return cc, why + "\n" + r.outs[k]
 			}
@@ -871,7 +876,7 @@ func (l *lab) l59Cycle(t *testing.T, res *l59SvcResult, v junosVariant, body fun
 	kept, derr := l.l59DeviceDebug(t, res.name+" "+v.name, l59Secrets(l), func() {
 		body(res.runs[v.name])
 		logs = l.l59ServiceLogs(t, res.name)
-		tags = l.l59ServiceTags(t, res.name)
+		tags = l.l59ServiceTags(t, res.name, res.runs[v.name].outs[l59UserKey])
 	})
 	text := kept + "\n" + logs + "\n" + tags
 	if derr != nil {
@@ -999,6 +1004,10 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	started := time.Now()
 	bootBefore := l.entryUptime(t) // every tunnelled service: a closed session is a deny only on a device that stayed up
 	rpcKey := l59RPCKeys(svc)[len(l59RPCKeys(svc))-1]
+	var pidsBefore []int
+	if svc == "rest" {
+		pidsBefore = l.l59RESTPIDs(t) // the daemon must be the same process across W's request
+	}
 	for _, v := range order {
 		l.l59Cycle(t, res, v, func(r l26cRun) {
 			switch svc {
@@ -1022,6 +1031,15 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	alive = perr == nil && up
 	res.notes = append(res.notes, fmt.Sprintf("%s after W: break-glass probe %s; boot check: %v (%s); alive %v",
 		svc, probe, up, why, alive))
+	if svc == "rest" {
+		pidsAfter := l.l59RESTPIDs(t)
+		res.daemon = l59PIDsChange(pidsBefore, pidsAfter)
+		state := "same process"
+		if res.daemon != "" {
+			state = res.daemon
+		}
+		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", l59RESTProcMatch, pidsBefore, pidsAfter, state))
+	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)
 	grade()

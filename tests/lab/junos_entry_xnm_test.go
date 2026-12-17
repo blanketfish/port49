@@ -320,20 +320,20 @@ func (o *xnmOut) wait(d time.Duration, want ...string) string {
 // they hold one of want (compared in lower case) or the channel has closed
 // (timedOut false), or when d has passed (timedOut true). Bytes before from
 // never end the wait.
-func (o *xnmOut) waitFrom(from int, d time.Duration, want ...string) (tail string, timedOut bool) {
+func (o *xnmOut) waitFrom(from int, d time.Duration, want ...string) (tail string, closed, timedOut bool) {
 	deadline := time.Now().Add(d)
 	for {
-		closed := o.isClosed() // read first: a close seen here has all its bytes in the buffer
+		closed = o.isClosed() // read first: a close seen here has all its bytes in the buffer
 		got := o.String()
 		if from > len(got) {
 			from = len(got)
 		}
 		tail = got[from:]
 		if containsAny(strings.ToLower(tail), want) || closed {
-			return tail, false
+			return tail, closed, false
 		}
 		if time.Now().After(deadline) {
-			return tail, true
+			return tail, closed, true
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -360,8 +360,10 @@ func (l *lab) entryXnm(t *testing.T, r l26cRun, target, rpcKey, rpc string) {
 		return
 	}
 	defer tunnel.Close()
+	defer l59MarkTunnel(r, tunnel, key, rpcKey) // L59's closed-session grade needs it; L26c ignores the extra keys
 	off := l.mark()
 	user, secret := l.nextLogin(t)
+	r.outs[l59UserKey] = user
 	nc, err := tunnel.Dial("tcp", target)
 	if err != nil {
 		r.cells[key], r.outs[key] = "not observed", "tunnel: the tunnel to "+target+": "+oneLine(err.Error())

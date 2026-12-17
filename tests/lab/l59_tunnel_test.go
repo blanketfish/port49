@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
+	"golang.org/x/crypto/ssh"
 )
 
 // L59's harness: where the device's services listen, the tunnel targets worth
@@ -275,8 +276,11 @@ func (l *lab) l59ServiceLog(t *testing.T, match string, secrets func() []string)
 // device did with W's RPC. The raw lines stay in this function: l59DeviceTags
 // keeps the tag token and the login name only, never message text, a command
 // line or a body, and each kept line is scrubbed once more.
-func (l *lab) l59ServiceTags(t *testing.T, svc string) string {
+func (l *lab) l59ServiceTags(t *testing.T, svc, user string) string {
 	t.Helper()
+	if user == "" {
+		return "" // the cell spent no login, so no tag can be its own
+	}
 	c := l.l59BreakGlassCLI(t, "the service tags")
 	defer c.Close()
 	secrets := l59Secrets(l)()
@@ -294,14 +298,65 @@ func (l *lab) l59ServiceTags(t *testing.T, svc string) string {
 			fmt.Fprintf(&b, "match %s: not read within 90s\n", w)
 			continue
 		}
-		for _, tag := range l59DeviceTags(out) {
+		for _, tag := range l59DeviceTags(out, user, breakglassUser) {
 			b.WriteString(l59Scrub(tag, secrets) + "\n")
 		}
 	}
 	if b.Len() == 0 {
-		return "device tags: none"
+		return "device tags: none for " + user
 	}
-	return "device tags (syslog tag and login name only):\n" + b.String()
+	return "device tags for " + user + " (syslog tag and login name only):\n" + b.String()
+}
+
+// l59UserKey is the run's outs key that holds the login name the class's cell
+// spent, which scopes the device tags to that class.
+const l59UserKey = "[login name]"
+
+// l59TunnelState is whether the break-glass SSH connection that carried a cell
+// still answers: a keepalive request with a reply, within 10s. A closed
+// service channel leaves the transport up; a dropped connection does not.
+func l59TunnelState(c *ssh.Client) string {
+	done := make(chan bool, 1)
+	go func() {
+		_, _, err := c.SendRequest("keepalive@openssh.com", true, nil)
+		done <- err == nil
+	}()
+	select {
+	case ok := <-done:
+		if ok {
+			return "up"
+		}
+	case <-time.After(10 * time.Second):
+	}
+	return "down"
+}
+
+// l59MarkTunnel records, for each of keys whose cell is a closed session, whether
+// the tunnel was still up (under key+" [tunnel]"). Deferred after the tunnel's
+// Close is deferred, so it runs first.
+func l59MarkTunnel(r l26cRun, c *ssh.Client, keys ...string) {
+	state := ""
+	for _, k := range keys {
+		if r.cells[k] == xnmClosed {
+			if state == "" {
+				state = l59TunnelState(c)
+			}
+			r.cells[k+" [tunnel]"] = state
+		}
+	}
+}
+
+// l59RESTPIDs is the process ids of the REST daemon, read over break-glass with
+// a bounded `show system processes` match; nil when the read fails.
+func (l *lab) l59RESTPIDs(t *testing.T) []int {
+	t.Helper()
+	c := l.l59BreakGlassCLI(t, "the REST daemon's process id")
+	defer c.Close()
+	out, err := c.sendExpect("show system processes | match "+l59RESTProcMatch, 60*time.Second, junosOpPrompt)
+	if err != nil {
+		return nil
+	}
+	return l59ProcPIDs(out)
 }
 
 // l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always
