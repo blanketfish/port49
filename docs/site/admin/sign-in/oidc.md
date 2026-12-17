@@ -15,7 +15,8 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
    provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the broker. The start line
    says how each issuer is fetched.
 
-2. Add the verifier and turn on issuance in the broker config:
+2. In the broker config, add the [verifier](../../concepts/index.md) (the configured way to check this credential) and
+   turn on issuance:
 
     ```yaml
     broker:
@@ -37,13 +38,13 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
 3. Make the issuing CA once, on one broker: `port49-broker init-issuer`. Your deployment's install page has the step, and
    [key rotation](../key-rotation.md#the-issuing-ca) covers copying it to other brokers.
 
-4. Restart the broker, then sign in from a test account. To check, run:
+4. Restart the broker, then sign in from a test account. On a workstation, run:
 
     ```sh
     port49 login --oidc
     ```
 
-    Success prints `port49: logged in to <broker>; the session ends at <time>`.
+    Look for `port49: logged in to <broker>; the session ends at <time>`.
 
 !!! warning "Unmeasured"
     Hosted providers, Microsoft Entra ID and Okta, are unmeasured (lab register entry [L47](../../reference/lab-register.md#l47), open). Whether they send
@@ -58,12 +59,18 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
 `principal_domains` is required and bounds who the provider may name. A machine client's `sub` is read from the provider:
 in Keycloak the client's "Service account roles" user id, in Entra ID the service principal's object id.
 
+## When the provider is unreachable
+
 The broker keeps the provider's signing keys in `broker.state_dir` (`oidc-<hash>.json`) and refreshes them every
-`jwks_refresh_interval` (1h). A fetch failure never changes `/readyz`. If the provider is unreachable, tokens signed by
-the held keys keep verifying until `jwks_max_age` (24h by default, up to 720h). After that every token from it is refused
-`identity_provider_unavailable`. At 3am with the provider down, certificate logins and live device sessions are
-unaffected. To accept the held keys longer, raise `broker.identity.jwks_max_age` and restart. The broker says each state
-once, for example:
+`jwks_refresh_interval` (1h). A fetch failure never changes `/readyz`.
+
+1. While the provider is down, tokens signed by the held keys keep verifying, up to `jwks_max_age` (24h by default, up
+   to 720h).
+2. After that, every token from it is refused `identity_provider_unavailable`.
+3. Certificate logins and live device sessions are unaffected throughout.
+4. To accept the held keys longer, raise `broker.identity.jwks_max_age` and restart the broker.
+
+The broker says each state once, for example:
 
 ```text
 identity: <issuer>: no key refreshed within broker.identity.jwks_max_age (<jwks_max_age>; the last at <time>); every token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins and live device sessions are unaffected; to accept the held keys meanwhile, raise broker.identity.jwks_max_age (up to 720h) and restart <process>
@@ -94,10 +101,18 @@ A logout leaves no standing mark, so the person can sign in again after `clock_s
 origin `backchannel_logout <issuer>`.
 
 The broker keeps the logout record for `max_token_age` plus twice `clock_skew` (on an issuing broker,
-`max(max_token_age, 24h)` plus twice `clock_skew`). If it cannot write the record it answers 503 and the provider
-retries. Keycloak does not retry a failed logout. The broker's log then spells out the recovery for the principal, in
-one of two forms. Both end the principal's contexts with `port49 revoke --principal`, then lift with
-`port49 revoke --lift`. When the decision log shows the `backchannel_logout` record, lift at once. When the logout
-wrote nothing, lift only after the time the line prints, because lifting early lets the held token mint again. Both
-steps need `revoke_others` and `lift_revocations`. The [3am index](../../operate/troubleshooting/index.md) has both
-forms in full.
+`max(max_token_age, 24h)` plus twice `clock_skew`).
+
+### When a logout did not land
+
+If the broker cannot write the record, it answers 503 and the provider retries. Keycloak does not retry a failed logout.
+In that case the broker's log spells out the recovery for the principal. Run both steps on your workstation. They need
+`revoke_others` and `lift_revocations` and a touch each:
+
+1. End the principal's sessions: `port49 revoke --principal <principal>`.
+2. Lift the revocation: `port49 revoke --lift --principal <principal>`. When to lift depends on the log line:
+    - If the decision log shows the `backchannel_logout` record, lift at once.
+    - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint
+      again.
+
+The [3am index](../../operate/troubleshooting/index.md) has both forms of the line in full.
