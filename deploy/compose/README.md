@@ -199,9 +199,14 @@ call can run on it until its operator sets `attestation_roots_file`. Each admin 
 
 1. Put Yubico's PIV attestation roots, as one PEM file, at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`.
    `setup` copies it to `/etc/port49/broker/attestation-roots.pem`.
-2. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
-3. Run `docker compose up -d` and `docker compose kill -s HUP port49-broker`.
-4. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
+2. In `config/port49-broker.yaml`, replace `client_ca_file` with the `identity:` block that is commented out
+   there (uncomment `identity:`, keep its `humans:` entry for your client CA) and add
+   `per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}`
+   under it. The shipped file does not name a roots file.
+3. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
+4. Run `docker compose up -d` and `docker compose restart port49-broker`. A running broker reads the identity
+   block only at start.
+5. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
 
     ```sh

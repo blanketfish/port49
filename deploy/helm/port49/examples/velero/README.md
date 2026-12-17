@@ -55,10 +55,9 @@ backup.
     - Lifts made since the backup are lost, so a lifted person is blocked again.
     - Tokens used since the backup work again until they expire.
 
-    Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. Nothing may reach the
-    restored store before step 2: the token delete (step 3 of
-    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot))
-    must land before port49d or a broker reaches it.
+    Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. No broker or port49d may
+    reach the restored store before step 9, so steps 2 and 8 finish first. Step 2 is step 3 of
+    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot).
 
 Do not count on port49d or the broker noticing the restore. The backup also restores port49d's
 `<accounting.spool_path>.restore.json` and the brokers' `witness.json`. port49d can tell the restore only if its
@@ -291,4 +290,4 @@ database survives that is unmeasured. [L89](https://blanketfish.github.io/port49
 The data-directory init containers refuse a volume whose files are not owned by uid 65532 (see the
 chart README), so what a restore does to ownership, group and mode matters. [L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) (a) measured it on kind:
 owner, group and mode of `state/`, `issuing-ca.key` and the spool directory were unchanged, and both
-StatefulSets became ready with no restore refusal.
+StatefulSets became ready with no refusal from the init containers' ownership check.

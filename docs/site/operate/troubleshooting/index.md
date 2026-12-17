@@ -472,7 +472,7 @@ written by a group or by other users, because they could replace the file
 **Do this:**
 
 1. On the server, remove the extra write bit from the path the line names, for example
-   `chmod 750 /etc/port49`.
+   `chmod go-w /etc/port49`.
 2. Restart the process that refused. It re-reads the file at start.
 3. Look for the refusal to be gone from its log.
 

@@ -73,7 +73,7 @@ unless the file and every directory above it pass these checks:
 
 Every refusal names the file and the fix, and none prints a byte of the secret. For example, if
 `/etc/port49` is group-writable, port49d says `the directory /etc/port49 is mode drwxrwxr-x, writable by
-others than its owner`. Run `chmod 750 /etc/port49` on the server, restart port49d, and the message is gone.
+others than its owner`. Run `chmod go-w /etc/port49` on the server, restart port49d, and the message is gone.
 
 ## Adding a key file {#when-a-key-file-is-not-there-yet}
 
