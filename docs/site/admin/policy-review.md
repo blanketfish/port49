@@ -30,7 +30,7 @@ PASS netops on leaf1: "configure terminal" -> deny no_rule_matched
 ```
 
 It exits 1 when the policy does not load, a test fails, a deny is shadowed by a more specific permit and no test
-exercises it, a device is quarantined (now or at a later grant expiry), a composition gets a projection's fail-closed
+exercises it, a device is quarantined (now or at a later grant expiry), a composition gets a projection's refusing
 reply, admission refuses a device, or a key is wrong: no `keys:` block, a `key_ref` the block does not define, or a
 `secret_ref` outside `key_secret_refs`. `--config` checks against your port49d.yaml's `key_secret_refs`. Lines that begin
 `report:` are lint findings, which are review questions and not failures.
