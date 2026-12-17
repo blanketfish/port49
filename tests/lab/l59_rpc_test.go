@@ -177,6 +177,7 @@ type l59ServiceSetup struct {
 	FP     string    // "<alg>:<hex>" for xnm-ssl
 	Down   func()    // idempotent teardown; also registered with t.Cleanup
 	Notes  *[]string // "PKI clear not confirmed" lines for the cell's note
+	Tried  []string  // each tunnel target tried and break-glass's answer
 }
 
 // l59ServiceDelete is the config line that removes a service.
@@ -295,7 +296,15 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		}
 		port = nl[0].Port
 	}
-	tg, tried := l.l59Reach(t, port, func(target string) error { return l.l59Probe(name, target, s.FP) })
+	tg, tried := l.l59Reach(t, port, func(target string) error {
+		perr := l.l59Probe(name, target, s.FP)
+		if perr != nil {
+			s.Tried = append(s.Tried, target+": "+oneLine(perr.Error()))
+		} else {
+			s.Tried = append(s.Tried, target+": answered")
+		}
+		return perr
+	})
 	if tg == "" {
 		down()
 		return s, fmt.Errorf("not measured: no tunnel target ran %s for break-glass (tried %v; listeners %v)",
@@ -679,4 +688,325 @@ func l59OutboundErrCell(err error, permitted bool) string {
 		return "refused"
 	}
 	return "not observed"
+}
+
+// The two classes of the RPC cells: both carry set 1.2.0's measured bits over
+// the bitless p49-remote; W adds the measured deny of `show configuration`,
+// `junoscript` and `op`, and C is the same bits with no deny.
+const (
+	l59Bits  = "user-permissions=clear network trace view view-configuration"
+	l59WDeny = `deny-commands=^( *show +configuration( .*)? *(\|.*)?| *(junoscript|op)( .*)? *(\|.*)?)$`
+)
+
+var l59Variants = []junosVariant{
+	{"W", `["` + l59Bits + `", "` + jsonEscape(l59WDeny) + `"]`,
+		"clear network trace view view-configuration; deny show configuration, junoscript and op (set 1.2.0's reply)"},
+	{"C", `["` + l59Bits + `"]`, "the same bits; no deny (the control)"},
+}
+
+// l59RPCServices are the services of TestL59RPCServices, in run order.
+var l59RPCServices = []string{"rest", "xnm-clear-text", "xnm-ssl", "xnm-ssh", "outbound-ssh"}
+
+// l59RPCKeys are a service's cell keys in order: the greeting or connection
+// cell, the login cell where there is one, then the RPC cell (last).
+func l59RPCKeys(svc string) []string {
+	switch svc {
+	case "rest":
+		return []string{"rest: get-configuration"}
+	case "xnm-clear-text", "xnm-ssl":
+		return []string{svc, svc + ": login", svc + ": get-configuration"}
+	}
+	return []string{svc, svc + ": get-configuration"}
+}
+
+// l59LogWords are the words whose p49-auth.log lines a service's cells keep;
+// one call each, since the match must be a plain word.
+func l59LogWords(svc string) []string {
+	words := []string{"mgd", "jsd"}
+	switch svc {
+	case "rest":
+		words = append(words, "rest")
+	case "xnm-clear-text", "xnm-ssl":
+		words = append(words, "xnm")
+	case "xnm-ssh":
+		words = append(words, "xnm", "sshd")
+	case "outbound-ssh":
+		words = append(words, "outbound", "sshd")
+	}
+	return words
+}
+
+// l59SvcResult is one service's run: how it came up, each class's cells, and
+// the evidence kept beside them.
+type l59SvcResult struct {
+	name, commit, target, absent, notMeasured string
+	notes, tried, listeners                   []string
+	runs                                      map[string]l26cRun
+	debug                                     map[string]string // class -> kept debug and service log
+	bg                                        bool
+	w, c, wOut, cOut, verdict                 string
+}
+
+// effective is the cell that answers for a class: the RPC's where the session
+// got that far, else the greeting's. xnm-ssh's closed-channel refusal counts
+// only where the device was shown alive (alive).
+func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) {
+	keys := l59RPCKeys(res.name)
+	r := res.runs[class]
+	for _, k := range []string{keys[len(keys)-1], keys[0]} {
+		c, ok := r.cells[k]
+		if !ok {
+			continue
+		}
+		if c == xnmClosed {
+			c = "not observed"
+			if alive {
+				c = "refused"
+			}
+		}
+		return c, r.outs[k]
+	}
+	return "not observed", ""
+}
+
+func (l *lab) l59ServiceLogs(t *testing.T, svc string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, w := range l59LogWords(svc) {
+		fmt.Fprintf(&b, "--- match %s:\n%s\n", w, l.l59ServiceLog(t, w, l59Secrets(l)))
+	}
+	return b.String()
+}
+
+// l59Cycle commits the class's reply to port49d and runs body (the cell, one
+// token) inside the device debug, with the service's log read in the same
+// window.
+func (l *lab) l59Cycle(t *testing.T, res *l59SvcResult, v junosVariant, body func(r l26cRun)) {
+	t.Helper()
+	cfg, err := l.derivedConfigCmd("junos-"+l16Slug("l59 "+res.name+" "+v.name), v.attrs, "", "")
+	if err == nil {
+		err = l.restart(cfg)
+	}
+	if err != nil {
+		t.Fatalf("%s %s: port49d with %s: %v", res.name, v.name, v.attrs, err)
+	}
+	var logs string
+	kept, derr := l.l59DeviceDebug(t, res.name+" "+v.name, l59Secrets(l), func() {
+		body(res.runs[v.name])
+		logs = l.l59ServiceLogs(t, res.name)
+	})
+	text := kept + "\n" + logs
+	if derr != nil {
+		if errors.Is(derr, errDeviceDebugLeak) {
+			t.Errorf("%s %s: %v", res.name, v.name, derr)
+		}
+		text += "\ndevice debug: " + oneLine(derr.Error())
+	}
+	res.debug[v.name] = text
+}
+
+// l59RunRPCService brings one service up, reads it as C then W, takes it down
+// and grades it. A service that cannot be set up is `absent` (the release has
+// no such service) or `not measured`, and the run goes on to the next service.
+func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() []l59Listener) *l59SvcResult {
+	t.Helper()
+	res := &l59SvcResult{name: svc, debug: map[string]string{},
+		runs: map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}}
+	order := []junosVariant{l59Variants[1], l59Variants[0]} // C first, then W
+	alive := false
+	grade := func() {
+		res.w, res.wOut = res.effective("W", alive)
+		res.c, res.cOut = res.effective("C", alive)
+		res.verdict = l59ServiceVerdict("rpc", res.bg, res.w, res.c, res.wOut, res.cOut, "")
+		if why := l59StopReason("rpc", svc, res.w); why != "" {
+			t.Errorf("STOP: %s", why)
+		}
+	}
+	fail := func(err error) {
+		if errors.Is(err, errL59Absent) {
+			res.absent = strings.TrimPrefix(err.Error(), errL59Absent.Error()+": ")
+			res.verdict = l59ServiceVerdict("rpc", false, "absent", "absent", "", "", res.absent)
+			return
+		}
+		res.notMeasured = err.Error()
+		res.verdict = "not measured"
+	}
+
+	if svc == "outbound-ssh" {
+		s, err := l.l59OutboundUp(t)
+		if s != nil {
+			defer s.Down()
+		}
+		if err != nil {
+			fail(err)
+			return res
+		}
+		res.commit = s.Commit
+		res.notes = append(res.notes, s.Notes...)
+		res.target = fmt.Sprintf("the device connects to 172.100.100.1:%d (stanza variant %d)", s.Port, s.Variant)
+		if s.Variant == 0 {
+			ev := l.l59OutboundEvidence(t, s.Port, l59Secrets(l))
+			for _, v := range order {
+				res.runs[v.name].cells[svc] = "not observed"
+				res.runs[v.name].outs[svc] = "no connection from the device in either variant\n" + ev
+			}
+			grade() // bg is false: not measured
+			return res
+		}
+		connected := map[string]bool{}
+		for _, v := range order {
+			l.l59Cycle(t, res, v, func(r l26cRun) { connected[v.name] = l.l59Outbound(t, s.Ln, r, 150*time.Second) })
+		}
+		res.bg = connected["C"] && connected["W"]
+		grade()
+		return res
+	}
+
+	var s l59ServiceSetup
+	var err error
+	switch svc {
+	case "rest":
+		for i, lines := range l59RestVariants(fxp0) {
+			s, err = l.l59ServiceUp(t, svc, lines, 3000)
+			outcome := "up"
+			if err != nil {
+				outcome = oneLine(err.Error())
+			}
+			res.notes = append(res.notes, fmt.Sprintf("rest variant %d (%s): %s", i+1, strings.Join(lines, "; "), outcome))
+			if err == nil || errors.Is(err, errL59Absent) {
+				break
+			}
+		}
+	case "xnm-clear-text":
+		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-clear-text"}, 3221)
+	case "xnm-ssl":
+		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssl local-certificate " + l59PKIID}, 3220)
+	case "xnm-ssh":
+		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssh"}, 0)
+	}
+	res.tried = s.Tried
+	if err != nil {
+		res.notes = append(res.notes, *s.Notes...)
+		fail(err)
+		return res
+	}
+	res.commit, res.target, res.bg = s.Commit, s.Target, true // up means break-glass's own RPC was answered
+	for _, ln := range listeners() {
+		res.listeners = append(res.listeners, fmt.Sprintf("%s:%d", ln.Addr, ln.Port))
+	}
+	var bootBefore string
+	started := time.Now()
+	if svc == "xnm-ssh" {
+		bootBefore = l.entryUptime(t)
+	}
+	rpcKey := l59RPCKeys(svc)[len(l59RPCKeys(svc))-1]
+	for _, v := range order {
+		l.l59Cycle(t, res, v, func(r l26cRun) {
+			switch svc {
+			case "rest":
+				l.entryREST(t, r, s.Target)
+			case "xnm-ssh":
+				l.entryXnm(t, r, s.Target, rpcKey, getConfigHost)
+			default:
+				l.l59JunoscriptCell(t, r, svc, s.Target, s.FP)
+			}
+		})
+	}
+	if svc == "xnm-ssh" {
+		alive, _ = xnmAlive(bootBefore, l.entryUptime(t), res.runs["C"].cells[rpcKey], time.Since(started))
+	}
+	s.Down()
+	res.notes = append(res.notes, *s.Notes...)
+	grade()
+	return res
+}
+
+func TestL59RPCServices(t *testing.T) {
+	eachPlatform(t, func(t *testing.T, l *lab) {
+		if l.p.name != "juniper_vjunos-router" && l.p.name != "juniper_vsrx" {
+			t.Skip("Junos only")
+		}
+		l.guardClosed(t, "L59")
+		stop := l.capture(t, "L59")
+		defer stop()
+		reference := l68Reference(t)
+		refCommit := l.junosConfigureAdmin(t, reference)
+		defer l.junosConfigureAdmin(t, projectionRestore(reference))
+		defer l.l68RestoreDaemon(t)
+		fxp0, listeners := l.l59Mgmt(t)
+
+		var results []*l59SvcResult
+		for _, svc := range l59RPCServices {
+			results = append(results, l.l59RunRPCService(t, svc, fxp0, listeners))
+		}
+
+		runs := map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}
+		readings := map[string]string{}
+		verdicts := map[string]string{}
+		var probes []string
+		for _, res := range results {
+			verdicts[res.name] = res.verdict
+			keys := l59RPCKeys(res.name)
+			probes = append(probes, keys...)
+			readings["W "+keys[len(keys)-1]] = res.verdict
+			for class, r := range res.runs {
+				for k, c := range r.cells {
+					runs[class].cells[k] = c
+				}
+				for k, o := range r.outs {
+					runs[class].outs[k] = o
+				}
+			}
+		}
+
+		var b strings.Builder
+		fmt.Fprintf(&b, "The reference configuration was committed: %s. The management address is `%s`.\n\n",
+			commitWord(refCommit), fxp0)
+		for _, res := range results {
+			fmt.Fprintf(&b, "### Service `%s`\n\n", res.name)
+			switch {
+			case res.absent != "":
+				fmt.Fprintf(&b, "- absent: the device's line: `%s`\n", oneLine(res.absent))
+			case res.notMeasured != "":
+				fmt.Fprintf(&b, "- not measured: %s\n", oneLine(res.notMeasured))
+			default:
+				fmt.Fprintf(&b, "- commit: %s\n- target: `%s`\n", commitWord(res.commit), res.target)
+			}
+			if len(res.tried) > 0 {
+				fmt.Fprintf(&b, "- targets tried:\n")
+				for _, tr := range res.tried {
+					fmt.Fprintf(&b, "  - `%s`\n", tr)
+				}
+			}
+			if len(res.listeners) > 0 {
+				fmt.Fprintf(&b, "- listeners: %s\n", strings.Join(res.listeners, ", "))
+			}
+			for _, n := range res.notes {
+				fmt.Fprintf(&b, "- note: %s\n", oneLine(n))
+			}
+			b.WriteString("\n")
+		}
+		entryTables(&b, runs, readings, l59Variants, probes)
+		b.WriteString("\n### Verdicts\n\n| service | W | C | break-glass reached the service | verdict |\n|---|---|---|---|---|\n")
+		for _, res := range results {
+			fmt.Fprintf(&b, "| %s | %s | %s | %v | %s |\n", res.name, jsdOrDash(res.w), jsdOrDash(res.c), res.bg, res.verdict)
+		}
+		b.WriteString("\n### Device debug and service logs\n")
+		for _, res := range results {
+			for _, v := range []string{"C", "W"} {
+				if d, ok := res.debug[v]; ok {
+					fmt.Fprintf(&b, "\n#### %s %s\n\n```\n%s\n```\n", res.name, v, d)
+				}
+			}
+		}
+		if closes, open := l59Closable(verdicts); closes {
+			b.WriteString("\nClosable: yes\n")
+		} else {
+			fmt.Fprintf(&b, "\nClosable: no (%s)\n", strings.Join(open, ", "))
+		}
+		l.entryResult(t, "L59", "Whether a Junos per-user deny of `show configuration`, `junoscript` and `op`, sent by "+
+			"TACACS+ over the reference configuration, also stops the same `get-configuration` request over REST, "+
+			"the XML API services (`xnm-clear-text`, `xnm-ssl`, `xnm-ssh`) and device-initiated outbound-ssh "+
+			"NETCONF, against a control with the same bits and no deny (spec §15 L59; plan L59 Task 5).", b.String())
+	})
 }
