@@ -787,3 +787,59 @@ func TestL59CLILogWordsArePlain(t *testing.T) {
 		}
 	}
 }
+
+func TestL59ListingEmpty(t *testing.T) {
+	echo := "file list /var/tmp/ | match p49-l59\n"
+	if !l59ListingEmpty(echo + "{master:0}\n") {
+		t.Error("the command's echo alone read as a file")
+	}
+	if l59ListingEmpty(echo + "/var/tmp/:\np49-l59-pipe-n\n") {
+		t.Error("a leftover file read as empty")
+	}
+}
+
+func TestL59DialRefused(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{errors.New("SSH to the NETCONF port 830: dial tcp 10.0.0.1:830: connect: connection refused"), true},
+		{errors.New("dial tcp 10.0.0.1:830: i/o timeout"), false},
+		{errors.New("ssh: unable to authenticate"), false},
+		{nil, false},
+	} {
+		if got := l59DialRefused(c.err); got != c.want {
+			t.Errorf("%v: got %v want %v", c.err, got, c.want)
+		}
+	}
+}
+
+func TestL59ExcerptKeepsTheVerdictLine(t *testing.T) {
+	var lines []string
+	for i := 0; i < 30; i++ {
+		lines = append(lines, fmt.Sprintf("row %d", i))
+	}
+	lines = append(lines, "Wrote 178 lines of output to '/var/tmp/p49-l59-pager-n'", "tail")
+	got := l59Excerpt(strings.Join(lines, "\n"), 10)
+	if n := len(strings.Split(got, "\n")); n != 10 {
+		t.Errorf("%d lines, want 10", n)
+	}
+	if !strings.Contains(got, "Wrote 178 lines") {
+		t.Error("the Wrote line was cut")
+	}
+	if !strings.HasPrefix(got, "row 0\n") {
+		t.Errorf("the head was not kept in order: %q", got)
+	}
+	if short := "a\nb"; l59Excerpt(short, 10) != short {
+		t.Error("a short text changed")
+	}
+}
+
+func TestL59SetLines(t *testing.T) {
+	out := "show configuration system services netconf | display set\nset system services netconf traceoptions flag all\nset system services netconf ssh\n{master:0}\n"
+	got := l59SetLines(out)
+	want := []string{"set system services netconf ssh", "set system services netconf traceoptions flag all"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q want %q", got, want)
+	}
+}

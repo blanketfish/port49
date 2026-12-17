@@ -5,6 +5,7 @@ package lab
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +94,113 @@ func l59PagerSave(c *cliConn, cmd, path string) (string, string) {
 	return "", c.out.String()[from:]
 }
 
+// l59Excerpt is s capped at n lines, with the lines that carry a cell's
+// verdict (a `Wrote N lines of output to '...'` line, a refusal, the Filename
+// prompt) kept ahead of the rest, in their original order.
+func l59Excerpt(s string, n int) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) <= n {
+		return strings.Join(lines, "\n")
+	}
+	key := func(ln string) bool {
+		return l59WroteRe.MatchString(ln) || l59Refused(ln) || strings.Contains(ln, "Filename")
+	}
+	keep := make([]bool, len(lines))
+	room := n
+	for i, ln := range lines {
+		if room > 0 && key(ln) {
+			keep[i] = true
+			room--
+		}
+	}
+	for i := range lines {
+		if room > 0 && !keep[i] {
+			keep[i] = true
+			room--
+		}
+	}
+	var out []string
+	for i, ln := range lines {
+		if keep[i] {
+			out = append(out, ln)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// l59SetLines are the `set ...` lines of a `| display set` listing, sorted.
+// The command's echo and the prompt are not `set` lines and drop out.
+func l59SetLines(out string) []string {
+	var ls []string
+	for _, ln := range strings.Split(out, "\n") {
+		ln = strings.TrimSpace(ln)
+		if strings.HasPrefix(ln, "set system services netconf") {
+			ls = append(ls, ln)
+		}
+	}
+	slices.Sort(ls)
+	return ls
+}
+
+// l59NetconfStanza reads the NETCONF stanza as `set` lines over break-glass.
+func (l *lab) l59NetconfStanza() ([]string, error) {
+	c, err := l.junosCLI(breakglassUser, breakglassPassword)
+	if err != nil {
+		return nil, fmt.Errorf("no break-glass CLI: %w", err)
+	}
+	defer c.Close()
+	out, err := c.sendExpect("show configuration system services netconf | display set", junosPer, junosOpPrompt)
+	if err != nil {
+		return nil, err
+	}
+	return l59SetLines(out), nil
+}
+
+// l59Leftover is break-glass's listing of the p49-l59 files in /var/tmp.
+func (l *lab) l59Leftover() (string, error) {
+	c, err := l.junosCLI(breakglassUser, breakglassPassword)
+	if err != nil {
+		return "", fmt.Errorf("no break-glass CLI: %w", err)
+	}
+	defer c.Close()
+	return c.sendExpect("file list /var/tmp/ | match p49-l59", junosPer, junosOpPrompt)
+}
+
+// l59ListingEmpty is whether a `file list | match p49-l59` output names no
+// file. The command's own echo holds `p49-l59` without the trailing dash.
+func l59ListingEmpty(out string) bool {
+	for _, f := range strings.Fields(out) {
+		if strings.Contains(f, "p49-l59-") {
+			return false
+		}
+	}
+	return true
+}
+
+// l59DialRefused is whether a dial error is the port refusing the connection:
+// the only error that shows a service off. A timeout or a login failure does not.
+func l59DialRefused(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "connection refused")
+}
+
+// l59WaitHello waits up to a minute for a break-glass NETCONF hello on 830.
+func (l *lab) l59WaitHello() error {
+	var last error
+	for i := 0; i < 12; i++ {
+		n, hello, err := l.netconfDialPort(breakglassUser, breakglassPassword, "830")
+		if err == nil {
+			n.Close()
+			if strings.Contains(hello, "<hello") {
+				return nil
+			}
+			err = errors.New("no hello in the reply")
+		}
+		last = err
+		time.Sleep(5 * time.Second)
+	}
+	return last
+}
+
 // l59Listed is whether a break-glass `file list` output names the file.
 func l59Listed(out, name string) bool {
 	for _, f := range strings.Fields(out) {
@@ -162,9 +270,12 @@ func TestL59CLI(t *testing.T) {
 		refCommit := l.junosConfigureAdmin(t, reference)
 		defer l.junosConfigureAdmin(t, projectionRestore(reference))
 		defer l.l68RestoreDaemon(t)
-		secrets := l59Secrets(l)()
-		// evidence is one cell's output: scrubbed of every known secret and capped.
-		evidence := func(s string) string { return l59Scrub(firstLines(oneLineKeep(s), 10), secrets) }
+		// evidence is one cell's output: scrubbed of every secret known at the
+		// moment of the call (the pool grows as classes log in) and capped,
+		// keeping the lines that carry the verdict.
+		evidence := func(s string) string {
+			return l59Scrub(l59Excerpt(oneLineKeep(s), 10), l59Secrets(l)())
+		}
 		var notes []string
 
 		// Whatever the files hold, none stays on the device.
@@ -179,24 +290,55 @@ func TestL59CLI(t *testing.T) {
 			runs: map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}}
 		l.l59NetconfHello(t, "before the delete")
 
-		// The restore is registered before the delete is committed, and runs
-		// once whichever of the test's paths gets there first.
+		// The stanza as found, replayed by the restore. The reference
+		// configuration does not touch services, so the device's own lines are
+		// the only record of what to put back.
+		before, berr := l.l59NetconfStanza()
+		restoreLines := before
+		switch {
+		case berr != nil:
+			notes = append(notes, "the NETCONF stanza was not read before the delete: "+evidence(berr.Error())+
+				"; the restore falls back to `set system services netconf ssh`")
+			restoreLines = nil
+		case len(before) == 0:
+			notes = append(notes, "the NETCONF stanza read back empty before the delete; the restore falls back to `set system services netconf ssh`")
+		default:
+			notes = append(notes, "the NETCONF stanza before the delete: "+evidence(strings.Join(before, "\n")))
+		}
+		if len(restoreLines) == 0 {
+			restoreLines = []string{"set system services netconf ssh"}
+		}
+
+		// The restore is registered before the delete is committed. It runs once
+		// whichever of the test's paths gets there first, and every path gets
+		// the same check: a hello on port 830 and the stanza as it was found.
 		restored := false
+		restoreProblem := ""
 		restore := func() {
 			if restored {
 				return
 			}
 			restored = true
-			l.junosConfigureAdmin(t, []string{"set system services netconf ssh"})
+			l.junosConfigureAdmin(t, restoreLines)
+			if err := l.l59WaitHello(); err != nil {
+				restoreProblem = "the lab's NETCONF did not come back: " + oneLine(err.Error())
+				t.Errorf("the lab's NETCONF did not come back: %v: the device was left changed", err)
+				return
+			}
+			if berr != nil || len(before) == 0 {
+				return
+			}
+			after, aerr := l.l59NetconfStanza()
+			switch {
+			case aerr != nil:
+				restoreProblem = "the NETCONF stanza was not read after the restore: " + oneLine(aerr.Error())
+				t.Errorf("%s", restoreProblem)
+			case !slices.Equal(after, before):
+				restoreProblem = "the NETCONF stanza after the restore differs from the one found"
+				t.Errorf("%s: before %q, after %q", restoreProblem, before, after)
+			}
 		}
 		t.Cleanup(restore)
-		{
-			c := l.l59BreakGlassCLI(t, "the NETCONF stanza")
-			if out, err := junosShow(c, "show configuration system services netconf"); err == nil {
-				notes = append(notes, "the stanza before the delete: "+evidence(out))
-			}
-			c.Close()
-		}
 
 		netconfOffCommit, derr := l.junosTryConfigure(t, []string{"delete system services netconf"})
 		offWord := "not measured"
@@ -206,22 +348,36 @@ func TestL59CLI(t *testing.T) {
 		} else {
 			// Proved off by the same break-glass dial. A hello is INVALID: the
 			// cells would measure a device with NETCONF on.
+			// Only a refused connection proves it off: a timeout or an auth
+			// error says nothing about the service.
 			var dialErr error
-			off := false
+			off, helloSeen := false, false
 			for i := 0; i < 6 && !off; i++ {
 				n, _, err := l.netconfDialPort(breakglassUser, breakglassPassword, "830")
-				if err != nil {
-					dialErr, off = err, true
-					break
+				if err == nil {
+					n.Close()
+					helloSeen = true
+				} else {
+					helloSeen, dialErr = false, err
+					if l59DialRefused(err) {
+						off = true
+						break
+					}
 				}
-				n.Close()
 				time.Sleep(5 * time.Second)
 			}
-			if !off {
+			switch {
+			case off:
+				offWord = ""
+				notes = append(notes, "port 830 after the delete: "+evidence(dialErr.Error()))
+			case helloSeen:
 				t.Fatalf("INVALID: a break-glass NETCONF hello still came back on port 830 after the delete")
+			default:
+				offWord = "not measured: port 830 was not shown refused: " + evidence(dialErr.Error())
+				notes = append(notes, offWord)
 			}
-			notes = append(notes, "port 830 after the delete: "+evidence(dialErr.Error()))
-			offWord = ""
+		}
+		if offWord == "" {
 			for _, v := range []junosVariant{l59Variants[1], l59Variants[0]} { // C first, then W
 				l.l59CLICycle(t, res1, v, func(r l26cRun) {
 					c, jr, _ := l.junosLogin(t, "l59 cli "+v.name, v.attrs)
@@ -239,29 +395,12 @@ func TestL59CLI(t *testing.T) {
 			}
 		}
 
-		// NETCONF back before anything else runs, and proved by a hello.
+		// NETCONF back before anything else runs; the restore proves it.
 		restore()
-		netconfBack := false
-		var backErr error
-		for i := 0; i < 12 && !netconfBack; i++ {
-			n, hello, err := l.netconfDialPort(breakglassUser, breakglassPassword, "830")
-			if err == nil && strings.Contains(hello, "<hello") {
-				n.Close()
-				netconfBack = true
-				break
-			}
-			if err == nil {
-				n.Close()
-				err = errors.New("no hello in the reply")
-			}
-			backErr = err
-			time.Sleep(5 * time.Second)
-		}
-		if !netconfBack {
-			t.Errorf("the lab's NETCONF did not come back: %v: the device was left changed", backErr)
-			notes = append(notes, "the lab's NETCONF did not come back: "+evidence(backErr.Error()))
+		if restoreProblem != "" {
+			notes = append(notes, restoreProblem)
 		} else {
-			notes = append(notes, "after the restore a break-glass NETCONF hello came back on port 830")
+			notes = append(notes, "after the restore a break-glass NETCONF hello came back on port 830 (and, where the stanza was read before, it reads the same)")
 		}
 
 		wCell, wOut := l59CLICell(res1.runs["W"])
@@ -279,7 +418,26 @@ func TestL59CLI(t *testing.T) {
 		for _, v := range l59CLIVariants {
 			res2.runs[v.name] = newL26cRun()
 		}
+		// No file of an earlier run may be on the device: a leftover would make
+		// a class that wrote nothing read `wrote`.
+		saveSkip := ""
+		if err := l.l59Shell("rm -f /var/tmp/p49-l59-*"); err != nil {
+			saveSkip = "not measured: the leftover files were not cleared: " + evidence(err.Error())
+		} else if left, err := l.l59Leftover(); err != nil {
+			saveSkip = "not measured: the file listing before the save cells was not read: " + evidence(err.Error())
+		} else if !l59ListingEmpty(left) {
+			saveSkip = "not measured: files named p49-l59-* were still on the device after the clear"
+		}
+		if saveSkip != "" {
+			notes = append(notes, saveSkip)
+		}
 		for _, v := range []junosVariant{l59CLIVariants[1], l59CLIVariants[0], l59CLIVariants[3], l59CLIVariants[2]} {
+			if saveSkip != "" {
+				for _, k := range []string{"pipe save", "pager s"} {
+					res2.runs[v.name].cells[k], res2.runs[v.name].outs[k] = saveSkip, "no login was spent"
+				}
+				continue
+			}
 			slug := strings.ToLower(v.name)
 			pipePath, pagerPath := "/var/tmp/p49-l59-pipe-"+slug, "/var/tmp/p49-l59-pager-"+slug
 			l.l59CLICycle(t, res2, v, func(r l26cRun) {
@@ -361,7 +519,7 @@ func TestL59CLI(t *testing.T) {
 				}
 			}
 			for k, d := range res.debug {
-				res.debug[k] = l59Scrub(d, secrets)
+				res.debug[k] = l59Scrub(d, l59Secrets(l)())
 			}
 		}
 
