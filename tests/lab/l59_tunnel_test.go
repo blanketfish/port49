@@ -348,7 +348,7 @@ func (l *lab) l59RESTPIDs(t *testing.T) []int {
 	t.Helper()
 	c := l.l59BreakGlassCLI(t, "the REST daemon's process id")
 	defer c.Close()
-	out, err := c.sendExpect("show system processes | match "+l59RESTProcMatch, 60*time.Second, junosOpPrompt)
+	out, err := c.sendExpect(l59RESTProcCmd(), 60*time.Second, junosOpPrompt)
 	if err != nil {
 		return nil
 	}

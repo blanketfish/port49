@@ -513,19 +513,89 @@ type l59ClosedFacts struct {
 	Daemon string // "" when the daemon was shown continuous, else why not
 }
 
-// l59RESTProcMatch is the `show system processes` filter for the REST daemon.
-const l59RESTProcMatch = "rest-api"
+// l59RESTProcName is the REST daemon's process name, the one place it is
+// written: the PID read's match command and its line matcher both follow it.
+const l59RESTProcName = "rest-api"
 
-var l59RESTProcRe = regexp.MustCompile(`(?:^|[\s/])rest-api(?:\s|$)`)
+// l59RESTProcCmd is the bounded read of the REST daemon's process lines.
+func l59RESTProcCmd() string { return "show system processes wide | match " + l59RESTProcName }
 
-// l59ProcPIDs is the process ids, sorted, of the lines of a `show system
-// processes | match rest-api` read that start with a number and name the REST
-// daemon. The echoed command and the prompt start with no number.
-func l59ProcPIDs(out string) []int {
+// l59ProcRow is one process: its id and the basename of its command. Never an
+// argument or a path.
+type l59ProcRow struct {
+	PID int
+	Cmd string
+}
+
+var l59ProcCmdRe = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,40}$`)
+
+// l59ParseProcs reduces a `show system processes wide` read to rows: the lines
+// that start with a process id, with the first token of the command column cut
+// to its basename (a trailing colon and surrounding brackets dropped), sorted
+// by id. A token that is not a plain name becomes "?". The arguments after the
+// first token are never read.
+func l59ParseProcs(out string) []l59ProcRow {
+	var rows []l59ProcRow
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 5 {
+			continue
+		}
+		pid, err := strconv.Atoi(f[0])
+		if err != nil {
+			continue
+		}
+		cmd := strings.Trim(path.Base(f[4]), ":[]()")
+		if !l59ProcCmdRe.MatchString(cmd) {
+			cmd = "?"
+		}
+		rows = append(rows, l59ProcRow{pid, cmd})
+	}
+	slices.SortFunc(rows, func(a, b l59ProcRow) int { return a.PID - b.PID })
+	return rows
+}
+
+// l59ProcRowsLine is "<pid> <command>, ..." or "none".
+func l59ProcRowsLine(rows []l59ProcRow) string {
+	if len(rows) == 0 {
+		return "none"
+	}
+	s := make([]string, len(rows))
+	for i, r := range rows {
+		s[i] = fmt.Sprintf("%d %s", r.PID, r.Cmd)
+	}
+	return strings.Join(s, ", ")
+}
+
+// l59ProcOnlyWith is the rows of with whose command appears more often there
+// than in without: what a service added, whatever the ids.
+func l59ProcOnlyWith(with, without []l59ProcRow) []l59ProcRow {
+	have := map[string]int{}
+	for _, r := range without {
+		have[r.Cmd]++
+	}
+	var out []l59ProcRow
+	for _, r := range with {
+		if have[r.Cmd] > 0 {
+			have[r.Cmd]--
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func l59ProcPIDs(out string) []int { return l59ProcPIDsNamed(out, l59RESTProcName) }
+
+// l59ProcPIDsNamed is the process ids, sorted, of the lines of a `show system
+// processes wide | match <name>` read that start with a number and name the
+// process. The echoed command and the prompt start with no number.
+func l59ProcPIDsNamed(out, name string) []int {
+	re := regexp.MustCompile(`(?:^|[\s/])` + regexp.QuoteMeta(name) + `(?:\s|$)`)
 	var pids []int
 	for _, ln := range strings.Split(out, "\n") {
 		f := strings.Fields(ln)
-		if len(f) == 0 || !l59RESTProcRe.MatchString(ln) {
+		if len(f) == 0 || !re.MatchString(ln) {
 			continue
 		}
 		if n, err := strconv.Atoi(f[0]); err == nil && !slices.Contains(pids, n) {

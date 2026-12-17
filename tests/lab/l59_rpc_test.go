@@ -1038,7 +1038,7 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 		if res.daemon != "" {
 			state = res.daemon
 		}
-		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", l59RESTProcMatch, pidsBefore, pidsAfter, state))
+		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", l59RESTProcName, pidsBefore, pidsAfter, state))
 	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)

@@ -1691,3 +1691,63 @@ func TestL59RESTRecord(t *testing.T) {
 		t.Errorf("error record: %q", rec)
 	}
 }
+
+const l59ProcSecretArg = "--token=zq7Kd-p3Lm9x"
+
+const l59PSWide = `show system processes wide | match "rest|http|jsd|lighttpd|mgd-api|jsrpd"
+{master}
+  PID  TT  STAT      TIME COMMAND
+ 5200  ??  S      0:12.40 /usr/sbin/rest-api -N ` + l59ProcSecretArg + `
+ 5201  ??  I      0:00.02 /usr/libexec/lighttpd -f /etc/x.conf
+ 5300  ??  S      0:01.00 mgd: (mgd) (/dev/ttyp0)
+ 5301  ??  S      0:00.50 [jsrpd]
+ 5302  ??  S      0:00.50 /usr/sbin/odd name!
+ abc  ??  S      0:00.50 /usr/sbin/notapid`
+
+// The process table is reduced to PID and command basename: no argument, no
+// path, nothing a command line carried.
+func TestL59ParseProcs(t *testing.T) {
+	got := l59ParseProcs(l59PSWide)
+	want := []l59ProcRow{{5200, "rest-api"}, {5201, "lighttpd"}, {5300, "mgd"}, {5301, "jsrpd"}, {5302, "odd"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows = %v, want %v", got, want)
+	}
+	if s := l59ProcRowsLine(got); strings.Contains(s, "zq7Kd") || strings.Contains(s, "token") || strings.Contains(s, "/") || s != "5200 rest-api, 5201 lighttpd, 5300 mgd, 5301 jsrpd, 5302 odd" {
+		t.Errorf("line = %q", s)
+	}
+	if l59ProcRowsLine(nil) != "none" {
+		t.Errorf("empty line = %q", l59ProcRowsLine(nil))
+	}
+}
+
+// The rows that appear only with REST up: by command, counted, not by PID.
+func TestL59ProcOnlyWith(t *testing.T) {
+	without := []l59ProcRow{{100, "mgd"}, {101, "jsd"}}
+	with := []l59ProcRow{{200, "mgd"}, {201, "jsd"}, {202, "rest-api"}, {203, "jsd"}}
+	got := l59ProcOnlyWith(with, without)
+	want := []l59ProcRow{{202, "rest-api"}, {203, "jsd"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("only with = %v, want %v", got, want)
+	}
+	if got := l59ProcOnlyWith(without, without); len(got) != 0 {
+		t.Errorf("same tables differ: %v", got)
+	}
+}
+
+// The REST process name is one constant: the match command and the PID read
+// both follow it.
+func TestL59RESTProcNameIsOneConstant(t *testing.T) {
+	if !strings.Contains(l59RESTProcCmd(), l59RESTProcName) || !strings.HasPrefix(l59RESTProcCmd(), "show system processes wide | match ") {
+		t.Errorf("cmd = %q", l59RESTProcCmd())
+	}
+	out := "show x\n 11  ??  S  0:00.1 /usr/sbin/mgd -N\n 12  ??  S  0:00.1 /usr/sbin/rest-api -N\n"
+	if got := l59ProcPIDsNamed(out, "mgd"); !slices.Equal(got, []int{11}) {
+		t.Errorf("named mgd: %v", got)
+	}
+	if got := l59ProcPIDsNamed(out, "rest-api"); !slices.Equal(got, []int{12}) {
+		t.Errorf("named rest-api: %v", got)
+	}
+	if got, want := l59ProcPIDs(out), l59ProcPIDsNamed(out, l59RESTProcName); !slices.Equal(got, want) {
+		t.Errorf("l59ProcPIDs %v is not the constant's read %v", got, want)
+	}
+}

@@ -64,6 +64,19 @@ func TestL59ReachProbe(t *testing.T) {
 			return keep(ddWithoutEcho(out, cmd, true))
 		}
 		snapshot := func(cmd string) []string { return l.l59Snapshot(t, cmd) }
+		// procs reads the processes that could be the REST daemon (or its web
+		// front) and keeps only each one's PID and command basename: the raw
+		// output stays in this function.
+		const procsCmd = `show system processes wide | match "rest|http|jsd|lighttpd|mgd-api|jsrpd"`
+		procs := func() ([]l59ProcRow, string) {
+			c := l.l59BreakGlassCLI(t, "the process table")
+			defer c.Close()
+			out, err := c.sendExpect(procsCmd, 60*time.Second, junosOpPrompt)
+			if err != nil {
+				return nil, "not read within 60s"
+			}
+			return l59ParseProcs(ddWithoutEcho(out, procsCmd, true)), ""
+		}
 		const servicesCmd, lo0Cmd = l59ServicesCmd, l59LO0Cmd
 
 		// telnet is the device CLI's own client; each runs in a session of its own,
@@ -309,6 +322,9 @@ func TestL59ReachProbe(t *testing.T) {
 			if l59HasStatement(servicesBefore, "system services rest") {
 				b.WriteString("- rest: pre-existing, not touched; steps (iv) and (v) are not run\n")
 			} else {
+				procsWithout, procsErr := procs()
+				fmt.Fprintf(&b, "- processes matching `%s` with rest absent (PID and command only): %s%s\n",
+					"rest|http|jsd|lighttpd|mgd-api|jsrpd", l59ProcRowsLine(procsWithout), procsErr)
 				for _, v := range []struct {
 					label  string
 					lines  []string
@@ -325,6 +341,11 @@ func TestL59ReachProbe(t *testing.T) {
 					up := l59WaitListener(listeners, 3000, 30*time.Second, 2*time.Second)
 					fmt.Fprintf(&b, "- %s: %s; a listener on 3000 appeared: %v\n", v.label, oneKept(commitWord(out)), up)
 					tunnelProbe(v.label, v.target, get)
+					if strings.HasPrefix(v.label, "(v)") {
+						procsWith, werr := procs()
+						fmt.Fprintf(&b, "- processes matching the same filter with rest up on 3000: %s%s\n- rows only with rest up: %s (the name the REST read must use is one of these; set l59RESTProcName)\n",
+							l59ProcRowsLine(procsWith), werr, l59ProcRowsLine(l59ProcOnlyWith(procsWith, procsWithout)))
+					}
 					down()
 				}
 			}
