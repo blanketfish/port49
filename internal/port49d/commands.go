@@ -2,7 +2,7 @@ package port49d
 
 // The three tables below describe port49d's and port49-broker's commands for the command reference
 // (docs/site/reference/commands.md, written by internal/docgen, which reads this file). A key is the
-// command as an operator types it. TestCommandDocsMatchTheDispatchTables fails when a subcommand
+// command as an operator types it. `make docs` fails when a subcommand
 // is in daemonSubcommands or brokerSubcommands and not here, or the reverse.
 
 // commandPurposes is what each command is for, in one line.

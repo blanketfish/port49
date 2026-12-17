@@ -6,7 +6,9 @@ here reads HTML.
 
 A code span is linked when its whole text is a known full key, or when it starts with a known command
 (`port49 revoke --list` links to `port49 revoke`). A bare word or a fragment is never linked. Nothing is
-linked in a fenced code block, a heading, an admonition or tab title, an existing link, or an HTML tag.
+linked in a fenced code block, a heading, an admonition or tab title, an existing link, a multi-backtick
+span, or an HTML tag. It does not guard indented code blocks, raw HTML blocks, setext headings or link text
+with nested brackets; none occurs in the docs today.
 """
 
 import json
@@ -18,7 +20,7 @@ _INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "links.json")
 
 _SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 # What a span inside must not be linked again: [text](url), [text][ref], <tag ...>, <https://...>.
-_PROTECTED = re.compile(r"\[[^\]\n]*\]\([^)\n]*\)|\[[^\]\n]*\]\[[^\]\n]*\]|<[^>\n]+>")
+_PROTECTED = re.compile(r"(`{2,}).+?\1|\[[^\]\n]*\]\([^)\n]*\)|\[[^\]\n]*\]\[[^\]\n]*\]|<[^>\n]+>")
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _SKIP_LINE = re.compile(r"^\s*(#|!!!|\?\?\?|===|<!--|.*--8<--)")
 
