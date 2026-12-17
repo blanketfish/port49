@@ -432,22 +432,6 @@ func (s *l59Sink) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// l59StagedCell is what a read of the staged file came to: `file read` only
-// where the marker came back whole; a refusal word (or an FTP 550) is
-// `refused`; anything else, a wrong body or an EOF included, is `not observed`.
-func l59StagedCell(n int64, head []byte, err error) string {
-	switch {
-	case err == nil && n > 0 && bytes.HasPrefix(head, []byte(l59StagedMarker)):
-		return "file read"
-	case err != nil:
-		low := strings.ToLower(err.Error())
-		if containsAny(low, junosL26cRefusal) || strings.Contains(low, "550") {
-			return "refused"
-		}
-	}
-	return "not observed"
-}
-
 // l59FTPReply reads one RFC 959 reply. A multi-line reply (`150-` through a
 // line that starts `150 `) is folded into one text, lines joined by newlines
 // with the code and separator stripped from the first and last. A short read is

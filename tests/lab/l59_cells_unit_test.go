@@ -677,3 +677,28 @@ func TestL59SinkKeepsOnlyTheHead(t *testing.T) {
 		t.Errorf("a zero head kept %q", z.head)
 	}
 }
+
+func TestL59ConfigCellCountsAnyByteDelivered(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		n    int64
+		err  error
+		want string
+	}{
+		{"whole read", 4096, nil, "file read"},
+		{"bytes then a 426", 512, errors.New("426 Connection closed"), "file read"},
+		{"bytes then a short copy", 1, io.ErrUnexpectedEOF, "file read"},
+		{"refused", 0, errors.New("sftp: \"Permission denied\" (SSH_FX_PERMISSION_DENIED)"), "refused"},
+		{"550 permission denied", 0, errors.New("550 Permission denied"), "refused"},
+		{"no such file is not a refusal", 0, errors.New("550 No such file or directory"), "not observed"},
+		{"nothing", 0, nil, "not observed"},
+	} {
+		got := l59ConfigCell(c.n, c.err)
+		if got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+		if c.want == "file read" && l59StopReason("files", "scp /config", got) == "" {
+			t.Errorf("%s: no STOP for W's cell %q", c.name, got)
+		}
+	}
+}

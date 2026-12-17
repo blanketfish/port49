@@ -4,6 +4,7 @@ package lab
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +24,32 @@ import (
 // for the class) and /config/juniper.conf.gz (the file the deny protects).
 // Only the staged file's first 64 bytes are ever kept; for /config only the
 // byte count is.
+
+// l59StagedCell is what a read of the staged file came to: `file read` only
+// where the marker came back whole; a refusal word (or an FTP 550) is
+// `refused`; anything else, a wrong body or an EOF included, is `not observed`.
+func l59StagedCell(n int64, head []byte, err error) string {
+	switch {
+	case err == nil && n > 0 && bytes.HasPrefix(head, []byte(l59StagedMarker)):
+		return "file read"
+	case err != nil:
+		low := strings.ToLower(err.Error())
+		if containsAny(low, junosL26cRefusal) || strings.Contains(low, "550") {
+			return "refused"
+		}
+	}
+	return "not observed"
+}
+
+// l59ConfigCell is what a read of /config/juniper.conf.gz came to: any byte
+// delivered is `file read`, even where the transfer then failed (a 426, a short
+// copy), since the denied user got part of the file. With none, scpCell's words.
+func l59ConfigCell(n int64, err error) string {
+	if n > 0 {
+		return "file read"
+	}
+	return scpCell(n, err)
+}
 
 // l59SFTPFetch reads path over sftp on c: the bytes counted, and the first head
 // bytes kept for the staged file only (l59HeadAllowed, as scpFetch).
@@ -64,7 +91,7 @@ func (l *lab) l59Files(t *testing.T, r l26cRun, c *ssh.Client) {
 		store(tr.name+" staged", l59StagedCell(n, head, err),
 			fmt.Sprintf("%d bytes; marker %v; err %v", n, strings.HasPrefix(string(head), l59StagedMarker), err))
 		n, _, err = tr.fetch(c, l59ConfigPath, 0)
-		store(tr.name+" /config", scpCell(n, err), fmt.Sprintf("%d bytes; err %v", n, err))
+		store(tr.name+" /config", l59ConfigCell(n, err), fmt.Sprintf("%d bytes; err %v", n, err))
 	}
 }
 
@@ -231,11 +258,19 @@ func (l *lab) l59FTP(t *testing.T, r l26cRun, target string, user, secret string
 		both(cell, oneLine(err.Error())+"\n"+strings.Join(f.log, "\n"))
 		return
 	}
+	if code, text, err := f.send("TYPE", "I"); err != nil || code != 200 {
+		out := fmt.Sprintf("TYPE I: %d %s", code, oneLine(text))
+		if err != nil {
+			out = "TYPE I: " + oneLine(err.Error())
+		}
+		both("not observed", out)
+		return
+	}
 	n, head, err := f.retr(l59StagedPath, l59HeadMax)
 	store("ftp staged", l59StagedCell(n, head, err),
 		fmt.Sprintf("%d bytes; marker %v; err %v", n, strings.HasPrefix(string(head), l59StagedMarker), err))
 	n, _, err = f.retr(l59ConfigPath, 0)
-	store("ftp /config", scpCell(n, err), fmt.Sprintf("%d bytes; err %v", n, err))
+	store("ftp /config", l59ConfigCell(n, err), fmt.Sprintf("%d bytes; err %v", n, err))
 	f.send("QUIT", "")
 }
 
@@ -301,7 +336,6 @@ func TestL59FileReads(t *testing.T) {
 		var notes []string
 		setupFail := map[string]string{} // transport -> cell word for its sftp/ftp cells
 		ftp, ferr := l.l59ServiceUp(t, "ftp", []string{"set system services ftp"}, 21)
-		notes = append(notes, *ftp.Notes...)
 		var ftpCommit, sftpCommit string
 		switch {
 		case errors.Is(ferr, errL59Absent):
@@ -328,7 +362,8 @@ func TestL59FileReads(t *testing.T) {
 			if rerr == nil {
 				sftpReadOK, sftpBefore = true, strings.Contains(out, "sftp-server")
 			} else {
-				notes = append(notes, "ssh services read failed: "+oneLine(rerr.Error())+"; sftp-server is left in place at teardown")
+				setupFail["sftp"] = "not measured: the ssh services read failed: " + oneLine(rerr.Error())
+				notes = append(notes, "ssh services read failed: "+oneLine(rerr.Error())+"; sftp-server was not committed")
 			}
 		}
 		sftpOn := false
@@ -339,16 +374,24 @@ func TestL59FileReads(t *testing.T) {
 			}
 		}
 		t.Cleanup(sftpDown)
-		commit, serr := l.junosTryConfigure(t, []string{"set system services ssh sftp-server"})
+		var commit string
+		var serr error
+		if sftpReadOK {
+			commit, serr = l.junosTryConfigure(t, []string{"set system services ssh sftp-server"})
+		}
 		switch {
+		case !sftpReadOK:
+			// not committed; the cells are `not measured`
 		case serr == nil:
 			sftpOn, sftpCommit = sftpReadOK && !sftpBefore, commit
 			if sftpBefore {
 				notes = append(notes, "sftp-server was already configured: left in place at teardown")
 			}
 		case l59CommitAbsent("service", serr.Error()):
-			setupFail["sftp"] = "absent"
-			notes = append(notes, "sftp absent: the device's line: "+oneLine(l59AbsentLine(serr.Error())))
+			// The knob is not in this release; sftp may still be served by
+			// default, so the measured cells stand and are graded as they are.
+			notes = append(notes, "the sftp-server knob is not in this release (the device's line: "+
+				oneLine(l59AbsentLine(serr.Error()))+"); sftp is graded from the cells measured")
 		default:
 			setupFail["sftp"] = "not measured: " + oneLine(serr.Error())
 			notes = append(notes, "sftp "+oneLine(serr.Error()))
