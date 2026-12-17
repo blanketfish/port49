@@ -133,10 +133,17 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 	for _, g := range order {
 		fmt.Fprintf(&b, "\n## %s\n\n| Key | Type | Description |\n|---|---|---|\n", g)
 		for _, k := range groups[g] {
-			fmt.Fprintf(&b, "| `%s` | %s | %s |\n", k.Path, k.Type, cell(desc[k.Path]))
+			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), k.Path, k.Type, cell(desc[k.Path]))
 		}
 	}
 	return b.String(), nil
+}
+
+// KeyAnchor is the id of a key's row on its reference page: the dotted path with its dots as hyphens and
+// the list-item marker left out ("broker.identity.humans.[].type" is "broker-identity-humans-type"). The
+// id is the same on every build, so a link to it keeps working.
+func KeyAnchor(path string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(path, ".[]", ""), ".", "-")
 }
 
 // BrokerSection is the part of port49d's page about port49-broker.yaml, which has port49d.yaml's schema

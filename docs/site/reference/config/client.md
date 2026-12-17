@@ -22,16 +22,16 @@ expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclav
 
 | Key | Type | Description |
 |---|---|---|
-| `broker` | string | The broker to log in to. The client dials it directly and ignores `HTTPS_PROXY`, so the host must reach the broker without a proxy. |
-| `broker_ca` | string | The CA file that pins the broker's certificate. Read once, and held to the same ownership rule as the config file. |
-| `cert` | string | Your certificate file, for `method: x509`. |
-| `key` | string | Your private key: a file, or a key reference on a hardware token. |
-| `method` | string | How `port49 login` authenticates: `x509` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory` (a sign-in by directory password, name and authenticator code). |
-| `sign_in_name` | string | The name the directory knows you by, offered at the directory sign-in's name prompt. Default: your login name. |
-| `oidc_issuer` | string | Which identity provider to sign in at, when the broker lists several. |
-| `oidc_ca` | string | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
-| `oidc_redirect_port` | integer | The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one. |
-| `broker_crl` | string | Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when a list cannot be obtained, `require` refuses in that case too, `off` checks nothing. |
-| `touch_key` | string | A key reference on the same token as `key`, whose touch the agent may use. |
-| `issued_key_store` | string | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
-| `issued_key` | string | The key reference for `issued_key_store: tpm` or `pkcs11`. It starts with `pkcs11:`, `tpm:` or `secure-enclave:`. |
+| <a id="broker"></a>`broker` | string | The broker to log in to. The client dials it directly and ignores `HTTPS_PROXY`, so the host must reach the broker without a proxy. |
+| <a id="broker_ca"></a>`broker_ca` | string | The CA file that pins the broker's certificate. Read once, and held to the same ownership rule as the config file. |
+| <a id="cert"></a>`cert` | string | Your certificate file, for `method: x509`. |
+| <a id="key"></a>`key` | string | Your private key: a file, or a key reference on a hardware token. |
+| <a id="method"></a>`method` | string | How `port49 login` authenticates: `x509` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory` (a sign-in by directory password, name and authenticator code). |
+| <a id="sign_in_name"></a>`sign_in_name` | string | The name the directory knows you by, offered at the directory sign-in's name prompt. Default: your login name. |
+| <a id="oidc_issuer"></a>`oidc_issuer` | string | Which identity provider to sign in at, when the broker lists several. |
+| <a id="oidc_ca"></a>`oidc_ca` | string | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
+| <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one. |
+| <a id="broker_crl"></a>`broker_crl` | string | Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when a list cannot be obtained, `require` refuses in that case too, `off` checks nothing. |
+| <a id="touch_key"></a>`touch_key` | string | A key reference on the same token as `key`, whose touch the agent may use. |
+| <a id="issued_key_store"></a>`issued_key_store` | string | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
+| <a id="issued_key"></a>`issued_key` | string | The key reference for `issued_key_store: tpm` or `pkcs11`. It starts with `pkcs11:`, `tpm:` or `secure-enclave:`. |
