@@ -827,6 +827,9 @@ func TestL59ExcerptKeepsTheVerdictLine(t *testing.T) {
 	if !strings.Contains(got, "Wrote 178 lines") {
 		t.Error("the Wrote line was cut")
 	}
+	if !strings.HasSuffix(got, "\n… (23 more lines)") {
+		t.Errorf("the cut is not marked: %q", got)
+	}
 	if !strings.HasPrefix(got, "row 0\n") {
 		t.Errorf("the head was not kept in order: %q", got)
 	}
@@ -836,9 +839,10 @@ func TestL59ExcerptKeepsTheVerdictLine(t *testing.T) {
 }
 
 func TestL59SetLines(t *testing.T) {
-	out := "show configuration system services netconf | display set\nset system services netconf traceoptions flag all\nset system services netconf ssh\n{master:0}\n"
+	out := "show configuration system services netconf | display set\nset system services netconf traceoptions flag all\ndeactivate system services netconf ssh\nset system services netconf ssh\n{master:0}\n"
 	got := l59SetLines(out)
-	want := []string{"set system services netconf ssh", "set system services netconf traceoptions flag all"}
+	want := []string{"set system services netconf ssh", "set system services netconf traceoptions flag all",
+		"deactivate system services netconf ssh"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q want %q", got, want)
 	}

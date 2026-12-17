@@ -106,7 +106,7 @@ func l59Excerpt(s string, n int) string {
 		return l59WroteRe.MatchString(ln) || l59Refused(ln) || strings.Contains(ln, "Filename")
 	}
 	keep := make([]bool, len(lines))
-	room := n
+	room := n - 1 // the last line of the cap is the cut marker
 	for i, ln := range lines {
 		if room > 0 && key(ln) {
 			keep[i] = true
@@ -125,20 +125,32 @@ func l59Excerpt(s string, n int) string {
 			out = append(out, ln)
 		}
 	}
+	out = append(out, fmt.Sprintf("… (%d more lines)", len(lines)-len(out)))
 	return strings.Join(out, "\n")
 }
 
-// l59SetLines are the `set ...` lines of a `| display set` listing, sorted.
-// The command's echo and the prompt are not `set` lines and drop out.
+// l59SetLines are the `set` and `deactivate` lines of a `| display set`
+// listing, sorted with every `set` ahead of every `deactivate` so a replay
+// activates nothing it then fails to deactivate. The command's echo and the
+// prompt drop out.
 func l59SetLines(out string) []string {
 	var ls []string
 	for _, ln := range strings.Split(out, "\n") {
 		ln = strings.TrimSpace(ln)
-		if strings.HasPrefix(ln, "set system services netconf") {
+		if strings.HasPrefix(ln, "set system services netconf") ||
+			strings.HasPrefix(ln, "deactivate system services netconf") {
 			ls = append(ls, ln)
 		}
 	}
-	slices.Sort(ls)
+	slices.SortFunc(ls, func(a, b string) int {
+		if da, db := strings.HasPrefix(a, "deactivate"), strings.HasPrefix(b, "deactivate"); da != db {
+			if da {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(a, b)
+	})
 	return ls
 }
 
