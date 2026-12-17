@@ -91,14 +91,15 @@
 ## Reference
 
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
-- [Client commands](https://blanketfish.github.io/port49/latest/reference/client-commands/): The JSON output and exit codes of the port49 client commands.
-- [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
-- [Failure matrix](https://blanketfish.github.io/port49/latest/operate/troubleshooting/failure-matrix/): What a device login does when each part of port49 is down.
+- [Command reference](https://blanketfish.github.io/port49/latest/reference/commands/): Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.
+- [Client exit codes and JSON](https://blanketfish.github.io/port49/latest/reference/client-commands/): The JSON output and exit codes of the port49 client commands.
 - [port49d configuration](https://blanketfish.github.io/port49/latest/reference/config/port49d/): Every key of port49d.yaml and port49-broker.yaml, with its type, default, bound and what a change needs.
 - [Policy file](https://blanketfish.github.io/port49/latest/reference/config/policy/): Every key of the policy file: platform set, platforms, privilege levels, scopes, roles, subjects, grants, tests, acknowledgments, key groups and keys.
 - [Inventory file](https://blanketfish.github.io/port49/latest/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.
 - [port49-inventory](https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
 - [Client configuration](https://blanketfish.github.io/port49/latest/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
+- [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
+- [Failure matrix](https://blanketfish.github.io/port49/latest/operate/troubleshooting/failure-matrix/): What a device login does when each part of port49 is down.
 - [Reason codes](https://blanketfish.github.io/port49/latest/reference/reason-codes/): The closed list of reason codes a decision can carry, and what each means.
 - [Decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): The fields of the decision log, one line per decision, and how to query it.
 - [Metrics](https://blanketfish.github.io/port49/latest/reference/metrics/): Every metric port49 exports, with its type, labels and meaning.
