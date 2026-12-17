@@ -9,8 +9,9 @@ the release (the examples use `port49`).
 
 ## 1. Create the Secrets
 
-Make the device key and the sealing key as yourself, in the current directory. Neither needs root, and the
-sealing command also writes a `broker-encryption.key` that this chart does not use:
+Make the sealing key, then the key for TACACS+, as yourself, in the current directory. The key for TACACS+
+encrypts the traffic between a device and port49d. Neither needs root, and the sealing command also writes a
+`broker-encryption.key` that this chart does not use:
 
 ```sh
 port49d key device core_v1 --dir . --device-owner "$(id -un)" --device-group "$(id -gn)"
@@ -29,16 +30,18 @@ kubectl -n port49 create secret generic port49-etcd-broker --from-file=tls.crt=.
 kubectl -n port49 create secret generic port49-broker-tls --from-file=tls.crt=./broker.crt --from-file=tls.key=./broker.key --from-file=ca.crt=./client-ca.crt
 ```
 
-The device keys Secret holds one key per version, named `<ref>_v<N>` in the policy. The encryption key is 32
-bytes, the same in both pods. To check, run `kubectl -n port49 get secret`. All six are listed.
+The `port49-device-keys` Secret holds one entry per version of the TACACS+ keys. Give each version its own name, such
+as `core_v1` and `core_v2`; the policy's `secret_ref` points at it. Never overwrite a version that is still in
+use. The encryption key is 32 bytes, the same in both pods. To check, run `kubectl -n port49 get secret`. All
+six are listed.
 
-To sync the device keys from Vault instead, use `examples/external-secret.yaml`: one Secret key per version
+To sync the TACACS+ keys from Vault instead, use `examples/external-secret.yaml`: one Secret key per version
 (`core_v1`, `core_v2`), each from its own remote key, so adding a version adds a remote key and an entry.
 
 !!! warning "A ClusterSecretStore can be read from every namespace"
     The example's store is a namespaced `SecretStore`, usable only from the release's namespace. A
     cluster-wide `ClusterSecretStore` without `conditions` lets anyone who can create an ExternalSecret
-    anywhere read the device keys through your Vault role. `examples/external-secret-clusterstore.yaml`
+    anywhere read the TACACS+ keys through your Vault role. `examples/external-secret-clusterstore.yaml`
     shows the option, with the namespace named.
 
 ## 2. Bring up etcd
@@ -99,6 +102,9 @@ created. To label the namespace, run:
 ```sh
 kubectl label --overwrite ns port49 pod-security.kubernetes.io/enforce=baseline
 ```
+
+The chart does not set this label itself. The namespace belongs to the cluster admin, and a chart should not
+loosen its own security level.
 
 Then pick the sign-in backend.
 
@@ -176,7 +182,26 @@ kubectl -n port49 wait --for=condition=complete job/port49-init-enrollments --ti
 The Job completes. A broker that is already running finds the new store within 30 seconds, and until then
 its sign-ins answer `enrollment_store_lost`.
 
-## 7. Expose port 49
+## 7. Set up admin access
+
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503: the broker
+says no admin call can run on it until its operator sets `attestation_roots_file`. Each admin needs a security
+key.
+
+1. Put Yubico's PIV attestation roots, as `attestation-roots.pem`, in a ConfigMap and name it with
+   `broker.attestationRootsConfigMap`. Run `helm upgrade` with the new value.
+2. Grant the `revoke_others` and `lift_revocations` rights to your admins in the policy.
+3. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
+   touch. Look for the answer `no such revocation is in force`:
+
+    ```sh
+    port49 login
+    port49 revoke --lift --principal user:nobody@example.com
+    ```
+
+[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines.
+
+## 8. Expose port 49
 
 port49d admits a device by the address it sees, so the device's source address must reach it unrewritten.
 `service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`. Measured on kind
@@ -237,7 +262,7 @@ in the chart README.
 
 ## Key versions
 
-Adding a device key version, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
 
 Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/).
 
@@ -323,8 +348,8 @@ Secrets and their own etcd. They share nothing. Upgrade one release, check it, t
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-`kubectl logs --previous <pod>` holds the line of a pod in `CrashLoopBackOff`. Each refusal names the file,
-the field or the reference, never a value.
+To see why a pod is in `CrashLoopBackOff`, run `kubectl logs --previous <pod>`. The error names the file,
+field or reference that is wrong, never a value.
 
 ## What you see
 

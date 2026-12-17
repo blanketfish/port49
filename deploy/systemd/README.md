@@ -76,7 +76,7 @@ Every secret is a file. No secret goes into a config file, an environment variab
 
 | File | Owner and mode | Holds |
 |---|---|---|
-| `/etc/port49/keys/<name>` | `root:port49d` 0440 | one version of a TACACS+ key (one file per version) |
+| `/etc/port49/keys/<name>` | `root:port49d` 0440 | one version of a TACACS+ key, one file per version |
 | `/etc/port49/secrets/encryption.key` | `port49d:port49d` 0400 | port49d's 32-byte sealing key |
 | `/etc/port49/secrets/broker-encryption.key` | `port49-broker:port49-broker` 0400 | the broker's copy, the same 32 bytes |
 | `/etc/port49/etcd/*-key.pem` | each process's own, 0400 | its etcd client key |
