@@ -49,6 +49,17 @@ The login classes and the remote template user are not in the files. They come f
 - A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below ([L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md)).
 - With `single-connection` set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost ([L94-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md)).
 
+!!! note "Measured: how far the junoscript deny reaches"
+    Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed on both images, and `xnm-ssh` is not on these releases ([L59](../../reference/lab-register.md#l59), closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty multipart body on REST, and on the XML API the line `error: unknown command: xml-mode` and a closed session with no `rpc-reply`. A user without the deny gets the configuration.
+
+    `port49 devices check-config` still reports `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` as findings until a follow-up release passes them. The finding is expected. On vSRX the REST result comes from one clean run, because `web-api` restarted during the other REST requests.
+
+    Deleting `netconf ssh` leaves NETCONF reachable from the CLI. The control user opened it with `xml-mode netconf` and read the configuration; the entry deny refused it.
+
+    A user with the measured bits (`view`, `view-configuration`, `clear`, `network`, `trace`) could not read `/config` over `scp`, `sftp` or `ftp`, with or without the deny. The class bits refuse the file.
+
+    A readonly can write a file: `| save` and the pager's `s` both worked for the narrow readonly and for the readonly that denies `show configuration`. The lab measured vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 only; other releases and hardware are unmeasured.
+
 ## Traps
 
 - The device sends the server's IP address as the SNI name over TLS. If you set `server_names` in port49d's `tls_listener`, list every address the device may dial, or leave it unset: otherwise the device sees an `internal_error` alert and port49d logs `tls_refused` with `sni_mismatch` ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell c). See [TLS](../../operate/tls.md).
@@ -68,15 +79,6 @@ The login classes and the remote template user are not in the files. They come f
 
 !!! warning "Unmeasured: the local-password fall-through under tacplus alone, and list handling"
     That a login port49 denies falls through to a local password when `password` is listed after `tacplus`, that `authentication-order tacplus` alone refuses a denied login with no fall-through, that `set` on the list adds to it so a device already holding `[ tacplus password ]` keeps `password` (the reference file deletes the list first), and that on 23.4 and on vSRX break-glass lands about 7 s into a store hang, are reported in the reference README and the file's comments. None of these is confirmed here against a note line, and no device debug was captured. Treat them as expectations and check the order with `show configuration system authentication-order` after you load the file.
-
-!!! note "Measured: how far the junoscript deny reaches"
-    Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed on both images, and `xnm-ssh` is not on these releases ([L59](../../reference/lab-register.md#l59), closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty body on REST, and on the XML API the line `error: unknown command: xml-mode` and a closed session with no `rpc-reply`. A user without the deny gets the configuration.
-
-    Deleting `netconf ssh` leaves NETCONF reachable from the CLI. The control user opened it with `xml-mode netconf` and read the configuration; the entry deny refused it.
-
-    A user with the measured bits (`view`, `view-configuration`, `clear`, `network`, `trace`) could not read `/config` over `scp`, `sftp` or `ftp`, with or without the deny. The class bits refuse the file.
-
-    A readonly can write a file: `| save` and the pager's `s` both worked for the narrow readonly and for the readonly that denies `show configuration`. The lab measured vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 only; other releases and hardware are unmeasured.
 
 !!! warning "Unmeasured: SRX hardware command denies"
     An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as `show configuration security` was not enforced and that regex denies of `xml-mode` did not stop `xml-mode netconf` ([operator-reported note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md)). The lab did not run those commands on hardware.
