@@ -387,6 +387,14 @@ func (l *lab) l59RESTEvidence(t *testing.T) string {
 	return strings.Join(parts, "; ")
 }
 
+// l59FinalLeak is the last gate before an L59 note is written: leakIn against
+// l59Secrets, which adds the base64 user:token forms entryResult's poolSecrets
+// gate does not know. The cells are scrubbed at the source; this fails the run
+// if one slipped through.
+func l59FinalLeak(l *lab, note string) error {
+	return leakIn(note, l59Secrets(l)())
+}
+
 // l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always
 // in the list, plus, for each minted pair, the base64 of user:token (the REST
 // basic-auth form), which a log or a header can carry.

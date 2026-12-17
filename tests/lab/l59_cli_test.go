@@ -562,6 +562,9 @@ func TestL59CLI(t *testing.T) {
 		} else {
 			fmt.Fprintf(&b, "\nClosable: no (%s)\n", strings.Join(open, ", "))
 		}
+		if err := l59FinalLeak(l, b.String()); err != nil {
+			t.Fatalf("L59-cli: the note is withheld: %v", err)
+		}
 		l.entryResult(t, "L59-cli", "Whether a Junos per-user deny stops `xml-mode netconf need-trailer` on a device whose "+
 			"NETCONF service is off, and whether `| save` and the pager's `s` write a file for the narrow readonly "+
 			"and for the readonly denying `show configuration`, each against a control with the same bits and no "+

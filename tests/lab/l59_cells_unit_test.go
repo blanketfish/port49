@@ -1455,6 +1455,50 @@ func TestL59EffectiveClosedNeedsAlive(t *testing.T) {
 	}
 }
 
+// The final gate refuses a note holding the base64 user:token form of a minted
+// pair, or break-glass's basic-auth form, and passes a clean note.
+func TestL59FinalLeakGateCoversBase64Forms(t *testing.T) {
+	runSeedsMu.Lock()
+	saved := runSeeds
+	runSeeds = append(append([]labcreds.SeedToken(nil), saved...), labcreds.SeedToken{Username: "p49seed", Login: "tok-login-zz"})
+	runSeedsMu.Unlock()
+	t.Cleanup(func() {
+		runSeedsMu.Lock()
+		runSeeds = saved
+		runSeedsMu.Unlock()
+	})
+	seeded := base64.StdEncoding.EncodeToString([]byte("p49seed:tok-login-zz"))
+	bg := base64.StdEncoding.EncodeToString([]byte(breakglassUser + ":" + breakglassPassword))
+	for name, form := range map[string]string{"minted pair": seeded, "break-glass": bg} {
+		if err := l59FinalLeak(nil, "Authorization: Basic "+form+"\n"); err == nil {
+			t.Errorf("%s form passed the final gate", name)
+		}
+	}
+	if err := l59FinalLeak(nil, "a clean note with no secret\n"); err != nil {
+		t.Errorf("clean note refused: %v", err)
+	}
+}
+
+// A W refused at the xnm greeting, before its login completes, never sent its
+// token, so the refusal is not W's deny. effective falls back to the greeting
+// when the session got no further; that fallback must not grade deny.
+func TestL59EffectiveGreetingRefusedIsNotDeny(t *testing.T) {
+	for _, svc := range []string{"xnm-clear-text", "xnm-ssl"} {
+		keys := l59RPCKeys(svc)
+		res := &l59SvcResult{name: svc, runs: map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}}
+		res.runs["W"].cells[svc], res.runs["W"].outs[svc] = "refused", "greeting refused"
+		res.runs["C"].cells[keys[len(keys)-1]] = "result"
+		cell, out := res.effective("W", true)
+		if cell != "not observed" || !strings.Contains(out, "W's login read not read") || !strings.Contains(out, "greeting refused") {
+			t.Errorf("%s greeting refused, no login: %q, %q", svc, cell, out)
+		}
+		w, c := cell, "result"
+		if v := l59ServiceVerdict("rpc", true, w, c, out, "", ""); v != "not measured" {
+			t.Errorf("%s verdict %q, want not measured", svc, v)
+		}
+	}
+}
+
 // The login name a cell spent rides beside the run's outputs, never in them:
 // L26c's notes render the outputs.
 func TestL59RunLoginIsNotAnOutput(t *testing.T) {

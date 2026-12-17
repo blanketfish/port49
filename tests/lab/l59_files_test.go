@@ -541,6 +541,9 @@ func TestL59FileReads(t *testing.T) {
 		} else {
 			fmt.Fprintf(&b, "\nClosable: no (%s)\n", strings.Join(open, ", "))
 		}
+		if err := l59FinalLeak(l, b.String()); err != nil {
+			t.Fatalf("L59-files: the note is withheld: %v", err)
+		}
 		l.entryResult(t, "L59-files", "Whether a Junos per-user deny of `show configuration`, `junoscript` and `op`, sent by "+
 			"TACACS+ over the reference configuration, also stops `scp`, `sftp` and `ftp` from reading "+
 			"/config/juniper.conf.gz, against a control with the same bits and no deny and a staged file each "+

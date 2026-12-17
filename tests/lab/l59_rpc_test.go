@@ -845,6 +845,13 @@ func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) 
 			}
 			return cc, r.outs[k]
 		}
+		if k == keys[0] && len(keys) == 3 && c == "refused" {
+			// The session stopped at the greeting. Where the service has a login, a
+			// refusal before the login completes was never W's token's refusal.
+			if login := l59LoginOf(res.name, r.cells); login != "hello" {
+				return "not observed", "not measured: " + class + "'s session was refused at the greeting and " + class + "'s login read " + login + "\n" + r.outs[k]
+			}
+		}
 		return c, r.outs[k]
 	}
 	return "not observed", ""
@@ -1152,6 +1159,9 @@ func TestL59RPCServices(t *testing.T) {
 			b.WriteString("\nClosable: yes\n")
 		} else {
 			fmt.Fprintf(&b, "\nClosable: no (%s)\n", strings.Join(open, ", "))
+		}
+		if err := l59FinalLeak(l, b.String()); err != nil {
+			t.Fatalf("L59: the note is withheld: %v", err)
 		}
 		l.entryResult(t, "L59", "Whether a Junos per-user deny of `show configuration`, `junoscript` and `op`, sent by "+
 			"TACACS+ over the reference configuration, also stops the same `get-configuration` request over REST, "+
