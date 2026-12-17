@@ -180,12 +180,13 @@ type l59ServiceSetup struct {
 	Tried  []string  // each tunnel target tried and break-glass's answer
 }
 
-// l59ServiceDelete is the config line that removes a service.
-var l59ServiceDelete = map[string]string{
-	"rest":           "delete system services rest",
-	"xnm-clear-text": "delete system services xnm-clear-text",
-	"xnm-ssl":        "delete system services xnm-ssl",
-	"xnm-ssh":        "delete system services xnm-ssh",
+// l59ServiceDelete is the config lines that remove a service.
+var l59ServiceDelete = map[string][]string{
+	"rest":           {"delete system services rest"},
+	"xnm-clear-text": {"delete system services xnm-clear-text"},
+	"xnm-ssl":        {"delete system services xnm-ssl"},
+	"xnm-ssh":        {"delete system services xnm-ssh"},
+	"ftp":            {"delete system services ftp"},
 }
 
 // l59ClearPKI removes the p49-l59 certificate and key pair. It is idempotent: a
@@ -241,7 +242,7 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 		defer downPKI() // the clears run even if the commit below is a Fatal
 		var del []string
 		if svcOn {
-			del = append(del, l59ServiceDelete[name])
+			del = append(del, l59ServiceDelete[name]...)
 		}
 		if knobOn {
 			del = append(del, "delete "+knob)
@@ -350,6 +351,9 @@ func (l *lab) l59Probe(name, target, fp string) error {
 		return err
 	}
 	defer tunnel.Close()
+	if name == "ftp" {
+		return l59FTPProbe(tunnel, target)
+	}
 	if name == "rest" {
 		hc := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
 			DialContext: func(context.Context, string, string) (net.Conn, error) { return tunnel.Dial("tcp", target) }}}
@@ -732,6 +736,8 @@ func l59LogWords(svc string) []string {
 		words = append(words, "xnm", "sshd")
 	case "outbound-ssh":
 		words = append(words, "outbound", "sshd")
+	case "files":
+		words = append(words, "sshd", "sftp", "ftpd", "scp")
 	}
 	return words
 }

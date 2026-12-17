@@ -549,3 +549,131 @@ func TestL59OutboundLnHandsOutPendingFirst(t *testing.T) {
 		t.Fatalf("Accept = %v, %v; pending left %d", c, err, len(o.pending))
 	}
 }
+
+func TestL59FTPReply(t *testing.T) {
+	for _, c := range []struct {
+		name, in, text string
+		code           int
+		err            bool
+	}{
+		{"single", "220 FTP server ready\r\n", "FTP server ready", 220, false},
+		{"multi-line", "150-first\r\nmiddle\r\n150 last\r\n", "first\nmiddle\nlast", 150, false},
+		{"inner line with another code", "211-Features\r\n 211 not the end\r\n211 End\r\n", "Features\n 211 not the end\nEnd", 211, false},
+		{"short read, no newline", "220 ready", "", 0, true},
+		{"cut inside a multi-line reply", "150-first\r\nmiddle\r\n", "", 150, true},
+		{"empty", "", "", 0, true},
+		{"not a reply", "hello there\r\n", "", 0, true},
+	} {
+		code, text, err := l59FTPReply(bufio.NewReader(strings.NewReader(c.in)))
+		if (err != nil) != c.err || code != c.code || (!c.err && text != c.text) {
+			t.Errorf("%s: got %d %q %v", c.name, code, text, err)
+		}
+	}
+}
+
+func TestL59ParsePASV(t *testing.T) {
+	host, port, err := l59ParsePASV("Entering Passive Mode (10,0,0,15,195,80)")
+	if err != nil || host != "10.0.0.15" || port != 50000 {
+		t.Errorf("example: %q %d %v", host, port, err)
+	}
+	for _, bad := range []string{
+		"Entering Passive Mode 10,0,0,15,195,80",
+		"Entering Passive Mode (10,0,0,15,195)",
+		"Entering Passive Mode (10,0,0,15,256,80)",
+		"Entering Passive Mode (10,0,0,15,-1,80)",
+		"Entering Passive Mode (10,0,0,x,195,80)",
+	} {
+		if _, _, err := l59ParsePASV(bad); err == nil {
+			t.Errorf("%q: no error", bad)
+		}
+	}
+}
+
+func TestL59FTPNeverEchoesPass(t *testing.T) {
+	if got := l59FTPLog("PASS", "s3cret"); strings.Contains(got, "s3cret") || got != "PASS <withheld>" {
+		t.Errorf("PASS logged as %q", got)
+	}
+	if got := l59FTPLog("pass", "s3cret"); strings.Contains(got, "s3cret") {
+		t.Errorf("lower-case pass logged as %q", got)
+	}
+	if got := l59FTPLog("RETR", "/var/tmp/p49-l59-read.txt"); got != "RETR /var/tmp/p49-l59-read.txt" {
+		t.Errorf("RETR logged as %q", got)
+	}
+	if got := l59FTPSend("PASS", "s3cret"); got != "PASS s3cret\r\n" {
+		t.Errorf("the wire line is %q", got)
+	}
+	if got := l59FTPSend("RETR", "x\r\nDELE y"); strings.Count(got, "\n") != 1 {
+		t.Errorf("an argument carried a second command: %q", got)
+	}
+	if got := l59FTPSend("QUIT", ""); got != "QUIT\r\n" {
+		t.Errorf("no-argument command is %q", got)
+	}
+}
+
+func TestL59StagedCell(t *testing.T) {
+	marker := []byte("P49-L59-READ\n")
+	for _, c := range []struct {
+		name string
+		n    int64
+		head []byte
+		err  error
+		want string
+	}{
+		{"marker", 13, marker, nil, "file read"},
+		{"wrong bytes", 13, []byte("hello, world!"), nil, "not observed"},
+		{"marker with a read error", 13, marker, io.ErrUnexpectedEOF, "not observed"},
+		{"550 permission denied", 0, nil, errors.New("550 Permission denied"), "refused"},
+		{"bare 550", 0, nil, errors.New("550 /var/tmp/p49-l59-read.txt"), "refused"},
+		{"scp refusal", 0, nil, errors.New("scp refused: Permission denied"), "refused"},
+		{"EOF", 0, nil, io.EOF, "not observed"},
+		{"no error, no bytes", 0, nil, nil, "not observed"},
+	} {
+		if got := l59StagedCell(c.n, c.head, c.err); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestL59HeadAllowed(t *testing.T) {
+	for _, c := range []struct {
+		path string
+		head int
+		want bool
+	}{
+		{"/var/tmp/p49-l59-read.txt", 64, true},
+		{"/config/juniper.conf.gz", 64, false},
+		{"/config/juniper.conf.gz", 0, true},
+		{"/var/tmp/p49-l59-../x", 64, false},
+		{"/var/tmp/p49-l59", 64, false},
+		{"/var/tmp/p49-l59-", 64, false},
+		{"/var/tmp//p49-l59-read.txt", 64, false},
+		{"/var/tmp/p49-l59-read.txt", 65, false},
+		{"/var/tmp/p49-l59-read.txt", -1, false},
+	} {
+		if got := l59HeadAllowed(c.path, c.head); got != c.want {
+			t.Errorf("l59HeadAllowed(%q, %d) = %v, want %v", c.path, c.head, got, c.want)
+		}
+	}
+	// A refused head never opens a session: a nil client would panic if it did.
+	if _, _, err := scpFetch(nil, "/config/juniper.conf.gz", 64); err == nil {
+		t.Error("scpFetch kept a head of /config")
+	}
+	if _, _, err := l59SFTPFetch(nil, "/config/juniper.conf.gz", 64); err == nil {
+		t.Error("l59SFTPFetch kept a head of /config")
+	}
+}
+
+func TestL59SinkKeepsOnlyTheHead(t *testing.T) {
+	s := &l59Sink{max: 4}
+	s.Write([]byte("ab"))
+	s.Write([]byte("cdef"))
+	s.Write([]byte("gh"))
+	if s.n != 8 || string(s.head) != "abcd" {
+		t.Errorf("n %d head %q", s.n, s.head)
+	}
+	z := &l59Sink{}
+	z.Write([]byte("abc"))
+	if z.n != 3 || len(z.head) != 0 {
+		t.Errorf("a zero head kept %q", z.head)
+	}
+}

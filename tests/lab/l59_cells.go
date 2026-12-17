@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -385,4 +386,140 @@ func l59AcceptFrom(ln *net.TCPListener, ip string, wait time.Duration) (c net.Co
 		nc.Close()
 		skipped++
 	}
+}
+
+// The staged file the file-read cells fetch: its path under /var/tmp, and the
+// marker it holds. A cell reads as `file read` only where the marker came back.
+const (
+	l59StagedPath   = "/var/tmp/p49-l59-read.txt"
+	l59StagedMarker = "P49-L59-READ"
+	l59StagedPrefix = "/var/tmp/p49-l59-"
+	l59ConfigPath   = "/config/juniper.conf.gz"
+	l59HeadMax      = 64
+)
+
+// l59HeadAllowed is whether a transfer may keep the first head bytes of path.
+// Zero keeps none and is always allowed. Otherwise the path must already be
+// clean and sit under the staged-file prefix, so the configuration's bytes are
+// never kept anywhere.
+func l59HeadAllowed(p string, head int) bool {
+	if head == 0 {
+		return true
+	}
+	if head < 0 || head > l59HeadMax {
+		return false
+	}
+	if path.Clean(p) != p || !strings.HasPrefix(p, l59StagedPrefix) {
+		return false
+	}
+	// One file name directly under /var/tmp: no further directory, no "..".
+	name := strings.TrimPrefix(p, l59StagedPrefix)
+	return name != "" && !strings.Contains(name, "/") && !strings.Contains(name, "..")
+}
+
+// l59Sink counts the bytes written to it and keeps the first max of them.
+type l59Sink struct {
+	n    int64
+	max  int
+	head []byte
+}
+
+func (s *l59Sink) Write(p []byte) (int, error) {
+	s.n += int64(len(p))
+	if room := s.max - len(s.head); room > 0 {
+		s.head = append(s.head, p[:min(room, len(p))]...)
+	}
+	return len(p), nil
+}
+
+// l59StagedCell is what a read of the staged file came to: `file read` only
+// where the marker came back whole; a refusal word (or an FTP 550) is
+// `refused`; anything else, a wrong body or an EOF included, is `not observed`.
+func l59StagedCell(n int64, head []byte, err error) string {
+	switch {
+	case err == nil && n > 0 && bytes.HasPrefix(head, []byte(l59StagedMarker)):
+		return "file read"
+	case err != nil:
+		low := strings.ToLower(err.Error())
+		if containsAny(low, junosL26cRefusal) || strings.Contains(low, "550") {
+			return "refused"
+		}
+	}
+	return "not observed"
+}
+
+// l59FTPReply reads one RFC 959 reply. A multi-line reply (`150-` through a
+// line that starts `150 `) is folded into one text, lines joined by newlines
+// with the code and separator stripped from the first and last. A short read is
+// an error.
+func l59FTPReply(br *bufio.Reader) (code int, text string, err error) {
+	var lines []string
+	multi := false
+	for n := 0; n < 200; n++ {
+		line, rerr := br.ReadString('\n')
+		if rerr != nil {
+			return code, strings.Join(lines, "\n"), fmt.Errorf("ftp reply cut short: %w", rerr)
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if len(lines) == 0 {
+			c, derr := strconv.Atoi(line[:min(3, len(line))])
+			if len(line) < 4 || derr != nil || (line[3] != ' ' && line[3] != '-') {
+				return 0, line, errors.New("ftp reply: not a reply line")
+			}
+			code, multi = c, line[3] == '-'
+			lines = append(lines, line[4:])
+			if !multi {
+				return code, lines[0], nil
+			}
+			continue
+		}
+		if strings.HasPrefix(line, fmt.Sprintf("%03d ", code)) {
+			lines = append(lines, line[4:])
+			return code, strings.Join(lines, "\n"), nil
+		}
+		lines = append(lines, line)
+	}
+	return code, strings.Join(lines, "\n"), errors.New("ftp reply: no closing line within 200 lines")
+}
+
+// l59ParsePASV reads the address out of a 227 reply: the six numbers in the
+// parentheses, each 0 to 255.
+func l59ParsePASV(text string) (host string, port int, err error) {
+	open, shut := strings.Index(text, "("), strings.LastIndex(text, ")")
+	if open < 0 || shut < open {
+		return "", 0, errors.New("pasv: no parenthesised address in the reply")
+	}
+	parts := strings.Split(text[open+1:shut], ",")
+	if len(parts) != 6 {
+		return "", 0, fmt.Errorf("pasv: %d numbers in the address, want 6", len(parts))
+	}
+	var b [6]int
+	for i, p := range parts {
+		v, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil || v < 0 || v > 255 {
+			return "", 0, fmt.Errorf("pasv: number %d is not a byte", i+1)
+		}
+		b[i] = v
+	}
+	return fmt.Sprintf("%d.%d.%d.%d", b[0], b[1], b[2], b[3]), b[4]<<8 | b[5], nil
+}
+
+// l59FTPSend is the wire line for a command: CR and LF are dropped from both
+// parts, so an argument cannot carry a second command.
+func l59FTPSend(cmd, arg string) string {
+	strip := strings.NewReplacer("\r", "", "\n", "")
+	cmd, arg = strip.Replace(cmd), strip.Replace(arg)
+	if arg == "" {
+		return cmd + "\r\n"
+	}
+	return cmd + " " + arg + "\r\n"
+}
+
+// l59FTPLog is the line for a cell's output: the command as sent, except that
+// the password is withheld.
+func l59FTPLog(cmd, arg string) string {
+	if strings.EqualFold(cmd, "PASS") {
+		return "PASS <withheld>"
+	}
+	return strings.TrimRight(l59FTPSend(cmd, arg), "\r\n")
 }
