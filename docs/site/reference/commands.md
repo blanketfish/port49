@@ -630,7 +630,7 @@ The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.y
 | [`port49d revoke`](#port49d-revoke) | Revoke or lift a revocation with port49d stopped, through the revocations file. |
 | [`port49d rotate-issuer`](#port49d-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the etcdctl commands that create port49's roles and users in each store. |
-| [`port49d store-status`](#port49d-store-status) | Show each store as this port49d sees it, from its metrics listener. |
+| [`port49d store-status`](#port49d-store-status) | Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another). |
 
 ### Running port49d {#port49d-running}
 
@@ -818,7 +818,7 @@ port49d store-roles [--config FILE] [--broker-config FILE]
 
 ### port49d store-status {#port49d-store-status}
 
-Show each store as this port49d sees it, from its metrics listener.
+Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another).
 
 ```text
 port49d store-status [--metrics ADDR]
@@ -845,7 +845,7 @@ The broker, a process of its own on etcd. With no subcommand it runs.
 | [`port49-broker init-issuer`](#port49-broker-init-issuer) | Create the broker's issuing CA in its state directory. |
 | [`port49-broker revoke`](#port49-broker-revoke) | Revoke or lift a revocation with every broker down, through the store. |
 | [`port49-broker rotate-issuer`](#port49-broker-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
-| [`port49-broker store-status`](#port49-broker-store-status) | Show each store as this broker sees it, from its metrics listener. |
+| [`port49-broker store-status`](#port49-broker-store-status) | Show each store as this broker sees it, from its metrics listener (`127.0.0.1:9050` unless `--metrics` names another). |
 
 ### Running port49-broker {#port49-broker-running}
 
@@ -982,7 +982,7 @@ Exit codes: 0 done, or found done; 1 it would not; 2 usage.
 
 ### port49-broker store-status {#port49-broker-store-status}
 
-Show each store as this broker sees it, from its metrics listener.
+Show each store as this broker sees it, from its metrics listener (`127.0.0.1:9050` unless `--metrics` names another).
 
 ```text
 port49-broker store-status [--metrics ADDR]

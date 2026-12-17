@@ -116,10 +116,12 @@ func (e keyEnv) mayChown(uid, gid int) bool {
 	return e.euid == 0 || (uid == e.euid && slices.Contains(e.groups, gid))
 }
 
-// keyCmd is `port49d key sealing|device ...` (spec §12): it makes the secret files an operator
-// would otherwise make by shell recipe, each created new in its destination directory, private
-// while it is written, and linked into place only when it is complete and only if the name is
-// free. It reads no config, prints no key, and leaves nothing behind on a failure.
+// keyCmd is `port49d key sealing|device|inventory ...` (spec §12): it makes the secret files an
+// operator would otherwise make by shell recipe. sealing and device create each file new in its
+// destination directory, private while it is written, and link it into place only when it is
+// complete and only if the name is free, and leave nothing behind on a failure; inventory creates
+// each file O_EXCL at its final mode and removes what it wrote when the second file or the
+// directory sync fails (keyinventory.go). It reads no config and prints no key.
 func keyCmd(args []string, stdout, stderr io.Writer) int {
 	return keyCmdWith(args, stdout, stderr, keyEnv{})
 }

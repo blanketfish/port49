@@ -110,8 +110,8 @@ func subcommandNames(table map[string]func(args []string) int) []string {
 
 // Main runs port49d with args (os.Args[1:]) and returns its exit code.
 func Main(args []string) int {
-	// The subcommands, before the daemon's flags: each reads port49d.yaml and
-	// starts nothing (spec §12; §13 decisions 32, amended, and 35).
+	// The subcommands, before the daemon's flags: each starts nothing, and most
+	// read port49d.yaml (spec §12; §13 decisions 32, amended, and 35).
 	if len(args) > 0 {
 		if cmd, ok := daemonSubcommands[args[0]]; ok {
 			return cmd(args[1:])
@@ -136,7 +136,7 @@ func Main(args []string) int {
 	if fs.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "usage: port49d [--config FILE], "+
 			"port49d init-revocations|init-issuer|rotate-issuer|init-enrollments|export-enrollments [--config FILE], "+
-			"port49d key sealing|device …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
+			"port49d key sealing|device|inventory …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
 			"port49d revoke --offline …, port49d store-status [--metrics ADDR], or port49d store-roles [--config FILE] (a subcommand comes first)")
 		return 2
 	}

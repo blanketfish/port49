@@ -97,6 +97,24 @@ func TestStoreStatusNamesAProcessThatDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// An extra argument is usage, named for the binary that was typed, exit 2, and nothing is asked.
+func TestStoreStatusUsageNamesItsBinary(t *testing.T) {
+	old := storeStatusGet
+	t.Cleanup(func() { storeStatusGet = old })
+	storeStatusGet = func(context.Context, string) (*http.Response, error) {
+		t.Fatal("a usage error asked a listener")
+		return nil, nil
+	}
+	for _, bin := range []string{"port49d", "port49-broker"} {
+		var out, errb bytes.Buffer
+		code := storeStatusCmd(bin, "127.0.0.1:1", []string{"extra"}, &out, &errb)
+		want := "usage: " + bin + " store-status [--metrics ADDR]\n"
+		if code != 2 || errb.String() != want || out.Len() != 0 {
+			t.Errorf("%s: exit %d, out %q, err %q, want 2 and %q", bin, code, out.String(), errb.String(), want)
+		}
+	}
+}
+
 // A broker-only host types the binary that runs and gets its listener, with no --metrics to remember.
 func TestStoreStatusDefaultsToItsOwnListener(t *testing.T) {
 	old := storeStatusGet
