@@ -4,6 +4,7 @@ package lab
 
 import (
 	"bufio"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -98,6 +99,13 @@ func TestL59SecretsHoldTheLabKey(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("the lab TACACS+ key is missing from l59Secrets")
+	}
+}
+
+func TestL59SecretsHoldTheBreakGlassBasicAuth(t *testing.T) {
+	want := base64.StdEncoding.EncodeToString([]byte(breakglassUser + ":" + breakglassPassword))
+	if !slices.Contains(l59Secrets(nil)(), want) {
+		t.Fatal("the break-glass basic-auth form is missing from l59Secrets")
 	}
 }
 

@@ -154,6 +154,8 @@ func l59Secrets(l *lab) func() []string {
 				}
 			}
 		}
+		// The break-glass REST basic-auth form, which a header or a log can carry.
+		out = append(out, base64.StdEncoding.EncodeToString([]byte(breakglassUser+":"+breakglassPassword)))
 		return out
 	}
 }

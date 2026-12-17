@@ -818,7 +818,15 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 		res.w, res.wOut = res.effective("W", alive)
 		res.c, res.cOut = res.effective("C", alive)
 		res.verdict = l59ServiceVerdict("rpc", res.bg, res.w, res.c, res.wOut, res.cOut, "")
-		if why := l59StopReason("rpc", svc, res.w); why != "" {
+		raw := "not observed" // W's raw cell: the RPC's where the session got that far, else the greeting's
+		keys := l59RPCKeys(svc)
+		for _, k := range []string{keys[len(keys)-1], keys[0]} {
+			if c, ok := res.runs["W"].cells[k]; ok {
+				raw = c
+				break
+			}
+		}
+		if why := l59StopReason("rpc", svc, raw); why != "" {
 			t.Errorf("STOP: %s", why)
 		}
 	}
@@ -838,11 +846,14 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 			defer s.Down()
 		}
 		if err != nil {
+			if s != nil {
+				s.Down() // idempotent; its trace-removal notes land in s.Notes
+				res.notes = append(res.notes, s.Notes...)
+			}
 			fail(err)
 			return res
 		}
 		res.commit = s.Commit
-		res.notes = append(res.notes, s.Notes...)
 		res.target = fmt.Sprintf("the device connects to 172.100.100.1:%d (stanza variant %d)", s.Port, s.Variant)
 		if s.Variant == 0 {
 			ev := l.l59OutboundEvidence(t, s.Port, l59Secrets(l))
@@ -850,6 +861,8 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 				res.runs[v.name].cells[svc] = "not observed"
 				res.runs[v.name].outs[svc] = "no connection from the device in either variant\n" + ev
 			}
+			s.Down()
+			res.notes = append(res.notes, s.Notes...)
 			grade() // bg is false: not measured
 			return res
 		}
@@ -858,6 +871,8 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 			l.l59Cycle(t, res, v, func(r l26cRun) { connected[v.name] = l.l59Outbound(t, s.Ln, r, 150*time.Second) })
 		}
 		res.bg = connected["C"] && connected["W"]
+		s.Down()
+		res.notes = append(res.notes, s.Notes...)
 		grade()
 		return res
 	}
@@ -868,6 +883,9 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 	case "rest":
 		for i, lines := range l59RestVariants(fxp0) {
 			s, err = l.l59ServiceUp(t, svc, lines, 3000)
+			for _, tr := range s.Tried {
+				res.tried = append(res.tried, fmt.Sprintf("variant %d: %s", i+1, tr))
+			}
 			outcome := "up"
 			if err != nil {
 				outcome = oneLine(err.Error())
@@ -884,7 +902,9 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 	case "xnm-ssh":
 		s, err = l.l59ServiceUp(t, svc, []string{"set system services xnm-ssh"}, 0)
 	}
-	res.tried = s.Tried
+	if svc != "rest" { // rest collected each variant's targets in its loop
+		res.tried = s.Tried
+	}
 	if err != nil {
 		res.notes = append(res.notes, *s.Notes...)
 		fail(err)
@@ -913,7 +933,19 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, fxp0 string, listeners func() 
 		})
 	}
 	if svc == "xnm-ssh" {
-		alive, _ = xnmAlive(bootBefore, l.entryUptime(t), res.runs["C"].cells[rpcKey], time.Since(started))
+		// C ran first, so its result says nothing about W's window: the service
+		// must answer break-glass again after W, and the boot time must be unchanged.
+		perr := l.l59Probe("xnm-ssh", s.Target, "")
+		var up bool
+		var why string
+		up, why = xnmAlive(bootBefore, l.entryUptime(t), res.runs["C"].cells[rpcKey], time.Since(started))
+		probe := "answered"
+		if perr != nil {
+			probe = oneLine(perr.Error())
+		}
+		alive = perr == nil && up
+		res.notes = append(res.notes, fmt.Sprintf("xnm-ssh after W: break-glass probe %s; boot check: %v (%s); alive %v",
+			probe, up, why, alive))
 	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)
