@@ -342,17 +342,24 @@ func l59MarkTunnel(r l26cRun, c *ssh.Client, keys ...string) {
 	}
 }
 
-// l59RESTPIDs is the process ids of the REST daemon, read over break-glass with
-// a bounded `show system processes` match; nil when the read fails.
-func (l *lab) l59RESTPIDs(t *testing.T) []int {
+// l59RESTPIDs is the process ids of each REST daemon process, by name, read over
+// break-glass with a bounded `show system processes` match per name; a name
+// whose read fails is absent from the map.
+func (l *lab) l59RESTPIDs(t *testing.T) map[string][]int {
 	t.Helper()
-	c := l.l59BreakGlassCLI(t, "the REST daemon's process id")
+	c := l.l59BreakGlassCLI(t, "the REST daemon's process ids")
 	defer c.Close()
-	out, err := c.sendExpect(l59RESTProcCmd(), 60*time.Second, junosOpPrompt)
-	if err != nil {
-		return nil
+	out := map[string][]int{}
+	for _, name := range l59RESTProcNames {
+		o, err := c.sendExpect(l59RESTProcCmd(name), 60*time.Second, junosOpPrompt)
+		if err != nil {
+			continue
+		}
+		if p := l59ProcPIDsNamed(o, name); len(p) != 0 {
+			out[name] = p
+		}
 	}
-	return l59ProcPIDs(out)
+	return out
 }
 
 // l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always

@@ -323,7 +323,7 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int, 
 			del = append(del, l59ServiceDelete[name]...)
 		}
 		if knobOn {
-			del = append(del, "delete "+knob)
+			del = append(del, l59DeleteOf([]string{"set " + knob})...)
 		}
 		l.junosConfigureAdmin(t, del)
 	}
@@ -1004,7 +1004,7 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	started := time.Now()
 	bootBefore := l.entryUptime(t) // every tunnelled service: a closed session is a deny only on a device that stayed up
 	rpcKey := l59RPCKeys(svc)[len(l59RPCKeys(svc))-1]
-	var pidsBefore []int
+	var pidsBefore map[string][]int
 	if svc == "rest" {
 		pidsBefore = l.l59RESTPIDs(t) // the daemon must be the same process across W's request
 	}
@@ -1033,12 +1033,12 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 		svc, probe, up, why, alive))
 	if svc == "rest" {
 		pidsAfter := l.l59RESTPIDs(t)
-		res.daemon = l59PIDsChange(pidsBefore, pidsAfter)
+		res.daemon = l59PIDsChangeNames(l59RESTProcNames, pidsBefore, pidsAfter)
 		state := "same process"
 		if res.daemon != "" {
 			state = res.daemon
 		}
-		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", l59RESTProcName, pidsBefore, pidsAfter, state))
+		res.notes = append(res.notes, fmt.Sprintf("rest daemon (%s) before %v, after %v: %s", strings.Join(l59RESTProcNames, ", "), pidsBefore, pidsAfter, state))
 	}
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)

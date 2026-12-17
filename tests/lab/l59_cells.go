@@ -513,12 +513,56 @@ type l59ClosedFacts struct {
 	Daemon string // "" when the daemon was shown continuous, else why not
 }
 
-// l59RESTProcName is the REST daemon's process name, the one place it is
-// written: the PID read's match command and its line matcher both follow it.
-const l59RESTProcName = "rest-api"
+// l59RESTProcNames are the REST daemon's process names, the one place they are
+// written (the two rows that appear only with REST up on vJunos-router 23.4):
+// each name's read command and line matcher follow this list.
+var l59RESTProcNames = []string{"web-api", "lighttpd.crypto"}
 
-// l59RESTProcCmd is the bounded read of the REST daemon's process lines.
-func l59RESTProcCmd() string { return "show system processes wide | match " + l59RESTProcName }
+// l59RESTProcCmd is the bounded read of one REST process's lines.
+func l59RESTProcCmd(name string) string { return "show system processes wide | match " + name }
+
+// l59PIDsChangeNames is "" when every name has the same, non-empty PID set
+// before and after W, else each name that does not, with why.
+func l59PIDsChangeNames(names []string, before, after map[string][]int) string {
+	var bad []string
+	for _, n := range names {
+		if w := l59PIDsChange(before[n], after[n]); w != "" {
+			bad = append(bad, n+" "+w)
+		}
+	}
+	return strings.Join(bad, "; ")
+}
+
+// l59DeleteOf is the delete line for each `set` line committed: the teardown
+// removes exactly the statements the setup set, never a separate constant.
+func l59DeleteOf(set []string) []string {
+	var del []string
+	for _, ln := range set {
+		if s, ok := strings.CutPrefix(ln, "set "); ok {
+			del = append(del, "delete "+s)
+		}
+	}
+	return del
+}
+
+// l59Undo is the teardown of one commit: it runs once, and never after the
+// commit was refused (nothing landed, so a delete would be refused too).
+type l59Undo struct {
+	del   []string
+	armed bool
+	run   func([]string)
+}
+
+// Down runs the delete once, if still armed.
+func (u *l59Undo) Down() {
+	if u.armed {
+		u.armed = false
+		u.run(u.del)
+	}
+}
+
+// Refused disarms: the commit did not land.
+func (u *l59Undo) Refused() { u.armed = false }
 
 // l59ProcRow is one process: its id and the basename of its command. Never an
 // argument or a path.
@@ -584,8 +628,6 @@ func l59ProcOnlyWith(with, without []l59ProcRow) []l59ProcRow {
 	}
 	return out
 }
-
-func l59ProcPIDs(out string) []int { return l59ProcPIDsNamed(out, l59RESTProcName) }
 
 // l59ProcPIDsNamed is the process ids, sorted, of the lines of a `show system
 // processes wide | match <name>` read that start with a number and name the

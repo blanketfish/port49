@@ -1504,10 +1504,10 @@ const l59PSOut = `show system processes | match rest-api
  5301  ??  S      0:00.02 /usr/sbin/mgd -N`
 
 func TestL59ProcPIDs(t *testing.T) {
-	if got := l59ProcPIDs(l59PSOut); !slices.Equal(got, []int{5123, 5200}) {
+	if got := l59ProcPIDsNamed(l59PSOut, "rest-api"); !slices.Equal(got, []int{5123, 5200}) {
 		t.Errorf("pids = %v, want [5123 5200]", got)
 	}
-	if got := l59ProcPIDs("show system processes | match rest-api\n{master}\n"); len(got) != 0 {
+	if got := l59ProcPIDsNamed("show system processes | match rest-api\n{master}\n", "rest-api"); len(got) != 0 {
 		t.Errorf("no process: %v", got)
 	}
 }
@@ -1734,20 +1734,79 @@ func TestL59ProcOnlyWith(t *testing.T) {
 	}
 }
 
-// The REST process name is one constant: the match command and the PID read
-// both follow it.
-func TestL59RESTProcNameIsOneConstant(t *testing.T) {
-	if !strings.Contains(l59RESTProcCmd(), l59RESTProcName) || !strings.HasPrefix(l59RESTProcCmd(), "show system processes wide | match ") {
-		t.Errorf("cmd = %q", l59RESTProcCmd())
+// The REST process names are one list (the two measured on vJunos-router 23.4):
+// each read's command follows its name, and the matcher takes the name literally.
+func TestL59RESTProcNamesAreOneList(t *testing.T) {
+	if !slices.Equal(l59RESTProcNames, []string{"web-api", "lighttpd.crypto"}) {
+		t.Errorf("names = %q", l59RESTProcNames)
 	}
-	out := "show x\n 11  ??  S  0:00.1 /usr/sbin/mgd -N\n 12  ??  S  0:00.1 /usr/sbin/rest-api -N\n"
-	if got := l59ProcPIDsNamed(out, "mgd"); !slices.Equal(got, []int{11}) {
-		t.Errorf("named mgd: %v", got)
+	for _, n := range l59RESTProcNames {
+		if c := l59RESTProcCmd(n); c != "show system processes wide | match "+n {
+			t.Errorf("cmd for %s = %q", n, c)
+		}
 	}
-	if got := l59ProcPIDsNamed(out, "rest-api"); !slices.Equal(got, []int{12}) {
-		t.Errorf("named rest-api: %v", got)
+	out := "show x\n 11  ??  S  0:00.1 /usr/sbin/mgd -N\n 12  ??  S  0:00.1 /usr/sbin/web-api -N\n" +
+		" 13  ??  S  0:00.1 /usr/sbin/lighttpd.crypto -f x\n 14  ??  S  0:00.1 /usr/sbin/lighttpdXcrypto\n"
+	for name, want := range map[string][]int{"mgd": {11}, "web-api": {12}, "lighttpd.crypto": {13}} {
+		if got := l59ProcPIDsNamed(out, name); !slices.Equal(got, want) {
+			t.Errorf("named %s: %v, want %v", name, got, want)
+		}
 	}
-	if got, want := l59ProcPIDs(out), l59ProcPIDsNamed(out, l59RESTProcName); !slices.Equal(got, want) {
-		t.Errorf("l59ProcPIDs %v is not the constant's read %v", got, want)
+}
+
+// Alive needs every name's PID set non-empty and the same before and after W;
+// a name missing or changed is named.
+func TestL59PIDsChangeNames(t *testing.T) {
+	ok := map[string][]int{"web-api": {1}, "lighttpd.crypto": {2, 3}}
+	names := []string{"web-api", "lighttpd.crypto"}
+	for _, c := range []struct {
+		name          string
+		before, after map[string][]int
+		want          string
+	}{
+		{"same", ok, map[string][]int{"web-api": {1}, "lighttpd.crypto": {2, 3}}, ""},
+		{"second changed", ok, map[string][]int{"web-api": {1}, "lighttpd.crypto": {2, 9}}, "lighttpd.crypto changed (2 3 -> 2 9)"},
+		{"first missing after", ok, map[string][]int{"lighttpd.crypto": {2, 3}}, "web-api could not be read after W"},
+		{"second missing before", map[string][]int{"web-api": {1}}, ok, "lighttpd.crypto could not be read before W"},
+		{"both", ok, map[string][]int{"web-api": {5}}, "web-api changed (1 -> 5); lighttpd.crypto could not be read after W"},
+	} {
+		if got := l59PIDsChangeNames(names, c.before, c.after); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A forwarding knob's delete is the statement that was set, for every knob
+// the harness tries (vSRX 21.4 takes tcp-forwarding, not allow-tcp-forwarding).
+func TestL59DeleteOf(t *testing.T) {
+	for _, k := range junosForwardingKnobs {
+		set := []string{"set " + k}
+		if got := l59DeleteOf(set); !slices.Equal(got, []string{"delete " + k}) {
+			t.Errorf("knob %s: %q", k, got)
+		}
+	}
+	got := l59DeleteOf([]string{"set a b", "annotate x", "set c d"})
+	if !slices.Equal(got, []string{"delete a b", "delete c d"}) {
+		t.Errorf("mixed: %q", got)
+	}
+}
+
+// A teardown runs once; a refused commit leaves nothing to undo, so it never
+// sends a delete the device would refuse.
+func TestL59Undo(t *testing.T) {
+	var ran [][]string
+	run := func(l []string) { ran = append(ran, l) }
+	u := &l59Undo{del: []string{"delete x"}, armed: true, run: run}
+	u.Down()
+	u.Down()
+	if len(ran) != 1 {
+		t.Errorf("armed teardown ran %d times, want 1", len(ran))
+	}
+	ran = nil
+	r := &l59Undo{del: []string{"delete allow-tcp-forwarding"}, armed: true, run: run}
+	r.Refused()
+	r.Down()
+	if len(ran) != 0 {
+		t.Errorf("a refused commit's teardown ran: %v", ran)
 	}
 }

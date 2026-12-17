@@ -167,16 +167,16 @@ func TestL59ReachProbe(t *testing.T) {
 			// (the admin CLI's restart can raise one) must still remove it. A delete of
 			// a statement that never landed only warns "statement not found". Callers
 			// have already skipped anything present before.
-			on := true
-			down := func() {
-				if on {
-					on = false
-					l.junosConfigureAdmin(t, del)
-				}
-			}
-			downs = append(downs, down)
+			// A commit the device refused landed nothing (junosTry rolls it back), so
+			// its delete is disarmed: the device refuses a delete of a statement it
+			// does not know (vSRX 21.4 on allow-tcp-forwarding).
+			u := &l59Undo{del: del, armed: true, run: func(d []string) { l.junosConfigureAdmin(t, d) }}
+			downs = append(downs, u.Down)
 			out, err := l.junosTryConfigure(t, lines)
-			return down, out, err
+			if err != nil {
+				u.Refused()
+			}
+			return u.Down, out, err
 		}
 
 		var b strings.Builder
@@ -256,7 +256,7 @@ func TestL59ReachProbe(t *testing.T) {
 					fmt.Fprintf(&b, "- `set %s` was already present: pre-existing, not touched\n", k)
 					break
 				}
-				if _, _, err := commit([]string{"set " + k}, []string{"delete " + k}); err == nil {
+				if _, _, err := commit([]string{"set " + k}, l59DeleteOf([]string{"set " + k})); err == nil {
 					knob = k
 					fmt.Fprintf(&b, "- `set %s`: committed (lab-only forwarding knob)\n", k)
 					break
