@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -86,7 +88,7 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, key, target string, tls
 		store(rpcKey, x.login, "not sent: the login read "+x.login)
 		return
 	}
-	store(rpcKey, x.rpc, firstLines(x.rpcReply, 12))
+	store(rpcKey, x.rpc, firstLines(x.rpcReply, 10))
 }
 
 // l59Exchange is one JUNOScript session's readings: the greeting cell, the
@@ -408,4 +410,273 @@ func (l *lab) l59Probe(name, target, fp string) error {
 		return fmt.Errorf("JUNOScript: greeting %s, login %s, RPC %s", x.hello, x.login, x.rpc)
 	}
 	return nil
+}
+
+// l59OutboundTrace is the trace file the outbound-ssh cell reads when no
+// device connection arrives.
+const l59OutboundTrace = "p49-l59-ossh"
+
+// l59OutboundLn is a TCP listener that hands out one already-accepted device
+// connection first: the variant probe accepts it, and the cell must still see it.
+type l59OutboundLn struct {
+	*net.TCPListener
+	pending []net.Conn
+}
+
+func (o *l59OutboundLn) Accept() (net.Conn, error) {
+	if len(o.pending) > 0 {
+		c := o.pending[0]
+		o.pending = o.pending[1:]
+		return c, nil
+	}
+	return o.TCPListener.Accept()
+}
+
+// l59BufConn reads through br, which holds bytes already taken off the socket
+// (the SSH banner after the connection info).
+type l59BufConn struct {
+	net.Conn
+	br *bufio.Reader
+}
+
+func (b l59BufConn) Read(p []byte) (int, error) { return b.br.Read(p) }
+
+// l59OutboundSetup is the outbound-ssh cell's committed state.
+type l59OutboundSetup struct {
+	Ln      *l59OutboundLn
+	Port    int
+	Variant int    // 1-based variant that connected; 0 when none did
+	Commit  string // the connecting variant's commit output
+	Notes   []string
+	Down    func() // idempotent; also registered with t.Cleanup
+}
+
+// l59OutboundUp opens the listener on the lab bridge address, commits the
+// outbound-ssh client stanza (variant 1, then variant 2 when no device connection
+// arrives in 120 s) and tears all of it down on Down or t.Cleanup. A connection
+// that proved a variant is kept for the next l59Outbound call. Variant 0 means
+// neither connected: the evidence is l59OutboundEvidence's. An error is "not
+// measured: ..." (or wraps errL59Absent) and leaves nothing configured.
+func (l *lab) l59OutboundUp(t *testing.T) (*l59OutboundSetup, error) {
+	t.Helper()
+	const bridge = "172.100.100.1"
+	tl, err := net.Listen("tcp", bridge+":0")
+	if err != nil {
+		return nil, fmt.Errorf("not measured: no listener on %s: %v", bridge, err)
+	}
+	s := &l59OutboundSetup{Ln: &l59OutboundLn{TCPListener: tl.(*net.TCPListener)}}
+	s.Port = tl.Addr().(*net.TCPAddr).Port
+	var traceOn, clientOn, instanceOn, done bool
+	s.Down = func() {
+		if done {
+			return
+		}
+		done = true
+		s.Ln.Close()
+		for _, c := range s.Ln.pending {
+			c.Close()
+		}
+		var del []string
+		if clientOn {
+			del = append(del, "delete system services outbound-ssh client p49-l59")
+		}
+		if instanceOn {
+			del = append(del, "delete system services outbound-ssh routing-instance")
+		}
+		if traceOn {
+			del = append(del, "delete system services outbound-ssh traceoptions")
+		}
+		if len(del) > 0 {
+			defer l.l59RemoveTrace(t, &s.Notes) // runs even if the commit below is a Fatal
+			l.junosConfigureAdmin(t, del)
+		}
+	}
+	t.Cleanup(s.Down)
+
+	// The trace alone first: its absence costs only the evidence. The flags are
+	// set before each commit, so a Fatal inside it still gets the delete (a
+	// delete of a statement that is not there is only a warning).
+	traceOn = true
+	if _, err := l.junosTryConfigure(t, []string{"set system services outbound-ssh traceoptions file " +
+		l59OutboundTrace + " flag all"}); err != nil {
+		s.Notes = append(s.Notes, "outbound-ssh trace not configured: "+oneLine(err.Error()))
+	}
+	for i, lines := range l59OutboundVariants(bridge, s.Port) {
+		clientOn = true
+		instanceOn = instanceOn || i == 1
+		commit, err := l.junosTryConfigure(t, lines)
+		if err != nil {
+			// A partly applied stanza is removed by Down; the failed commit rolled back.
+			s.Down()
+			return s, l59OutboundCommitErr(i+1, err)
+		}
+		c, skipped, aerr := l59AcceptFrom(s.Ln.TCPListener, l.p.addr, 120*time.Second)
+		if skipped > 0 {
+			s.Notes = append(s.Notes, fmt.Sprintf("variant %d: %d connection(s) from other addresses closed", i+1, skipped))
+		}
+		if aerr != nil {
+			s.Notes = append(s.Notes, fmt.Sprintf("variant %d: %v", i+1, oneLine(aerr.Error())))
+			continue
+		}
+		s.Ln.pending = append(s.Ln.pending, c)
+		s.Variant, s.Commit = i+1, commit
+		break
+	}
+	return s, nil
+}
+
+// l59OutboundCommitErr is the error for a failed outbound-ssh commit of variant
+// 1 or 2. Only variant 1's syntax error shows the service absent: variant 2's
+// extra line is the routing instance, and variant 1 already showed the service
+// exists.
+func l59OutboundCommitErr(variant int, err error) error {
+	if l59CommitAbsent("service", err.Error()) {
+		if variant == 1 {
+			return fmt.Errorf("%w: %s", errL59Absent, l59AbsentLine(err.Error()))
+		}
+		return fmt.Errorf("not measured: the mgmt_junos routing-instance was refused: %s", l59AbsentLine(err.Error()))
+	}
+	return fmt.Errorf("not measured: the outbound-ssh commit failed with something other than a syntax error: %v", err)
+}
+
+// l59RemoveTrace deletes the trace file, best effort: a failure is a note.
+func (l *lab) l59RemoveTrace(t *testing.T, notes *[]string) {
+	t.Helper()
+	c, err := l.junosCLI(breakglassUser, breakglassPassword)
+	if err != nil {
+		*notes = append(*notes, "trace file not deleted: no break-glass CLI")
+		return
+	}
+	defer c.Close()
+	if c.prompt == "" {
+		c.prompt = junosOpPrompt
+	}
+	if _, err := c.sendExpect("file delete /var/log/"+l59OutboundTrace+"*", 60*time.Second, junosOpPrompt); err != nil {
+		*notes = append(*notes, "trace file not deleted: "+oneLine(err.Error()))
+	}
+}
+
+// l59OutboundEvidence is the device's side when no connection arrived: the
+// outbound-ssh trace (filtered, drop counts printed) and the connections that
+// name the listener's port.
+func (l *lab) l59OutboundEvidence(t *testing.T, port int, secrets func() []string) string {
+	t.Helper()
+	word := strconv.Itoa(port)
+	if !l59MatchWord(word) {
+		return "evidence: the port is not a plain word"
+	}
+	c := l.l59BreakGlassCLI(t, "the outbound-ssh evidence")
+	defer c.Close()
+	var b strings.Builder
+	for _, cmd := range []string{"show log " + l59OutboundTrace, "show system connections | match " + word} {
+		out, err := c.sendExpect(cmd, 90*time.Second, junosOpPrompt)
+		if err != nil {
+			fmt.Fprintf(&b, "%s: not read (%s)\n", cmd, ddWrap(cmd, err))
+			continue
+		}
+		drops := &ddDropCounts{}
+		filter := deviceDebugFilter{Platform: "junos", Secrets: secrets, Drops: drops}
+		kept, kerr := filter.KeepSource(ddWithoutEcho(out, cmd, false), false)
+		if kerr != nil {
+			t.Errorf("outbound-ssh evidence withheld: %v", kerr)
+			fmt.Fprintf(&b, "%s: withheld (a known value survived the scrub)\n", cmd)
+			continue
+		}
+		fmt.Fprintf(&b, "%s:\n%s\nfilter drops: %s\n", cmd, string(kept), drops.String())
+	}
+	return b.String()
+}
+
+// l59Outbound records the outbound-ssh cells for one user in r: it accepts the
+// next connection from the device (others closed and counted), reads the
+// connection info, logs in with the next token over the connection and asks for
+// the host name. connected is whether the device opened a connection at all,
+// the grader's bg for this cell. The info's host key and HMAC values pass
+// through local variables in l59ReadConnInfo but are never stored.
+func (l *lab) l59Outbound(t *testing.T, ln net.Listener, r l26cRun, wait time.Duration) (connected bool) {
+	t.Helper()
+	const key = "outbound-ssh"
+	rpcKey := key + ": get-configuration"
+	secrets := l59Secrets(l)()
+	store := func(k, cell, out string) {
+		r.cells[k], r.outs[k] = cell, l59Scrub(oneLineKeep(out), secrets)
+	}
+	nc, skipped, err := l.l59AcceptDevice(ln, wait)
+	if err != nil {
+		store(key, "not observed", fmt.Sprintf("%s; %d connection(s) from other addresses closed", oneLine(err.Error()), skipped))
+		return false
+	}
+	readInfo := func(c net.Conn) (*bufio.Reader, l59ConnInfo, error) {
+		c.SetReadDeadline(time.Now().Add(30 * time.Second))
+		br := bufio.NewReader(c)
+		ci, err := l59ReadConnInfo(br)
+		c.SetReadDeadline(time.Time{})
+		return br, ci, err
+	}
+	defer func() { nc.Close() }()
+	br, ci, err := readInfo(nc)
+	if errors.Is(err, io.EOF) {
+		// The connection closed before the banner (a pending one may have gone
+		// stale while the variant probe waited): the device reconnects, so take
+		// one fresh connection before grading.
+		nc.Close()
+		var again net.Conn
+		if again, _, err = l.l59AcceptDevice(ln, wait); err == nil {
+			nc = again
+			br, ci, err = readInfo(nc)
+		}
+	}
+	if err != nil {
+		store(key, "not observed", "connection info: "+oneLine(err.Error()))
+		return true
+	}
+	off := l.mark()
+	user, secret := l.nextLogin(t)
+	n, hello, err := netconfOverConn(l59BufConn{nc, br}, l.p.addr, user, secret)
+	if err != nil {
+		permitted := sessionPermitted(l.drainRecords(off, 10*time.Second))
+		cell := l59OutboundErrCell(err, permitted)
+		store(key, cell, fmt.Sprintf("device_id=%s host_key=%t hmac=%t\n%s", ci.DeviceID, ci.HostKey, ci.HMAC, oneLine(err.Error())))
+		store(rpcKey, cell, "not sent: the session read "+cell)
+		return true
+	}
+	defer n.Close()
+	store(key, "hello", fmt.Sprintf("device_id=%s host_key=%t hmac=%t\n%s", ci.DeviceID, ci.HostKey, ci.HMAC, firstLines(hello, 5)))
+	reply, err := n.rpc(1, getConfigHost)
+	store(rpcKey, l26cRPCCell(reply, "<host-name>"), firstLines(reply, 10))
+	if err != nil {
+		r.cells[rpcKey] = "not observed"
+	}
+	return true
+}
+
+// l59AcceptDevice is l59AcceptFrom for the device's address on ln: a connection
+// the variant probe already accepted is handed out first.
+func (l *lab) l59AcceptDevice(ln net.Listener, wait time.Duration) (net.Conn, int, error) {
+	o, ok := ln.(*l59OutboundLn)
+	if !ok {
+		return nil, 0, errors.New("the listener is not an l59OutboundLn")
+	}
+	if len(o.pending) > 0 {
+		c, err := o.Accept()
+		return c, 0, err
+	}
+	return l59AcceptFrom(o.TCPListener, l.p.addr, wait)
+}
+
+// l59OutboundErrCell is the outbound-ssh cell for a NETCONF dial that failed
+// over the device's connection: login refused (SSH authentication), refused
+// (port49d permitted the session and the device then refused the subsystem or
+// closed the channel), or not observed.
+func l59OutboundErrCell(err error, permitted bool) string {
+	s := err.Error()
+	switch {
+	case strings.Contains(s, "unable to authenticate") || strings.Contains(s, "no supported methods remain"):
+		return "login refused"
+	case permitted && (strings.Contains(s, "the NETCONF channel closed:") ||
+		strings.Contains(s, "subsystem request failed") ||
+		containsAny(strings.ToLower(s), junosL26cRefusal)):
+		return "refused"
+	}
+	return "not observed"
 }

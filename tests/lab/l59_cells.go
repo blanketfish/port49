@@ -3,14 +3,17 @@
 package lab
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // L59's pure helpers: where a service on the device is listening and which
@@ -300,3 +303,86 @@ func l59CommitAbsent(phase, errText string) bool {
 // l59ProbeReached is whether a break-glass probe's final cell proves the
 // service ran: an RPC result.
 func l59ProbeReached(cell string) bool { return cell == "result" }
+
+// l59ConnInfo is what a device's outbound-ssh connection announces before the
+// SSH banner. The host key and HMAC values are never kept: only that they were
+// sent.
+type l59ConnInfo struct {
+	MsgID, Ver, DeviceID string
+	HostKey, HMAC        bool
+}
+
+// l59ReadConnInfo reads the `KEY: value` lines a Junos outbound-ssh connection
+// sends first, until the next bytes are `SSH-` (peeked, so the banner stays in
+// br). It errors after 16 lines, or at `SSH-` with no DEVICE-ID.
+func l59ReadConnInfo(br *bufio.Reader) (l59ConnInfo, error) {
+	var ci l59ConnInfo
+	for n := 0; ; n++ {
+		if b, err := br.Peek(4); err == nil && string(b) == "SSH-" {
+			if ci.DeviceID == "" {
+				return ci, errors.New("the SSH banner came with no DEVICE-ID line")
+			}
+			return ci, nil
+		}
+		if n >= 16 {
+			return ci, errors.New("no SSH banner within 16 lines of the connection info")
+		}
+		line, err := br.ReadString('\n')
+		if err != nil && line == "" {
+			return ci, fmt.Errorf("reading the connection info: %w", err)
+		}
+		key, val, _ := strings.Cut(strings.TrimRight(line, "\r\n"), ":")
+		val = strings.TrimSpace(val)
+		switch strings.TrimSpace(key) {
+		case "MSG-ID":
+			ci.MsgID = val
+		case "MSG-VER":
+			ci.Ver = val
+		case "DEVICE-ID":
+			ci.DeviceID = val
+		case "HOST-KEY":
+			ci.HostKey = true
+		case "HMAC":
+			ci.HMAC = true
+		}
+	}
+}
+
+// l59OutboundVariants are the outbound-ssh client configurations to try, in
+// order: the stanza alone, then the same with the management routing instance.
+func l59OutboundVariants(host string, port int) [][]string {
+	const c = "set system services outbound-ssh client p49-l59 "
+	base := []string{
+		c + "device-id p49-l59",
+		c + "services netconf",
+		c + host + " port " + strconv.Itoa(port),
+		c + "keep-alive retry 3 timeout 15",
+		c + "reconnect-strategy sticky",
+	}
+	return [][]string{
+		base,
+		append(slices.Clone(base), "set system services outbound-ssh routing-instance mgmt_junos"),
+	}
+}
+
+// l59AcceptFrom accepts the next connection on ln whose remote IP is ip, within
+// wait. A connection from any other address is closed and counted. A wait that
+// ends first is an error.
+func l59AcceptFrom(ln *net.TCPListener, ip string, wait time.Duration) (c net.Conn, skipped int, err error) {
+	deadline := time.Now().Add(wait)
+	defer ln.SetDeadline(time.Time{})
+	for {
+		if err := ln.SetDeadline(deadline); err != nil {
+			return nil, skipped, err
+		}
+		nc, err := ln.Accept()
+		if err != nil {
+			return nil, skipped, fmt.Errorf("no connection from %s within %v: %w", ip, wait, err)
+		}
+		if host, _, _ := net.SplitHostPort(nc.RemoteAddr().String()); host == ip {
+			return nc, skipped, nil
+		}
+		nc.Close()
+		skipped++
+	}
+}

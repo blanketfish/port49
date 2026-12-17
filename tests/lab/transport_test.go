@@ -53,6 +53,7 @@ import (
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 	"github.com/blanketfish/port49/tests/lab/labpcap"
+	"golang.org/x/crypto/ssh"
 )
 
 // ---------------------------------------------------------------------------
@@ -756,10 +757,9 @@ const netconfClientHello = `<?xml version="1.0" encoding="UTF-8"?>
 // would hang the test forever, and "the device said nothing" is a result this
 // test has to be able to write down.
 type netconfConn struct {
-	// closeAll tears down the SSH session and its client together. It is a
-	// closure rather than the *ssh.Client itself so that this file needs no
-	// import of the ssh package: the algorithm lists that make these handshakes
-	// work live in harness_test.go, and there should be exactly one copy of them.
+	// closeAll tears down the SSH session and its client together. The
+	// algorithm lists that make these handshakes work live in harness_test.go
+	// (labSSHConfig), and there is exactly one copy of them.
 	closeAll func()
 	data     chan []byte
 	errc     chan error
@@ -786,6 +786,29 @@ func (l *lab) netconfDialPort(user, password, port string) (*netconfConn, string
 	if err != nil {
 		return nil, "", fmt.Errorf("SSH to the NETCONF port %s: %w", port, err)
 	}
+	return netconfOverClient(c, port)
+}
+
+// netconfOverConn runs the NETCONF hello exchange over nc, a TCP connection
+// whose far end is the SSH server: for outbound-ssh, the device opened it. The
+// SSH login uses user and password as every lab dial does. On an error nc is
+// closed.
+func netconfOverConn(nc net.Conn, addr, user, password string) (*netconfConn, string, error) {
+	cfg := labSSHConfig(user, password)
+	cfg.Timeout = 60 * time.Second
+	nc.SetDeadline(time.Now().Add(cfg.Timeout))
+	sc, chans, reqs, err := ssh.NewClientConn(nc, addr, cfg)
+	if err != nil {
+		nc.Close()
+		return nil, "", fmt.Errorf("SSH over the connection from %s: %w", addr, err)
+	}
+	nc.SetDeadline(time.Time{})
+	return netconfOverClient(ssh.NewClient(sc, chans, reqs), "the accepted connection")
+}
+
+// netconfOverClient opens the netconf subsystem on an SSH client c and
+// completes the hello exchange; port only labels errors.
+func netconfOverClient(c *ssh.Client, port string) (*netconfConn, string, error) {
 	sess, err := c.NewSession()
 	if err != nil {
 		c.Close()

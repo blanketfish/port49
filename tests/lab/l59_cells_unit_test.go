@@ -3,6 +3,11 @@
 package lab
 
 import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -381,5 +386,158 @@ func TestL59XnmExchangeSSHLoginSkipsRequestLogin(t *testing.T) {
 	x, w = run(false)
 	if x.rpc != "result" || !strings.Contains(w, "request-login") {
 		t.Errorf("token: rpc %q, writes %q", x.rpc, w)
+	}
+}
+
+func TestL59ConnInfo(t *testing.T) {
+	br := bufio.NewReader(strings.NewReader("MSG-ID: DEVICE-CONN-INFO\r\nMSG-VER: V1\r\nDEVICE-ID: p49-l59\r\nSSH-2.0-x\r\n"))
+	ci, err := l59ReadConnInfo(br)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ci.DeviceID != "p49-l59" || ci.MsgID != "DEVICE-CONN-INFO" || ci.Ver != "V1" {
+		t.Errorf("info = %+v", ci)
+	}
+	rest, _ := io.ReadAll(br)
+	if string(rest) != "SSH-2.0-x\r\n" {
+		t.Errorf("the reader's next bytes = %q, want the SSH banner", rest)
+	}
+}
+
+func TestL59ConnInfoDropsKeyValues(t *testing.T) {
+	const key, mac = "AAAAB3NzaC1yc2EAAAADAQABAAABgQ", "0123456789abcdef0123"
+	br := bufio.NewReader(strings.NewReader("MSG-ID: X\nHOST-KEY: ssh-rsa " + key + "\nHMAC: " + mac + "\nDEVICE-ID: d\nSSH-2.0-x\n"))
+	ci, err := l59ReadConnInfo(br)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ci.HostKey || !ci.HMAC {
+		t.Errorf("presence not recorded: %+v", ci)
+	}
+	if s := fmt.Sprintf("%+v", ci); strings.Contains(s, key) || strings.Contains(s, mac) {
+		t.Errorf("the struct holds a key value: %s", s)
+	}
+}
+
+func TestL59ConnInfoNoDeviceID(t *testing.T) {
+	if _, err := l59ReadConnInfo(bufio.NewReader(strings.NewReader("MSG-ID: X\nSSH-2.0-x\n"))); err == nil {
+		t.Error("no DEVICE-ID before SSH- must be an error")
+	}
+}
+
+func TestL59ConnInfoTooLong(t *testing.T) {
+	in := strings.Repeat("JUNK: x\n", 20) + "DEVICE-ID: d\nSSH-2.0-x\n"
+	if _, err := l59ReadConnInfo(bufio.NewReader(strings.NewReader(in))); err == nil {
+		t.Error("more than 16 lines before SSH- must be an error")
+	}
+}
+
+func TestL59OutboundVariants(t *testing.T) {
+	v := l59OutboundVariants("172.100.100.1", 4321)
+	if len(v) != 2 {
+		t.Fatalf("variants = %d, want 2", len(v))
+	}
+	base := []string{
+		"set system services outbound-ssh client p49-l59 device-id p49-l59",
+		"set system services outbound-ssh client p49-l59 services netconf",
+		"set system services outbound-ssh client p49-l59 172.100.100.1 port 4321",
+		"set system services outbound-ssh client p49-l59 keep-alive retry 3 timeout 15",
+		"set system services outbound-ssh client p49-l59 reconnect-strategy sticky",
+	}
+	if !slices.Equal(v[0], base) {
+		t.Errorf("variant 1 = %q", v[0])
+	}
+	want2 := append(slices.Clone(base), "set system services outbound-ssh routing-instance mgmt_junos")
+	if !slices.Equal(v[1], want2) {
+		t.Errorf("variant 2 = %q", v[1])
+	}
+}
+
+func TestL59AcceptFrom(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip("no loopback listener")
+	}
+	defer ln.Close()
+	// A connection from another address is closed and counted; the wrong peer
+	// never reaches the caller, and with no right peer the wait ends.
+	go func() {
+		c, err := net.Dial("tcp", ln.Addr().String())
+		if err == nil {
+			defer c.Close()
+			time.Sleep(time.Second)
+		}
+	}()
+	c, skipped, err := l59AcceptFrom(ln.(*net.TCPListener), "10.9.9.9", 700*time.Millisecond)
+	if err == nil || c != nil || skipped != 1 {
+		t.Fatalf("wrong peer: conn %v, skipped %d, err %v", c, skipped, err)
+	}
+	go func() {
+		if c, err := net.Dial("tcp", ln.Addr().String()); err == nil {
+			defer c.Close()
+			time.Sleep(time.Second)
+		}
+	}()
+	c, skipped, err = l59AcceptFrom(ln.(*net.TCPListener), "127.0.0.1", 5*time.Second)
+	if err != nil || c == nil || skipped != 0 {
+		t.Fatalf("right peer: conn %v, skipped %d, err %v", c, skipped, err)
+	}
+	c.Close()
+}
+
+func TestL59OutboundErrCell(t *testing.T) {
+	for _, c := range []struct {
+		err       string
+		permitted bool
+		want      string
+	}{
+		{"ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password]", true, "login refused"},
+		{"request the netconf subsystem on port x: ssh: subsystem request failed", true, "refused"},
+		{"request the netconf subsystem on port x: ssh: subsystem request failed", false, "not observed"},
+		{"the device sent no NETCONF hello: the NETCONF channel closed: EOF", true, "refused"},
+		{"the device sent no NETCONF hello: no NETCONF end-of-message marker within 45s", true, "not observed"},
+		{"i/o timeout", true, "not observed"},
+	} {
+		if got := l59OutboundErrCell(errors.New(c.err), c.permitted); got != c.want {
+			t.Errorf("%q permitted=%v: %s, want %s", c.err, c.permitted, got, c.want)
+		}
+	}
+}
+
+func TestL59OutboundCommitErr(t *testing.T) {
+	syntax := errors.New("applying [...]: error: syntax error\n[edit system services outbound-ssh]")
+	other := errors.New("commit failed: connection reset")
+	for _, c := range []struct {
+		name    string
+		variant int
+		err     error
+		absent  bool
+		prefix  string
+	}{
+		{"variant 1 syntax error is absent", 1, syntax, true, ""},
+		{"variant 2 syntax error is not absent", 2, syntax, false, "not measured: the mgmt_junos routing-instance was refused"},
+		{"variant 1 other error", 1, other, false, "not measured: "},
+		{"variant 2 other error", 2, other, false, "not measured: "},
+	} {
+		got := l59OutboundCommitErr(c.variant, c.err)
+		if got == nil || errors.Is(got, errL59Absent) != c.absent || !strings.HasPrefix(got.Error(), c.prefix) {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}
+
+func TestL59OutboundLnHandsOutPendingFirst(t *testing.T) {
+	tl, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip("no loopback listener")
+	}
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+	o := &l59OutboundLn{TCPListener: tl.(*net.TCPListener), pending: []net.Conn{a}}
+	defer o.Close()
+	c, err := o.Accept()
+	if err != nil || c != a || len(o.pending) != 0 {
+		t.Fatalf("Accept = %v, %v; pending left %d", c, err, len(o.pending))
 	}
 }
