@@ -171,9 +171,9 @@ type l59ServiceSetup struct {
 	Name   string
 	Target string
 	Commit string
-	FP     string    // "<alg>:<hex>" for xnm-ssl
+	FP     string    // "sha256:<hex>" of the xnm-ssl certificate, read back from the device
 	Down   func()    // idempotent teardown; also registered with t.Cleanup
-	Notes  *[]string // "PKI clear not confirmed" lines for the cell's note
+	Notes  *[]string // lines for the cell's note: files not confirmed removed, whether the REST listener was seen
 	Tried  []string  // each tunnel target tried and break-glass's answer
 }
 
@@ -283,12 +283,14 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	if name == "xnm-ssl" {
 		// The key is made per run ON the device and never leaves it; only the public
 		// certificate is read back. down removes the config, then both files. If
-		// the device cannot make it (no openssl on the shell path), the run stops
-		// with the device's own words: there is no host-side fallback.
+		// the device cannot make it (no openssl on the shell path), only this
+		// service is `not measured`, with the device's own words; the other
+		// services still run. There is no host-side fallback.
 		pemStaged = true // set first: a half-written file is removed too
 		fp, err := l.l59DeviceCert()
 		if err != nil {
-			t.Fatalf("INVALID: xnm-ssl: the certificate was not made on the device: %v", err)
+			down()
+			return s, fmt.Errorf("not measured: xnm-ssl: %v", hideKeys(err.Error()))
 		}
 		s.FP = fp
 	}
@@ -320,7 +322,8 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	if name == "rest" && port != 0 {
 		// The REST daemon starts after the commit returns: wait for its listener
 		// before the read below, or the read can miss it.
-		l59WaitListener(listeners, port, 30*time.Second, 2*time.Second)
+		seen := l59WaitListener(listeners, port, 30*time.Second, 2*time.Second)
+		*s.Notes = append(*s.Notes, fmt.Sprintf("rest: a listener on port %d was seen within 30s of the commit: %v", port, seen))
 	}
 	after := listeners()
 	if port == 0 {

@@ -32,7 +32,8 @@ type l59Listener struct {
 	Port int
 }
 
-// l59ParseListeners reads `show system connections inet` (BSD netstat): the
+// l59ParseListeners reads `show system connections` (BSD netstat; with `inet`
+// or without): the
 // rows whose state is LISTEN. The local column is addr.port, split at the last
 // dot (the address can hold dots).
 func l59ParseListeners(out string) []l59Listener {
@@ -646,7 +647,7 @@ var l59EOFRe = regexp.MustCompile(`(?i)\beof\b`)
 // not a refused TCP connect. Through vrnetlab, port 830 on the container is
 // QEMU's forward, which always accepts, so a refusal cannot occur. Off is read
 // from the device and the dial together: no listener on port 830 in `show
-// system connections inet`, and a dial that ended in a reset, a refusal or an
+// system connections` (every family), and a dial that ended in a reset, a refusal or an
 // EOF with no NETCONF hello. A hello, a timeout or an authentication error does
 // not show it off.
 func l59NetconfOff(ls []l59Listener, dialErr error) (bool, string) {
@@ -666,10 +667,10 @@ func l59NetconfOff(ls []l59Listener, dialErr error) (bool, string) {
 	return false, "the dial's end does not show the service off: " + dialErr.Error()
 }
 
-// l59TelnetCmd is the CLI's telnet to the device's own port, in the default
+// l59TelnetCmd is the CLI's telnet to addr's port on the device, in the default
 // routing instance or, with instance set, in that one.
-func l59TelnetCmd(port int, instance string) string {
-	cmd := fmt.Sprintf("telnet 127.0.0.1 port %d", port)
+func l59TelnetCmd(addr string, port int, instance string) string {
+	cmd := fmt.Sprintf("telnet %s port %d", addr, port)
 	if instance != "" {
 		cmd += " routing-instance " + instance
 	}
@@ -757,10 +758,89 @@ func l59HelpOptions(out string) []string {
 		ln = strings.TrimSpace(ln)
 		ln = strings.TrimSpace(strings.TrimLeft(ln, ">+*"))
 		f := strings.Fields(ln)
-		if len(f) == 0 || strings.ContainsAny(f[0][:1], "<|[") || strings.Contains(f[0], "@") {
+		if len(f) == 0 || strings.ContainsAny(f[0][:1], "<|[{") || strings.Contains(f[0], "@") {
 			continue
 		}
 		names = append(names, f[0])
 	}
 	return names
+}
+
+// l59HasStatement is whether the `set` lines hold stmt (written without "set
+// ", e.g. "system services ftp") or a statement beneath it. A longer sibling
+// name does not count.
+func l59HasStatement(set []string, stmt string) bool {
+	full := "set " + stmt
+	for _, ln := range set {
+		if ln == full || strings.HasPrefix(ln, full+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// l59ReachLine is the lab-only address the probe puts on lo0.0.
+func l59ReachLine(addr string) string {
+	return "set interfaces lo0 unit 0 family inet address " + addr + "/32"
+}
+
+// l59ReachTeardown removes what l59ReachLine's commit created: the shallowest
+// node absent from before (lo0's `set` lines as found), so the device reads as
+// it did. Nil when the address was already there: the probe then deletes nothing.
+func l59ReachTeardown(before []string, addr string) []string {
+	if slices.Contains(before, l59ReachLine(addr)) {
+		return nil
+	}
+	has := func(prefix string) bool {
+		for _, ln := range before {
+			if strings.HasPrefix(ln, prefix) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case !has("set interfaces lo0 "):
+		return []string{"delete interfaces lo0"}
+	case !has("set interfaces lo0 unit 0 "):
+		return []string{"delete interfaces lo0 unit 0"}
+	case !has("set interfaces lo0 unit 0 family inet "):
+		return []string{"delete interfaces lo0 unit 0 family inet"}
+	}
+	return []string{"delete interfaces lo0 unit 0 family inet address " + addr + "/32"}
+}
+
+// l59BytesShape names what the first bytes of a connection are, and keeps no
+// body: an XML prolog or element, an HTTP status line (the line only), or other.
+func l59BytesShape(b []byte) string {
+	s := string(b)
+	switch {
+	case len(b) == 0:
+		return "no bytes"
+	case strings.HasPrefix(s, "<?xml"):
+		return "xml prolog"
+	case strings.HasPrefix(s, "<"):
+		return "xml element"
+	case strings.HasPrefix(s, "HTTP/"):
+		line, _, _ := strings.Cut(s, "\n")
+		return "http status line: " + strings.TrimSpace(line)
+	}
+	return "other bytes"
+}
+
+// l59SetDiff is the lines that differ between two sorted snapshots, "-line" for
+// one only in before and "+line" for one only in after.
+func l59SetDiff(before, after []string) []string {
+	var d []string
+	for _, ln := range before {
+		if !slices.Contains(after, ln) {
+			d = append(d, "-"+ln)
+		}
+	}
+	for _, ln := range after {
+		if !slices.Contains(before, ln) {
+			d = append(d, "+"+ln)
+		}
+	}
+	return d
 }

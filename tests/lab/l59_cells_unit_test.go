@@ -1009,10 +1009,13 @@ func TestL59TelnetOutcome(t *testing.T) {
 }
 
 func TestL59TelnetCmd(t *testing.T) {
-	if got := l59TelnetCmd(3221, ""); got != "telnet 127.0.0.1 port 3221" {
+	if got := l59TelnetCmd("127.0.0.1", 3221, ""); got != "telnet 127.0.0.1 port 3221" {
 		t.Errorf("default instance: %q", got)
 	}
-	if got := l59TelnetCmd(21, "mgmt_junos"); got != "telnet 127.0.0.1 port 21 routing-instance mgmt_junos" {
+	if got := l59TelnetCmd("127.0.0.2", 3221, ""); got != "telnet 127.0.0.2 port 3221" {
+		t.Errorf("another address: %q", got)
+	}
+	if got := l59TelnetCmd("127.0.0.1", 21, "mgmt_junos"); got != "telnet 127.0.0.1 port 21 routing-instance mgmt_junos" {
 		t.Errorf("management instance: %q", got)
 	}
 }
@@ -1055,5 +1058,84 @@ func TestL59HelpOptions(t *testing.T) {
 	}
 	if got := l59HelpOptions("syntax error\n"); len(got) != 0 {
 		t.Errorf("no completions list read as %q", got)
+	}
+	// vSRX redisplays the edit line as {master:0}[edit] before the prompt.
+	srx := "Possible completions:\n  http                 Configure HTTP\n  routing-instance     Routing instance\n{master:0}[edit]\nu@h# "
+	if got, want := l59HelpOptions(srx), []string{"http", "routing-instance"}; !slices.Equal(got, want) {
+		t.Errorf("vSRX redisplay: got %q want %q", got, want)
+	}
+}
+
+func TestL59HasStatement(t *testing.T) {
+	set := []string{"set system services ftp", "set system services rest http port 3000", "set system services ssh root-login deny", "set system services xnm-clear-text-extra"}
+	for stmt, want := range map[string]bool{
+		"system services ftp":                true,
+		"system services rest":               true,  // a deeper statement counts
+		"system services xnm-clear-text":     false, // a longer sibling name does not
+		"system services ssh":                true,
+		"system services ssh tcp-forwarding": false,
+		"system services netconf":            false,
+	} {
+		if got := l59HasStatement(set, stmt); got != want {
+			t.Errorf("%q: got %v want %v", stmt, got, want)
+		}
+	}
+}
+
+func TestL59ReachLine(t *testing.T) {
+	if got := l59ReachLine("127.0.0.2"); got != "set interfaces lo0 unit 0 family inet address 127.0.0.2/32" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestL59ReachTeardown(t *testing.T) {
+	addr := "127.0.0.1"
+	has := "set interfaces lo0 unit 0 family inet address 127.0.0.1/32"
+	for _, c := range []struct {
+		name   string
+		before []string
+		want   []string
+	}{
+		{"lo0 absent", nil, []string{"delete interfaces lo0"}},
+		{"unit 0 absent", []string{"set interfaces lo0 unit 1 family inet address 10.9.9.9/32"}, []string{"delete interfaces lo0 unit 0"}},
+		{"family inet absent", []string{"set interfaces lo0 unit 0 family inet6 address ::1/128"}, []string{"delete interfaces lo0 unit 0 family inet"}},
+		{"family inet present", []string{"set interfaces lo0 unit 0 family inet filter input X"}, []string{"delete interfaces lo0 unit 0 family inet address 127.0.0.1/32"}},
+		{"address already there", []string{has}, nil},
+	} {
+		if got := l59ReachTeardown(c.before, addr); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestL59BytesShape(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want string
+	}{
+		{"", "no bytes"},
+		{`<?xml version="1.0" encoding="us-ascii"?>` + "\n<junoscript", "xml prolog"},
+		{"<junoscript version", "xml element"},
+		{"HTTP/1.1 401 Unauthorized\r\nContent-Length: 5\r\n\r\nsecret-body", "http status line: HTTP/1.1 401 Unauthorized"},
+		{"220 FTP server ready", "other bytes"},
+	} {
+		got := l59BytesShape([]byte(c.in))
+		if got != c.want {
+			t.Errorf("%q: got %q want %q", c.in, got, c.want)
+		}
+		if strings.Contains(got, "secret-body") {
+			t.Errorf("a body leaked into the shape: %q", got)
+		}
+	}
+}
+
+func TestL59SetDiff(t *testing.T) {
+	before := []string{"set a", "set b"}
+	if d := l59SetDiff(before, []string{"set a", "set b"}); len(d) != 0 {
+		t.Errorf("equal snapshots differ: %q", d)
+	}
+	got := l59SetDiff(before, []string{"set b", "set c"})
+	if !slices.Equal(got, []string{"-set a", "+set c"}) {
+		t.Errorf("got %q", got)
 	}
 }

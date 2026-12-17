@@ -2352,8 +2352,16 @@ func runLineOf(sha string, dirty bool, platforms, run string) string {
 // evidence.
 func (l *lab) result(t *testing.T, entry, claim, observation string) {
 	t.Helper()
+	l.resultIn(t, "", entry, claim, observation)
+}
+
+// resultIn is result writing under tests/lab/results/<sub> (sub "" is the results
+// directory itself). A note under a subdirectory is not read by the docs
+// generator or the note tools, which list the results directory only.
+func (l *lab) resultIn(t *testing.T, sub, entry, claim, observation string) {
+	t.Helper()
 	l.guardClosed(t, entry)
-	dir := filepath.Join(root, "tests", "lab", "results")
+	dir := filepath.Join(root, "tests", "lab", "results", sub)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("results directory: %v", err)
 	}

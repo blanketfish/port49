@@ -55,6 +55,23 @@ func (l *lab) l59Mgmt(t *testing.T) (fxp0 string, listeners func() []l59Listener
 	}
 }
 
+// l59AllListeners is l59Mgmt's listener read without `inet`: IPv6 sockets are
+// listed too, so a listener that survived on tcp6 alone still counts. Used where a
+// listener's absence is the proof (NETCONF off); the diff reads of l59ServiceUp
+// stay on inet, where one service is one row.
+func (l *lab) l59AllListeners(t *testing.T) func() []l59Listener {
+	return func() []l59Listener {
+		t.Helper()
+		c := l.l59BreakGlassCLI(t, "the device's listeners, all families")
+		defer c.Close()
+		out, err := junosShow(c, "show system connections")
+		if err != nil {
+			t.Fatalf("INVALID: show system connections: %v", oneLine(err.Error()))
+		}
+		return l59ParseListeners(out)
+	}
+}
+
 // l59Reach tries each dial target for a service on port with probe (the
 // caller's own break-glass-tunnelled request) and returns the first that
 // answers, or "" when none does. tried is every target attempted, in order.

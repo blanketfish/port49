@@ -356,8 +356,9 @@ func TestL59CLI(t *testing.T) {
 			// cells would measure a device with NETCONF on.
 			// Off per l59NetconfOff: no listener on 830 in the device's own
 			// connection table, and a dial that ended without a hello. Through
-			// vrnetlab a refusal cannot occur (see l59NetconfOff).
-			_, listeners := l.l59Mgmt(t)
+			// vrnetlab a refusal cannot occur (see l59NetconfOff). The listener read
+			// is the all-families one, so a tcp6 listener on 830 still counts.
+			listeners := l.l59AllListeners(t)
 			off, helloSeen := false, false
 			var why string
 			for i := 0; i < 6 && !off; i++ {

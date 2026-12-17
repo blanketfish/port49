@@ -146,6 +146,12 @@ func poolSecrets() []string {
 // writes no note either. The matched value is never printed.
 func (l *lab) entryResult(t *testing.T, entry, claim, observation string) {
 	t.Helper()
+	l.entryResultIn(t, "", entry, claim, observation)
+}
+
+// entryResultIn is entryResult writing under tests/lab/results/<sub>.
+func (l *lab) entryResultIn(t *testing.T, sub, entry, claim, observation string) {
+	t.Helper()
 	if t.Failed() {
 		t.Logf("%s: no note is written: the run failed", entry)
 		obs := labcreds.RedactNote(observation)
@@ -159,7 +165,7 @@ func (l *lab) entryResult(t *testing.T, entry, claim, observation string) {
 	if err := leakIn(claim+"\n"+observation, poolSecrets()); err != nil {
 		t.Fatalf("%s: the note is withheld: %v", entry, err)
 	}
-	l.result(t, entry, claim, observation)
+	l.resultIn(t, sub, entry, claim, observation)
 }
 
 // xnmHelloCell reads what the xnm-ssh service sent first: the JUNOScript
