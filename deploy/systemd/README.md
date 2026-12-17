@@ -17,7 +17,7 @@ ready.
 ## 1. Verify and install the package
 
 Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
-Check that the release workflow built it, then install it:
+Check that the release workflow built it (this needs the `gh` CLI, logged in), then install it:
 
 ```sh
 gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
@@ -237,8 +237,10 @@ Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is r
 call can run on it until its operator sets `attestation_roots_file`. Only the offline revoke at the end of this
 page still works. Each admin needs a security key, so do this before you need it.
 
-1. Put Yubico's PIV attestation roots, as one PEM file, at `/etc/port49/broker/attestation-roots.pem`, and name
-   it in `port49-broker.yaml` under `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`.
+1. Put Yubico's PIV attestation roots, as one PEM file, at `/etc/port49/broker/attestation-roots.pem`. In
+   `port49-broker.yaml`, replace `client_ca_file` with the `identity:` block from
+   [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/), which names that file under
+   `per_login_mfa.hardware_key_touch.attestation_roots_file`. Then run `sudo systemctl restart port49-broker`.
 2. Grant the `revoke_others` and `lift_revocations` rights to your admins in the policy.
 3. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:

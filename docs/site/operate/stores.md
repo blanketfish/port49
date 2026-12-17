@@ -161,7 +161,7 @@ Alert on [port49_store_health_failures_close](../reference/alerts.md#port49_stor
 on the broker's `/readyz`, because the broker's `/readyz` never shows a store outage.
 
 !!! warning "Some devices refuse break-glass in the first seconds"
-    Before port49d closes its listeners, it answers `ERROR`. IOS XE and IOS XR treat that as final and
+    Before port49d closes its listeners, it answers `ERROR`. IOS XE, IOS XR and Junos with `authentication-order tacplus` alone treat that as final and
     refuse the local account until the listener closes ([L93](../reference/lab-register.md#l93)). Keep a
     console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
 
@@ -178,8 +178,9 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
     - Watch [port49_store_circuit_open](../reference/alerts.md#port49_store_circuit_open): it says which kind
       was stopped. `port49_store_health_failures` counts the failed checks.
     - A call whose deadline had already passed when port49d started it is counted as
-      `outcome="deadline_on_entry"` on `port49_store_calls_total`. It means port49d is overloaded, not that
-      the store is unhealthy, and it does not count toward stopping a kind.
+      `outcome="deadline_on_entry"` on `port49_store_calls_total`. The request's time ran out before this call
+      began. It does not count toward stopping a kind, so a rising count alone does not mean the store is
+      unhealthy.
 
 ## `port49 store status`
 

@@ -39,8 +39,11 @@ You need the attestation roots on the broker, the right in the policy, and a ses
 
         Put the PEM roots in `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`. `setup` copies it to
         `/etc/port49/broker/attestation-roots.pem`, the path the broker config's
-        `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` names. After you change the file, run
-        this where you run `docker compose`:
+        `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` should name. The shipped
+        `config/port49-broker.yaml` does not: replace `client_ca_file` with its commented-out `identity:` block
+        and add `per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}`
+        to it, then restart the broker. After you change the roots file later, run this where you run
+        `docker compose`:
 
         ```sh
         docker compose up -d
