@@ -6,7 +6,8 @@ description: Giving a cron job or a pod its own identity at the device, with a w
 # Workloads
 
 A workload is a program that logs in to devices without a person: a configuration backup, a compliance check, a
-deployment job. It has an identity of its own, so its access is granted, logged and revoked apart from any person's.
+deployment job. It has an identity of its own, so its access is granted, logged and [revoked](../concepts/index.md)
+apart from any person's.
 
 | Identity | Proof | Principal | Use it when | Guide |
 |---|---|---|---|---|
@@ -15,8 +16,11 @@ deployment job. It has an identity of its own, so its access is granted, logged 
 
 Neither is required. The concepts are on [Identities](../concepts/identities.md) and
 [Trust domains](../concepts/trust-domains.md). How a workload becomes a subject, and why it gets its own device login,
-is on [Roles and grants](roles-and-grants.md#machine_group). The workload anchor and the people's anchor must be in
-unrelated hierarchies, so that nothing a workload CA signs can be read as a person.
+is on [Roles and grants](roles-and-grants.md#machine_group). The workloads' trust anchor and the people's trust anchor
+must be in unrelated hierarchies, so that nothing a workload CA signs can be read as a person.
+
+A static host with no workload certificate yet gets one from step-ca or SPIRE, with its SPIFFE ID as a URI SAN. It then
+signs in as the first row. port49 does not issue workload identities itself. It checks the ones you already have.
 
 ## Workload certificates and step-ca
 
@@ -73,15 +77,17 @@ broker:
 
 - `kind: spiffe_id` is the only kind. The entry holds the workload's SPIFFE ID in `attribute`.
 - `attribute` has **no default**, and the config refuses the attribute `broker.directory` uses for `username_attribute`
-  or `principal_attribute`. Use `uid` or `description`. **Never `wWWHomePage` or `url` on Active Directory:** the
-  entry itself can write those whatever the OU's ACL says, so a workload could put another workload's SPIFFE ID on
-  itself ([L50](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-windows_ad.md)). port49d says so
-  at start if you choose one.
+  or `principal_attribute`. Use `uid` or `description`.
 - `allow_weak: true` acknowledges that a SPIFFE ID is matched by a lookup, not a signature, so the mapping is only as
   strong as who can write `attribute`. `issuers` are the RFC 4514 DNs of the CAs whose certificates it accepts.
 
-**Every workload this verifier accepts then needs exactly one entry**, those whose subject names them in `identity:`
-included. port49d prints the rule at start.
+!!! warning "Never use `wWWHomePage` or `url` on Active Directory"
+    The entry itself can write those whatever the OU's ACL says, so a workload could put another workload's SPIFFE ID on
+    itself ([L50](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-windows_ad.md)). port49d says
+    so at start if you choose one.
+
+Every workload this [verifier](../concepts/index.md) accepts then needs exactly one entry, including those whose subject
+names them in `identity:`. port49d prints the rule at start. What the workload sees when that fails:
 
 | Situation | The workload sees | What to do |
 |---|---|---|
@@ -90,11 +96,17 @@ included. port49d prints the rule at start.
 | The directory is down past `grace` | refused `directory_unavailable`, and `port49 workload` exits **75** | restore the directory; pre-warm keeps recently mapped workloads working until then |
 | The directory is down longer than `session.staleness_ceiling` | live device sessions deny `context_stale` | the same |
 
-Keep pre-warm on: it lets a mapped workload mint through a short directory outage. A workload whose entry changed
-identity (a host rebuilt with a new directory entry) is released from its pin with
-`port49 directory forget spiffe://example.com/host/backup-01`, run through your agent. It needs the `forget_principals`
-right and a press of your security key. The login name comes from the subject's `username:`, else from the entry's
-`username_attribute`; the entry needs a unique canonical one either way.
+Keep pre-warm on: it lets a mapped workload [mint](../concepts/index.md) through a short directory outage.
+
+port49 ties a workload to the directory entry it first saw. If a host is rebuilt with a new directory entry, release the
+tie from your workstation, through your agent:
+
+```sh
+port49 directory forget spiffe://example.com/host/backup-01
+```
+
+It needs the `forget_principals` right and a press of your security key. The login name comes from the subject's
+`username:`, else from the entry's `username_attribute`. Either way the entry needs a unique canonical one.
 
 ### Who can write the attribute
 
@@ -103,11 +115,14 @@ Whoever can write `attribute` on an entry decides which workload takes that entr
 `dsdb_json_audit` at level 5. port49 prescribes no deny ACL; the measured behavior is in the
 [L50 note for Samba](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-samba_ad.md).
 
-**A person's entry is never a workload.** An entry that holds a SPIFFE ID in `attribute` is refused as a person, and the
-reverse. One window remains: a SPIFFE ID written onto a person's entry takes effect at the next directory refresh,
-while `port49 revoke --principal user:<email>` is immediate, so until then the entry could serve both domains. Only a
-directory administrator can open it, the same person who could add the user to any group. If it happens, revoke the
-person, then fix the entry ([Revocation](revocation.md)).
+A person's entry is never a workload. An entry that holds a SPIFFE ID in `attribute` is refused as a person, and the
+reverse.
+
+!!! warning "One short window remains"
+    A SPIFFE ID written onto a person's entry takes effect at the next directory refresh, while
+    `port49 revoke --principal user:<email>` is immediate. Until the refresh, the entry could serve both domains. Only a
+    directory administrator can open this window, the same person who could add the user to any group. If it happens,
+    revoke the person, then fix the entry ([Revocation](revocation.md)).
 
 The directory itself is configured under `broker.directory`; see [The directory](directory.md).
 
