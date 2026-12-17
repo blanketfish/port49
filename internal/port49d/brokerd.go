@@ -58,6 +58,9 @@ var brokerSubcommands = map[string]func(args []string) int{
 	"healthcheck": func(a []string) int {
 		return healthcheck.Command("port49-broker", "/etc/port49/port49-broker.yaml", ":9050", a, os.Stderr)
 	},
+	"store-status": func(a []string) int {
+		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
+	},
 	"init-issuer": func(a []string) int {
 		return issuerCmd("port49-broker", "init-issuer", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
 			os.Stdout, os.Stderr)
@@ -97,7 +100,7 @@ func BrokerMain(args []string) int {
 		return 0
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|check-config|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
+		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|check-config|store-status|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

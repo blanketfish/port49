@@ -42,6 +42,7 @@
     "port49-broker init-issuer": "reference/commands.md#port49-broker-init-issuer",
     "port49-broker revoke": "reference/commands.md#port49-broker-revoke",
     "port49-broker rotate-issuer": "reference/commands.md#port49-broker-rotate-issuer",
+    "port49-broker store-status": "reference/commands.md#port49-broker-store-status",
     "port49-inventory healthcheck": "reference/commands.md#port49-inventory-healthcheck",
     "port49d check-config": "reference/commands.md#port49d-check-config",
     "port49d export-enrollments": "reference/commands.md#port49d-export-enrollments",
@@ -53,7 +54,8 @@
     "port49d keys-diagnose": "reference/commands.md#port49d-keys-diagnose",
     "port49d revoke": "reference/commands.md#port49d-revoke",
     "port49d rotate-issuer": "reference/commands.md#port49d-rotate-issuer",
-    "port49d store-roles": "reference/commands.md#port49d-store-roles"
+    "port49d store-roles": "reference/commands.md#port49d-store-roles",
+    "port49d store-status": "reference/commands.md#port49d-store-status"
   },
   "keys": {
     "accounting.spool_capacity": "reference/config/port49d.md#accounting-spool_capacity",

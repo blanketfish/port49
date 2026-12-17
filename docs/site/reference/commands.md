@@ -662,6 +662,7 @@ The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.y
 | [`port49d revoke`](#port49d-revoke) | Revoke or lift a revocation with port49d stopped, through the revocations file. |
 | [`port49d rotate-issuer`](#port49d-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the etcdctl commands that create port49's roles and users in each store. |
+| [`port49d store-status`](#port49d-store-status) | Show each store as this port49d sees it, from its metrics listener. |
 
 ### Running port49d {#port49d-running}
 
@@ -846,6 +847,20 @@ port49d store-roles [--config FILE] [--broker-config FILE]
 | `--broker-config` | string | path to port49-broker.yaml. Default: `/etc/port49/port49-broker.yaml`. |
 | `--config` | string | path to port49d.yaml. Default: `/etc/port49/port49d.yaml`. |
 
+### port49d store-status {#port49d-store-status}
+
+Show each store as this port49d sees it, from its metrics listener.
+
+```text
+port49d store-status [--metrics ADDR]
+```
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--metrics` | string | the metrics_listen address of port49d (host:port) |
+
+Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.
+
 ## port49-broker
 
 The broker, a process of its own on etcd. With no subcommand it runs.
@@ -861,6 +876,7 @@ The broker, a process of its own on etcd. With no subcommand it runs.
 | [`port49-broker init-issuer`](#port49-broker-init-issuer) | Create the broker's issuing CA in its state directory. |
 | [`port49-broker revoke`](#port49-broker-revoke) | Revoke or lift a revocation with every broker down, through the store. |
 | [`port49-broker rotate-issuer`](#port49-broker-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
+| [`port49-broker store-status`](#port49-broker-store-status) | Show each store as this broker sees it, from its metrics listener. |
 
 ### Running port49-broker {#port49-broker-running}
 
@@ -994,6 +1010,20 @@ port49-broker rotate-issuer [--config FILE]
 | `--config` | string | path to the config file |
 
 Exit codes: 0 done, or found done; 1 it would not; 2 usage.
+
+### port49-broker store-status {#port49-broker-store-status}
+
+Show each store as this broker sees it, from its metrics listener.
+
+```text
+port49-broker store-status [--metrics ADDR]
+```
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--metrics` | string | the metrics_listen address of port49-broker (host:port) |
+
+Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.
 
 ## port49-inventory
 

@@ -85,6 +85,9 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
+	"store-status": func(a []string) int {
+		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
+	},
 	"init-issuer": func(a []string) int {
 		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
@@ -134,7 +137,7 @@ func Main(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: port49d [--config FILE], "+
 			"port49d init-revocations|init-issuer|rotate-issuer|init-enrollments|export-enrollments [--config FILE], "+
 			"port49d key sealing|device …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
-			"port49d revoke --offline …, or port49d store-roles [--config FILE] (a subcommand comes first)")
+			"port49d revoke --offline …, port49d store-status [--metrics ADDR], or port49d store-roles [--config FILE] (a subcommand comes first)")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
