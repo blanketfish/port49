@@ -166,15 +166,17 @@ nav:
       - AI agents setup runbook: agents/setup-runbook.md
   - Reference:
       - Requirements: reference/requirements.md
-      - Commands: reference/commands.md
-      - Client exit codes and JSON: reference/client-commands.md
+      - Commands:
+          - Command reference: reference/commands.md
+          - Client exit codes and JSON: reference/client-commands.md
+      - Configuration files:
+          - port49d configuration: reference/config/port49d.md
+          - Policy file: reference/config/policy.md
+          - Inventory file: reference/config/inventory.md
+          - port49-inventory: reference/config/port49-inventory.md
+          - Client configuration: reference/config/client.md
       - Health checks: reference/health-checks.md
       - Failure matrix: operate/troubleshooting/failure-matrix.md
-      - port49d configuration: reference/config/port49d.md
-      - Policy file: reference/config/policy.md
-      - Inventory file: reference/config/inventory.md
-      - port49-inventory: reference/config/port49-inventory.md
-      - Client configuration: reference/config/client.md
       - Reason codes: reference/reason-codes.md
       - Decision log: reference/decision-log.md
       - Metrics: reference/metrics.md
