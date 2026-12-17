@@ -29,10 +29,6 @@ import (
 // The tunnel and the harness control are break-glass's; the session is the
 // token's.
 
-// l59PKIID is the id the xnm-ssl cell loads its certificate under in `security
-// certificates local`, and deletes.
-const l59PKIID = "p49-l59"
-
 // errL59Absent marks a service the release does not have (the commit's
 // "syntax error"): the cell is `absent`, not unmeasured.
 var errL59Absent = errors.New("service absent")

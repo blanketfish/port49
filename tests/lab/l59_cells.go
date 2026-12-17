@@ -253,6 +253,10 @@ func l59LoginCell(reply string) string {
 	return "not observed"
 }
 
+// l59PKIID is the id the xnm-ssl cell loads its certificate under in `security
+// certificates local`, and deletes.
+const l59PKIID = "p49-l59"
+
 // l59XnmSSLPEM is where the xnm-ssl certificate and key are staged on the
 // device. The service's `local-certificate` must name an entry under `security
 // certificates local`, which `load-key-file` fills from this file.
@@ -653,4 +657,82 @@ func l59NetconfOff(ls []l59Listener, dialErr error) (bool, string) {
 		return true, "no listener on port 830, and the dial ended without a hello: " + dialErr.Error()
 	}
 	return false, "the dial's end does not show the service off: " + dialErr.Error()
+}
+
+// l59TelnetCmd is the CLI's telnet to the device's own port, in the default
+// routing instance or, with instance set, in that one.
+func l59TelnetCmd(port int, instance string) string {
+	cmd := fmt.Sprintf("telnet 127.0.0.1 port %d", port)
+	if instance != "" {
+		cmd += " routing-instance " + instance
+	}
+	return cmd
+}
+
+// l59TelnetOutcome reads what the CLI's telnet printed (raw, with its echoed
+// command cmd and the prompt) as one of connect, refused, timeout (nothing came
+// back, or the device said it timed out) or other, and the first line the
+// service sent after "Escape character" (for connect) or the device's own line
+// (for the rest).
+func l59TelnetOutcome(raw, cmd string) (outcome, first string) {
+	var lines []string
+	for _, ln := range strings.Split(raw, "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || strings.Contains(ln, cmd) || ddCLIPrompt.MatchString(ln) || strings.HasPrefix(ln, "Trying ") {
+			continue
+		}
+		lines = append(lines, ln)
+	}
+	for i, ln := range lines {
+		if strings.HasPrefix(ln, "Connected to ") {
+			for _, after := range lines[i+1:] {
+				if !strings.HasPrefix(after, "Escape character") {
+					return "connect", after
+				}
+			}
+			return "connect", ""
+		}
+	}
+	for _, ln := range lines {
+		if strings.Contains(strings.ToLower(ln), "refused") {
+			return "refused", ln
+		}
+	}
+	if len(lines) == 0 {
+		return "timeout", ""
+	}
+	if strings.Contains(strings.ToLower(lines[0]), "timed out") {
+		return "timeout", lines[0]
+	}
+	return "other", lines[0]
+}
+
+// l59DialOutcome is a direct TCP dial's result as connect, refused, timeout or
+// other.
+func l59DialOutcome(err error) string {
+	var ne net.Error
+	switch {
+	case err == nil:
+		return "connect"
+	case strings.Contains(strings.ToLower(err.Error()), "connection refused"):
+		return "refused"
+	case errors.As(err, &ne) && ne.Timeout():
+		return "timeout"
+	}
+	return "other"
+}
+
+// l59ServicesSnapshot is the `set` and `deactivate` lines of `show configuration
+// system services | display set`, sorted: the command's echo, the prompt and
+// the routing-engine banner drop out. The probe compares it before and after.
+func l59ServicesSnapshot(out string) []string {
+	var ls []string
+	for _, ln := range strings.Split(out, "\n") {
+		ln = strings.TrimSpace(ln)
+		if strings.HasPrefix(ln, "set ") || strings.HasPrefix(ln, "deactivate ") {
+			ls = append(ls, ln)
+		}
+	}
+	slices.Sort(ls)
+	return ls
 }

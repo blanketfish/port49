@@ -958,3 +958,63 @@ func TestL59FilesFTPCommitWord(t *testing.T) {
 		}
 	}
 }
+
+func TestL59TelnetOutcome(t *testing.T) {
+	cmd := "telnet 127.0.0.1 port 3221"
+	for _, c := range []struct {
+		name         string
+		raw          string
+		outcome, fst string
+	}{
+		{"connect with banner", cmd + "\nTrying 127.0.0.1...\nConnected to 127.0.0.1.\nEscape character is '^]'.\n<?xml version=\"1.0\"?>\n<junoscript>\nu@h> ", "connect", `<?xml version="1.0"?>`},
+		{"connect, silent service", cmd + "\nTrying 127.0.0.1...\nConnected to 127.0.0.1.\nEscape character is '^]'.\n", "connect", ""},
+		{"refused", cmd + "\nTrying 127.0.0.1...\ntelnet: connect to address 127.0.0.1: Connection refused\ntelnet: Unable to connect to remote host\nu@h> ", "refused", "telnet: connect to address 127.0.0.1: Connection refused"},
+		{"nothing came back", cmd + "\nTrying 127.0.0.1...\n", "timeout", ""},
+		{"timed out", cmd + "\nTrying 10.0.0.15...\ntelnet: connect to address 10.0.0.15: Operation timed out\n", "timeout", "telnet: connect to address 10.0.0.15: Operation timed out"},
+		{"unreachable", cmd + "\nTrying 10.0.0.15...\ntelnet: connect to address 10.0.0.15: No route to host\n", "other", "telnet: connect to address 10.0.0.15: No route to host"},
+	} {
+		o, f := l59TelnetOutcome(c.raw, cmd)
+		if o != c.outcome || f != c.fst {
+			t.Errorf("%s: got (%q, %q) want (%q, %q)", c.name, o, f, c.outcome, c.fst)
+		}
+	}
+}
+
+func TestL59TelnetCmd(t *testing.T) {
+	if got := l59TelnetCmd(3221, ""); got != "telnet 127.0.0.1 port 3221" {
+		t.Errorf("default instance: %q", got)
+	}
+	if got := l59TelnetCmd(21, "mgmt_junos"); got != "telnet 127.0.0.1 port 21 routing-instance mgmt_junos" {
+		t.Errorf("management instance: %q", got)
+	}
+}
+
+func TestL59DialOutcome(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{nil, "connect"},
+		{errors.New("dial tcp 172.100.100.21:3221: connect: connection refused"), "refused"},
+		{&net.OpError{Op: "dial", Err: timeoutErr{}}, "timeout"},
+		{errors.New("dial tcp: connect: network is unreachable"), "other"},
+	} {
+		if got := l59DialOutcome(c.err); got != c.want {
+			t.Errorf("%v: got %q want %q", c.err, got, c.want)
+		}
+	}
+}
+
+type timeoutErr struct{}
+
+func (timeoutErr) Error() string   { return "i/o timeout" }
+func (timeoutErr) Timeout() bool   { return true }
+func (timeoutErr) Temporary() bool { return true }
+
+func TestL59ServicesSnapshot(t *testing.T) {
+	out := "show configuration system services | display set | no-more\nset system services ssh root-login deny\nset system services netconf ssh\n\ndeactivate system services ftp\n{master:0}\nu@h> "
+	want := []string{"deactivate system services ftp", "set system services netconf ssh", "set system services ssh root-login deny"}
+	if got := l59ServicesSnapshot(out); !slices.Equal(got, want) {
+		t.Errorf("got %q want %q", got, want)
+	}
+}
