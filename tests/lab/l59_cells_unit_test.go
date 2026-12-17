@@ -1181,3 +1181,329 @@ func TestL59ReachNeedsDelete(t *testing.T) {
 		}
 	}
 }
+
+// The XNM RPC reply, read from the bytes after the login: a closed channel and
+// an empty answer are the closed shape; a hang with the channel open is not.
+func TestL59XnmRPCCell(t *testing.T) {
+	cases := []struct {
+		name, reply      string
+		closed, timedOut bool
+		want             string
+	}{
+		{"host name", `<rpc-reply><configuration><system><host-name>x</host-name></system></configuration></rpc-reply>`, false, false, "result"},
+		{"closed, nothing", "", true, false, xnmClosed},
+		{"closed after a partial reply", "<rpc-reply><configuration>", true, false, xnmClosed},
+		{"xnm error", `<xnm:error><message>permission denied</message></xnm:error>`, false, false, "refused"},
+		{"xnm error whose message is no refusal word", `<xnm:error><message>not authorized</message></xnm:error>`, false, false, "refused"},
+		{"rpc error of severity error", `<rpc-error><error-severity>error</error-severity></rpc-error>`, false, false, "refused"},
+		{"refusal word", "permission denied", false, false, "refused"},
+		{"empty answer", `<rpc-reply></rpc-reply>`, false, false, xnmClosed},
+		{"hang, channel open", "", false, true, "not observed"},
+		{"warning only, hang", `<rpc-error><error-severity>warning</error-severity></rpc-error>`, false, true, "not observed"},
+		{"nothing yet, no timeout", "", false, false, "not observed"},
+	}
+	for _, c := range cases {
+		if got := l59XnmRPCCell(c.reply, c.closed, c.timedOut); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// scriptDevice answers the exchange's writes in order with its own actions.
+type l59ScriptDevice struct {
+	out     *xnmOut
+	actions []func(out *xnmOut)
+}
+
+func (d *l59ScriptDevice) Write(p []byte) (int, error) {
+	if len(d.actions) > 0 {
+		f := d.actions[0]
+		d.actions = d.actions[1:]
+		f(d.out)
+	}
+	return len(p), nil
+}
+
+const l59FakeGreeting = `<?xml version="1.0"?><junoscript version="1.0" hostname="fake">`
+const l59FakeLoginOK = `<rpc-reply><authentication-response><status>success</status></authentication-response></rpc-reply>`
+
+// Bytes that arrive with the login reply but after its closing tag are the
+// RPC's: an error and a close before the RPC write are still read.
+func TestL59XnmExchangeRecordsPostLoginBytes(t *testing.T) {
+	var out xnmOut
+	out.Write([]byte(l59FakeGreeting))
+	d := &l59ScriptDevice{out: &out, actions: []func(*xnmOut){
+		func(o *xnmOut) {
+			o.Write([]byte(l59FakeLoginOK + `<xnm:error><message>permission denied</message></xnm:error>`))
+			o.markClosed()
+		},
+	}}
+	x := l59XnmExchange(d, &out, "u", "s", false)
+	if x.login != "hello" || x.rpc != "refused" || !x.closed {
+		t.Errorf("login %q, rpc %q, closed %v; want hello, refused, true", x.login, x.rpc, x.closed)
+	}
+	if !strings.Contains(x.rpcReply, "<xnm:error") || strings.Contains(x.loginReply, "<xnm:error") {
+		t.Errorf("the error is not the RPC's: login %q, rpc %q", x.loginReply, x.rpcReply)
+	}
+}
+
+// A reply that comes after the RPC is waited for from the login's end: the
+// login reply's own closing tag does not end the wait.
+func TestL59XnmExchangeWaitsFromLoginEnd(t *testing.T) {
+	var out xnmOut
+	out.Write([]byte(l59FakeGreeting))
+	d := &l59ScriptDevice{out: &out, actions: []func(*xnmOut){
+		func(o *xnmOut) { o.Write([]byte(l59FakeLoginOK)) },
+		func(o *xnmOut) {
+			go func() {
+				time.Sleep(400 * time.Millisecond)
+				o.Write([]byte(`<rpc-reply><configuration><system><host-name>x</host-name></system></configuration></rpc-reply>`))
+			}()
+		},
+	}}
+	x := l59XnmExchange(d, &out, "u", "s", false)
+	if x.rpc != "result" || x.waited < 300*time.Millisecond {
+		t.Errorf("rpc %q after %v; want result after the delayed reply", x.rpc, x.waited)
+	}
+}
+
+// A session closed with no reply is closed, with how long it waited.
+func TestL59XnmExchangeClosedAfterRPC(t *testing.T) {
+	var out xnmOut
+	out.Write([]byte(l59FakeGreeting))
+	d := &l59ScriptDevice{out: &out, actions: []func(*xnmOut){
+		func(o *xnmOut) { o.Write([]byte(l59FakeLoginOK)) },
+		func(o *xnmOut) { go func() { time.Sleep(200 * time.Millisecond); o.markClosed() }() },
+	}}
+	x := l59XnmExchange(d, &out, "u", "s", false)
+	if x.rpc != xnmClosed || !x.closed || x.timedOut || x.rpcReply != "" || x.waited < 100*time.Millisecond {
+		t.Errorf("rpc %q closed %v timedOut %v reply %q waited %v", x.rpc, x.closed, x.timedOut, x.rpcReply, x.waited)
+	}
+}
+
+const l59FakeBoundary = "harqgehabymwiax"
+
+func l59FakeMultipartCT(b string) string { return "multipart/mixed; boundary=" + b }
+
+// Bodies built from the observed shapes: C's, and W's (an opening delimiter
+// and an empty part, then the stream stopped).
+var (
+	l59RESTBodyC = "--" + l59FakeBoundary + "\r\nContent-Type: application/xml\r\n\r\n" +
+		"<configuration><system><host-name>srx1</host-name></system></configuration>\r\n--" + l59FakeBoundary +
+		"\r\n\r\n--" + l59FakeBoundary + "--\r\n"
+	l59RESTBodyW = "--" + l59FakeBoundary + "\r\n\r\n"
+)
+
+func TestL59RESTRead(t *testing.T) {
+	c := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyC, nil)
+	if !c.Multipart || len(c.Parts) != 2 || !c.Parts[0].Content || c.Parts[1].Content || !c.CloseSeen || c.ReadErr != "" {
+		t.Fatalf("C's shape: %+v", c)
+	}
+	if c.Parts[0].First != "configuration" {
+		t.Errorf("C's first element = %q", c.Parts[0].First)
+	}
+	w := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, io.ErrUnexpectedEOF)
+	if !w.Multipart || len(w.Parts) != 1 || w.Parts[0].Bytes != 0 || w.Parts[0].Content || w.CloseSeen || !strings.Contains(w.ReadErr, "unexpected EOF") {
+		t.Fatalf("W's shape: %+v", w)
+	}
+	long := strings.Repeat("y", 500)
+	e := l59RESTRead(l59FakeMultipartCT("b"), "--b\r\n\r\n<xnm:error xmlns=\"http://xml.juniper.net/xnm/1.1/xnm\"><message>permission denied "+long+"</message></xnm:error>\r\n--b--\r\n", nil)
+	if len(e.Parts) != 1 {
+		t.Fatalf("error body parts = %d", len(e.Parts))
+	}
+	if e.Parts[0].First != "xnm:error" || !strings.HasPrefix(e.Parts[0].Msg, "permission denied") || len([]rune(e.Parts[0].Msg)) > 200 {
+		t.Errorf("error part: first %q, msg length %d", e.Parts[0].First, len(e.Parts[0].Msg))
+	}
+	p := l59RESTRead("application/xml", "<rpc-error><error-severity>error</error-severity></rpc-error>", nil)
+	if p.Multipart || len(p.Parts) != 1 || p.Parts[0].First != "rpc-error" {
+		t.Errorf("plain body: %+v", p)
+	}
+}
+
+func TestL59RESTCell(t *testing.T) {
+	xerr := func(msg string) string {
+		return "--b\r\n\r\n<xnm:error xmlns=\"http://xml.juniper.net/xnm/1.1/xnm\"><message>" + msg + "</message></xnm:error>\r\n--b--\r\n"
+	}
+	cases := []struct {
+		name   string
+		status int
+		ct     string
+		body   string
+		rerr   error
+		want   string
+	}{
+		{"C's shape", 200, l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyC, nil, "result"},
+		{"W's shape, read error", 200, l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, io.ErrUnexpectedEOF, xnmClosed},
+		{"W's shape, no read error", 200, l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, nil, xnmClosed},
+		{"xnm error part", 200, l59FakeMultipartCT("b"), xerr("permission denied"), nil, "refused"},
+		{"xnm error part, no refusal word", 200, l59FakeMultipartCT("b"), xerr("not authorized"), nil, "refused"},
+		{"complete, every part empty", 200, l59FakeMultipartCT("b"), "--b\r\n\r\n--b--\r\n", nil, xnmClosed},
+		{"content that is no host name", 200, l59FakeMultipartCT("b"), "--b\r\n\r\n<rpc-reply/>\r\n--b--\r\n", nil, "not observed"},
+		{"plain empty 200", 200, "application/xml", "", nil, "not observed"},
+		{"401", 401, "text/plain", "", nil, "login refused"},
+		{"403", 403, "text/plain", "", nil, "refused"},
+		{"500", 500, "text/plain", "", nil, "not observed"},
+	}
+	for _, c := range cases {
+		r := l59RESTRead(c.ct, c.body, c.rerr)
+		if got := l59RESTCell(c.status, r, c.body); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A closed session is a deny only with all three: the device alive after W,
+// C's result on the same service, and W's login.
+func TestL59ClosedGrade(t *testing.T) {
+	if cell, why := l59ClosedGrade("W", true, "result", "hello"); cell != "refused" || why != "" {
+		t.Errorf("all three: %q, %q", cell, why)
+	}
+	for _, c := range []struct {
+		name         string
+		alive        bool
+		cRPC, wLogin string
+		wantWhy      []string
+	}{
+		{"not alive", false, "result", "hello", []string{"break-glass was not shown alive after W"}},
+		{"C no result", true, "refused", "hello", []string{"C read refused"}},
+		{"W login failed", true, "result", "login refused", []string{"W's login read login refused"}},
+		{"two fail", false, "not observed", "hello", []string{"break-glass was not shown alive after W", "C read not observed"}},
+	} {
+		cell, why := l59ClosedGrade("W", c.alive, c.cRPC, c.wLogin)
+		if cell != "not observed" || !strings.HasPrefix(why, "not measured: W's session closed with no reply and ") {
+			t.Errorf("%s: %q, %q", c.name, cell, why)
+		}
+		for _, w := range c.wantWhy {
+			if !strings.Contains(why, w) {
+				t.Errorf("%s: why %q lacks %q", c.name, why, w)
+			}
+		}
+	}
+}
+
+func TestL59LoginOf(t *testing.T) {
+	cells := map[string]string{"xnm-ssl: login": "hello", "xnm-ssh": "refused", "xnm-clear-text: login": "login refused"}
+	for svc, want := range map[string]string{"xnm-ssl": "hello", "xnm-ssh": "refused", "xnm-clear-text": "login refused", "rest": "hello"} {
+		if got := l59LoginOf(svc, cells); got != want {
+			t.Errorf("%s: %q, want %q", svc, got, want)
+		}
+	}
+	if got := l59LoginOf("xnm-ssl", map[string]string{}); got != "not read" {
+		t.Errorf("no cell: %q", got)
+	}
+}
+
+// effective maps a closed cell to refused only with the three conditions, for
+// each of the services the check covers.
+func TestL59EffectiveClosedNeedsAlive(t *testing.T) {
+	build := func(svc, cRPC string) *l59SvcResult {
+		res := &l59SvcResult{name: svc, runs: map[string]l26cRun{"W": newL26cRun(), "C": newL26cRun()}}
+		keys := l59RPCKeys(svc)
+		rpc := keys[len(keys)-1]
+		res.runs["W"].cells[rpc], res.runs["W"].outs[rpc] = xnmClosed, "W recorded"
+		res.runs["C"].cells[rpc] = cRPC
+		switch svc {
+		case "xnm-ssh":
+			res.runs["W"].cells[svc] = "hello"
+		case "xnm-clear-text", "xnm-ssl":
+			res.runs["W"].cells[svc+": login"] = "hello"
+		}
+		return res
+	}
+	for _, svc := range []string{"rest", "xnm-clear-text", "xnm-ssl", "xnm-ssh"} {
+		if cell, _ := build(svc, "result").effective("W", true); cell != "refused" {
+			t.Errorf("%s alive: %q, want refused", svc, cell)
+		}
+		cell, out := build(svc, "result").effective("W", false)
+		if cell != "not observed" || !strings.Contains(out, "not measured: W's session closed with no reply and break-glass was not shown alive after W") || !strings.Contains(out, "W recorded") {
+			t.Errorf("%s not alive: %q, %q", svc, cell, out)
+		}
+		cell, out = build(svc, "not observed").effective("W", true)
+		if cell != "not observed" || !strings.Contains(out, "C read not observed") {
+			t.Errorf("%s C no result: %q, %q", svc, cell, out)
+		}
+	}
+	res := build("xnm-ssl", "result")
+	res.runs["W"].cells["xnm-ssl: login"] = "login refused"
+	if cell, out := res.effective("W", true); cell != "not observed" || !strings.Contains(out, "W's login read login refused") {
+		t.Errorf("failed login: %q, %q", cell, out)
+	}
+}
+
+// l59FakeValue is a made-up value the tests plant in message text and expect
+// scrubbed. It is built from parts so no secret scanner reads it as one.
+func l59FakeValue() string { return strings.Join([]string{"zq7Kd", "p3Lm9x"}, "-") }
+
+// The device log gives tags and a login name, never message text.
+func TestL59DeviceTags(t *testing.T) {
+	secret := l59FakeValue()
+	raw := strings.Join([]string{
+		"Dec 17 17:27:03 vsrx mgd[1234]: UI_CMDLINE_READ_LINE: User 'alice04', command 'show configuration " + secret + "'",
+		"Dec 17 17:27:03 vsrx mgd[1234]: UI_CMDLINE_READ_LINE: User 'alice04', command 'show configuration " + secret + "'",
+		"Dec 17 17:27:04 vsrx jsd[22]: JSD_FOO: User 'alice04' ran stuff " + secret,
+		"Dec 17 17:27:04 vsrx sshd[9]: SSHD_THING: User 'alice04' " + secret,
+		"Dec 17 17:27:04 vsrx mgd[12]: no tag here, User 'bob' " + secret,
+		"Dec 17 17:27:05 vsrx rest[55]: REST_AUTH_FAIL: user 'carol' password=" + secret,
+		"Dec 17 17:27:06 vsrx xnm[7]: XNM_NOUSER: closed " + secret,
+		"Dec 17 17:27:07 vsrx mgd[1]: UI_X: User 'odd name " + secret + "' x",
+		"show log messages | match mgd " + secret,
+	}, "\n")
+	got := l59DeviceTags(raw)
+	want := []string{
+		"mgd: UI_CMDLINE_READ_LINE user=alice04",
+		"jsd: JSD_FOO user=alice04",
+		"rest: REST_AUTH_FAIL user=carol",
+		"xnm: XNM_NOUSER",
+		"mgd: UI_X",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("tags = %q, want %q", got, want)
+	}
+	if strings.Contains(strings.Join(got, "\n"), secret) {
+		t.Error("a message secret survived")
+	}
+}
+
+func TestL59XnmRecord(t *testing.T) {
+	secret := l59FakeValue()
+	scrub := func(s string) string { return l59Scrub(s, []string{secret}) }
+	closed := l59XnmRecord("W", true, 11*time.Second+300*time.Millisecond, "", scrub)
+	for _, w := range []string{"after login: 0 bytes", "channel closed: true", "waited 11s", "W's session closed after 11s with 0 bytes and no rpc-reply"} {
+		if !strings.Contains(closed, w) {
+			t.Errorf("closed record lacks %q: %q", w, closed)
+		}
+	}
+	long := strings.Repeat("z", 500)
+	reply := `<xnm:error><message>denied for ` + secret + ` ` + long + `</message></xnm:error>`
+	rec := l59XnmRecord("W", false, time.Second, reply, scrub)
+	if strings.Contains(rec, secret) || strings.Contains(rec, strings.Repeat("z", 201)) || !strings.Contains(rec, "denied for [redacted]") || !strings.Contains(rec, "elements: xnm:error, message") {
+		t.Errorf("error record: %q", rec)
+	}
+	if strings.Contains(rec, "no rpc-reply") {
+		t.Errorf("an open channel's record states a closed session: %q", rec)
+	}
+}
+
+func TestL59RESTRecord(t *testing.T) {
+	secret := l59FakeValue()
+	scrub := func(s string) string { return l59Scrub(s, []string{secret}) }
+	c := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyC, nil)
+	rec := l59RESTRecord("C", 200, c, time.Second, scrub)
+	if strings.Contains(rec, "srx1") || !strings.Contains(rec, "HTTP 200") || !strings.Contains(rec, "parts 2") || !strings.Contains(rec, "close delimiter: true") || !strings.Contains(rec, "read error: none") {
+		t.Errorf("C's record: %q", rec)
+	}
+	w := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, io.ErrUnexpectedEOF)
+	rec = l59RESTRecord("W", 200, w, 3*time.Second, scrub)
+	for _, s := range []string{"parts 1 (0 bytes, -)", "close delimiter: false", "read error: unexpected EOF", "W's session closed after 3s with 21 bytes and no rpc-reply"} {
+		if !strings.Contains(rec, s) {
+			t.Errorf("W's record lacks %q: %q", s, rec)
+		}
+	}
+	long := strings.Repeat("q", 500)
+	body := "--b\r\n\r\n<xnm:error><message>denied " + secret + " " + long + "</message></xnm:error>\r\n--b--\r\n"
+	e := l59RESTRead(l59FakeMultipartCT("b"), body, nil)
+	rec = l59RESTRecord("W", 200, e, time.Second, scrub)
+	if strings.Contains(rec, secret) || strings.Contains(rec, strings.Repeat("q", 201)) || !strings.Contains(rec, "denied [redacted]") || strings.Contains(rec, "no rpc-reply") {
+		t.Errorf("error record: %q", rec)
+	}
+}

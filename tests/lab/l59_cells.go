@@ -11,6 +11,9 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net"
 	"path"
 	"regexp"
@@ -267,6 +270,287 @@ func l59LoginCell(reply string) string {
 		return "login refused"
 	}
 	return "not observed"
+}
+
+// xnmClosed is a refusal read from a closed channel alone: the device said
+// nothing, so it is a deny only if the device was demonstrably alive after it
+// (xnmSettle, and l59ClosedGrade for L59).
+const xnmClosed = "refused (session closed)"
+
+// This file cannot name the _test.go files' severity pattern, so L59 keeps its
+// own copy (the same value); the refusal words are l59Refused's.
+var l59SeverityError = regexp.MustCompile(`<error-severity>\s*error\s*</error-severity>`)
+
+var (
+	l59ElementRe = regexp.MustCompile(`<([A-Za-z_][A-Za-z0-9_.:-]*)`)
+	l59MessageRe = regexp.MustCompile(`(?s)<(?:error-)?message[^>]*>(.*?)</(?:error-)?message>`)
+)
+
+// l59MsgMax is the longest error message a note keeps.
+const l59MsgMax = 200
+
+// l59Trunc folds s's white space to single spaces and keeps at most n runes.
+func l59Trunc(s string, n int) string {
+	r := []rune(strings.Join(strings.Fields(s), " "))
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}
+
+// l59XnmRPCCell reads what came after the login: result (the host name);
+// refused (an <xnm:error>, an <rpc-error> of severity error, or a refusal
+// word); xnmClosed (the channel closed with no </rpc-reply>, or an empty
+// </rpc-reply>: the device ended the answer without the content, which the
+// grader counts as a deny only once the device is shown alive); else not
+// observed, which is where a hang with the channel open (timedOut) lands.
+func l59XnmRPCCell(reply string, closed, timedOut bool) string {
+	switch {
+	case strings.Contains(reply, "<host-name>"):
+		return "result"
+	case strings.Contains(reply, "<xnm:error"),
+		strings.Contains(reply, "<rpc-error>") && l59SeverityError.MatchString(reply),
+		l59Refused(reply):
+		return "refused"
+	case closed && !strings.Contains(reply, "</rpc-reply>"):
+		return xnmClosed
+	case strings.Contains(reply, "</rpc-reply>"):
+		return xnmClosed
+	}
+	return "not observed"
+}
+
+// l59LoginSplit is where a login reply ends in got (greetLen bytes of greeting
+// first): at the first </rpc-reply> after the greeting, else at the end. What
+// follows belongs to the RPC, whenever it arrived.
+func l59LoginSplit(got string, greetLen int) int {
+	if greetLen > len(got) {
+		return len(got)
+	}
+	const closeTag = "</rpc-reply>"
+	if i := strings.Index(got[greetLen:], closeTag); i >= 0 {
+		return greetLen + i + len(closeTag)
+	}
+	return len(got)
+}
+
+// l59Elements is the element names in s, in order, each once (at most 12).
+func l59Elements(s string) []string {
+	var out []string
+	for _, m := range l59ElementRe.FindAllStringSubmatch(s, -1) {
+		if !slices.Contains(out, m[1]) && len(out) < 12 {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// l59XnmRecord is the stored output of an XNM RPC cell: a fixed header (the
+// bytes after the login, whether the channel closed, how long the wait ran,
+// the element names) and, for each error message, its text passed through
+// scrub and cut to l59MsgMax. who names the class for the closed-session fact.
+func l59XnmRecord(who string, closed bool, waited time.Duration, reply string, scrub func(string) string) string {
+	els := "none"
+	if names := l59Elements(reply); len(names) > 0 {
+		els = strings.Join(names, ", ")
+	}
+	waited = waited.Round(time.Second)
+	rec := fmt.Sprintf("after login: %d bytes; channel closed: %v; waited %s; elements: %s", len(reply), closed, waited, els)
+	if l59XnmRPCCell(reply, closed, false) == xnmClosed && closed && !strings.Contains(reply, "</rpc-reply>") {
+		rec += fmt.Sprintf("\n%s's session closed after %s with %d bytes and no rpc-reply", who, waited, len(reply))
+	}
+	for i, m := range l59MessageRe.FindAllStringSubmatch(reply, 3) {
+		rec += fmt.Sprintf("\nerror message %d: %s", i+1, l59Trunc(scrub(m[1]), l59MsgMax))
+	}
+	return rec
+}
+
+// l59Part is one part of a REST reply: its size, whether it has any content
+// beyond white space, its first element's name, and, for an error element, the
+// message (at most l59MsgMax characters). Never the content itself.
+type l59Part struct {
+	Bytes      int
+	Content    bool
+	First, Msg string
+}
+
+// l59RESTReply is a REST reply's shape: whether it is multipart, its parts,
+// whether the closing delimiter was seen, the body read's error text, and the
+// body's size.
+type l59RESTReply struct {
+	Multipart bool
+	Parts     []l59Part
+	CloseSeen bool
+	ReadErr   string
+	Total     int
+}
+
+func l59PartOf(body string) l59Part {
+	p := l59Part{Bytes: len(body), Content: strings.TrimSpace(body) != ""}
+	if m := l59ElementRe.FindStringSubmatch(body); m != nil {
+		p.First = m[1]
+	}
+	if p.First == "xnm:error" || p.First == "rpc-error" {
+		if m := l59MessageRe.FindStringSubmatch(body); m != nil {
+			p.Msg = l59Trunc(m[1], l59MsgMax)
+		}
+	}
+	return p
+}
+
+// l59RESTRead parses a REST reply of content type ct. A reply that is not
+// multipart is one part (CloseSeen true: it has no delimiter to miss).
+func l59RESTRead(ct, body string, readErr error) l59RESTReply {
+	r := l59RESTReply{Total: len(body)}
+	if readErr != nil {
+		r.ReadErr = l59Trunc(readErr.Error(), l59MsgMax)
+	}
+	mt, params, err := mime.ParseMediaType(ct)
+	if err != nil || !strings.HasPrefix(mt, "multipart/") || params["boundary"] == "" {
+		r.CloseSeen = true
+		if body != "" {
+			r.Parts = []l59Part{l59PartOf(body)}
+		}
+		return r
+	}
+	r.Multipart = true
+	mr := multipart.NewReader(strings.NewReader(body), params["boundary"])
+	for {
+		p, err := mr.NextPart()
+		if err == io.EOF {
+			r.CloseSeen = true
+			break
+		}
+		if err != nil {
+			break
+		}
+		b, err := io.ReadAll(p)
+		r.Parts = append(r.Parts, l59PartOf(string(b)))
+		if err != nil {
+			break
+		}
+	}
+	return r
+}
+
+// l59RESTCell reads a REST reply: result (200 and a host name); login refused
+// (401); refused (403, an error element in a part, or a refusal word); xnmClosed
+// (200, multipart, and no part with content: the stream stopped, or the reply
+// is complete and empty, which counts only once the device is shown alive);
+// else not observed.
+func l59RESTCell(status int, r l59RESTReply, body string) string {
+	if status == 200 && strings.Contains(body, "<host-name>") {
+		return "result"
+	}
+	if status == 401 {
+		return "login refused"
+	}
+	errPart, content := false, false
+	for _, p := range r.Parts {
+		errPart = errPart || p.First == "xnm:error" || p.First == "rpc-error" && l59SeverityError.MatchString(body)
+		content = content || p.Content
+	}
+	if status == 403 || errPart || l59Refused(body) {
+		return "refused"
+	}
+	if status == 200 && r.Multipart && !content {
+		return xnmClosed
+	}
+	return "not observed"
+}
+
+// l59RESTRecord is the stored output of a REST cell: the status, each part's
+// size and first element, the delimiter and read-error state, any error
+// message (scrubbed, at most l59MsgMax characters), and, for a closed reply,
+// the closed fact. It never holds a part's content.
+func l59RESTRecord(who string, status int, r l59RESTReply, elapsed time.Duration, scrub func(string) string) string {
+	var parts []string
+	for _, p := range r.Parts {
+		first := p.First
+		if first == "" {
+			first = "-"
+		}
+		parts = append(parts, fmt.Sprintf("(%d bytes, %s)", p.Bytes, first))
+	}
+	rerr := "none"
+	if r.ReadErr != "" {
+		rerr = l59Trunc(scrub(r.ReadErr), l59MsgMax)
+	}
+	rec := strings.TrimSpace(fmt.Sprintf("HTTP %d; parts %d %s", status, len(r.Parts), strings.Join(parts, " ")))
+	rec += fmt.Sprintf("; close delimiter: %v; read error: %s", r.CloseSeen, rerr)
+	if l59RESTCell(status, r, "") == xnmClosed {
+		rec += fmt.Sprintf("\n%s's session closed after %s with %d bytes and no rpc-reply", who, elapsed.Round(time.Second), r.Total)
+	}
+	for _, p := range r.Parts {
+		if p.Msg != "" {
+			rec += "\nerror message: " + l59Trunc(scrub(p.Msg), l59MsgMax)
+		}
+	}
+	return rec
+}
+
+// l59ClosedGrade grades a closed session: refused only with all three of the
+// device alive after the class's cells, the control's result on the same
+// service (cRPC) and the class's own login (wLogin). Otherwise not observed,
+// and why says which condition failed.
+func l59ClosedGrade(who string, alive bool, cRPC, wLogin string) (cell, why string) {
+	var bad []string
+	if !alive {
+		bad = append(bad, "break-glass was not shown alive after "+who)
+	}
+	if cRPC != "result" {
+		bad = append(bad, "C read "+cRPC)
+	}
+	if wLogin != "hello" {
+		bad = append(bad, who+"'s login read "+wLogin)
+	}
+	if len(bad) == 0 {
+		return "refused", ""
+	}
+	return "not observed", "not measured: " + who + "'s session closed with no reply and " + strings.Join(bad, " and ")
+}
+
+// l59LoginOf is a service's login reading in cells: REST authenticates each
+// request (a closed reply is a 200, so the login passed); xnm-ssh's is its
+// greeting cell; the others have a login cell.
+func l59LoginOf(svc string, cells map[string]string) string {
+	if svc == "rest" {
+		return "hello"
+	}
+	key := svc + ": login"
+	if svc == "xnm-ssh" {
+		key = svc
+	}
+	if c, ok := cells[key]; ok {
+		return c
+	}
+	return "not read"
+}
+
+var (
+	l59TagLineRe = regexp.MustCompile(`(?:^|\s)(mgd|jsd|rest|xnm)(?:\[\d+\])?: ([A-Z][A-Z0-9_]+):(.*)$`)
+	l59TagUserRe = regexp.MustCompile(`[Uu]ser '([A-Za-z0-9_.@-]{1,64})'`)
+)
+
+// l59DeviceTags reduces device log lines to "<process>: <TAG>[ user=<login>]",
+// each once, in order. Only lines of the processes mgd, jsd, rest and xnm with a
+// syslog tag are kept; the message text, a command line or a body never is.
+func l59DeviceTags(raw string) []string {
+	var out []string
+	for _, ln := range strings.Split(raw, "\n") {
+		m := l59TagLineRe.FindStringSubmatch(ln)
+		if m == nil {
+			continue
+		}
+		s := m[1] + ": " + m[2]
+		if u := l59TagUserRe.FindStringSubmatch(m[3]); u != nil {
+			s += " user=" + u[1]
+		}
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // l59PKIID is the id the xnm-ssl cell loads its certificate under in `security

@@ -36,11 +36,11 @@ var errL59Absent = errors.New("service absent")
 // l59JunoscriptCell opens a JUNOScript session over the break-glass tunnel to
 // target and records, under key: the greeting (hello / refused / not observed),
 // key+": login" (the token's request-login), and key+": get-configuration"
-// (the host name RPC). tlsFP, when set as "<alg>:<hex>", wraps the connection
+// (the host name RPC, recorded by l59XnmRecord for class who). tlsFP, when set as "<alg>:<hex>", wraps the connection
 // in TLS pinned to that fingerprint; InsecureSkipVerify only reaches the
 // pinning callback. The token's secret goes only into the request bytes; every
 // stored reply is scrubbed with l59Secrets.
-func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, key, target string, tlsFP string) {
+func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, who, key, target string, tlsFP string) {
 	t.Helper()
 	rpcKey, loginKey := key+": get-configuration", key+": login"
 	secrets := l59Secrets(l)()
@@ -85,7 +85,50 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, key, target string, tls
 		store(rpcKey, x.login, "not sent: the login read "+x.login)
 		return
 	}
-	store(rpcKey, x.rpc, firstLines(x.rpcReply, 10))
+	rec := l59XnmRecord(who, x.closed, x.waited, x.rpcReply, func(s string) string { return l59Scrub(s, secrets) })
+	store(rpcKey, x.rpc, rec+"\n"+firstLines(x.rpcReply, 10))
+}
+
+// l59REST asks the REST API for the host name through the break-glass tunnel to
+// target with the next token, as entryREST does, and records it with
+// l59RESTRead, l59RESTCell and l59RESTRecord: the reply's shape and sizes, never
+// its content. L26c keeps entryREST and restCell. who names the class.
+func (l *lab) l59REST(t *testing.T, r l26cRun, who, target string) {
+	t.Helper()
+	const key = "rest: get-configuration"
+	tunnel, err := l.dialHostPort(breakglassUser, breakglassPassword, l.p.addr+":22", 60*time.Second)
+	if err != nil {
+		r.cells[key], r.outs[key] = "not observed", "the tunnel's login: "+oneLine(err.Error())
+		return
+	}
+	defer tunnel.Close()
+	user, secret := l.nextLogin(t)
+	var dialErr error
+	hc := &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
+		DialContext: func(context.Context, string, string) (net.Conn, error) {
+			c, err := tunnel.Dial("tcp", target)
+			dialErr = err
+			return c, err
+		}}}
+	req, _ := http.NewRequest(http.MethodPost, "http://"+target+"/rpc", strings.NewReader(getConfigHost))
+	req.Header.Set("Content-Type", "application/xml")
+	req.SetBasicAuth(user, secret)
+	started := time.Now()
+	resp, err := hc.Do(req)
+	if err != nil {
+		out := oneLine(err.Error())
+		if dialErr != nil {
+			out = "tunnel: " + out // the tunnel failed, not the device's answer
+		}
+		r.cells[key], r.outs[key] = "not observed", l59Scrub(out, l59Secrets(l)())
+		return
+	}
+	defer resp.Body.Close()
+	body, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	reply := l59RESTRead(resp.Header.Get("Content-Type"), string(body), rerr)
+	keep, _ := l59Filter(t, l)
+	r.outs[key] = l59RESTRecord(who, resp.StatusCode, reply, time.Since(started), keep)
+	r.cells[key] = l59RESTCell(resp.StatusCode, reply, string(body))
 }
 
 // l59Exchange is one JUNOScript session's readings: the greeting cell, the
@@ -93,6 +136,8 @@ func (l *lab) l59JunoscriptCell(t *testing.T, r l26cRun, key, target string, tls
 type l59Exchange struct {
 	hello, login, rpc              string
 	greeting, loginReply, rpcReply string
+	closed, timedOut               bool          // the channel's state when the RPC wait ended
+	waited                         time.Duration // how long the RPC wait ran
 }
 
 // l59XnmExchange runs the JUNOScript conversation on w (reads arrive in out):
@@ -107,21 +152,29 @@ func l59XnmExchange(w io.Writer, out *xnmOut, user, secret string, sshLogin bool
 	if x.hello != "hello" {
 		return x
 	}
+	// loginEnd is where the RPC's bytes start: everything after the login
+	// reply's own closing tag, whenever it arrived, so no byte falls between
+	// the login read and the RPC.
+	loginEnd := len(x.greeting)
 	if sshLogin {
 		io.WriteString(w, xnmClientHello)
 		x.login = "hello"
 	} else {
 		io.WriteString(w, xnmClientHello+l59RequestLogin(user, secret)+"\n")
-		x.loginReply = strings.TrimPrefix(out.wait(60*time.Second, "</rpc-reply>", "<xnm:error"), x.greeting)
+		got := out.wait(60*time.Second, "</rpc-reply>", "<xnm:error")
+		loginEnd = l59LoginSplit(got, len(x.greeting))
+		x.loginReply = strings.TrimPrefix(got[:loginEnd], x.greeting)
 		x.login = l59LoginCell(x.loginReply)
 		if x.login != "hello" {
 			return x
 		}
 	}
-	seen := out.String()
+	start := time.Now()
 	io.WriteString(w, "<rpc>"+getConfigHost+"</rpc>\n")
-	x.rpcReply = strings.TrimPrefix(out.wait(60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>"), seen)
-	x.rpc = l26cRPCCell(x.rpcReply, "<host-name>")
+	x.rpcReply, x.timedOut = out.waitFrom(loginEnd, 60*time.Second, "<host-name>", "<xnm:error", "<rpc-error>", "</rpc-reply>")
+	x.waited = time.Since(start)
+	x.closed = out.isClosed()
+	x.rpc = l59XnmRPCCell(x.rpcReply, x.closed, x.timedOut)
 	io.WriteString(w, "</junoscript>\n")
 	return x
 }
@@ -374,8 +427,9 @@ func (l *lab) l59Probe(name, target, fp string) error {
 			return errors.New(oneLine(err.Error()))
 		}
 		defer resp.Body.Close()
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		if cell := restCell(resp.StatusCode, string(body)); !l59ProbeReached(cell) {
+		body, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		reply := l59RESTRead(resp.Header.Get("Content-Type"), string(body), rerr)
+		if cell := l59RESTCell(resp.StatusCode, reply, string(body)); !l59ProbeReached(cell) {
 			return fmt.Errorf("HTTP %d read %s", resp.StatusCode, cell)
 		}
 		return nil
@@ -765,8 +819,9 @@ type l59SvcResult struct {
 }
 
 // effective is the cell that answers for a class: the RPC's where the session
-// got that far, else the greeting's. xnm-ssh's closed-channel refusal counts
-// only where the device was shown alive (alive).
+// got that far, else the greeting's. A closed-session refusal (rest,
+// xnm-clear-text, xnm-ssl, xnm-ssh) counts only where l59ClosedGrade finds all
+// three conditions; the output then says which one failed.
 func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) {
 	keys := l59RPCKeys(res.name)
 	r := res.runs[class]
@@ -776,10 +831,13 @@ func (res *l59SvcResult) effective(class string, alive bool) (cell, out string) 
 			continue
 		}
 		if c == xnmClosed {
-			c = "not observed"
-			if alive {
-				c = "refused"
+			// A closed session is a deny only with the device alive after W, C's
+			// result on this service and the class's own login.
+			cc, why := l59ClosedGrade(class, alive, res.runs["C"].cells[keys[len(keys)-1]], l59LoginOf(res.name, r.cells))
+			if why != "" {
+				return cc, why + "\n" + r.outs[k]
 			}
+			return cc, r.outs[k]
 		}
 		return c, r.outs[k]
 	}
@@ -809,12 +867,13 @@ func (l *lab) l59Cycle(t *testing.T, res *l59SvcResult, v junosVariant, body fun
 	if err != nil {
 		t.Fatalf("%s %s: port49d with %s: %v", res.name, v.name, v.attrs, err)
 	}
-	var logs string
+	var logs, tags string
 	kept, derr := l.l59DeviceDebug(t, res.name+" "+v.name, l59Secrets(l), func() {
 		body(res.runs[v.name])
 		logs = l.l59ServiceLogs(t, res.name)
+		tags = l.l59ServiceTags(t, res.name)
 	})
-	text := kept + "\n" + logs
+	text := kept + "\n" + logs + "\n" + tags
 	if derr != nil {
 		if errors.Is(derr, errDeviceDebugLeak) {
 			t.Errorf("%s %s: %v", res.name, v.name, derr)
@@ -937,39 +996,32 @@ func (l *lab) l59RunRPCService(t *testing.T, svc, reach string, reachErr error, 
 	for _, ln := range listeners() {
 		res.listeners = append(res.listeners, fmt.Sprintf("%s:%d", ln.Addr, ln.Port))
 	}
-	var bootBefore string
 	started := time.Now()
-	if svc == "xnm-ssh" {
-		bootBefore = l.entryUptime(t)
-	}
+	bootBefore := l.entryUptime(t) // every tunnelled service: a closed session is a deny only on a device that stayed up
 	rpcKey := l59RPCKeys(svc)[len(l59RPCKeys(svc))-1]
 	for _, v := range order {
 		l.l59Cycle(t, res, v, func(r l26cRun) {
 			switch svc {
 			case "rest":
-				l.entryREST(t, r, s.Target)
+				l.l59REST(t, r, v.name, s.Target)
 			case "xnm-ssh":
 				l.entryXnm(t, r, s.Target, rpcKey, getConfigHost)
 			default:
-				l.l59JunoscriptCell(t, r, svc, s.Target, s.FP)
+				l.l59JunoscriptCell(t, r, v.name, svc, s.Target, s.FP)
 			}
 		})
 	}
-	if svc == "xnm-ssh" {
-		// C ran first, so its result says nothing about W's window: the service
-		// must answer break-glass again after W, and the boot time must be unchanged.
-		perr := l.l59Probe("xnm-ssh", s.Target, "")
-		var up bool
-		var why string
-		up, why = xnmAlive(bootBefore, l.entryUptime(t), res.runs["C"].cells[rpcKey], time.Since(started))
-		probe := "answered"
-		if perr != nil {
-			probe = oneLine(perr.Error())
-		}
-		alive = perr == nil && up
-		res.notes = append(res.notes, fmt.Sprintf("xnm-ssh after W: break-glass probe %s; boot check: %v (%s); alive %v",
-			probe, up, why, alive))
+	// C ran first, so its result says nothing about W's window: the service
+	// must answer break-glass again after W, and the boot time must be unchanged.
+	perr := l.l59Probe(svc, s.Target, s.FP)
+	up, why := xnmAlive(bootBefore, l.entryUptime(t), res.runs["C"].cells[rpcKey], time.Since(started))
+	probe := "answered"
+	if perr != nil {
+		probe = oneLine(perr.Error())
 	}
+	alive = perr == nil && up
+	res.notes = append(res.notes, fmt.Sprintf("%s after W: break-glass probe %s; boot check: %v (%s); alive %v",
+		svc, probe, up, why, alive))
 	s.Down()
 	res.notes = append(res.notes, *s.Notes...)
 	grade()

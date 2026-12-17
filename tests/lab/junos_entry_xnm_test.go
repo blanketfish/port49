@@ -193,11 +193,6 @@ func xnmFirstCell(greeting string, closed, permitted bool) string {
 	return cell
 }
 
-// xnmClosed is a refusal read from a closed channel alone: the device said
-// nothing, so it is a deny only if the device was demonstrably alive after it
-// (xnmSettle).
-const xnmClosed = "refused (session closed)"
-
 // xnmAlive says whether the device demonstrably stayed up across the xnm-ssh
 // cells: the control got a result after W's cells, and the boot time read
 // before W and after C is the same one. A boot time that cannot be read, or
@@ -316,6 +311,29 @@ func (o *xnmOut) wait(d time.Duration, want ...string) string {
 		got := o.String()
 		if containsAny(strings.ToLower(got), want) || o.isClosed() || time.Now().After(deadline) {
 			return got
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// waitFrom is wait over the bytes from offset from on: it returns them once
+// they hold one of want (compared in lower case) or the channel has closed
+// (timedOut false), or when d has passed (timedOut true). Bytes before from
+// never end the wait.
+func (o *xnmOut) waitFrom(from int, d time.Duration, want ...string) (tail string, timedOut bool) {
+	deadline := time.Now().Add(d)
+	for {
+		closed := o.isClosed() // read first: a close seen here has all its bytes in the buffer
+		got := o.String()
+		if from > len(got) {
+			from = len(got)
+		}
+		tail = got[from:]
+		if containsAny(strings.ToLower(tail), want) || closed {
+			return tail, false
+		}
+		if time.Now().After(deadline) {
+			return tail, true
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

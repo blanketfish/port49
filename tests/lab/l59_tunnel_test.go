@@ -270,6 +270,40 @@ func (l *lab) l59ServiceLog(t *testing.T, match string, secrets func() []string)
 	return fmt.Sprintf("%s\nfilter drops: %s", string(kept), drops.String())
 }
 
+// l59ServiceTags is which syslog tags the service's processes (mgd, jsd, rest,
+// xnm) logged recently, with the login name, so a cell's note says what the
+// device did with W's RPC. The raw lines stay in this function: l59DeviceTags
+// keeps the tag token and the login name only, never message text, a command
+// line or a body, and each kept line is scrubbed once more.
+func (l *lab) l59ServiceTags(t *testing.T, svc string) string {
+	t.Helper()
+	c := l.l59BreakGlassCLI(t, "the service tags")
+	defer c.Close()
+	secrets := l59Secrets(l)()
+	var b strings.Builder
+	for _, w := range l59LogWords(svc) {
+		switch w {
+		case "mgd", "jsd", "rest", "xnm":
+		default:
+			continue
+		}
+		cmd := fmt.Sprintf("show log messages | match \"%s\" | last 60", w)
+		out, err := c.sendExpect(cmd, 90*time.Second, junosOpPrompt)
+		if err != nil {
+			// A fixed string: the error carries the unfiltered tail of raw lines.
+			fmt.Fprintf(&b, "match %s: not read within 90s\n", w)
+			continue
+		}
+		for _, tag := range l59DeviceTags(out) {
+			b.WriteString(l59Scrub(tag, secrets) + "\n")
+		}
+	}
+	if b.Len() == 0 {
+		return "device tags: none"
+	}
+	return "device tags (syslog tag and login name only):\n" + b.String()
+}
+
 // l59Secrets is ddKnownSecrets(poolSecrets()), so the shared lab secret is always
 // in the list, plus, for each minted pair, the base64 of user:token (the REST
 // basic-auth form), which a log or a header can carry.
