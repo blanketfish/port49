@@ -1695,7 +1695,8 @@ func TestL59RESTRecord(t *testing.T) {
 
 // A reply whose body has a host name but whose parts hold no content (the
 // shape the lab's C replies had: one empty part, 270 bytes) is graded result,
-// and its record shows that result, not a closed session.
+// and its record shows that result and where the host name sits, not a closed
+// session.
 func TestL59RESTRecordShowsCResultWhenPartsAreEmpty(t *testing.T) {
 	scrub := func(s string) string { return s }
 	body := "preamble <host-name>srx1</host-name>\r\n--b\r\n\r\n--b--\r\n"
@@ -1708,8 +1709,29 @@ func TestL59RESTRecordShowsCResultWhenPartsAreEmpty(t *testing.T) {
 		t.Fatalf("cell %q, want result", cell)
 	}
 	rec := l59RESTRecord("C", 200, r, cell, time.Second, scrub)
-	if strings.Contains(rec, "no rpc-reply") || strings.Contains(rec, "closed") || !strings.Contains(rec, "host name outside any part's content") || !strings.Contains(rec, "result") || strings.Contains(rec, "srx1") {
-		t.Errorf("C's record: %q", rec)
+	want := fmt.Sprintf("host name in preamble at byte 9 of %d", len(body))
+	if strings.Contains(rec, "no rpc-reply") || !strings.Contains(rec, want) || strings.Contains(rec, "srx1") {
+		t.Errorf("C's record lacks %q or leaks: %q", want, rec)
+	}
+}
+
+// The host name's region is named from the delimiters, and only its position
+// is recorded.
+func TestL59HostPos(t *testing.T) {
+	ct := l59FakeMultipartCT("b")
+	h := "<host-name>x</host-name>"
+	for name, c := range map[string]struct{ ct, body, want string }{
+		"preamble":   {ct, "pre " + h + "\r\n--b\r\n\r\n--b--\r\n", "preamble at byte 4"},
+		"part 1":     {ct, "--b\r\nContent-Type: a/b\r\n\r\n" + h + "\r\n--b--\r\n", "part 1 at byte 26"},
+		"part 2":     {ct, "--b\r\n\r\n\r\n--b\r\n\r\n" + h + "\r\n--b--\r\n", "part 2 at byte 16"},
+		"epilogue":   {ct, "--b\r\n\r\n\r\n--b--\r\n" + h + "\r\n", "epilogue at byte 16"},
+		"not multi":  {"application/xml", "<a>" + h, "body at byte 3"},
+		"absent":     {ct, "--b\r\n\r\n--b--\r\n", ""},
+		"no newline": {ct, "--b--" + h, "epilogue at byte 5"},
+	} {
+		if got := l59HostPos(c.ct, c.body); got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
 	}
 }
 

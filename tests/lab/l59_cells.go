@@ -392,6 +392,46 @@ type l59RESTReply struct {
 	Total     int
 	// ReadTimeout is whether the body read ended on a timeout.
 	ReadTimeout bool
+	// HostPos is "" when the body has no <host-name>, else where its first
+	// occurrence sits: "<region> at byte <offset>", the region being the
+	// preamble, part N, the epilogue, or the body of a reply that is not
+	// multipart. Position only, never content.
+	HostPos string
+}
+
+// l59HostPos locates the first "<host-name>" in a REST body by multipart
+// region. A delimiter is "--" and the boundary at the start of a line; the
+// closing one ends in "--". Text before the first delimiter is the preamble,
+// text after the closing one the epilogue.
+func l59HostPos(ct, body string) string {
+	i := strings.Index(body, "<host-name>")
+	if i < 0 {
+		return ""
+	}
+	mt, params, err := mime.ParseMediaType(ct)
+	if err != nil || !strings.HasPrefix(mt, "multipart/") || params["boundary"] == "" {
+		return fmt.Sprintf("body at byte %d", i)
+	}
+	delim := "--" + params["boundary"]
+	region, parts := "preamble", 0
+	for off := 0; off < i; {
+		end := strings.IndexByte(body[off:], '\n')
+		line := body[off:]
+		next := len(body)
+		if end >= 0 {
+			line, next = body[off:off+end], off+end+1
+		}
+		if strings.HasPrefix(line, delim) {
+			if strings.HasPrefix(line[len(delim):], "--") {
+				region = "epilogue"
+			} else {
+				parts++
+				region = fmt.Sprintf("part %d", parts)
+			}
+		}
+		off = next
+	}
+	return fmt.Sprintf("%s at byte %d", region, i)
 }
 
 func l59PartOf(body string) l59Part {
@@ -410,7 +450,7 @@ func l59PartOf(body string) l59Part {
 // l59RESTRead parses a REST reply of content type ct. A reply that is not
 // multipart is one part (CloseSeen true: it has no delimiter to miss).
 func l59RESTRead(ct, body string, readErr error) l59RESTReply {
-	r := l59RESTReply{Total: len(body)}
+	r := l59RESTReply{Total: len(body), HostPos: l59HostPos(ct, body)}
 	if readErr != nil {
 		r.ReadErr = l59Trunc(readErr.Error(), l59RawMax)
 		var ne net.Error
@@ -477,9 +517,9 @@ func l59RESTCell(status int, r l59RESTReply, body string) string {
 // l59RESTRecord is the stored output of a REST cell: the status, each part's
 // size and first element, the delimiter and read-error state, any error
 // message (scrubbed, at most l59MsgMax characters), and, for a closed reply,
-// the closed fact, or, for a reply that holds a host name where no part has
-// content, the result fact. cell is l59RESTCell's reading of the same reply,
-// body included. It never holds a part's content.
+// the closed fact, and where the first host name sits (region and byte
+// offset). cell is l59RESTCell's reading of the same reply, body included. It
+// never holds a part's content.
 func l59RESTRecord(who string, status int, r l59RESTReply, cell string, elapsed time.Duration, scrub func(string) string) string {
 	var parts []string
 	for _, p := range r.Parts {
@@ -495,16 +535,11 @@ func l59RESTRecord(who string, status int, r l59RESTReply, cell string, elapsed 
 	}
 	rec := strings.TrimSpace(fmt.Sprintf("HTTP %d; parts %d %s", status, len(r.Parts), strings.Join(parts, " ")))
 	rec += fmt.Sprintf("; close delimiter: %v; read error: %s", r.CloseSeen, rerr)
-	content := false
-	for _, p := range r.Parts {
-		content = content || p.Content
-	}
-	switch {
-	case cell == xnmClosed:
+	if cell == xnmClosed {
 		rec += fmt.Sprintf("\n%s's session closed after %s with %d bytes and no rpc-reply", who, elapsed.Round(time.Second), r.Total)
-	case cell == "result" && !content:
-		// The grader saw a host name in the body, yet no part has content: it sits outside the parts.
-		rec += fmt.Sprintf("\n%s's reply carried a host name outside any part's content (%d bytes): result", who, r.Total)
+	}
+	if r.HostPos != "" {
+		rec += fmt.Sprintf("\n%s's reply: host name in %s of %d", who, r.HostPos, r.Total)
 	}
 	for _, p := range r.Parts {
 		if p.Msg != "" {
