@@ -3266,7 +3266,10 @@ labpcap audit fails.
 - **Lab, unassigned:** §15 L40 closed 2026-12-06 (`tests/lab/results/L40-juniper_*.md`): a Junos
   session is re-authorized once, one interval after login, and not again on either image. §15 L93 closed
   2026-12-07 (`tests/lab/results/L93-cisco_xrd.md`): on XRd over plain TCP an authentication ERROR is final;
-  break-glass is refused until port49d stops.
+  break-glass is refused until port49d stops. §15 L59 closed 2026-12-17 (`tests/lab/results/L59-*-juniper_*.md`):
+  under set 1.2.0's reply REST, the XML API and `outbound-ssh` are closed, `/config` is unreadable over
+  `scp`, `sftp` and `ftp`, `xml-mode netconf` is refused with NETCONF off, and a readonly can write a file
+  with `| save` or the pager's `s`, on both images.
 - **7f:**
   - Go-dark proper: the N-failures/M-passes listener control replaces Ruling 11's coarse
     close-and-wait.
@@ -5848,16 +5851,10 @@ each task reviewed, most through one to three fix rounds. The ledger is
   device refuses `show configuration` for that readonly (measured), and lists it among the probe
   commands the device refuses.
 - **Carried:**
-  - **L59's REST cell and its harness item:** the lab's tunnel reached REST in no cell, the
-    control's included. The parked fix is binding REST to the management address the tunnel
-    reaches (not 127.0.0.1), so the control reaches it first. `rest` stays failing.
-  - **L59's other cells:** the XML API (`xnm-ssh`, `xnm-ssl`, `xnm-clear-text`), `outbound-ssh`,
-    file reads of `/config` (`scp`, `sftp`, `ftp`) past a configuration deny, and the NETCONF-off
-    `xml-mode` cell. Unmeasured: nothing here asserts them closed.
-  - **L59's pager save:** under the narrow readonly on vSRX 21.4R3.15 a probe typed into a
-    `---(more)---` pager and its `s` saved the paged output to a file. Seen once and uncaptured;
-    `s` or a `| save` pipe writing under a readonly is unmeasured. Docs must not say a readonly
-    cannot write files until L59 closes.
+  - **L59 (closed 2026-12-17):** REST, the XML API, `outbound-ssh`, the `/config` file reads and
+    the NETCONF-off `xml-mode` cell were measured, and a readonly writes a file with `| save` or
+    the pager's `s` (`tests/lab/results/L59-*-juniper_*.md`). `rest`, the XML API and
+    `outbound-ssh` still fail check-config; passing them is a later plan's call.
   - **`display inheritance` and a parked group:** whether it prints a `deactivate` or `protect
     apply-groups` line is unmeasured (review M4). check-config refuses one; its message names a
     parked group application as a cause and the remedy. The cell is `set apply-groups
@@ -5865,11 +5862,9 @@ each task reviewed, most through one to three fix rounds. The ledger is
     session cells (the group grants `all`).
   - **`entryServices`** (Task 7b): an operator's benign service missing from it gets a finding; each
     addition names its source, as the list's comment does.
-  - **L59 harness, xnm cells** (Task 2 re-review M1): an mgd crash or restart before the C cell
-    could misread a closed xnm cell. The xnm cells closed nothing in this plan (the XML API moved
-    to L59 and still fails check-config), so the risk lands only when L59 runs them.
-  - **REST reachability harness:** REST binds the management address, not 127.0.0.1 (see the REST
-    item above); `rest` fails check-config meanwhile, which is fail-closed.
+  - **L59 harness, xnm cells** (Task 2 re-review M1): closed with L59 on 2026-12-17.
+  - **REST reachability harness:** closed with L59 on 2026-12-17 (the lab adds `lo0.0` 127.0.0.1/32
+    for the run); `rest` fails check-config, which is fail-closed.
   - **The redundant `set +cli` alternative** (Task 5b M4, 24 B beside `set` in the readonly deny):
     removing it changes what 1.2.0 sends, and that exact reply is what Task 9 measured end to end
     (`L26c-projected-*`, L58 G5). It fits the budget (170 B). Fold it into the next lab rerun of
@@ -5949,17 +5944,17 @@ each task reviewed, most through one to three fix rounds. The ledger is
     once; different files for one device are each checked. It prints `batch: N configurations
     checked, M failed`, lists the failed files, and exits 1 if any failed.
   - **Management services under 1.2.0.** NETCONF no longer fails check-config. Under `system
-    services`, `netconf`, `ssh` (with any option, `sftp-server` included: provisional on L59) and
+    services`, `netconf`, `ssh` (with any option, `sftp-server` included; L59 measured `/config` unreadable over sftp) and
     `telnet` pass with any option, and so do `database-replication`, `dhcp`, `dhcp-local-server`,
-    `dns`, `dynamic-dns`, `finger`, `ftp` (provisional on L59), `static-subscribers`,
+    `dns`, `dynamic-dns`, `finger`, `ftp` (L59 measured `/config` unreadable over ftp), `static-subscribers`,
     `subscriber-management` and `subscriber-management-helper`. Any other service there fails, and
     the finding quotes it: `service-deployment`, `outbound-https`, `tftp-server` or one port49 has
     never heard of. If one of yours serves no management session, report it and it is added with its
     source. A service under `routing-instances` is judged like a top-level one, under both sets
     (under 1.1.0 it was not read before). REST (`rest`), J-Web (`web-management`), JET/gRPC
     (`extension-service`), the XML API (`xnm-ssh`, `xnm-ssl`, `xnm-clear-text`) and `outbound-ssh`
-    still fail wherever they are written. REST and the XML API are unmeasured (L59, open); they stay
-    findings until a lab cell measures the `junoscript` deny closing each.
+    still fail wherever they are written. L59 (closed 2026-12-17) measured the `junoscript` deny
+    closing REST and the XML API; they stay findings until a plan passes them.
   - **No new reason code, metric or config key in `port49d.yaml`.** The decision log records the
     reply as before; the `junoscript` deny appears in it.
 

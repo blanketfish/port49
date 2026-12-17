@@ -69,8 +69,10 @@ The login classes and the remote template user are not in the files. They come f
 !!! warning "Unmeasured: the local-password fall-through under tacplus alone, and list handling"
     That a login port49 denies falls through to a local password when `password` is listed after `tacplus`, that `authentication-order tacplus` alone refuses a denied login with no fall-through, that `set` on the list adds to it so a device already holding `[ tacplus password ]` keeps `password` (the reference file deletes the list first), and that on 23.4 and on vSRX break-glass lands about 7 s into a store hang, are reported in the reference README and the file's comments. None of these is confirmed here against a note line, and no device debug was captured. Treat them as expectations and check the order with `show configuration system authentication-order` after you load the file.
 
-!!! warning "Unmeasured: how far the junoscript deny reaches"
-    Whether the `junoscript` deny also closes REST, the XML API, `outbound-ssh` and `scp` is unknown ([L59](../../reference/lab-register.md#l59), open), and so is what these replies do on a Junos release or hardware family the lab did not run.
+!!! note "Measured: how far the junoscript deny reaches"
+    Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed on both images, and `xnm-ssh` is not on these releases ([L59](../../reference/lab-register.md#l59), closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty body on REST, a session that closes with no `rpc-reply` on the XML API. A user without the deny gets the configuration. With NETCONF off, `xml-mode netconf` was refused. A readonly or operator could not read `/config` over `scp`, `sftp` or `ftp`, because the class bits refuse the file.
+
+    A readonly can write a file: `| save` and the pager's `s` both worked for the narrow readonly and for the readonly that denies `show configuration`. The lab measured vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 only; other releases and hardware are unmeasured.
 
 !!! warning "Unmeasured: SRX hardware command denies"
     An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as `show configuration security` was not enforced and that regex denies of `xml-mode` did not stop `xml-mode netconf` ([operator-reported note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md)). The lab did not run those commands on hardware.

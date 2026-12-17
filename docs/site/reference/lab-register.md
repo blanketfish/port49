@@ -386,9 +386,9 @@ Results notes: [L58-juniper_vjunos-router.md](https://github.com/blanketfish/por
 
 ### [L59](#l59) {#l59}
 
-**Open.** What plan 9b1 left unmeasured of [L26c](#l26c), under a reply carrying set 1.2.0's entry denies (`junoscript `, `op `) beside a deny of `show configuration` beneath `view-configuration`, each against a control with the same bits and no deny that reaches the service …
+**Closed**, measured 2026-12-17. What plan 9b1 left unmeasured of [L26c](#l26c), under a reply carrying set 1.2.0's entry denies (`junoscript `, `op `) beside a deny of `show configuration` beneath `view-configuration`, each against a control with the same bits and no deny that reaches the service …
 
-No results note yet.
+Results notes: [L59-cli-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-cli-juniper_vjunos-router.md), [L59-cli-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-cli-juniper_vsrx.md), [L59-files-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-files-juniper_vjunos-router.md), [L59-files-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-files-juniper_vsrx.md), [L59-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-juniper_vjunos-router.md), [L59-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-juniper_vsrx.md)
 
 ### [L60](#l60) {#l60}
 
