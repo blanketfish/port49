@@ -131,8 +131,9 @@ func (l *lab) l59REST(t *testing.T, r l26cRun, who, target string) {
 	body, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	reply := l59RESTRead(resp.Header.Get("Content-Type"), string(body), rerr)
 	keep, _ := l59Filter(t, l)
-	r.outs[key] = l59RESTRecord(who, resp.StatusCode, reply, time.Since(started), keep)
-	r.cells[key] = l59RESTCell(resp.StatusCode, reply, string(body))
+	cell := l59RESTCell(resp.StatusCode, reply, string(body))
+	r.outs[key] = l59RESTRecord(who, resp.StatusCode, reply, cell, time.Since(started), keep)
+	r.cells[key] = cell
 }
 
 // l59Exchange is one JUNOScript session's readings: the greeting cell, the

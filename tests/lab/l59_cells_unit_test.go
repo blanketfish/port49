@@ -1581,7 +1581,8 @@ func TestL59RESTRecordScrubsBeforeCut(t *testing.T) {
 	for name, v := range map[string]string{"literal 11 chars shown": fake, "base64 11 chars shown": b64} {
 		msg := strings.Repeat("lorem ", 31) + "xyz" + v + " tail"
 		body := "--b\r\n\r\n<xnm:error><message>" + msg + "</message></xnm:error>\r\n--b--\r\n"
-		rec := l59RESTRecord("W", 200, l59RESTRead(l59FakeMultipartCT("b"), body, nil), time.Second, scrub)
+		rr := l59RESTRead(l59FakeMultipartCT("b"), body, nil)
+		rec := l59RESTRecord("W", 200, rr, l59RESTCell(200, rr, body), time.Second, scrub)
 		for _, w := range []string{fake[:4], b64[:4]} {
 			if strings.Contains(rec, w) {
 				t.Errorf("%s: a prefix %q survived: %q", name, w, rec)
@@ -1598,7 +1599,7 @@ func TestL59RESTRecordScrubsBeforeCut(t *testing.T) {
 	// The same for a read error, and the raw text is bounded at 4 KiB.
 	rerr := errors.New(strings.Repeat("lorem ", 31) + "xyz" + fake)
 	rr := l59RESTRead(l59FakeMultipartCT("b"), l59RESTBodyW, rerr)
-	if rec := l59RESTRecord("W", 200, rr, time.Second, scrub); strings.Contains(rec, fake[:4]) {
+	if rec := l59RESTRecord("W", 200, rr, l59RESTCell(200, rr, l59RESTBodyW), time.Second, scrub); strings.Contains(rec, fake[:4]) {
 		t.Errorf("read error prefix survived: %q", rec)
 	}
 	big := l59RESTRead(l59FakeMultipartCT("b"), "--b\r\n\r\n<xnm:error><message>"+strings.Repeat("m", 9000)+"</message></xnm:error>\r\n--b--\r\n", nil)
@@ -1672,12 +1673,12 @@ func TestL59RESTRecord(t *testing.T) {
 	secret := l59FakeValue()
 	scrub := func(s string) string { return l59Scrub(s, []string{secret}) }
 	c := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyC, nil)
-	rec := l59RESTRecord("C", 200, c, time.Second, scrub)
+	rec := l59RESTRecord("C", 200, c, l59RESTCell(200, c, l59RESTBodyC), time.Second, scrub)
 	if strings.Contains(rec, "srx1") || !strings.Contains(rec, "HTTP 200") || !strings.Contains(rec, "parts 2") || !strings.Contains(rec, "close delimiter: true") || !strings.Contains(rec, "read error: none") {
 		t.Errorf("C's record: %q", rec)
 	}
 	w := l59RESTRead(l59FakeMultipartCT(l59FakeBoundary), l59RESTBodyW, io.ErrUnexpectedEOF)
-	rec = l59RESTRecord("W", 200, w, 3*time.Second, scrub)
+	rec = l59RESTRecord("W", 200, w, l59RESTCell(200, w, l59RESTBodyW), 3*time.Second, scrub)
 	for _, s := range []string{"parts 1 (0 bytes, -)", "close delimiter: false", "read error: unexpected EOF", "W's session closed after 3s with 21 bytes and no rpc-reply"} {
 		if !strings.Contains(rec, s) {
 			t.Errorf("W's record lacks %q: %q", s, rec)
@@ -1686,9 +1687,29 @@ func TestL59RESTRecord(t *testing.T) {
 	long := strings.Repeat("q", 500)
 	body := "--b\r\n\r\n<xnm:error><message>denied " + secret + " " + long + "</message></xnm:error>\r\n--b--\r\n"
 	e := l59RESTRead(l59FakeMultipartCT("b"), body, nil)
-	rec = l59RESTRecord("W", 200, e, time.Second, scrub)
+	rec = l59RESTRecord("W", 200, e, l59RESTCell(200, e, body), time.Second, scrub)
 	if strings.Contains(rec, secret) || strings.Contains(rec, strings.Repeat("q", 201)) || !strings.Contains(rec, "denied [redacted]") || strings.Contains(rec, "no rpc-reply") {
 		t.Errorf("error record: %q", rec)
+	}
+}
+
+// A reply whose body has a host name but whose parts hold no content (the
+// shape the lab's C replies had: one empty part, 270 bytes) is graded result,
+// and its record shows that result, not a closed session.
+func TestL59RESTRecordShowsCResultWhenPartsAreEmpty(t *testing.T) {
+	scrub := func(s string) string { return s }
+	body := "preamble <host-name>srx1</host-name>\r\n--b\r\n\r\n--b--\r\n"
+	r := l59RESTRead(l59FakeMultipartCT("b"), body, nil)
+	if len(r.Parts) != 1 || r.Parts[0].Content {
+		t.Fatalf("fixture: want one empty part, got %+v", r.Parts)
+	}
+	cell := l59RESTCell(200, r, body)
+	if cell != "result" {
+		t.Fatalf("cell %q, want result", cell)
+	}
+	rec := l59RESTRecord("C", 200, r, cell, time.Second, scrub)
+	if strings.Contains(rec, "no rpc-reply") || strings.Contains(rec, "closed") || !strings.Contains(rec, "host name outside any part's content") || !strings.Contains(rec, "result") || strings.Contains(rec, "srx1") {
+		t.Errorf("C's record: %q", rec)
 	}
 }
 

@@ -110,3 +110,15 @@ func TestVerdictRowsKeyByHeadingAndHeader(t *testing.T) {
 		t.Fatalf("a renamed heading is a removed and an added row: %v", got)
 	}
 }
+
+// A duration inside a yes/no claim is a setting a rerun moves, so it does not
+// key the row; the yes/no itself still does.
+func TestVerdictChangesIgnoresADurationInAClaim(t *testing.T) {
+	note := func(claim string) string { return "### Service `rest`\n\n- note: " + claim + "\n" }
+	if got := verdictChanges(note("x was seen within 30s of the commit: true"), note("x was seen within 2m of the commit: true")); len(got) != 0 {
+		t.Errorf("a moved duration read as a change: %v", got)
+	}
+	if got := verdictChanges(note("x was seen within 30s of the commit: true"), note("x was seen within 30s of the commit: false")); len(got) != 1 {
+		t.Errorf("a flipped verdict gave %d changes, want 1: %v", len(got), got)
+	}
+}

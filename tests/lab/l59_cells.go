@@ -477,8 +477,10 @@ func l59RESTCell(status int, r l59RESTReply, body string) string {
 // l59RESTRecord is the stored output of a REST cell: the status, each part's
 // size and first element, the delimiter and read-error state, any error
 // message (scrubbed, at most l59MsgMax characters), and, for a closed reply,
-// the closed fact. It never holds a part's content.
-func l59RESTRecord(who string, status int, r l59RESTReply, elapsed time.Duration, scrub func(string) string) string {
+// the closed fact, or, for a reply that holds a host name where no part has
+// content, the result fact. cell is l59RESTCell's reading of the same reply,
+// body included. It never holds a part's content.
+func l59RESTRecord(who string, status int, r l59RESTReply, cell string, elapsed time.Duration, scrub func(string) string) string {
 	var parts []string
 	for _, p := range r.Parts {
 		first := p.First
@@ -493,8 +495,16 @@ func l59RESTRecord(who string, status int, r l59RESTReply, elapsed time.Duration
 	}
 	rec := strings.TrimSpace(fmt.Sprintf("HTTP %d; parts %d %s", status, len(r.Parts), strings.Join(parts, " ")))
 	rec += fmt.Sprintf("; close delimiter: %v; read error: %s", r.CloseSeen, rerr)
-	if l59RESTCell(status, r, "") == xnmClosed {
+	content := false
+	for _, p := range r.Parts {
+		content = content || p.Content
+	}
+	switch {
+	case cell == xnmClosed:
 		rec += fmt.Sprintf("\n%s's session closed after %s with %d bytes and no rpc-reply", who, elapsed.Round(time.Second), r.Total)
+	case cell == "result" && !content:
+		// The grader saw a host name in the body, yet no part has content: it sits outside the parts.
+		rec += fmt.Sprintf("\n%s's reply carried a host name outside any part's content (%d bytes): result", who, r.Total)
 	}
 	for _, p := range r.Parts {
 		if p.Msg != "" {
