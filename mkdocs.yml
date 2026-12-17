@@ -179,3 +179,4 @@ nav:
       - Qualification: contributing/qualification.md
       - Releasing: contributing/releasing.md
       - Deployment design: contributing/deployment-design.md
+      - Writing the docs: contributing/docs-style.md
