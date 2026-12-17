@@ -64,7 +64,7 @@ that divides or compares two such series one-to-one fails to match across compon
 `sum by (...)` or match with `ignoring(component)`. Every rule here names its component or needs
 no match.
 
-**A dark etcd member costs up to 12 s.** gRPC raises a keepalive below 10 s to 10 s, plus a 2 s
+**An etcd member that stops answering costs up to 12 s.** gRPC raises a keepalive below 10 s to 10 s, plus a 2 s
 timeout, so a dropped link to one member stalls the marks watch (events resume on another member)
 and an unhedged call for that long. Reads and the opted-in mark writes are hedged, other writes are
 not, so no alert can fire faster than that; the `for:` of the store rules is longer than 12 s
@@ -79,7 +79,7 @@ when the listeners reopen.
 **Series that exist only where the thing does.** `port49_store_directory_reachable`,
 `port49_store_directory_confirmed_timestamp_seconds`, `port49_store_keyspace_held` and
 `port49_directory_refresh_last_complete_timestamp_seconds` are created by the code that starts what
-they watch (the etcd store, the keyspace runner, the scheduled refresh), at 0. On the memory backend,
+they watch (the etcd store, the store's upkeep, the scheduled refresh), at 0. On the memory backend,
 the default, they do not exist, so no alert on `== 0` or on age has a series to fire on. Where a gauge
 cannot work that way, a `*_configured` gauge says whether to expect it: `port49_issuing_ca_configured`,
 `port49_directory_password_configured`.
@@ -96,16 +96,16 @@ cannot work that way, a `*_configured` gauge says whether to expect it: `port49_
 - `port49_store_directory_stale` requires its timestamp above 0 (a process that has not yet confirmed
   is `port49_store_directory_unreachable` and `port49_store_feed_down`).
 - `port49_directory_refresh_stale` and `port49_directory_refresh_half_ceiling` take the freshest
-  refresh across all runner-capable replicas, so a replica that lost the hold, whose gauge stops
+  refresh across all replicas that can run the store's upkeep, so a replica that stopped running it, whose gauge stops
   moving, does not alarm; and they require the newest such process to have been up as long as the
   threshold, so a restart is quiet but a restart in the middle of a directory outage (the gauge reads 0
-  until a pass completes) still fires. Both wait 15 minutes (`for:`), which covers a runner failover:
-  the new runner's series sits at 0 until its first pass completes. They read `last_over_time(...[1d])`,
+  until a pass completes) still fires. Both wait 15 minutes (`for:`), which covers a failover of the
+  store's upkeep: the new upkeep broker's series sits at 0 until its first pass completes. They read `last_over_time(...[1d])`,
   so they keep firing for a day after every broker is gone, when no series is left to read.
 - `port49_inventory_snapshot_stale` is the spec's expression with its NaN arm and no gate: a process
   that never watches the inventory reads 0, and one waiting for its first snapshot reads NaN before
   its listener opens, which is the case the NaN arm exists for.
-- `port49_store_keyspace_unheld` sums over the processes that run a keyspace runner, and fires for a
+- `port49_store_keyspace_unheld` sums over the processes that run the store's upkeep, and fires for a
   day after the last one disappears (a crashed fleet exports no 0): `count(last_over_time(...[1d]))
   unless count(...)`. A memory-backend install never had the series, so it never fires.
 - The key-retirement rules leave out the spec's uptime gate (spec, key rotation: line 5578). That only makes them
@@ -156,7 +156,7 @@ file until it holds the key you intend.
 **Do this:** for `port49_admin_touch_refused` (a stolen token or a broken key) and
 `port49_per_login_mfa_refused` (a run of MFA proofs did not verify), read the `admin_touch` or
 `per_login_mfa` records for the principal and ask the person; revoke if it was not them. For a policy ticket,
-`port49 policy test` names the compositions that fail closed, and a refused policy file means an older policy
+`port49 policy test` names the combinations of grants that port49 answers with a deny, and a refused policy file means an older policy
 is still serving: fix the file or its directory's mode.
 
 **Don't:** write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
@@ -165,12 +165,12 @@ took effect".
 #### Stores
 
 **Do this:** run `port49 store status`, then follow [a cut region at 3am](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
-While a region cannot read the directory, revocations made elsewhere do not reach it: to cut someone off
+While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
 `port49_crypt_store_key_unknown`, fix the key window (a mis-set `PORT49_ENC_V1`) before anything else.
 
-**Don't:** restart port49d to clear a store alert: a process that restarts in a cut serves from a snapshot
+**Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
 only up to `session.staleness_ceiling`. Don't alert on or probe `/readyz` for store health. Don't point a new
 key at an old store: give a new key a new id.
 
@@ -186,15 +186,15 @@ listener declines it.
 #### Identity providers and restores
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
-`meta/witness`; the log line carries the store's own error. Stop port49d only to let devices fall to
-break-glass at once. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
+`meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
+at once. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.
 
 #### Directory and password sign-in
 
-**Do this:** for the refresh page, restore the directory servers before the ceiling: at it, every live
+**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every live
 session is denied `context_stale`. For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
@@ -222,7 +222,7 @@ treat `foreign` as a port49 bug before you check the device's local accounts
 #### Inventory
 
 **Do this:** read the inventory service's log. The fleet keeps authenticating on the snapshot in force, and
-nothing fails closed. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
+no login is refused because of it. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
 For the page `port49_inventory_address_moved`, an address left one device and landed on another in a single
@@ -230,15 +230,15 @@ swap or restart. Find the `inventory_change` record with `change.kind: address_m
 `change.from` the device that held it and `change.to` the device that holds it now. On an RFC 8907
 (`transport: tcp`) device whose key comes from a CIDR or attribute key group, the shared key admits the whole
 range, so the move lets the new name's grants be used from hardware that held another's. Ask who edited the
-source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use `transport: tls` or a name
-pin to a per-device key, which a moved address does not reach.
+source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use `transport: tls` or give the device its own
+key by name, which a moved address does not reach.
 
 **Don't:** restart port49d to refresh the inventory: the bundle in force keeps serving until a good one
 arrives.
 
 #### etcd
 
-**Do this:** bring back a quorum. A dark member costs up to 12 seconds; a lost quorum stops the store, and
+**Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
 defragment as etcd's documentation describes, before it reaches its quota. For a slow disk, see
 [monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
@@ -344,7 +344,7 @@ increase(port49_token_minted_ahead_total[15m]) > 0
 
 **Source:** A broker's clock runs ahead of a port49d's: `port49_token_minted_ahead_total` increasing
 
-**Why this threshold:** Expiry on etcd is the record's, read against port49d's clock, so a skewed pair shifts every token's life by the skew. A token minted more than a second in port49d's future is read directly from the record. A broker behind by a token_ttl cannot be seen this way (its tokens are dead on arrival); the fix is the same, NTP on every broker and port49d host.
+**Why this threshold:** Expiry on etcd is the record's, read against port49d's clock, so a skewed pair shifts every token's life by the skew. A token minted more than a second in port49d's future is read directly from the record. A broker behind by a token_ttl cannot be seen this way (its tokens are already expired when minted); the fix is the same, NTP on every broker and port49d host.
 
 ### port49_key_secret_files_changed {#port49_key_secret_files_changed}
 
@@ -440,7 +440,7 @@ The policy in force has combinations of grants that port49 answers with a deny: 
 port49_policy_fail_closed_compositions > 0
 ```
 
-**Source:** A policy in force that answers some compositions fail-closed: `port49_policy_fail_closed_compositions` > 0
+**Source:** A policy in force with combinations of grants that port49 answers with a deny, so those users get only the explicit allows: `port49_policy_fail_closed_compositions` > 0
 
 **Why this threshold:** A standing condition of the policy, not an incident; a ticket the author sees.
 
@@ -482,7 +482,7 @@ A broker or port49d serves a policy bundle other than the one the broker running
 port49_policy_bundle_matches_runner == 0
 ```
 
-**Source:** A broker serving a policy bundle other than the runner's: `port49_policy_bundle_matches_runner` 0 for longer than twice `broker.policy_watch_interval`
+**Source:** A broker serving a policy bundle other than the one the broker running the store's upkeep holds: `port49_policy_bundle_matches_runner` 0 for longer than twice `broker.policy_watch_interval`
 
 **Why this threshold:** Five minutes outlasts twice the watch interval and the settle delay at their defaults; raise it if the intervals are raised.
 
@@ -498,7 +498,7 @@ port49_broker_mint_gate_closed == 1
 
 **Source:** A broker that mints nothing: `port49_broker_mint_gate_closed` at 1 for a minute
 
-**Why this threshold:** The gate is closed from a start until a takeover is seen, so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.
+**Why this threshold:** The gate is closed from a start until the broker sees another process take over the store's upkeep, so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.
 
 ### port49_devices_generic_platform {#port49_devices_generic_platform}
 
@@ -554,7 +554,7 @@ port49_store_directory_reachable == 0
 
 **Source:** A process that cannot read the directory store: `port49_store_directory_reachable == 0` for 1m
 
-**Why this threshold:** A cut region keeps logging devices in on stale marks, so one minute is a real partition.
+**Why this threshold:** A region that cannot reach the directory keeps logging devices in on stale marks, so one minute is a real partition.
 
 ### port49_store_directory_stale {#port49_store_directory_stale}
 
@@ -582,7 +582,7 @@ port49_store_logouts_pending > 0
 
 **Source:** Back-channel logouts accepted but not yet in the directory store: `port49_store_logouts_pending > 0` for 5m
 
-**Why this threshold:** A cut region holds logouts the others have not seen; five minutes is longer than a blip.
+**Why this threshold:** A region that cannot reach the directory holds logouts the others have not seen; five minutes is longer than a blip.
 
 ### port49_store_marks_feed_down {#port49_store_marks_feed_down}
 
@@ -622,9 +622,9 @@ Both watch connections for the {{ $labels.feed }} records are on one etcd member
 port49_store_feed_legs_colocated == 1
 ```
 
-**Source:** Both legs of a feed's watch on one etcd member: `port49_store_feed_legs_colocated` at 1 for 10m
+**Source:** Both watch connections for one set of records on one etcd member: `port49_store_feed_legs_colocated` at 1 for 10m
 
-**Why this threshold:** Both legs of a feed's watch on one member is no redundancy against that member going dark; the move apart is tried from 2 s doubling to 30 s, so ten minutes is a cluster where no other member is reachable for this feed. A client with one etcd endpoint never moves a leg and holds the gauge at 0 (colocation is not a fault there); port49d logs once at start that the feeds share one member.
+**Why this threshold:** Two watch connections on one member give no protection if that member stops answering; port49 tries to move one apart, from 2 s doubling to 30 s, so ten minutes is a cluster where no other member is reachable for these records. A client with one etcd endpoint never moves a connection and holds the gauge at 0 (colocation is not a fault there); port49d logs once at start that the watches share one member.
 
 ### port49_store_circuit_open {#port49_store_circuit_open}
 
@@ -636,9 +636,9 @@ port49 has stopped sending one kind of request to the store for a short while (t
 port49_store_circuit_open == 1
 ```
 
-**Source:** A store pool's circuit open, so its calls fail at once
+**Source:** port49 has stopped sending one kind of request to the store for a short while, so those calls fail at once
 
-**Why this threshold:** The rule fires for every `{component, pool}` series, and what an open circuit costs depends on which. On port49d (`component="daemon"`), a `token` or `context` pool open for `hold_ttl` (the 15s `hold_ttl` default) closes the listeners, so a minute is four times that and this ticket follows the close; it does not warn before it. A `bulk` pool never closes them: logins and commands are unaffected and the scans (the refresh, a revocation by principal, a start's purge) fail until a probe succeeds. On port49-broker (`component="broker"`) no circuit closes anything, because its guards never stop; mints, refreshes and revocations through the open pool fail. The component `broker_enrollments` refuses password sign-in and second-factor enrollment through its open pool, and closes nothing.
+**Why this threshold:** The rule fires for every `{component, pool}` series, and what the stop costs depends on which. On port49d (`component="daemon"`), a `token` or `context` pool open for `hold_ttl` (the 15s `hold_ttl` default) closes the listeners, so a minute is four times that and this ticket follows the close; it does not warn before it. A `bulk` pool never closes them: logins and commands are unaffected and the scans (the refresh, a revocation by principal, a start's purge) fail until a probe succeeds. On port49-broker (`component="broker"`) a stopped pool closes nothing, because its guards never stop; mints, refreshes and revocations through that pool fail. The component `broker_enrollments` refuses password sign-in and second-factor enrollment through its stopped pool, and closes nothing.
 
 ### port49_contexts_reindexed {#port49_contexts_reindexed}
 
@@ -692,9 +692,9 @@ No port49-broker replica is running the store's upkeep: nothing is checking poli
 (sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))
 ```
 
-**Source:** No broker replica holding the store keyspace: the sum of `port49_store_keyspace_held` over port49-broker's replicas 0 for twice `hold_ttl`
+**Source:** No broker replica running the store's upkeep: the sum of `port49_store_keyspace_held` over port49-broker's replicas 0 for twice `hold_ttl`
 
-**Why this threshold:** Two minutes is eight times the 15s `hold_ttl` default, and exactly twice the longest `hold_ttl` allows (1m), so it holds at any setting. The series exists only on a process that runs a keyspace runner, so the memory backend, with none, raises nothing. The second arm covers every broker gone (a crashed fleet exports no 0): series seen in the last day and none now, so it fires for a day after the brokers vanish, then stops.
+**Why this threshold:** Two minutes is eight times the 15s `hold_ttl` default, and exactly twice the longest `hold_ttl` allows (1m), so it holds at any setting. The series exists only on a process that runs the store's upkeep, so the memory backend, which has none, raises nothing. The second arm covers every broker gone (a crashed fleet exports no 0): series seen in the last day and none now, so it fires for a day after the brokers vanish, then stops.
 
 ### port49_store_client_cert_expiring {#port49_store_client_cert_expiring}
 
@@ -748,9 +748,9 @@ port49's record tying a principal to its directory entry opens under neither enc
 port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1
 ```
 
-**Source:** A directory pin that opens under neither encryption key: `port49_directory_pins_unopenable` above 0 on the replica holding the keyspace
+**Source:** A record tying a principal to its directory entry that opens under neither encryption key: `port49_directory_pins_unopenable` above 0 on the replica running the store's upkeep
 
-**Why this threshold:** One principal is locked out until the key that sealed the pin is back as `encryption.previous` or the pin is forgotten; the pass never deletes it. Gated on `port49_store_keyspace_held == 1`, since a replica that handed over keeps its last value.
+**Why this threshold:** One principal is locked out until the key that sealed the record is back as `encryption.previous` or the record is forgotten; the pass never deletes it. Gated on `port49_store_keyspace_held == 1`, since a replica that handed over keeps its last value.
 
 ### port49_store_feed_rescans {#port49_store_feed_rescans}
 
@@ -776,7 +776,7 @@ The ledger record kept by the broker running the store's upkeep is behind: a con
 port49_ledger_pending > 0
 ```
 
-**Source:** The runner's ledger record behind: `port49_ledger_pending` above 0 for a minute
+**Source:** The ledger record kept by the broker running the store's upkeep is behind: `port49_ledger_pending` above 0 for a minute
 
 **Why this threshold:** A write takes a round trip; a minute is a record that cannot be written.
 
@@ -790,9 +790,9 @@ The ledger keeper in the broker running the store's upkeep runs with its watch o
 port49_ledger_behind == 1
 ```
 
-**Source:** The runner's ledger keeper running with its context feed down: `port49_ledger_behind` at 1
+**Source:** The ledger keeper in the broker running the store's upkeep, running with its watch on contexts stopped: `port49_ledger_behind` at 1
 
-**Why this threshold:** One minute rides out a feed reconnect.
+**Why this threshold:** One minute rides out a watch reconnect.
 
 ### port49_store_health_failures_close {#port49_store_health_failures_close}
 
@@ -1030,7 +1030,7 @@ No scheduled directory refresh has verified every principal for over three refre
 
 **Source:** No scheduled directory refresh completed for three intervals: `time() - port49_directory_refresh_last_complete_timestamp_seconds > 3 × refresh_interval`
 
-**Why this threshold:** 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a runner that lost the hold does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new runner's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone.
+**Why this threshold:** 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a broker that stopped running the store's upkeep does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new upkeep broker's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone.
 
 ### port49_directory_refresh_half_ceiling {#port49_directory_refresh_half_ceiling}
 
@@ -1044,7 +1044,7 @@ No directory refresh has verified every principal for half of session.staleness_
 
 **Source:** No directory refresh completed for half the staleness ceiling: `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2`
 
-**Why this threshold:** 7200 is half the default ceiling; set half yours. Same form and 15m `for:` as port49_directory_refresh_stale. A page: at the ceiling sessions are denied.
+**Why this threshold:** 7200 is half the default `session.staleness_ceiling`; set half yours. Same form and 15m `for:` as port49_directory_refresh_stale. A page: once `session.staleness_ceiling` is reached, sessions are denied.
 
 ### port49_directory_lookups_ambiguous {#port49_directory_lookups_ambiguous}
 
@@ -1266,7 +1266,7 @@ The inventory snapshot in force was last confirmed over a day ago, or there is n
 port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds
 ```
 
-**Source:** A stale inventory snapshot: `port49_inventory_snapshot_age_seconds` raises an alarm, never a fail-closed
+**Source:** A stale inventory snapshot: `port49_inventory_snapshot_age_seconds` raises an alarm and never refuses a login
 
 **Why this threshold:** 86400 is a day; set your sync cadence times a few. The NaN arm (no snapshot yet) is the spec's own expression. Not gated: a process that never watches the inventory reads 0, and one that waits for its first snapshot reads NaN from before its listener opens, which is the case the NaN arm is for.
 
