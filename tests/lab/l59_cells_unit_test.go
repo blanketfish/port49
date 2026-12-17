@@ -1605,6 +1605,7 @@ func TestL59DeviceTags(t *testing.T) {
 		"Dec 17 17:27:09 vsrx sshd[9]: SSHD_X: User 'alice04' ran rest: FOO: " + secret,        // another process's text
 		"Dec 17 17:27:09 vsrx mgd[5]: UI_Y: User 'alice04' noted rest: FOO: bar",               // an embedded tag
 		"Dec 17 17:27:09 vsrx mgd[6]: UI_Z: command 'x' User 'alice04'",                        // an embedded user
+		"Dec 17 17:27:10 vsrx sshd[9]: SSHD_W: noted rest: FOO: User 'alice04' x",              // an embedded tag, then a User
 		"show log messages | match mgd " + secret,
 	}, "\n")
 	got := l59DeviceTags(raw, "alice04", "p49-bg")
