@@ -4,14 +4,19 @@ package lab
 
 import (
 	"bufio"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"regexp"
 	"slices"
@@ -875,39 +880,62 @@ func TestL59XnmSSLLines(t *testing.T) {
 	}
 }
 
-func TestL59HostCertFingerprint(t *testing.T) {
-	pemText, fp, err := l59HostCert()
+// testCertDER is a throwaway certificate for the fingerprint test.
+func testCertDER(t *testing.T) []byte {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var der []byte
-	var sawKey bool
-	rest := []byte(pemText)
-	for {
-		var b *pem.Block
-		b, rest = pem.Decode(rest)
-		if b == nil {
-			break
-		}
-		switch b.Type {
-		case "CERTIFICATE":
-			der = b.Bytes
-		case "RSA PRIVATE KEY":
-			sawKey = true
-		}
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(7), Subject: pkix.Name{CommonName: "p49-l59"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if der == nil || !sawKey {
-		t.Fatalf("the PEM must hold a certificate and an RSA private key (cert %v, key %v)", der != nil, sawKey)
-	}
+	return der
+}
+
+func TestL59CertFingerprint(t *testing.T) {
+	der := testCertDER(t)
+	crt := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	// The shell echoes the command, wraps lines with CRs and prints a prompt.
+	out := "cat /var/tmp/p49-l59-xnm.crt\r\n" + strings.ReplaceAll(crt, "\n", "\r\n") + "$ "
 	sum := sha256.Sum256(der)
-	if want := "sha256:" + hex.EncodeToString(sum[:]); fp != want {
-		t.Errorf("fingerprint %q, want %q", fp, want)
+	want := "sha256:" + hex.EncodeToString(sum[:])
+	got, err := l59PEMCertFingerprint(out)
+	if err != nil || got != want {
+		t.Errorf("got %q (%v), want %q", got, err, want)
 	}
-	if _, err := tls.X509KeyPair([]byte(pemText), []byte(pemText)); err != nil {
-		t.Errorf("the certificate and key do not pair: %v", err)
+	if _, err := l59PEMCertFingerprint("cat: /var/tmp/p49-l59-xnm.crt: No such file or directory\n"); err == nil {
+		t.Error("no certificate must be an error")
 	}
-	if _, fp2, _ := l59HostCert(); fp2 == fp {
-		t.Error("two runs made the same certificate; the key must be made per run")
+	// A private key in the read-back is refused, and its text is not in the error.
+	withKey := "-----BEGIN PRIVATE KEY-----\nQUJDREVGRw==\n-----END PRIVATE KEY-----\n" + crt
+	if _, err := l59PEMCertFingerprint(withKey); err == nil || strings.Contains(err.Error(), "QUJDREVGRw") {
+		t.Errorf("key material must be refused without echoing it: %v", err)
+	}
+}
+
+func TestL59XnmSSLDeviceCmds(t *testing.T) {
+	cmds := l59XnmSSLDeviceCmds()
+	all := strings.Join(cmds, "\n")
+	for _, want := range []string{"openssl req", "-nodes", "-keyout " + l59XnmSSLPEM, "-out " + l59XnmSSLCRT, "chmod 600"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the device commands lack %q:\n%s", want, all)
+		}
+	}
+	for _, c := range cmds {
+		// Nothing may print the key file: only the certificate is ever read back.
+		if strings.HasPrefix(c, "cat "+l59XnmSSLPEM) || strings.Contains(c, "cat "+l59XnmSSLPEM+" ") {
+			t.Errorf("a command prints the key file: %q", c)
+		}
+	}
+	if got := l59XnmSSLReadCmd(); got != "cat "+l59XnmSSLCRT {
+		t.Errorf("the read-back is %q, want only the certificate file", got)
+	}
+	if rm := l59XnmSSLRemoveCmd(); !strings.Contains(rm, l59XnmSSLPEM) || !strings.Contains(rm, l59XnmSSLCRT) {
+		t.Errorf("the removal %q must name both files", rm)
 	}
 }
 

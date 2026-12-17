@@ -189,47 +189,51 @@ var l59ServiceDelete = map[string][]string{
 // l59XnmSSLSet and l59XnmSSLDel are the xnm-ssl cell's configuration lines.
 var l59XnmSSLSet, l59XnmSSLDel = l59XnmSSLLines()
 
-// l59RemoveXnmPEM deletes the staged certificate and key file from the device
-// (rm -f: a device with none is fine). The loaded certificate is removed by the
-// config delete in the service's teardown. A removal that could not be
-// confirmed is returned as a note line.
+// l59RemoveXnmPEM deletes the certificate and key files from the device (rm -f:
+// a device with none is fine). The loaded certificate is removed by the config
+// delete in the service's teardown. A removal that could not be confirmed is
+// returned as a note line.
 func (l *lab) l59RemoveXnmPEM(t *testing.T) (notes []string) {
 	t.Helper()
-	if err := l.l59Shell("rm -f " + l59XnmSSLPEM); err != nil {
-		n := "the staged xnm-ssl certificate file was not confirmed removed: " + oneLine(err.Error())
+	if err := l.l59Shell(l59XnmSSLRemoveCmd()); err != nil {
+		n := "the xnm-ssl certificate and key files were not confirmed removed: " + oneLine(err.Error())
 		t.Log(n)
 		notes = append(notes, n)
 	}
 	return notes
 }
 
-// l59StageSecret writes lines to path on the device over a break-glass shell,
-// one short printf per line (a tty line holds about 1024 bytes), mode 600. Its
-// errors never carry the lines or the device's transcript: they hold a key.
-func (l *lab) l59StageSecret(path string, lines []string) error {
+// l59DeviceCert makes the throwaway key and certificate on the device (see
+// l59XnmSSLDeviceCmds) and returns the public certificate's pinned fingerprint.
+// The key never leaves the device and no key byte crosses the session. A
+// command that does not print "P49-RC=0" fails with the device's exact words,
+// which a key never appears in: openssl prints its progress, not the key.
+func (l *lab) l59DeviceCert() (string, error) {
 	bg, err := l.junosCLI(breakglassUser, breakglassPassword)
 	if err != nil {
-		return errors.New("no break-glass CLI")
+		return "", errors.New("no break-glass CLI: " + oneLine(err.Error()))
 	}
 	defer bg.Close()
 	if _, err := bg.sendExpect("start shell sh", junosPer, "$ ", "% "); err != nil {
-		return errors.New("start shell did not open")
+		return "", errors.New("start shell: " + oneLine(err.Error()))
 	}
-	if _, err := bg.sendExpect("umask 077; rm -f "+path+"; : > "+path, junosPer, "$ ", "% "); err != nil {
-		return errors.New("the file was not created")
-	}
-	for i, ln := range lines {
-		if strings.ContainsAny(ln, "'\n") {
-			return fmt.Errorf("line %d cannot be quoted", i+1)
+	for _, cmd := range l59XnmSSLDeviceCmds() {
+		out, err := bg.sendExpect(cmd, 120*time.Second, "$ ", "% ")
+		if err == nil && !strings.Contains(out, l59XnmSSLRC+"0") {
+			// The prompt can arrive before the status line: wait for it once more.
+			out, err = bg.expectFrom(len(bg.transcript())-len(out), 30*time.Second, l59XnmSSLRC+"0")
 		}
-		if _, err := bg.sendExpect("printf '%s\\n' '"+ln+"' >> "+path, junosPer, "$ ", "% "); err != nil {
-			return fmt.Errorf("line %d was not written", i+1)
+		if err != nil || !strings.Contains(out, l59XnmSSLRC+"0") {
+			return "", fmt.Errorf("the device's shell did not run `%s` to success; it said: %s", cmd, oneLine(out))
 		}
 	}
-	if _, err := bg.sendExpect("exit", junosPer, junosOpPrompt); err != nil {
-		return errors.New("the shell did not close")
+	out, err := bg.sendExpect(l59XnmSSLReadCmd(), junosPer, "-----END CERTIFICATE-----")
+	if err != nil {
+		return "", errors.New("the certificate was not read back")
 	}
-	return nil
+	fp, ferr := l59PEMCertFingerprint(out)
+	bg.sendExpect("exit", junosPer, junosOpPrompt)
+	return fp, ferr
 }
 
 // l59Service commits the forwarding knob alone, then lines alone, finds the
@@ -277,16 +281,14 @@ func (l *lab) l59ServiceUp(t *testing.T, name string, lines []string, port int) 
 	t.Cleanup(down)
 
 	if name == "xnm-ssl" {
-		// The key is made per run on the lab host, staged on the device and removed
-		// from it (config delete, then the file) by down. It is written nowhere else.
-		pemText, fp, err := l59HostCert()
-		if err != nil {
-			return s, fmt.Errorf("not measured: the host certificate: %w", err)
-		}
+		// The key is made per run ON the device and never leaves it; only the public
+		// certificate is read back. down removes the config, then both files. If
+		// the device cannot make it (no openssl on the shell path), the run stops
+		// with the device's own words: there is no host-side fallback.
 		pemStaged = true // set first: a half-written file is removed too
-		if err := l.l59StageSecret(l59XnmSSLPEM, strings.Split(strings.TrimSpace(pemText), "\n")); err != nil {
-			down()
-			return s, fmt.Errorf("not measured: the xnm-ssl certificate was not staged: %w", err)
+		fp, err := l.l59DeviceCert()
+		if err != nil {
+			t.Fatalf("INVALID: xnm-ssl: the certificate was not made on the device: %v", err)
 		}
 		s.FP = fp
 	}

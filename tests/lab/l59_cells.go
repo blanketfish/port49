@@ -5,17 +5,12 @@ package lab
 import (
 	"bufio"
 	"bytes"
-	"crypto/rand"
-	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"math/big"
 	"net"
 	"path"
 	"regexp"
@@ -275,41 +270,53 @@ func l59XnmSSLLines() (set, del []string) {
 		}
 }
 
-// l59HostCert makes a throwaway self-signed certificate and RSA key for one run,
-// in memory, and returns them as one PEM (key, then certificate) with the
-// certificate's pinned fingerprint "sha256:<hex>" of its DER. The key is never
-// written on the lab host; it goes only to the device and is deleted there.
-func l59HostCert() (pemText, fp string, err error) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		return "", "", err
+// l59XnmSSLCRT is the public certificate, written beside the key+certificate
+// file. It is the only file ever read back from the device.
+const l59XnmSSLCRT = "/var/tmp/p49-l59-xnm.crt"
+
+// l59XnmSSLRC is the marker a shell command prints with its exit status; the
+// command's echo carries "$?", so only the real output matches "…=0".
+const l59XnmSSLRC = "P49-RC="
+
+// l59XnmSSLDeviceCmds make the throwaway key and self-signed certificate ON the
+// device, in a break-glass `start shell sh`: openssl writes the key straight
+// into l59XnmSSLPEM and the certificate into l59XnmSSLCRT, both mode 600, and
+// the certificate is appended to the PEM so `load-key-file` finds both. No
+// command prints key bytes. Each command ends by printing its exit status.
+func l59XnmSSLDeviceCmds() []string {
+	return []string{
+		"umask 077; rm -f " + l59XnmSSLPEM + " " + l59XnmSSLCRT + "; echo " + l59XnmSSLRC + "$?",
+		"openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=" + l59PKIID +
+			" -keyout " + l59XnmSSLPEM + " -out " + l59XnmSSLCRT + " 2>&1; echo " + l59XnmSSLRC + "$?",
+		"chmod 600 " + l59XnmSSLPEM + " " + l59XnmSSLCRT + " && cat " + l59XnmSSLCRT + " >> " + l59XnmSSLPEM +
+			"; echo " + l59XnmSSLRC + "$?",
 	}
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 62))
-	if err != nil {
-		return "", "", err
+}
+
+// l59XnmSSLReadCmd reads back the public certificate and nothing else.
+func l59XnmSSLReadCmd() string { return "cat " + l59XnmSSLCRT }
+
+// l59XnmSSLRemoveCmd deletes both files from the device.
+func l59XnmSSLRemoveCmd() string { return "rm -f " + l59XnmSSLPEM + " " + l59XnmSSLCRT }
+
+// l59PEMCertFingerprint is the pinned fingerprint "sha256:<hex>" of the
+// certificate in a shell's read-back of the public certificate file. Output
+// that carries a private key is refused, and the error does not echo it.
+func l59PEMCertFingerprint(out string) (string, error) {
+	out = strings.ReplaceAll(out, "\r", "")
+	if strings.Contains(out, "PRIVATE KEY") {
+		return "", errors.New("the read-back carried a private key: withheld")
 	}
-	tpl := &x509.Certificate{
-		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "p49-l59"},
-		DNSNames:     []string{"p49-l59.invalid"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	i := strings.Index(out, "-----BEGIN CERTIFICATE-----")
+	if i < 0 {
+		return "", errors.New("no certificate in the read-back")
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
-	if err != nil {
-		return "", "", err
+	blk, _ := pem.Decode([]byte(out[i:]))
+	if blk == nil || blk.Type != "CERTIFICATE" {
+		return "", errors.New("the certificate in the read-back did not decode")
 	}
-	var b bytes.Buffer
-	if err := pem.Encode(&b, &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}); err != nil {
-		return "", "", err
-	}
-	if err := pem.Encode(&b, &pem.Block{Type: "CERTIFICATE", Bytes: der}); err != nil {
-		return "", "", err
-	}
-	sum := sha256.Sum256(der)
-	return b.String(), "sha256:" + hex.EncodeToString(sum[:]), nil
+	sum := sha256.Sum256(blk.Bytes)
+	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
 // l59Scrub replaces every occurrence of each non-empty secret in s, so a
