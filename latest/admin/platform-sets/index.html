@@ -3726,11 +3726,15 @@ and <code>show</code> print the newest set unless you pass <code>--set</code> or
 </tbody>
 </table>
 <p>The <a href="../devices/juniper-junos/">Junos page</a> lists the two images these were measured on and links each note.</p>
-<div class="admonition warning">
-<p class="admonition-title">Unmeasured</p>
-<p>Whether the <code>junoscript</code> deny also closes REST, the XML API, <code>outbound-ssh</code> and <code>scp</code> is unknown (<a href="../../reference/lab-register/#l59">L59</a>, open),
-and so is what these replies do on a Junos release or hardware family the lab did not run. Test a policy on
-the device before you rely on it there.</p>
+<div class="admonition note">
+<p class="admonition-title">Measured</p>
+<p>Under set 1.2.0's reply, REST, the XML API (<code>xnm-clear-text</code>, <code>xnm-ssl</code>) and <code>outbound-ssh</code> were closed. A user
+with the measured bits (<code>view</code>, <code>view-configuration</code>, <code>clear</code>, <code>network</code>, <code>trace</code>) could not read <code>/config</code> over
+<code>scp</code>, <code>sftp</code> or <code>ftp</code>, with or without the deny (<a href="../../reference/lab-register/#l59">L59</a>, closed). A readonly can still
+write a file with <code>| save</code> or the pager's <code>s</code>. <a href="../../reference/commands/#port49-devices-check-config"><code>port49 devices check-config</code></a> still reports <code>rest</code>, <code>xnm-clear-text</code>,
+<code>xnm-ssl</code> and <code>outbound-ssh</code> as findings until a follow-up release passes them. On vSRX the REST result comes from
+one clean run, because <code>web-api</code> restarted during the other REST requests. This holds on the two images measured; what these replies do on a Junos
+release or hardware family the lab did not run is unknown. Test a policy on the device before you rely on it there.</p>
 </div>
 <h2 id="move-to-a-newer-set">Move to a newer set<a class="headerlink" href="#move-to-a-newer-set" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
