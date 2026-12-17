@@ -808,23 +808,18 @@ func l59ReachLine(addr string) string {
 // node absent from before (lo0's `set` lines as found), so the device reads as
 // it did. Nil when the address was already there: the probe then deletes nothing.
 func l59ReachTeardown(before []string, addr string) []string {
-	if slices.Contains(before, l59ReachLine(addr)) {
+	// Statements match as l59HasStatement does: the exact statement or one beneath
+	// it, so a bare `family inet` counts as present and an address with an
+	// attribute is the address.
+	if l59HasStatement(before, strings.TrimPrefix(l59ReachLine(addr), "set ")) {
 		return nil
 	}
-	has := func(prefix string) bool {
-		for _, ln := range before {
-			if strings.HasPrefix(ln, prefix) {
-				return true
-			}
-		}
-		return false
-	}
 	switch {
-	case !has("set interfaces lo0 "):
+	case !l59HasStatement(before, "interfaces lo0"):
 		return []string{"delete interfaces lo0"}
-	case !has("set interfaces lo0 unit 0 "):
+	case !l59HasStatement(before, "interfaces lo0 unit 0"):
 		return []string{"delete interfaces lo0 unit 0"}
-	case !has("set interfaces lo0 unit 0 family inet "):
+	case !l59HasStatement(before, "interfaces lo0 unit 0 family inet"):
 		return []string{"delete interfaces lo0 unit 0 family inet"}
 	}
 	return []string{"delete interfaces lo0 unit 0 family inet address " + addr + "/32"}
@@ -863,4 +858,14 @@ func l59SetDiff(before, after []string) []string {
 		}
 	}
 	return d
+}
+
+// l59ReachNeedsDelete is whether l59ReachLine's address is on the device now
+// (`now` is lo0's `set` lines read after the commit) though it was not there
+// before: what the probe or l59ReachUp put there, and must remove, whatever a
+// Fatal did to their own bookkeeping. An address that was there before, with an
+// attribute or not, is never ours.
+func l59ReachNeedsDelete(before, now []string, addr string) bool {
+	stmt := strings.TrimPrefix(l59ReachLine(addr), "set ")
+	return !l59HasStatement(before, stmt) && l59HasStatement(now, stmt)
 }

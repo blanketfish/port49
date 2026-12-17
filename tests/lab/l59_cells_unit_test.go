@@ -1120,6 +1120,9 @@ func TestL59ReachTeardown(t *testing.T) {
 		{"family inet absent", []string{"set interfaces lo0 unit 0 family inet6 address ::1/128"}, []string{"delete interfaces lo0 unit 0 family inet"}},
 		{"family inet present", []string{"set interfaces lo0 unit 0 family inet filter input X"}, []string{"delete interfaces lo0 unit 0 family inet address 127.0.0.1/32"}},
 		{"address already there", []string{has}, nil},
+		{"bare family inet already there", []string{"set interfaces lo0 unit 0 family inet"}, []string{"delete interfaces lo0 unit 0 family inet address 127.0.0.1/32"}},
+		{"address already there with an attribute", []string{has + " primary"}, nil},
+		{"a longer sibling name is not the node", []string{"set interfaces lo0x unit 0 family inet address 10.9.9.9/32"}, []string{"delete interfaces lo0"}},
 	} {
 		if got := l59ReachTeardown(c.before, addr); !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
@@ -1156,5 +1159,25 @@ func TestL59SetDiff(t *testing.T) {
 	got := l59SetDiff(before, []string{"set b", "set c"})
 	if !slices.Equal(got, []string{"-set a", "+set c"}) {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestL59ReachNeedsDelete(t *testing.T) {
+	addr := "127.0.0.1"
+	line := l59ReachLine(addr)
+	for _, c := range []struct {
+		name        string
+		before, now []string
+		want        bool
+	}{
+		{"we added it", nil, []string{line}, true},
+		{"it never landed", nil, nil, false},
+		{"it was there before", []string{line}, []string{line}, false},
+		{"it was there before with an attribute", []string{line + " primary"}, []string{line + " primary"}, false},
+		{"our address among another's", []string{"set interfaces lo0 unit 0 family inet address 10.9.9.9/32"}, []string{"set interfaces lo0 unit 0 family inet address 10.9.9.9/32", line}, true},
+	} {
+		if got := l59ReachNeedsDelete(c.before, c.now, addr); got != c.want {
+			t.Errorf("%s: got %v want %v", c.name, got, c.want)
+		}
 	}
 }

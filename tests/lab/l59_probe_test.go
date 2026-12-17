@@ -150,7 +150,11 @@ func TestL59ReachProbe(t *testing.T) {
 		// commit puts lines on the device and returns the teardown that undoes them;
 		// the teardown is registered before the commit and runs once.
 		commit := func(lines, del []string) (func(), string, error) {
-			on := false
+			// The delete is armed before the commit: a Fatal after a commit that took
+			// (the admin CLI's restart can raise one) must still remove it. A delete of
+			// a statement that never landed only warns "statement not found". Callers
+			// have already skipped anything present before.
+			on := true
 			down := func() {
 				if on {
 					on = false
@@ -159,9 +163,6 @@ func TestL59ReachProbe(t *testing.T) {
 			}
 			downs = append(downs, down)
 			out, err := l.junosTryConfigure(t, lines)
-			if err == nil {
-				on = true
-			}
 			return down, out, err
 		}
 

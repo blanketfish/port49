@@ -120,7 +120,8 @@ func (l *lab) l59SSHDLog(t *testing.T) string {
 	const cmd = "show log messages | match sshd | last 20"
 	out, err := c.sendExpect(cmd, 90*time.Second, junosOpPrompt)
 	if err != nil {
-		return "sshd log: not read (" + hideKeys(oneLine(err.Error())) + ")"
+		// A fixed string: the error carries the unfiltered tail of raw sshd lines.
+		return "sshd log: not read within 90s"
 	}
 	return fmt.Sprintf("sshd log, last 20 lines:\n%s\nfilter drops: %s", keep(ddWithoutEcho(out, cmd, true)), drops.String())
 }
@@ -155,16 +156,20 @@ func (l *lab) l59ReachUp(t *testing.T) (*l59LabReach, error) {
 		r.Preexisting, r.RestoreOK = true, true
 		return r, nil
 	}
-	on, done := false, false
+	done := false
 	r.Down = func() {
 		if done {
 			return
 		}
 		done = true
-		if on {
+		// Decide from the device, not from a flag a Fatal after the commit would
+		// leave unset: is our address on lo0 now?
+		now := l.l59Snapshot(t, l59LO0Cmd)
+		if l59ReachNeedsDelete(before, now, r.Addr) {
 			l.junosConfigureAdmin(t, td)
+			now = l.l59Snapshot(t, l59LO0Cmd)
 		}
-		d := l59SetDiff(before, l.l59Snapshot(t, l59LO0Cmd))
+		d := l59SetDiff(before, now)
 		r.RestoreOK = len(d) == 0
 		if !r.RestoreOK {
 			t.Errorf("lo0 after the lab reach address's removal differs from the one found (the device was left changed): %s",
@@ -177,7 +182,7 @@ func (l *lab) l59ReachUp(t *testing.T) (*l59LabReach, error) {
 		r.Down()
 		return r, fmt.Errorf("not measured: the lab reach address %s/32 on lo0.0 was refused: %s", r.Addr, oneLine(err.Error()))
 	}
-	r.Commit, on = commitWord(out), true
+	r.Commit = commitWord(out)
 	return r, nil
 }
 
