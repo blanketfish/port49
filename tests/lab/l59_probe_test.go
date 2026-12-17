@@ -135,6 +135,27 @@ func TestL59ReachProbe(t *testing.T) {
 		fmt.Fprintf(&b, "\n### `show configuration system management-instance`\n\n```\n%s\n```\n", show("show configuration system management-instance"))
 		fmt.Fprintf(&b, "\n### `show route instance`\n\n```\n%s\n```\n", show("show route instance"))
 
+		// Whether REST has a routing-instance option: the configuration-mode help
+		// for two statements, option names only. Nothing is set; the line is cleared
+		// and the session leaves configuration mode without a commit.
+		for _, stmt := range []string{"set system services rest ?", "set system services rest http ?"} {
+			names := func() string {
+				c := l.l59BreakGlassCLI(t, stmt)
+				defer c.Close()
+				if _, err := c.sendExpect("configure", 60*time.Second, junosCfgPrompt); err != nil {
+					return oneKept("not read: " + oneLine(err.Error()))
+				}
+				out, err := c.sendKeysExpect(stmt, 20*time.Second, junosCfgPrompt)
+				fmt.Fprint(c.in, "\x15") // ctrl-U: drop the typed line
+				c.sendExpect("exit", 20*time.Second, junosOpPrompt)
+				if err != nil {
+					return oneKept("not read: " + oneLine(err.Error()))
+				}
+				return oneKept(strings.Join(l59HelpOptions(out), " "))
+			}()
+			fmt.Fprintf(&b, "\n### configuration-mode help `%s` (option names)\n\n%s\n", stmt, names)
+		}
+
 		_, listeners := l.l59Mgmt(t)
 		for _, s := range []struct {
 			name  string

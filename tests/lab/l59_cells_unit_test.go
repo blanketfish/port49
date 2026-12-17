@@ -1018,3 +1018,14 @@ func TestL59ServicesSnapshot(t *testing.T) {
 		t.Errorf("got %q want %q", got, want)
 	}
 }
+
+func TestL59HelpOptions(t *testing.T) {
+	out := "set system services rest ?\nPossible completions:\n  <[Enter]>            Execute this command\n> control              Configure rest control\n+ enable-explorer      Enable the explorer\n  http                 Configure HTTP\n  | Pipe through a command\n[edit]\nu@h# "
+	want := []string{"control", "enable-explorer", "http"}
+	if got := l59HelpOptions(out); !slices.Equal(got, want) {
+		t.Errorf("got %q want %q", got, want)
+	}
+	if got := l59HelpOptions("syntax error\n"); len(got) != 0 {
+		t.Errorf("no completions list read as %q", got)
+	}
+}

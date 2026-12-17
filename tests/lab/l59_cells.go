@@ -736,3 +736,24 @@ func l59ServicesSnapshot(out string) []string {
 	slices.Sort(ls)
 	return ls
 }
+
+// l59HelpOptions is the option names in a configuration-mode `?` listing (the
+// words after "Possible completions:"; the <[Enter]> and pipe rows, the edit
+// line and the prompt drop out). Descriptions are not kept.
+func l59HelpOptions(out string) []string {
+	_, rest, ok := strings.Cut(out, "Possible completions:")
+	if !ok {
+		return nil
+	}
+	var names []string
+	for _, ln := range strings.Split(rest, "\n") {
+		ln = strings.TrimSpace(ln)
+		ln = strings.TrimSpace(strings.TrimLeft(ln, ">+*"))
+		f := strings.Fields(ln)
+		if len(f) == 0 || strings.ContainsAny(f[0][:1], "<|[") || strings.Contains(f[0], "@") {
+			continue
+		}
+		names = append(names, f[0])
+	}
+	return names
+}
