@@ -26,15 +26,23 @@ The [Junos page](devices/juniper-junos.md) lists the two images these were measu
 
 ## Move to a newer set
 
-A moved pin changes what the policy renders, so moving it is a reviewed change. Do not edit `platform_set` by hand. Run:
+!!! warning "Do not edit `platform_set` by hand"
+    A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.
+
+On a workstation that has the policy and the inventory, run:
 
 ```sh
 port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
 ```
 
-It prints what the move changes: each adapter key that differs on a platform your inventory has and how many devices and
-subjects it reaches, the `acknowledge:` entry each gated key needs, each key a `platforms:` block keeps its own value
-for, and what the move would quarantine or fail closed. For a policy pinned to `1.1.0` with one Junos device:
+It prints what the move changes:
+
+- each adapter key that differs on a platform your inventory has, and how many devices and subjects it reaches;
+- the `acknowledge:` entry each gated key needs;
+- each key a `platforms:` block keeps its own value for;
+- what the move would quarantine, or turn into a reply that refuses (a projection refusal).
+
+For a policy pinned to `1.1.0` with one Junos device:
 
 ```text
 platform_set 1.1.0 -> 1.3.0
@@ -50,6 +58,9 @@ platform_set 1.1.0 -> 1.3.0
 ```
 
 The `<sha256>` placeholders stand for the 64-character digests the tool prints. The command writes nothing unless you
-add `--write`, which rewrites the pin and nothing else. Then commit the policy, run `port49 policy diff`, and add the
-[`acknowledge:`](policy-review.md#acknowledge) entries it asks for, each with a reason a reviewer can read. The diff fails
-on the move until each gated key is acknowledged.
+add `--write`, which rewrites the pin and nothing else. Then:
+
+1. Commit the policy.
+2. Run `port49 policy diff`. It fails on the move until each gated key is acknowledged.
+3. Add the [`acknowledge:`](policy-review.md#acknowledge) entries it asks for, each with a reason a reviewer can read.
+4. Run `port49 policy diff` again and look for a pass.

@@ -7,6 +7,9 @@ description: The JSON output and exit codes of the port49 client commands.
 
 A script should check a command's exit code, not its text. The words are for a person and may change.
 
+Every command and flag is in the [command reference](commands.md). This page has what a script needs on top
+of it: the JSON that `port49 token --json` prints, and the exit codes of the client commands.
+
 ## port49 token --json
 
 With `--json`, standard output is exactly one JSON object whether the mint worked or not, so a script

@@ -22,6 +22,11 @@ plugins:
       # version_selector stays at its default (true): Material's base.html draws its dropdown only when
       # the mike plugin's selector is on, and mike adds no selector of its own for the material theme.
 
+# Links a config key or a command named in a code span to its reference entry (docs/hooks/links.py; its
+# data is docs/hooks/links.json, written by `make docs`).
+hooks:
+  - docs/hooks/links.py
+
 theme:
   name: material
   # No third-party font requests: the site loads nothing from outside its own origin.
@@ -161,14 +166,17 @@ nav:
       - AI agents setup runbook: agents/setup-runbook.md
   - Reference:
       - Requirements: reference/requirements.md
-      - Client commands: reference/client-commands.md
+      - Commands:
+          - Command reference: reference/commands.md
+          - Client exit codes and JSON: reference/client-commands.md
+      - Configuration files:
+          - port49d configuration: reference/config/port49d.md
+          - Policy file: reference/config/policy.md
+          - Inventory file: reference/config/inventory.md
+          - port49-inventory: reference/config/port49-inventory.md
+          - Client configuration: reference/config/client.md
       - Health checks: reference/health-checks.md
       - Failure matrix: operate/troubleshooting/failure-matrix.md
-      - port49d configuration: reference/config/port49d.md
-      - Policy file: reference/config/policy.md
-      - Inventory file: reference/config/inventory.md
-      - port49-inventory: reference/config/port49-inventory.md
-      - Client configuration: reference/config/client.md
       - Reason codes: reference/reason-codes.md
       - Decision log: reference/decision-log.md
       - Metrics: reference/metrics.md
@@ -179,3 +187,4 @@ nav:
       - Qualification: contributing/qualification.md
       - Releasing: contributing/releasing.md
       - Deployment design: contributing/deployment-design.md
+      - Writing the docs: contributing/docs-style.md

@@ -5,7 +5,7 @@ description: What every device needs to talk to port49, how to read a device pag
 
 # Devices
 
-port49 serves unmodified network devices, so what a device does when port49 answers, refuses, errors or goes dark is the device's own behavior, measured in the lab. One page per platform says what the lab measured, what bites, and what nobody measured.
+port49 serves unmodified network devices, so what a device does when port49 answers, refuses, errors or stops answering (port49d closes its listeners) is the device's own behavior, measured in the lab. One page per platform says what the lab measured, what bites, and what nobody measured.
 
 | Platform | Page |
 |---|---|

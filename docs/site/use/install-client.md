@@ -6,7 +6,8 @@ description: Install the port49 command-line client on the machine where you sig
 # Install the client
 
 The client runs on the machines where people sign in, not on the server. The Python library and the
-Ansible lookup both drive the `port49` command, so install it first.
+Ansible lookup both drive the `port49` command, so install it first. Run every command on this page on that
+machine.
 
 The release has two builds of `port49`, and both are `/usr/bin/port49`, so no archive and no package holds
 both. The client build (the `port49` package and archive, for Linux and macOS on amd64 and arm64) reads
@@ -31,9 +32,13 @@ tar -xzf "port49_${PORT49_VERSION}_linux_amd64.tar.gz" port49
 ```
 
 To check, the `sha256sum` line prints the archive's name followed by `: OK`. On macOS, use `darwin` in the
-archive name and `shasum -a 256 --ignore-missing -c SHA256SUMS`. `gh attestation verify
-port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanketfish/port49` checks that the release workflow
-built the archive.
+archive name and `shasum -a 256 --ignore-missing -c SHA256SUMS`.
+
+To check that the release workflow built the archive, run:
+
+```sh
+gh attestation verify port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanketfish/port49
+```
 
 ## 2. Install it with mode 0755
 
@@ -55,9 +60,13 @@ To check, the second command prints `port49` and the release version.
 ## 3. Set up PKCS#11 for a YubiKey
 
 Skip this step if your key is a file or in a TPM. A hardware key needs the YubiKey PKCS#11 module,
-`libykcs11`. `port49 hwkey setup` and `port49 hwkey status` find it in this order: the `--module` flag,
-then the `module-path` of a key already in your config, then a probe of the system paths where a package
-installs it.
+`libykcs11`. `port49 hwkey setup` and `port49 hwkey status` find it in this order:
+
+1. The `--module` flag.
+2. The `module-path` of a key already in your config.
+3. A probe of the system paths where a package installs it.
+
+Install the package for your system, on your own machine:
 
 - On Debian and Ubuntu the `ykcs11` package installs `libykcs11.so` under `/usr/lib/<multiarch>/`, which
   is probed.

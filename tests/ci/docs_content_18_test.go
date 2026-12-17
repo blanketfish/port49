@@ -111,14 +111,14 @@ var (
 	wildcard    = `(?:%[svdq]|[^ ]+)`
 )
 
-// quotedLinesOf is the code span of each "**You see:**" in the "A log line says" section of the 3am
+// quotedLinesOf is the code span of each "**You see:**" in the "Log lines" section of the 3am
 // index, and the lines of that section that start a "**You see:**" without a whole code span on the same
 // line (a wrapped span would otherwise be skipped).
 func quotedLinesOf(text string) (spans, bad []string) {
 	in := false
 	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "## ") {
-			in = strings.HasPrefix(line, "## A log line says")
+			in = strings.HasPrefix(line, "## Log lines")
 			continue
 		}
 		if !in || !strings.HasPrefix(line, "**You see:**") {
@@ -134,7 +134,7 @@ func quotedLinesOf(text string) (spans, bad []string) {
 }
 
 func TestAWrappedYouSeeIsAnError(t *testing.T) {
-	text := "## A log line says\n\n**You see:** `a line that wraps\nonto a second line`\n\n**You see:** `fine`\n"
+	text := "## Log lines\n\n**You see:** `a line that wraps\nonto a second line`\n\n**You see:** `fine`\n"
 	spans, bad := quotedLinesOf(text)
 	if len(spans) != 1 || spans[0] != "fine" || len(bad) != 1 {
 		t.Errorf("spans %q, bad %q: want the one whole span and the wrapped one reported", spans, bad)

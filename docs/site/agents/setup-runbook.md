@@ -34,7 +34,7 @@ Follow the page for the deployment the human chose: [systemd](../operate/systemd
 [containers](../operate/containers/install.md) or [Helm](../operate/helm/install.md). The
 [Install page](../operate/deploy/index.md) lists what every deployment needs.
 
-**Check:** `curl <host>:9049/readyz` prints `serving`
+**Check:** on the server, `curl <host>:9049/readyz` prints `serving`
 ([Health checks](../reference/health-checks.md)), and the
 [troubleshooting index](../operate/troubleshooting/index.md) has nothing for any line the server printed.
 Secrets in this step are a human's: see [Stop and ask a human](#stop-and-ask-a-human).
@@ -55,8 +55,8 @@ Have the human issue the agent's certificate and add the verifier to the broker
 reads or prints it, and passes the file's path to the tooling.
 
 **Check:** `port49 workload identity --broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json`
-prints the agent's principal and subject, and no token. If the principal is a person's (`user:`), stop: the
-wrong certificate is in use.
+prints the agent's [principal](../concepts/index.md#glossary) and subject, and no token. If the principal is
+a person's (`user:`), stop: the wrong certificate is in use.
 
 ### 4. List the devices
 
@@ -126,7 +126,8 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 - **Hardware keys.** Setting one up, entering its PIN, touching it, or choosing which person's key covers a
   device ([Hardware keys](../use/hardware-keys.md)). The agent has no key and no touch.
 - **Any device's AAA configuration.** Adding, changing or removing the TACACS+ lines on a device, including
-  the source interface and the break-glass login. A wrong line can lock everyone out of the device.
+  the source interface and the [break-glass](../concepts/index.md#glossary) login. A wrong line can lock
+  everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's.
   Reviewing and merging a policy that grants access is a human's, after reading `port49 policy diff` and
   every `report:` line of `port49 policy test`. That holds for any grant to any subject, the agent's own

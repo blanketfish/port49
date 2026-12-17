@@ -213,6 +213,9 @@ func TestEveryMetricTheDocsNameIsRegistered(t *testing.T) {
 			}
 		}
 	}
+	// The two etcd role names `port49d store-roles` prints. They are not metrics, but the install page shows
+	// that output as it is.
+	known["port49_daemon"], known["port49_broker"] = true, true
 	if len(known) < 10 {
 		t.Fatalf("only %d registered names: the list is broken", len(known))
 	}

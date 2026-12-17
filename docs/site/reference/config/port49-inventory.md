@@ -19,51 +19,51 @@ a list.
 
 | Key | Type | Description |
 |---|---|---|
-| `listen` | string | Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path. |
-| `metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9050`. |
-| `webhook_listen` | string | Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook. |
-| `webhook_tls_cert_file` | string | Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`. |
-| `webhook_tls_key_file` | string | Private key for the webhook listener. Set with `webhook_tls_cert_file`. |
-| `tls_cert_file` | string | Required. The API's server certificate. |
-| `tls_key_file` | string | Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write. |
-| `client_ca_file` | string | Required. The CA that issues the certificates of readers and syncers. |
-| `readers` | list of string | Identities that may read the bundle: `user:<email>` in lowercase or a certificate's URI SAN such as `spiffe://...`. `readers` or `syncers` must name someone. |
-| `syncers` | list of string | Identities that may read the bundle and start a sync (`POST /v1/sync`). Same form as `readers`. |
-| `signing_key_file` | string | Required. The private key that signs the bundle. |
-| `verify_key_files` | list of string | Further public keys the service accepts for its own state directory and mirror: the old signing key's during a rotation, so the sequence and the bound survive it. The service's own public key is always accepted. Read once, at start, so a change needs a restart: SIGHUP starts a sync and does not re-read it. |
-| `sync_timeout` | duration | How long one sync may run before it is cut off. Default `5m`; `10s` to `1h`. |
-| `policy_file` | string | Required. The policy file the service validates a bundle against before serving it. |
-| `state_dir` | string | Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`. |
-| `mirror_dir` | string | Optional. A separate copy of the state, read at a cold start when `state_dir` has none. Must be outside `state_dir`. |
-| `interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. |
+| <a id="listen"></a>`listen` | string | Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9050`. |
+| <a id="webhook_listen"></a>`webhook_listen` | string | Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook. |
+| <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string | Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`. |
+| <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string | Private key for the webhook listener. Set with `webhook_tls_cert_file`. |
+| <a id="tls_cert_file"></a>`tls_cert_file` | string | Required. The API's server certificate. |
+| <a id="tls_key_file"></a>`tls_key_file` | string | Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write. |
+| <a id="client_ca_file"></a>`client_ca_file` | string | Required. The CA that issues the certificates of readers and syncers. |
+| <a id="readers"></a>`readers` | list of string | Identities that may read the bundle: `user:<email>` in lowercase or a certificate's URI SAN such as `spiffe://...`. `readers` or `syncers` must name someone. |
+| <a id="syncers"></a>`syncers` | list of string | Identities that may read the bundle and start a sync (`POST /v1/sync`). Same form as `readers`. |
+| <a id="signing_key_file"></a>`signing_key_file` | string | Required. The private key that signs the bundle. |
+| <a id="verify_key_files"></a>`verify_key_files` | list of string | Further public keys the service accepts for its own state directory and mirror: the old signing key's during a rotation, so the sequence and the bound survive it. The service's own public key is always accepted. Read once, at start, so a change needs a restart: SIGHUP starts a sync and does not re-read it. |
+| <a id="sync_timeout"></a>`sync_timeout` | duration | How long one sync may run before it is cut off. Default `5m`; `10s` to `1h`. |
+| <a id="policy_file"></a>`policy_file` | string | Required. The policy file the service validates a bundle against before serving it. |
+| <a id="state_dir"></a>`state_dir` | string | Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`. |
+| <a id="mirror_dir"></a>`mirror_dir` | string | Optional. A separate copy of the state, read at a cold start when `state_dir` has none. Must be outside `state_dir`. |
+| <a id="interval"></a>`interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. |
 
 ## `safety`
 
 | Key | Type | Description |
 |---|---|---|
-| `safety.max_removed_percent` | integer | The largest share of the fleet, `0` to `100`, a sync may remove before it is refused. Default `10`. A source without its own bound takes this one. |
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of the fleet, `0` to `100`, a sync may remove before it is refused. Default `10`. A source without its own bound takes this one. |
 
 ## `sync`
 
 | Key | Type | Description |
 |---|---|---|
-| `sync.[].name` | string | Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required. |
-| `sync.[].type` | string | Required. `file`, `netbox` or `nautobot`. |
-| `sync.[].path` | string | `file` only, required: the absolute path of the inventory file the source reads. |
-| `sync.[].interval` | duration | How often this source is synced. Default: the top-level `interval`; `1m` to `24h`. |
-| `sync.[].safety.max_removed_percent` | integer | This source's own removal bound, `0` to `100`. Default: the top-level bound. |
-| `sync.[].url` | string | `netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`. An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused. |
-| `sync.[].ca_file` | string | `netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one). |
-| `sync.[].token_secret_ref` | secret reference | `netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space. |
-| `sync.[].webhook_secret_ref` | secret reference | `netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`. |
-| `sync.[].profile` | string | `netbox` and `nautobot` only: the product profile to read with. Must be one the build knows for the type; the error lists them. A release no lab run measured (NetBox 3.7 and 4.x, Nautobot 1.6, 2.x and 3.x are accepted; another minor of an accepted major is read with its profile and noted as unmeasured) refuses every sync until this is set, with `<product> <version> is a release no lab run measured (spec §15 L27, L30: <measured list>); set profile to read it with a measured release's fields, at your own risk`. The last good bundle keeps serving, but new devices are not admitted, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured [NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md) and [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md). |
-| `sync.[].api` | string | `netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses. |
-| `sync.[].page_size` | integer | `netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. A device the last read kept and this read lacks is asked for by name before it counts as removed, so a list that shifts under paging never reads as a removal. |
-| `sync.[].filter.status` | string or list of string | Statuses kept, a name or a list; an empty list is refused. Default `[active]`. |
-| `sync.[].filter.tags` | list of string | Only devices with these tags are kept. |
-| `sync.[].filter.has_primary_ip` | boolean | Set `true` to keep only devices that have a primary IP. |
-| `sync.[].map` | map of string | Attribute name to the path in the product's record it is read from, for example `site: site.slug`. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name`. An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means. |
-| `sync.[].addresses.primary` | boolean | Whether the device's primary IP is an address. Default `true`. |
-| `sync.[].addresses.interfaces` | list of string | Interface names whose addresses are also device addresses. Not with `all_interfaces`. |
-| `sync.[].addresses.all_interfaces` | boolean | Set `true` to take the addresses of every interface. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address. |
-| `sync.[].platform_aliases` | map of string | Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept, and the device is admitted and served by the generic adapter. `port49_inventory_generic_platform_devices` holds the count of such devices: treat a nonzero count as a mapping to fix. |
+| <a id="sync-name"></a>`sync.[].name` | string | Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required. |
+| <a id="sync-type"></a>`sync.[].type` | string | Required. `file`, `netbox` or `nautobot`. |
+| <a id="sync-path"></a>`sync.[].path` | string | `file` only, required: the absolute path of the inventory file the source reads. |
+| <a id="sync-interval"></a>`sync.[].interval` | duration | How often this source is synced. Default: the top-level `interval`; `1m` to `24h`. |
+| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer | This source's own removal bound, `0` to `100`. Default: the top-level bound. |
+| <a id="sync-url"></a>`sync.[].url` | string | `netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`. An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused. |
+| <a id="sync-ca_file"></a>`sync.[].ca_file` | string | `netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one). |
+| <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference | `netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space. |
+| <a id="sync-webhook_secret_ref"></a>`sync.[].webhook_secret_ref` | secret reference | `netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`. |
+| <a id="sync-profile"></a>`sync.[].profile` | string | `netbox` and `nautobot` only: the product profile to read with. Must be one the build knows for the type; the error lists them. A release no lab run measured (NetBox 3.7 and 4.x, Nautobot 1.6, 2.x and 3.x are accepted; another minor of an accepted major is read with its profile and noted as unmeasured) refuses every sync until this is set, with `<product> <version> is a release no lab run measured (spec §15 L27, L30: <measured list>); set profile to read it with a measured release's fields, at your own risk`. The last good bundle keeps serving, but new devices are not admitted, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured [NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md) and [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md). |
+| <a id="sync-api"></a>`sync.[].api` | string | `netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses. |
+| <a id="sync-page_size"></a>`sync.[].page_size` | integer | `netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. A device the last read kept and this read lacks is asked for by name before it counts as removed, so a list that shifts under paging never reads as a removal. |
+| <a id="sync-filter-status"></a>`sync.[].filter.status` | string or list of string | Statuses kept, a name or a list; an empty list is refused. Default `[active]`. |
+| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string | Only devices with these tags are kept. |
+| <a id="sync-filter-has_primary_ip"></a>`sync.[].filter.has_primary_ip` | boolean | Set `true` to keep only devices that have a primary IP. |
+| <a id="sync-map"></a>`sync.[].map` | map of string | Attribute name to the path in the product's record it is read from, for example `site: site.slug`. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name`. An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means. |
+| <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | Whether the device's primary IP is an address. Default `true`. |
+| <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string | Interface names whose addresses are also device addresses. Not with `all_interfaces`. |
+| <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean | Set `true` to take the addresses of every interface. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address. |
+| <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string | Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept, and the device is admitted and served by the generic adapter. `port49_inventory_generic_platform_devices` holds the count of such devices: treat a nonzero count as a mapping to fix. |

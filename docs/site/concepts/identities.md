@@ -5,14 +5,23 @@ description: How port49 knows who is logging in, for people and for workloads.
 
 # Identities
 
-port49 does not keep users. It checks a credential that something else issued, and from there every path
-looks the same: a principal, groups from the directory, and a session. The verifiers a broker trusts are
-`broker.identity.humans` and `broker.identity.machines` in the
-[port49d reference](../reference/config/port49d.md), and what a verifier accepts decides the principal's
-[trust domain](trust-domains.md).
+port49 has no user accounts or passwords of its own. Each thing that policy uses comes from one place:
 
-Groups never come from a credential. They are read from the directory when a token is minted, so an OIDC
-deployment with no directory can name people in policy only by literal identity.
+| Policy uses | Where it comes from | Example |
+|---|---|---|
+| The [principal](index.md#glossary) | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC `principal_claim`, or, for a certificate, the directory entry it maps to (`principal_attribute`) |
+| Groups | The directory (LDAP or Active Directory) when the token is [minted](index.md#glossary), never the credential | A `groups` claim inside an OIDC token is ignored |
+| The device | The [inventory](index.md#glossary), by the connection's source address | A scope that selects `site: dc1` |
+| The command | The device's authorization request | `show version` |
+
+Two things follow:
+
+- An OIDC deployment with no directory can name people in policy only one by one, by literal identity,
+  because there are no groups to read.
+- The verifier that accepts a credential decides its [trust domain](trust-domains.md). The keys are in the
+  [port49d reference](../reference/config/port49d.md).
+
+After the credential is checked, every sign-in path looks the same: a principal, its groups and a session.
 
 ## People
 
@@ -25,11 +34,18 @@ chain, expiry, revocation status and the client-authentication usage. The handsh
 person holds the key, and the agent keeps that connection for
 [the session](tokens-receipts-contexts.md#the-session).
 
-The certificate must map to exactly one directory entry. Zero matches deny, and more than one denies loudly
-rather than picking the first. `broker.directory.certificate_mapping` picks the kind. Strong kinds
-(`issuer_serial`, `sid`) bind to a key. Weak kinds (`san_upn`, `san_email`, `subject_dn`, `cn`) bind to a
-name, so they are refused at load without `allow_weak: true` and an issuer pin: any other trusted CA could
-issue a certificate bearing the same name.
+The certificate then has to find the person's directory entry:
+
+1. It must match exactly one entry. No match is refused as `identity_unmapped`. More than one match is
+   refused as `identity_ambiguous`, and port49 never picks one.
+2. `broker.directory.certificate_mapping` picks which field of the certificate is matched (its `kind`).
+3. A strong kind can only be matched by your own PKI: `issuer_serial` matches the exact certificate listed
+   in the entry's `altSecurityIdentities`, and `sid` matches the Windows SID in the certificate against the
+   entry's `objectSid`.
+4. A weak kind matches a name: `san_upn`, `san_email`, `subject_dn` or `cn`. Any other CA you trust could
+   issue a certificate for `alice@example.com`.
+5. So port49 refuses to load a weak kind unless you set both `allow_weak: true` and `issuers:`, which pins
+   the CAs whose certificates may match.
 
 ### OIDC, with a certificate port49 issues
 
@@ -48,11 +64,21 @@ ends.
 `port49 login --directory` is for a company with neither a PKI nor an identity provider. The person's
 directory password and a TOTP code go to the broker over its TLS. The broker checks the code first, then
 the password, by a single bind as the person's own directory entry (LDAPS or StartTLS), then issues the
-same certificate as the OIDC path. The password is never stored, logged or given to a device. Attempts are
-limited per person and per source address, counted before they are judged. A workload's directory entry is
-refused.
+same certificate as the OIDC path. The password is never stored, logged or given to a device.
 
-Extending a session at its ceiling needs a fresh authentication event, which on the certificate paths is
+Wrong attempts are limited:
+
+1. Each person gets 5 failed attempts and each source address 50, per 15 minutes. Past either, the sign-in
+   is refused until the window ends.
+2. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past.
+3. A successful sign-in resets that person's count.
+4. Keep your directory's lockout threshold above 9. The windows are fixed, so up to 9 failures can land across a window boundary (Active Directory's lockout is commonly 10).
+   `port49 directory unlock <person>` clears a person's count.
+
+Only people sign in this way. A workload's directory entry (one that holds a SPIFFE ID in the workload attribute) is
+refused. Workloads use the paths below.
+
+Extending a session at its end needs a fresh authentication event, which on the certificate paths is
 the key's signature over a nonce, so nothing secret crosses the wire again.
 
 ## Machines
@@ -66,7 +92,7 @@ and `port49 workload token` mints with no agent for any of them. [Workloads](../
 - Workload certificates are for hosts outside a cluster. The `x509` machine verifier has its own trust
   anchor, and the principal is the certificate's one URI SAN, a SPIFFE ID.
 - A machine OIDC client is for a workload that gets its token from your identity provider. The verifier
-  lists the client ids it accepts, each pinned to its subject, and the principal is `app:<client_id>`.
+  lists the client ids it accepts, each tied to its subject, and the principal is `app:<client_id>`.
 
 A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for group
 membership, but only to a machine-scoped group.
@@ -76,7 +102,18 @@ whichever comes first. To stop it sooner, [revoke](revocation.md) the principal.
 
 ## Which one to use
 
-With a PKI and hardware keys, use an x509 client certificate. With an identity provider and no PKI, use
-OIDC (`port49 login --oidc`). With neither, use a directory password and TOTP (`port49 login --directory`).
-For automation, use a service account token in Kubernetes, a workload certificate on static hosts, or a
-machine OIDC client when your identity provider issues the token.
+For people:
+
+| You have | Use |
+|---|---|
+| A PKI and hardware keys | An x509 client certificate |
+| An identity provider and no PKI | OIDC: `port49 login --oidc` |
+| Neither | A directory password and an authenticator code: `port49 login --directory` |
+
+For automation:
+
+| It runs on | Use |
+|---|---|
+| Kubernetes | Its service account token |
+| Static hosts | A workload certificate |
+| Anywhere your identity provider issues it a token | A machine OIDC client |

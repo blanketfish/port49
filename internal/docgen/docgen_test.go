@@ -170,6 +170,31 @@ func TestConfigPageNamesWhatIsMissingAndWhatIsExtra(t *testing.T) {
 	}
 }
 
+// Every key row carries an id, and no two rows of one page share one, so a link to a key lands on it.
+func TestEveryKeyRowHasItsOwnAnchor(t *testing.T) {
+	pages, err := Pages(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range Schemas() {
+		page := pages[s.Page]
+		seen := map[string]string{}
+		for _, k := range Keys(s.Root) {
+			id := KeyAnchor(k.Path)
+			if prev, dup := seen[id]; dup {
+				t.Errorf("%s: %q and %q share the anchor %q", s.Page, prev, k.Path, id)
+			}
+			seen[id] = k.Path
+			if !strings.Contains(page, `<a id="`+id+`"></a>`+"`"+k.Path+"`") {
+				t.Errorf("%s: no row anchor %q for %s", s.Page, id, k.Path)
+			}
+		}
+	}
+	if got := KeyAnchor("broker.identity.humans.[].type"); got != "broker-identity-humans-type" {
+		t.Errorf("KeyAnchor = %q", got)
+	}
+}
+
 func TestTheCommittedPagesAreTheGenerated(t *testing.T) {
 	pages, err := Pages(repoRoot)
 	if err != nil {

@@ -6,7 +6,8 @@ description: What to back up, how to restore it, and what a restore does to live
 # Backup and restore
 
 Read the first section before you need it. A restore is the one routine operation that can admit a
-person you revoked, so its steps run in a fixed order and each safety step has a check.
+person you [revoked](../concepts/index.md#glossary), so its steps run in a fixed order and each safety step has a
+check.
 
 ## What a restore does
 
@@ -29,9 +30,9 @@ All three deployments ([systemd](systemd/install.md), [containers](containers/in
 
 | What | Why it is in the backup | systemd | Containers | Helm |
 |---|---|---|---|---|
-| The etcd data of every cluster: the directory store, and each region's session store | The revocation marks, second factors, pins and sessions. A snapshot holds the plaintext index (principal, device, username, certificate, `sid`): guard it as the store itself. | the hourly `port49-etcd-snapshot` timer, from an etcd host | each `etcd-N-data` volume | the `port49-etcd-snapshot` CronJob (`examples/backup-cronjob.yaml`) |
+| The etcd data of every cluster: the directory store, and each region's session store | The revocation marks, second factors, the links from principals to directory entries, and sessions. A snapshot holds the plaintext index (principal, device, username, certificate, `sid`): guard it as the store itself. | the hourly `port49-etcd-snapshot` timer, from an etcd host | each `etcd-N-data` volume | the `port49-etcd-snapshot` CronJob (`examples/backup-cronjob.yaml`) |
 | `broker.state_dir` of **every** broker: `marks.json`, `witness.json`, and `issuing-ca.pem` and `issuing-ca.key` when the broker issues certificates | `marks.json` puts back the revocations a restore lost. `witness.json` is how a broker tells a restore. The CA is the private key your devices trust: whoever reads the backup can issue certificates. | `/var/lib/port49-broker` | the `broker-state` volume | one PVC per broker replica, `state/` inside it |
-| port49d's accounting spool and `<accounting.spool_path>.restore.json` | `restore.json` is port49d's record of the restore witness, so a restart still knows the store was restored. | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
+| port49d's accounting spool and `<accounting.spool_path>.restore.json` | `restore.json` is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
 | On the memory store only: the directory holding `broker.revocations_file` | The broker runs inside port49d and keeps its state beside the revocations file: the marks, `enrollments.json` (the sealed enrollment store), the CRLs it verified, and `issuing-ca.pem` and `issuing-ca.key` (with `-next` or `-previous` copies during a CA rotation). Whoever reads the backup can issue certificates. On etcd the store keeps the marks and none of this applies. | the directory of `broker.revocations_file` | same | same |
 | The enrollment store of a `directory_password` verifier | Second factors. On etcd it is sealed records in the directory store; on the memory store it is `enrollments.json`, above. | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run `port49-broker export-enrollments --out FILE` from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
@@ -113,19 +114,19 @@ in three places, and the runbook adds a fourth, the delete.
        floor: a token at or below it is refused `FAIL` with reason `token_spent`, once, and the user mints
        again. A token minted after the read is served. Each refusal adds one to
        `port49_redemption_restored_refused_total`.
-    2. **The runner's purge.** The broker that holds the keyspace compares `meta/witness` with its own
-       `broker.state_dir/witness.json`. A store below the record, or no record at all, makes it purge every
+    2. **The broker's purge.** The broker that currently owns the store's records for its region compares
+       `meta/witness` with its own `broker.state_dir/witness.json`. A store below the record, or no record at all, makes it purge every
        unspent token and every once-only record (sign-in challenges, proofs, nonces).
     3. **The mint gate.** While a purge is owed, that broker mints nothing, so a token is not minted into a
        purge that would delete it.
     4. **The delete,** step 3 of the runbook, before any port49d or broker reaches the restored store.
 
     port49d tells a restore only from a record that is newer than the restored store. A broker with no
-    `witness.json` (an empty or new `broker.state_dir`) purges once at its first takeover, which costs every
+    `witness.json` (an empty or new `broker.state_dir`) purges once the first time it takes over the store's records, which costs every
     user one new token and is expected on a cold start of a whole fleet on new volumes.
 
 ??? info "When port49 cannot tell"
-    A new or lost spool has no `restore.json` and takes the restored witness as its first record. It logs
+    A new or lost spool has no `restore.json`, so port49d takes the restored store's state as its first record. It logs
     `port49d: store: no restore record at <path>: a restore made before this port49d's first read of the store cannot be told; after a restore, delete the unspent tokens before this port49d reaches the store (step 3 of Restoring etcd from a snapshot)`.
 
 The lines and metrics a restore leaves, and what to do about each, are in the
@@ -166,7 +167,8 @@ is a stop: do not go on until the check passes.
     **Stop every `port49-broker`** (systemd: `systemctl stop port49-broker` on every broker host;
     containers: stop the `port49-broker` service; Helm: scale the broker StatefulSet to 0).
 
-    port49d may run on: it goes dark while the store is down. **Also stop every port49d** in any of these
+    port49d may run on: while the store is down it closes its listeners, so devices use their local login.
+    **Also stop every port49d** in any of these
     cases, because port49d may then not see the restore, and the delete below must land before it reaches
     the store:
 
@@ -185,7 +187,7 @@ is a stop: do not go on until the check passes.
     broker can reach the restored store yet; on Helm only the stopped StatefulSets keep them off it.
 
     If the store was restored without `--bump-revision` anyway, also restart every port49d only after step
-    5's first runner has said its put-back line. Two things go wrong otherwise:
+    5's first broker has logged its put-back line. Two things go wrong otherwise:
 
     - a port49d restarted before then loads the restored marks, so it enforces none of the revocations the
       restore lost;
@@ -225,21 +227,22 @@ is a stop: do not go on until the check passes.
     on, and a policy file the guard would have refused is not caught. Confirm each host holds the policy you
     mean to serve.
 
-    **Start the brokers, first a broker whose `broker.state_dir` survived the restore.** The first runner
+    **Start the brokers, first a broker whose `broker.state_dir` survived the restore.** The first broker
     puts back only the revocations its own `marks.json` holds that the store lacks, and names them. A
     broker on an empty or new `state_dir` that runs first puts back none of the revocations made since the
     snapshot: its line says `had no marks.json at this start`. If no broker's `state_dir` survived, step 4
     had to re-issue them all.
 
-    The first runner also applies every mark to the restored contexts and purges the unspent tokens.
-    **Check:** a runner printed `every unspent token is purged`. If none did, delete the restored tokens
+    The first broker also applies every mark to the restored contexts and purges the unspent tokens.
+    **Check:** a broker printed `every unspent token is purged`. If none did, delete the restored tokens
     again as root (step 3). Then start any port49d you stopped.
 
 6.  **Lift again,** with `port49 revoke --lift`, any revocation that was lifted since the snapshot and that
     the put-back line named.
 
-7.  **Run `port49 directory forget` again** for every pin forgotten since the snapshot: a restore brings the
-    old pin back ([Stores](stores.md)).
+7.  **Run `port49 directory forget` again** for every principal you forgot since the snapshot: a restore
+    brings the old link to its directory entry back
+    ([Stores](stores.md#forgetting-a-directory-membership)).
 
 8.  If a replay fails `token_not_found` with the log line
     `etcd: superseded record "<prefix>v1/meta/superseded_all" does not decode`, delete that one key as

@@ -12,8 +12,9 @@ pip install ./clients/python            # the library
 pip install './clients/python[netmiko]' # and Netmiko, for port49.netmiko
 ```
 
-`port49` must be on `PATH` (or pass `Agent(port49="/opt/port49/bin/port49")`), and `port49 login`
-must have started an agent.
+Run these on the machine that runs your scripts. `port49` must be on `PATH` (or pass
+`Agent(port49="/opt/port49/bin/port49")`), and `port49 login` must have started an agent. To check, run
+`port49 identity`, which prints who the broker thinks you are.
 
 ## Use
 
@@ -54,12 +55,13 @@ Pass `touch_key=` (a `pkcs11:` reference with a `pin-source`), `broker_crl=` and
 
 - A scope that selects nothing returns empty `tokens` and `refused`. So does a run where every
   device was denied (the CLI exits 77 for that): the denies are in `refused`, and nothing raises.
-- A run that **stopped** before it finished never returns: the CLI says so (`stopped`), and the
-  library raises the class of that code (`broker_unavailable` and `connection_changed` are
-  `Temporary`, `broker_refused` is `BrokerRefused`, `agent_error` is `Port49Error`). The tokens
-  minted so far are on `.results`, and every device the run left is in `.results.refused` under
-  the stopping code. No answer at all is `Temporary` for exit 75 and `Final` for exit 77 (the
-  certificate expired: nothing can mint until someone acts).
+- A run that **stopped** before it finished never returns. The CLI says so (`stopped`), and the
+  library raises the class of that code: `broker_unavailable` and `connection_changed` are
+  `Temporary`, `broker_refused` is `BrokerRefused`, `agent_error` is `Port49Error`.
+    - The tokens minted so far are on `.results`.
+    - Every device the run left is in `.results.refused` under the stopping code.
+    - No answer at all is `Temporary` for exit 75 and `Final` for exit 77 (the certificate expired:
+      nothing can mint until someone acts).
 - **The library never reruns a workload run**, not even on `Temporary`. The CLI already retries
   each page within its `--deadline` under one Idempotency-Key; when that runs out, the page in
   flight may already be minted at the broker with its answer lost, and a new run has a new key,
@@ -171,28 +173,38 @@ before it authenticates was measured on 2026-10-14 (`tests/lab/results/L65-<plat
 
 ## What is retried, and why
 
-`token` runs again, at most `attempts` times (default 3) with a 1 s, 2 s, 4 s ... wait between,
-only for a code that means nothing was sent to mint with: `revocation_running` (a revocation
-sweep is on) and `connection_changed`. A `connection_changed` retry asks for a second touch,
-since the touch is bound to the connection that changed.
+`token` runs again, at most `attempts` times (default 3), with a 1 s, 2 s, 4 s ... wait between. It
+retries only for a code that means nothing was sent to mint with:
 
-Never retried: `broker_unavailable` (the request may have reached the broker before it died, and
-a rerun would mint again and hold another candidate slot until the first token expires; it is
-`Temporary`, so the caller decides), a key or PIN failure (a locked key would burn its tries),
-`touch_timeout` (the person did not touch; running again would only prompt them again unasked),
-a deny, `broker_refused`, a lost session.
+- `revocation_running`: a revocation sweep is on.
+- `connection_changed`: a retry asks for a second touch, because the touch is bound to the connection that
+  changed.
+
+These are never retried:
+
+- `broker_unavailable`. The request may have reached the broker before it died, and a rerun would mint
+  again and hold another candidate slot until the first token expires. It is `Temporary`, so the caller
+  decides.
+- A key or PIN failure, because a locked key would burn its tries.
+- `touch_timeout`. The person did not touch, and running again would only prompt them again unasked.
+- A deny, `broker_refused` and a lost session.
 
 ## Secrets
 
 The token is never in argv, the environment, a log or a `repr`. It is read from the CLI's stdout
-and handed to Netmiko (or Ansible) only. `connect`'s connection holds it as Netmiko's `password` and
-`secret`, which Netmiko logs in again with, and Netmiko's own log filter holds it to mask it, until
-`disconnect()`: call `disconnect()`, or use the connection as a context manager, when done. An exception
-`connect` raises has its frames' locals cleared, in its traceback and in the tracebacks it chains, except a
-generator's or coroutine's frame or one still running, which hold no token on this path, so a traceback printed
-with its locals shows no token. Netmiko masks the token in its DEBUG log and session log; everything else the
-session sends is logged in full, so keep DEBUG off in production. No exception, `repr` or failed-parse error carries the
-CLI's stdout. Once a call returns or raises, the library keeps no copy of the CLI's stdout, even if a program the CLI
-started (a wrapper's background job) holds that stdout open: the library reads and drops whatever that program prints
-until it closes it, and never closes the pipe under it. The CLI's stderr (a touch prompt, a sign-in URL) is passed to your stderr as it
-comes; pass `Agent(stderr=file)` to send it elsewhere.
+and handed to Netmiko (or Ansible) only.
+
+- **The connection holds the token until you close it.** `connect`'s connection keeps it as Netmiko's
+  `password` and `secret`, which Netmiko logs in again with, and Netmiko's own log filter holds it to mask
+  it. Call `disconnect()`, or use the connection as a context manager, when done.
+- **A traceback shows no token.** An exception `connect` raises has its frames' locals cleared, in its
+  traceback and in the tracebacks it chains, except a generator's or coroutine's frame or one still running,
+  which hold no token on this path. So a traceback printed with its locals shows no token.
+- **Keep DEBUG off in production.** Netmiko masks the token in its DEBUG log and session log, but everything
+  else the session sends is logged in full.
+- **No exception, `repr` or failed-parse error carries the CLI's stdout.** Once a call returns or raises,
+  the library keeps no copy of it, even if a program the CLI started (a wrapper's background job) holds that
+  stdout open. The library reads and drops whatever that program prints until it closes it, and never closes
+  the pipe under it.
+- **The CLI's stderr** (a touch prompt, a sign-in URL) is passed to your stderr as it comes. Pass
+  `Agent(stderr=file)` to send it elsewhere.

@@ -11,7 +11,7 @@ SR Linux sends no command authorization to port49, so port49's command policy do
 
 ## Reference configuration
 
-Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder (the [placeholders table](index.md#placeholders) says what each is). Set the break-glass account's password by hand: no file holds one.
+Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder (the [placeholders table](index.md#placeholders) says what each is). Set the password of the [break-glass](../../concepts/index.md#glossary) account (the device's local login) by hand: no file holds one.
 
 SR Linux needs a `platforms:` block in the port49 policy file, or every login is refused, because platform set 1.3.0 has no `nokia_srlinux` adapter and the generic adapter sends no priv-lvl ([QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md)). The block is [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml); [Platform sets](../platform-sets.md) says how platform sets work. The lines that matter most, quoted from the file:
 
@@ -49,12 +49,12 @@ server-group port49 {
 
 - With `priv-lvl-authorization true` the device asks port49 for the session's privilege level and for nothing per command, whatever the user types ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell b).
 - With `exit-on-reject true` a port49 deny is final. With the default, false, a person port49 denies still gets in if the device has a local account for them ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell d).
-- Break-glass logs in with port49d stopped (50 ms), with port49d dark (2.4 s, and a command ran), and during a store hang (first login at once, 2.9 s). All three held with `exit-on-reject true` ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cells b, c, d; [L87-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L87-nokia_srlinux.md), cell b).
+- Break-glass logs in with port49d stopped (50 ms), with port49d's listeners closed (2.4 s, and a command ran), and during a store hang (first login at once, 2.9 s). All three held with `exit-on-reject true` ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cells b, c, d; [L87-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L87-nokia_srlinux.md), cell b).
 - With the first server resetting every connection at accept, a token login reached the second server in 2.3 s ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell f).
 - A command port49's policy denies on other platforms ran and printed output; port49 received no command authorization ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell e).
 - The operator level maps to priv-lvl 1, so an operator is read-only here: only levels 1 and 15 were measured ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)).
 
-- At 3am break-glass logs in whether port49d is stopped (50 ms), dark (2.4 s) or hung (2.9 s) ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)); the one case it is refused is while port49 is up and denies it, as above. [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the rest.
+- At 3am break-glass logs in whether port49d is stopped (50 ms), has closed its listeners (2.4 s) or is hung (2.9 s) ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)); the one case it is refused is while port49 is up and denies it, as above. [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the rest.
 
 ## Traps
 

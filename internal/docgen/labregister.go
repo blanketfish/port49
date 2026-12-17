@@ -81,7 +81,11 @@ func LabRegisterText(reg map[string]LabRow, resultsDir string) (string, error) {
 		if o, ok := claimRewordings[id]; ok && claim == o.From {
 			claim = o.Text
 		}
-		fmt.Fprintf(&b, "\n### %s {#%s}\n\n%s %s\n\n", id, strings.ToLower(id), status, claim)
+		title, ok := labTitles[id]
+		if !ok {
+			return "", fmt.Errorf("docgen: lab register row %s has no title in labTitles (internal/docgen/labtitles.go)", id)
+		}
+		fmt.Fprintf(&b, "\n### %s: %s {#%s}\n\n%s %s\n\n", id, title, strings.ToLower(id), status, claim)
 		if ns := noteList(notes[id], row.Status, existing); len(ns) > 0 {
 			links := make([]string, len(ns))
 			for i, n := range ns {

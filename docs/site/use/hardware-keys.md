@@ -8,7 +8,8 @@ description: Keep the session key on a YubiKey, check it with port49 hwkey, and 
 A person's session key can live on a YubiKey instead of in a file, and a device's policy can require a
 touch on that key at login. Only the client build of `port49` reads a YubiKey or a smartcard. The static
 build exits 2 on `port49 hwkey` and says it was built without PKCS#11 support, so
-[install the client](install-client.md) build and its PKCS#11 module (`libykcs11`) first.
+[install the client](install-client.md) build and its PKCS#11 module (`libykcs11`) first. Run every command
+on this page on your own machine, with the key plugged in.
 
 ## Two keys on one token
 
@@ -26,7 +27,8 @@ out. The keys are in the [`port49d`](../reference/config/port49d.md) (`broker.id
 
 ## 1. Check the key
 
-`port49 hwkey status` reads the token and reports. It opens no key with the PIN and writes nothing.
+To see whether the key is ready, run `port49 hwkey status`. It reads the token and reports. It opens no key
+with the PIN and writes nothing.
 
 ```sh
 port49 hwkey status                 # human lines
@@ -70,8 +72,8 @@ administrator, not from the key.
 
 ## 2. Set the key up
 
-`port49 hwkey setup` runs the same checks, and when all pass it writes `issued_key` and `touch_key` into
-your own config file and nothing else.
+To write the key into your config, run `port49 hwkey setup`. It runs the same checks, and when all pass it
+writes `issued_key` and `touch_key` into your own config file and nothing else.
 
 ```sh
 port49 hwkey setup
@@ -120,9 +122,10 @@ PIN.
     token's tries.
 
 !!! warning "A lent key plus its PIN is the person's login"
-    The PIN is the only thing between whoever holds the key and `port49 login` as that person. Revoke the
-    certificate or the principal as soon as a key is lent, lost or taken, and do not wait for the
-    certificate to expire: see [Administer: revocation](../admin/revocation.md).
+    The PIN is the only thing between whoever holds the key and `port49 login` as that person. As soon as a
+    key is lent, lost or taken, [revoke](../concepts/index.md#glossary) the certificate or the
+    [principal](../concepts/index.md#glossary). Do not wait for the certificate to expire. See
+    [Administer: revocation](../admin/revocation.md).
 
 ## What has not been measured
 

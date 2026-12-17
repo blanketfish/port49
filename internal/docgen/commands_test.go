@@ -1,0 +1,139 @@
+package docgen
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func commandByName(t *testing.T, cs []Command, name string) Command {
+	t.Helper()
+	for _, c := range cs {
+		if c.Name == name {
+			return c
+		}
+	}
+	t.Fatalf("no command %q", name)
+	return Command{}
+}
+
+func hasFlag(c Command, name string) bool {
+	for _, f := range c.Flags {
+		if f.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// The flags come from the code's own flag sets: through a literal name, through a helper that registers
+// more on the set, through a name built at run time, and through one function that serves several commands.
+func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []struct{ cmd, flag string }{
+		{"port49 store status", "metrics"},     // a literal name
+		{"port49 login", "oidc"},               // sessionFlags.register
+		{"port49 platform show", "policy"},     // adapters.files.register
+		{"port49 hwkey status", "json"},        // one function for setup and status
+		{"port49d check-config", "as-root"},    // bin+" check-config"
+		{"port49-broker healthcheck", "ready"}, // internal/healthcheck
+		{"port49d key", "device-owner"},        // two forms, two flag sets
+		{"port49d export-enrollments", "out"},  // proc+" "+op, through enrollmentsCmd
+		{"port49-inventory", "config"},         // the flag package, in main
+		{"port49d revoke", "offline"},          // proc+" revoke"
+		{"port49 directory reset-second-factor", "all"},
+	} {
+		if c := commandByName(t, cs, w.cmd); !hasFlag(c, w.flag) {
+			t.Errorf("%s: no --%s among %v", w.cmd, w.flag, c.Flags)
+		}
+	}
+	// A shared flag set shows a command only its own flags.
+	if c := commandByName(t, cs, "port49 hwkey setup"); hasFlag(c, "json") {
+		t.Error("port49 hwkey setup shows --json, which is status's")
+	}
+	if c := commandByName(t, cs, "port49 directory import"); hasFlag(c, "all") {
+		t.Error("port49 directory import shows --all, which is reset-second-factor's")
+	}
+	if c := commandByName(t, cs, "port49d init-enrollments"); hasFlag(c, "out") {
+		t.Error("port49d init-enrollments shows --out, which is export-enrollments's")
+	}
+}
+
+func TestEveryCommandHasAPurposeAndAUsage(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) < 50 {
+		t.Fatalf("found %d commands, want many more: the scan is broken", len(cs))
+	}
+	for _, c := range cs {
+		if c.Purpose == "" || c.Usage == "" {
+			t.Errorf("%s: purpose %q, usage %q", c.Name, c.Purpose, c.Usage)
+		}
+		if strings.Contains(c.Purpose+c.Usage, "TODO") {
+			t.Errorf("%s: a placeholder is left in it", c.Name)
+		}
+	}
+}
+
+// The link index names every command that has a space in its name, and only the keys that are not an
+// everyday word and that one page documents.
+func TestTheLinkIndex(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := LinksJSON(cs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx struct{ Keys, Commands map[string]string }
+	if err := json.Unmarshal([]byte(raw), &idx); err != nil {
+		t.Fatal(err)
+	}
+	if got := idx.Commands["port49 revoke"]; got != "reference/commands.md#port49-revoke" {
+		t.Errorf("port49 revoke -> %q", got)
+	}
+	if _, ok := idx.Commands["port49d"]; ok {
+		t.Error("a bare program name is linked")
+	}
+	if got := idx.Keys["broker.certificate_status.on_unavailable"]; got != "reference/config/port49d.md#broker-certificate_status-on_unavailable" {
+		t.Errorf("the key's link is %q", got)
+	}
+	for k := range idx.Keys {
+		if !strings.ContainsAny(k, "._") {
+			t.Errorf("%q is linked, and is a bare word", k)
+		}
+	}
+}
+
+// Every flag a command's usage text names is a flag its flag set registers, so the hand-written usage cannot
+// keep a flag the code dropped or renamed.
+func TestEveryUsageFlagIsARealFlag(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?:^|[\s\[(|])(--?[A-Za-z][A-Za-z0-9-]*)`)
+	checked := 0
+	for _, c := range cs {
+		have := map[string]bool{}
+		for _, f := range c.Flags {
+			have["-"+f.Name], have["--"+f.Name] = true, true
+		}
+		for _, m := range re.FindAllStringSubmatch(c.Usage, -1) {
+			checked++
+			if !have[m[1]] {
+				t.Errorf("%s: its usage names %s, which no flag set of it registers", c.Name, m[1])
+			}
+		}
+	}
+	if checked < 100 {
+		t.Errorf("checked only %d usage flags; the scan is broken", checked)
+	}
+}

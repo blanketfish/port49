@@ -13,8 +13,9 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
 1. Turn on `broker.directory` ([The directory](../directory.md)).
 
-2. Add the verifier and turn on issuance. `principal_domains` must not overlap an `oidc` verifier's: a password beside
-   a provider that enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
+2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
+   turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
+   enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 
     ```yaml
     broker:
@@ -26,8 +27,9 @@ code from an authenticator app, and the broker issues the same short-lived certi
         issuance: {}
     ```
 
-3. Create the enrollment store once, before the broker's first start. The broker never creates it, because a store
-   that went missing must not reopen enrollment for everyone.
+3. Create the enrollment store once, before the broker's first start. Run this on the broker host (or as a Job on
+   Helm). The broker never creates the store itself, because a store that went missing must not reopen enrollment for
+   everyone.
 
     === "systemd"
 
@@ -51,27 +53,39 @@ code from an authenticator app, and the broker issues the same short-lived certi
         ```
 
     A broker that is already running finds the new store within 30 seconds. Until then its sign-ins answer
-    `enrollment_store_lost`. To check, read `port49_directory_enrollment_store_ok` on the broker's metrics port: it is
-    1 when the store opened.
+    `enrollment_store_lost`. Check by reading `port49_directory_enrollment_store_ok` on the broker's metrics port. Look
+    for 1, which means the store opened.
 
-4. Open an enrollment window (below), then sign in from a test account. To check, run:
+4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account. On a
+   workstation, run:
 
     ```sh
     port49 login --directory
     ```
 
     It asks for the directory name, the password and the code. A person with no authenticator leaves the code empty,
-    and the broker starts an enrollment that shows the authenticator's secret on the terminal. Success prints
+    and the broker starts an enrollment that shows the authenticator's secret on the terminal. Look for
     `port49: logged in to <broker>; the session ends at <time>`.
 
 ## Why the order is fixed
 
-The broker checks the code first and consumes its step. Then it makes one bind as the person's own entry. Then it
-issues the certificate. A password spray therefore never reaches the directory for someone with a code, and port49
-cannot lock an account. Service accounts and workload entries are refused.
+Each sign-in runs in this order:
 
-Limits are 5 failures per person and 50 per source in 15 minutes (`rate_limits`). Over them the answer is
-`429 sign_in_throttled`, and `port49 directory unlock <principal>` clears one person's count at 3am.
+1. The broker checks the code and consumes its step.
+2. It makes one bind as the person's own entry.
+3. It issues the certificate.
+
+So a password spray never reaches the directory for someone who has a code, and port49 cannot lock an account. Service
+accounts and workload entries are refused.
+
+### Limits on wrong attempts
+
+1. Each person gets 5 failures, and each source address gets 50, in 15 minutes (`rate_limits`).
+2. Past either limit the answer is `429 sign_in_throttled`.
+3. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past the limit.
+4. A successful sign-in clears that person's count.
+5. At 3am, `port49 directory unlock <principal>` clears one person's count. Run it on your workstation, through your
+   agent.
 
 ## Enrolling the authenticator
 
@@ -85,7 +99,7 @@ A person with no authenticator enrolls at a sign-in whose password is right, onl
 
 `port49 directory reset-second-factor --all` opens the reopen window for everyone. Outside every window the answer is
 403 `enrollment_closed`. An entry with no creation time counts as outside its `new_entries_for` window, so a directory
-that does not supply one fails closed.
+that supplies none never opens that window.
 
 !!! warning "A window weakens the second factor"
     Inside a window, the directory password alone lets the first caller enroll their own authenticator. If the
@@ -95,9 +109,16 @@ that does not supply one fails closed.
 
 ## The enrollment store
 
-The enrollments live in a sealed file in `broker.state_dir`, or in etcd. A missing or unreadable store refuses password
-sign-in with 503 `enrollment_store_lost`, and every other path keeps serving. Restore it from backup with
-`port49 directory import`, or run `reset-second-factor --all`. `port49-broker export-enrollments` writes a copy
-([Backup and restore](../../operate/backup-and-restore.md)).
+The enrollments live in a sealed file in `broker.state_dir`, or in etcd.
 
-The operator commands are `port49 directory forget`, `unlock` and `reset-second-factor`, run through your agent.
+If the store is missing or unreadable:
+
+1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in path keeps serving.
+2. Restore the store from backup with `port49 directory import`, or run `port49 directory reset-second-factor --all`
+   and let everyone enroll again.
+3. `port49-broker export-enrollments` writes a copy for the backup
+   ([Backup and restore](../../operate/backup-and-restore.md)).
+
+The operator commands are `port49 directory forget`, `unlock` and `reset-second-factor`. Run them on your workstation,
+through your agent. Each needs its `api:` right and a press of your security key
+([Admin access](../admin-access.md)).

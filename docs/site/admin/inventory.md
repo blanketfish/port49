@@ -13,9 +13,14 @@ a device is admitted under are in the policy's `key_groups:` ([Key rotation](key
 
 ## Who may write the inventory
 
-Write access to the inventory, or to the source of truth behind it, is privilege-granting. Scopes match on device
-attributes and names, the mint hands a device's addresses to SSH clients, and a record can pin a key. Whoever can edit
-those moves a device into or out of a scope with no policy change.
+!!! warning "Inventory write access is a privilege"
+    Write access to the inventory, or to the source of truth behind it (NetBox, Nautobot), grants access. Scopes match on
+    device attributes and names, the [mint](../concepts/index.md#glossary) hands a device's addresses to SSH clients, and a record
+    can pin a key. Whoever can edit those moves a device into or out of a scope with no policy change. Give write access
+    only to people you would let change the policy. [Trust domains](../concepts/trust-domains.md) explains how this
+    reaches each kind of grant.
+
+How to limit the risk:
 
 - On an RFC 8907 device whose key comes from a shared CIDR or attribute key group, port49d names the connection by its
   source address alone. So a shared key plus inventory write access lets anyone who can add or move an address use any
@@ -26,12 +31,14 @@ those moves a device into or out of a scope with no policy change.
   same writers can change.
 - Give a connector's token read access to devices and nothing more. A webhook's secret lets its holder trigger a sync
   and nothing else.
-- Review `port49 inventory diff` for every change: it shows scope changes and added addresses, and an address that
-  moves between devices pages as `port49_inventory_address_moved`. A restart is compared with the bundle that process
-  last had in force (kept beside its accounting spool, or in `broker.state_dir`), so an edit applied by a Helm upgrade
-  or `systemctl restart` pages too. A process's first start has nothing to compare with, and a restore from backup
-  brings an older copy back, so the first start after it reports the changes since the backup again. A baseline
-  copied from another install reports that fleet's differences, so do not copy one.
+- Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
+  between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
+    - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
+      `broker.state_dir`), so an edit applied by a Helm upgrade or `systemctl restart` pages too.
+    - A process's first start has nothing to compare with.
+    - A restore from backup brings an older copy back, so the first start after it reports the changes since the
+      backup again.
+    - A baseline copied from another install reports that fleet's differences, so do not copy one.
 - port49d refuses `inventory_file`, at start and at every reload, if anyone but its own user or root could have written
   the file or its directory.
 
@@ -58,12 +65,15 @@ devices:
 Every key is in the [inventory file reference](../reference/config/inventory.md). An unknown key, a second YAML
 document, a device named twice or without a name, or one address given to two devices refuses the whole file.
 
-**List every address a device may connect from.** TACACS+ is often sourced from a loopback or a management interface.
-A device that connects from an address the file does not list is closed with an `unvalidated` record whose diagnosis
-is `unadmitted_source`, and nothing in it points back at the inventory. Pin the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
-platform's equivalent). An address written as IPv4-mapped IPv6 (`::ffff:10.1.1.1`) is read as the IPv4 address, so
-listing both forms on two devices is the usual one-address-on-two-devices refusal, and a key group `cidr` in the mapped
-form is refused at load.
+!!! warning "List every address a device may connect from"
+    TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
+    does not list is closed with an `unvalidated` record whose diagnosis is `unadmitted_source`, and nothing in it
+    points back at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs
+    source-interface` or the platform's equivalent), so the address never changes.
+
+An address written as IPv4-mapped IPv6 (`::ffff:10.1.1.1`) is read as the IPv4 address. Listing both forms on two
+devices is therefore the usual one-address-on-two-devices refusal, and a key group `cidr` in the mapped form is refused
+at load.
 
 `attributes:` are the free keys that policy scopes match on, such as `site` and `role`. A scope that matches an
 attribute the device lacks is decided by the scope's `on_missing:` ([Policy](policy.md)).
@@ -114,9 +124,9 @@ inventory:
 ([the other keys](../reference/config/port49d.md)). List two `verify_key_files` while the service's signing key
 rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
 
-If the service is down, **nothing fails closed**: the fleet keeps authenticating on the bundle in force. The alerts
-([Alerts](../reference/alerts.md#inventory)) say the service is failing, its bundle is refused or
-its snapshot is stale.
+If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
+[alerts](../reference/alerts.md#inventory) tell you the service is failing, its bundle is refused or its snapshot is
+stale.
 
 ## The removal bound: `max_removed_percent`
 
@@ -130,12 +140,14 @@ A refused change keeps the last good snapshot serving and raises `port49_invento
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
 admits no device of, are refused whatever the bound says.
 
-`port49 inventory diff` runs the same check offline. For a ten-device `old.yaml` and a `new.yaml` without the last two
-devices:
+`port49 inventory diff` runs the same check offline, on a workstation or in CI, so you can see a refusal before the
+change ships. For a ten-device `old.yaml` and a `new.yaml` without the last two devices:
 
 ```sh
 port49 inventory diff --policy policy.yaml old.yaml new.yaml
 ```
+
+Look for the final `refused:` line, and a nonzero exit:
 
 ```text
 bundle sha256:<digest> → sha256:<digest>: +0 device(s), -2, 0 changed

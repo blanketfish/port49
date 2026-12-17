@@ -7,9 +7,11 @@ description: Sign in with port49 login using a certificate, OIDC or a directory 
 
 `port49 login` proves who you are to the broker and starts the agent that keeps the result. Your admin
 tells you which method to use, and the [client installed](install-client.md) needs the broker's URL and CA
-from them.
+from them. Run every command on this page on your own machine.
 
 ## 1. Sign in
+
+Pick your method's tab and run its command. Each one ends the same way.
 
 === "Certificate"
 
@@ -76,20 +78,23 @@ The agent exits at whichever comes first:
   `the session reached max_session_age`.
 - The end of its certificate. For a certificate `port49` issued, the next `port49 login` signs you in
   again.
-- The broker ending the session, for a revocation or a certificate it no longer trusts.
+- The broker ending the session, for a [revocation](../concepts/index.md#glossary) or a certificate it no
+  longer trusts.
 - `SIGTERM` or `SIGINT`.
 
 When the agent is gone, every command says `no agent at <path>` and names `port49 login`. A token already
 minted is single use and short-lived whether or not an agent runs.
 
-`port49 refresh` re-authenticates the session and extends each live device session that policy still
-grants. It prints `this login lasts until <time>`, which is when the agent exits next, and one line per
-device. A dropped connection is redialed by itself, and a hardware key asks for its PIN or a touch again
-when that happens. [The session](../concepts/tokens-receipts-contexts.md#the-session) explains why.
+To extend a session, run `port49 refresh`. It re-authenticates the session and extends each live device
+session that policy still grants. To check, it prints `this login lasts until <time>`, which is when the
+agent exits next, and one line per device.
 
-If the broker does not answer, `port49 login` says `the broker at <broker> did not answer`. Try again when
-it does, because a new sign-in fails at the same place. A device login already in progress carries on, since
-`port49d` answers it from the store.
+A dropped connection is redialed by itself, and a hardware key asks for its PIN or a touch again when that
+happens. [The session](../concepts/tokens-receipts-contexts.md#the-session) explains why.
+
+If the broker does not answer, `port49 login` says `the broker at <broker> did not answer`. A new sign-in
+fails at the same place, so try again when the broker is back. A device login already in progress carries
+on, because `port49d` answers it from the store.
 
 ## One agent, one identity
 

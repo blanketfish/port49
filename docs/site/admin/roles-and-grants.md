@@ -93,8 +93,8 @@ supplies one, and an offline `port49 policy test` reports `workload_no_username`
 
 ### `api:` rights
 
-A principal may always mint for itself, end its own sessions (`port49 revoke --mine`) and explain its own decisions.
-Acting on other people is a right the subject declares:
+A [principal](../concepts/index.md#glossary) may always [mint](../concepts/index.md#glossary) for itself, end its own sessions
+(`port49 revoke --mine`) and explain its own decisions. Acting on other people is a right the subject declares:
 
 ```yaml
 subjects:
@@ -104,13 +104,17 @@ subjects:
     api: [revoke_others, explain_others]
 ```
 
-The [policy reference](../reference/config/policy.md) lists every right. `revoke_others` and `lift_revocations` revoke
-and lift, and both list the revocations. `explain_others` explains another person. `forget_principals`,
-`reset_second_factor`, `unlock_sign_in` and `import_enrollments` manage directory pins, second factors, locked sign-ins
-and the enrollment store. Everything but `explain_others` and the list needs a press of the person's security key, bound
-to that one call, so an exposed certificate or agent session alone authorizes nothing admin-level. `sync`, `keys_show`
-and `replay` are reserved and grant nothing. A broker with no attestation roots refuses every admin call ([Admin
-access](admin-access.md)).
+The [policy reference](../reference/config/policy.md) lists every right. In short:
+
+- `revoke_others` and `lift_revocations` revoke and lift, and both list the revocations.
+- `explain_others` explains another person.
+- `forget_principals`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments` manage directory pins, second
+  factors, locked sign-ins and the enrollment store.
+- `sync`, `keys_show` and `replay` are reserved and grant nothing.
+
+Everything but `explain_others` and the list needs a press of the person's security key, bound to that one call, so an
+exposed certificate or agent session alone authorizes nothing admin-level. A broker with no attestation roots refuses
+every admin call ([Admin access](admin-access.md)).
 
 CI treats an `api:` list as a grant of authority over other people's sessions. `port49 policy test` prints a
 `report: api_rights` line per subject, and `port49 policy diff` fails on a subject that gains a right until a session
@@ -167,14 +171,23 @@ an include scope is refused, so the grant goes on `core_access`, a second scope 
 Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it: `port49 policy test` reports
 `per_login_mfa_on_missing_exclude`, because a sync that drops `tier` lifts the proof from the device.
 
-`accept` is `hardware_key_touch` (a touch on the token holding the session key), `idp_mfa` (a fresh identity-provider
-sign-in showing a second factor) or both, and `reuse_for` runs from `0m` to `8h` (`15m` by default). Leaving the block
-out means no requirement; there is no `none`. The strictest level wins: on a device the requirement is the intersection
-of the `accept` lists of every level that applies, with the least `reuse_for`, and an empty intersection is a load error.
-A scope that selects by an attribute other than `name` must declare `on_missing` and `security_log: true`. A machine
-principal is exempt unless a level sets `applies_to_machines: true`, and then proves with `hardware_key_touch` alone. An
-unmet requirement answers `deny` with `per_login_mfa_required`, or `per_login_mfa_unavailable` when no method this broker
-can verify satisfies it. It gates logins and refreshes, never a live session: adding one revokes nothing.
+The keys:
+
+- `accept` is `hardware_key_touch` (a touch on the token holding the session key), `idp_mfa` (a fresh
+  identity-provider sign-in showing a second factor) or both.
+- `reuse_for` runs from `0m` to `8h` (`15m` by default).
+- Leaving the block out means no requirement. There is no `none`.
+
+How the levels combine and what a refusal looks like:
+
+1. The strictest level wins. On a device the requirement is the intersection of the `accept` lists of every level that
+   applies, with the least `reuse_for`. An empty intersection is a load error.
+2. A scope that selects by an attribute other than `name` must declare `on_missing` and `security_log: true`.
+3. A machine principal is exempt unless a level sets `applies_to_machines: true`, and then it proves with
+   `hardware_key_touch` alone.
+4. An unmet requirement answers `deny` with `per_login_mfa_required`, or `per_login_mfa_unavailable` when no method this
+   broker can verify satisfies it.
+5. It gates logins and refreshes, never a live session. Adding one revokes nothing.
 
 `port49 policy diff` fails, as `per_login_mfa_weakened`, on a weakening that no session test asserts. The test must be
 new or changed against the old file. Widening the scope above to `accept: [hardware_key_touch, idp_mfa]` prints this and

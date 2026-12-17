@@ -34,7 +34,7 @@ func TestTheRegisterPageHasAnAnchoredSectionPerRowInNumericOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := -1
-	for _, h := range []string{"### [L2](#l2) {#l2}", "### [L10](#l10) {#l10}", "### [L26c](#l26c) {#l26c}"} {
+	for _, h := range []string{heading("L2"), heading("L10"), heading("L26c")} {
 		i := strings.Index(page, h)
 		if i < 0 || i < last {
 			t.Fatalf("%q is missing or out of order in:\n%s", h, page)
@@ -65,7 +65,7 @@ func TestTheRegisterPageLinksEveryNoteOfARow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l2 := page[strings.Index(page, "### [L2](#l2) {#l2}"):strings.Index(page, "### [L10](#l10) {#l10}")]
+	l2 := page[strings.Index(page, heading("L2")):strings.Index(page, heading("L10"))]
 	for _, n := range []string{"L2-arista_eos.md", "L2-cisco_nxos.md", "L2-L10-both.md"} {
 		if !strings.Contains(l2, "["+n+"]("+resultsURL+n+")") {
 			t.Errorf("L2 does not link %s:\n%s", n, l2)
@@ -74,11 +74,11 @@ func TestTheRegisterPageLinksEveryNoteOfARow(t *testing.T) {
 	if strings.Contains(l2, "L26-other.md") || strings.Contains(l2, "README.md") {
 		t.Errorf("L2 links a note that is not its own:\n%s", l2)
 	}
-	l10 := page[strings.Index(page, "### [L10](#l10) {#l10}"):strings.Index(page, "### [L26c](#l26c) {#l26c}")]
+	l10 := page[strings.Index(page, heading("L10")):strings.Index(page, heading("L26c"))]
 	if !strings.Contains(l10, "L2-L10-both.md") {
 		t.Error("a note that leads with two IDs is listed under the second as well")
 	}
-	l30 := page[strings.Index(page, "### [L30](#l30) {#l30}"):]
+	l30 := page[strings.Index(page, heading("L30")):]
 	if !strings.Contains(l30, "No results note yet.") {
 		t.Errorf("a row with no note says so:\n%s", l30)
 	}
@@ -92,7 +92,7 @@ func TestARowListsTheNotesItsStatusCellCites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sec := page[strings.Index(page, "### [L26c](#l26c) {#l26c}"):strings.Index(page, "### [L30](#l30) {#l30}")]
+	sec := page[strings.Index(page, heading("L26c")):strings.Index(page, heading("L30"))]
 	for _, n := range []string{"L26-other.md", "L2-cisco_nxos.md", "L2-arista_eos.md"} {
 		if strings.Count(sec, "["+n+"]("+resultsURL+n+")") != 1 {
 			t.Errorf("L26c does not link %s exactly once:\n%s", n, sec)
@@ -109,7 +109,7 @@ func TestALongClaimIsCutAtAWordWithAnEllipsis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sec := page[strings.Index(page, "### [L26c](#l26c) {#l26c}"):strings.Index(page, "### [L30](#l30) {#l30}")]
+	sec := page[strings.Index(page, heading("L26c")):strings.Index(page, heading("L30"))]
 	if !strings.Contains(sec, "word …") || strings.Contains(sec, "end.") {
 		t.Errorf("long claim not cut with an ellipsis:\n%s", sec)
 	}
@@ -174,8 +174,51 @@ func TestTheRegisterPageIsGeneratedForEverySpecRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id := range reg {
-		if !strings.Contains(page, "### ["+id+"](#"+strings.ToLower(id)+") {#"+strings.ToLower(id)+"}") {
+		if !strings.Contains(page, heading(id)) {
 			t.Errorf("no section for %s", id)
 		}
+	}
+}
+
+// heading is a register row's section heading: its linked ID, its title, and its anchor.
+func heading(id string) string {
+	l := strings.ToLower(id)
+	return "### [" + id + "](#" + l + "): " + labTitles[id] + " {#" + l + "}"
+}
+
+// Every register row has a short title for its heading, so the page's table of contents says what each row
+// is about; a new row cannot ship without one.
+func TestEveryRegisterRowHasATitle(t *testing.T) {
+	spec, err := os.ReadFile(filepath.Join(repoRoot, specPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := LabRegister(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := range reg {
+		title, ok := labTitles[id]
+		switch {
+		case !ok || strings.TrimSpace(title) == "":
+			t.Errorf("%s has no title in labTitles", id)
+		case len([]rune(title)) > labTitleLimit:
+			t.Errorf("%s: title %q runs past %d characters", id, title, labTitleLimit)
+		case len(BareLabIDs(title)) > 0 || strings.ContainsAny(title, "{}[]#"):
+			t.Errorf("%s: title %q names a lab ID or holds markup", id, title)
+		}
+	}
+	for id := range labTitles {
+		if _, ok := reg[id]; !ok {
+			t.Errorf("labTitles holds %s, which is not a register row", id)
+		}
+	}
+}
+
+func TestARowWithoutATitleIsAnError(t *testing.T) {
+	reg, dir := registerFixture(t)
+	reg["L9998"] = LabRow{Claim: "x.", Open: true}
+	if _, err := LabRegisterText(reg, dir); err == nil || !strings.Contains(err.Error(), "L9998") {
+		t.Errorf("err = %v, want one naming L9998", err)
 	}
 }

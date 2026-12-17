@@ -5,37 +5,47 @@ description: The directory and session stores port49 keeps state in, the single-
 
 # Stores
 
-port49 keeps its state in two stores. The part to read before you need it is
-[a cut region at 3am](#a-cut-region-at-3am).
+port49 keeps its state in two stores: the [directory store and the session store](../concepts/index.md#glossary).
+The part to read before you need it is [a region loses the directory at 3am](#a-cut-region-at-3am).
 
 ## The two roles
 
 | Role | Config key | Holds |
 |---|---|---|
-| Directory | `stores.directory` | What every region must agree on: revocation marks, second factors, the enrollment mark, unlocks, directory membership pins and back-channel logouts. |
-| Session | `stores.session` | Everything else: tokens, receipts, contexts, OIDC owner records, attempt counts, and each process's sealed snapshot of its directory cache. |
+| Directory | `stores.directory` | What every region must agree on: revocation marks, second factors, the enrollment mark, unlocks, the link from each principal to its directory entry, and back-channel logouts. |
+| Session | `stores.session` | Everything else: tokens, receipts, contexts, OIDC owner records, attempt counts, and each process's encrypted copy of what it knows from the directory. |
 
 Each has a `backend`: `memory` (one process, lost when it stops) or `etcd`. The keys are in the
 [`port49d` reference](../reference/config/port49d.md#stores).
 
-Every process loads the revocation marks before it serves, so a cut region keeps serving.
+Every process loads the revocation marks before it serves, so a region that loses the directory keeps
+serving.
 
 ## The memory store
 
-The memory store is one process and is for a trial. There, `port49d` holds its broker in process and never
-creates `broker.revocations_file` itself. A missing or unloadable file refuses every start, so a lost file
-cannot silently forget a revoke. Run this once, before the first start:
+The memory store is for a trial: it lives in one process's RAM and is lost when that process stops. Revocations
+must survive a restart, so port49d saves them to `broker.revocations_file` and reads that file at start.
 
-```sh
-port49d init-revocations --config /etc/port49/port49d.yaml
-```
+1. Create the file once, on the server, before the first start:
 
-It refuses when the file exists, so a second run changes nothing. An etcd install sets no
-`broker.revocations_file` and does not run it. A unit's `ExecStartPre=` must never run it.
+    ```sh
+    port49d init-revocations --config /etc/port49/port49d.yaml
+    ```
+
+2. After that, port49d reads the file at every start. It never creates `broker.revocations_file` itself.
+3. A missing or unreadable file stops the start. A fresh empty file would quietly undo every revocation.
+4. `init-revocations` refuses when the file exists, so a second run changes nothing.
+
+!!! warning "Never run `init-revocations` from the unit's `ExecStartPre=`"
+    If the file is lost, `ExecStartPre=` would create an empty one at the next start and hide the loss. Every
+    person you had revoked could then log in. Run it once, by hand.
+
+An etcd install sets no `broker.revocations_file` and does not run the command.
 
 ## Single site
 
-Leave `stores.session` out. The session store is then the directory store, one etcd and one keyspace:
+Leave `stores.session` out. The session store is then the directory store: one etcd, and its records live
+under one prefix:
 
 ```yaml
 stores:
@@ -90,63 +100,117 @@ takes about contexts / 500 times the round trip to the session etcd, so keep it 
 ## One set of encryption keys everywhere
 
 Every region holds the same `encryption:` keys. The directory records in `meta/seal_keys` the key ids it
-was last written under. On a directory store of its own (a split), a process whose keys lack the current id
-exits 1, naming the store and the id. On a single shared store the start goes on and
-`port49_crypt_store_key_unknown` is 1
-([alert](../reference/alerts.md#port49_crypt_store_key_unknown)). The rotation steps, in every region and
-in order, are on [Key rotation](../admin/key-rotation.md#the-encryption-key).
+was last written under. What happens when a process lacks the current id depends on the layout:
 
-## A cut region at 3am
+- With a directory store of its own (a split), the process exits 1, naming the store and the id.
+- With one shared store, the start goes on and `port49_crypt_store_key_unknown` is 1
+  ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)).
 
-"Cut" means a region cannot reach the directory etcd. Its session store still answers.
+The rotation steps, in every region and in order, are on
+[Key rotation](../admin/key-rotation.md#the-encryption-key).
+
+## A region loses the directory at 3am {#a-cut-region-at-3am}
+
+This section is about the directory store only: a region that cannot reach the directory etcd. Its session
+store still answers. When the session store is the one that is down, see
+[the next section](#when-the-session-store-is-the-one-that-is-down).
 
 | What happened | What you see | What to do |
 |---|---|---|
-| The link to the directory is cut | Devices notice nothing. The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0, and `port49 store status` prints `unreachable` and exits 3. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. The marks catch up on the heal. |
-| Someone is revoked in region A while C is cut | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
-| A lift made in A during a long cut | On the heal C's runner says `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region (`port49 revoke --lift`). |
-| A password and TOTP sign-in in the cut region | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in fails closed so that one code never signs in twice across regions. |
-| `port49 revoke`, `port49 directory unlock`, `reset-second-factor`, `init-enrollments` or `import` in the cut region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
-| A restart during the cut | It serves from a snapshot, and `port49 store status` shows `cache <age> (snapshot)`. | Nothing, while the cut is shorter than `session.staleness_ceiling` (4 hours). |
-| A restarted process is past the ceiling, or finds no snapshot younger than it | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`). port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after `start_timeout`. Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
+| The link to the directory goes down | Devices notice nothing. The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0, and `port49 store status` prints `unreachable` and exits 3. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. The marks catch up when it comes back. |
+| Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
+| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region (`port49 revoke --lift`). |
+| A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
+| `port49 revoke`, `port49 directory unlock`, `reset-second-factor`, `init-enrollments` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
+| A restart while the directory is unreachable | It serves from a saved copy, and `port49 store status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than `session.staleness_ceiling` (4 hours). |
+| A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after `start_timeout`. Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
 
-??? info "How the snapshot and ceiling work"
-    Every 60 seconds, while its copy is confirmed, each process writes a sealed snapshot of its directory
-    cache to its session store. A process that restarts in a cut serves the union of the marks in every
-    snapshot younger than the ceiling, never the newest alone, so a deleted or replayed snapshot cannot lift
-    a mark. Only a successful load of the directory clears the ceiling and the `(snapshot)` tag. A key or
-    cluster fault found at the heal ends the process with exit 1; the fix is in its `encryption:` or
-    `stores:` block.
+??? info "How a restarted process keeps its revocations while the directory is unreachable"
+    This applies when the session store is separate from the directory store.
 
-### When the session store is the one that is down
+    1. Once a minute, while its copy of the directory is confirmed current, each process saves an encrypted
+       copy of what it knows (revocation marks, and for a broker the logouts and directory links) to the
+       session store.
+    2. A process that restarts while the directory is unreachable loads every saved copy younger than
+       `session.staleness_ceiling` (4 hours) and combines their revocations. It never uses the newest alone,
+       so deleting or replaying one copy cannot undo a revocation.
+    3. The 4 hours count from the moment the process that saved the copy last confirmed it against the
+       directory. A restart does not start them again.
+    4. `port49 store status` shows `(snapshot)` until the process reads the directory again.
+    5. When the link comes back and the process reads the directory, a key it lacks or another cluster's
+       directory ends it with exit 1. Fix its `encryption:` or `stores:` block.
 
-After `etcd.health.close_after` failed checks in a row (5 by default, one per `etcd.health.interval`, 1
-second) port49d closes every listener, so devices use their local method. It reopens them after
-`open_after` passes in a row (3). The alert is
-[port49_store_health_failures_close](../reference/alerts.md#port49_store_health_failures_close).
-port49-broker never closes anything: it answers 503 `store_unavailable`, and its `/readyz` stays 200 through a
-store outage. port49d's `/readyz` answers 503 `waiting for the store` while its listeners are closed
-([Health checks](../reference/health-checks.md)). Alert on the metrics. Some devices do not fall back to their local method
-when the server answers an error: see [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+### When the session store is down {#when-the-session-store-is-the-one-that-is-down}
 
-??? info "How the checks and circuits count"
-    `port49_store_health_failures` counts the failed checks, and
-    [port49_store_circuit_open](../reference/alerts.md#port49_store_circuit_open) says which pool's circuit
-    opened. A token or context pool whose circuit stays open for `etcd.hold_ttl` (15 seconds) closes the
-    listeners without waiting for the checks. A slow bulk scan opens a circuit and raises an alarm but
-    closes nothing. A call whose deadline had passed on entry is counted as `outcome="deadline_on_entry"`
-    on `port49_store_calls_total` and does not count toward a circuit, so a rising count of it does not
-    mean the store is unhealthy.
+This is the other store: the one that holds tokens, contexts and receipts.
+
+**port49d:**
+
+1. Once a second (`etcd.health.interval`) it checks the session store.
+2. After 5 failed checks in a row (`etcd.health.close_after`) it closes every listener. That is about 5
+   seconds, and 5.5 seconds at the defaults when the last check has to time out (`etcd.call_timeout`, 500 ms).
+   Devices then use their local login.
+3. After 3 passing checks in a row (`etcd.health.open_after`) it opens them again.
+4. While the listeners are closed, its `/readyz` answers 503 `waiting for the store`
+   ([Health checks](../reference/health-checks.md)).
+
+**port49-broker** never closes anything. It answers 503 `store_unavailable`, and its `/readyz` stays 200
+through a store outage.
+
+Alert on [port49_store_health_failures_close](../reference/alerts.md#port49_store_health_failures_close), not
+on the broker's `/readyz`, because the broker's `/readyz` never shows a store outage.
+
+!!! warning "Some devices refuse break-glass in the first seconds"
+    Before port49d closes its listeners, it answers `ERROR`. IOS XE, IOS XR and Junos with `authentication-order tacplus` alone treat that as final and
+    refuse the local account until the listener closes ([L93](../reference/lab-register.md#l93)). Keep a
+    console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+
+??? info "When port49d stops asking the store"
+    When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
+    refuses those requests at once, and tries one again after a pause. It does this per kind:
+
+    | Kind | Used for | If it stays stopped |
+    |---|---|---|
+    | Token | minting and redeeming tokens | After `etcd.hold_ttl` (15 seconds), port49d closes its listeners without waiting for the checks. |
+    | Context | authorizing commands | The same. |
+    | Bulk | scans | port49d raises an alarm and closes nothing. |
+
+    - Watch [port49_store_circuit_open](../reference/alerts.md#port49_store_circuit_open): it says which kind
+      was stopped. `port49_store_health_failures` counts the failed checks.
+    - A call whose deadline had already passed when port49d started it is counted as
+      `outcome="deadline_on_entry"` on `port49_store_calls_total`. The request's time ran out before this call
+      began. It does not count toward stopping a kind, so a rising count alone does not mean the store is
+      unhealthy.
 
 ## `port49 store status`
 
-```sh
-port49 store status --metrics 127.0.0.1:9049
-```
+Run this on the server, where port49d runs: it asks that process for the state of each store.
+Run it to see which store is down and how old port49d's copy of the directory is.
 
-It prints one line per role: the backend, the etcd members answering out of those listed, whether the store
-is reachable, and the directory's cache age. Exit 0 means every store answers, 3 means one does not, and 1
-means the listener does not answer.
+=== "systemd"
+
+    ```sh
+    port49 store status
+    ```
+
+=== "Containers"
+
+    ```sh
+    docker compose exec port49d port49 store status
+    ```
+
+=== "Helm"
+
+    ```sh
+    kubectl -n port49 exec <pod> -- port49 store status
+    ```
+
+It asks port49d on `127.0.0.1:9049`. For the broker, add `--metrics 127.0.0.1:9050`. For another address,
+give that process's `metrics_listen` address.
+
+It prints one line per store. Look for the backend, the etcd members answering out of those listed, whether the
+store is reachable, and the directory's cache age. Exit 0 means every store answers, 3 means one does not, and
+1 means the process does not answer.
 
 ??? info "Reading the output"
     ```text
@@ -159,47 +223,56 @@ means the listener does not answer.
     `feeds down:` lists a feed whose watch has stopped. A session store that is the directory store prints
     `shares the directory store`, and the memory backend prints `in process`.
 
-## Forgetting a directory membership
+## When someone's directory entry is re-created {#forgetting-a-directory-membership}
 
-A person's directory entry is pinned to the principal the first time it is verified. If the entry is
-deleted and re-created, the principal is refused (`directory: user:... is pinned to entry ... and is now
-claimed by ...`) until an operator forgets the pin, after confirming the new entry is the same person:
+port49 ties each principal to the directory entry it first saw for them. If an administrator deletes and
+re-creates a person's directory entry, port49 refuses them until you tell it the new entry is the same
+person.
 
-```sh
-port49 directory forget <principal>
-```
+1. You see the person refused, with `directory: user:... is pinned to entry ... and is now claimed by ...`
+   in the log.
+2. Confirm the new entry belongs to the same person.
+3. From a region that reaches the directory, as an admin with a key press, run on a workstation:
 
-One forget reaches every region at its next verification. In a cut region it is refused
-(`store_unavailable`): run it from a region that reaches the directory.
+    ```sh
+    port49 directory forget <principal>
+    ```
 
-??? info "Forgets, restores and cut regions"
-    A region cut off when you forget keeps refusing the re-created entry until the heal. A member already
-    pinned is served from the cached pin meanwhile.
+4. Every region picks it up at the next time it verifies that person. Look for the person logging in again.
 
-    An etcd restore from a backup older than a forget brings the old pin back, so run
-    `port49 directory forget` again after the restore. port49d judges a restore from its own witness record,
-    with or without etcd's `--bump-revision`, and says so in
+!!! warning "Run it again after an etcd restore"
+    A restore from a backup older than the forget brings the old link back. Run
+    `port49 directory forget` again after the restore. port49d tells a restore from its own record of the
+    store's last state, with or without etcd's `--bump-revision`, and says so in
     [port49_store_restore_detected](../reference/alerts.md#port49_store_restore_detected). The steps are on
     [backup and restore](backup-and-restore.md).
 
-## Back-channel logouts
+??? info "A region that cannot reach the directory"
+    In that region the command is refused (`store_unavailable`). Run it from one that reaches the directory.
+    A region that could not reach the directory when you ran it keeps refusing the re-created entry until its link comes back.
+    A person already tied to an entry is served meanwhile from the copy that region last read.
 
-An identity provider's back-channel logout that reaches any region refuses that session's mints and
-refreshes in every region. If the receiving region is cut from the directory, it applies the logout at
-once and the provider still gets 200. The logout stays pending, counted by `port49_store_logouts_pending` and by
-`port49 store status` (`N logouts pending`;
-[alert](../reference/alerts.md#port49_store_logouts_pending)). On the heal the runner forwards it. To cut
-the session off in the other regions before then, run `port49 revoke --principal <principal>` from a region
-that reaches the directory.
+## Logouts from your identity provider {#back-channel-logouts}
+
+An identity provider's back-channel logout ends that session's mints and refreshes in every region, wherever
+it arrives. When the region that receives it cannot reach the directory:
+
+1. The region applies the logout at once and the provider still gets 200.
+2. The logout stays pending. `port49_store_logouts_pending` and `port49 store status` count it
+   (`N logouts pending`; [alert](../reference/alerts.md#port49_store_logouts_pending)).
+3. When the link comes back, the process that forwards pending logouts sends it to the other regions.
+4. To end the session in the other regions before then, run `port49 revoke --principal <principal>` from a
+   region that reaches the directory.
 
 ??? info "Retries and a person who signs in again"
     A region that cannot finish reaching a logout says `not every step finished (...)` and retries after a
     wait that doubles from 1 to 64 seconds, refusing the person's mints meanwhile. Look for the first line of
     the run: it carries the `port49 revoke` remedy, and later lines say `still not reached after N tries`.
-    A logout the broker can never reach is not retried; the next takeover of that keyspace tries once more.
+    A logout the broker can never reach is not retried; the next time another process takes over that
+    store's records for the region, it tries once more.
 
     A logout that arrives late still ends logins made after it was sent, so a person who signed in again
-    may be logged out again. That is deliberate: cutting logins off by time would fail open under clock
+    may be logged out again. That is deliberate: ending logins by time would allow them under clock
     skew.
 
 ## What the lab measured
@@ -207,5 +280,5 @@ that reaches the directory.
 The three-region runs are in
 [L74](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L74-regions.md) and
 [L75](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L75-regions.md). With one region
-cut, its open session's command was permitted. A revocation made elsewhere reached it 11 seconds after the
-heal, and a logout posted to it reached another region after 5.
+unable to reach the directory, its open session's command was permitted. A revocation made elsewhere reached
+it 11 seconds after the link came back, and a logout posted to it reached another region after 5.
