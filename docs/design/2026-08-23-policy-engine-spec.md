@@ -5202,7 +5202,8 @@ the service never stalls inventory.
 **The bundle document is signed** (§13, decision 30). It is the inventory in the canonical form
 the bundle's name hashes, with its `sequence` (the service's publication count, an integer), the
 `policy_sha256` and `platform_set` the service built it against, the device names each source
-gave (`sources`), and `published_at`, sealed as `{"document": …, "key_id": "ed25519:…",
+gave (`sources`), `published_at`, and, only when there are any, the sources filled in from the bundle
+before because they could not be read (`unread_sources`, below), sealed as `{"document": …, "key_id": "ed25519:…",
 "signature": …}` with the service's ed25519 key over the document's exact bytes. The same sealed
 bytes are what the API serves, what the service keeps in its state directory and writes to the
 shared mirror, and what port49d persists, and port49d verifies them against the public keys in
@@ -5934,6 +5935,10 @@ others go on updating (#155).
 - `max_removed_percent` and `tls_unconfirmed` work as if the source had given the same answer again. The source counts as failing
   in `port49_inventory_sync_failing` and is read again as above. A sync in which no source could be read does not move
   `port49_inventory_last_good_sync_timestamp_seconds`.
+- **The document names the sources filled in** (`unread_sources`), so that port49d can refuse it after a restore, which the 24
+  hours don't cover: last night's backup is younger. Filling in alone publishes nothing: a document names them once
+  something else changed. When one of those named is no longer filled in, the service publishes again even if no device changed,
+  since port49d may be refusing the one before. An older port49d refuses a document with this field, as it does any unknown one.
 - A line per source says since when its devices are unread, that a device removed in it since then is still in port49, and from
   when on a restart would hold back every source. It is said again when the failure changes, and once a day.
 
@@ -6257,6 +6262,10 @@ may change so.
   names `inventory.allow_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
   of a document older than the one in force names the same step: a restored service that holds every difference publishes
   nothing new.
+- **An inventory with `unread_sources` is refused whole once the service's `sequence` went back**, whatever it changes: devices
+  removed since the backup may be in it again. The mirror's copy is judged so at a start too. The line names the sources, and
+  the next document without them ends it. Otherwise such an inventory is taken as any other. Not covered, as above: a port49d
+  that was down during the restore or starts without a persisted copy.
 - `port49-broker` serves no device and counts nothing.
 
 **With `inventory.service`, the snapshot is the service's document**, and `inventory_file` is

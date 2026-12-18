@@ -702,7 +702,9 @@ change that was allowed since is held again, **with the key the devices had then
 down during the restore, or starts without its own saved inventory, can take the old keys.
 
 Start port49-inventory after a restore only when every source can be read. If one can't be, and the backup is less than 24 hours
-old, port49-inventory uses that source's devices from the backup. A device that you removed since then comes back until the source answers.
+old, port49-inventory uses that source's devices from the backup, with any that you removed since. port49d refuses that inventory
+and keeps its own until the source answers. But a port49d that was down during the restore, or starts without its own saved inventory,
+takes the removed devices back until then.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
@@ -759,6 +761,8 @@ it is:
   [held changes](#held-changes), let them through with `port49 inventory sync --allow-changes ID`. Only if it holds nothing, or
   you can't use the service, compare port49d's list with the devices. If the new keys are right, use
   `inventory.allow_changes` as above.
+- **The service's sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back
+  in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.
 - **port49d and the service have different policies.** Give both the same one. port49d then tries the inventory again.
 
 What isn't counted is [the same as in the service](#held-changes).

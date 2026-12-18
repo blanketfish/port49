@@ -384,3 +384,35 @@ func TestASourceThatHangsDoesNotKeepTheNextOneUnread(t *testing.T) {
 		t.Fatalf("b was not read: %s", rig.out)
 	}
 }
+
+// The document names a source that is filled in, and only then. Filling in alone publishes nothing, but the source's answer does
+// once it was named, since port49d may refuse the document that names it.
+func TestTheDocumentNamesTheUnreadSources(t *testing.T) {
+	rig := newUnreadRig(t)
+	named := func() []string { return rig.s.Current().Doc.UnreadSources }
+	rig.src.err = errors.New("a is down")
+	rig.again(t, time.Hour)
+	seq := rig.s.Current().Doc.Sequence
+	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || len(named()) != 0 {
+		t.Fatalf("%+v names %v", res, named())
+	}
+	rig.b.inv = spines(11)
+	if res := rig.sync(t); res.Sequence != seq+1 || !slices.Equal(named(), []string{"a"}) {
+		t.Fatalf("%+v names %v", res, named())
+	}
+	// Another restart, and nothing changes while a is still down.
+	rig.again(t, time.Hour)
+	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || !slices.Equal(named(), []string{"a"}) {
+		t.Fatalf("%+v names %v", res, named())
+	}
+	rig.src.err = nil
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomePublished || res.Sequence != seq+2 || len(named()) != 0 {
+		t.Fatalf("%+v names %v", res, named())
+	}
+	if strings.Contains(string(rig.s.Current().Raw), "unread_sources") {
+		t.Error("the field is there with no source in it")
+	}
+	if res := rig.sync(t); res.Outcome != OutcomeUnchanged {
+		t.Fatalf("%+v", res)
+	}
+}

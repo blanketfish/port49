@@ -734,7 +734,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		}
 		s.Metrics.GenericDevices.Set(float64(total))
 	}
-	if prev != nil && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
+	// After a restore, port49d refuses a document that names a source filled in, so one that was read since is published anew.
+	readSince := prev != nil && slices.ContainsFunc(prev.Doc.UnreadSources, func(name string) bool { return s.unread[name] == nil })
+	if prev != nil && !readSince && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		if err := countChanges(); err != nil {
 			return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 		}
@@ -759,6 +761,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 	}
 	doc := bundle.NewDocument(seq, s.publishedAt(prev, now), policyRaw, next.PlatformSet(), inv, sources)
+	doc.UnreadSources = slices.Sorted(maps.Keys(s.unread))
 	raw, err := bundle.Seal(doc, s.Key)
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "sealing bundle " + fmt.Sprint(seq) + ": " + oneLine(err)})
