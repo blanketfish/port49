@@ -39,6 +39,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/certstatus"
@@ -1568,7 +1569,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
-					fmt.Fprintln(stderr, "port49d: SIGHUP: no `broker:` block in the config, so there is no policy to reload")
+					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because "+
+						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
+						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}
 			}
 		}

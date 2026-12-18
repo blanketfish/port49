@@ -266,14 +266,14 @@ func TestThePolicyBlock(t *testing.T) {
 			t.Errorf("%s: %v, want %q", strings.TrimSpace(block), err, want)
 		}
 	}
-	// On etcd the policy is required, so the refusal never advises removing
-	// the block; on memory it may.
+	// Without policy: nobody can log in, so the refusal never advises removing the block.
 	raw := strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n", "policy: {watch_interval: 10s}\n", 1)
 	if _, err := loadDaemonRole(t, raw); err == nil || !strings.Contains(err.Error(), "name the policy file port49d admits from") ||
 		strings.Contains(err.Error(), "remove the block") {
 		t.Errorf("policy: with no file on etcd: %v", err)
 	}
-	if _, err := loadWith(t, "policy: {watch_interval: 10s}\n"); err == nil || !strings.Contains(err.Error(), "remove the block") {
+	if _, err := loadWith(t, "policy: {watch_interval: 10s}\n"); err == nil || strings.Contains(err.Error(), "remove") ||
+		!strings.Contains(err.Error(), "name the policy file port49d admits from") {
 		t.Errorf("policy: with no file on memory: %v", err)
 	}
 	raw = strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n",
@@ -399,5 +399,34 @@ func TestTheBrokersStateDirIsItsOwn(t *testing.T) {
 	if c, err := loadBrokerRole(t, withService(raw, "/var/lib/port49/inventory", "/var/lib/port49/mirror")); err != nil ||
 		c.InventoryService == nil {
 		t.Errorf("disjoint directories: %v", err)
+	}
+}
+
+// A port49d with no broker of its own lets nobody log in, so a half-written broker: block is never answered with
+// "remove it".
+func TestABrokerBlockWithAKeyMissingIsNotAdvisedAway(t *testing.T) {
+	_, err := loadWith(t, "broker: {client_ca_file: /ca.pem, tls_cert_file: /c.pem}\n")
+	if err == nil || !strings.Contains(err.Error(), "broker.listen is required when broker: is present") ||
+		strings.Contains(err.Error(), "remove") {
+		t.Errorf("a broker: block with no listen: %v", err)
+	}
+}
+
+// With no policy port49d never reloads the inventory, so the limit on a reload is said to do nothing, if written.
+func TestARemovalLimitThatDoesNothingIsSaid(t *testing.T) {
+	const said = "inventory.max_removed_percent does nothing"
+	for extra, want := range map[string]bool{
+		"":                                       false,
+		"inventory: {max_removed_percent: 5}\n":  true,
+		"inventory: {max_removed_percent: 10}\n": true, // the default, written
+		"inventory: {max_removed_percent: 5}\npolicy: {file: /p.yaml}\n": false,
+	} {
+		c, err := loadWith(t, extra)
+		if err != nil {
+			t.Fatalf("%q: %v", extra, err)
+		}
+		if got := strings.Contains(strings.Join(c.Notices, "\n"), said); got != want {
+			t.Errorf("%q: notices %q, want it said: %v", extra, c.Notices, want)
+		}
 	}
 }

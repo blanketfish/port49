@@ -59,6 +59,17 @@ func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string,
 	return out
 }
 
+// noLoginWarning is the line for a port49d nobody can log in through: no broker in it issues a token, and on the
+// memory store no other's can reach it. The lab's seeded tokens are the one exception.
+func noLoginWarning(cfg config.Config) []string {
+	if cfg.Broker != nil || !sessionsInMemory(cfg) || cfg.Lab != nil && len(cfg.Lab.SeedTokens) > 0 {
+		return nil
+	}
+	return []string{"nobody can log in through this port49d, because it has no broker and shares no store with one. Add " +
+		"a `broker:` block to run the broker inside port49d, or run port49-broker and set policy: and stores: to the " +
+		"policy file and the etcd it uses"}
+}
+
 // asksAPerson reports whether a login by someone with a grant now is asked for a second factor. A device refused
 // because its levels share no method counts: the policy asks there, and its own line says what is wrong.
 func asksAPerson(pol *policy.Policy, now time.Time) bool {

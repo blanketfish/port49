@@ -12,7 +12,7 @@ import (
 
 // startWriters is each function that writes a start's lines: how many statements in it write one, and what
 // check-config does with them. "shared" is a line offlineLines gets from the same function or the same text. A
-// line shared by construction (policyLines, configWarnings, platformWarnings, brokerWarnings, coverLines,
+// line shared by construction (policyLines, configWarnings, noLoginWarning, platformWarnings, brokerWarnings, coverLines,
 // tlsWarnings) has no row.
 var startWriters = map[string]struct {
 	lines int

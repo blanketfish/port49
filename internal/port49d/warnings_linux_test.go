@@ -4,10 +4,12 @@ package port49d
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,8 +203,8 @@ func (d *driftTree) setInventory(t *testing.T, body string) string {
 	return path
 }
 
-// warnedNoPolicy is warned for a port49d.yaml with no policy and no broker.
-func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) {
+// noPolicyConfig writes a port49d.yaml with no policy and no broker, and the inventory beside it.
+func noPolicyConfig(t *testing.T, inventory string) (cfgPath, path string) {
 	t.Helper()
 	t.Setenv("T_RUN_SECRET", "run-test-secret")
 	dir := safeDir(t)
@@ -210,10 +212,17 @@ func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) 
 	overwrite(t, path, inventory)
 	enc := filepath.Join(dir, "enc")
 	overwrite(t, enc, "0123456789abcdef0123456789abcdef\n")
-	cfgPath := filepath.Join(dir, "port49d.yaml")
+	cfgPath = filepath.Join(dir, "port49d.yaml")
 	overwrite(t, cfgPath, "listen: \"127.0.0.1:0\"\nmetrics_listen: \"127.0.0.1:0\"\ninventory_file: "+path+"\n"+
 		"encryption:\n  current: {id: v1, secret_ref: file:"+enc+"}\naccounting: {spool_path: "+
 		filepath.Join(dir, "acct.jsonl")+"}\n"+runDaemonKeys)
+	return cfgPath, path
+}
+
+// warnedNoPolicy is warned for a port49d.yaml with no policy and no broker.
+func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) {
+	t.Helper()
+	cfgPath, path := noPolicyConfig(t, inventory)
 	var chk bytes.Buffer
 	if n := checkConfig(cfgPath, config.RoleDaemon, &chk); n != 0 {
 		t.Fatalf("%d refusals:\n%s", n, chk.String())
@@ -227,6 +236,58 @@ func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) 
 		t.Fatal(err)
 	}
 	return path, out.String(), chk.String()
+}
+
+// With no policy one device that no key group covers stops the start, so SIGHUP sends the operator to check-config
+// before the restart. It must refuse what the start refuses.
+func TestCheckConfigFindsADeviceWithNoKeyBeforeTheRestart(t *testing.T) {
+	cfgPath, _ := noPolicyConfig(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
+		"  - {name: leaf2, platform: arista_eos, addresses: [10.9.9.9]}\n"+
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	start := run(ctx, cfgPath)
+	if start == nil || !strings.Contains(start.Error(), "leaf2") || !strings.Contains(start.Error(), "key group") {
+		t.Fatalf("the start: %v, want leaf2 refused for want of a key group", start)
+	}
+	var check bytes.Buffer
+	if n := checkConfig(cfgPath, config.RoleDaemon, &check); n != 1 || !strings.Contains(check.String(), start.Error()) ||
+		!strings.Contains(check.String(), "a start would fail") {
+		t.Errorf("%d refusals, want the start's one, %v:\n%s", n, start, check.String())
+	}
+}
+
+// A port49d with no broker of its own, and no store that port49-broker shares, has no token to accept.
+func TestAConfigNobodyCanLogInWithIsAWarning(t *testing.T) {
+	const line = "nobody can log in through this port49d, because it has no broker and shares no store with one. Add a " +
+		"`broker:` block to run the broker inside port49d, or run port49-broker and set policy: and stores: to the policy " +
+		"file and the etcd it uses"
+	_, start, check := warnedNoPolicy(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
+	if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "warning: "+line+"\n") ||
+		!strings.Contains(check, "a start would go on") {
+		t.Errorf("want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
+	}
+
+	etcd := config.StoresConfig{Session: config.StoreConfig{Backend: config.BackendEtcd}}
+	pol := &config.PolicyConfig{File: "/p.yaml"}
+	for name, c := range map[string]struct {
+		cfg  config.Config
+		said bool
+	}{
+		"nothing":                      {config.Config{}, true},
+		"a policy on the memory store": {config.Config{Policy: pol}, true},
+		"a policy on etcd":             {config.Config{Policy: pol, Stores: etcd}, false},
+		"a broker":                     {config.Config{Policy: pol, Broker: &config.BrokerConfig{}}, false},
+		"port49-broker":                {config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{}, Stores: etcd}, false},
+		"the lab's tokens":             {config.Config{Lab: &config.LabConfig{SeedTokens: []config.SeedToken{{}}}}, false},
+		"a lab: block with no tokens":  {config.Config{Lab: &config.LabConfig{}}, true},
+	} {
+		got := noLoginWarning(c.cfg)
+		if c.said && !slices.Equal(got, []string{line}) || !c.said && len(got) != 0 {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
 }
 
 func TestAnEmptyInventoryIsAWarning(t *testing.T) {
