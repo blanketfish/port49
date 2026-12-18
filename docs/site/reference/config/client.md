@@ -23,7 +23,7 @@ expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclav
 | Key | Type | Description |
 |---|---|---|
 | <a id="broker"></a>`broker` | string | The broker to log in to. The client dials it directly and ignores `HTTPS_PROXY`, so the host must reach the broker without a proxy. |
-| <a id="broker_ca"></a>`broker_ca` | string | The CA file port49 checks the broker's certificate against. Like the config file, it is refused if anyone else can write it. |
+| <a id="broker_ca"></a>`broker_ca` | string | The CA file port49 checks the broker's certificate against. Like the config file, it is refused if anyone else can write it. port49 also trusts the CA certificates the broker sent when you last logged in, if it sent any. |
 | <a id="cert"></a>`cert` | string | Your certificate file, for `method: x509`. |
 | <a id="key"></a>`key` | string | Your private key: a file, or a key reference on a hardware token. |
 | <a id="method"></a>`method` | string | How `port49 login` authenticates: `x509` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory` (a sign-in by directory password, name and authenticator code). |
@@ -32,6 +32,6 @@ expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclav
 | <a id="oidc_ca"></a>`oidc_ca` | string | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
 | <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one. |
 | <a id="broker_crl"></a>`broker_crl` | string | Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when it can't get a list, `require` also refuses when it can't get a list, `off` checks nothing, so a revoked certificate is accepted until it expires. |
-| <a id="touch_key"></a>`touch_key` | string | A second key on the same hardware token as `key`, as a key reference. port49 asks you to touch it when a device or an admin command needs a touch. |
+| <a id="touch_key"></a>`touch_key` | string | A second key on the hardware token that holds your login key (`key`, or `issued_key` with `oidc` or `directory`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch. |
 | <a id="issued_key_store"></a>`issued_key_store` | string | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
-| <a id="issued_key"></a>`issued_key` | string | The key reference for `issued_key_store: tpm` or `pkcs11`. It starts with `pkcs11:`, `tpm:` or `secure-enclave:`. |
+| <a id="issued_key"></a>`issued_key` | string | The key on your hardware token that the broker issues a certificate for, as a `pkcs11:` key reference. Required with `issued_key_store: pkcs11`. With `auto` it is used only if `touch_key` is set too. The other stores ignore it. port49 does not make the key. |

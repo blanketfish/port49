@@ -9,22 +9,26 @@ _intro: |
   Paths below use `[]` for an item of a list and `<name>` for a name you choose. A key that holds a
   block has no entry of its own; look at the keys under it. Durations need a unit, for example `60s`.
 
-  An adapter is port49's settings for one platform. The platform set is all the adapters port49 ships.
-  Most policies set nothing under `platforms:`. A session-only platform is one, such as Junos, that gets
-  all its command rules at login and never asks about a single command.
+  An adapter is port49's settings for one platform. A platform set is a numbered
+  version of all the adapters port49 ships. Most policies set nothing under `platforms:`.
+
+  A session-only platform here is one that gets all its command rules at login and never asks about a
+  single command. Junos is one from set `1.1.0` on. With set `1.0.0`, which a policy that names no set
+  uses, port49 does not send your `permit` and `deny` rules to Junos: what a user can run depends on the
+  login class on the device and on any `attributes:` you set.
 
   Rules are written as words: `*` for one word, `**` for any number, and `/regex/` or `@class` for a
   term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the
   list and the position.
-platform_set: "The version of the platform set this policy uses, for example `1.0.0`. An upgrade of port49 keeps using it, so an upgrade alone never changes what your devices are sent. Unset means `1.0.0`. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
+platform_set: "The version of the platform set this policy uses, for example `1.0.0`. An upgrade of port49 keeps using it, so the adapters change only when you change this. Unset means `1.0.0`, the oldest. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
 
 defaults.per_login_mfa.accept: &mfa_accept "The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement."
 defaults.per_login_mfa.reuse_for: &mfa_reuse "How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`."
 defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require the proof of machine identities too. Default `false`."
 
-"platforms.<name>.supports": &p_supports "What port49 can decide on this platform, a list that must include `session`. It replaces the shipped list."
-"platforms.<name>.privilege": "For each privilege level, the attributes port49 sends the device at that level, for example `readonly: [\"priv-lvl=1\"]`. A level may not send an attribute twice."
-"platforms.<name>.ceiling_levels": "For a platform that is sent no `priv-lvl`: the number (0 to 15) each level counts as. port49 uses it to work out the highest privilege a token may have."
+"platforms.<name>.supports": &p_supports "What port49 can decide on this platform, a list that must include `session`. It replaces the shipped list. On a platform port49 ships, you may remove a value but not add one."
+"platforms.<name>.privilege": "For each privilege level, the attributes port49 sends the device at that level, for example `readonly: [\"priv-lvl=1\"]`. A level may not send an attribute twice. On a session-only platform, list permission bits instead: the most that a session at that level may get."
+"platforms.<name>.ceiling_levels": "For a level that sends the device no `priv-lvl`: the number (0 to 15) the level counts as. port49 uses it to work out the highest privilege a token may have."
 "platforms.<name>.entity_classes": "Named sets of device entity names, as lists of RE2 patterns, that rules reference as `@class`. A class name is lowercase letters, digits and `_`, starting with a letter, and a class may not be empty."
 "platforms.<name>.expands_abbreviations": "Whether the device sends the full command when someone types a short form, such as `show` for `sh`. Needed when the platform sends per-command authorization."
 "platforms.<name>.splits_interface_names": "Whether the device sends an interface name and its index as two arguments."
@@ -32,9 +36,9 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "platforms.<name>.pipe_authorized": "Whether the device sends the part of a command after the pipe for authorization."
 "platforms.<name>.strip_cr": "Whether commands end in `<cr>`, which port49 strips before matching."
 "platforms.<name>.shows_server_msg": "Whether the device displays a denial's `server_msg` to the operator."
-"platforms.<name>.privilege_attributes": "The attribute names that give privilege on this platform. An `attributes:` value for one of these may not use a placeholder such as `{device}`, and `port49 policy diff` asks you to acknowledge a change to one."
-"platforms.<name>.inert_attributes": "The attribute names that give no privilege on this platform. Only these may use a placeholder. An attribute in neither list is treated as one that gives privilege. A name may not also be in `privilege_attributes`, and may not be one that a privilege level sends."
-"platforms.<name>.accepted_attributes": "When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a `priv-lvl` that no level sends, port49 quarantines the device. An empty list is refused: list the names or remove the key."
+"platforms.<name>.privilege_attributes": "The attribute names that give privilege on this platform. An `attributes:` value for one of these may not use a placeholder such as `{device}`, and `port49 policy diff` asks you to acknowledge a change to one, unless it clearly lowers access. On a platform port49 ships, you may add a name but not remove one."
+"platforms.<name>.inert_attributes": "The attribute names that give no privilege on this platform. Only these may use a placeholder, and `idletime` and `timeout` never may, because they take a number. An attribute in neither list is treated as one that gives privilege. A name may not also be in `privilege_attributes`, and may not be one that a privilege level sends. On a platform port49 ships, you may remove a name but not add one."
+"platforms.<name>.accepted_attributes": "When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a `priv-lvl` that no level sends, port49 quarantines the device. If port49 ships a list for the platform, you may shorten it but not add to it. An empty list is refused: list the names or remove the key. Not allowed on a session-only platform."
 "platforms.<name>.role_order": "For an attribute that names a device role, its values from least access to most, for example `network-operator` before `network-admin`. A value you don't list counts as more access than every listed one. `priv-lvl` ranks by its number and may not be listed."
 "platforms.<name>.device_config": "The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it."
 "platforms.<name>.enable_username": "The username the device sends in an enable exchange. The only accepted value is `principal`, the operator's own username. `$enab{level}$` is refused at load."
@@ -42,32 +46,32 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "platforms.<name>.redact.[].after": "Remove every word after the first word equal to this one. One word. Give `after` or `from`, not both."
 "platforms.<name>.redact.[].from": "Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both."
 "platforms.<name>.verified": "Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write."
-"platforms.<name>.unreachable": "For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report policy rules that can never have an effect."
+"platforms.<name>.unreachable": "For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report `permit` rules that can never have an effect."
 "platforms.<name>.unreachable_note": "For port49's own use. Not allowed in a policy file; write the rules under `unreachable`."
 "platforms.<name>.fallback": "For each level, what the device lets a session do when port49 does not answer, as text. Not empty."
 "platforms.<name>.fallback_note": "For port49's own use. Not allowed in a policy file; write the text under `fallback`."
 "platforms.<name>.local_accounts": "RE2 patterns, each with one capture group (the account's name), that find a device-local account in the device's configuration. Read by `port49 devices check-config`."
 "platforms.<name>.config_checks.[].match": "An RE2 pattern over one configuration line that the device's configuration must not carry. Required."
 "platforms.<name>.config_checks.[].says": "What goes wrong when a device has that line. The check prints it when it finds one. Required."
-"platforms.<name>.command_projection": "For a session-only platform: the form port49 sends the rules in. The only value is `junos_regex`. Allowed only on a platform whose shipped adapter already has it."
-"platforms.<name>.bits": "For a session-only platform: the commands each device permission (a permission bit, such as Junos `view`) allows, as rules. You may add commands to a permission."
+"platforms.<name>.command_projection": "For a session-only platform: the form port49 sends the rules in. The only value is `junos_regex`. Allowed only on a platform that has it in the platform set you use, or on one based on such a platform."
+"platforms.<name>.bits": "For a session-only platform: the commands each device permission (a permission bit, such as Junos `view`) allows, as rules. `baseline` is what every session can run, even with no permission. To add commands to a permission, write its shipped commands and yours. You may not leave a shipped one out, or add a permission."
 "platforms.<name>.carve_outs": "For a session-only platform: the commands that only this one permission bit allows, even if another bit's rules also match them. You may remove one but not add one."
 "platforms.<name>.bit_delivery": "For a session-only platform, required: how port49 gives the device its permission bits. `user_permissions` sends them in a `user-permissions=` attribute at login. `local_user_name` sends the name of a template user on the device (see `local_user_names`)."
 "platforms.<name>.local_user_names": "Under `bit_delivery: local_user_name`, each level's template user on the device, named `p49-<name>`. Never `remote` or a platform system user."
-"platforms.<name>.rpc_entry_denies": "For a session-only platform: denies port49 adds at login to block commands that would start a script or an RPC session and so get around the other rules. Each is words and a final `**`. Keep the whole list, or drop it with `[]`."
-"platforms.<name>.deny_reach_bits": "For a session-only platform: permission bits port49 may send when the policy permits only some of what the bit allows. port49 then denies the rest of the bit's commands at login. You may remove a bit but not add one."
-"platforms.<name>.replace": "Set `true` to discard the shipped adapter of this name and start from the generic adapter. Not with `based_on`."
+"platforms.<name>.rpc_entry_denies": "For a session-only platform: denies that block commands which start a script or an RPC session and so get around the other rules. port49 adds them at login only when a deny is all that keeps the session from a command. Each is words and a final `**`. Keep the whole list, or drop it with `[]`. Without the list, a session that needs these denies gets only the commands port49 is sure its roles allow."
+"platforms.<name>.deny_reach_bits": "For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see `carve_outs`). port49 then denies the rest of the bit's commands at login. It has no effect if you drop `rpc_entry_denies`. You may remove a bit but not add one."
+"platforms.<name>.replace": "Set `true` to discard the shipped adapter of this name and start from the generic adapter. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`."
 "platforms.<name>.based_on": "Start this new platform from another platform in your `platform_set`. Not for a name the set already ships, and not with `replace`."
 
 "privilege_levels.[].name": "The level's name. Required and unique. The list must include `readonly`, `operator` and `admin`, which keep that relative order."
-"privilege_levels.[].parent": "The level to use instead on a platform that has no settings for this one. It must be in the list. `readonly`, `operator` and `admin` have no parent."
+"privilege_levels.[].parent": "The level to use instead on a platform that has no settings for this one. It must come earlier in the list. `readonly`, `operator` and `admin` have no parent."
 
 "scopes.[].name": "The scope's name. Required and unique. Grants refer to it."
 "scopes.[].match": "Selects devices by inventory attribute: each key is an attribute (`site`, `role`, `platform`, `os_version` and so on), each value a string, a list of strings, or a comparison such as `{lt: \"21.4R3-S5\"}` or `{re: \"...\"}`. Empty selects every device. `name` takes names only, not a comparison."
-"scopes.[].on_missing": "What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`."
-"scopes.[].security_log": "Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`."
-"scopes.[].attached_roles.humans": "Roles every human principal gets on the devices in the scope, without a grant. On an `include` scope only roles with no permit, privilege or attributes are accepted."
-"scopes.[].attached_roles.machines": "Roles every machine principal gets on the devices in the scope, without a grant. Same limit on an `include` scope."
+"scopes.[].on_missing": "What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`. A grant on an `include` scope is refused, unless the scope matches every device or matches by name only."
+"scopes.[].security_log": "Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. It must be `true` where `per_login_mfa` is set, unless the scope matches every device or matches by name only."
+"scopes.[].attached_roles.humans": "Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted."
+"scopes.[].attached_roles.machines": "Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an `include` scope."
 "scopes.[].per_login_mfa.accept": *mfa_accept
 "scopes.[].per_login_mfa.reuse_for": *mfa_reuse
 "scopes.[].per_login_mfa.applies_to_machines": *mfa_machines
@@ -78,7 +82,7 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "roles.[].permit": "Command rules the role permits, as words. `**` is any number of words; `/regex/` and `@class` are terms."
 "roles.[].deny": "Command rules the role denies. When a permit and a deny both match, the permit wins only if it is more specific than every deny that matches. A class used in a deny may not turn case-insensitivity off."
 "roles.[].pipe.permit": "Rules for the part of a command after the pipe that the role permits. Present with an empty list means no pipe is allowed."
-"roles.[].attributes": "Per platform (or `all`), attribute strings added to the reply. The key must be `all`, a platform port49 ships or one the inventory names."
+"roles.[].attributes": "Per platform (or `all`), attribute strings added to the reply. The key must be `all`, a platform port49 ships, one under `platforms:` or one the inventory names. A session-only platform takes only names in its `inert_attributes`, and is not sent an `idletime` or `timeout` that is under `all`."
 "roles.[].max_session_age": "How long a session may last, a duration of at least `1m`, or `never`."
 "roles.[].per_login_mfa.accept": *mfa_accept
 "roles.[].per_login_mfa.reuse_for": *mfa_reuse
@@ -96,9 +100,9 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "grants.[].subject": "The subject that gets the roles. Must be declared."
 "grants.[].scope": "The scope the grant applies in. Must be declared."
 "grants.[].roles": "The roles granted, at least one, each declared and listed once. Two grants with the same subject, scope and roles are refused: merge them."
-"grants.[].max_privilege": "The highest privilege level a token from this grant may have. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`."
+"grants.[].max_privilege": "The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`."
 "grants.[].expires": "When the grant stops matching: a date (`2026-12-01`, the start of that day, UTC) or an RFC 3339 time."
-"grants.[].attributes": "Per platform (or `all`), attribute strings the grant adds to the reply."
+"grants.[].attributes": "Per platform (or `all`), attribute strings the grant adds to the reply. The same limits as for a role's `attributes`."
 
 "tests.[].subject": "The subject the test runs as. Give `subject` or `principal`, one of the two."
 "tests.[].principal": "A principal identity the test runs as, in any form `identity` takes."
@@ -107,7 +111,7 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "tests.[].expect": "`permit` or `deny`. Required with a command; not allowed on a session test."
 "tests.[].reason": "Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example `no_grants_matched` or `permit_dominates`. A code that is not on the reason codes page is refused at load. Not allowed on a session test."
 "tests.[].level": "Session test: the privilege level the subject's token must have."
-"tests.[].max_privilege": "Session test: the highest privilege level the token must allow, or `none` for no limit."
+"tests.[].max_privilege": "Session test: the limit the token must carry, which is the highest privilege level it allows, or `none` for no limit."
 "tests.[].priv_lvl": "Session test: the `priv-lvl` number (0 to 15) the reply must carry, or `none`."
 "tests.[].enable": "Session test: the enable mode the subject must have, `none`, `auto` or `token`."
 "tests.[].reply": "Session test: the exact session reply, in order, as a list of attribute strings. An empty list means the reply must be empty."

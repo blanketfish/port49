@@ -16,9 +16,13 @@ does not read is refused, and the error names the key or the line.
 Paths below use `[]` for an item of a list and `<name>` for a name you choose. A key that holds a
 block has no entry of its own; look at the keys under it. Durations need a unit, for example `60s`.
 
-An adapter is port49's settings for one platform. The platform set is all the adapters port49 ships.
-Most policies set nothing under `platforms:`. A session-only platform is one, such as Junos, that gets
-all its command rules at login and never asks about a single command.
+An adapter is port49's settings for one platform. A platform set is a numbered
+version of all the adapters port49 ships. Most policies set nothing under `platforms:`.
+
+A session-only platform here is one that gets all its command rules at login and never asks about a
+single command. Junos is one from set `1.1.0` on. With set `1.0.0`, which a policy that names no set
+uses, port49 does not send your `permit` and `deny` rules to Junos: what a user can run depends on the
+login class on the device and on any `attributes:` you set.
 
 Rules are written as words: `*` for one word, `**` for any number, and `/regex/` or `@class` for a
 term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the
@@ -28,7 +32,7 @@ list and the position.
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="platform_set"></a>`platform_set` | string | The version of the platform set this policy uses, for example `1.0.0`. An upgrade of port49 keeps using it, so an upgrade alone never changes what your devices are sent. Unset means `1.0.0`. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
+| <a id="platform_set"></a>`platform_set` | string | The version of the platform set this policy uses, for example `1.0.0`. An upgrade of port49 keeps using it, so the adapters change only when you change this. Unset means `1.0.0`, the oldest. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
 
 ## `defaults`
 
@@ -42,9 +46,9 @@ list and the position.
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="platforms-<name>-supports"></a>`platforms.<name>.supports` | list of string | What port49 can decide on this platform, a list that must include `session`. It replaces the shipped list. |
-| <a id="platforms-<name>-privilege"></a>`platforms.<name>.privilege` | map of list of string | For each privilege level, the attributes port49 sends the device at that level, for example `readonly: ["priv-lvl=1"]`. A level may not send an attribute twice. |
-| <a id="platforms-<name>-ceiling_levels"></a>`platforms.<name>.ceiling_levels` | map of integer | For a platform that is sent no `priv-lvl`: the number (0 to 15) each level counts as. port49 uses it to work out the highest privilege a token may have. |
+| <a id="platforms-<name>-supports"></a>`platforms.<name>.supports` | list of string | What port49 can decide on this platform, a list that must include `session`. It replaces the shipped list. On a platform port49 ships, you may remove a value but not add one. |
+| <a id="platforms-<name>-privilege"></a>`platforms.<name>.privilege` | map of list of string | For each privilege level, the attributes port49 sends the device at that level, for example `readonly: ["priv-lvl=1"]`. A level may not send an attribute twice. On a session-only platform, list permission bits instead: the most that a session at that level may get. |
+| <a id="platforms-<name>-ceiling_levels"></a>`platforms.<name>.ceiling_levels` | map of integer | For a level that sends the device no `priv-lvl`: the number (0 to 15) the level counts as. port49 uses it to work out the highest privilege a token may have. |
 | <a id="platforms-<name>-entity_classes"></a>`platforms.<name>.entity_classes` | map of list of string | Named sets of device entity names, as lists of RE2 patterns, that rules reference as `@class`. A class name is lowercase letters, digits and `_`, starting with a letter, and a class may not be empty. |
 | <a id="platforms-<name>-expands_abbreviations"></a>`platforms.<name>.expands_abbreviations` | boolean | Whether the device sends the full command when someone types a short form, such as `show` for `sh`. Needed when the platform sends per-command authorization. |
 | <a id="platforms-<name>-splits_interface_names"></a>`platforms.<name>.splits_interface_names` | boolean | Whether the device sends an interface name and its index as two arguments. |
@@ -52,9 +56,9 @@ list and the position.
 | <a id="platforms-<name>-pipe_authorized"></a>`platforms.<name>.pipe_authorized` | boolean | Whether the device sends the part of a command after the pipe for authorization. |
 | <a id="platforms-<name>-strip_cr"></a>`platforms.<name>.strip_cr` | boolean | Whether commands end in `<cr>`, which port49 strips before matching. |
 | <a id="platforms-<name>-shows_server_msg"></a>`platforms.<name>.shows_server_msg` | boolean | Whether the device displays a denial's `server_msg` to the operator. |
-| <a id="platforms-<name>-privilege_attributes"></a>`platforms.<name>.privilege_attributes` | list of string | The attribute names that give privilege on this platform. An `attributes:` value for one of these may not use a placeholder such as `{device}`, and `port49 policy diff` asks you to acknowledge a change to one. |
-| <a id="platforms-<name>-inert_attributes"></a>`platforms.<name>.inert_attributes` | list of string | The attribute names that give no privilege on this platform. Only these may use a placeholder. An attribute in neither list is treated as one that gives privilege. A name may not also be in `privilege_attributes`, and may not be one that a privilege level sends. |
-| <a id="platforms-<name>-accepted_attributes"></a>`platforms.<name>.accepted_attributes` | list of string | When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a `priv-lvl` that no level sends, port49 quarantines the device. An empty list is refused: list the names or remove the key. |
+| <a id="platforms-<name>-privilege_attributes"></a>`platforms.<name>.privilege_attributes` | list of string | The attribute names that give privilege on this platform. An `attributes:` value for one of these may not use a placeholder such as `{device}`, and `port49 policy diff` asks you to acknowledge a change to one, unless it clearly lowers access. On a platform port49 ships, you may add a name but not remove one. |
+| <a id="platforms-<name>-inert_attributes"></a>`platforms.<name>.inert_attributes` | list of string | The attribute names that give no privilege on this platform. Only these may use a placeholder, and `idletime` and `timeout` never may, because they take a number. An attribute in neither list is treated as one that gives privilege. A name may not also be in `privilege_attributes`, and may not be one that a privilege level sends. On a platform port49 ships, you may remove a name but not add one. |
+| <a id="platforms-<name>-accepted_attributes"></a>`platforms.<name>.accepted_attributes` | list of string | When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a `priv-lvl` that no level sends, port49 quarantines the device. If port49 ships a list for the platform, you may shorten it but not add to it. An empty list is refused: list the names or remove the key. Not allowed on a session-only platform. |
 | <a id="platforms-<name>-role_order"></a>`platforms.<name>.role_order` | map of list of string | For an attribute that names a device role, its values from least access to most, for example `network-operator` before `network-admin`. A value you don't list counts as more access than every listed one. `priv-lvl` ranks by its number and may not be listed. |
 | <a id="platforms-<name>-device_config"></a>`platforms.<name>.device_config` | list of string | The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it. |
 | <a id="platforms-<name>-enable_username"></a>`platforms.<name>.enable_username` | string | The username the device sends in an enable exchange. The only accepted value is `principal`, the operator's own username. `$enab{level}$` is refused at load. |
@@ -62,21 +66,21 @@ list and the position.
 | <a id="platforms-<name>-redact-after"></a>`platforms.<name>.redact.[].after` | string | Remove every word after the first word equal to this one. One word. Give `after` or `from`, not both. |
 | <a id="platforms-<name>-redact-from"></a>`platforms.<name>.redact.[].from` | integer | Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both. |
 | <a id="platforms-<name>-verified"></a>`platforms.<name>.verified` | string | Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write. |
-| <a id="platforms-<name>-unreachable"></a>`platforms.<name>.unreachable` | map of list of string | For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report policy rules that can never have an effect. |
+| <a id="platforms-<name>-unreachable"></a>`platforms.<name>.unreachable` | map of list of string | For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report `permit` rules that can never have an effect. |
 | <a id="platforms-<name>-unreachable_note"></a>`platforms.<name>.unreachable_note` | map of list of string | For port49's own use. Not allowed in a policy file; write the rules under `unreachable`. |
 | <a id="platforms-<name>-fallback"></a>`platforms.<name>.fallback` | map of string | For each level, what the device lets a session do when port49 does not answer, as text. Not empty. |
 | <a id="platforms-<name>-fallback_note"></a>`platforms.<name>.fallback_note` | map of string | For port49's own use. Not allowed in a policy file; write the text under `fallback`. |
 | <a id="platforms-<name>-local_accounts"></a>`platforms.<name>.local_accounts` | list of string | RE2 patterns, each with one capture group (the account's name), that find a device-local account in the device's configuration. Read by `port49 devices check-config`. |
 | <a id="platforms-<name>-config_checks-match"></a>`platforms.<name>.config_checks.[].match` | string | An RE2 pattern over one configuration line that the device's configuration must not carry. Required. |
 | <a id="platforms-<name>-config_checks-says"></a>`platforms.<name>.config_checks.[].says` | string | What goes wrong when a device has that line. The check prints it when it finds one. Required. |
-| <a id="platforms-<name>-command_projection"></a>`platforms.<name>.command_projection` | string | For a session-only platform: the form port49 sends the rules in. The only value is `junos_regex`. Allowed only on a platform whose shipped adapter already has it. |
-| <a id="platforms-<name>-bits"></a>`platforms.<name>.bits` | map of list of string | For a session-only platform: the commands each device permission (a permission bit, such as Junos `view`) allows, as rules. You may add commands to a permission. |
+| <a id="platforms-<name>-command_projection"></a>`platforms.<name>.command_projection` | string | For a session-only platform: the form port49 sends the rules in. The only value is `junos_regex`. Allowed only on a platform that has it in the platform set you use, or on one based on such a platform. |
+| <a id="platforms-<name>-bits"></a>`platforms.<name>.bits` | map of list of string | For a session-only platform: the commands each device permission (a permission bit, such as Junos `view`) allows, as rules. `baseline` is what every session can run, even with no permission. To add commands to a permission, write its shipped commands and yours. You may not leave a shipped one out, or add a permission. |
 | <a id="platforms-<name>-carve_outs"></a>`platforms.<name>.carve_outs` | map of list of string | For a session-only platform: the commands that only this one permission bit allows, even if another bit's rules also match them. You may remove one but not add one. |
 | <a id="platforms-<name>-bit_delivery"></a>`platforms.<name>.bit_delivery` | string | For a session-only platform, required: how port49 gives the device its permission bits. `user_permissions` sends them in a `user-permissions=` attribute at login. `local_user_name` sends the name of a template user on the device (see `local_user_names`). |
 | <a id="platforms-<name>-local_user_names"></a>`platforms.<name>.local_user_names` | map of string | Under `bit_delivery: local_user_name`, each level's template user on the device, named `p49-<name>`. Never `remote` or a platform system user. |
-| <a id="platforms-<name>-rpc_entry_denies"></a>`platforms.<name>.rpc_entry_denies` | list of string | For a session-only platform: denies port49 adds at login to block commands that would start a script or an RPC session and so get around the other rules. Each is words and a final `**`. Keep the whole list, or drop it with `[]`. |
-| <a id="platforms-<name>-deny_reach_bits"></a>`platforms.<name>.deny_reach_bits` | list of string | For a session-only platform: permission bits port49 may send when the policy permits only some of what the bit allows. port49 then denies the rest of the bit's commands at login. You may remove a bit but not add one. |
-| <a id="platforms-<name>-replace"></a>`platforms.<name>.replace` | boolean | Set `true` to discard the shipped adapter of this name and start from the generic adapter. Not with `based_on`. |
+| <a id="platforms-<name>-rpc_entry_denies"></a>`platforms.<name>.rpc_entry_denies` | list of string | For a session-only platform: denies that block commands which start a script or an RPC session and so get around the other rules. port49 adds them at login only when a deny is all that keeps the session from a command. Each is words and a final `**`. Keep the whole list, or drop it with `[]`. Without the list, a session that needs these denies gets only the commands port49 is sure its roles allow. |
+| <a id="platforms-<name>-deny_reach_bits"></a>`platforms.<name>.deny_reach_bits` | list of string | For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see `carve_outs`). port49 then denies the rest of the bit's commands at login. It has no effect if you drop `rpc_entry_denies`. You may remove a bit but not add one. |
+| <a id="platforms-<name>-replace"></a>`platforms.<name>.replace` | boolean | Set `true` to discard the shipped adapter of this name and start from the generic adapter. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`. |
 | <a id="platforms-<name>-based_on"></a>`platforms.<name>.based_on` | string | Start this new platform from another platform in your `platform_set`. Not for a name the set already ships, and not with `replace`. |
 
 ## `privilege_levels`
@@ -84,7 +88,7 @@ list and the position.
 | Key | Type | Description |
 |---|---|---|
 | <a id="privilege_levels-name"></a>`privilege_levels.[].name` | string | The level's name. Required and unique. The list must include `readonly`, `operator` and `admin`, which keep that relative order. |
-| <a id="privilege_levels-parent"></a>`privilege_levels.[].parent` | string | The level to use instead on a platform that has no settings for this one. It must be in the list. `readonly`, `operator` and `admin` have no parent. |
+| <a id="privilege_levels-parent"></a>`privilege_levels.[].parent` | string | The level to use instead on a platform that has no settings for this one. It must come earlier in the list. `readonly`, `operator` and `admin` have no parent. |
 
 ## `scopes`
 
@@ -92,10 +96,10 @@ list and the position.
 |---|---|---|
 | <a id="scopes-name"></a>`scopes.[].name` | string | The scope's name. Required and unique. Grants refer to it. |
 | <a id="scopes-match"></a>`scopes.[].match` | map of string, list of string or comparison | Selects devices by inventory attribute: each key is an attribute (`site`, `role`, `platform`, `os_version` and so on), each value a string, a list of strings, or a comparison such as `{lt: "21.4R3-S5"}` or `{re: "..."}`. Empty selects every device. `name` takes names only, not a comparison. |
-| <a id="scopes-on_missing"></a>`scopes.[].on_missing` | string | What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`. |
-| <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean | Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. |
-| <a id="scopes-attached_roles-humans"></a>`scopes.[].attached_roles.humans` | list of string | Roles every human principal gets on the devices in the scope, without a grant. On an `include` scope only roles with no permit, privilege or attributes are accepted. |
-| <a id="scopes-attached_roles-machines"></a>`scopes.[].attached_roles.machines` | list of string | Roles every machine principal gets on the devices in the scope, without a grant. Same limit on an `include` scope. |
+| <a id="scopes-on_missing"></a>`scopes.[].on_missing` | string | What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`. A grant on an `include` scope is refused, unless the scope matches every device or matches by name only. |
+| <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean | Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. It must be `true` where `per_login_mfa` is set, unless the scope matches every device or matches by name only. |
+| <a id="scopes-attached_roles-humans"></a>`scopes.[].attached_roles.humans` | list of string | Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted. |
+| <a id="scopes-attached_roles-machines"></a>`scopes.[].attached_roles.machines` | list of string | Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an `include` scope. |
 | <a id="scopes-per_login_mfa-accept"></a>`scopes.[].per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
 | <a id="scopes-per_login_mfa-reuse_for"></a>`scopes.[].per_login_mfa.reuse_for` | string | How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`. |
 | <a id="scopes-per_login_mfa-applies_to_machines"></a>`scopes.[].per_login_mfa.applies_to_machines` | boolean | Set `true` to require the proof of machine identities too. Default `false`. |
@@ -110,7 +114,7 @@ list and the position.
 | <a id="roles-permit"></a>`roles.[].permit` | list of string | Command rules the role permits, as words. `**` is any number of words; `/regex/` and `@class` are terms. |
 | <a id="roles-deny"></a>`roles.[].deny` | list of string | Command rules the role denies. When a permit and a deny both match, the permit wins only if it is more specific than every deny that matches. A class used in a deny may not turn case-insensitivity off. |
 | <a id="roles-pipe-permit"></a>`roles.[].pipe.permit` | list of string | Rules for the part of a command after the pipe that the role permits. Present with an empty list means no pipe is allowed. |
-| <a id="roles-attributes"></a>`roles.[].attributes` | map of list of string | Per platform (or `all`), attribute strings added to the reply. The key must be `all`, a platform port49 ships or one the inventory names. |
+| <a id="roles-attributes"></a>`roles.[].attributes` | map of list of string | Per platform (or `all`), attribute strings added to the reply. The key must be `all`, a platform port49 ships, one under `platforms:` or one the inventory names. A session-only platform takes only names in its `inert_attributes`, and is not sent an `idletime` or `timeout` that is under `all`. |
 | <a id="roles-max_session_age"></a>`roles.[].max_session_age` | string | How long a session may last, a duration of at least `1m`, or `never`. |
 | <a id="roles-per_login_mfa-accept"></a>`roles.[].per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
 | <a id="roles-per_login_mfa-reuse_for"></a>`roles.[].per_login_mfa.reuse_for` | string | How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`. |
@@ -136,9 +140,9 @@ list and the position.
 | <a id="grants-subject"></a>`grants.[].subject` | string | The subject that gets the roles. Must be declared. |
 | <a id="grants-scope"></a>`grants.[].scope` | string | The scope the grant applies in. Must be declared. |
 | <a id="grants-roles"></a>`grants.[].roles` | list of string | The roles granted, at least one, each declared and listed once. Two grants with the same subject, scope and roles are refused: merge them. |
-| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string | The highest privilege level a token from this grant may have. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`. |
+| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string | The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`. |
 | <a id="grants-expires"></a>`grants.[].expires` | string | When the grant stops matching: a date (`2026-12-01`, the start of that day, UTC) or an RFC 3339 time. |
-| <a id="grants-attributes"></a>`grants.[].attributes` | map of list of string | Per platform (or `all`), attribute strings the grant adds to the reply. |
+| <a id="grants-attributes"></a>`grants.[].attributes` | map of list of string | Per platform (or `all`), attribute strings the grant adds to the reply. The same limits as for a role's `attributes`. |
 
 ## `tests`
 
@@ -151,7 +155,7 @@ list and the position.
 | <a id="tests-expect"></a>`tests.[].expect` | string | `permit` or `deny`. Required with a command; not allowed on a session test. |
 | <a id="tests-reason"></a>`tests.[].reason` | string | Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example `no_grants_matched` or `permit_dominates`. A code that is not on the reason codes page is refused at load. Not allowed on a session test. |
 | <a id="tests-level"></a>`tests.[].level` | string | Session test: the privilege level the subject's token must have. |
-| <a id="tests-max_privilege"></a>`tests.[].max_privilege` | string | Session test: the highest privilege level the token must allow, or `none` for no limit. |
+| <a id="tests-max_privilege"></a>`tests.[].max_privilege` | string | Session test: the limit the token must carry, which is the highest privilege level it allows, or `none` for no limit. |
 | <a id="tests-priv_lvl"></a>`tests.[].priv_lvl` | string | Session test: the `priv-lvl` number (0 to 15) the reply must carry, or `none`. |
 | <a id="tests-enable"></a>`tests.[].enable` | string | Session test: the enable mode the subject must have, `none`, `auto` or `token`. |
 | <a id="tests-reply"></a>`tests.[].reply` | list of string | Session test: the exact session reply, in order, as a list of attribute strings. An empty list means the reply must be empty. |
