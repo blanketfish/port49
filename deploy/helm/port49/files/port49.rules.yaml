@@ -559,6 +559,13 @@ groups:
         annotations:
           summary: "An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
+      - alert: port49_inventory_devices_hidden
+        expr: "port49_inventory_devices_hidden > 0"
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "The inventory service leaves out new devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
       - alert: port49_inventory_served_device_lost
         expr: "increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
         labels: {severity: ticket}

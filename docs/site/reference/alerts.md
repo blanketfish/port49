@@ -255,6 +255,10 @@ new name's access. Ask who edited the source of truth. Replacing a device or giv
 the alert too. For your most important devices, use `transport: tls` or give each one its own key by name: the
 other device then can't log in as them.
 
+For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's
+user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer
+([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory/#token-permissions)).
+
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
 address or its platform in the source of truth. The next sync brings it back. The alert doesn't see a device that was
@@ -1257,6 +1261,18 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 ```
 
 **Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+
+### port49_inventory_devices_hidden {#port49_inventory_devices_hidden}
+
+**Severity:** ticket. **For:** 10m.
+
+The inventory service leaves out new devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them.
+
+```promql
+port49_inventory_devices_hidden > 0
+```
+
+**Why this threshold:** Only logins on the new devices fail. A permission that someone is still setting, or a check that failed once, clears within ten minutes.
 
 ### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}
 

@@ -174,8 +174,8 @@ Give the token's user **view** permission on these, and nothing else:
 
 If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's `map`, `filter` or
-`addresses` uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
-add:
+`addresses` uses, the sync fails, even for one device that port49 serves. The log names the field, some of the devices and the
+permission to add:
 
 ```text
 the token can't see the platform of 412 devices (leaf-01, leaf-02, leaf-03 and 409 more). If port49 went on, it could not
@@ -189,6 +189,22 @@ In NetBox, give the token's user view permission on dcim.platform.
   status. The next sync then goes on, and removals work again. This doesn't help with `role` and `site` on NetBox: it
   refuses the whole list, whatever the filter says.
 - If you don't need an attribute such as `role`, you can leave it out of `map` and don't need its permission.
+
+**Up to 3 new devices don't stop the sync.** If someone adds a switch whose platform the token can't see, for example because its
+permission is limited to some platforms, port49 leaves that device out and goes on with the rest:
+
+```text
+source netbox: 1 device is left out, because the token can't see its platform: sw-junos-1. Its logins through port49 fail. The token's user may not see every platform: in NetBox, widen the permission on dcim.platform so that it covers this one. The other devices go on as usual
+```
+
+The ticket alert [port49_inventory_devices_hidden](../reference/alerts.md#port49_inventory_devices_hidden) fires after 10 minutes.
+The limit is for each source, virtual machines included. The sync still fails if the filter reads the field, for `role` and `site` of
+devices on NetBox, at the first sync, or if port49 serves the device's name or address now, such as a switch that was replaced and renamed.
+
+**If port49 can't check,** because NetBox or Nautobot doesn't answer that question, the sync goes on. New devices with an empty
+platform or attribute are left out until a check works, however many they are. Otherwise a deny that matches on the tenant
+could miss a device whose tenant is hidden. If such a device has the address of a device that port49 serves, or port49 has no
+inventory yet, the sync fails.
 
 port49 can't notice these, so check them after the first sync:
 

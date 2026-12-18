@@ -6028,12 +6028,21 @@ and GraphQL gave as `null`:
    request in which REST names an object.
 3. It reads GraphQL once more, and publishes that read. The field is hidden if it is still `null` there.
 
-A hidden field on one device fails the sync, and the error names the field, the devices and the
-permission. An object whose value is empty (`platform: {network_driver: ""}`) is visible. A check
+**Up to 3 new devices with a hidden field are left out instead** (#160), so that a new switch doesn't keep a stolen one in port49. The
+limit is fixed, for each source, devices and virtual machines together. It holds only if there is a bundle in force and no device in it, from any source, has the name or an address of
+one of them, if all of them are known, if another device of the source is left, and if the field isn't one the filter reads, a tag, NetBox's role or site of a
+device, or a field REST only counts. Step 2 then goes on until it has found as many as the count says. Step 3 asks GraphQL for each of them by its id instead of
+reading the list again; if one has its field now, or the question fails, the list is read again and nothing is left out in that sync. A device left out counts
+in the checks for one name or address twice, and for a claim on a held device's address. `port49_inventory_devices_hidden` (gauge, no label) is
+their number and raises a ticket after 10 minutes.
+
+Otherwise a hidden field on one device fails the sync, and the error names the field, the devices and the
+permission. Where a published device has the address of a new one, it names both. An object whose value is empty (`platform: {network_driver: ""}`) is visible. A check
 that itself fails (REST answers with an error, or takes more than 30 s or a quarter of the time
 `sync_timeout` leaves) fails the sync only if a device in the bundle in force would lose its value
 or be dropped by the filter, or if no device has a platform or none an address; otherwise the sync
-goes on and one line says so. Where no device has an interface address, the product's own 403 on
+goes on and one line says so. A device that isn't in the bundle in force and has no value in a field that fills the platform or an attribute is then left out, with no
+limit, and counts in the same gauge: a deny that matches on the field would miss it. If it has the address of a published device, or no bundle is in force, the sync fails. Where no device has an interface address, the product's own 403 on
 that list is a missing permission. A 200 with an empty list fails the sync if this process read
 interface addresses before, or if no device has an address and the bundle in force gives one;
 otherwise it is said as "can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its

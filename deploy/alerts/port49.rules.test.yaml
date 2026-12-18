@@ -1898,6 +1898,20 @@ tests:
       - eval_time: 70m
         alertname: port49_inventory_privilege_changes
         exp_alerts: []
+  # port49_inventory_devices_hidden
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_devices_hidden{instance=\"a\"}", values: "1+0x20 0+0x10"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
+      - eval_time: 15m
+        alertname: port49_inventory_devices_hidden
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "The inventory service leaves out new devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
+      - {eval_time: 25m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
   # port49_inventory_served_device_lost
   - interval: 1m
     input_series:
