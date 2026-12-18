@@ -119,7 +119,7 @@ var commandExamples = map[string]string{
 	"refresh":                       "port49 refresh",
 	"identity":                      "port49 identity",
 	"ssh":                           "port49 ssh leaf1 -- show version",
-	"workload token":                "port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \\\n  --cert backup.pem --key backup-key.pem --out tokens.tsv leaf1 leaf2",
+	"workload token":                "port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \\\n  --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2",
 	"workload identity":             "port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca.pem \\\n  --cert backup.pem --key backup-key.pem",
 	"explain":                       "port49 explain --policy policy.yaml --inventory inventory.yaml \\\n  --principal user:alice@example.com --device leaf1 --command \"show version\"",
 	"policy test":                   "port49 policy test --policy policy.yaml --inventory inventory.yaml",

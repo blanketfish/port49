@@ -65,15 +65,16 @@ file, never an edit.
     === "Helm"
 
         The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
-        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Make it where you keep the
-        first one, outside any repository:
+        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use.
+
+        Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too. Then make the new key there:
 
         ```sh
         port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
         ```
 
         Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
-        ExternalSecret.
+        ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
 
 2. Edit the policy: the new version becomes `current`, the old one moves to `accept` with a `retire_after` date. Run
    `port49 policy test` and `port49 policy diff` in CI. `policy test` refuses a `secret_ref` outside
@@ -252,7 +253,7 @@ The order cannot change:
 === "Helm"
 
     The Secret holds each key as its own file, and `encryption.key` and `encryption.previous.key` name them. For step 1,
-    make the key outside any repository:
+    put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old key too. Then make the new key there:
 
     ```sh
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
@@ -262,7 +263,7 @@ The order cannot change:
     upgrade with `--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2`. For step 2, upgrade with
     `--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=<old id>
     --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
-    refuses a `previous` with no file, the same id, or the same file as `current`.
+    refuses a `previous` with no file, the same id, or the same file as `current`. Save `~/port49-secrets` again after step 1, and delete it here.
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
