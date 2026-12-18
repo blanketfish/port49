@@ -3925,8 +3925,10 @@ host. Three files fit together:</p>
   out so that its schedule tries as few nodes as possible with an expired token. A try with a
   spent token cost one authentication, refused <code>token_spent</code>, on each of the five platforms (<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l49">L49</a>,
   phase B); how often Oxidized's own schedule still tries is not measured.</li>
-<li><code>policy.yaml</code> is the port49 policy: a <code>config_backup</code> role that confines the Oxidized host to
-  <code>show</code> commands where port49 authorizes commands (see §5a).</li>
+<li><code>policy.yaml</code> is the port49 policy: a <code>config_backup</code> role for Arista and Cisco and a
+  <code>config_backup_junos</code> role for Junos. Both confine the Oxidized host to <code>show</code> commands; on Junos
+  that needs platform set 1.1.0 or newer (see §5a). A device on another platform gets no grant until
+  you add its platform to a scope.</li>
 </ul>
 <h2 id="1-what-runs-where">1. What runs where<a class="headerlink" href="#1-what-runs-where" title="Permanent link">&para;</a></h2>
 <p>Oxidized and <code>port49-oxidized-run</code> run on one host, under one user. The workload certificate and
@@ -4002,8 +4004,8 @@ per certificate a day. Alert on its increase.</p>
   <code>step ca revoke</code> (<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l48">L48</a> cell 5).</li>
 </ul>
 <h2 id="5a-what-port49-policy-test-says-about-this-snippet">5a. What <code>port49 policy test</code> says about this snippet<a class="headerlink" href="#5a-what-port49-policy-test-says-about-this-snippet" title="Permanent link">&para;</a></h2>
-<p>Merged as shipped, <code>port49 policy test</code> prints two reports. Neither fails the run, and both are
-true.</p>
+<p>Merged as shipped, <code>port49 policy test</code> prints the reports below for this user. None fails the run,
+and all are true.</p>
 <ul>
 <li><strong><code>fallback_exposure</code> on <code>arista_eos</code> and <code>cisco_nxos</code>.</strong> <code>config_backup</code> is at <code>admin</code>, which
   those platforms render as <code>network-admin</code>. port49's rules confine the session to the permits in
@@ -4015,14 +4017,27 @@ true.</p>
   each Oxidized model is unmeasured: <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l49">L49</a> ran at <code>admin</code>. Until it is, the exposure belongs to
   whoever holds a session opened with this run's tokens. Keep <code>router.db</code> and the workload key the Oxidized
   user's alone, and keep <code>PORT49_TTL</code> to one sweep.</li>
-<li><strong><code>unenforced_rules</code> on <code>juniper_junos</code>.</strong> A policy that pins no <code>platform_set</code> renders with
-  set 1.0.0. Under 1.0.0, Junos neither asks port49 about a command nor receives the role's rules
-  in its session reply, so on Junos the permits above decide nothing: the session gets what the
-  device's own login class gives the port49 username. Set 1.1.0 renders them into the session
-  reply (spec §8), but the permits here name no Junos command. <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l49">L49</a> measured it on vJunos-router
-  23.4R2-S2.1 and vSRX: a full backup under set 1.0.0 sent port49 no command at all, so the
-  device's login class for <code>svc-oxidized</code> is what limits a Junos backup. Which permits a Junos
-  backup would need under set 1.1.0 is not measured.</li>
+<li><strong><code>projection</code> and <code>projection_netconf_closed</code> on <code>juniper_junos</code></strong>, with platform set 1.1.0 or
+  newer, which the starter policies use. port49 sends Junos the rules of <code>config_backup_junos</code> at
+  login: every <code>show</code> command, and nothing else. The reply is 94 bytes, well under the 255 that
+  <a href="https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size">may lock a user out on Junos hardware</a>.
+  The user has no NETCONF session, which Oxidized does not need.</li>
+<li><strong><code>unenforced_rules</code> on <code>juniper_junos</code></strong>, with platform set 1.0.0, which a policy that names no
+  <code>platform_set</code> gets. There the rules of <code>config_backup_junos</code> are not sent, and the device's own
+  login class for <code>svc-oxidized</code> limits the backup. Read
+  <a href="https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0">Junos and the platform set</a>
+  before you change the set.</li>
+</ul>
+<p><strong>A Junos backup on set 1.3.0 hasn't been tried.</strong> One has run only under set 1.0.0 (<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l49">L49</a>, vJunos-router
+23.4R2-S2.1 and vSRX), where port49 was asked about no command.</p>
+<ul>
+<li><strong>A long backup may be cut short.</strong> The newer set refuses <code>set cli screen-length 0</code>, the command that
+  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
+  the configuration on the device, to its last line.</li>
+<li><strong>Passwords may be missing from it</strong>, since port49 does not send Junos's <code>secret</code> permission for this
+  role.</li>
+<li>Which commands Oxidized's <code>junos</code> model sends isn't measured either. Once you know them, you can
+  replace <code>show **</code> with them.</li>
 </ul>
 <h2 id="6-check-before-cron">6. Check before cron<a class="headerlink" href="#6-check-before-cron" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49 workload identity --broker https://port49-broker.example.com:8443 \
@@ -4150,7 +4165,7 @@ Run from a terminal in the foreground, it may stop at a password prompt instead;
 <li>the wrapper's REST calls answered 200, and the models <code>eos</code>, <code>ios</code>, <code>nxos</code> and <code>junos</code> loaded
   their nodes and backed them up;</li>
 <li>one authentication per run, and a stale token refused in one (<code>retries: 0</code>);</li>
-<li>the commands each model sends: <code>policy.yaml</code> permits every one port49 was asked about
+<li>the commands the <code>eos</code>, <code>ios</code> and <code>nxos</code> models send: <code>policy.yaml</code> permits every one port49 was asked about
   (<code>show vtp status</code> on IOS-XE and <code>show inventory all</code> on NX-OS were added from it);</li>
 <li>no token in Oxidized's log.</li>
 </ul>

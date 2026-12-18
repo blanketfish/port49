@@ -2229,6 +2229,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-a-policy-with-no-platform-set-misses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a policy with no platform set misses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was measured
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#move-to-a-newer-set" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2236,6 +2258,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#junos-from-1-0-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Junos and the platform set
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Junos and the platform set">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#junos-reply-size" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A reply over 255 bytes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3664,6 +3714,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-a-policy-with-no-platform-set-misses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a policy with no platform set misses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was measured
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#move-to-a-newer-set" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3671,6 +3743,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#junos-from-1-0-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Junos and the platform set
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Junos and the platform set">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#junos-reply-size" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A reply over 255 bytes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3725,6 +3825,40 @@ and <code>show</code> print the newest set unless you pass <code>--set</code> or
 </tr>
 </tbody>
 </table>
+<h2 id="what-a-policy-with-no-platform-set-misses">What a policy with no platform set misses<a class="headerlink" href="#what-a-policy-with-no-platform-set-misses" title="Permanent link">&para;</a></h2>
+<p>A policy with no <code>platform_set:</code> uses <code>1.0.0</code>. Compared with the newest set, <code>1.3.0</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>What <code>1.0.0</code> lacks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arista_eos</code></td>
+<td>Nothing. The settings are the same.</td>
+</tr>
+<tr>
+<td><code>cisco_iosxe</code></td>
+<td>Nothing. The settings are the same.</td>
+</tr>
+<tr>
+<td><code>cisco_nxos</code></td>
+<td>Nothing. The settings are the same.</td>
+</tr>
+<tr>
+<td><code>juniper_junos</code></td>
+<td>Your <code>permit</code> and <code>deny</code> rules and the role's <code>privilege:</code> are not sent. What a user can run depends on the login class on the device and on any <code>attributes:</code> in the policy.</td>
+</tr>
+</tbody>
+</table>
+<p>A platform port49 ships no settings for gets the same generic ones in every set.</p>
+<p>port49d and the broker print a notice at start and at each reload while the policy names no set. <code>check-config</code> and
+<a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> print it too. It refuses nothing. To choose a set, follow <a href="#move-to-a-newer-set">Move to a newer set</a>.
+With Junos devices, read <a href="#junos-from-1-0-0">Junos and the platform set</a> first: in the wrong order, the change can lock
+people out of those devices.</p>
+<h2 id="what-was-measured">What was measured<a class="headerlink" href="#what-was-measured" title="Permanent link">&para;</a></h2>
 <p>The <a href="../devices/juniper-junos/">Junos page</a> lists the two images these were measured on and links each note.</p>
 <div class="admonition note">
 <p class="admonition-title">Measured</p>
@@ -3742,12 +3876,15 @@ release or hardware family the lab did not run is unknown. Test a policy on the 
 <p class="admonition-title">Do not edit <code>platform_set</code> by hand</p>
 <p>A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.</p>
 </div>
-<p>On a workstation that has the policy and the inventory, run:</p>
+<p>Junos devices already in use on <code>1.0.0</code>, or on a policy that names no set? Read
+<a href="#junos-from-1-0-0">Junos and the platform set</a> instead.</p>
+<p>Work on a copy of the policy: port49 loads a change to the live file within seconds. On a workstation that has the copy
+and the inventory, run:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span>upgrade<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--to<span class="w"> </span><span class="m">1</span>.3.0
 </code></pre></div>
 <p>It prints what the move changes:</p>
 <ul>
-<li>each adapter key that differs on a platform your inventory has, and how many devices and subjects it reaches;</li>
+<li>each adapter key that differs, even on a platform your inventory lacks, and how many devices and subjects it reaches;</li>
 <li>the <code>acknowledge:</code> entry each gated key needs;</li>
 <li>each key a <code>platforms:</code> block keeps its own value for;</li>
 <li>what the move would quarantine, or turn into a reply that refuses (a projection refusal).</li>
@@ -3767,11 +3904,44 @@ release or hardware family the lab did not run is unknown. Test a policy on the 
 <p>The <code>&lt;sha256&gt;</code> placeholders stand for the 64-character digests the tool prints. The command writes nothing unless you
 add <code>--write</code>, which rewrites the pin and nothing else. Then:</p>
 <ol>
-<li>Commit the policy.</li>
-<li>Run <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a>. It fails on the move until each gated key is acknowledged.</li>
+<li>Run <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml</code></a>. It fails on the move until each
+   gated key is acknowledged.</li>
 <li>Add the <a href="../policy-review/#acknowledge"><code>acknowledge:</code></a> entries it asks for, each with a reason a reviewer can read.</li>
 <li>Run <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> again and look for a pass.</li>
+<li>Have the copy reviewed, then deploy it as the policy.</li>
 </ol>
+<h2 id="junos-from-1-0-0">Junos and the platform set<a class="headerlink" href="#junos-from-1-0-0" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A new deployment:</strong> put <code>platform_set: 1.3.0</code> in the policy from the start, before you add Junos devices.</li>
+<li><strong>Junos devices already in use, on a policy that names no set or names <code>1.0.0</code>:</strong> don't change it on the live policy
+  yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
+  with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working
+  local account. The <a href="../../operate/containers/trial/">container trial</a> has its own broker and store. It listens only on
+  its own host: set <code>PORT49_TACACS_PUBLISH</code> to an address the device can reach, with the port, such as <code>192.0.2.10:49</code>.</li>
+</ul>
+<h3 id="junos-reply-size">A reply over 255 bytes<a class="headerlink" href="#junos-reply-size" title="Permanent link">&para;</a></h3>
+<p>On Junos hardware, a login reply over 255 bytes may lock the user out. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> prints the size of each reply
+to a device that gets its rules at login, such as <code>the reply is 272 bytes</code>, and warns over 255.</p>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a reply over 255 bytes on hardware</p>
+<p>The limit comes from a production report on Junos hardware, and it isn't known which total counts. port49 counts the
+whole body of the reply: 6 bytes, 1 for each attribute, and the attributes. The lab has not measured hardware
+(<a href="../../reference/lab-register/#l78">L78</a>, open). It saw no lock-out on two virtual images.</p>
+</div>
+<p>It takes very little: a role with <code>permit: ["show **"]</code> and <code>deny: ["show configuration **"]</code> is 272 bytes on <code>1.3.0</code>. On
+<code>1.0.0</code> port49 sends nothing for it.</p>
+<ul>
+<li><strong>Shorten the role.</strong> Replace the deny with a short list of permits. <code>permit: ["show version", "show interfaces **",
+  "show route **"]</code> is 118 bytes. Do not only remove the deny: that also permits what it denied.</li>
+<li><strong>If you can't,</strong> try it apart from the live system, with its own broker and store, and one hardware device. Log in as
+  that user with another session open and the console at hand. If the login fails, don't deploy that policy. A second
+  port49d on the live store proves nothing, because the live broker decides what is sent.</li>
+</ul>
+<p><code>the reply is at least</code> means that a name is sent which <code>policy test</code> can't know, such as the user name of someone in a
+directory group. Add its length yourself.</p>
+<p>Someone who matches several subjects gets one reply made from all of them, and <code>policy test</code> can't add it up. To see its
+size, work on a scratch copy of the policy. Add one made-up subject with an <code>identity:</code> and a <code>username:</code> as long as that
+person's, copy every grant of those subjects to it, and run <code>policy test</code>. Don't deploy that copy.</p>
 
 
 
