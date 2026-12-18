@@ -522,21 +522,37 @@ func (s *Store) PutWitness(ctx context.Context, who string, over uint64) (uint64
 
 // RestoreRead is meta/witness's ModRevision, 0 when it is absent, and the
 // revision etcd answered at, read at one revision (Task 15d; the restore
-// floor).
+// floor). SealKeys is meta/seal_keys in the same read, so a running port49d
+// sees the store's key change at no extra request (#121); nil when it is
+// absent or does not decode, which says nothing about a restore.
 type RestoreRead struct {
 	Witness, Header uint64
+	SealKeys        *SealKeys
 }
 
-// RestoreRead reads meta/witness and the revision it was read at, as the
-// daemon or the broker.
+// RestoreRead reads meta/witness, the revision it was read at and
+// meta/seal_keys, as the daemon or the broker.
 func (s *Store) RestoreRead(ctx context.Context) (RestoreRead, error) {
-	resp, err := s.ctxKV.Txn(ctx).Then(clientv3.OpGet(s.k.meta("witness"))).Commit()
+	witness, keys := clientv3.OpGet(s.k.meta("witness")), clientv3.OpGet(s.k.meta("seal_keys"))
+	resp, err := s.ctxKV.Txn(ctx).Then(witness, keys).Commit()
+	if errors.Is(unavailable(err), ErrRefused) {
+		// The grant on meta/seal_keys can be taken away while port49d runs. The
+		// key check is for a gauge, and must not hold up every login with it.
+		resp, err = s.ctxKV.Txn(ctx).Then(witness).Commit()
+	}
 	if err != nil {
 		return RestoreRead{}, unavailable(err)
 	}
 	r := RestoreRead{Header: uint64(resp.Header.Revision)}
 	if kvs := resp.Responses[0].GetResponseRange().GetKvs(); len(kvs) > 0 {
 		r.Witness = uint64(kvs[0].ModRevision)
+	}
+	if len(resp.Responses) > 1 {
+		var k SealKeys
+		kvs := resp.Responses[1].GetResponseRange().GetKvs()
+		if len(kvs) > 0 && json.Unmarshal(kvs[0].Value, &k) == nil {
+			r.SealKeys = &k
+		}
 	}
 	return r, nil
 }
