@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/blanketfish/port49/internal/admission"
 )
 
@@ -97,4 +99,46 @@ func TestAKeyByThePolicyAndAnAddressByTheFileAreCountedOnce(t *testing.T) {
 	if rig.keyOf("sw1") != "core" || rig.addressOf("sw1") != "[10.9.0.1]" {
 		t.Fatalf("four devices were counted as more: %s", rig.out.String())
 	}
+}
+
+// The file swaps the addresses of two devices among many changes: the page comes with the refusal, and ends with
+// the undo or the ID.
+func TestARefusedFileThatGivesAHeldAddressAwayPages(t *testing.T) {
+	room := siteFile(atSite("room", 1, 20)...)
+	devices := movedTo(9, atSite("room", 1, 20))
+	devices[0].Addresses = atSite("room", 2, 2)[0].Addresses
+	claimed := func(rig *reloadRig) float64 { return testutil.ToFloat64(rig.m.HeldAddressesClaimed) }
+	rig := fileRig(t)
+	rig.writeInventory(t, siteFile(devices...))
+	rig.pollTwice()
+	if rig.addressOf("sw2") != "[10.0.0.2]" || claimed(rig) != 1 {
+		t.Fatalf("gauge %v: %s", claimed(rig), rig.out.String())
+	}
+	inOrder(t, rig.out.String(), "inventory.allow_changes: ", "port49 still treats whoever connects from 10.0.0.2 as sw2. The inventory says it's sw1 now")
+	rig.writeInventory(t, room)
+	rig.pollTwice()
+	if claimed(rig) != 0 {
+		t.Fatalf("gauge %v after the undo: %s", claimed(rig), rig.out.String())
+	}
+	rig.writeInventory(t, siteFile(devices...))
+	rig.pollTwice()
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if rig.addressOf("sw1") != "[10.0.0.2]" || claimed(rig) != 0 {
+		t.Fatalf("gauge %v after the ID: %s", claimed(rig), rig.out.String())
+	}
+}
+
+func TestThePageForAHeldAddressComesAgainAfterARestart(t *testing.T) {
+	out := captureStderr(t)
+	cfgPath, cfg := siteDaemon(t)
+	devices := movedTo(9, atSite("room", 1, 5))
+	devices[0].Addresses = atSite("room", 2, 2)[0].Addresses
+	_, stop := startDaemonOn(t, cfgPath, out)
+	writePolicyFile(t, cfg.InventoryFile, siteFile(devices...))
+	waitMetric(t, out, "port49_inventory_held_addresses_claimed 1")
+	waitForRecord(t, cfg, func(l lastRun) bool { return l.Inventory.Refused != nil })
+	stop()
+	startDaemonOn(t, cfgPath, out)
+	inOrder(t, out.String(), "port49d: inventory: "+usesLastRun)
+	waitMetric(t, out, "port49_inventory_held_addresses_claimed 1")
 }

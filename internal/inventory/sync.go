@@ -486,6 +486,11 @@ func (s *Syncer) Restore(ctx context.Context) error {
 		return nil
 	}
 	s.publish(best)
+	// Until the first sync that works, which a source that can't be read may put off.
+	if st, err := s.State.readChanges(); err == nil {
+		s.Metrics.DevicesHeld.Set(float64(len(st.Held)))
+		s.Metrics.AddressesClaimed.Set(float64(len(st.Claims)))
+	}
 	fmt.Fprintf(s.Log, "port49-inventory: serving bundle %d (%s), published %s\n", best.Doc.Sequence,
 		best.Doc.Bundle, best.Doc.PublishedAt.Format(time.RFC3339))
 	if s.otherKey(best) {

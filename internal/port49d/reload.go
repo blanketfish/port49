@@ -565,6 +565,7 @@ func (r *reloader) pollInventory(ctx context.Context) {
 		// Set whatever was said: a retry may have cleared invRefused, and
 		// the file in force is refused by nothing.
 		r.metrics.InventoryFileRefused.Set(0)
+		r.metrics.HeldAddressesClaimed.Set(0)
 		if r.invRefused != "" || alarmed {
 			r.invRefused = ""
 			r.sayf("inventory: inventory_file %s is the inventory in force again (bundle %s)\n",
@@ -812,6 +813,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.lastRun.refusedInventory("", "")
 		r.metrics.InventoryFileRefused.Set(0)
 	}
+	r.metrics.HeldAddressesClaimed.Set(0)
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
 	rep, base := swapDiff(old, pol, now)
@@ -945,6 +947,7 @@ func (r *reloader) confirmed() {
 	}
 	r.docRefused = ""
 	r.setWentBack(0)
+	r.metrics.HeldAddressesClaimed.Set(0)
 	r.metrics.InventoryBundleRefused.Set(0)
 	if r.persistOwed && r.latestRaw != nil {
 		r.persist(r.latestRaw)
@@ -1035,6 +1038,8 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	var taken keyChangesTaken
 	if err == nil {
 		taken, err = r.connections(old, old, pol, pub)
+	} else {
+		r.metrics.HeldAddressesClaimed.Set(0) // refused for something else
 	}
 	var kb keyBuild
 	if err == nil {
@@ -1339,6 +1344,8 @@ func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) 
 	var taken keyChangesTaken
 	if err == nil {
 		taken, err = r.connections(old, old, pol, nil)
+	} else {
+		r.metrics.HeldAddressesClaimed.Set(0) // refused for something else
 	}
 	if err != nil {
 		return nil, taken, fmt.Errorf("inventory_file %s, loaded against the policy in force: %w", r.cfg.InventoryFile,

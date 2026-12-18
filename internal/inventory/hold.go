@@ -69,11 +69,13 @@ type changeState struct {
 	// HeldID is the ID of the list held now, which stays in Shown however old it is.
 	HeldID string      `json:"held_id"`
 	Shown  []shownList `json:"shown"`
+	// Claims is AddressClaim of the held devices. The page must outlast a restart, also while a source can't be read.
+	Claims []AddressClaim `json:"claims,omitempty"`
 }
 
 // at is st at now: what is over is dropped, and a time in the future, after the clock went back, is now.
 func (st changeState) at(now time.Time) changeState {
-	out := changeState{FullUntil: st.FullUntil, Held: st.Held, HeldID: st.HeldID}
+	out := changeState{FullUntil: st.FullUntil, Held: st.Held, HeldID: st.HeldID, Claims: st.Claims}
 	if latest := now.Add(changeHour); out.FullUntil.After(latest) {
 		out.FullUntil = latest
 	}
@@ -233,7 +235,8 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	v.held = append(v.held, unseen...)
 	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
-	v.state.Held, v.state.HeldID = nil, ""
+	v.keepClaims(filled)
+	v.state.Held, v.state.HeldID, v.state.Claims = nil, "", v.claims
 	for _, c := range v.held {
 		v.state.Held = append(v.state.Held, c.Device)
 	}
@@ -258,6 +261,25 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 		v.state.HeldID = id
 	}
 	return v, nil
+}
+
+// keepClaims adds the claims from before that this sync can't judge, because the source of the device that has the address now can't be
+// read: a device that was left out isn't in the bundle in force, so it isn't filled in. filled is as in hold.
+func (v *verdict) keepClaims(filled map[string]bool) {
+	if len(filled) == 0 {
+		return
+	}
+	claimant, held := devicesByName(v.inv), map[string]bool{}
+	for _, c := range v.held {
+		held[c.Device] = true
+	}
+	for _, c := range v.state.Claims {
+		_, here := claimant[c.ClaimedBy]
+		_, out := v.leftOut[c.ClaimedBy]
+		if held[c.Device] && (!here && !out || filled[c.ClaimedBy]) && !slices.Contains(v.claims, c) {
+			v.claims = append(v.claims, c)
+		}
+	}
 }
 
 // replacedLine is the line about the devices of shown, the list held before this sync, that don't keep their old key because
@@ -376,22 +398,7 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 		v.held = append(v.held, c)
 	}
 	v.allowed = slices.DeleteFunc(v.allowed, func(c HeldChange) bool { _, v.pulled[c.Device] = held[c.Device]; return v.pulled[c.Device] })
-	holder := map[netip.Addr]string{}
-	for _, d := range v.inv.Devices {
-		for _, a := range d.Addresses {
-			holder[a] = d.Name
-		}
-	}
-	for _, d := range source.Devices {
-		for _, a := range d.Addresses {
-			if h := holder[a]; h != "" && h != d.Name {
-				v.claims = append(v.claims, AddressClaim{Address: a.String(), Device: h, ClaimedBy: d.Name})
-			}
-		}
-	}
-	slices.SortFunc(v.claims, func(a, b AddressClaim) int {
-		return strings.Compare(a.Device+"\x00"+a.Address, b.Device+"\x00"+b.Address)
-	})
+	v.claims = bundle.AddressClaims(v.inv, source)
 	return nil
 }
 
@@ -456,17 +463,7 @@ func upTo(names []string, n int) string {
 }
 
 // AddressClaim is an address that port49 keeps for a held device, though the sources give it to another one now.
-type AddressClaim struct {
-	Address string `json:"address"`
-	// Device is the one port49 takes whoever connects from there for.
-	Device    string `json:"device"`
-	ClaimedBy string `json:"claimed_by"`
-}
-
-// Line is what c means.
-func (c AddressClaim) Line() string {
-	return fmt.Sprintf("port49 still treats whoever connects from %s as %s. The inventory says it's %s now", c.Address, c.Device, c.ClaimedBy)
-}
+type AddressClaim = bundle.AddressClaim
 
 // claimsLine is the line about claims, and id what allows the held list.
 func claimsLine(claims []AddressClaim, id string) string {

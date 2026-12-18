@@ -99,10 +99,39 @@ type keyChangesTaken struct {
 // a reload of both sources, pol for one of the policy alone, and old for one of the inventory alone. doc is nil for an
 // inventory_file.
 func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {
-	var t keyChangesTaken
 	if r.procName() == "port49-broker" {
-		return t, nil // it serves no device
+		return keyChangesTaken{}, nil // it serves no device
 	}
+	t, err := r.judgeConnections(old, base, pol, doc)
+	if base == pol { // the policy alone moves no address
+		return t, err
+	}
+	var claims []bundle.AddressClaim
+	if err != nil {
+		claims = bundle.AddressClaims(old.Inventory(), pol.Inventory())
+	}
+	// Tried with a new policy too, an inventory that passes here can still be refused for that policy, and then nothing has changed.
+	if err != nil || base == old {
+		r.metrics.HeldAddressesClaimed.Set(float64(len(claims)))
+	}
+	if len(claims) > 0 {
+		more := ""
+		switch n := len(claims) - 1; {
+		case n == 1:
+			more = ". The same goes for 1 more address"
+		case n > 1:
+			more = fmt.Sprintf(". The same goes for %d more addresses", n)
+		}
+		if more != "" && doc == nil {
+			more += ", and `port49 inventory diff` lists them all"
+		}
+		err = fmt.Errorf("%w. %s%s", err, claims[0].Line(), more)
+	}
+	return t, err
+}
+
+func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {
+	var t keyChangesTaken
 	now := r.now()
 	byPolicy, byInventory := bundle.SplitConnectionChanges(old, base, pol, now)
 	var d distrust

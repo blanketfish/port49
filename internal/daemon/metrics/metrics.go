@@ -534,6 +534,9 @@ type Metrics struct {
 	// port49d refused, or one that has changed at every read for six reads
 	// running; 0 once a file loads or the file in force is put back.
 	InventoryFileRefused prometheus.Gauge
+	// port49_inventory_held_addresses_claimed: how many addresses a refused inventory gives to another device than the one in force,
+	// where port49d refused it for its changed keys, transports and addresses (spec §10, decision 66).
+	HeldAddressesClaimed prometheus.Gauge
 	// port49_connection_changes_unconfirmed: how many devices got another shared key, transport or address at a start or by an undo, over the
 	// limit and allowed by nobody yet (spec §10, decision 65).
 	UnconfirmedConnectionChanges prometheus.Gauge
@@ -1017,6 +1020,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused."}, []string{"outcome"}),
 		InventoryFileRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_file_refused",
 			Help: "1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing."}),
+		HeldAddressesClaimed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
+			Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."}),
 		UnconfirmedConnectionChanges: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connection_changes_unconfirmed",
 			Help: "Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes."}),
 		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
@@ -1143,6 +1148,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.InventoryReloads,
 		m.InventoryFileRefused,
 		m.UnconfirmedConnectionChanges,
+		m.HeldAddressesClaimed,
 		m.StartTookRefusedFile,
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,

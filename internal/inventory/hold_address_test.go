@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -128,7 +129,7 @@ func TestANewDeviceWithAHeldAddressIsLeftOutAndNamed(t *testing.T) {
 		t.Errorf("said again:\n%s", rig.out)
 	}
 	dry := rig.s.Preview(t.Context())
-	if !slices.Equal(dry.Claims, []AddressClaim{{"10.0.0.1", "leaf-01", "edge-09"}}) {
+	if !slices.Equal(dry.Claims, []AddressClaim{{Address: "10.0.0.1", Device: "leaf-01", ClaimedBy: "edge-09"}}) {
 		t.Errorf("%+v", dry.Claims)
 	}
 	// Undone.
@@ -174,5 +175,40 @@ func TestAKeyAndAnothersAddressAreAllowedTogether(t *testing.T) {
 	res = rig.allow(t, res.HeldID, "leaf-01", "leaf-05")
 	if d := rig.device(t, "leaf-05"); len(res.Allowed) != 2 || len(res.Held) != 3 || d.Attributes["site"] != "core" || len(d.Addresses) != 2 {
 		t.Fatalf("%+v %+v", res, d)
+	}
+}
+
+// Claims outlast a restart: before the first sync that works, and while the source of the device that was left out can't be read.
+func TestTheClaimOfAHeldAddressOutlastsARestart(t *testing.T) {
+	rig, b, _, _ := twoSources(t)
+	rig.s.MaxConnectionChanges = 0
+	rig.sync(t)
+	old := rig.src.inv.Devices[0]
+	moved := devices(len(rig.src.inv.Devices))
+	moved.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.9.0.1")}
+	rig.src.inv = moved
+	was := b.inv
+	b.inv = admission.Inventory{Devices: append(slices.Clone(was.Devices), admission.Device{Name: "edge-09", Platform: "arista_eos",
+		Addresses: old.Addresses, Transport: admission.TransportTCP})}
+	if res := rig.sync(t); len(res.Claims) != 1 || len(res.LeftOut) != 1 {
+		t.Fatalf("%+v", res)
+	}
+	sources := rig.s.Sources
+	rig.s = rig.syncer(rig.s.Key)
+	rig.s.Sources = sources
+	if err := rig.s.Restore(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := testutil.ToFloat64(rig.s.Metrics.AddressesClaimed); n != 1 {
+		t.Fatalf("after the restart the gauge is %v", n)
+	}
+	b.err = errors.New("b is down")
+	if res := rig.sync(t); res.Outcome == OutcomeFailed || len(res.Unread) != 1 || len(res.Claims) != 1 ||
+		testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 1 {
+		t.Fatalf("while b can't be read: %+v", res)
+	}
+	b.err, b.inv = nil, was
+	if res := rig.sync(t); len(res.Held) != 1 || len(res.Claims) != 0 || testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 0 {
+		t.Fatalf("the new device is gone: %+v", res)
 	}
 }
