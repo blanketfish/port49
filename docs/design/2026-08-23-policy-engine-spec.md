@@ -5922,7 +5922,7 @@ wait reads it, so a webhook's change is not lost. A time is read against the ans
 5 minutes as above, and a shorter time doesn't bring the retry forward. A restart forgets the wait.
 
 A sync of every source (`port49 inventory sync`, SIGHUP, a start) goes on the same way without a source that fails (#167). The
-ones that failed last time are read last. Once one has used up `sync_timeout`, the ones after it aren't asked: they keep their
+ones that failed last time are read last, and ones that a sync did not ask first. Once one has used up `sync_timeout`, the ones after it aren't asked: they keep their
 last answers, don't count as failed, and are read again as soon as a failed one. The sync ends `failed` if a source has no last answer and can't be
 filled in (below), or if none answered and one of them had since the start. The answer names every source it has no answer
 from in `unread_sources`; the document names only the ones filled in. A device that is in a failing source and in another one is refused as

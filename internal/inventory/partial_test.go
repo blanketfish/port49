@@ -79,7 +79,7 @@ func TestASourceThatUsesUpTheTimeIsReadLastTheNextTime(t *testing.T) {
 	if _, bad := rig.s.failing["b"]; bad || testutil.ToFloat64(rig.s.Metrics.SourceErrors.WithLabelValues("b")) != 0 {
 		t.Error("b wasn't asked, and counts as failed")
 	}
-	if !strings.Contains(res.Reason, "source b was not read, because a used up sync_timeout (10ms)") {
+	if !strings.HasSuffix(res.Reason, "source b was not read, because a used up sync_timeout (10ms). Run `port49 inventory sync` again: it reads b first") {
 		t.Error(res.Reason)
 	}
 
@@ -89,6 +89,32 @@ func TestASourceThatUsesUpTheTimeIsReadLastTheNextTime(t *testing.T) {
 	rig.b.took = func() { order = append(order, "b") }
 	if res := rig.sync(t); res.Outcome != OutcomePublished || rig.has("spine-07") || !slices.Equal(order, []string{"b", "a"}) {
 		t.Fatalf("read %v: %+v", order, res)
+	}
+}
+
+// A source that answers just over the time didn't fail, but the one after it wasn't asked. That one is first the next time.
+func TestASourceThatWasNotAskedIsReadFirst(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.b.inv, rig.b.reads = without(), 0
+	ctx, over := context.WithCancel(context.Background())
+	rig.src.took = over
+	rig.s.mu.Lock()
+	res := rig.s.sync(ctx, context.Background(), "api", nil, nil)
+	rig.s.mu.Unlock()
+	if res.Outcome != OutcomeUnchanged || rig.b.reads != 0 || len(rig.s.failing) != 0 || len(res.Unread) != 1 {
+		t.Fatalf("%+v, b read %d times", res, rig.b.reads)
+	}
+	var order []string
+	rig.src.took = func() { order = append(order, "a") }
+	rig.b.took = func() { order = append(order, "b") }
+	if rig.sync(t); !slices.Equal(order, []string{"b", "a"}) || rig.has("spine-07") {
+		t.Fatalf("read %v", order)
+	}
+	if order = nil; len(rig.s.unasked) != 0 {
+		t.Error("b counts as not asked for good")
+	}
+	if rig.sync(t); !slices.Equal(order, []string{"a", "b"}) {
+		t.Errorf("then read %v", order)
 	}
 }
 
