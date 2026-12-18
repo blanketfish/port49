@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 
@@ -651,12 +652,21 @@ func TestVerifyGivesNoAllowanceWithoutTheGetUserReply(t *testing.T) {
 	}
 }
 
-// Two replies claim the same session and sequence: which one the CONTINUE answers is not
-// known, so there is no allowance.
+// Two replies on the CONTINUE's own connection claim the same session and sequence: which one it answers is not
+// known, so there is no allowance. (The same pair on two connections is not ambiguous: each answers its own.)
 func TestVerifyGivesNoAllowanceWhenTheReplyIsAmbiguous(t *testing.T) {
 	s := newSynth()
-	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
-	getUserLogin(s, 50002, 0x11111111, "someone-else", "wrong-run-secret-2", wire.AuthenStatusGetUser, false)
+	const sid = 0x11111111
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	connection(s, 50001, 1000, [][]byte{
+		tacacs(sid, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Username: ")}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Login: ")}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode()),
+	}, []bool{true, false, false, true})
 	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
 	opt := synthOptions()
 	out, _, err := Redact(s.buf, opt)
@@ -665,6 +675,68 @@ func TestVerifyGivesNoAllowanceWhenTheReplyIsAmbiguous(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "carried") {
 		t.Fatalf("an ambiguous reply was accepted: %v", err)
+	}
+}
+
+// connection writes one TCP connection with its own sequence numbers, so a port can be used twice.
+func connection(s *synth, port uint16, isn uint32, pkts [][]byte, fromDevice []bool) {
+	s.segment(synthDevice, synthServer, port, Port, isn, flagSYN, nil, false)
+	s.segment(synthServer, synthDevice, Port, port, isn+5000, flagSYN|flagACK, nil, false)
+	dseq, sseq := isn+1, isn+5001
+	for i, p := range pkts {
+		if fromDevice[i] {
+			s.segment(synthDevice, synthServer, port, Port, dseq, flagACK, p, false)
+			dseq += uint32(len(p))
+		} else {
+			s.segment(synthServer, synthDevice, Port, port, sseq, flagACK, p, false)
+			sseq += uint32(len(p))
+		}
+	}
+}
+
+// A GETUSER reply on one connection does not vouch for a CONTINUE with the same session id on another: no allowance.
+// The second case reuses the first connection's port, so the same two addresses and ports appear twice.
+func TestVerifyGivesNoAllowanceWhenTheReplyIsOnAnotherConnection(t *testing.T) {
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	const sid = 0x11111111
+	first := [][]byte{
+		tacacs(sid, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Username: ")}).Encode()),
+	}
+	cont := [][]byte{tacacs(sid, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode())}
+	for _, tc := range []struct {
+		name  string
+		port2 uint16
+	}{{"another port", 50002}, {"the same port, reused", 50001}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSynth()
+			connection(s, 50001, 1000, first, []bool{true, false})
+			connection(s, tc.port2, 70000, cont, []bool{true})
+			accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+			opt := synthOptions()
+			out, _, err := Redact(s.buf, opt)
+			if err == nil {
+				err = Verify(s.buf, out, opt)
+			}
+			if err == nil || !strings.Contains(err.Error(), "carried") {
+				t.Fatalf("a GETUSER reply on another connection vouched for a name: %v", err)
+			}
+		})
+	}
+	// The same two packets on one connection are the allowed case.
+	s := newSynth()
+	connection(s, 50001, 1000, append(slices.Clone(first), cont...), []bool{true, false, true})
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err != nil {
+		t.Fatalf("the same exchange on one connection was refused: %v", err)
 	}
 }
 

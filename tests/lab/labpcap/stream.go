@@ -55,6 +55,7 @@ type Segment struct {
 type Stream struct {
 	Key        string
 	Conn       string
+	ConnID     int // the same for the two directions of one TCP connection, new at each SYN on a reused four-tuple
 	SrcPort    uint16
 	FromDevice bool
 	Payload    []byte
@@ -132,6 +133,7 @@ type Decode struct {
 // Packet is one TACACS+ packet lifted out of a capture.
 type Packet struct {
 	Stream     int // index into Decode.Streams
+	ConnID     int // the stream's ConnID: both directions of one connection share it
 	Conn       string
 	SrcPort    uint16
 	FromDevice bool
@@ -205,8 +207,13 @@ func (f *File) Decode(key string, subnet *net.IPNet) (*Decode, error) {
 			if !fromDevice {
 				shownPort = fl.DstPort
 			}
+			connID := len(d.Streams)
+			if rev := live[reverse]; rev != nil {
+				connID = rev.ConnID
+			}
 			s = &Stream{
 				Key:        k,
+				ConnID:     connID,
 				Conn:       fmt.Sprintf("%s:%d", fl.Src, fl.SrcPort),
 				SrcPort:    shownPort,
 				FromDevice: fromDevice,
@@ -237,7 +244,7 @@ func (f *File) Decode(key string, subnet *net.IPNet) (*Decode, error) {
 			}
 			body := s.Payload[i+wire.HeaderLen : end]
 			p := Packet{
-				Stream: idx, Conn: s.Conn, SrcPort: s.SrcPort, FromDevice: s.FromDevice,
+				Stream: idx, ConnID: s.ConnID, Conn: s.Conn, SrcPort: s.SrcPort, FromDevice: s.FromDevice,
 				Header: h, BodyOff: i + wire.HeaderLen, At: s.timeOf(f, end-1),
 			}
 			if h.Flags&wire.FlagUnencrypted == 0 {
