@@ -20,6 +20,11 @@ type KeyMove struct {
 	Seen bool
 }
 
+// KeyAcks is p's acknowledge: entries for a move to another key.
+func KeyAcks(p *policy.Policy) []policy.Acknowledgment {
+	return slices.DeleteFunc(slices.Clone(p.Acknowledgments()), func(a policy.Acknowledgment) bool { return a.KeyFrom == "" })
+}
+
 // Covers is whether the entry lets the move through: it is new in this edit, and for enough devices.
 func (m KeyMove) Covers() bool { return m.Ack != nil && !m.Seen && len(m.Changes) <= m.Ack.Devices }
 
@@ -64,7 +69,7 @@ func Uncovered(moves []KeyMove) []ConnectionChange {
 			out = append(out, m.Changes...)
 		}
 	}
-	slices.SortFunc(out, func(a, b ConnectionChange) int { return strings.Compare(a.Device, b.Device) })
+	byDevice(out)
 	return out
 }
 
@@ -96,7 +101,7 @@ func DroppedVersions(old, new *policy.Policy, now time.Time) []DroppedVersion {
 	var out []DroppedVersion
 	for ref, was := range old.KeySets() {
 		set, ok := is[ref]
-		if !ok || admits(set, now)[was.Current.SecretRef] {
+		if !ok || keyRefsOf(set).has(was.Current.SecretRef, now) {
 			continue
 		}
 		n := 0

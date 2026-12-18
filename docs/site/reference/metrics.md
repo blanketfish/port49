@@ -275,6 +275,12 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 |---|---|---|---|---|
 | `port49_sign_ins_total` | counter | `outcome` | Directory-password sign-ins by outcome: issued, refused, throttled, enrollment_started, enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable or store_unavailable. Alert on a rise of throttled, on any enrollment_store_lost, and on enrolled when you are not enrolling people. | [port49_sign_ins_throttled](alerts.md#port49_sign_ins_throttled), [port49_sign_ins_enrollment_store_lost](alerts.md#port49_sign_ins_enrollment_store_lost) |
 
+## start
+
+| Metric | Type | Labels | Meaning | Alerts |
+|---|---|---|---|---|
+| `port49_start_connection_changes` | gauge |  | Devices that got another shared key, or moved between TCP and TLS, when port49d started. 0 if they are no more than inventory.max_connection_changes, or once the change is undone or allowed. | [port49_start_connection_changes](alerts.md#port49_start_connection_changes) |
+
 ## store
 
 | Metric | Type | Labels | Meaning | Alerts |

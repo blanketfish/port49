@@ -1589,6 +1589,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.generic.record(live.Load(), time.Now())
 		// The bundle in force is compared with the one this process last had
 		// in force (#86), before the fetcher or any swap can move it.
+		r.startDocument(startDoc, startFrom)
 		r.baseline = baselinePath(cfg)
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
@@ -1600,7 +1601,6 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		}
 		r.mfaUnavailable, r.adminTouch = mfaUnavailable, adminTouch
 		r.inventory, r.cfgPath = inventoryAtStart, cfgPath
-		r.startDocument(startDoc, startFrom)
 		r.seen = seen
 		var fetchDone <-chan struct{}
 		if cfg.InventoryService != nil {

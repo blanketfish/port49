@@ -8,7 +8,7 @@ import (
 
 // roomToCore is bySite with room's devices on core's key, and entry under acknowledge:.
 func roomToCore(entry string) string {
-	s := strings.Replace(bySite, "{site: room}}, key_ref: room}", "{site: room}}, key_ref: core}", 1)
+	s := moveGroup(bySite, "core")
 	if entry != "" {
 		s += "acknowledge: [" + entry + "]\n"
 	}
@@ -65,4 +65,9 @@ func TestAKeySetThatDropsItsVersionAtOnceIsShown(t *testing.T) {
 	if got := DroppedVersions(old, old, time.Now()); len(got) != 0 {
 		t.Errorf("no edit: %+v", got)
 	}
+}
+
+// moveGroup is policyText with room's devices on key's key set.
+func moveGroup(policyText, key string) string {
+	return strings.Replace(policyText, "{site: room}}, key_ref: room}", "{site: room}}, key_ref: "+key+"}", 1)
 }

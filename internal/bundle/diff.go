@@ -389,6 +389,12 @@ type OverBound struct{ msg string }
 
 func (e *OverBound) Error() string { return e.msg }
 
+// Over is an OverBound that says format, for a limit that port49d counts itself.
+func Over(format string, args ...any) error { return &OverBound{fmt.Sprintf(format, args...)} }
+
+// NameList is up to five names, and how many more.
+func NameList(names []string) string { return nameList(names) }
+
 // reloadRemedy ends a guard refusal: how to apply the change on purpose,
 // then undo the raise, since the same bound holds inventory syncs
 // (pre-flight M14).

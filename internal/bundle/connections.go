@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
-	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -36,37 +35,24 @@ func connectionOf(r admission.Resolved) string {
 
 // sameConnection is whether a device that logs in with the connection from, under was, logs in with to, under is: the same
 // one, or a key set that admits every key from admits, by the same reference. Nothing here reads a secret.
-func sameConnection(was, is map[string]keyset.Set, from, to string, now time.Time) bool {
+func sameConnection(was, is map[string]KeyRefs, from, to string, now time.Time) bool {
 	if from == to {
 		return true
 	}
 	old, ok := was[strings.TrimPrefix(from, "key ")]
 	new, ok2 := is[strings.TrimPrefix(to, "key ")]
-	if from == onTLS || to == onTLS || !ok || !ok2 {
-		return false
-	}
-	has := admits(new, now)
-	for ref := range admits(old, now) {
-		if !has[ref] {
-			return false
-		}
-	}
-	return true
+	return from != onTLS && to != onTLS && ok && ok2 && new.covers(old, now)
 }
 
-func admits(s keyset.Set, now time.Time) map[string]bool {
-	refs := map[string]bool{s.Current.SecretRef: true}
-	for _, v := range s.Accept {
-		if v.RetireAt.IsZero() || now.Before(v.RetireAt) {
-			refs[v.SecretRef] = true
-		}
-	}
-	return refs
+// HasConnection is whether p admits device with the connection to, as a ConnectionChange writes it.
+func HasConnection(p *policy.Policy, device, to string) bool {
+	r, ok := p.Admitted(device)
+	return ok && r.Refused == "" && connectionOf(r) == to
 }
 
 // ConnectionChanges is each device that old and new both admit and whose key or transport is another in new, by name.
 func ConnectionChanges(old, new *policy.Policy, now time.Time) []ConnectionChange {
-	was, is := old.KeySets(), new.KeySets()
+	was, is := KeyRefsOf(old), KeyRefsOf(new)
 	var out []ConnectionChange
 	for _, d := range new.Devices() {
 		o, ok := old.Admitted(d.Name)
@@ -78,22 +64,33 @@ func ConnectionChanges(old, new *policy.Policy, now time.Time) []ConnectionChang
 			out = append(out, ConnectionChange{Device: d.Name, From: from, To: to})
 		}
 	}
-	slices.SortFunc(out, func(a, b ConnectionChange) int { return cmp.Compare(a.Device, b.Device) })
+	byDevice(out)
 	return out
 }
 
-// InventoryConnectionChanges is ConnectionChanges for a reload of both sources, without the changes the policy makes by
-// itself. base is new's policy over old's inventory; nil, where it does not load, counts every change.
-func InventoryConnectionChanges(old, base, new *policy.Policy, now time.Time) []ConnectionChange {
+func byDevice(changes []ConnectionChange) {
+	slices.SortFunc(changes, func(a, b ConnectionChange) int { return cmp.Compare(a.Device, b.Device) })
+}
+
+// SplitConnectionChanges is ConnectionChanges(old, new) split by what makes each: the policy by itself, or the inventory. base is
+// new's policy over old's inventory; nil, where it does not load, makes every change the inventory's.
+func SplitConnectionChanges(old, base, new *policy.Policy, now time.Time) (byPolicy, byInventory []ConnectionChange) {
 	changes := ConnectionChanges(old, new, now)
 	if base == nil || len(changes) == 0 {
-		return changes
+		return nil, changes
 	}
 	policys := map[ConnectionChange]bool{}
 	for _, c := range ConnectionChanges(old, base, now) {
 		policys[c] = true
 	}
-	return slices.DeleteFunc(changes, func(c ConnectionChange) bool { return policys[c] })
+	for _, c := range changes {
+		if policys[c] {
+			byPolicy = append(byPolicy, c)
+		} else {
+			byInventory = append(byInventory, c)
+		}
+	}
+	return byPolicy, byInventory
 }
 
 // ChangeID names a list of changes, which is sorted.

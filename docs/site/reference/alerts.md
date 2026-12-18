@@ -1145,6 +1145,18 @@ port49_inventory_file_refused == 1
 
 **Why this threshold:** A ticket, because port49 keeps using the inventory it has. An edit still under way is done within five minutes.
 
+### port49_start_connection_changes {#port49_start_connection_changes}
+
+**Severity:** ticket. **For:** 5m.
+
+When port49d started, many devices got another shared key or moved between TCP and TLS, because the policy or the inventory had changed. Their logins through port49 fail until the devices match. The log lists them. If nobody planned it, undo the edit: for 24 hours port49d takes the old policy or inventory file back without asking. If it is planned, change the devices, then set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert.
+
+```promql
+port49_start_connection_changes > 0
+```
+
+**Why this threshold:** port49d checks no limit at a start, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.
+
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
 **Severity:** ticket. **For:** 10m.

@@ -6251,7 +6251,7 @@ may change so.
   keeps the one in force in `sequence_went_back`, beside its copy in `inventory.service.state_dir`, so a restart doesn't forget
   it. The file goes when a document is applied or the one in force is confirmed. One that can't be read counts as noticed.
   port49d starts and serves as ever where the file can't be read or written, and a line says so. Not noticed: a service restored while port49d is down, whose sequence is higher again by then, and a start without a persisted
-  copy, which has nothing to compare with. A start with an `inventory_file` compares with nothing and counts nothing.
+  copy, which has nothing to compare with. A start with an `inventory_file` refuses nothing (decision 65, below).
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
@@ -6327,6 +6327,25 @@ applies a deliberate change. A policy reload whose bundle admits no device of a 
 inventory is refused whatever the bound, as a start is (above): the policy in force keeps
 serving, the refusal is said once, and its line names the deliberate path to take the whole
 fleet off, which is to stop port49d.
+
+**A policy reload that moves many devices to another key is refused too** (decision 65, #162), by port49d, since their logins
+would fail. It counts the devices as an inventory reload does (above), against `inventory.max_connection_changes`, without those that
+an `acknowledge:` entry lets through (§12). Loaded together with an inventory, what the policy changes and what the inventory changes are one
+count. A policy refused alone for its keys is tried with the waiting inventory, as one refused for what it admits is.
+
+- **Refused as a whole.** port49-broker, which counts no keys, has its own copy of the policy and carries what it takes away into the
+  sessions, so that doesn't wait. What waits is other key changes, devices taken out of service, and redaction. The line says so. In a port49d
+  with its own broker everything waits, and the line names `port49 revoke --principal`.
+- **Not for a device that the policy quarantines:** the broker leaves its open sessions as they are. The line names those devices and
+  `port49 revoke --principal`.
+- **The way back is free for 24 hours.** port49d remembers the key or transport a device had before each change that it took from a policy or an
+  `inventory_file`, at a reload or a start, for 24 hours. A change back isn't counted. Once undone, the same change needs leave again. It
+  never applies to what the service's document changes, since a restored service may give devices the keys of its backup.
+- **A start refuses nothing.** It compares with the kept baseline (#86) by the same rules and says the changes over the limit.
+  `port49_start_connection_changes` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
+  list's ID in `inventory.allow_changes` and `SIGHUP`, and at the next start. An entry that the policy of the last run had doesn't count.
+  Changes by the service's document count as at a reload.
+- The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.
 
 **The inventory file is privilege-granting, and read as the policy file is.** Its attributes and
 names decide scope membership, its addresses are handed to SSH clients by the mint, and a
@@ -12704,7 +12723,10 @@ from an old backup holds devices on a key they no longer have, and only port49d 
 **65. A policy edit that moves many devices to another key needs the author's leave** (#162, 2026-12-18). It replaces ruling 5 of
 decision 64. Ruling 1: the leave is an `acknowledge:` entry in the policy and not an ID in port49d.yaml: it is reviewed with the edit,
 and reaches every port49d in the same file. Ruling 2: an entry names the two keys and the most devices, and counts only in the edit that brings
-it, so one that is left behind lets nothing through and nothing has to remember that it was used.
+it, so one that is left behind lets nothing through and nothing has to remember that it was used. Ruling 3: port49d refuses the whole
+policy at a reload. Holding only the keys would put a policy in force that is in no file. Ruling 4: a start refuses nothing, because a
+host that reboots at night would otherwise serve nobody. Ruling 5: undoing a change needs no leave for 24 hours, also for an
+`inventory_file`: the first repair that everybody tries is to put the old file back.
 
 ## 14. Required test assertions
 

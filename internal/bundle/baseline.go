@@ -1,11 +1,13 @@
 package bundle
 
 import (
+	"maps"
 	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -22,6 +24,17 @@ type Baseline struct {
 	Assessed bool             `json:"admission_assessed"` // policy.AdmissionAssessed()
 	Devices  []BaselineDevice `json:"devices"`            // by name
 	Scopes   []BaselineScope  `json:"scopes"`             // by name
+	// What a start needs to judge changes of keys as a reload does (spec §10, decision 65): the key sets' secret_refs, the
+	// policy's acknowledge: entries for keys, and the keys that may come back. Not read by Diff.
+	KeySets    map[string]KeyRefs      `json:"key_sets,omitempty"`
+	KeyAcks    []policy.Acknowledgment `json:"key_acknowledgments,omitempty"`
+	KeysBefore KeysBefore              `json:"keys_before,omitempty"`
+}
+
+// sameRecord is whether the inventory has the same record for d as it had for o.
+func (o BaselineDevice) sameRecord(d admission.Device) bool {
+	return o.Platform == d.Platform && o.Transport == d.EffectiveTransport() && slices.Equal(o.Addresses, d.Addresses) &&
+		maps.Equal(o.Attributes, d.Attributes)
 }
 
 // BaselineDevice is one inventory device as Diff reads it.
@@ -60,7 +73,7 @@ type BaselineScope struct {
 func BaselineOf(p *policy.Policy, now time.Time) Baseline {
 	devices := p.Devices()
 	b := Baseline{Version: BaselineVersion, Bundle: p.Bundle, Assessed: p.AdmissionAssessed(),
-		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}}
+		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p)}
 	spans := map[string][]QuarantineSpan{}
 	for _, q := range p.Quarantines(now) {
 		for _, e := range q.Entries {

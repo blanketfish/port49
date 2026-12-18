@@ -709,8 +709,8 @@ takes the removed devices back until then.
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
 
-An edit of `key_groups:` in the policy can change many keys too, and this limit doesn't count it. Check it with
-`port49 inventory diff` and `--new-policy` first.
+An edit of `key_groups:` in the policy can change many keys too. This limit doesn't count it, but `port49 policy diff` and port49d
+[refuse it](policy.md#changed-keys).
 
 **Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
 a bulk edit of addresses.
@@ -744,6 +744,8 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
+If it was wrong, put the old file back. For 24 hours port49d takes it without an ID.
+
 `port49 inventory diff` exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
 so that it uses your limit and the ID in `inventory.allow_changes`.
 
@@ -751,7 +753,8 @@ The ID fits only that list of devices. After another edit, port49d prints a new 
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
 the other, and can print a different one.
 
-Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
+Don't restart port49d while it refuses the file. A start takes the file as it is. port49d then logs the devices, and
+[port49_start_connection_changes](../reference/alerts.md#port49_start_connection_changes) fires.
 
 **With `inventory.service`,** port49d checks this only when it can't rely on the service's own count. Its log line says which case
 it is:

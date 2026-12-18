@@ -144,7 +144,8 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 		t.Fatal("port49_inventory_file_refused stayed 1")
 	}
 
-	// Left in the file, the ID lets nothing else through.
+	// Left in the file, the ID lets nothing else through. A day later the old key doesn't come back without leave either.
+	rig.now = rig.now.Add(25 * time.Hour)
 	rig.writeInventory(t, siteFile(atSite("room", 1, 18)...))
 	rig.pollTwice()
 	if rig.keyOf("sw1") != "core" {
@@ -283,11 +284,11 @@ func TestTheBrokerCountsNoChangeOfAKey(t *testing.T) {
 	}
 }
 
-// With both files edited, the list is the inventory's: a policy edit that moves a key group is not on it.
+// With both files edited, the list is the inventory's: a policy edit that moves a key group is not on it, and has its own entry.
 func TestBothFilesTogetherCountTheInventorysChangesOnly(t *testing.T) {
 	const swapped = "key_groups: [{match: {attributes: {site: room}}, key_ref: core}, {match: {attributes: {site: core}}, key_ref: core}]"
 	policy := strings.Replace(sitePolicy, "key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]",
-		swapped, 1)
+		swapped, 1) + "acknowledge: [{key_from: k, key_to: core, devices: 20, reason: planned}]\n"
 	rig := newReloadRig(t, sitePolicy)
 	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
 	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))

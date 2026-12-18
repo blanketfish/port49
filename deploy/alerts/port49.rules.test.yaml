@@ -1533,6 +1533,24 @@ tests:
       - {series: "port49_inventory_file_refused{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_inventory_file_refused, exp_alerts: []}
+  # port49_start_connection_changes
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_connection_changes{instance=\"a\"}", values: "412+0x30"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: port49_start_connection_changes, exp_alerts: []}
+      - eval_time: 10m
+        alertname: port49_start_connection_changes
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "When port49d started, many devices got another shared key or moved between TCP and TLS, because the policy or the inventory had changed. Their logins through port49 fail until the devices match. The log lists them. If nobody planned it, undo the edit: for 24 hours port49d takes the old policy or inventory file back without asking. If it is planned, change the devices, then set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_connection_changes"
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_connection_changes{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: port49_start_connection_changes, exp_alerts: []}
   # port49_inventory_mirror_behind
   - interval: 1m
     input_series:
