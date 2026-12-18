@@ -4,6 +4,7 @@ package port49d
 
 import (
 	"context"
+	"errors"
 	"os"
 	"regexp"
 	"strings"
@@ -43,9 +44,17 @@ func spoolOf(t *testing.T, cfg string) string {
 	return regexp.MustCompile(`spool_path: ([^}\s]+)`).FindStringSubmatch(string(raw))[1]
 }
 
+// The lines a start's comparison says: that it wrote records, or that it had
+// nothing to compare with. A start says it is listening before it compares, so
+// a test waits for these, never for the listening line alone.
+const (
+	saidChanged   = " since the bundle last in force ("
+	saidNoEarlier = "inventory at start: no earlier bundle at "
+)
+
 // changedAtStart is how many starts said they wrote records.
 func changedAtStart(out *syncBuffer) int {
-	return strings.Count(out.String(), " since the bundle last in force (")
+	return strings.Count(out.String(), saidChanged)
 }
 
 func TestADaemonRestartOntoAMovedAddressSaysItAtStart(t *testing.T) {
@@ -61,6 +70,7 @@ func TestADaemonRestartOntoAMovedAddressSaysItAtStart(t *testing.T) {
 	}
 	writePolicyFile(t, inventoryOf(t, cfg), runMoved)
 	runSplitDaemon(t, cfg, &out, 2)
+	waitCountWithin(t, &out, saidChanged, 1, 20*time.Second)
 	s := out.String()
 	if !strings.Contains(s, "port49d: inventory at start: bundle ") || !strings.Contains(s, "3 security change(s)") {
 		t.Fatalf("stderr: %s", s)
@@ -89,26 +99,35 @@ func TestTwoDaemonsEachReportAMoveAcrossTheirRestart(t *testing.T) {
 	writePolicyFile(t, inv, runMoved)
 	_, stopA = runSplitDaemon(t, a, &out, 3)
 	_, stopB = runSplitDaemon(t, b, &out, 4)
-	if got := changedAtStart(&out); got != 2 {
-		t.Fatalf("%d starts reported the move, want 2: %s", got, out.String())
-	}
+	waitCountWithin(t, &out, saidChanged, 2, 20*time.Second)
 	for _, stop := range []func() error{stopA, stopB} {
 		if err := stop(); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Counted once both have stopped, so a report too many is not missed.
+	if got := changedAtStart(&out); got != 2 {
+		t.Fatalf("%d starts reported the move, want 2: %s", got, out.String())
+	}
 	// One replica has no copy: it says so, and the other still reports.
 	if err := os.Remove(spoolOf(t, b) + ".baseline.json"); err != nil {
 		t.Fatal(err)
 	}
-	empty := strings.Count(out.String(), "inventory at start: no earlier bundle at ")
+	empty := strings.Count(out.String(), saidNoEarlier)
 	writePolicyFile(t, inv, runBefore)
-	runSplitDaemon(t, a, &out, 5)
-	runSplitDaemon(t, b, &out, 6)
+	_, stopA = runSplitDaemon(t, a, &out, 5)
+	_, stopB = runSplitDaemon(t, b, &out, 6)
+	waitCountWithin(t, &out, saidChanged, 3, 20*time.Second)
+	waitCountWithin(t, &out, saidNoEarlier, empty+1, 20*time.Second)
+	for _, stop := range []func() error{stopA, stopB} {
+		if err := stop(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if got := changedAtStart(&out); got != 3 {
 		t.Errorf("%d starts reported in all, want 3: %s", got, out.String())
 	}
-	if got := strings.Count(out.String(), "inventory at start: no earlier bundle at "); got != empty+1 {
+	if got := strings.Count(out.String(), saidNoEarlier); got != empty+1 {
 		t.Errorf("%d starts had nothing to compare, want %d: %s", got, empty+1, out.String())
 	}
 }
@@ -138,12 +157,23 @@ func TestARestartDuringAStoreOutageReportsOnceTheStoreAnswers(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, cfg) }()
-	t.Cleanup(func() {
+	stopped := false
+	stop = func() error {
+		if stopped {
+			return nil
+		}
+		stopped = true
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			return err
 		case <-time.After(15 * time.Second):
-			t.Error(errDidNotStop)
+			return errDidNotStop
+		}
+	}
+	t.Cleanup(func() {
+		if err := stop(); errors.Is(err, errDidNotStop) {
+			t.Error(err)
 		}
 	})
 	waitCountWithin(t, &out, "not answering", 1, 20*time.Second)
@@ -155,6 +185,10 @@ func TestARestartDuringAStoreOutageReportsOnceTheStoreAnswers(t *testing.T) {
 	}
 	proxy.Hang(false)
 	waitCountWithin(t, &out, "port49d: listening on ", 2, 60*time.Second)
+	waitCountWithin(t, &out, saidChanged, 1, 20*time.Second)
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
 	if got := changedAtStart(&out); got != 1 {
 		t.Fatalf("reported %d times once the store answered, want 1: %s", got, out.String())
 	}
@@ -171,7 +205,7 @@ func TestABrokerRestartOntoAMovedAddressSaysItAtStart(t *testing.T) {
 	// The broker compares its inventory after it says it is listening, so each
 	// start is waited on by the comparison's own line.
 	_, stop := startBroker(t, f.broker, &out, 1)
-	waitCountWithin(t, &out, "port49-broker: inventory at start: no earlier bundle at ", 1, 20*time.Second)
+	waitCountWithin(t, &out, "port49-broker: "+saidNoEarlier, 1, 20*time.Second)
 	if err := stop(); err != nil {
 		t.Fatal(err)
 	}
