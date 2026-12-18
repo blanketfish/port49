@@ -183,7 +183,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	reg := prometheus.NewRegistry()
 	m := inventory.NewMetrics(reg)
 	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
-		PolicyFile: cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
+		MaxConnectionChanges: cfg.MaxConnectionChanges,
+		PolicyFile:           cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}

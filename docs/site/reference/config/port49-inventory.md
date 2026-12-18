@@ -46,6 +46,7 @@ a list.
 | Key | Type | Description |
 |---|---|---|
 | <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own. |
+| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | How many devices may get another shared key, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../admin/inventory.md#held-changes). Default `3`; `0` holds every change. |
 
 ## `sync`
 

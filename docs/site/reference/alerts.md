@@ -1109,6 +1109,18 @@ port49_inventory_sync_refused == 1
 
 **Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.
 
+### port49_inventory_changes_held {#port49_inventory_changes_held}
+
+**Severity:** ticket. **For:** 10m.
+
+The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. The inventory service's log names the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
+
+```promql
+port49_inventory_devices_held > 0
+```
+
+**Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
+
 ### port49_inventory_bundle_refused {#port49_inventory_bundle_refused}
 
 **Severity:** ticket. **For:** 5m.

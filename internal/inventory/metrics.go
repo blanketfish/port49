@@ -27,6 +27,8 @@ type Metrics struct {
 	// WithoutAddress is how many devices the last sync read that have no
 	// address: published, and never able to log in.
 	WithoutAddress prometheus.Gauge
+	// DevicesHeld is how many devices keep their old record, because a change of their key or transport is held.
+	DevicesHeld prometheus.Gauge
 	// ServedLost counts devices a bundle stopped serving, because they lost
 	// their address or were left out. Only a device the bundle before it
 	// served raises it, so a new device never does.
@@ -89,6 +91,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Help: "Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings."})
 	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
 		Help: "Devices in the last sync that have no address, so port49 can't serve them."})
+	m.DevicesHeld = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_held",
+		Help: "Devices whose new shared key or transport the service holds back until someone allows or undoes the change. They keep working as before."})
 	m.ServedLost = prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_inventory_served_devices_lost_total",
 		Help: "Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts."})
 	m.Webhooks = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_webhooks_total",
@@ -98,6 +102,6 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
 		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.SourceHung, m.GenericDevices,
-		m.WithoutAddress, m.ServedLost, m.Webhooks)
+		m.WithoutAddress, m.DevicesHeld, m.ServedLost, m.Webhooks)
 	return m
 }

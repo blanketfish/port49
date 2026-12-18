@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"sync"
@@ -63,6 +64,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/bundle/diff", a.gate(false, a.diff))
 	mux.HandleFunc("GET /v1/devices/{address}", a.gate(false, a.device))
 	mux.HandleFunc("POST /v1/sync", a.gate(true, a.sync))
+	mux.HandleFunc("POST /v1/sync/preview", a.gate(true, a.preview))
+	mux.HandleFunc("POST /v1/sync/allow", a.gate(true, a.allow))
 	// A path that matches no route is refused like any other: named first.
 	mux.HandleFunc("/", a.gate(false, func(w http.ResponseWriter, _ *http.Request, _ string) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
@@ -243,6 +246,37 @@ func (a *API) device(w http.ResponseWriter, r *http.Request, _ string) {
 func (a *API) sync(w http.ResponseWriter, r *http.Request, caller string) {
 	fmt.Fprintf(a.Log, "port49-inventory: sync requested by %s\n", caller)
 	writeJSON(w, http.StatusOK, a.Syncer.Sync(r.Context(), "api"))
+}
+
+// preview is POST /v1/sync/preview: what a sync would do. It is a path of its own, as allow is, because a service older than
+// they are ignores what a request to /v1/sync says beside its path, and publishes.
+func (a *API) preview(w http.ResponseWriter, r *http.Request, caller string) {
+	fmt.Fprintf(a.Log, "port49-inventory: dry run requested by %s\n", caller)
+	writeJSON(w, http.StatusOK, a.Syncer.Preview(r.Context()))
+}
+
+// allowErrors are the words the API refuses an allowance with.
+var allowErrors = map[error]string{ErrUnknownChange: "unknown_change", ErrNotOnList: "not_on_list"}
+
+var changeIDShape = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+// allow is POST /v1/sync/allow?id=ID, with device=NAME once or more for those devices alone.
+func (a *API) allow(w http.ResponseWriter, r *http.Request, caller string) {
+	q := r.URL.Query()
+	id, devices := q["id"], q["device"]
+	delete(q, "id")
+	delete(q, "device")
+	if len(id) != 1 || !changeIDShape.MatchString(id[0]) || len(q) > 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_id"})
+		return
+	}
+	res, err := a.Syncer.Allow(r.Context(), caller, id[0], devices)
+	if err != nil {
+		fmt.Fprintf(a.Log, "port49-inventory: %s asked to allow change %s, which is refused: %s\n", caller, id[0], err)
+		writeJSON(w, http.StatusConflict, map[string]string{"error": allowErrors[err]})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

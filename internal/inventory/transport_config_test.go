@@ -34,7 +34,11 @@ func TestALostConfigurationLineNeverMovesADeviceOffTLS(t *testing.T) {
 	source("tls", "")
 	rig.wants(t, "the line put back", "unchanged", all)
 	source("tcp", "")
-	rig.wants(t, "transport: tcp", "published", "")
+	held := rig.wants(t, "transport: tcp", "unchanged", all)
+	if _, err := rig.s.Allow(t.Context(), "user:alice@example.com", held.HeldID, nil); err != nil || len(held.Held) != 20 {
+		t.Fatalf("held %d, %v", len(held.Held), err)
+	}
+	rig.wants(t, "transport: tcp, allowed", "unchanged", "")
 
 	one := sottest.Name(1)
 	source("", "custom_fields.tacacs_transport")

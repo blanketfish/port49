@@ -72,7 +72,9 @@ var commandNotes = map[string]string{
 	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.",
 	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
-	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers.",
+	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers.\n\n" +
+		"If many devices would get another shared key or move between TCP and TLS, the service holds that back and prints an " +
+		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
 	"inventory export": "The other commands can then use the file as --inventory. Nothing is written if the " +
 		"signature doesn't match --verify-key.",
 	"grants remove": "By default this changes nothing: it prints the new policy. It removes every grant that names " +
@@ -156,7 +158,7 @@ var commandExits = map[string]string{
 	"policy test":          "0 no problem; 1 a problem, or the policy does not load; 2 the flags are wrong.",
 	"policy replay":        "0 every record agrees; 1 one does not, or the log can't be read; 2 the flags are wrong.",
 	"policy diff":          "0 nothing needs a test or a fix; 1 something does, or a file does not load; 2 the flags are wrong.",
-	"inventory sync":       "0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer; 2 the flags are wrong.",
+	"inventory sync":       "0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong.",
 	"devices check-config": "0 no problem found; 1 a problem, or a file can't be read; 2 the flags are wrong, or port49 has no checks for the platform.",
 	"devices capabilities": "0 no contradiction; 1 a contradiction or a possible one, or a file can't be read; 2 the flags are wrong.",
 	"hwkey setup":          "0 ready, and your config file names the keys; 1 something is left for you to do; 2 an error.",

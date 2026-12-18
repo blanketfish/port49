@@ -217,6 +217,11 @@ func answer(resp *http.Response, v any, max int64) error {
 		if e.Error == "no_bundle" {
 			return ErrNoBundle
 		}
+		for _, known := range []error{ErrUnknownChange, ErrNotOnList} {
+			if e.Error == allowErrors[known] {
+				return known
+			}
+		}
 		if !bundle.NameOK(e.Error) || len(e.Error) > 64 {
 			e.Error = "an unreadable error"
 		}
@@ -309,6 +314,33 @@ func (c *Client) Sync(ctx context.Context) (Result, error) {
 	resp, err := c.do(ctx, "POST", "/v1/sync", nil, nil)
 	if err != nil {
 		return r, clean(err)
+	}
+	return r, clean(answer(resp, &r, maxJudgementReply))
+}
+
+// ErrServiceTooOld is a service from before dry runs and allowances: it has no such path, and it did nothing.
+var ErrServiceTooOld = errors.New("the inventory service is older than this command, and it did nothing: update port49-inventory first")
+
+// Preview is what a sync would do, without one.
+func (c *Client) Preview(ctx context.Context) (Result, error) {
+	return c.held(ctx, "/v1/sync/preview", nil)
+}
+
+// Allow is a sync that lets through the changes of the list id, or of those only the ones of devices.
+func (c *Client) Allow(ctx context.Context, id string, devices []string) (Result, error) {
+	return c.held(ctx, "/v1/sync/allow", url.Values{"id": {id}, "device": devices})
+}
+
+// held asks a path of its own, never /v1/sync: an older service ignores a query there and publishes.
+func (c *Client) held(ctx context.Context, path string, query url.Values) (Result, error) {
+	var r Result
+	resp, err := c.do(ctx, "POST", path, query, nil)
+	if err != nil {
+		return r, clean(err)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return r, ErrServiceTooOld
 	}
 	return r, clean(answer(resp, &r, maxJudgementReply))
 }

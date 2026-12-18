@@ -1478,6 +1478,24 @@ tests:
     alert_rule_test:
       - {eval_time: 66m, alertname: port49_inventory_sync_refused, exp_alerts: []}
       - {eval_time: 75m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+  # port49_inventory_changes_held
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_devices_held{instance=\"a\"}", values: "500+0x30"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: port49_inventory_changes_held
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. The inventory service's log names the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
+      - {eval_time: 5m, alertname: port49_inventory_changes_held, exp_alerts: []}
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_devices_held{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 15m, alertname: port49_inventory_changes_held, exp_alerts: []}
   # port49_inventory_bundle_refused
   - interval: 1m
     input_series:

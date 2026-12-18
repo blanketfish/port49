@@ -91,7 +91,7 @@ func newSyncRig(t *testing.T, policyBody string, inv admission.Inventory) *syncR
 }
 
 func (rig *syncRig) syncer(key ed25519.PrivateKey) *Syncer {
-	return &Syncer{Sources: []Source{rig.src}, Bounds: map[string]int{"a": 10}, Default: 10,
+	return &Syncer{Sources: []Source{rig.src}, Bounds: map[string]int{"a": 10}, Default: 10, MaxConnectionChanges: 3,
 		PolicyFile: filepath.Join(rig.dir, "policy.yaml"), Key: key,
 		State:   State{Dir: filepath.Join(rig.dir, "state"), MirrorDir: filepath.Join(rig.dir, "mirror"), Keep: 64},
 		Metrics: NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: rig.out}

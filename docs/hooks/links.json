@@ -288,6 +288,7 @@
     "roles.[].pipe.permit": "reference/config/policy.md#roles-pipe-permit",
     "roles.[].privilege": "reference/config/policy.md#roles-privilege",
     "roles.[].reason": "reference/config/policy.md#roles-reason",
+    "safety.max_connection_changes": "reference/config/port49-inventory.md#safety-max_connection_changes",
     "safety.max_removed_percent": "reference/config/port49-inventory.md#safety-max_removed_percent",
     "scopes.[].attached_roles.humans": "reference/config/policy.md#scopes-attached_roles-humans",
     "scopes.[].attached_roles.machines": "reference/config/policy.md#scopes-attached_roles-machines",

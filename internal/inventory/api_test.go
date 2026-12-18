@@ -562,3 +562,53 @@ func TestTheBundleQueryTakesOnlyOneSequence(t *testing.T) {
 		t.Errorf("max int64: %d %s", resp.StatusCode, body)
 	}
 }
+
+// A dry run and an allowance are paths of their own. Whoever may only read may do neither.
+func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
+	rig := newAPIRig(t)
+	rig.s.MaxConnectionChanges = 0
+	rig.sync(t)
+	inv := devices(3)
+	inv.Devices[0].Transport = "tls"
+	rig.src.inv = inv
+	post := func(c *http.Client, path string) (int, string) {
+		t.Helper()
+		resp, err := c.Post(rig.srv.URL+path, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	for _, path := range []string{"/v1/sync/preview", "/v1/sync/allow?id=00000000"} {
+		if code, body := post(rig.reader, path); code != http.StatusForbidden {
+			t.Errorf("a reader at %s: %d %s", path, code, body)
+		}
+	}
+	code, body := post(rig.syncer, "/v1/sync/preview")
+	var res Result
+	if err := json.Unmarshal([]byte(body), &res); code != 200 || err != nil || !res.DryRun || len(res.Held) != 1 || rig.s.Current().Doc.Sequence != 1 {
+		t.Fatalf("%d %s %v", code, body, err)
+	}
+	for path, want := range map[string]string{
+		"/v1/sync/allow":                                      "bad_id",
+		"/v1/sync/allow?id=ABC":                               "bad_id",
+		"/v1/sync/allow?id=00000000":                          "unknown_change",
+		"/v1/sync/allow?id=" + res.HeldID + "&device=leaf-02": "not_on_list",
+		"/v1/sync/allow?id=" + res.HeldID + "&all=1":          "bad_id",
+	} {
+		if code, body := post(rig.syncer, path); code/100 != 4 || !strings.Contains(body, `"`+want+`"`) {
+			t.Errorf("%s: %d %s", path, code, body)
+		}
+	}
+	if rig.s.Current().Doc.Sequence != 1 {
+		t.Error("a refused allowance published")
+	}
+	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID+"&device=leaf-01"); code != 200 || rig.s.Current().Doc.Sequence != 2 {
+		t.Errorf("%d %s", code, body)
+	}
+	if !strings.Contains(rig.out.String(), "user:alice@example.com allowed change "+res.HeldID) {
+		t.Errorf("%s", rig.out)
+	}
+}
