@@ -221,7 +221,7 @@ func TestInventorySyncToNoServiceSaysNoSyncWasAsked(t *testing.T) {
 func TestPrintResultPrintsNoControlCharacters(t *testing.T) {
 	var out bytes.Buffer
 	code := printResult(&out, inventory.Result{Outcome: "refused", Sequence: 3,
-		Reason: "bad\x1b[2Jthing\nforged line\u2028and\u2029another\u202eflipped"})
+		Reason: "bad\x1b[2Jthing\nforged line\u2028and\u2029another\u202eflipped"}, true)
 	if code != 1 || strings.ContainsAny(out.String(), "\x1b\u2028\u2029\u202e") || strings.Count(out.String(), "\n") != 1 {
 		t.Fatalf("exit %d: %q", code, out.String())
 	}

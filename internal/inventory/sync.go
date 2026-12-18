@@ -40,7 +40,15 @@ type Result struct {
 	Summary     string              `json:"summary,omitempty"`
 	Changes     []bundle.Change     `json:"changes,omitempty"`
 	Quarantined []QuarantinedDevice `json:"quarantined,omitempty"`
-	LeftOut     []string            `json:"left_out,omitempty"`
+	// LeftOut is each device that is not in the bundle, with why.
+	LeftOut []string `json:"left_out,omitempty"`
+	// WithoutAddress is each device that is in the bundle with no address, so it can never log in.
+	WithoutAddress []string `json:"without_address,omitempty"`
+	// LeftOutSummary is one line for each source and reason, over both lists.
+	LeftOutSummary []string `json:"left_out_summary,omitempty"`
+	// LostDevices is a line for each device served until this bundle, at most maxLostNamed.
+	LostDevices []string `json:"lost_devices,omitempty"`
+	groups      []unserved
 	// Generic is each platform the service's policy has no adapter for, with
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
@@ -115,9 +123,9 @@ type Syncer struct {
 	mirrorAbandoned bool
 	mirrorSaid      string
 	mirrorDeadline  time.Duration
-	// leftOutSaid is the devices left out as last said, so an unchanged
-	// sync says only those newly left out.
-	leftOutSaid []string
+	// leftOutSaid is the devices port49 can't serve as last said, by source
+	// and reason, so each set is said when it changes (unserved.keys).
+	leftOutSaid map[string][]string
 	// fetched is each source's latest fetch, which a sync of another source
 	// merges with (spec §10: each source on its own interval).
 	fetched map[string]admission.Inventory
@@ -491,7 +499,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	var inv admission.Inventory
 	sources := map[string][]string{}
 	owner := map[string]string{}
-	var leftOut []string
+	var leftOut, bare []string
+	var groups []unserved
+	problems := map[string]problem{}
 	type owned struct {
 		src string
 		d   admission.Device
@@ -516,14 +526,37 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
 			if why := bundle.DeviceProblem(d); why != "" {
-				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), deviceLabel(i, d.Name), why))
+				label, key := deviceLabel(i, d.Name), d.Name
+				switch {
+				case label == d.Name:
+				case d.SourceID != "":
+					label = "ID " + d.SourceID
+					key = label
+				default:
+					key = noKey
+				}
+				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, why))
+				groups = group(groups, src, why, label, key)
+				problems[d.Name] = problem{src.Name(), why}
 				continue
+			}
+			if len(d.Addresses) == 0 {
+				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
+				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
 			kept = append(kept, owned{src.Name(), d})
 		}
 	}
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
+	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	for i := range groups {
+		groups[i].compare(s.leftOutSaid)
+	}
+	withLists := func(r Result) Result {
+		r.LeftOut, r.WithoutAddress, r.LeftOutSummary, r.groups = leftOut, bare, summaries(groups), groups
+		return r
+	}
 	for _, k := range kept {
 		if o, dup := owner[k.d.Name]; dup {
 			return held(Result{Outcome: OutcomeRefused, Reason: fmt.Sprintf("device %s is in both source %s and source %s; "+
@@ -575,7 +608,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	}
 	if prev != nil && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		countGeneric()
-		return held(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, LeftOut: leftOut, Generic: generic})
+		return held(withLists(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, Generic: generic}))
 	}
 	seq, err := s.nextSequence(prev)
 	if err != nil {
@@ -595,13 +628,14 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	s.publish(p)
 	countGeneric()
 	if prevPol == nil {
-		return Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
-			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices)), Quarantined: quarantined, LeftOut: leftOut,
-			Generic: generic}
+		return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
+			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices)), Quarantined: quarantined, Generic: generic})
 	}
+	named, n := lost(prevPol, next, owner, problems)
+	s.Metrics.ServedLost.Add(float64(n))
 	rep := bundle.Diff(prevPol, next, now)
-	return Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(), Changes: rep.Changes,
-		Quarantined: quarantined, LeftOut: leftOut, Generic: generic}
+	return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
+		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
 }
 
 // nextSequence is the sequence the next bundle is published as: above the
@@ -788,10 +822,10 @@ func (s *Syncer) say(trigger string, res Result) {
 			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: device %s (%s) is quarantined against the service's "+
 				"policy: %s\n", res.Sequence, q.Device, q.Platform, q.Cause)
 		}
-		for _, l := range res.LeftOut {
-			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: left out: %s\n", res.Sequence, l)
+		for _, l := range res.LostDevices {
+			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)
 		}
-		s.leftOutSaid = res.LeftOut
+		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	case OutcomeUnchanged:
 		if s.said != "" {
@@ -801,12 +835,7 @@ func (s *Syncer) say(trigger string, res Result) {
 		}
 		// A device left out that leaves the bundle as it was is said too,
 		// once: the gauge alone would not name it.
-		for _, l := range res.LeftOut {
-			if !slices.Contains(s.leftOutSaid, l) {
-				fmt.Fprintf(s.Log, "port49-inventory: bundle %d: left out: %s\n", res.Sequence, l)
-			}
-		}
-		s.leftOutSaid = res.LeftOut
+		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	default:
 		if key := res.Outcome + "\x00" + res.Reason; key != s.said {

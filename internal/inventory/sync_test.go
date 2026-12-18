@@ -406,7 +406,8 @@ func TestAnUnusableDeviceIsLeftOutAndSaidByPosition(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, inv)
 	res := rig.sync(t)
 	if res.Outcome != "published" || len(res.LeftOut) != 1 || strings.Contains(rig.out.String(), "INJECTED") ||
-		!strings.Contains(rig.out.String(), "left out: source a: device #1") {
+		!strings.Contains(rig.out.String(), "source a: 1 device is left out") ||
+		!strings.Contains(rig.out.String(), ": #1. ") {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
 	if testutil.ToFloat64(rig.s.Metrics.LeftOut) != 1 {
@@ -586,7 +587,7 @@ func TestADeviceNewlyLeftOutIsSaidOnAnUnchangedSync(t *testing.T) {
 			t.Fatalf("%+v", res)
 		}
 	}
-	if n := strings.Count(rig.out.String(), "port49-inventory: bundle 1: left out: source a: device #3"); n != 1 {
+	if n := strings.Count(rig.out.String(), "port49-inventory: bundle 1: source a: 1 device is left out"); n != 1 {
 		t.Fatalf("said %d times: %q", n, rig.out)
 	}
 }

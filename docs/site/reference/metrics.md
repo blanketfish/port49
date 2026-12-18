@@ -164,7 +164,8 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_bundle_sequence` | gauge |  | The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file. |  |
 | `port49_inventory_changes_total` | counter | `kind` | Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. | [port49_inventory_transport_changed](alerts.md#port49_inventory_transport_changed), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) |
 | `port49_inventory_devices` | gauge |  | Devices in the published inventory. |  |
-| `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because a name or another text of theirs holds characters that are not safe to print or pass on. |  |
+| `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on. |  |
+| `port49_inventory_devices_without_address` | gauge |  | Devices in the last sync that have no address, so port49 can't serve them. |  |
 | `port49_inventory_fetches_total` | counter | `outcome` | Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, refused (the service still offers one port49d refused), invalid (it could not be verified) or failed (no answer). |  |
 | `port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. |  |
 | `port49_inventory_generic_platform_devices` | gauge |  | Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings. |  |
@@ -177,6 +178,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_published_sequence` | gauge |  | The sequence number of the published inventory. |  |
 | `port49_inventory_published_timestamp_seconds` | gauge |  | The Unix time the current inventory was published. |  |
 | `port49_inventory_reloads_total` | counter | `outcome` | Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused. |  |
+| `port49_inventory_served_devices_lost_total` | counter |  | Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts. | [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost) |
 | `port49_inventory_snapshot_age_seconds` | gauge |  | Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, so alert on port49_inventory_snapshot_age_seconds > N or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds. | [port49_inventory_snapshot_stale](alerts.md#port49_inventory_snapshot_stale) |
 | `port49_inventory_source_errors_total` | counter | `source` | Failed fetches from an inventory source, by source. |  |
 | `port49_inventory_source_hung` | gauge | `source` | 1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout. |  |
@@ -330,4 +332,4 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 ## process
 
-The standard Prometheus process collector adds the `process_*` series (CPU time, open file descriptors, memory, start time). These alerts use `process_start_time_seconds` to allow for a process that has just started: [port49_directory_refresh_stale](alerts.md#port49_directory_refresh_stale), [port49_directory_refresh_half_ceiling](alerts.md#port49_directory_refresh_half_ceiling), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes) and [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved).
+The standard Prometheus process collector adds the `process_*` series (CPU time, open file descriptors, memory, start time). These alerts use `process_start_time_seconds` to allow for a process that has just started: [port49_directory_refresh_stale](alerts.md#port49_directory_refresh_stale), [port49_directory_refresh_half_ceiling](alerts.md#port49_directory_refresh_half_ceiling), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) and [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost).

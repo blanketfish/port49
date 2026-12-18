@@ -5959,7 +5959,32 @@ sync:
 A device whose name is not 1–253 bytes of printable ASCII without a space
 (`bundle.DeviceNameOK`), or whose platform or attributes carry a control character, is left out of
 the sync, said and counted: it could not reach a record or a line safely, and the broker refuses
-to mint for such a name anyway.
+to mint for such a name anyway. So is a device with no platform. A device with no address stays in
+the bundle, where no login can reach it, since port49d admits by source address.
+
+The service says both kinds as one line for each source and reason, with the count and up to three
+names: of the devices that are new since the line was last said, or else the first. It says a line
+at the first sync after a start and when the set of devices changes, whatever their order. A device
+whose name cannot be printed is shown by its ID in NetBox or Nautobot. One with no ID either, as in
+a file source, is shown by its place in the list, and such devices are compared by their count. The
+line offers no filter: a filter that drops many devices is refused by `max_removed_percent`, one by
+tag drops a working device nobody tagged, and `has_primary_ip` drops a device that loses its
+address before it can be named or counted as lost. A device the bundle in force
+served and the next one does not, because it has no address left or was left out, gets a line by
+name, at most 20 for one sync. `POST /v1/sync` answers with `left_out` and `without_address`, every
+device of each kind; `left_out_summary`, the lines; and `lost_devices`, the devices served until
+now. The service exports, with no label:
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `port49_inventory_devices_left_out` | gauge | devices the last sync left out |
+| `port49_inventory_devices_without_address` | gauge | devices the last sync read that have no address |
+| `port49_inventory_served_devices_lost_total` | counter | devices served until a published bundle gave them no address or left them out |
+
+Neither gauge has an alert, because a count of devices that never log in, such as PDUs, is normal.
+The counter raises the ticket `port49_inventory_served_device_lost`. A device that was never
+served does not raise it, and a sync that is refused does not either, because the bundle in force
+still serves its devices.
 
 ### How a daemon refreshes its snapshot
 
@@ -7208,10 +7233,13 @@ first file changes again. A bundle with no key groups admits only pinned
 devices, as port49d reads it. An inventory decode error is printed as its line and a fixed
 category, and a bad address or CIDR by its position, never its text.
 
-**`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>`** asks the
+**`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>
+[--show-left-out]`** asks the
 inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints its outcome:
 `published`, with the sequence, the swap's summary and every security change marked `!`;
-`unchanged`; `refused`, with why; or `failed`. It exits 0 on `published` and `unchanged`, and 1
+`unchanged`; `refused`, with why; or `failed`. On `published` and `unchanged` it prints one line
+for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
+every such device. It exits 0 on `published` and `unchanged`, and 1
 otherwise. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.

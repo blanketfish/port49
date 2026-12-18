@@ -113,6 +113,48 @@ at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/
 [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md)). When a webhook is lost,
 a newly racked device cannot be admitted for up to one `interval`.
 
+### Devices port49 can't serve {#left-out-devices}
+
+port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
+print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
+service's log has one line for each reason. It appears once after each restart, and again when the devices change:
+
+```text
+source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+```
+
+When devices are added to the list, the line names the new ones. To see every device, run
+`port49 inventory sync --show-left-out` with the same flags as above.
+
+A device whose name can't be printed is shown by its ID: a number in NetBox, such as `ID 1234`, and a longer one in
+Nautobot, such as `ID 2f1c7a3e-0000-4000-8000-00000000000a`. To find it, open `dcim/devices/<ID>/` under the source's
+`url`. A device from a file source is shown by its place in the file, counted from 0, such as `#3`.
+
+When a device that port49 served loses its address or is left out, the log names it and the ticket alert
+[port49_inventory_served_device_lost](../reference/alerts.md#port49_inventory_served_device_lost) fires.
+
+#### Keeping PDUs out of port49 {#filter-devices}
+
+For PDUs and other devices nobody logs in to, the line is normal, and you can ignore it. To keep them out of port49, tag
+every device that port49 should serve and name that tag in `filter.tags`: the tag's slug, or its name on Nautobot 2.x
+and 3.x.
+
+!!! warning "A filter can take working devices out"
+    - **A device without the tag is removed.** A working device you forgot to tag loses its logins, and the log doesn't
+      name it. The steps below help you find it first.
+    - **`filter.has_primary_ip: true` hides a loss.** A device that loses its primary IP is then removed by the filter.
+      The log doesn't name it, and the alert above doesn't fire.
+
+1. Tag the devices, set `filter.tags` and restart the service, with the limits as they are.
+2. If the sync is refused, its line in the log says how many devices the filter would remove, such as `removes 500 of
+   2500 devices`. If that is more than the devices you want out, some are missing the tag. Find them before you go on.
+   Everything keeps working meanwhile, but no other change arrives.
+3. Raise both limits ([how](#a-deliberate-large-removal)), and lower them again after the sync.
+4. Run `port49 inventory diff --service URL ... --from SEQUENCE` with the sequence from before. It lists each removed
+   device.
+
+If the sync isn't refused in step 1, go straight to step 4.
+
 ### A NetBox or Nautobot source
 
 Most fleets need no custom fields. This is enough to start:
@@ -147,11 +189,12 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 **Check these first.** Each device needs a name without spaces, a platform and a primary IP.
 
-- A device without a usable name or platform is left out, and the service's log names it or gives its position.
-- A device without a primary IP can't connect, and the sync doesn't say so.
+- A device without a usable name or platform is left out, and one without an address can't log in. The service's log
+  [says how many there are](#left-out-devices), and `port49 inventory sync --show-left-out` lists them.
 - Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.
 
-To read only your network devices, tag them and set `filter.tags`.
+To read only your network devices, tag them and set `filter.tags`. A device you forget to tag
+[loses its logins](#filter-devices).
 
 **Virtual machines aren't read.** A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
 reaches port49 ([#144](https://github.com/blanketfish/port49/issues/144)). List it in a second source of `type: file`.

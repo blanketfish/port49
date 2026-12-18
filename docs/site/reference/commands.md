@@ -408,7 +408,7 @@ port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 Make the inventory service read its sources now.
 
 ```text
-port49 inventory sync --service URL --ca FILE --cert FILE --key FILE
+port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
 ```
 
 It waits up to 6 minutes. The service must list your certificate's name under syncers.
@@ -419,6 +419,7 @@ It waits up to 6 minutes. The service must list your certificate's name under sy
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
+| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused. |
 
 Example:
 
