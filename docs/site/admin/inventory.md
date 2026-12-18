@@ -91,7 +91,8 @@ attribute the device lacks is decided by the scope's `on_missing:` ([Policy](pol
 port49d re-reads the file at SIGHUP and on the policy watch ticker (`broker.policy_watch_interval`, or
 `policy.watch_interval` with no `broker:` block; 5s by default). A change loads once two reads in a row agree, so an
 edit takes effect within two intervals. Write the file to a new name, then rename it. A file that does not load, or is
-refused by the removal bound below, leaves the previous inventory serving and sets `port49_inventory_file_refused`.
+refused by one of the limits below ([removals](#the-removal-bound-max_removed_percent), [changed keys](#changed-keys)), leaves
+the previous inventory serving and raises [port49_inventory_file_refused](../reference/alerts.md#port49_inventory_file_refused).
 
 ## The inventory service
 
@@ -607,6 +608,55 @@ Decommissioning more than a tenth of the fleet is a planned change. Raise **both
 Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to, so
 port49d's bound is then the only thing between a partial NetBox page and most of the fleet leaving admission. Do a
 deliberate removal in daytime, with the source's owner reachable.
+
+## Changed keys in port49d: `max_connection_changes` {#changed-keys}
+
+A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. So port49d
+refuses a reload that does this to more than 3 devices
+([`inventory.max_connection_changes`](../reference/config/port49d.md#inventory-max_connection_changes)). Logins go on with the
+previous inventory.
+
+!!! warning "Removals wait too"
+    port49d refuses the whole inventory. While it does, a stolen device that you remove stays in port49. To let the removal
+    through, undo the change of the keys, or allow it.
+
+**With `inventory_file`,** port49d checks every reload. If nobody planned the change, undo the edit. If it is planned:
+
+1. Compare the list with what you planned:
+
+    ```sh
+    port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
+    ```
+
+2. Write the ID that it prints into `port49d.yaml`, and send SIGHUP to port49d:
+
+    ```yaml
+    inventory:
+      allow_changes: 7f3a91c2
+    ```
+
+3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
+   local login ready.
+
+The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file.
+
+Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
+
+**With `inventory.service`,** port49d checks this only when it can't rely on the service's own count. Its log line says which case
+it is:
+
+- **The service's sequence went back.** It lost its state, or someone restored it from an old copy. Its new inventory can then
+  give devices **a key they no longer have**. So look at the service first: the log line gives the two commands that show and allow
+  the changes it holds. Only if it holds nothing, or you can't use the service, compare port49d's list with the devices. If the
+  new keys are right, use `inventory.allow_changes` as above.
+- **port49d and the service have different policies.** Give both the same one. port49d then tries the inventory again.
+
+**Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
+`secret_ref`. An edit of `key_groups:` in the policy isn't counted either, and it can change many keys. Check it with
+`port49 inventory diff` and `--new-policy` first.
+
+**Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
+a bulk edit of addresses.
 
 ## Quarantine
 

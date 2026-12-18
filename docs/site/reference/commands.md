@@ -378,7 +378,8 @@ Exit codes: 0 nothing needs a test or a fix; 1 something does, or a file does no
 Show what a new inventory changes, and whether port49d would accept it.
 
 ```text
-port49 inventory diff --policy FILE [--new-policy FILE] [--max-removed-percent N | --config PORT49D_YAML]
+port49 inventory diff --policy FILE [--new-policy FILE]
+                      [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
                       OLD_INVENTORY NEW_INVENTORY
 port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
 ```
@@ -389,9 +390,10 @@ Give two files, or use --service to compare an older published inventory with th
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
-| `--config` | `PORT49D_YAML` | Read that percent from this port49d.yaml instead. No secret is read. |
+| `--config` | `PORT49D_YAML` | Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
+| `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another shared key or transport. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
 | `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service. port49d does the same, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
 | `--new-policy` | `FILE` | The policy file to check the new inventory with, when the policy changes too. Default: --policy. |
 | `--policy` | `FILE` | The policy file to check the inventories with. |

@@ -1,0 +1,345 @@
+package port49d
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/config"
+)
+
+// sitePolicy gives each site a key of its own.
+const sitePolicy = `
+scopes: [{name: all_devices, match: {}}]
+roles: [{name: r, privilege: admin, permit: ["**"]}]
+subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+grants: [{subject: s, scope: all_devices, roles: [r]}]
+key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]
+` + runKeys + "  core:\n    current: {version: 1, secret_ref: env:PORT49_KEY_CORE}\n"
+
+// keyEdit is sitePolicy with another grant: the same keys under another policy_sha256.
+const keyEdit = sitePolicy + "# reviewed\n"
+
+func atSite(site string, from, to int) []admission.Device {
+	var out []admission.Device
+	for i := from; i <= to; i++ {
+		d := deviceAt(fmt.Sprintf("sw%d", i), fmt.Sprintf("10.0.0.%d", i))
+		d.Attributes = map[string]string{"site": site}
+		out = append(out, d)
+	}
+	return out
+}
+
+func siteFile(devices ...admission.Device) string {
+	var b strings.Builder
+	b.WriteString("devices:\n")
+	for _, d := range devices {
+		fmt.Fprintf(&b, "  - {name: %s, platform: arista_eos, addresses: [%s], attributes: {site: %s}}\n", d.Name, d.Addresses[0],
+			d.Attributes["site"])
+	}
+	return b.String()
+}
+
+// sighupWith writes port49d.yaml's inventory block and sends SIGHUP.
+func (rig *reloadRig) sighupWith(t *testing.T, inventory string) {
+	t.Helper()
+	rig.r.cfgPath = filepath.Join(t.TempDir(), "port49d.yaml")
+	if err := os.WriteFile(rig.r.cfgPath, []byte("inventory: {"+inventory+"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
+}
+
+func (rig *reloadRig) keyOf(device string) string {
+	r, _ := rig.b.Policy.Load().Admitted(device)
+	return r.KeyRef
+}
+
+var allowID = regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{8})`)
+
+// idSaid is the last ID that port49d printed.
+func (rig *reloadRig) idSaid(t *testing.T) string {
+	t.Helper()
+	all := allowID.FindAllStringSubmatch(rig.out.String(), -1)
+	if len(all) == 0 {
+		t.Fatalf("no ID: %s", rig.out.String())
+	}
+	return all[len(all)-1][1]
+}
+
+func inOrder(t *testing.T, text string, parts ...string) {
+	t.Helper()
+	rest := text
+	for _, p := range parts {
+		_, after, ok := strings.Cut(rest, p)
+		if !ok {
+			t.Fatalf("no %q, or not in this order, in: %s", p, text)
+		}
+		rest = after
+	}
+}
+
+func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *testing.T) {
+	rig := newReloadRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
+	rig.pollTwice()
+
+	// Three may change, and the removal of one goes through with them.
+	rig.writeInventory(t, siteFile(append(atSite("core", 1, 3), atSite("room", 4, 19)...)...))
+	rig.pollTwice()
+	if rig.keyOf("sw3") != "core" || len(rig.b.Policy.Load().Devices()) != 19 {
+		t.Fatalf("three changes were refused: %s", rig.out.String())
+	}
+
+	// Four don't, and then sw19, which was stolen, stays in port49: the line says that first.
+	rig.writeInventory(t, siteFile(append(atSite("core", 1, 7), atSite("room", 8, 18)...)...))
+	rig.pollTwice()
+	rig.pollTwice()
+	out := rig.out.String()
+	if rig.keyOf("sw4") != "k" || len(rig.b.Policy.Load().Devices()) != 19 {
+		t.Fatalf("four changes went through: %s", out)
+	}
+	if n := strings.Count(out, "port49d: inventory reload (inventory file changed) refused"); n != 1 {
+		t.Fatalf("said %d times: %s", n, out)
+	}
+	inOrder(t, out, "refused; still serving", "a stolen device that you remove from it stays in port49", "gives 4 devices another "+
+		"shared key or transport, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
+		"undo the edit", "`port49 inventory diff`", "set inventory.allow_changes: ", "send SIGHUP")
+	if strings.Contains(out, "port49 inventory sync") {
+		t.Fatalf("a file has no service to ask: %s", out)
+	}
+	if testutil.ToFloat64(rig.m.InventoryFileRefused) != 1 {
+		t.Fatal("port49_inventory_file_refused is not 1")
+	}
+
+	// One more device since makes another list, so the ID no longer fits.
+	first := rig.idSaid(t)
+	rig.writeInventory(t, siteFile(append(atSite("core", 1, 8), atSite("room", 9, 18)...)...))
+	rig.sighupWith(t, "allow_changes: "+first)
+	if rig.keyOf("sw4") != "k" {
+		t.Fatalf("an ID let another list through: %s", rig.out.String())
+	}
+	second := rig.idSaid(t)
+	if second == first {
+		t.Fatal("another list has the same ID")
+	}
+	rig.sighupWith(t, "allow_changes: "+second)
+	if rig.keyOf("sw8") != "core" || len(rig.b.Policy.Load().Devices()) != 18 {
+		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
+	}
+	inOrder(t, rig.out.String(), "SIGHUP: inventory.allow_changes is now "+second+" (was "+first+")", "inventory reloaded (SIGHUP)",
+		"inventory: inventory.allow_changes "+second+" lets this change through: key k → core: 5 devices")
+	if testutil.ToFloat64(rig.m.InventoryFileRefused) != 0 {
+		t.Fatal("port49_inventory_file_refused stayed 1")
+	}
+
+	// Left in the file, the ID lets nothing else through.
+	rig.writeInventory(t, siteFile(atSite("room", 1, 18)...))
+	rig.pollTwice()
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("a forgotten ID let the way back through: %s", rig.out.String())
+	}
+	rig.sighupWith(t, "max_connection_changes: 8")
+	if rig.keyOf("sw1") != "k" || !strings.Contains(rig.out.String(), "inventory.max_connection_changes is now 8 (was 3)") {
+		t.Fatalf("a higher limit did not apply at SIGHUP: %s", rig.out.String())
+	}
+}
+
+// The service counts its own changes, and an operator allowed this one there.
+func TestTheServicesChangesAreItsOwnToCount(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...))
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("core", 1, 20)...))
+	if rig.keyOf("sw20") != "core" {
+		t.Fatalf("port49d counted what the service had allowed: %s", rig.out.String())
+	}
+}
+
+// Fifty devices got a new key, with leave. Then the service's state comes back from a backup made before that. Nothing puts the
+// devices back on the old key unless someone allows it.
+func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	old := rig.doc(t, 40, sitePolicy, 0, atSite("room", 1, 50)...)
+	rig.receive(old)
+	rig.now = rig.now.Add(time.Hour)
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 50)...))
+	if rig.keyOf("sw50") != "core" {
+		t.Fatal(rig.out.String())
+	}
+
+	// It serves the old inventory again, as it was.
+	rig.receive(old)
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("the old key is back: %s", rig.out.String())
+	}
+	inOrder(t, rig.out.String(), "bundle 40, published ", "is not later than bundle 41 in force", "restored from an older copy",
+		"`port49 inventory sync --dry-run`", "`port49 inventory sync --allow-changes`")
+	if strings.Contains(rig.out.String(), "inventory.allow_changes") {
+		t.Fatalf("the line offers to give the devices their old key: %s", rig.out.String())
+	}
+
+	// Then it publishes: a new device, and the fifty held on their old key. Its sequence is the one in force, not a lower one.
+	for seq := int64(41); seq <= 43; seq++ {
+		rig.now = rig.now.Add(time.Minute)
+		rig.receive(rig.doc(t, seq, sitePolicy, 0, append(atSite("room", 1, 50), atSite("core", 60, int(19+seq))...)...))
+		if rig.keyOf("sw1") != "core" {
+			t.Fatalf("bundle %d put the old key back: %s", seq, rig.out.String())
+		}
+	}
+	_, out, _ := strings.Cut(rig.out.String(), "bundle 43) refused")
+	inOrder(t, out, "still serving", "a stolen device that you remove there stays in port49", "gives 50 devices another shared key",
+		"went back to or below 41", "a key they no longer have", "`port49 inventory sync --dry-run`",
+		"`port49 inventory sync --allow-changes`", "Only if it holds nothing", "set inventory.allow_changes: ",
+		"If they are old keys, that stops those logins")
+	if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
+		t.Fatal("port49_inventory_bundle_refused is not 1")
+	}
+
+	// Allowed at the service, the new inventory says what port49d serves, and the service is trusted again.
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 44, sitePolicy, 0, append(atSite("core", 1, 50), atSite("core", 60, 62)...)...))
+	if rig.keyOf("sw62") != "core" || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+		t.Fatalf("the repaired inventory was refused: %s", rig.out.String())
+	}
+}
+
+// A service that lost everything holds nothing, so inventory.allow_changes is the way through.
+func TestAServiceThatLostEverythingIsCountedByPort49d(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...))
+	rig.now = rig.now.Add(time.Hour)
+	rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("core", 1, 20)...))
+	if rig.keyOf("sw1") != "k" {
+		t.Fatalf("20 changes went through: %s", rig.out.String())
+	}
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
+	}
+}
+
+// A service that has its state back, and says so by confirming the document in force, counts for itself again.
+func TestAServiceThatConfirmsTheDocumentInForceIsTrustedAgain(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	inForce := rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...)
+	rig.receive(inForce)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("core", 1, 20)...))
+	rig.receive(inForce)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("core", 1, 20)...))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("%s", rig.out.String())
+	}
+}
+
+// The service judged its inventory under another policy, so its count says nothing about port49d's keys.
+func TestAServiceWithAnotherPolicyIsCountedByPort49d(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("room", 1, 20)...))
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 2, keyEdit, 0, atSite("core", 1, 20)...))
+	if rig.keyOf("sw1") != "k" {
+		t.Fatalf("20 changes went through: %s", rig.out.String())
+	}
+	inOrder(t, rig.out.String(), "a stolen device that you remove there stays in port49", "have different policies",
+		"Give both the same policy", "set inventory.allow_changes: ")
+	// With the same policy here, the document held is tried again and trusted.
+	rig.write(t, keyEdit)
+	rig.pollTwice()
+	if rig.keyOf("sw1") != "core" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+		t.Fatalf("the same policy did not settle it: %s", rig.out.String())
+	}
+}
+
+// port49-broker serves no device, so it takes what port49d refuses.
+func TestTheBrokerCountsNoChangeOfAKey(t *testing.T) {
+	rig := newReloadRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.r.proc = "port49-broker"
+	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
+	rig.pollTwice()
+	rig.writeInventory(t, siteFile(atSite("core", 1, 20)...))
+	rig.pollTwice()
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("refused: %s", rig.out.String())
+	}
+}
+
+// With both files edited, the list is the inventory's: a policy edit that moves a key group is not on it.
+func TestBothFilesTogetherCountTheInventorysChangesOnly(t *testing.T) {
+	const swapped = "key_groups: [{match: {attributes: {site: room}}, key_ref: core}, {match: {attributes: {site: core}}, key_ref: core}]"
+	policy := strings.Replace(sitePolicy, "key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]",
+		swapped, 1)
+	rig := newReloadRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
+	rig.pollTwice()
+	rig.write(t, policy)
+	rig.writeInventory(t, siteFile(atSite("room", 1, 19)...))
+	rig.sighupWith(t, "max_connection_changes: 0")
+	if rig.keyOf("sw1") != "core" || !strings.Contains(rig.out.String(), "policy and inventory reloaded together") {
+		t.Fatalf("%s", rig.out.String())
+	}
+
+	rig = newReloadRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
+	rig.pollTwice()
+	rig.write(t, keyEdit)
+	rig.writeInventory(t, siteFile(atSite("core", 1, 20)...))
+	rig.sighupWith(t, "max_connection_changes: 3")
+	if rig.keyOf("sw1") != "k" || !strings.Contains(rig.out.String(), "policy and inventory reload (SIGHUP) refused together") {
+		t.Fatalf("an unrelated policy edit let 20 changes through: %s", rig.out.String())
+	}
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if rig.keyOf("sw1") != "core" || !strings.Contains(rig.out.String(), "lets this change through") {
+		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
+	}
+}
+
+// At a start the mirror's copy is judged against the persisted one, as a document from the service is.
+func TestAMirrorFromARestoredServiceIsNotTakenAtAStart(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	persisted := rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 20)...)
+	rig.now = rig.now.Add(time.Minute)
+	for name, c := range map[string]struct {
+		mirror received
+		taken  bool
+	}{
+		"same sequence":   {rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...), false},
+		"later sequence":  {rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 20)...), true},
+		"another policy":  {rig.doc(t, 42, keyEdit, 0, atSite("room", 1, 20)...), false},
+		"nothing changed": {rig.doc(t, 1, sitePolicy, 0, atSite("core", 1, 20)...), true},
+	} {
+		picks := []coldPick{{p: c.mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}
+		for _, proc := range []config.Role{config.RoleDaemon, config.RoleBroker} {
+			cfg := rig.cfg
+			cfg.Role = proc
+			var got coldPick
+			var err error
+			rig.with(func() { got, err = startCopy(cfg, picks, rig.m) })
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker) {
+				t.Errorf("%s, %s: started from %s: %s", name, procOf(cfg), got.from, rig.out.String())
+			}
+		}
+	}
+}

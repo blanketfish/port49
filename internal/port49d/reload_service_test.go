@@ -262,7 +262,7 @@ func TestAReplayFromBeforeAResetIsRefused(t *testing.T) {
 	if _, ok := rig.b.Policy.Load().Device("leaf9"); !ok || rig.r.seq != 1 {
 		t.Fatalf("the replay from before the reset was applied: %s", out)
 	}
-	if !strings.Contains(out, "bundle 40, published") || !strings.Contains(out, "or the service's clock went back") ||
+	if !strings.Contains(out, "bundle 40, published") || !strings.Contains(out, "or its clock went back") ||
 		testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatalf("%s", out)
 	}

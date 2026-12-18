@@ -356,7 +356,7 @@ func coldCopies(ctx context.Context, proc string, svc *config.InventoryServiceCo
 // startCopy is the copy the start serves (final review I2): the first of
 // picks, newest first, that the policy in force loads with (loadPolicy, the
 // start's own check), and, for the mirror's copy, that port49d's own
-// inventory.max_removed_percent allows against the persisted copy, as it
+// inventory.max_removed_percent and max_connection_changes allow against the persisted copy, as it
 // bounds a document the service sends. A copy passed over is said, with why,
 // and alarmed; the fetcher offers the service's document through the bounded
 // reload. Taking the newer copy blindly would exit on a policy that has not
@@ -379,6 +379,9 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 			for j := i + 1; j < len(picks); j++ {
 				if picks[j].from == "the persisted copy" && errs[j] == nil {
 					err = bundle.CheckFrom(pols[j], pols[i], cfg.MaxRemovedPercent, "fix the source of truth")
+					if err == nil && procOf(cfg) != "port49-broker" {
+						err = mirrorConnections(cfg, picks[j].p, pk.p, pols[j], pols[i])
+					}
 				}
 			}
 		}
