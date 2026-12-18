@@ -67,7 +67,13 @@ func TestL98FakePlaysTheAOnlyRunOnEOS(t *testing.T) {
 // the first failure asks the held console (which stands at `#` in A2) and logs break-glass in there again, and the login then
 // works, the cell finishes, and the finished note has the three rows and no row named L98.
 func TestL98FakePlaysTheAOnlyRunOnIOSXEWithASlowSSH(t *testing.T) {
-	v, r := fakeStopEnvBeforeTheNote(t, "iosxe1718")
+	for _, sel := range []string{"iosxe", "iosxe1718"} {
+		t.Run(sel, func(t *testing.T) { fakeAOnlyIOSXE(t, sel) })
+	}
+}
+
+func fakeAOnlyIOSXE(t *testing.T, sel string) {
+	v, r := fakeStopEnvBeforeTheNote(t, sel)
 	r.stagedFail = 2
 	if err := v.writeConfig(); err != nil {
 		t.Fatalf("config: %v", err)
