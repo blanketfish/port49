@@ -65,8 +65,14 @@ file, never an edit.
     === "Helm"
 
         The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
-        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Recreate the
-        Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
+        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Make it where you keep the
+        first one, outside any repository:
+
+        ```sh
+        port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+        ```
+
+        Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
         ExternalSecret.
 
 2. Edit the policy: the new version becomes `current`, the old one moves to `accept` with a `retire_after` date. Run
@@ -246,7 +252,13 @@ The order cannot change:
 === "Helm"
 
     The Secret holds each key as its own file, and `encryption.key` and `encryption.previous.key` name them. For step 1,
-    add `encryption-e2` to the Secret (32 bytes, `--from-file`, never a literal), keep the old `encryption.key`, and
+    make the key outside any repository:
+
+    ```sh
+    port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    ```
+
+    Add `encryption-e2.key` to the Secret as `encryption-e2` (`--from-file`, never a literal), keep the old `encryption.key`, and
     upgrade with `--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2`. For step 2, upgrade with
     `--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=<old id>
     --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
