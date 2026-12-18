@@ -554,7 +554,8 @@ inventory:
 ```
 
 `state_dir` holds the last bundle port49d applied, so a restart needs no service
-([the other keys](../reference/config/port49d.md)). List two `verify_key_files` while the service's signing key
+([the other keys](../reference/config/port49d.md)). A file `sequence_went_back` there means that the service
+[was restored or lost its state](#changed-keys). port49d removes it. List two `verify_key_files` while the service's signing key
 rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
 
 If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
@@ -638,7 +639,9 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
-The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file.
+The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file. If
+you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
+the other, and can print a different one.
 
 Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
 
