@@ -190,8 +190,8 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		if r.Device == nil {
 			continue
 		}
-		name, among := finder.Find(r)
-		if len(among) == 1 {
+		name, among, _ := finder.Find(r)
+		if len(among) == 1 && logged(among[0]) == r.Device.Name {
 			name, among = among[0], nil // the one device of the name, from another address
 		}
 		if name != "" {

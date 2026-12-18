@@ -286,6 +286,24 @@ func TestTwoDevicesThatHideAlikeKeepTheirOwnRecords(t *testing.T) {
 	}
 }
 
+// A hidden name from the address of a device of another name may be that device's old one: the record is not taken for
+// that device's, nor for the one device the hidden name fits.
+func TestARecordUnderAnOldHiddenNameIsNobodys(t *testing.T) {
+	hidden := platform.HideSecrets("Key West 1")
+	leaf := Device{Name: "leaf-7", Platform: "arista_eos", Supports: eos, Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.1")}}
+	west := Device{Name: "Key West 2", Platform: "arista_eos", Supports: eos, Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.2")}}
+	var l logb
+	l.add(decision.EventAuthorizeSession, hidden, "arista_eos", "c1", nil)
+	l.recs[0].Device.NAS = "10.0.0.1"
+	for _, devices := range [][]Device{{leaf}, {leaf, west}} {
+		for _, r := range Infer(l.recs, devices, Options{}).Rows {
+			if len(r.Observed) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "does not say which device sent them") {
+				t.Errorf("%d devices: %+v", len(devices), r)
+			}
+		}
+	}
+}
+
 // A device only the broker's mints name never sent a TACACS+ packet: it is
 // never seen, and the note says tokens were minted for it, the one fact
 // worth knowing (its AAA may not point at port49). It stays a note.

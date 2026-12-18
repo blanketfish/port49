@@ -72,42 +72,50 @@ func (f *Finder) change(a netip.Addr, at time.Time) {
 // Find is the device r is from: by its name whole, then by its address among
 // the devices its hidden name fits, then as the one device the name fits.
 // Where none of these settles it, name is empty and among is every device it
-// may be from, one alone where the record's address is not that device's: it
-// may be from a device the inventory no longer holds. Both are empty where no
-// inventory device fits.
-func (f *Finder) Find(r decision.Record) (name string, among []string) {
+// may be from: those the hidden name fits, then those that have its address
+// now, since a device renamed since is in the log under its old name. others
+// says it may be from a device outside among too, one renamed and renumbered
+// since, or gone: its address changed hands after it, or is no device's. All
+// are empty for a whole name no inventory device has.
+func (f *Finder) Find(r decision.Record) (name string, among []string, others bool) {
 	if r.Device == nil || r.Device.Name == "" {
-		return "", nil
+		return "", nil, false
 	}
 	if f.names[r.Device.Name] {
-		return r.Device.Name, nil
+		return r.Device.Name, nil, false
 	}
 	if !strings.Contains(r.Device.Name, platform.Redacted) {
-		return "", nil // a whole name, and no device's
+		return "", nil, false // a whole name, and no device's
 	}
-	among = f.hidden[r.Device.Name]
+	fits := f.hidden[r.Device.Name]
 	a, err := netip.ParseAddr(r.Device.NAS)
 	a = a.Unmap()
 	if err != nil {
-		if len(among) == 1 {
-			return among[0], nil
+		if len(fits) == 1 {
+			return fits[0], nil, false
 		}
-		return "", among
+		return "", fits, true
 	}
-	if f.moved[a].After(r.TS) {
-		return "", among
+	among = slices.Clone(fits)
+	for _, n := range f.at[a] {
+		if !slices.Contains(among, n) {
+			among = append(among, n)
+		}
+	}
+	if f.moved[a].After(r.TS) || len(f.at[a]) == 0 {
+		return "", among, true
 	}
 	var here []string
-	for _, n := range among {
+	for _, n := range fits {
 		if slices.Contains(f.at[a], n) {
 			here = append(here, n)
 		}
 	}
 	switch len(here) {
 	case 0:
-		return "", among
+		return "", among, false
 	case 1:
-		return here[0], nil
+		return here[0], nil, false
 	}
-	return "", here
+	return "", here, false
 }
