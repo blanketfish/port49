@@ -322,6 +322,18 @@ func l98Classify(said string) string {
 	return "accepted"
 }
 
+// l98WithRecords is a line's verdict once port49's records for it are in. A line port49 denied is refused even where the
+// router's words hold none of the refusal phrases: on IOS XE 17.13.01a (L98 run 1, cell B) a denied config line printed
+// only the server's message, and the router then rejected the lines under `line con 0` as invalid input.
+func l98WithRecords(verdict string, records []string) string {
+	if verdict == "accepted" && slices.ContainsFunc(records, func(r string) bool {
+		return strings.HasPrefix(r, "authorize_command deny ")
+	}) {
+		return "refused"
+	}
+	return verdict
+}
+
 // l98Shown is the set of trimmed lines of a running-config, to look lines up in.
 func l98Shown(raw string) map[string]bool {
 	out := map[string]bool{}
@@ -550,15 +562,27 @@ func l98MissingRecord(o l98Obs) bool {
 	}
 	// Command authorization starts to ask port49 at the top level's line: `commands 15 default` on IOS XE, `commands all
 	// default` on EOS. The lines before it (the CONSOLE list, `commands 1` and `7`) ask port49 for nothing break-glass types.
-	on := false
+	// The file's lines are config-mode commands. Where the file has `aaa authorization config-commands` (IOS XE), the
+	// router asks port49 about none of them until that line is applied (measured on 17.13.01a, L98 run 1: the first
+	// record is the line after it), so both lines must have come before a record is expected.
+	needConfig := slices.ContainsFunc(o.Lines, func(l l98Line) bool {
+		return l.Verdict == "accepted" && strings.TrimSpace(l.Text) == "aaa authorization config-commands"
+	})
+	top, config := false, !needConfig
 	for _, l := range o.Lines {
 		t := strings.TrimSpace(l.Text)
-		if on && l.Verdict == "accepted" && t != "exit" && t != "end" &&
+		if top && config && l.Verdict == "accepted" && t != "exit" && t != "end" &&
 			!slices.ContainsFunc(l.Records, func(r string) bool { return strings.HasPrefix(r, "authorize_command ") }) {
 			return true
 		}
-		if l.Verdict == "accepted" && (strings.HasPrefix(t, "aaa authorization commands 15 default") || strings.HasPrefix(t, "aaa authorization commands all default")) {
-			on = true
+		if l.Verdict != "accepted" {
+			continue
+		}
+		if strings.HasPrefix(t, "aaa authorization commands 15 default") || strings.HasPrefix(t, "aaa authorization commands all default") {
+			top = true
+		}
+		if t == "aaa authorization config-commands" {
+			config = true
 		}
 	}
 	return false

@@ -505,6 +505,52 @@ func TestL98MissingRecordAfterAuthorizationIsOn(t *testing.T) {
 	}
 }
 
+// Measured on Catalyst 8000V 17.13.01a (L98 run 1, cell B): the file's lines are config-mode commands, and the router
+// asked port49 for none of them until `aaa authorization config-commands` was applied; the first record is the line
+// after it. So the line `config-commands` itself, and everything before it, need no record.
+func TestL98MissingRecordWaitsForConfigCommandsOnIOSXE(t *testing.T) {
+	o := pasted("B", 5)
+	o.Inventory = "in"
+	o.Lines[1].Text = "aaa authorization commands 15 default group port49 local"
+	o.Lines[2].Text = "aaa authorization config-commands"
+	// Lines 4 and 5 have records; line 3 (config-commands) and the line before it have none.
+	o.Lines[3].Records = []string{"authorize_command deny context_missing"}
+	o.Lines[4].Records = []string{"authorize_command deny context_missing"}
+	if l98MissingRecord(o) {
+		t.Error("the config-commands line itself is not asked about; only the lines after it are")
+	}
+	o.Lines[4].Records = nil
+	if !l98MissingRecord(o) {
+		t.Error("a line after config-commands with no record must still be flagged")
+	}
+}
+
+func TestL98LineThatPort49DeniedIsRefused(t *testing.T) {
+	deny := []string{"authorize_command deny context_missing"}
+	if got := l98WithRecords("accepted", deny); got != "refused" {
+		t.Errorf("a denied line the router echoed only a server message for: %s", got)
+	}
+	if got := l98WithRecords("accepted", []string{"authorize_command permit command_permitted"}); got != "accepted" {
+		t.Errorf("a permitted line: %s", got)
+	}
+	if got := l98WithRecords("accepted", nil); got != "accepted" {
+		t.Errorf("no record: %s", got)
+	}
+	// B on 17.13: lines 21-31 denied by port49 (words show no refusal), 32+ invalid input. The first refusal is now
+	// line 21 and carries port49's denial, so B is OBSERVED instead of NOT MEASURED.
+	lines := l98Rendered(t, "cisco_iosxe")
+	o := linesObs("B", lines, "in")
+	for i := range o.Lines {
+		if i >= 20 {
+			o.Lines[i].Records = deny
+			o.Lines[i].Verdict = l98WithRecords("accepted", o.Lines[i].Records)
+		}
+	}
+	if c := gradeL98B(o, l96Cell{}); c.Outcome != "OBSERVED" {
+		t.Errorf("B: %+v", c)
+	}
+}
+
 func TestGradeL98AcceptedWithoutARecordIsNotMeasured(t *testing.T) {
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5)}}
 	o := pasted("D", 4)

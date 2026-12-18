@@ -531,6 +531,7 @@ func (v *l98Env) paste(c *cliConn, lines []string, o *l98Obs) {
 		if o.Port49d == "running" {
 			time.Sleep(l98Settle)
 			l.Records = v.records(off)
+			l.Verdict = l98WithRecords(l.Verdict, l.Records)
 		}
 		o.Lines = append(o.Lines, l)
 	}
