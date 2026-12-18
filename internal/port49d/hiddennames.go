@@ -16,10 +16,11 @@ import (
 
 // hiddenName is a name port49 prints with a part hidden, as what comes after a word like `psk` may be a secret
 // (platform.HideSecrets). kind is what it names. line is where the policy file has it; an inventory name's is looked
-// up when it is said.
+// up when it is said. address is the first one of the first device that has an inventory name, if any.
 type hiddenName struct {
 	kind, name string
 	line       int
+	address    string
 }
 
 // policyNames is each section of a policy file that names something, and what.
@@ -33,22 +34,26 @@ var inventoryKinds = [][2]string{{"name", "device"}, {"platform", "platform"}}
 func hiddenNames(devices []admission.Device, policyFile []byte) []hiddenName {
 	var out []hiddenName
 	seen := map[[2]string]bool{}
-	add := func(kind, name string, line int) {
-		if k := [2]string{kind, name}; !seen[k] {
+	add := func(n hiddenName) {
+		if k := [2]string{n.kind, n.name}; !seen[k] {
 			seen[k] = true
-			if platform.HideSecrets(name) != name {
-				out = append(out, hiddenName{kind, name, line})
+			if platform.HideSecrets(n.name) != n.name {
+				out = append(out, n)
 			}
 		}
 	}
 	for _, d := range devices {
-		add("device", d.Name, 0)
-		add("platform", d.Platform, 0)
+		address := ""
+		if len(d.Addresses) > 0 {
+			address = d.Addresses[0].String()
+		}
+		add(hiddenName{kind: "device", name: d.Name, address: address})
+		add(hiddenName{kind: "platform", name: d.Platform, address: address})
 	}
 	for _, s := range policyNames {
 		eachItem(policyFile, s[0], func(item *yaml.Node) {
 			if n := valueOf(item, "name"); n != nil {
-				add(s[1], n.Value, n.Line)
+				add(hiddenName{kind: s[1], name: n.Value, line: n.Line})
 			}
 		})
 	}
@@ -87,8 +92,9 @@ func valueOf(m *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
-// hiddenNameLines is the notice for names, one for each file that has any, without the process's name.
-func hiddenNameLines(cfg config.Config, names []hiddenName) []string {
+// hiddenNameLines is the notice for names, one for each file that has any, without the process's name. noun is what
+// each is called, "name" or "new name".
+func hiddenNameLines(cfg config.Config, names []hiddenName, noun string) []string {
 	inventory, inPolicy := byFile(names)
 	var out []string
 	if len(inventory) > 0 {
@@ -100,7 +106,7 @@ func hiddenNameLines(cfg config.Config, names []hiddenName) []string {
 		it := itOrOne(inventory)
 		out = append(out, fmt.Sprintf("%s: %s hidden in port49's output and in most log records, in case it is a secret: %s. "+
 			"The log can still hold %s whole, in a blob record or a session's reply. If %s contains a secret, change that "+
-			"secret and rename the device or platform; if not, nothing needs doing", from, partOf(inventory),
+			"secret and rename the device or platform; if not, nothing needs doing", from, partOf(inventory, noun),
 			hiddenList(inventory), it, it))
 	}
 	if len(inPolicy) > 0 {
@@ -110,7 +116,7 @@ func hiddenNameLines(cfg config.Config, names []hiddenName) []string {
 		}
 		out = append(out, fmt.Sprintf("%s %s: %s hidden in port49's output, in case it is a secret: %s. The log's decision "+
 			"records still hold %s whole. If %s contains a secret, change that secret and the name; if not, nothing needs "+
-			"doing", policyKey(cfg), cfg.Policy.File, partOf(inPolicy), hiddenList(inPolicy), them, itOrOne(inPolicy)))
+			"doing", policyKey(cfg), cfg.Policy.File, partOf(inPolicy, noun), hiddenList(inPolicy), them, itOrOne(inPolicy)))
 	}
 	return out
 }
@@ -137,11 +143,11 @@ func inventoryLines(path string, names []hiddenName) []hiddenName {
 	return names
 }
 
-func partOf(names []hiddenName) string {
+func partOf(names []hiddenName, noun string) string {
 	if len(names) == 1 {
-		return "part of 1 name is"
+		return "part of 1 " + noun + " is"
 	}
-	return fmt.Sprintf("part of %d names is", len(names))
+	return fmt.Sprintf("part of %d %ss is", len(names), noun)
 }
 
 func itOrOne(names []hiddenName) string {
@@ -157,8 +163,13 @@ func hiddenList(names []hiddenName) string {
 	var shown []string
 	for _, n := range names[:min(len(names), most)] {
 		s := n.kind + " " + platform.Name(n.name)
-		if n.line > 0 {
+		switch {
+		case n.line > 0:
 			s += fmt.Sprintf(" (line %d)", n.line)
+		case n.address != "" && n.kind == "device":
+			s += " (address " + n.address + ")"
+		case n.address != "":
+			s += " (device address " + n.address + ")"
 		}
 		shown = append(shown, s)
 	}
@@ -175,22 +186,19 @@ func startHiddenNames(cfg config.Config, pol *policy.Policy) []string {
 	if pol != nil {
 		file = pol.Raw()
 	}
-	return hiddenNameLines(cfg, hiddenNames(cfg.Inventory.Devices, file))
+	return hiddenNameLines(cfg, hiddenNames(cfg.Inventory.Devices, file), "name")
 }
 
-// sayHiddenNames says pol's hidden names where a swap from was changed them. Each file's is said apart, so an edit of
-// one does not repeat the other's. An ordinary name can be one for good, and is not said at every reload.
+// sayHiddenNames says pol's hidden names that was, the policy a swap replaced, did not have. An ordinary name can be
+// one for good, so those there before are not said again: the new one would be lost among them.
 func sayHiddenNames(w io.Writer, cfg config.Config, proc string, was, pol *policy.Policy) {
-	oldInventory, oldPolicy := byFile(hiddenNames(was.Devices(), was.Raw()))
-	inventory, inPolicy := byFile(hiddenNames(pol.Devices(), pol.Raw()))
-	var say []hiddenName
-	if !sameNames(oldInventory, inventory) {
-		say = inventory
+	before := map[[2]string]bool{}
+	for _, n := range hiddenNames(was.Devices(), was.Raw()) {
+		before[[2]string{n.kind, n.name}] = true
 	}
-	if !sameNames(oldPolicy, inPolicy) {
-		say = append(say, inPolicy...)
-	}
-	for _, l := range hiddenNameLines(cfg, say) {
+	added := slices.DeleteFunc(hiddenNames(pol.Devices(), pol.Raw()),
+		func(n hiddenName) bool { return before[[2]string{n.kind, n.name}] })
+	for _, l := range hiddenNameLines(cfg, added, "new name") {
 		fmt.Fprintf(w, "%s: %s\n", proc, l)
 	}
 }
@@ -205,13 +213,4 @@ func byFile(names []hiddenName) (inventory, inPolicy []hiddenName) {
 		}
 	}
 	return inventory, inPolicy
-}
-
-// sameNames reports whether a and b hold the same names, wherever each stands.
-func sameNames(a, b []hiddenName) bool {
-	in := map[[2]string]bool{}
-	for _, n := range a {
-		in[[2]string{n.kind, n.name}] = true
-	}
-	return len(a) == len(b) && !slices.ContainsFunc(b, func(n hiddenName) bool { return !in[[2]string{n.kind, n.name}] })
 }

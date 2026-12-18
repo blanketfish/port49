@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/config"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
 )
@@ -101,8 +103,31 @@ func TestManyHiddenNamesAreOneLine(t *testing.T) {
 	}
 }
 
-// A reload says it only when the names it would list are not the ones last listed.
-func TestAReloadNamesWhatTheFilterHidesOnlyWhenThatChanges(t *testing.T) {
+// One new name is not lost among the many that were there: a reload names it alone.
+func TestAReloadNamesTheNewHiddenNameAmongMany(t *testing.T) {
+	var inv strings.Builder
+	inv.WriteString("devices:\n  - {name: leaf1, platform: arista_eos, addresses: [10.0.0.1], key_ref: lab_key}\n")
+	for i := range 300 {
+		fmt.Fprintf(&inv, "  - {name: E1 bearer %d to Leeds, platform: arista_eos, addresses: [10.1.%d.%d], key_ref: lab_key}\n", i, i/250, i%250+1)
+	}
+	rig := newReloadRig(t, minimalPolicy)
+	rig.writeInventory(t, inv.String())
+	rig.pollTwice()
+	if got := linesWith(rig.out.String(), hiddenInventory); len(got) != 1 || !strings.Contains(got[0], "part of 300 new names is") {
+		t.Fatalf("%q", got)
+	}
+	before := len(rig.out.String())
+	rig.writeInventory(t, inv.String()+"  - {name: newcore psk Hunter2, platform: arista_eos, addresses: [10.2.0.1], key_ref: lab_key}\n")
+	rig.pollTwice()
+	got := linesWith(rig.out.String()[before:], hiddenInventory)
+	if len(got) != 1 || !strings.Contains(got[0], ": part of 1 new name"+hiddenInventory+`device "newcore psk «redacted»" (line 303). `) ||
+		strings.Contains(got[0], "bearer") {
+		t.Errorf("%q", got)
+	}
+}
+
+// A reload says nothing of names that were there before, or that only went away.
+func TestAReloadNamesWhatTheFilterHidesOnlyWhenANameComes(t *testing.T) {
 	const one = "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [10.0.0.1], key_ref: lab_key}\n" +
 		"  - {name: PSK modem rack 1, platform: arista_eos, addresses: [10.0.0.2], key_ref: lab_key}\n"
 	rig := newReloadRig(t, minimalPolicy)
@@ -126,7 +151,7 @@ func TestAReloadNamesWhatTheFilterHidesOnlyWhenThatChanges(t *testing.T) {
 	step("another device moves", false, false, func() { rig.writeInventory(t, strings.Replace(one, "10.0.0.1", "10.0.0.9", 1)) })
 	two := one + "  - {name: PSK modem rack 2, platform: arista_eos, addresses: [10.0.0.3], key_ref: lab_key}\n"
 	step("a second, which reads the same", true, false, func() { rig.writeInventory(t, two) })
-	step("the first goes, and the second is still there", true, false, func() {
+	step("the first goes, and the second is still there", false, false, func() {
 		rig.cfg.MaxRemovedPercent, rig.r.cfg.MaxRemovedPercent = 100, 100
 		rig.writeInventory(t, strings.Replace(two, "  - {name: PSK modem rack 1, platform: arista_eos, addresses: [10.0.0.2], key_ref: lab_key}\n", "", 1))
 	})
@@ -171,17 +196,21 @@ func TestAPolicyPutInForceByTheStartGuardNamesWhatTheFilterHides(t *testing.T) {
 	}
 }
 
-// An inventory fetched from port49-inventory is no file here, so it has no line to name.
-func TestHiddenNamesOfAFetchedInventoryNameTheService(t *testing.T) {
-	rig := newReloadRig(t, minimalPolicy)
-	rig.writeInventory(t, "devices:\n  - {name: PSK modem rack 1, platform: arista_eos, addresses: [10.0.0.2], key_ref: lab_key}\n"+
-		"  - {name: leaf1, platform: arista_eos, addresses: [10.0.0.1], key_ref: lab_key}\n")
-	rig.pollTwice()
-	cfg := rig.cfg
-	cfg.InventoryService = &config.InventoryServiceConfig{}
-	got := hiddenNameLines(cfg, hiddenNames(rig.b.Policy.Load().Devices(), nil))
-	if len(got) != 1 || !strings.HasPrefix(got[0], "the inventory from port49-inventory: part of 1 name"+hiddenInventory) ||
-		strings.Contains(got[0], "(line") {
-		t.Errorf("%q", got)
+// An inventory fetched from port49-inventory is no file here, so a name has no line and the device's address says which
+// one it is.
+func TestHiddenNamesOfAFetchedInventoryAreFoundByAddress(t *testing.T) {
+	addr := netip.MustParseAddr
+	cfg := config.Config{InventoryService: &config.InventoryServiceConfig{}, Inventory: admission.Inventory{Devices: []admission.Device{
+		{Name: "leaf1", Platform: "arista_eos", Addresses: []netip.Addr{addr("10.0.0.1")}},
+		{Name: "PSK modem rack 1", Platform: "arista_eos", Addresses: []netip.Addr{addr("10.0.0.2"), addr("10.0.0.3")}},
+		{Name: "leaf4", Platform: "acme password Hunter2", Addresses: []netip.Addr{addr("10.0.0.4")}},
+		{Name: "PSK modem rack 2", Platform: "acme password Hunter2"},
+	}}}
+	got := startHiddenNames(cfg, nil)
+	want := "the inventory from port49-inventory: part of 3 names" + hiddenInventory +
+		`device "PSK «redacted» «redacted» «redacted»" (address 10.0.0.2), platform "acme password «redacted»" ` +
+		`(device address 10.0.0.4), device "PSK «redacted» «redacted» «redacted»". `
+	if len(got) != 1 || !strings.HasPrefix(got[0], want) {
+		t.Errorf("%q, want\n%s", got, want)
 	}
 }

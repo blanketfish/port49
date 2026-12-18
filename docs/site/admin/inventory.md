@@ -81,8 +81,9 @@ attribute the device lacks is decided by the scope's `on_missing:` ([Policy](pol
 ??? info "When port49 hides part of a device's name"
     A word such as `key`, `psk` or `bearer` inside a name often comes before a secret, so port49 prints what follows it
     as `«redacted»`: `PSK modem rack 1` reads `PSK «redacted» «redacted» «redacted»`. The device works as before.
-    `check-config` and a start name each such device or platform and its line, ten at most. A reload does it again only
-    when the set of such names changes. The policy's scopes, roles, subjects and privilege levels get the same notice.
+    `check-config` and a start name each such device or platform and its line, ten at most. With `port49-inventory` there
+    is no line, so they give the device's address. A reload names only the new ones. The policy's scopes, roles, subjects
+    and privilege levels get the same notice.
 
     If the name holds no secret, do nothing. If it does, change that secret first, then rename the device: the log can
     still hold the whole name.

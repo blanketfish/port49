@@ -79,12 +79,13 @@ type Report struct {
 	// counts as in use until each device it may be from is known to have used
 	// a key since.
 	Unclear []Unclear
-	// Marks is what the inventory says of a device in Rows that needs no new
-	// key: it does not hold it, or has it on TLS.
+	// Marks is what the inventory says of a device in Rows: that it does not
+	// hold it, or has it on TLS.
 	Marks map[string]string
 	// Old is each device known to be on a version that is not current, but for
-	// one the inventory has on TLS.
-	Old []string
+	// those the inventory has on TLS, which OldTLS counts.
+	Old    []string
+	OldTLS int
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
 	Warnings []string
@@ -275,7 +276,12 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		case !held[name] && !strings.Contains(name, platform.Redacted):
 			rep.Marks[name] = "not in the inventory"
 		}
-		if l := last[name]; !onTLS && rep.Rows[rows[verKey{l.ref, l.version}]].State != "current" {
+		l := last[name]
+		switch {
+		case rep.Rows[rows[verKey{l.ref, l.version}]].State == "current":
+		case onTLS:
+			rep.OldTLS++
+		default:
 			rep.Old = append(rep.Old, name)
 		}
 	}

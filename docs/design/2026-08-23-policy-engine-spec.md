@@ -3127,10 +3127,10 @@ is itself written as an IP address.
 Such a name is never refused, since most are ordinary (`PSK modem rack 1`) and refusing one would stop a start (#127).
 Two records keep a device's or a platform's name whole: `blob`, whose bytes the hash names, holds the platform, and a
 session's reply holds the device where the policy writes `{device}`. The names of the policy's own scopes, roles,
-subjects and privilege levels are hidden in output and whole in decision records. So a start, `check-config` and a
-reload say which names are cut: one notice for the inventory and one for the policy file, with each name as it is
-printed and its line (none for a fetched inventory), ten and how many more, and that a secret in one has to be
-changed. A reload says a file's notice again only when its set of such names has changed.
+subjects and privilege levels are hidden in output and whole in decision records. So a start and
+`check-config` say which names are cut: one notice for the inventory and one for the policy file, with each name as it
+is printed and its line (for a fetched inventory, the device's first address), ten and how many more, and that a secret
+in one has to be changed. A reload names only those that were not there before, and says nothing when names only went.
 
 **A block's `device_config` line is redacted too.** An operator may hold a device to a line
 that carries a value a pattern hides — `snmp-server community X ro` — and it loads; `port49
@@ -6755,7 +6755,9 @@ material, an unadmitted source, a refused device, and traffic that is not TACACS
 A device on an old version that the inventory no longer holds is marked so, and one it has on `transport: tls`
 is marked `set to TLS in the inventory` (#132). `--list` prints only the
 devices whose version the log does not settle, one name a line, for a script that logs in to each once. Its note of
-the devices still on an old version leaves out those on TLS, which need no new key.
+the devices still on an old version counts those on TLS apart and says to check that they connect over TLS before the
+key is retired: one needs no new key once every port49d has loaded that inventory, but one set back to `tcp` needs a
+key that is still accepted.
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53
 ruling 3); a port49d with no policy has no `keys status`. It is the instrument a
 rotation is driven by, and its output belongs in the pull request that retires a version.
