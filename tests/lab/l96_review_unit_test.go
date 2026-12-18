@@ -109,6 +109,8 @@ func TestL96ConsoleLoginResult(t *testing.T) {
 		{"ios_refusal", "\r\n% Authentication failed\r\n\r\nUsername: ", "refused"},
 		// Invented: EOS's refusal text is not in a committed note.
 		{"eos_refusal", "\r\nLogin incorrect\r\n\r\neos1 login: ", "refused"},
+		// Invented: a console whose exec authorization refuses the account (candidate B) is a refused session.
+		{"ios_authorization_refusal", "\r\n% Authorization failed.\r\n\r\nUsername: ", "refused"},
 		{"login_prompt_without_refusal_text", "\r\nUsername: ", ""},
 		{"timeout_mid_banner", "\r\nWelcome\r\n", ""},
 	}
@@ -416,9 +418,16 @@ func TestL96LocalOnly(t *testing.T) {
 		{"aaa authentication enable default enable\r\naaa authentication enable default group port49\r\n", false},
 	}
 	for _, tc := range cases {
-		if got := l96LocalOnly(tc.raw); got != tc.want {
+		if got := l96LocalOnly(tc.raw, false); got != tc.want {
 			t.Fatalf("l96LocalOnly(%q) = %v, want %v", tc.raw, got, tc.want)
 		}
+	}
+	// EOS may hide `default local`: no line is allowed there, a group line never is.
+	if !l96LocalOnly("eos1#show run | include aaa authentication enable\r\neos1#", true) {
+		t.Fatal("EOS with no enable line shown should count as local-only")
+	}
+	if l96LocalOnly("aaa authentication enable default group port49 local\r\n", true) {
+		t.Fatal("a group line counted as local-only")
 	}
 }
 

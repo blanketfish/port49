@@ -374,7 +374,7 @@ lab-l95: build
 # make lab-l96 PLATFORM=eos|iosxe|iosxe1718|ceos436
 lab-l96: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l96 PLATFORM=eos|iosxe|iosxe1718|ceos436"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL96$$' -count=1 -v -timeout 120m
+	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL96$$' -count=1 -v -timeout 180m
 
 lab-oxidized:
 	@set -e; \

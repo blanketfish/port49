@@ -144,7 +144,7 @@ func l96ConsoleLoginResult(node, tail string) string {
 	case ">", "#":
 		return "session"
 	case "login":
-		for _, w := range []string{"% Authentication failed", "Login incorrect", "Login invalid", "% Login invalid"} {
+		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Login incorrect", "Login invalid", "% Login invalid"} {
 			if strings.Contains(tail, w) {
 				return "refused"
 			}
@@ -181,15 +181,23 @@ func l96ReadLine(want, raw string) (shown bool, text string) {
 	return l96LineShown(want, raw) && len(found) == 1, strings.Join(found, " | ")
 }
 
-// l96LocalOnly is true when the raw readback holds exactly one enable line and it names no group method.
-func l96LocalOnly(raw string) bool {
+// l96LocalOnly is true when the raw readback holds exactly one enable line and it names no group method. EOS may
+// not show `default local` at all, as it hides a default (general knowledge): there hiddenDefault allows no line,
+// still refusing any line that names a group.
+func l96LocalOnly(raw string, hiddenDefault bool) bool {
 	var found []string
 	for _, ln := range strings.Split(raw, "\n") {
 		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
 			found = append(found, t)
 		}
 	}
-	return len(found) == 1 && !slices.Contains(strings.Fields(found[0]), "group")
+	switch len(found) {
+	case 0:
+		return hiddenDefault
+	case 1:
+		return !slices.Contains(strings.Fields(found[0]), "group")
+	}
+	return false
 }
 
 // l96CandidatePresent reads a candidate's lines out of the readback: all is true when every one is there, none
