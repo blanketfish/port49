@@ -1016,10 +1016,14 @@ func TestANewPolicyAndANewCertificateNeedNoRestart(t *testing.T) {
 	var out syncBuffer
 	api, metrics, _ := start(t, f, &out, make(chan os.Signal, 1))
 	waitFor(t, &out, "sync (startup): published bundle 1 ")
+	// The source fails now, which an edit of the policy doesn't notice.
+	if err := os.WriteFile(f.source, []byte("devices: ["), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(f.dir, "policy.yaml"), []byte(servicePolicy+"\n# edited\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, &out, "sync (policy): ")
+	waitFor(t, &out, "sync (policy): published bundle 2 ")
 
 	was, err := os.ReadFile(filepath.Join(f.pki, testpki.InvServerCert))
 	if err != nil {

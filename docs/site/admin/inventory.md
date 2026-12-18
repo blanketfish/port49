@@ -148,7 +148,8 @@ SAN such as `spiffe://...`. `*` is not a wildcard. Whoever is in `syncers` can a
 
 A source is synced at its `interval` (default `10m`, `1m` to `24h`, on the service or on one source), at the service's
 start (which refuses to serve with no snapshot at all), when NetBox or Nautobot sends a webhook for a source that names
-a `webhook_secret_ref`, when its `policy_file` changes, and on demand with [`port49-inventory sync`](#who-may-sync).
+a `webhook_secret_ref`, and on demand with [`port49-inventory sync`](#who-may-sync). When `policy_file` changes, the service publishes
+the devices it has with the new policy. It doesn't read NetBox or Nautobot for that, so it works while they are down.
 
 **Size `interval` to how long a change may wait.** No measured NetBox or Nautobot release sends a refused delivery again
 at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md),

@@ -556,6 +556,10 @@ func (s *Syncer) publish(p *Published) {
 	s.Metrics.Devices.Set(float64(len(p.Inv.Devices)))
 }
 
+// LastReads, as the one name in Sync's only, is no source's name: the sync judges every source's latest fetch again and reads
+// only a source not fetched since start.
+const LastReads = ""
+
 // Sync runs one sync for trigger, under Timeout, says what it did, and
 // returns it. It fetches the sources named in only — every source when only
 // is empty, and any source not fetched since start — and rebuilds the merged
@@ -1274,7 +1278,7 @@ func (s *Syncer) Retry(ctx context.Context) {
 		}
 	}
 	if len(together)+len(alone) == 0 && s.unsourced && s.Now().Sub(s.tried) >= every {
-		together = []string{""} // no source has this name, so each one's last fetch is judged again
+		together = []string{LastReads}
 	}
 	s.mu.Unlock()
 	if len(together) > 0 {
