@@ -828,10 +828,11 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	patterns []platform.Redaction, secrets []string) []deviceFinding {
 	// What the device is told at each instant: a quarantine or a refused
 	// mint is none, reported as one.
-	replies := make([]*projection.Result, len(instants))
+	replies, sizes := make([]*projection.Result, len(instants)), make([]string, len(instants))
 	for i, at := range instants {
 		if res, err := p.resolve(p.subs[name], d, at); err == nil && res.Projection != nil {
 			replies[i] = res.Projection
+			sizes[i] = p.replySize(p.subs[name], d, res, at)
 		}
 	}
 	// What each reply reports: its composition, and a warning for each allow
@@ -844,7 +845,8 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 			continue
 		}
 		if pr.FailClosed == "" {
-			reports[i] = append(reports[i], item{FindingProjection, projectionMessage(*pr, patterns, secrets)})
+			reports[i] = append(reports[i], item{FindingProjection,
+				projectionMessage(*pr, patterns, secrets) + sizes[i]})
 		} else {
 			kind, msg := refusedMessage(*pr, patterns, secrets)
 			reports[i] = append(reports[i], item{kind, msg})
@@ -891,6 +893,94 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 		}
 	}
 	return out
+}
+
+// ReplySizeWarning follows the size of a reply that is, or may be, over 255
+// bytes. Ryan saw the lock-out on hardware Junos in production; the lab saw
+// none on two VM images (L78, open for hardware).
+const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
+	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage
+
+const replySizePage = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
+
+// replySize says how long the session reply of res, sub's on d, is on the
+// wire: the body, which is 6 bytes, 1 for each attribute and the attributes,
+// each placeholder filled as port49d fills it. A finding covers every device
+// of d's class and every identity of the subject, so the longest counts. A
+// group's members are not known here: their placeholders count as nothing, and
+// the text says so. It says too when someone can match another subject with a
+// grant there at now: their one reply is made from both, and who they are is
+// the directory's to know.
+func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now time.Time) string {
+	uses := func(placeholder string) bool {
+		return slices.ContainsFunc(res.Blob.Attributes, func(a string) bool { return strings.Contains(a, placeholder) })
+	}
+	devices := []string{d.Name}
+	if uses("{device}") {
+		class := p.classOf(d, p.scopeNames)
+		for _, other := range p.env.Devices {
+			if p.classOf(other, p.scopeNames) == class {
+				devices = append(devices, other.Name)
+			}
+		}
+	}
+	values := map[string][]string{"{username}": {res.Username}, "{principal}": sub.Identity, "{device}": devices,
+		"{privilege}": {res.Blob.Privilege}}
+	n, what := 6+len(res.Blob.Attributes), "the reply"
+	for _, a := range res.Blob.Attributes {
+		n += len(a)
+	}
+	var unknown []string
+	for _, ph := range engine.Placeholders {
+		if !uses(ph) {
+			continue
+		}
+		longest := 0
+		for i, v := range values[ph] {
+			longest = max(longest, len(v))
+			if i > 0 && len(v) != len(values[ph][0]) {
+				what = "the longest reply"
+			}
+		}
+		if longest == 0 && ph != "{privilege}" {
+			unknown = append(unknown, ph)
+		}
+		for _, a := range res.Blob.Attributes {
+			n += strings.Count(a, ph) * (longest - len(ph))
+		}
+	}
+	says := fmt.Sprintf("; %s is %d bytes", what, n)
+	if len(unknown) > 0 {
+		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
+			strings.Join(unknown, " and "))
+	}
+	shared := p.sharesDevice(sub, d, now)
+	if shared {
+		says += "; someone who also matches another subject gets another reply, which can be longer"
+	}
+	switch {
+	case n > 255 || len(unknown) > 0:
+		says += ReplySizeWarning
+	case shared:
+		says += ": see " + replySizePage
+	}
+	return says
+}
+
+// sharesDevice is whether another subject that one principal can match beside
+// sub has a grant on d at now. A principal is in one identity list at most, so
+// one of the two is a group's, and both are people's or both workloads'
+// (subjectsOf).
+func (p *Policy) sharesDevice(sub *Subject, d admission.Device, now time.Time) bool {
+	return slices.ContainsFunc(p.grants, func(g *Grant) bool {
+		other := p.subs[g.Subject]
+		if other == sub || other.Domain != sub.Domain || other.Group == "" && sub.Group == "" ||
+			!g.Expires.IsZero() && !now.Before(g.Expires) {
+			return false
+		}
+		ok, _ := p.scopes[g.Scope].selects(d)
+		return ok
+	})
 }
 
 // text is g worded as `policy test` words it. lands is the devices each
@@ -1210,10 +1300,13 @@ func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 					continue
 				}
 				seen[name+"\x00"+d.Platform] = true
-				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: fmt.Sprintf("subject %q on %s "+
-					"(supports: %s): its roles carry %d command rules, and %s neither asks port49 about a command nor "+
-					"has them rendered into its session reply, so they decide nothing there (spec §9)", name,
-					d.Platform, strings.Join(dialect.Supports, ", "), len(res.Blob.Rules), d.Platform)})
+				msg := fmt.Sprintf("subject %q on %s: the device never asks port49 about a command, and port49 does not "+
+					"send %s of its roles (%d) there: %s", name, d.Platform, rulesNotSent, len(res.Blob.Rules), deviceRules)
+				if p.newestSends(d.Platform) {
+					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them. Before you change "+
+						"it, read %s", p.set, platform.DefaultSet, JunosSetPage)
+				}
+				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: msg})
 				break
 			}
 		}

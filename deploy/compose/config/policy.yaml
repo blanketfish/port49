@@ -3,6 +3,10 @@
 # minting a token and redeeming it after the recreate. The key
 # group admits the stack's own network, whose gateway (172.30.49.1) is the
 # source a host-published connection presents (inventory.yaml).
+
+# The version of port49's settings for each platform. Without it a policy gets the oldest, 1.0.0, which
+# sends a Junos device none of the rules below.
+platform_set: 1.3.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:

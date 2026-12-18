@@ -4837,7 +4837,9 @@ one, that set ships Junos unprojected, which fails closed, rather than send a re
 may ignore or read otherwise. **A
 policy that pins none renders with 1.0.0, the first set, on every binary** — so a policy
 written before pinning existed never changes on upgrade, and moves forward only by pinning a
-newer set. A set the binary does not ship is refused at load, by name. Upgrading the binary
+newer set. A start, a reload, `check-config` and `policy test` print a notice that such a policy
+pins none, and how many Junos devices its rules are not sent to. The policies port49 ships pin the
+newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
 `system_users`). They are built in and in no set, so they are unpinned; plan 6a's bundle does not carry them. A release
@@ -6412,7 +6414,7 @@ added here before any code emits it:
 
 | Code | What it says | Fails `policy test` / `policy diff` |
 |---|---|---|
-| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8) | no |
+| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8), and the length of the reply's body on the wire, placeholders filled with the longest value known offline ("at least" where one is not), with what more than 255 bytes may do on hardware (L78) | no |
 | `projection_refused` | a composition that gets the fail-closed reply, with the subject, every device and the reason (decision 26); for `argument_deny`, "Junos can't deny by argument: `<word>` in `deny <rule>`; deny the whole command (`<keywords>`) or drop the rule", and for `configuration_deny`, that the deny names a configuration statement deny-commands never reaches (decision 27) | yes |
 | `projection_overflow` | a reply attribute past RFC 8907's length, with the class line for an overflowing deny set only (§8) | yes |
 | `projection_argument_allow` | a permit whose allow is left off because Junos would not match it as port49 does: it names an argument, or an argument may be typed among its words (decision 27); the device refuses what port49 permits there | no, a warning |
