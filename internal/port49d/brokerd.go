@@ -430,26 +430,27 @@ func announceBroker(w io.Writer, cfg *config.Config) {
 // alone, in this order:
 //  1. the config (config.LoadBroker), and the inventory behind the policy
 //     file's fence;
-//  2. the metrics listener, with /healthz, /readyz (the broker's) and
+//  2. broker.state_dir's owner (ownStateDir) and that this process can
+//     write it (writableStateDir), before anything can wait;
+//  3. the metrics listener, with /healthz, /readyz (the broker's) and
 //     /metrics;
-//  3. the inventory service's cold start, when it names one;
-//  4. broker.state_dir's owner (ownStateDir) and that this process can
-//     write it (writableStateDir), the keys and the tag key;
-//  5. the store, the ledger and the marks (openBroker), the context feed
+//  4. the inventory service's cold start, when it names one;
+//  5. the keys and the tag key;
+//  6. the store, the ledger and the marks (openBroker), the context feed
 //     following at once; this replica's copy of the marks
 //     (broker.state_dir/marks.json), filled from the load, and every mark
 //     it holds that the store lacks kept in force (keepCopied); and its
 //     record of the restore witness (broker.state_dir/witness.json),
 //     following meta/witness;
-//  6. the broker; the reload guard at a start (passGuardAtStart), which
+//  7. the broker; the reload guard at a start (passGuardAtStart), which
 //     holds the start, not ready, while the policy file is refused against
 //     the bundle last judged; this replica's bundle record (keepBundle) and
 //     its ask for a full context pass; its certificate status, its
 //     listener with every mark in it, and only then the marks feed;
-//  7. the lab's seeds, and the API serving;
-//  8. the reloader, whose pass is the whole Refresh while this replica
+//  8. the lab's seeds, and the API serving;
+//  9. the reloader, whose pass is the whole Refresh while this replica
 //     runs and its token half otherwise (Ruling 6);
-//  9. the runner (runner.run): the hold, the takeover, the duties.
+//  10. the runner (runner.run): the hold, the takeover, the duties.
 //
 // The API serves whether or not this replica runs, and through a store
 // gone: readiness is never the store's (design §12). On SIGINT or SIGTERM
@@ -477,6 +478,20 @@ func runBroker(parent context.Context, cfgPath string) error {
 		cfg.Inventory, inventoryAtStart = inv, v
 	}
 	announceBroker(stderr, &cfg)
+
+	// What the broker keeps in broker.state_dir is its own: refused if
+	// anyone else owns it, before anything there is read or written. Owned
+	// is not writable, though: a root-owned 0755 volume passes the owner
+	// check and fails at the first write, so the probe refuses it now,
+	// unwrapped (its line already names broker.state_dir). Both come before
+	// the metrics listener and the inventory cold start, which can wait on
+	// a service that is down and would hide this line behind its own.
+	if err := ownStateDir(cfg.Broker.StateDir); err != nil {
+		return fmt.Errorf("broker.state_dir: %w", err)
+	}
+	if err := writableStateDir(cfg.Broker.StateDir); err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -540,17 +555,6 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
 	}
 
-	// What the broker keeps in broker.state_dir is its own: refused if
-	// anyone else owns it, before anything there is read or written.
-	if err := ownStateDir(cfg.Broker.StateDir); err != nil {
-		return fmt.Errorf("broker.state_dir: %w", err)
-	}
-	// Owned is not writable: a root-owned 0755 volume passes the check above
-	// and fails at the first write, after etcd. Refuse it now, unwrapped
-	// (the line already names broker.state_dir).
-	if err := writableStateDir(cfg.Broker.StateDir); err != nil {
-		return err
-	}
 	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
 	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
 	// ends the start at once rather than after start_timeout on etcd that does not answer.

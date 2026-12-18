@@ -61,16 +61,18 @@ func unwritableStateDir(dir string, err error) error {
 	if errors.As(err, &pe) {
 		err = pe.Err // the text without the probe file's name
 	}
+	// What is wrong (the errno's text), why it matters, what to do.
+	const why = "the broker keeps its revocations and its certificate authority key there and cannot run without writing them: "
 	var fix string
 	switch {
 	case errors.Is(err, syscall.EROFS):
-		fix = "it is on a read-only filesystem: mount it read-write (not a :ro volume, not readOnly)"
+		fix = why + "mount a read-write volume there (compose: not :ro; Kubernetes: not readOnly; systemd: keep state_dir inside StateDirectory=)"
 	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
-		fix = "its filesystem is full: free space there"
+		fix = why + "it is out of space or over its quota: free space there or raise the quota"
 	case errors.Is(err, fs.ErrPermission):
-		fix = fmt.Sprintf("port49-broker keeps its revocations copy, restore witness and issuing CA key there: chown %d %s and chmod 0700 it", uid, dir)
+		fix = fmt.Sprintf("%sas root, run chown %d:%d %s and chmod 0700 %s", why, uid, os.Getegid(), dir, dir)
 	default:
-		fix = "port49-broker keeps its own state there"
+		fix = "the broker cannot run without writing there: check the disk and the mount"
 	}
 	return fmt.Errorf("broker.state_dir %s cannot be written by this process (uid %d): %s; %s", dir, uid, err.Error(), fix)
 }
