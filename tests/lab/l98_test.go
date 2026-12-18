@@ -812,8 +812,55 @@ func (v *l98Env) add(o l98Obs) {
 	if v.halted != "" && o.Missing == "" {
 		o.Missing = v.halted
 	}
+	v.keepCellRecords(o.ID)
 	v.cells = append(v.cells, o)
 	v.logf("cell %s: %d lines, %d refused, read back %s, missing %q, state ok %v", o.ID, len(o.Lines), len(o.refused()), o.ReadBack, o.Missing, o.StateOK)
+}
+
+// keepDir is this platform's folder in the run's private directory, where what the next deploy would overwrite is copied.
+func (v *l98Env) keepDir() (string, error) {
+	base, err := labPrivateSub("l98")
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(base, "kept-"+v.sel)
+	return dir, os.MkdirAll(dir, 0o700)
+}
+
+// keepFile writes name into keepDir (0600). A failure is a fact in the note, never a halt: the copy is for questions asked
+// later.
+func (v *l98Env) keepFile(name string, data []byte) {
+	dir, err := v.keepDir()
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, name), data, 0o600)
+	}
+	if err != nil {
+		v.n.fact(fmt.Sprintf("The copy %s could not be kept: %v.", name, err))
+	}
+}
+
+// keepCellRecords copies the decision log as it stands when the cell ends, mint records left out, because the next deploy
+// overwrites it.
+func (v *l98Env) keepCellRecords(id string) {
+	v.keepFile("cell-"+id+"-records.jsonl", l98KeepRecords(v.l.recordsSince(0)))
+}
+
+// keepConsoleWindow keeps what a console login typed at `at` can be explained from: every port49 record from 5 s before it to
+// 60 s after, every line port49d wrote to its own log from errOff (taken before the step before it) to the end of the window,
+// and what the console printed. Waits out the window first.
+func (v *l98Env) keepConsoleWindow(name string, at time.Time, errOff int64, console string) {
+	if d := time.Until(at.Add(l98ConsoleWindowAfter)); d > 0 {
+		time.Sleep(d + time.Second)
+	}
+	recs := l98RecordsInWindow(v.l.recordsSince(0), at, l98ConsoleWindowBefore, l98ConsoleWindowAfter)
+	v.keepFile(name+"-records.jsonl", l98KeepRecords(recs))
+	var own []byte
+	if raw, err := os.ReadFile(v.l.errPath); err == nil && errOff >= 0 && errOff <= int64(len(raw)) {
+		own = raw[errOff:]
+	}
+	v.keepFile(name+"-port49d.log", own)
+	v.keepFile(name+"-console.txt", []byte(console))
+	v.n.fact(fmt.Sprintf("Dstop, %s: typed at %s; port49 records from 5 s before to 60 s after (%d), port49d's own log and the console's words are kept in the run's private folder.", name, at.UTC().Format("15:04:05"), len(recs)))
 }
 
 // skip is a cell that could not run.
@@ -1623,6 +1670,10 @@ func (v *l98Env) cellDstop() {
 			break
 		}
 		stepOff := v.l.mark()
+		var errOff int64 // port49d's own log, from before the SSH step: the window around the console reaches back past it
+		if fi, err := os.Stat(v.l.errPath); err == nil {
+			errOff = fi.Size()
+		}
 		step := l98Step{Label: "SSH, " + st.label, Result: "unknown", Need: st.need}
 		sshKind := ""
 		if sc, _, kind, err := v.x.sshOpen(breakglassUser, breakglassPassword); err == nil {
@@ -1645,8 +1696,18 @@ func (v *l98Env) cellDstop() {
 		v.n.fact(l98StepFact(step, sshRecs, listening))
 		sshProved := step.Proved
 		stepOff = v.l.mark()
+		typed := time.Now()
 		step = v.consoleStep("console, "+st.label, breakglassUser, breakglassPassword)
 		time.Sleep(l98Settle)
+		if st.need == "port49_error" {
+			// The step with no record of its own on EOS run 2: what it can be explained from is kept, and its records are read
+			// after the window (a late record is then a record), not 0.5 s after the console answered.
+			words := ""
+			if v.held != nil {
+				words = v.n.mask(v.held.transcript())
+			}
+			v.keepConsoleWindow("dstop-console-error", typed, errOff, words)
+		}
 		consRecs, listening := v.records(stepOff), l96Accepts()
 		var why string
 		step.Need = st.need
@@ -1655,6 +1716,14 @@ func (v *l98Env) cellDstop() {
 		v.n.fact(l98StepFact(step, consRecs, listening))
 		if why != "" {
 			v.n.fact("Dstop, " + step.Label + ": " + why + ".")
+		}
+		if st.need == "port49_error" && len(consRecs) == 0 {
+			// Told apart by waiting: the SSH step before it ran into 60 s, and a switch can skip a server for a while after a
+			// timeout. A second console login, now more than 60 s after the last one, is a fact only, never graded.
+			again := v.l.mark()
+			second := v.consoleStep("console, "+st.label+", again after the wait", breakglassUser, breakglassPassword)
+			time.Sleep(l98Settle)
+			v.n.fact(l98StepFact(second, v.records(again), l96Accepts()))
 		}
 	}
 	v.x.faultOn = false
