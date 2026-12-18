@@ -35,14 +35,14 @@ func TestGradeL98Probe(t *testing.T) {
 	if c := gradeL98Probe(probeObs(ok, refused), l96Cell{}); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "2 checks") {
 		t.Errorf("%+v", c)
 	}
-	// A step that could not be read makes the cell NOT MEASURED, never a pass.
+	// A step that could not be read is counted as not measured; the cell is observed for the rest.
 	unknown := l98Step{Label: "stop 6, port49d up, console, break-glass", Result: "unknown"}
-	if c := gradeL98Probe(probeObs(ok, unknown), l96Cell{}); c.Outcome != l96NotMeasured || !strings.HasPrefix(c.Why, "step_unclear_stop_6") {
+	if c := gradeL98Probe(probeObs(ok, unknown), l96Cell{}); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "1 of them not measured") {
 		t.Errorf("%+v", c)
 	}
-	// A step that claims port49d is up with no record to show it is not proved.
+	// A step that claims port49d is up with no record to show it is counted as not measured too.
 	claim := l98Step{Label: "stop 6, port49d up, break-glass over SSH", Result: "refused", Need: "port49_up"}
-	if c := gradeL98Probe(probeObs(ok, claim), l96Cell{}); c.Outcome != l96NotMeasured || !strings.HasPrefix(c.Why, "state_not_proved_stop_6") {
+	if c := gradeL98Probe(probeObs(ok, claim), l96Cell{}); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "1 of them not measured") {
 		t.Errorf("%+v", c)
 	}
 	claim.Proved = true
@@ -139,6 +139,29 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 	if b := body("consoleChecks"); !strings.Contains(b, "l98ConsoleWindowAfter") || !strings.Contains(b, "l98ConsoleTryWords(tries)") || !strings.Contains(b, "!k.must") {
 		t.Error("consoleChecks no longer repeats a refused break-glass login at once and after 60 s, with every try in the note")
 	}
+	// The pass runs IOS XE's cells on IOS XE and the short version on EOS, not the reverse.
+	if b := body("runStopPass"); strings.Index(b, "if v.xe {") < 0 || strings.Index(b, "if v.xe {") > strings.Index(b, "v.cellStops()") || strings.Index(b, "v.cellStops()") > strings.Index(b, "l98EOSStopPoints(") {
+		t.Error("runStopPass no longer runs the IOS XE cells under `if v.xe` and the EOS ones after it")
+	}
+	// After a stop's checks the next line goes in the block it belongs to, and the console gets its own line ending.
+	if b := body("stopsCell"); !strings.Contains(b, "l98Segments(") || !strings.Contains(b, "l98BlockHead(") || strings.Contains(b, "lines[prev:st.After]") {
+		t.Error("stopsCell no longer pastes the segments that retype a block's first line")
+	}
+	if b := body("resumeConsole"); !strings.Contains(b, "consoleTyper(v.held)") || strings.Contains(b, "v.held.cliConn") {
+		t.Error("the console resume no longer types with the console's own line ending")
+	}
+	// A try that typed a line ends that router; the next try is on a new deploy.
+	if b := body("cellResume"); !strings.Contains(b, "a.Typed") || !strings.Contains(b, "prepared = false") || !strings.Contains(b, "l98ResumeOrder(n)") {
+		t.Error("cellResume no longer starts a new router after a try that typed a line, or no longer uses the tries' order")
+	}
+	// Finished means the whole file read back.
+	if b := body("resumeOn"); !strings.Contains(b, "l98NotShown(raw, v.dLines)") || !strings.Contains(b, "a.Arrived") || !strings.Contains(b, "a.Raised = true") {
+		t.Error("resumeOn no longer reads the config back, or no longer keeps the level it arrived at")
+	}
+	// A state's checks count only when port49's own records show it, per login.
+	if b := body("probeState"); !strings.Contains(b, "l98MarkUnprovedStep(") || !strings.Contains(b, "ready && l98StepProved(") {
+		t.Error("probeState no longer proves each login from its own records")
+	}
 	// A resume pastes the WHOLE file again, never only the rest.
 	if b := body("resumeOn"); !strings.Contains(b, "v.paste(c, v.dLines, &ao)") {
 		t.Error("resumeOn no longer pastes the whole file")
@@ -151,7 +174,7 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		t.Error("probeEnable no longer drops to level 1 before `enable`")
 	}
 	// Each state change waits until port49 records the router asking again; the counter starts over with new tokens.
-	if b := body("stopStates"); !strings.Contains(b, "v.waitAsking()") || !strings.Contains(b, "v.portLogins = 0") || !strings.Contains(b, `v.x.enter("up")`) || !strings.Contains(b, "v.x.faultOn = false") {
+	if b := body("stopStates"); !strings.Contains(b, `" store_unavailable"`) || !strings.Contains(b, "v.waitFor(") || !strings.Contains(b, "v.portLogins = 0") || !strings.Contains(b, `v.x.enter("up")`) || !strings.Contains(b, "v.x.faultOn = false") {
 		t.Error("stopStates must run each state, then bring port49d up, reset the port49 users and wait for the router to ask again")
 	}
 	if b := body("cellStops"); !strings.Contains(b, "l98StatesFor") {

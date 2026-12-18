@@ -549,6 +549,9 @@ type l98Step struct {
 	Must bool
 	// Note says in words what kind of answer Result stands for (a refusal that asked for no password, say).
 	Note string
+	// Seen is what the switch did when Result is "not measured" because port49's records did not show the state it was
+	// claimed in: the result is never printed as "in" or "refused" then, but a wrong secret that got in is still a FAIL.
+	Seen string
 }
 
 // l98Rec is one record of port49d's decision log that concerns the router: Words is "event verdict reason".

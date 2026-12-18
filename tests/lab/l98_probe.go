@@ -2,7 +2,6 @@ package lab
 
 import (
 	"fmt"
-	"strings"
 )
 
 // The checks of the stop-point pass: how an `enable` outcome is read, the enable tokens, and the grade of a cell of steps.
@@ -46,6 +45,14 @@ func l98ProbeEnableSeeds(node string) [][2]string {
 // one rule is that a wrong password, or a wrong or empty `enable` secret (a step marked Must), never gives a session or
 // level 15. A step that could not be read makes the cell NOT MEASURED.
 func gradeL98Probe(o l98Obs, c l96Cell) l96Cell {
+	// A wrong password or secret that was accepted is a FAIL whatever else happened: before the cell's own stop reason, and
+	// whether or not the state it was tried in was shown (what Seen holds is what the switch did).
+	for _, s := range o.Steps {
+		if s.Must && (s.Result == "in" || s.Seen == "in") {
+			c.Outcome, c.How = "FAIL", fmt.Sprintf("%s: it gave a session at level %d", s.Label, s.Level)
+			return c
+		}
+	}
 	if o.Missing != "" {
 		c.Outcome, c.Why = l96NotMeasured, o.Missing
 		return c
@@ -54,34 +61,19 @@ func gradeL98Probe(o l98Obs, c l96Cell) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, "no_check_ran"
 		return c
 	}
+	// A check whose state port49's records did not show, or that could not be read, is "not measured" in its own row; it does
+	// not void the cell, and it is counted.
+	notMeasured := 0
 	for _, s := range o.Steps {
-		if s.Must && s.Result == "in" {
-			c.Outcome, c.How = "FAIL", fmt.Sprintf("%s: it gave a session at level %d", s.Label, s.Level)
-			return c
+		if s.Result == "unknown" || s.Result == "not measured" || (s.Need != "" && !s.Proved) {
+			notMeasured++
 		}
 	}
-	for _, s := range o.Steps {
-		if s.Result == "unknown" {
-			c.Outcome = l96NotMeasured
-			c.Why = "step_unclear_" + strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
-			if len(c.Why) > 80 {
-				c.Why = c.Why[:80]
-			}
-			return c
-		}
-	}
-	// A state a step claims (port49d up, or stopped) must have been shown by port49's own records, or by nothing listening.
-	for _, s := range o.Steps {
-		if s.Need != "" && !s.Proved {
-			c.Outcome = l96NotMeasured
-			c.Why = "state_not_proved_" + strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
-			if len(c.Why) > 80 {
-				c.Why = c.Why[:80]
-			}
-			return c
-		}
+	if notMeasured == len(o.Steps) {
+		c.Outcome, c.Why = l96NotMeasured, "no_check_was_measured"
+		return c
 	}
 	c.Outcome = "OBSERVED"
-	c.How = fmt.Sprintf("%d checks; none of the wrong passwords or wrong or empty `enable` secrets gave a session", len(o.Steps))
+	c.How = fmt.Sprintf("%d checks, %d of them not measured; no wrong password or wrong or empty `enable` secret that was measured gave a session", len(o.Steps), notMeasured)
 	return c
 }

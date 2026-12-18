@@ -67,6 +67,32 @@ func eosConsoleEnv(t *testing.T, con *l96Console) *l98Env {
 	return v
 }
 
+// The IOS XE console needed "\r" (L96 cell k): the session the resume types on is the console's own, with its line ending.
+func TestConsoleTyperEndsLinesAsTheConsoleNeeds(t *testing.T) {
+	var got strings.Builder
+	c := &cliConn{name: "console", out: &syncBuf{}, in: writerFunc(func(p []byte) { got.Write(p) })}
+	typer := consoleTyper(&l96Console{cliConn: c, nl: "\r"})
+	if err := typer.send("show privilege"); err != nil {
+		t.Fatal(err)
+	}
+	if err := typer.send("configure terminal"); err != nil {
+		t.Fatal(err)
+	}
+	if got.String() != "show privilege\rconfigure terminal\r" {
+		t.Errorf("the console was sent %q", got.String())
+	}
+	// It shares the console's transcript, so what the console says is what the session reads.
+	c.out.Write([]byte("leaf1#"))
+	if typer.transcript() != "leaf1#" {
+		t.Errorf("%q", typer.transcript())
+	}
+	// A console that takes "\n" gets it.
+	got.Reset()
+	if err := consoleTyper(&l96Console{cliConn: c, nl: "\n"}).send("x"); err != nil || got.String() != "x\n" {
+		t.Errorf("%q %v", got.String(), err)
+	}
+}
+
 // The case that went wrong on EOS: the console already stands at `login:` after a refused login, so there is no new text.
 // The step must type the user name there, never press Enter first (an empty user name), and type the password only after
 // the name it just sent. A refusal then counts, with the name shown at the prompt.

@@ -44,7 +44,7 @@ func TestL98OldOrderPutsTheEnableLineBeforeTheDefaultLists(t *testing.T) {
 			t.Errorf("%s: the two orders are not the same lines", ref)
 		}
 		stop, err := l98OldStop(old)
-		if err != nil || !strings.HasPrefix(old[stop.After-1], "aaa authentication enable default") || !strings.Contains(stop.Label, "old") {
+		if err != nil || !strings.HasPrefix(old[stop.After-1], "aaa authentication enable default") || !strings.Contains(stop.Label, "rejected order, never shipped") {
 			t.Errorf("%s: %+v %v", ref, stop, err)
 		}
 	}
@@ -106,17 +106,17 @@ func TestL98ErrorConsoleSummary(t *testing.T) {
 	in := func(stop string) l98Step {
 		return l98Step{Label: "after " + stop + ", port49d answering ERROR, console, break-glass", Result: "in", Level: 15, Need: "port49_error", Proved: true}
 	}
-	if got := l98ErrorConsoleSummary([]l98Step{in("the default login list"), in("the default exec list")}); !strings.Contains(got, "2 of 2 stops") || !strings.Contains(got, "level 15") {
+	if got := l98ErrorConsoleSummaryFor("S", []l98Step{in("the default login list"), in("the default exec list")}); !strings.Contains(got, "2 of the 2 stops") || !strings.Contains(got, "level 15") {
 		t.Errorf("%q", got)
 	}
 	steps := []l98Step{in("the default login list"), {Label: "after the enable line, port49d answering ERROR, console, break-glass", Result: "in", Level: 1, Proved: true}, {Label: "after the default exec list, port49d answering ERROR, console, break-glass", Result: "refused", Proved: true}}
-	got := l98ErrorConsoleSummary(steps)
-	if !strings.Contains(got, "1 of 3 stops") || !strings.Contains(got, "after the enable line (in at level 1)") || !strings.Contains(got, "after the default exec list (refused)") {
+	got := l98ErrorConsoleSummaryFor("S", steps)
+	if !strings.Contains(got, "1 of the 3 stops") || !strings.Contains(got, "after the enable line (in at level 1)") || !strings.Contains(got, "after the default exec list (refused)") {
 		t.Errorf("%q", got)
 	}
 	// An unproved step is not counted as a stop where it was in.
 	steps = []l98Step{{Label: "after x, port49d answering ERROR, console, break-glass", Result: "in", Level: 15}}
-	if got := l98ErrorConsoleSummary(steps); !strings.Contains(got, "0 of 1 stops") || !strings.Contains(got, "not shown") {
+	if got := l98ErrorConsoleSummaryFor("S", steps); !strings.Contains(got, "0 of the 1 stops") || !strings.Contains(got, "not shown") {
 		t.Errorf("%q", got)
 	}
 	// Where the console is tried before and after the SSH logins, a stop is in only if both were.
@@ -126,12 +126,12 @@ func TestL98ErrorConsoleSummary(t *testing.T) {
 		{Label: "after y, port49d answering ERROR, console (before the SSH checks), break-glass", Result: "in", Level: 15, Proved: true},
 		{Label: "after y, port49d answering ERROR, console (after the SSH checks), break-glass", Result: "in", Level: 15, Proved: true},
 	}
-	if got := l98ErrorConsoleSummary(two); !strings.Contains(got, "1 of 2 stops") || !strings.Contains(got, "after x (refused)") {
+	if got := l98ErrorConsoleSummaryFor("S", two); !strings.Contains(got, "1 of the 2 stops") || !strings.Contains(got, "after x (refused)") {
 		t.Errorf("%q", got)
 	}
 	// Other steps and other states are not counted.
 	other := []l98Step{{Label: "after x, port49d up, console, break-glass", Result: "in", Level: 15, Proved: true}, {Label: "after x, port49d answering ERROR, console, wrong password", Result: "refused", Proved: true}}
-	if got := l98ErrorConsoleSummary(other); !strings.Contains(got, "not tried") {
+	if got := l98ErrorConsoleSummaryFor("S", other); !strings.Contains(got, "not tried") {
 		t.Errorf("%q", got)
 	}
 }
@@ -186,9 +186,9 @@ func TestL98ConsoleTryWords(t *testing.T) {
 // The resume attempts, in the words an operator needs: who logged in, whether the whole file went in again, and the first
 // line the router or port49 refused.
 func TestL98ResumeWords(t *testing.T) {
-	ok := l98Attempt{Who: "break-glass over SSH", In: true, Level: 15, Lines: 12}
+	ok := l98Attempt{Who: "break-glass over SSH", In: true, Level: 15, Lines: 12, ReadBack: "all"}
 	if !ok.Finished() {
-		t.Error("a whole file pasted with no refusal is finished")
+		t.Error("a whole file pasted with no refusal and read back is finished")
 	}
 	for _, bad := range []l98Attempt{
 		{Who: "x"}, {Who: "x", In: true, Level: 1, Why: "enable refused"},
@@ -201,9 +201,9 @@ func TestL98ResumeWords(t *testing.T) {
 	got := l98ResumeWords([]l98Attempt{
 		{Who: "break-glass over SSH", Why: "refused at login"},
 		{Who: "break-glass on the console", In: true, Level: 15, Lines: 40, Refused: 2, First: "aaa authorization commands 15 default group port49 local"},
-		{Who: "a port49 user over SSH", In: true, Level: 15, Lines: 40},
+		{Who: "a port49 user over SSH", In: true, Level: 15, Lines: 40, ReadBack: "all"},
 	})
-	for _, want := range []string{"break-glass over SSH: not in (refused at login)", "break-glass on the console: in at level 15, 2 of 40 lines refused, the first `aaa authorization commands 15 default group port49 local`", "a port49 user over SSH: in at level 15, the whole file went in (40 lines)"} {
+	for _, want := range []string{"break-glass over SSH: not in (refused at login)", "break-glass on the console: in at level 15, 2 of 40 lines refused, the first `aaa authorization commands 15 default group port49 local`", "a port49 user over SSH: in at level 15; the whole file went in (40 lines)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}

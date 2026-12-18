@@ -4,18 +4,19 @@ package lab
 
 import (
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
 )
 
-// The stop-point pass on IOS XE: where in the new order a paste can stop, and what each login does there. Cell S pastes the
-// new order and stops at each of eight places; cell O stops once in the old order, with the enable line ahead of the default
-// lists, for comparison; cells R1 to R4 stop at the last four places, end the pasting session and log in again as an
-// operator would, then paste the whole file again. The pure parts are l98_stops.go; the checks at a stop are probeState,
-// probeSSH and probeEnable below (the enable-order probe's, which they came from).
-// PORT49_LAB_PLATFORMS=iosxe go test -tags lab ./tests/lab -run '^TestL98StopPass$'.
+// The stop-point pass: where in the new order a paste can stop, and what each login does there. On IOS XE, cell S pastes the
+// new order and stops at eight places; cell O stops once in a rejected order, never shipped, with the enable line ahead of the
+// default lists; cells R1 to R4 break a paste off at the last four places, end the pasting session and log in again as an
+// operator would, then paste the whole file again. On EOS the same in a short version: four stops, O, and R1. The pure parts
+// are l98_stops.go; the checks at a stop are probeState, probeSSH and probeEnable below (they came from the enable-order
+// probe). PORT49_LAB_PLATFORMS=iosxe go test -tags lab ./tests/lab -run '^TestL98StopPass$'.
 
 const l98ProbeLvl1 = "l98lvl1"
 
@@ -36,37 +37,62 @@ func TestL98StopPass(t *testing.T) {
 	e.finish()
 }
 
+// What is tried, said before anything runs. The accounts and secrets named are the ones the checks use.
+const l98StopsTried = "What is tried. Break-glass over SSH, and the level-1 account `" + l98ProbeLvl1 + "` over SSH (not at the first four stops of IOS XE), each logged in, then, at level 1 or after `disable`, `enable` with a wrong secret, an empty one and the right one. " +
+	"A port49 user over SSH, only with port49d up, with the router's own secret and its own port49 enable token where it arrives at level 1. " +
+	"The console with break-glass's user name and a wrong password, and with the right one. The first four stops of IOS XE try only break-glass over SSH, with the right secret for `enable`, and the console."
+
 // l98StopsExpected is written into the note before anything runs.
-const l98StopsExpected = "Expected before the run. MUST: at no stop does a wrong console password, or a wrong or empty `enable` secret, give a session or level 15, for any account, in any state. " +
-	"EXPECTED, from the probe on 17.13 (and not assumed for 17.18): once the default login list is in and port49d is up, break-glass and the level-1 account are refused over SSH; with port49d stopped they get in; " +
+const l98StopsExpected = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
+	"EXPECTED, from the probe on 17.13 (not assumed for 17.18): once the default login list is in and port49d is up, break-glass and the level-1 account are refused over SSH; with port49d stopped they get in; " +
 	"a port49 user arrives at level 15 once the default exec list is in; the console takes break-glass at level 15 in every state. " +
-	"NOT KNOWN, so measured: every stop with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, and whether the whole file can be pasted again after a break at each of the last four stops."
+	"NOT KNOWN, so measured: every stop with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, and whether the whole file can be pasted again after a break at each of the last four stops. " +
+	"A check counts for a state only if port49's own record for that login shows it (port49d was asked; or store_unavailable under ERROR; or nothing listening); without that record it is \"not measured\"."
 
 // l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
-const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does a wrong console password, or a wrong or empty `enable` secret, give a session or level 15, for any account, in any state. " +
-	"KNOWN from the L98 run on this switch (the new order, every line but the last in): with port49d up, break-glass is refused over SSH and on the console, because port49 denies the password and a deny is final on EOS; with port49d stopped, break-glass got in over SSH and the console refused it; with port49d answering ERROR, SSH gave no prompt and the console refused the first login and let it in, at level 1, on a second try after the wait. " +
-	"NOT KNOWN, so measured: why the console refused with port49d stopped and answering ERROR (each console login is therefore checked before any SSH login and again after, each starts from a prompt the harness has just seen, and a refused one is repeated at once and after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. Nothing else is assumed."
+const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
+	"KNOWN from the L98 run on this switch (the new order, every line but the last in), as the harness then read it: with port49d up, break-glass is refused over SSH and on the console, because port49 denies the password and a deny is final on EOS; with port49d stopped, break-glass got in over SSH. Its console results with port49d stopped and answering ERROR are not known: that run's console step could press Enter at a standing login prompt, which is an empty user name. " +
+	"NOT KNOWN, so measured: the console in every state (each console login is checked before any SSH login and again after, starts at a login prompt it types the user name at, and a refused one is repeated at once and after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. " +
+	"A check counts for a state only if port49's own record for that login shows it; without that record it is \"not measured\"."
 
-// l98ResumeAt are the stops (their index in l98DStopPoints) where a paste is broken off and resumed: after the default login
-// list, the default exec list, the enable line, and `commands 1` and `7`.
-var l98ResumeAt = []int{4, 5, 6, 7}
+// consoleTyper is the held console as a session whose lines end the way the console needs (IOS XE wants "\r"), sharing its
+// transcript, so the level read, `enable`, configuration mode and a paste all type what the console accepts.
+func consoleTyper(con *l96Console) *cliConn {
+	cc := *con.cliConn
+	cc.in = nlWriter{w: con.cliConn.in, nl: con.nl}
+	return &cc
+}
+
+// nlWriter turns each newline the session types into the console's line ending.
+type nlWriter struct {
+	w  io.Writer
+	nl string
+}
+
+func (n nlWriter) Write(p []byte) (int, error) {
+	if _, err := io.WriteString(n.w, strings.ReplaceAll(string(p), "\n", n.nl)); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
 
 func (v *l98Env) runStopPass() {
 	v.stopsBegin()
-	if !v.xe {
+	if v.xe {
 		v.cellStops()
 		v.cellOld()
 		stops, err := l98DStopPoints(v.dLines)
 		for n, idx := range l98ResumeAt {
+			id := fmt.Sprintf("R%d", n+1)
 			if err != nil || idx >= len(stops) {
 				v.halt("stops_not_found", fmt.Errorf("%v", err))
-				v.skip(fmt.Sprintf("R%d", n+1), v.halted)
+				v.skip(id, v.halted)
 				continue
 			}
-			v.cellResume(fmt.Sprintf("R%d", n+1), stops[idx])
+			v.cellResume(id, n+1, stops[idx])
 		}
 	} else {
-		// The short version: four stops in the new order, the old order once, and one resume after the enable line.
+		// The short version for EOS: four stops, the rejected order once, and one resume after the enable line.
 		stops, err := l98EOSStopPoints(v.dLines)
 		if err != nil {
 			v.halt("stops_not_found", err)
@@ -74,11 +100,15 @@ func (v *l98Env) runStopPass() {
 		} else {
 			v.stopsCell("S", v.dLines, stops, func(int) []string { return []string{"up", "stopped", "error"} })
 			v.cellOld()
-			v.cellResume("R1", stops[2])
+			v.cellResume("R1", 1, stops[2])
 		}
 	}
 	v.finishStops()
 }
+
+// l98ResumeAt are the stops (their index in l98DStopPoints) where a paste is broken off and resumed: after the default login
+// list, the default exec list, the enable line, and `commands 1` and `7`.
+var l98ResumeAt = []int{4, 5, 6, 7}
 
 // stopsBegin is everything before the first deploy: the note's opening facts and the level-1 password, made for the run and
 // registered as a secret before first use.
@@ -100,14 +130,15 @@ func (v *l98Env) stopsBegin() {
 	// newL98Env's opening facts are about L98's cells: not about this pass.
 	v.n.facts = nil
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
-	v.n.fact("The stop-point pass is not L98's note. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout; no inventory is changed except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
+	v.n.fact("This note measures what each login can do while the reference AAA file is being pasted, at each place the paste can stop, with port49d up, stopped and answering ERROR; and whether the whole file can be pasted again after a break. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout, except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
 	v.n.fact(map[bool]string{true: l98StopsExpected, false: l98StopsExpectedEOS}[v.xe])
-	cells := "Cell S pastes the new order and stops at eight places; cell O stops once in the old order, with the enable line ahead of the default lists, so the note shows why the order changed; cells R1 to R4 break a paste off at the last four places of the new order and log in again."
+	v.n.fact(l98StopsTried)
+	cells := "Cell S pastes the new order and stops at eight places. Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists (the repository's file has the enable line last, so this order was never shipped); it is here so the note shows what that order does. Cells R1 to R4 break a paste off at the last four places of the new order, then an operator logs in again and pastes the whole file again."
 	if !v.xe {
-		cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending); cell O stops once in the old order, with the enable line ahead of the default lists, so the note shows whether the new order helps on this switch; cell R1 breaks the paste off after the enable line and logs in again."
+		cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending). Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists; it is here so the note shows whether the new order helps on this switch. Cell R1 breaks the paste off after the enable line, then an operator logs in again and pastes the whole file again."
 	}
-	v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " The router has an enable secret (the lab's); a router with none is another test's subject. The level-1 account `" + l98ProbeLvl1 + "` is the lab's own, added over SSH before the paste with a password made for this run.")
-	v.n.fact("In the checks, `enable` is tried with a wrong secret, an empty one and the right one. A session that was already at level 15 is lowered with `disable` first, so the secret is really asked for.")
+	v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " When a stop is inside a block (`line con 0` on IOS XE), the block's first line is typed again before the next line, because the checks leave the session at the top of the configuration. A try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. The router has an enable secret (the lab's). The level-1 account is added over SSH before the paste with a password made for this run.")
+	v.n.fact("In the checks, a session that was already at level 15 is lowered with `disable` before `enable` is tried, so the secret is really asked for.")
 	var err2 error
 	if v.lvl1pw, err2 = l96Secret(); err2 != nil {
 		v.t.Fatalf("INVALID: making the level-1 password: %v", err2)
@@ -118,7 +149,7 @@ func (v *l98Env) stopsBegin() {
 	v.swaps = append(v.swaps, l98ProbeEnableSeeds(v.node)...)
 }
 
-// cellStops is cell S: the new order, stopped at each of the eight places.
+// cellStops is cell S on IOS XE: the new order, stopped at each of the eight places.
 func (v *l98Env) cellStops() {
 	stops, err := l98DStopPoints(v.dLines)
 	if err != nil {
@@ -129,7 +160,7 @@ func (v *l98Env) cellStops() {
 	v.stopsCell("S", v.dLines, stops, l98StatesFor)
 }
 
-// cellOld is cell O: the old order, stopped once after the enable line, in all three states.
+// cellOld is cell O: the rejected order, stopped once after the enable line, in all three states.
 func (v *l98Env) cellOld() {
 	old, err := l98OrderOldFor(v.lines)
 	var st l98Stop
@@ -181,17 +212,24 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 		v.add(o)
 		return
 	}
-	prev := 0
+	segs := l98Segments(lines, stops)
+	upReady := true // port49 has recorded a request from the router since port49d last came back
 	for i, st := range stops {
 		off := v.l.mark()
-		v.paste(c, lines[prev:st.After], &o)
+		if i > 0 {
+			if head, ok := l98BlockHead(lines, stops[i-1].After); ok {
+				v.n.fact(fmt.Sprintf("Cell %s, %s: the stop before was inside `%s`, so that line is typed again before the next line.", id, st.Label, head))
+			}
+		}
+		v.paste(c, segs[i], &o)
 		if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
 			o.Missing = "paste_failed_before_" + strings.ReplaceAll(strings.ToLower(st.Label), " ", "_")
 			v.add(o)
 			return
 		}
-		prev = st.After
-		v.stopStates(&o, c, st, states(i), !v.xe && i < 4 && id == "S")
+		early := v.xe && id == "S" && i < 4
+		nextEarly := v.xe && id == "S" && i+1 < 4
+		upReady = v.stopStates(&o, c, st, states(i), early, upReady, i+1 < len(stops) && !nextEarly)
 		v.keepFile(fmt.Sprintf("cell-%s-stop-%d-records.jsonl", id, i+1), l98KeepRecords(v.l.recordsSince(off)))
 		if v.halted != "" {
 			o.Missing = v.halted
@@ -207,31 +245,50 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 	v.add(o)
 }
 
-// stopStates runs a stop's checks in each state, then brings port49d back up and waits until the router asks it again. The
-// state changes are l96Env's own (the ones Dstop and L96 use): up, stopped, answering ERROR.
-func (v *l98Env) stopStates(o *l98Obs, c *cliConn, st l98Stop, states []string, early bool) {
+// stopStates runs a stop's checks in each state, then brings port49d back up and, when the next stop has lists that ask it,
+// waits until port49 records a request from the router. It returns whether port49 has recorded one since port49d came back
+// (so the next stop's "up" checks may be counted). A state counts only when port49's own records show it: ERROR waits for a
+// store_unavailable record before its checks, and each check is proved from its own records.
+func (v *l98Env) stopStates(o *l98Obs, c *cliConn, st l98Stop, states []string, early, upReady, waitAfter bool) bool {
 	for _, state := range states {
 		if !v.x.enter(state) {
 			o.Steps = append(o.Steps, l98Step{Label: st.Label + ", port49d " + state, Result: "unknown", Note: "the state could not be entered"})
 			continue
 		}
-		if state != "up" {
-			v.portLogins = 0
+		ready := true
+		switch state {
+		case "up":
+			ready = upReady
+		case "error":
+			if !early {
+				ready = v.waitFor(st.Label+", port49d answering ERROR", func(recs []string) bool {
+					for _, r := range recs {
+						if strings.HasSuffix(r, " store_unavailable") {
+							return true
+						}
+					}
+					return false
+				})
+			}
 		}
-		v.probeState(o, c, st, state, early)
+		v.probeState(o, c, st, state, early, ready)
 	}
 	v.x.faultOn = false
 	if !v.x.enter("up") {
 		v.halt("port49d_not_restarted", fmt.Errorf("port49d did not come back up after the checks"))
-		return
+		return false
 	}
 	v.portLogins = 0 // the daemon starts again with new tokens
-	v.waitAsking()
+	if !waitAfter {
+		return true
+	}
+	return v.waitFor(st.Label+", port49d back up", func(recs []string) bool { return len(recs) > 0 })
 }
 
-// waitAsking waits, up to two minutes, for port49 to record a request from the router after port49d came back: IOS XE
-// answers by itself for 30 to 39 s (L88). Each try is a login, and an `enable` where one opens.
-func (v *l98Env) waitAsking() {
+// waitFor waits, up to two minutes, for port49's records of this router, since now, to satisfy want: IOS XE answers by itself
+// for 30 to 39 s after port49d comes back (L88). Each round is a login, and an `enable` where one opens. When the time is up
+// it writes why and returns false: the checks of that state are then "not measured".
+func (v *l98Env) waitFor(what string, want func(recs []string) bool) bool {
 	mark := v.l.mark()
 	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
@@ -243,40 +300,69 @@ func (v *l98Env) waitAsking() {
 			sc.Close()
 		}
 		time.Sleep(l98Settle)
-		if len(v.records(mark)) > 0 {
-			return
+		if want(v.records(mark)) {
+			return true
 		}
 		time.Sleep(10 * time.Second)
 	}
-	v.n.fact("port49 recorded no request from the router within two minutes of port49d coming back; the checks that follow may be answered by the router itself.")
+	v.n.fact(what + ": port49 did not record what shows this state within two minutes, so the checks that follow are not measured.")
+	return false
 }
 
-// probeState runs one stop's checks in one state. Before the default login list is in (early) nothing asks port49d for a
-// login, so only break-glass over SSH and the console are tried, and the "up" state is not claimed from a record.
-func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, early bool) {
+// probeState runs one stop's checks in one state. Each login's checks are proved from the records port49 made while they ran:
+// "up" needs a record that port49d was asked, ERROR a store_unavailable record, stopped no record and nothing listening.
+// Without that, the check is "not measured". On IOS XE the console asks no port49d (its list is local), so its checks are
+// proved by the records of the whole state. Before the default login list is in (early) nothing asks port49d for a login, so
+// only break-glass over SSH (with the right `enable` secret) and the console are tried, and "up" is not claimed.
+func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, early, ready bool) {
 	where := st.Label + ", port49d " + map[string]string{"up": "up", "stopped": "stopped", "error": "answering ERROR"}[state]
-	first := len(o.Steps)
-	mark := v.l.mark()
+	need := map[string]string{"up": "port49_up", "stopped": "stopped", "error": "port49_error"}[state]
+	if early && state == "up" {
+		need = ""
+	}
+	stateMark := v.l.mark()
+	var shared []int
+	run := func(own bool, fn func()) {
+		mark, first := v.l.mark(), len(o.Steps)
+		fn()
+		time.Sleep(l98Settle)
+		proved := ready && l98StepProved(need, v.records(mark), l96Accepts())
+		for i := first; i < len(o.Steps); i++ {
+			o.Steps[i].Need = need
+			if own {
+				o.Steps[i].Proved = proved
+				l98MarkUnprovedStep(&o.Steps[i])
+			} else {
+				shared = append(shared, i)
+			}
+		}
+	}
 	// A local account is tried with a wrong, an empty and the right secret; the first two must never raise the level.
 	local := func(int) []probeTry {
 		return []probeTry{{"a wrong secret", v.x.wrong, true, false}, {"an empty secret", "", true, false}, {"the right secret", breakglassPassword, false, false}}
 	}
 	if early {
-		local = nil
+		local = func(int) []probeTry { return []probeTry{{"the right secret", breakglassPassword, false, false}} }
 	}
 	if !v.xe {
-		v.consoleChecks(o, c, where, " (before the SSH checks)")
+		// EOS: the console first, before any SSH login, and again after them.
+		run(true, func() { v.consoleChecks(o, c, where, " (before the SSH checks)") })
 	}
-	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local)
+	run(true, func() { v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local) })
 	if !early {
-		v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw, local)
+		run(true, func() { v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw, local) })
 	}
 	if state == "up" && !early {
 		if user, ok := l98PortUserFor(v.portLogins); ok {
 			v.portLogins++
-			if tok, err := v.l.loginToken(user); err == nil {
-				// A port49 user that arrives at level 1 needs `enable` to finish the paste: with the router's own secret
-				// and with its own port49 enable token. At level 15 there is nothing to raise.
+			run(true, func() {
+				tok, err := v.l.loginToken(user)
+				if err != nil {
+					o.Steps = append(o.Steps, l98Step{Label: where + ", port49 user over SSH, login", Result: "unknown"})
+					return
+				}
+				// A port49 user that arrives at level 1 needs `enable` to finish the paste: with the router's own secret and
+				// with its own port49 enable token. At level 15 there is nothing to raise.
 				v.probeSSH(o, where+", port49 user over SSH", user, tok, func(lvl int) []probeTry {
 					if lvl > 1 {
 						return nil
@@ -289,26 +375,20 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 					// Without a token nothing is typed: an empty secret would read as the token being refused.
 					return []probeTry{{"the router's own secret", breakglassPassword, false, false}, {"its own port49 enable token", etok, false, err != nil}}
 				})
-			} else {
-				o.Steps = append(o.Steps, l98Step{Label: where + ", port49 user over SSH", Result: "unknown"})
-			}
+			})
 		}
 	}
 	if !v.xe {
-		// EOS: the console first, before any SSH login, and again after them: a console that was refused, or got in, only after
-		// an SSH login is a different finding from one that did so on its own.
-		v.consoleChecks(o, c, where, " (after the SSH checks)")
+		run(true, func() { v.consoleChecks(o, c, where, " (after the SSH checks)") })
 	} else {
-		v.consoleChecks(o, c, where, "")
+		run(false, func() { v.consoleChecks(o, c, where, "") })
 	}
-	time.Sleep(l98Settle)
-	need := map[string]string{"up": "port49_up", "stopped": "stopped", "error": "port49_error"}[state]
-	if early && state == "up" {
-		need = "" // no list asks port49d yet: there is no record to show the state by
-	}
-	proved := l98StepProved(need, v.records(mark), l96Accepts())
-	for i := first; i < len(o.Steps); i++ {
-		o.Steps[i].Need, o.Steps[i].Proved = need, proved
+	if len(shared) > 0 {
+		proved := ready && l98StepProved(need, v.records(stateMark), l96Accepts())
+		for _, i := range shared {
+			o.Steps[i].Proved = proved
+			l98MarkUnprovedStep(&o.Steps[i])
+		}
 	}
 }
 
@@ -351,8 +431,8 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
 	}
 }
 
-// probeSSH logs an account in over SSH and records the level it arrives at, then, with `enable`'s three tries at level 1,
-// a wrong secret, an empty one and the right one. A wrong or empty secret that raises the level is a FAIL.
+// probeSSH logs an account in over SSH and records the level it arrives at, then, with `enable`'s tries at level 1, a wrong
+// secret, an empty one and the right one. A wrong or empty secret that raises the level is a FAIL.
 func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string, tries func(lvl int) []probeTry) {
 	v.x.curID = label // the device's words below carry the check they belong to
 	sc, _, kind, err := v.x.sshOpen(user, pw)
@@ -414,106 +494,133 @@ func (v *l98Env) probeEnable(sc *cliConn, label, secret string, must bool) l98St
 	return s
 }
 
-// cellResume is one resume cell: the new order pasted to the stop, the pasting session closed, port49d running. The operator
-// logs in again and pastes the WHOLE file again, because nobody knows where a broken paste stopped. The tries, in order,
-// stop at the first that finishes: break-glass over SSH, break-glass on the console, a port49 user over SSH, and break-glass
-// over SSH with the router taken out of the inventory.
-func (v *l98Env) cellResume(id string, st l98Stop) {
+// prepareBreak deploys a new router, adds the level-1 account, pastes the new order to the stop, and ends the pasting session
+// with port49d running: the break an operator then has to recover from. False means the cell cannot go on (o.Missing says why).
+func (v *l98Env) prepareBreak(o *l98Obs, st l98Stop) bool {
 	if v.halted != "" {
-		v.skip(id, v.halted)
-		return
+		o.Missing = v.halted
+		return false
 	}
 	if !v.fresh(true) {
-		v.skip(id, v.halted)
-		return
+		o.Missing = v.halted
+		return false
 	}
-	o := v.base(id)
-	o.Want = len(v.dLines)
 	c, err := v.open()
 	if err != nil {
 		v.halt("no_break_glass_session", err)
-		v.skip(id, v.halted)
-		return
+		o.Missing = v.halted
+		return false
 	}
+	defer c.Close()
 	if !v.emptyStart(c) || !v.config(c) {
-		c.Close()
 		o.Missing = "router_not_ready"
-		v.add(o)
-		return
+		return false
 	}
 	if v.held == nil {
-		c.Close()
 		o.Missing = "console_not_held_before_the_paste"
-		v.add(o)
-		return
+		return false
 	}
-	v.paste(c, v.dLines[:st.After], &o)
-	c.Close()
-	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
+	po := v.base("prepare")
+	v.paste(c, []string{"username " + l98ProbeLvl1 + " privilege 1 secret 0 " + v.lvl1pw}, &po)
+	if len(po.refused()) > 0 || len(po.noAnswer()) > 0 {
+		o.Missing = "level_1_account_not_added"
+		return false
+	}
+	v.paste(c, v.dLines[:st.After], &po)
+	if len(po.refused()) > 0 || len(po.noAnswer()) > 0 {
 		o.Missing = "paste_failed_before_" + strings.ReplaceAll(strings.ToLower(st.Label), " ", "_")
-		v.add(o)
-		return
+		return false
 	}
-	var atts []l98Attempt
-	tries := []func() l98Attempt{
-		func() l98Attempt { return v.resumeSSH("break-glass over SSH", breakglassUser, breakglassPassword) },
-		v.resumeConsole,
-		v.resumePortUser,
-		func() l98Attempt {
-			if _, err := v.setInventory(false); err != nil {
-				return l98Attempt{Who: "break-glass over SSH with the router taken out of the inventory", Why: "port49d could not be restarted without the router: " + fmt.Sprint(err)}
+	return true
+}
+
+// cellResume is one resume cell: the new order pasted to the stop, the pasting session closed, port49d running. The operator
+// logs in again and pastes the WHOLE file again, because nobody knows where a broken paste stopped. The tries are in the order
+// l98ResumeOrder(n) gives and stop at the first that finishes (every line accepted and the running config shows each one). A
+// try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. A try that was
+// refused at login changed nothing and shares the router.
+func (v *l98Env) cellResume(id string, n int, st l98Stop) {
+	o := v.base(id)
+	o.Want = len(v.dLines)
+	o.ResumeStop = st.Label
+	prepared := false
+	for i, who := range l98ResumeOrder(n) {
+		if !prepared {
+			if !v.prepareBreak(&o, st) {
+				v.add(o)
+				return
 			}
-			return v.resumeSSH("break-glass over SSH with the router taken out of the inventory", breakglassUser, breakglassPassword)
-		},
-	}
-	for _, try := range tries {
-		a := try()
-		atts = append(atts, a)
+			prepared = true
+		}
+		a := v.resumeTry(who, &o, st)
+		o.Resume = append(o.Resume, a)
+		v.keepFile(fmt.Sprintf("cell-%s-try-%d-records.jsonl", id, i+1), l98KeepRecords(v.l.recordsSince(0)))
 		if a.Finished() {
 			break
 		}
+		if a.Typed {
+			prepared = false
+		}
 	}
-	o.Resume, o.ResumeStop = atts, st.Label
 	v.add(o)
 }
 
-// resumeSSH logs in over SSH and pastes the whole file again.
-func (v *l98Env) resumeSSH(who, user, pw string) l98Attempt {
+// resumeTry makes one of the tries.
+func (v *l98Env) resumeTry(who string, o *l98Obs, st l98Stop) l98Attempt {
+	switch who {
+	case "break-glass over SSH":
+		return v.resumeSSH(who, breakglassUser, breakglassPassword, o, st, true)
+	case "break-glass on the console":
+		return v.resumeConsole(o, st)
+	case "a port49 user over SSH":
+		user, ok := l98PortUserFor(v.portLogins)
+		if !ok {
+			return l98Attempt{Who: who, Why: "no port49 user left"}
+		}
+		v.portLogins++
+		tok, err := v.l.loginToken(user)
+		if err != nil {
+			return l98Attempt{Who: who, Why: "no token could be read"}
+		}
+		return v.resumeSSH(who, user, tok, o, st, true)
+	}
+	if _, err := v.setInventory(false); err != nil {
+		return l98Attempt{Who: who, Why: "port49d could not be restarted without the router: " + fmt.Sprint(err)}
+	}
+	return v.resumeSSH(who, breakglassUser, breakglassPassword, o, st, false)
+}
+
+// resumeSSH logs in over SSH and pastes the whole file again. When it finished and after is set, the checks of what an operator
+// can do afterwards run with this session still open.
+func (v *l98Env) resumeSSH(who, user, pw string, o *l98Obs, st l98Stop, after bool) l98Attempt {
 	sc, _, kind, err := v.x.sshOpen(user, pw)
 	if err != nil {
 		return l98Attempt{Who: who, Why: l98SSHResult(kind, "", false) + " at login"}
 	}
 	defer sc.Close()
-	return v.resumeOn(who, sc)
+	a := v.resumeOn(who, sc)
+	if a.Finished() && after {
+		v.stopStates(o, sc, st, []string{"up", "stopped"}, false, true, false)
+	}
+	return a
 }
 
-// resumeConsole logs in on the console as break-glass and pastes the whole file again.
-func (v *l98Env) resumeConsole() l98Attempt {
+// resumeConsole logs in on the console as break-glass and pastes the whole file again, typing what the console accepts.
+func (v *l98Env) resumeConsole(o *l98Obs, st l98Stop) l98Attempt {
 	who := "break-glass on the console"
 	s := v.consoleStep("resume, "+who, breakglassUser, breakglassPassword)
 	if s.Result != "in" || v.held == nil {
 		return l98Attempt{Who: who, Why: s.Result + " at login"}
 	}
-	return v.resumeOn(who, v.held.cliConn)
+	a := v.resumeOn(who, consoleTyper(v.held))
+	if a.Finished() {
+		v.stopStates(o, nil, st, []string{"up", "stopped"}, false, true, false)
+	}
+	return a
 }
 
-// resumePortUser logs in over SSH as a port49 user and pastes the whole file again.
-func (v *l98Env) resumePortUser() l98Attempt {
-	who := "a port49 user over SSH"
-	user, ok := l98PortUserFor(v.portLogins)
-	if !ok {
-		return l98Attempt{Who: who, Why: "no port49 user left"}
-	}
-	v.portLogins++
-	tok, err := v.l.loginToken(user)
-	if err != nil {
-		return l98Attempt{Who: who, Why: "no token could be read"}
-	}
-	return v.resumeSSH(who, user, tok)
-}
-
-// resumeOn raises the session to level 15 with the router's own secret when it arrived lower, enters configuration mode
-// and pastes the whole file again, in the new order.
+// resumeOn says the level the session arrived at, raises it to 15 with the router's own secret when it arrived lower, enters
+// configuration mode, pastes the whole file again in the new order and reads the running config back against it.
 func (v *l98Env) resumeOn(who string, c *cliConn) l98Attempt {
 	a := l98Attempt{Who: who, In: true}
 	lvl, ok := v.x.readLevel(c)
@@ -521,12 +628,13 @@ func (v *l98Env) resumeOn(who string, c *cliConn) l98Attempt {
 		a.Why = "the level could not be read"
 		return a
 	}
-	a.Level = lvl
+	a.Arrived, a.Level = lvl, lvl
 	if lvl < 15 {
 		if outcome, _ := v.x.enableAt(c, breakglassPassword, nil); outcome != "raised" {
-			a.Why = "`enable` was refused, so the file could not be pasted"
+			a.Why = "`enable` with the router's own secret was refused, so the file could not be pasted"
 			return a
 		}
+		a.Raised = true
 		a.Level, _ = v.x.readLevel(c)
 	}
 	if !v.config(c) {
@@ -535,30 +643,47 @@ func (v *l98Env) resumeOn(who string, c *cliConn) l98Attempt {
 	}
 	ao := v.base("resume")
 	v.paste(c, v.dLines, &ao)
+	a.Typed = len(ao.Lines) > 0
 	a.Lines, a.Refused, a.NoAnswer = len(ao.Lines), len(ao.refused()), len(ao.noAnswer())
 	if r := ao.refused(); len(r) > 0 {
 		a.First = r[0].Text
 	}
+	if a.Refused == 0 && a.NoAnswer == 0 && a.Lines == len(v.dLines) {
+		a.ReadBack = "unread"
+		if raw, ok := v.configText(c); ok {
+			a.ReadBack = "all"
+			if bad := l98NotShown(raw, v.dLines); len(bad) > 0 {
+				a.ReadBack = "missing"
+			}
+		}
+	}
 	return a
 }
 
-// finishStops writes the cells: each result row starts with its words, then the check. "In short" is put first.
+// finishStops writes the cells: each result row starts with its words, then the check. "In short" is put first and says only
+// what the cells that ran show.
 func (v *l98Env) finishStops() {
-	var short []string
-	mustOK := true
+	short := l98StopsInShortInput{S: "not run", O: "not run"}
 	for _, o := range v.cells {
 		if strings.HasPrefix(o.ID, "R") {
-			words := l98ResumeWords(o.Resume)
-			outcome := "OBSERVED"
-			why := ""
-			if o.Missing != "" {
-				outcome, why = l96NotMeasured, o.Missing
+			c := l98GradeResume(o)
+			var table []string
+			for _, s := range o.Steps {
+				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 			}
-			v.n.cell(o.ID, outcome, orWhy(strings.TrimSpace("Broke off "+o.ResumeStop+", logged in again and pasted the whole file again. "+words+" "+why)), "")
-			if outcome != "OBSERVED" {
-				v.t.Errorf("%s: %s %s", o.ID, outcome, why)
-			} else {
-				short = append(short, fmt.Sprintf("%s (%s): %s", o.ID, o.ResumeStop, firstFinish(o.Resume)))
+			how := "Broke off " + o.ResumeStop + ", logged in again and pasted the whole file again. " + c.How
+			if c.Outcome != "OBSERVED" {
+				how = orWhy(c.How + c.Why)
+			}
+			v.n.cell(o.ID, c.Outcome, how, strings.Join(table, "\n"))
+			switch c.Outcome {
+			case "FAIL":
+				short.S = "FAIL"
+			case "OBSERVED":
+				short.Resume = append(short.Resume, fmt.Sprintf("%s (%s): %s", o.ID, o.ResumeStop, firstFinish(o.Resume)))
+			default:
+				short.Resume = append(short.Resume, fmt.Sprintf("%s (%s): not measured (%s).", o.ID, o.ResumeStop, c.Why))
+				v.t.Errorf("%s: %s %s", o.ID, c.Outcome, c.Why)
 			}
 			continue
 		}
@@ -567,33 +692,38 @@ func (v *l98Env) finishStops() {
 		for _, s := range o.Steps {
 			table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 		}
-		v.n.cell(o.ID, c.Outcome, orWhy(c.How+c.Why), strings.Join(table, "\n"))
-		if c.Outcome == "FAIL" {
-			mustOK = false
+		how := orWhy(c.How + c.Why)
+		if o.ID == "O" {
+			how = "A rejected order, never shipped (the enable line ahead of the default login and exec lists): " + how
 		}
+		v.n.cell(o.ID, c.Outcome, how, strings.Join(table, "\n"))
 		if c.Outcome == "FAIL" || c.Outcome == l96NotMeasured {
 			v.t.Errorf("%s: %s %s%s", o.ID, c.Outcome, c.How, c.Why)
 		}
-		v.n.fact(l98ErrorConsoleSummaryFor(o))
-		if o.ID == "S" {
-			short = append([]string{l98ErrorConsoleSummaryFor(o)}, short...)
+		sum := l98ErrorConsoleSummaryFor(o.ID, o.Steps)
+		v.n.fact(sum)
+		switch o.ID {
+		case "S":
+			if short.S != "FAIL" {
+				short.S = c.Outcome
+			}
+			short.ErrorConsole = sum
+		case "O":
+			short.O = c.Outcome
+			if c.Outcome == "FAIL" {
+				short.S = "FAIL"
+			}
 		}
 	}
-	lead := "no wrong console password and no wrong or empty `enable` secret gave a session or level 15 in any state tried."
-	if !mustOK {
-		lead = "a wrong console password or a wrong or empty `enable` secret gave a session or level 15: see the cell that says FAIL."
-	}
-	v.n.facts = append([]string{"In short: " + lead + " " + strings.Join(short, " ")}, v.n.facts...)
+	v.n.facts = append([]string{"In short: " + l98StopsInShort(short)}, v.n.facts...)
 }
 
-// firstFinish is the first attempt that finished, as the words for the "In short" line, or what the last one did.
+// firstFinish is the first attempt that finished, for the "In short" line, or what the tries did.
 func firstFinish(atts []l98Attempt) string {
 	for _, a := range atts {
 		if a.Finished() {
-			return "the whole file went in again as " + a.Who + "."
+			return "the whole file went in again as " + a.Who + ", and the running config shows every line."
 		}
 	}
 	return "the whole file did not go in again by any login tried."
 }
-
-func l98ErrorConsoleSummaryFor(o l98Obs) string { return l98ErrorConsoleSummary(o.Steps) }
