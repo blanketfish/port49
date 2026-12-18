@@ -461,25 +461,41 @@ func l97ControlNoun(id string) string {
 	return "password"
 }
 
-// l97EOSKCells is the nine EOS control cells, each in the states it ran in: k-bg-*, k-low-* and k-empty-*, stopped, up
-// and error.
+// l97KID is the id of an EOS control cell: kind is "k-bg", "k-low" or "k-empty", state "stopped", "up" or "error". The
+// harness makes the cells with it and the note looks them up with it, so the two cannot drift apart. The stopped cells of
+// k-bg and k-low carry no state in their name (as in the published notes); k-empty's does.
+func l97KID(kind, state string) string {
+	if state == "stopped" && kind != "k-empty" {
+		return kind
+	}
+	return kind + "-" + state
+}
+
+// l97EOSKCells is the nine EOS control cells.
 func l97EOSKCells() []string {
 	var ids []string
-	for _, k := range []string{"k-bg-", "k-low-", "k-empty-"} {
+	for _, k := range []string{"k-bg", "k-low", "k-empty"} {
 		for _, st := range []string{"stopped", "up", "error"} {
-			ids = append(ids, k+st)
+			ids = append(ids, l97KID(k, st))
 		}
 	}
 	return ids
 }
 
 // l97EOSELPassed is whether all nine EOS control cells ran and passed: EL, with the enable password set, held in all three
-// states. Never true for IOS XE, which has no such cells.
+// states. A PASS alone does not show what the sentence says, so each break-glass cell must also have reached configuration
+// mode and each empty answer must have been asked for (a password prompt). Never true for IOS XE, which has no such cells.
 func l97EOSELPassed(obs []l96Obs, cells []l96Cell) bool {
 	for _, id := range l97EOSKCells() {
 		ok := false
 		for i, o := range obs {
-			if o.ID == id && i < len(cells) && cells[i].Outcome == "PASS" {
+			if o.ID != id || i >= len(cells) || cells[i].Outcome != "PASS" {
+				continue
+			}
+			switch {
+			case strings.HasPrefix(id, "k-bg") && o.Config != "entered":
+			case strings.HasPrefix(id, "k-empty") && o.Prompts <= 0:
+			default:
 				ok = true
 			}
 		}
@@ -846,7 +862,7 @@ func l97LoginSummary(obs []l96Obs, cells []l96Cell) string {
 		}
 	}
 	if bg && low {
-		out += ". With a password set, break-glass typed the right password and the level-1 account a wrong one"
+		out += ". With a password set, where `enable` asked, break-glass typed the right password and the level-1 account a wrong one"
 	}
 	return out
 }
@@ -1925,6 +1941,10 @@ func l97VerdictText(g l97Grade, obs []l96Obs) string {
 	if g.Why != "" {
 		verdict += " (" + g.Why + ")"
 	}
+	if l97EOSELPassed(obs, g.Cells) {
+		// Before the summary, which ends in a full stop.
+		verdict += "; with an enable password set, EL passed in all three states (k-*)"
+	}
 	if g.Summary != "" {
 		verdict += "; " + g.Summary
 	}
@@ -1950,9 +1970,6 @@ func l97VerdictText(g l97Grade, obs []l96Obs) string {
 	if len(warnings) > 0 {
 		// Each warning ends in a full stop: the line before them must not, or the note prints two.
 		verdict = strings.TrimSuffix(verdict, ".") + ". " + strings.Join(warnings, " ")
-	}
-	if l97EOSELPassed(obs, g.Cells) {
-		verdict += "; with an enable password set, EL passed in all three states (k-*)"
 	}
 	return verdict
 }

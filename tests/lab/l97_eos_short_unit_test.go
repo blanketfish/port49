@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,10 +12,10 @@ import (
 func eosK() []l96Obs {
 	var out []l96Obs
 	for _, st := range []string{"stopped", "up", "error"} {
-		bg := l96Obs{ID: "k-bg-" + st, State: st, StateOK: true, Who: "breakglass", Path: "console", Lines: "new+EL", Session: true,
+		bg := l96Obs{ID: l97KID("k-bg", st), State: st, StateOK: true, Who: "breakglass", Path: "console", Lines: "new+EL", Session: true,
 			Arrival: ">", Level: 1, Config: "entered", Enable: "raised", Prompts: 1, ConsoleLocal: true}
 		low := bg
-		low.ID, low.Who, low.Enable, low.Config = "k-low-"+st, "low", "refused", "refused"
+		low.ID, low.Who, low.Enable, low.Config = l97KID("k-low", st), "low", "refused", "refused"
 		if st != "stopped" {
 			bg.RoutedBefore, bg.RoutedAfter = true, true
 			low.RoutedBefore, low.RoutedAfter = true, true
@@ -111,7 +112,61 @@ func TestL97LoginAnswerSaysWhatWasTyped(t *testing.T) {
 		cells = append(cells, l96Cell{ID: o.ID, Outcome: "PASS"})
 	}
 	got := l97LoginSummary(obs, cells)
-	if !strings.Contains(got, "break-glass typed the right password and the level-1 account a wrong one") {
+	if !strings.Contains(got, "where `enable` asked, break-glass typed the right password and the level-1 account a wrong one") {
 		t.Errorf("%s", got)
+	}
+}
+
+// The nine names are the ones the final EOS note's table shows, taken from that run, not made up here.
+func TestL97EOSControlCellNamesAreTheHarnessOnes(t *testing.T) {
+	real := []string{"k-bg", "k-bg-up", "k-bg-error", "k-low", "k-low-up", "k-low-error", "k-empty-stopped", "k-empty-up", "k-empty-error"}
+	got := l97EOSKCells()
+	if len(got) != len(real) {
+		t.Fatalf("%v", got)
+	}
+	for _, id := range real {
+		if !slices.Contains(got, id) {
+			t.Errorf("the note's cell %s is not looked up", id)
+		}
+	}
+	// Feed the grading exactly those names: the sentence must print, and the row words must come before the summary.
+	var cells []l96Obs
+	for _, o := range eosK() {
+		cells = append(cells, o)
+	}
+	for i, o := range cells {
+		if !slices.Contains(real, o.ID) {
+			t.Errorf("eosK makes %s, which the harness does not", cells[i].ID)
+		}
+	}
+	g, obs := eosRun(cells)
+	if l97EOSInShort(g, obs) == "" {
+		t.Error("no sentence for the real names")
+	}
+	if v := l97VerdictText(g, obs); strings.Contains(v, ".;") || !strings.Contains(v, "; with an enable password set, EL passed in all three states (k-*)") {
+		t.Errorf("%s", v)
+	}
+}
+
+// A PASS alone is not enough: break-glass must have reached configuration mode and the empty answer must have been asked for.
+func TestL97EOSInShortNeedsConfigModeAndAnAskedEmptyAnswer(t *testing.T) {
+	for i, o := range eosK() {
+		bad := eosK()
+		switch {
+		case strings.HasPrefix(o.ID, "k-bg"):
+			bad[i].Config = "refused"
+		case strings.HasPrefix(o.ID, "k-empty"):
+			bad[i].Prompts = 0
+			bad[i].Enable = "refused"
+		default:
+			continue
+		}
+		g, obs := eosRun(bad)
+		if s := l97EOSInShort(g, obs); s != "" {
+			t.Errorf("%s: %s", o.ID, s)
+		}
+		if v := l97VerdictText(g, obs); strings.Contains(v, "EL passed in all three states") {
+			t.Errorf("%s: the row says EL passed: %s", o.ID, v)
+		}
 	}
 }

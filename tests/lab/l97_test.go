@@ -817,18 +817,18 @@ func (x *l96Env) l97EOS() l97Run {
 				cells = append(cells, x.l97EOSBackOutMissing(m)...)
 			} else {
 				cells = append(cells,
-					x.cellConsole("k-bg", "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
-					x.cellConsole("k-low", "new+EL", "stopped", l88DenyUser, x.pw, "low"))
+					x.cellConsole(l97KID("k-bg", "stopped"), "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
+					x.cellConsole(l97KID("k-low", "stopped"), "new+EL", "stopped", l88DenyUser, x.pw, "low"))
 				// The setup the EOS file tells operators to use (EL with the enable password set), with port49 up and with its
 				// store down. The router answers by itself, so each cell is proved on both sides (k-*-up, k-*-error).
 				for _, st := range []string{"up", "error"} {
 					cells = append(cells,
-						x.cellConsole("k-bg-"+st, "new+EL", st, breakglassUser, breakglassPassword, "breakglass"),
-						x.cellConsole("k-low-"+st, "new+EL", st, l88DenyUser, x.pw, "low"))
+						x.cellConsole(l97KID("k-bg", st), "new+EL", st, breakglassUser, breakglassPassword, "breakglass"),
+						x.cellConsole(l97KID("k-low", st), "new+EL", st, l88DenyUser, x.pw, "low"))
 				}
 				// An empty answer, typed by the level-1 account with the enable password set, must be refused in every state.
 				for _, st := range []string{"stopped", "up", "error"} {
-					cells = append(cells, x.cellConsole("k-empty-"+st, "new+EL", st, l88DenyUser, x.pw, "low"))
+					cells = append(cells, x.cellConsole(l97KID("k-empty", st), "new+EL", st, l88DenyUser, x.pw, "low"))
 				}
 				x.l97SanitizedFact()
 				// The file's back-out, from EL complete: the enable line off, then the login line.

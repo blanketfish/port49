@@ -1128,10 +1128,13 @@ func TestL97EveryEnableCellTypesEnable(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := map[string]bool{}
-	for _, m := range regexp.MustCompile(`cellConsole\((?:"([a-z]+)[0-9]*-|(prefix)\+)`).FindAllStringSubmatch(string(src), -1) {
-		if m[2] != "" {
+	for _, m := range regexp.MustCompile(`cellConsole\((?:"([a-z]+)[0-9]*-|l97KID\("([a-z]+)-[a-z]+"|(prefix)\+)`).FindAllStringSubmatch(string(src), -1) {
+		switch {
+		case m[3] != "":
 			used["v"] = true
-		} else {
+		case m[2] != "":
+			used[m[2]] = true // a control cell named through l97KID
+		default:
 			used[m[1]] = true
 		}
 	}
