@@ -34,7 +34,7 @@ How to limit the risk:
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
-      `broker.state_dir`), so an edit applied by a Helm upgrade or `systemctl restart` pages too.
+      `broker.state_dir`), so an edit that arrives with `systemctl restart` or a new pod pages too.
     - A process's first start has nothing to compare with.
     - A restore from backup brings an older copy back, so the first start after it reports the changes since the
       backup again.
