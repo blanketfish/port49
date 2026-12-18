@@ -634,29 +634,13 @@ Once the source's `transport` is `tls`, deleting the field, or removing `transpo
     A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
     `transport` is `tcp`.
 
-### Making the signing key
+### Setting it up
 
-Make the signing key once, on the service's host: `port49d key inventory --dir /etc/port49-inventory`. It writes
-`signing.key` (0600, the service's `signing_key_file`) and `signing.pub` (copy it to each port49d's
-`verify_key_files`), never over an old one, and prints the key's id.
+[First sync](../operate/first-sync.md) has the steps: the token, the certificate and the signing key, the configs, and the move from a file.
 
-### Pointing port49d at the service
-
-```yaml
-inventory:
-  service:
-    url: https://port49-inventory.example.com:8443
-    verify_key_files: [/etc/port49/inventory-signing.pub]
-```
-
-port49d shows the service the certificate it shows etcd, and checks the service's certificate with etcd's CA. If your service uses
-another CA, or your stores are in memory, set `ca_file`, `tls_cert_file` and `tls_key_file` too. The broker takes the same two
-keys in `port49-broker.yaml`.
-
-`state_dir` (by default `/var/lib/port49/inventory`) holds the last bundle port49d applied, so a restart needs no service
-([the other keys](../reference/config/port49d.md)). A file `sequence_went_back` there means that the service
-[was restored or lost its state](#changed-keys). port49d removes it. List two `verify_key_files` while the service's signing key
-rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
+port49d and the broker save the last inventory they applied in [`state_dir`](../reference/config/port49d.md#inventory-service-state_dir), so a
+restart needs no service. A file `sequence_went_back` there means that the service
+[was restored or lost its state](#changed-keys). port49d removes it.
 
 If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
 [alerts](../reference/alerts.md#inventory) tell you the service is failing, its bundle is refused or its snapshot is

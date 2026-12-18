@@ -1146,7 +1146,7 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 Example:
 
 ```sh
-sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory
+sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 
 Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.

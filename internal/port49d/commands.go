@@ -152,7 +152,7 @@ var commandExamples = map[string]string{
 	"port49d check-config":             "sudo -u port49d port49d check-config",
 	"port49d key sealing":              "sudo port49d key sealing",
 	"port49d key device":               "sudo port49d key device leafs-v1",
-	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory",
+	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing",
 	"port49d keys-diagnose":            "sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap",
 	"port49d store-roles":              "port49d store-roles",
 	"port49d store-status":             "port49d store-status",

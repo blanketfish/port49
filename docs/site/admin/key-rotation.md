@@ -405,8 +405,14 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-Make the new pair with `port49d key inventory --dir <new dir>`. It refuses a directory that already holds one. Then, in this
-order:
+Make the new pair in a new directory, as the service's user. The command refuses a directory that already holds one:
+
+```sh
+sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
+sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing-2
+```
+
+Then, in this order:
 
 1. Add the new public key to `inventory.service.verify_key_files` of every port49d and broker that reads from the service, and send
    them SIGHUP.
