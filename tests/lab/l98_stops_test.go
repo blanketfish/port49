@@ -100,6 +100,7 @@ func (v *l98Env) runStopPass() {
 			}
 			v.cellResume(id, n+1, stops[idx])
 		}
+		v.cellXB()
 	} else {
 		// The short version for EOS: four stops, the rejected order once, and one resume after the enable line.
 		stops, err := l98EOSStopPoints(v.dLines)
@@ -230,6 +231,21 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 		v.add(o)
 		return
 	}
+	if id == "XB" {
+		// The back-out starts from a router that took the whole file in the new order, pasted here with no checks.
+		pre := v.base("XBfile")
+		v.paste(c, v.dLines, &pre)
+		if len(pre.refused()) > 0 || len(pre.noAnswer()) > 0 || len(pre.Lines) < len(v.dLines) {
+			o.Missing = "the_file_was_not_pasted_before_the_back_out"
+			v.add(o)
+			return
+		}
+		if !v.config(c) {
+			o.Missing = "no_configuration_mode_for_the_back_out"
+			v.add(o)
+			return
+		}
+	}
 	segs := l98Segments(lines, stops)
 	upReady := true // port49 has recorded a request from the router since port49d last came back
 	for i, st := range stops {
@@ -245,7 +261,9 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			v.add(o)
 			return
 		}
-		early := v.xe && id == "S" && i < 4
+		// Early: nothing asks port49d yet (cell S before its default login list) or any more (the back-out once the default
+		// login list is `local`): the "up" checks count with no proof of the state.
+		early := v.xe && ((id == "S" && i < 4) || (id == "XB" && i >= 4))
 		// After the states port49d is brought back up and the next stop's "up" checks need port49 to have recorded a request:
 		// only a router whose lists are in (not early) asks it, so only then is it waited for here.
 		// The default login list asks port49d for every login from the fifth stop of cell S on (and from the first on EOS); in
@@ -263,6 +281,9 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			v.add(o)
 			return
 		}
+	}
+	if id == "XB" {
+		v.xbEnd(&o, c)
 	}
 	v.add(o)
 }
@@ -759,6 +780,19 @@ func (v *l98Env) finishStops() {
 			default:
 				short.Resume = append(short.Resume, fmt.Sprintf("%s (%s): not measured (%s).", o.ID, o.ResumeStop, c.Why))
 				v.t.Errorf("%s: %s %s", o.ID, c.Outcome, c.Why)
+			}
+			continue
+		}
+		if o.ID == "XB" {
+			// The whole IOS XE back-out: its own row, observed, outside what cells S and O decide.
+			outcome, how, why := l98XBRow(o, v.xbStops)
+			var table []string
+			for _, s := range o.Steps {
+				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
+			}
+			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n"))
+			if outcome != "OBSERVED" {
+				v.t.Errorf("XB: %s %s", outcome, why)
 			}
 			continue
 		}

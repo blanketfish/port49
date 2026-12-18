@@ -197,7 +197,7 @@ type fakeAuth struct {
 // consoleOpen is true when the IOS XE console asks for nothing: `aaa new-model` is in, and neither the default login list nor
 // the console's own is (G, both versions).
 func (r *fakeRouter) consoleOpen() bool {
-	return r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") && !r.has("aaa authentication login default group port49")
+	return r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") && !r.has("aaa authentication login default ")
 }
 
 // level is the level a login arrives at. Each rule names where it comes from; "not measured" says it is a guess.
@@ -215,7 +215,7 @@ func (r *fakeRouter) level(console bool) int {
 		return 1
 	case console:
 		return 1
-	case !r.has("aaa authorization exec default group port49"):
+	case !r.has("aaa authorization exec default "):
 		return 1
 	}
 	return 15
@@ -250,7 +250,7 @@ func (r *fakeRouter) authenticate(user, pw string, console bool) fakeAuth {
 		list = false
 	}
 	if !list {
-		if console && r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") {
+		if console && r.consoleOpen() {
 			return fakeAuth{ok: true, level: 1, open: true}
 		}
 		return own()
@@ -675,6 +675,17 @@ func (s *fakeSess) config(line, t string) {
 		r.lines = kept
 		s.reply()
 		return
+	}
+	// A default list is replaced by a new one for the same method, as a real router does.
+	if f := strings.Fields(t); len(f) >= 5 && f[0] == "aaa" && f[3] == "default" && (f[1] == "authentication" || f[1] == "authorization" && f[2] == "exec") {
+		key := strings.Join(f[:4], " ")
+		var kept []string
+		for _, ln := range r.lines {
+			if !strings.HasPrefix(ln, key+" ") {
+				kept = append(kept, ln)
+			}
+		}
+		r.lines = kept
 	}
 	for _, p := range []string{"tacacs server ", "aaa group server tacacs+ ", "line con 0"} {
 		if strings.HasPrefix(t, p) {

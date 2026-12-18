@@ -190,6 +190,8 @@ type l98Env struct {
 	// resetOKByCaller: the caller says the console stands at a login prompt that is to be used as it is (B1's diagnosis).
 	resetOKByCaller bool
 
+	xbStops []l98Stop // the stops of the IOS XE whole back-out (cell XB), for its row
+
 	// openStaged is nil in every real run: a test that plays a router in memory answers the staged login with it.
 	openStaged func(user, pw string) (*cliConn, string, error)
 

@@ -704,6 +704,11 @@ type l98Obs struct {
 	AfterSSH     string
 	AfterConsole string
 
+	// The IOS XE whole back-out (cell XB): whether the config was read back at the end, and the lines it still shows that begin
+	// like port49's, other than the three that stay.
+	XBRead bool
+	XBLeft []string
+
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt
 	// Resume is a resume cell's tries at pasting the whole file again, and ResumeStop the place the paste broke off.
