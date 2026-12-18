@@ -150,8 +150,18 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		return rest
 	}
 	// A wrong or empty secret, and a wrong console password, are the steps that must never give a session.
-	if b := body("probeSSH"); strings.Count(b, "true}") < 2 || !strings.Contains(b, `"an empty secret"`) || !strings.Contains(b, `"a wrong secret"`) {
-		t.Error("probeSSH no longer tries a wrong and an empty `enable` secret as steps that must not raise the level")
+	if b := body("probeState"); !strings.Contains(b, `{"a wrong secret", v.x.wrong, true}`) || !strings.Contains(b, `{"an empty secret", "", true}`) {
+		t.Error("probeState no longer tries a wrong and an empty `enable` secret as steps that must not raise the level")
+	}
+	// A port49 user that arrives at level 1 is tried with the router's own secret and with its port49 enable token.
+	if b := body("probeState"); !strings.Contains(b, `"the router's own secret"`) || !strings.Contains(b, `"its own port49 enable token"`) {
+		t.Error("probeState no longer tries `enable` for a port49 user that arrives at level 1")
+	}
+	if b := body("probeEnable"); !strings.Contains(b, "l98EnableResult(outcome)") || !strings.Contains(b, "session lowered with `disable`") {
+		t.Error("probeEnable no longer reads the outcome through l98EnableResult and says when it lowered the session")
+	}
+	if b := body("probeBegin"); !strings.Contains(b, "v.n.facts = nil") || !strings.Contains(b, "l98ProbeEnableSeeds(") {
+		t.Error("probeBegin must give the note its own opening facts and the port49 users their enable tokens")
 	}
 	if b := body("probeState"); !strings.Contains(b, `"console, wrong password", v.x.wrong, true`) {
 		t.Error("the console's wrong password is no longer a step that must be refused")
@@ -168,5 +178,55 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 	// The state is shown by port49's own records, as G and Dstop do.
 	if b := body("probeState"); !strings.Contains(b, "l98StepProved(need,") {
 		t.Error("probeState no longer proves the state it claims")
+	}
+}
+
+// Every outcome l96EnableFlow can return, and what the probe makes of it. IOS XE answers an `enable` that goes only to
+// port49, with port49d stopped, with "% Error in authentication." and no password prompt (L96): that is a refusal.
+func TestL98EnableResult(t *testing.T) {
+	for _, tc := range []struct{ outcome, want string }{
+		{"raised", "in"},
+		{"refused", "refused"},
+		{"command_refused", "refused"},
+		{"refused_silently", "refused"},
+		{"no_prompt_error", "refused"},
+		{"timeout", "unknown"},
+		{"unknown", "unknown"},
+		{"something_new", "unknown"},
+	} {
+		got, note := l98EnableResult(tc.outcome)
+		if got != tc.want {
+			t.Errorf("%s: %s", tc.outcome, got)
+		}
+		if tc.want == "refused" && note == "" {
+			t.Errorf("%s: the kind of refusal is not kept for the note", tc.outcome)
+		}
+	}
+	// The note says it when no password was asked for.
+	if _, note := l98EnableResult("no_prompt_error"); !strings.Contains(note, "without asking for a password") {
+		t.Errorf("%q", note)
+	}
+	s := l98Step{Label: "x", Result: "refused", Note: "without asking for a password"}
+	if got := l98StepWords(s); got != "refused (without asking for a password)" {
+		t.Errorf("%q", got)
+	}
+}
+
+// The probe's port49 users get an enable token beside their login token, in the probe's config only.
+func TestL98ProbeEnableSeeds(t *testing.T) {
+	raw, err := os.ReadFile("port49d-lab.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range []string{"xe1", "leaf1"} {
+		swaps := l98ProbeEnableSeeds(node)
+		if len(swaps) != 9 {
+			t.Fatalf("%s: %d swaps", node, len(swaps))
+		}
+		for _, s := range swaps {
+			if strings.Count(string(raw), s[0]) != 1 || !strings.Contains(s[1], "enable: true") {
+				t.Errorf("%s: %q does not stand once in the lab's config, or %q asks for no enable token", node, s[0], s[1])
+			}
+		}
 	}
 }

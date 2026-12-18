@@ -39,6 +39,18 @@ func TestL98EnableProbeDryRunBeforeTheFirstDeploy(t *testing.T) {
 			if len(d2) != len(v.dLines) {
 				t.Errorf("D2 has %d lines, D %d", len(d2), len(v.dLines))
 			}
+			// The config the probe's port49d runs: the port49 users have an enable token; the note's own facts replaced L98's.
+			if err := v.writeConfig(); err != nil {
+				t.Fatalf("config: %v", err)
+			}
+			if cfg, err := os.ReadFile(v.cfgPath); err != nil || !strings.Contains(string(cfg), "username: alice01, enable: true}") {
+				t.Errorf("the probe's port49d config gives alice01 no enable token: %v", err)
+			}
+			for _, f := range e.n.facts {
+				if strings.Contains(f, "C, B, A, D, G and F") || strings.Contains(f, "Changing the inventory") {
+					t.Errorf("a fact about L98's cells is in the probe's note: %.80s", f)
+				}
+			}
 			if v.lvl1pw == "" || strings.Contains(v.n.mask("password "+v.lvl1pw), v.lvl1pw) {
 				t.Error("the level-1 password is empty or not masked")
 			}

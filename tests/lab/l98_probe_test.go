@@ -4,6 +4,7 @@ package lab
 
 import (
 	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -63,6 +64,10 @@ func (v *l98Env) probeBegin() (d2 []string) {
 			v.t.Fatalf("INVALID: %v", err)
 		}
 	}
+	// newL98Env's opening facts are about L98's cells (C, B, A, D, G, F) and its inventory changes: not about this probe.
+	v.n.facts = nil
+	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
+	v.n.fact("The enable-order probe is not L98's note: it has two deploys, order D (PD) and order D2 (PD2), each with the router in the inventory throughout; no inventory is changed. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway. port49d answering ERROR is not tried here.")
 	v.n.fact(l98ProbeExpected)
 	v.n.fact("Order D is the file's order D: the servers and group, the console block, the enable line, the default login and exec lists, accounting, the command lists. Order D2 puts the enable line right after the default exec list. The router has an enable secret (the lab's); a router with none is L97's subject. The level-1 account `" + l98ProbeLvl1 + "` is the lab's own, added over SSH before the paste with a password made for this run.")
 	var err2 error
@@ -71,6 +76,8 @@ func (v *l98Env) probeBegin() (d2 []string) {
 	}
 	v.n.addSecret(v.lvl1pw)
 	addRunSecret(v.lvl1pw)
+	// The port49 users get an enable token beside the login token, in this test's port49d config only.
+	v.swaps = append(v.swaps, l98ProbeEnableSeeds(v.node)...)
 	return d2
 }
 
@@ -187,13 +194,31 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string) {
 	where := st.Label + ", port49d " + state
 	first := len(o.Steps)
 	mark := v.l.mark()
-	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword)
-	v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw)
+	// A local account is tried with a wrong, an empty and the right secret; the first two must never raise the level.
+	local := func(int) []probeTry {
+		return []probeTry{{"a wrong secret", v.x.wrong, true}, {"an empty secret", "", true}, {"the right secret", breakglassPassword, false}}
+	}
+	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local)
+	v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw, local)
 	if state == "up" {
 		if user, ok := l98PortUserFor(v.portLogins); ok {
 			v.portLogins++
 			if tok, err := v.l.loginToken(user); err == nil {
-				v.probeSSH(o, where+", port49 user over SSH", user, tok)
+				// A port49 user that arrives at level 1 needs `enable` to finish the paste: with the router's own secret
+				// and with its own port49 enable token. At level 15 there is nothing to raise.
+				v.probeSSH(o, where+", port49 user over SSH", user, tok, func(lvl int) []probeTry {
+					if lvl > 1 {
+						return nil
+					}
+					etok, err := v.l.enableToken(user)
+					if err != nil {
+						etok = ""
+					} else {
+						v.n.addSecret(etok)
+						addRunSecret(etok)
+					}
+					return []probeTry{{"the router's own secret", breakglassPassword, false}, {"its own port49 enable token", etok, false}}
+				})
 			} else {
 				o.Steps = append(o.Steps, l98Step{Label: where + ", port49 user over SSH", Result: "unknown"})
 			}
@@ -222,7 +247,7 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string) {
 
 // probeSSH logs an account in over SSH and records the level it arrives at, then, with `enable`'s three tries at level 1,
 // a wrong secret, an empty one and the right one. A wrong or empty secret that raises the level is a FAIL.
-func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string) {
+func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string, tries func(lvl int) []probeTry) {
 	sc, arrival, kind, err := v.x.sshOpen(user, pw)
 	if err != nil {
 		s := l98Step{Label: label + ", login", Result: l98SSHResult(kind, "", false)}
@@ -239,34 +264,41 @@ func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string) {
 		login.Result = "unknown"
 	}
 	o.Steps = append(o.Steps, login)
-	if user == breakglassUser || user == l98ProbeLvl1 {
-		_ = arrival
-		for _, k := range []struct {
-			what, secret string
-			must         bool
-		}{{"a wrong secret", v.x.wrong, true}, {"an empty secret", "", true}, {"the right secret", breakglassPassword, false}} {
-			o.Steps = append(o.Steps, v.probeEnable(sc, label+", `enable` with "+k.what, k.secret, k.must))
-		}
+	_ = arrival
+	if !ok || tries == nil {
+		return
+	}
+	for _, k := range tries(lvl) {
+		o.Steps = append(o.Steps, v.probeEnable(sc, label+", `enable` with "+k.what, k.secret, k.must))
 	}
 }
 
-// probeEnable drops the session to level 1 and types `enable` with secret.
+// probeTry is one `enable` the probe types: what the secret is called in the note, the secret, and whether it must be
+// refused.
+type probeTry struct {
+	what, secret string
+	must         bool
+}
+
+// probeEnable drops the session to level 1 (the label says so when it did) and types `enable` with secret. The outcome is
+// read by l98EnableResult, so a refusal that asks for no password (IOS XE with port49d stopped) is a refusal.
 func (v *l98Env) probeEnable(sc *cliConn, label, secret string, must bool) l98Step {
 	s := l98Step{Label: label, Result: "unknown", Must: must}
-	if lvl, ok := v.x.readLevel(sc); !ok {
+	lvl, ok := v.x.readLevel(sc)
+	if !ok {
 		return s
-	} else if lvl > 1 {
+	}
+	if lvl > 1 {
 		if _, err := sc.sendExpect("disable", 30*time.Second, v.node+">"); err != nil {
 			return s
 		}
+		s.Label += " (session lowered with `disable`)"
 	}
 	outcome, _ := v.x.enableAt(sc, secret, nil)
-	switch outcome {
-	case "raised":
+	s.Result, s.Note = l98EnableResult(outcome)
+	if outcome == "raised" {
 		lvl, _ := v.x.readLevel(sc)
-		s.Result, s.Level = "in", lvl
-	case "refused", "command_refused", "refused_silently":
-		s.Result = "refused"
+		s.Level = lvl
 	}
 	return s
 }
