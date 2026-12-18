@@ -112,6 +112,9 @@ type ddProfile struct {
 	// authenAlt, authorAlt and acctAlt count a request kind only when no line of
 	// the text matches the kind's primary regexp (see deviceDebugSummarize).
 	authenAlt, authorAlt, acctAlt *regexp.Regexp
+	// idMask, if set, is applied to each line before the drop rules: its first group is kept and the
+	// match becomes "(<ID>)". Only iosxe_aaa sets it.
+	idMask *regexp.Regexp
 }
 
 // ddNever matches nothing.
@@ -598,6 +601,9 @@ func (f deviceDebugFilter) KeepSource(text string, whole bool) (deviceDebugKept,
 		if ln == "" {
 			continue
 		}
+		if p.idMask != nil {
+			ln = p.idMask.ReplaceAllString(ln, "${1}(<ID>)")
+		}
 		if f.Tags != nil {
 			f.Tags.add(ln)
 		}
@@ -848,6 +854,19 @@ var deviceDebugCmds = map[string]deviceDebugCommands{
 		Whole:   []string{"show log tacacs-traceoptions"},
 		TagFrom: []string{"show log p49-auth.log"},
 	},
+}
+
+// iosxe_aaa is the iosxe profile with the AAA/AUTHEN lines kept too. IOS XE names the method that answered an
+// `enable` on those lines (L96), and their words are not TPLUS or TAC. The plain iosxe profile stays as it
+// is: committed QUAL-DEBUG counts rest on it. The commands and counters are the same.
+func init() {
+	p := *deviceDebugProfiles["iosxe"]
+	p.facility = regexp.MustCompile(`(?i)\b(?:TPLUS|TAC)\b|\bAAA/AUTHEN\b`)
+	// IOS XE tags these lines with an eight-digit hex session id, which the hex-view rule would take for
+	// a dump and drop, method and all. Masking the id, only there, lets the line through; nothing else changes.
+	p.idMask = regexp.MustCompile(`(?i)(\bAAA/AUTHEN\S*\s*)\([0-9a-f]{8}\)`)
+	deviceDebugProfiles["iosxe_aaa"] = &p
+	deviceDebugCmds["iosxe_aaa"] = deviceDebugCmds["iosxe"]
 }
 
 // captureDeviceDebug turns the platform's debug on, runs during (the cell
