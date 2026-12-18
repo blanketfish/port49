@@ -164,6 +164,25 @@ func l98CommentBlock(raw, marker string) ([]string, error) {
 // What a device said, and what the config shows
 // ---------------------------------------------------------------------------------------------------------------------
 
+// l98EmptyConfig says whether a running-config is a router that has never had AAA: it shows a hostname, and no line that
+// starts with `aaa ` and no TACACS+ line. A cell that starts from anything else measures something else.
+func l98EmptyConfig(raw string) (bool, string) {
+	host := false
+	for _, ln := range strings.Split(raw, "\n") {
+		ln = strings.TrimRight(ln, "\r")
+		switch {
+		case strings.HasPrefix(ln, "hostname "):
+			host = true
+		case strings.HasPrefix(ln, "aaa "), strings.HasPrefix(ln, "tacacs"), strings.HasPrefix(ln, "ip tacacs"):
+			return false, "the running config already holds `" + strings.Fields(ln)[0] + "` lines"
+		}
+	}
+	if !host {
+		return false, "the running config shows no hostname line, so it was not read"
+	}
+	return true, ""
+}
+
 var l98RefusalRE = regexp.MustCompile(`(?i)invalid input|command authorization failed|authorization (failed|denied)|incomplete command|ambiguous command|unknown command|% ?error|% ?access denied|permission denied`)
 
 // l98Warning is a line the device prints for a line it took: IOS XE's four "useless" lines before `aaa authorization
@@ -300,6 +319,54 @@ type l98Obs struct {
 	Local         bool   // a line was accepted by the router answering itself with no port49 record (the 30 to 39 s window)
 }
 
+// l98InventoryProved says whether port49's records show the inventory state a cell claims. recs are "event verdict reason"
+// for every record the cell caused. A router that is out answers every attempt with reason unadmitted_source and with
+// nothing else; a router that is in has at least one record and none with that reason. No record at all proves neither:
+// the router never reached port49.
+func l98InventoryProved(inv string, recs []string) (bool, string) {
+	if len(recs) == 0 {
+		return false, "port49 recorded nothing for the router, so its inventory state was never seen"
+	}
+	n := 0
+	for _, r := range recs {
+		if strings.HasSuffix(r, " unadmitted_source") {
+			n++
+		}
+	}
+	switch inv {
+	case "out":
+		if n != len(recs) {
+			return false, "a record other than unadmitted_source: port49 decided something for a router that should be out"
+		}
+	case "in":
+		if n > 0 {
+			return false, "port49 recorded unadmitted_source for a router that should be in"
+		}
+	default:
+		return false, "no inventory state named"
+	}
+	return true, ""
+}
+
+// l98MissingRecord is whether a line was accepted after command authorization came on, with port49 running and the router
+// in its inventory, and port49 recorded no authorize_command for it. Then the router may have answered by itself (the 30
+// to 39 s window of L88), and the line's acceptance says nothing about port49.
+func l98MissingRecord(o l98Obs) bool {
+	if o.Inventory != "in" || o.Port49d != "running" {
+		return false
+	}
+	on := false
+	for _, l := range o.Lines {
+		if on && l.Verdict == "accepted" && !slices.ContainsFunc(l.Records, func(r string) bool { return strings.HasPrefix(r, "authorize_command ") }) {
+			return true
+		}
+		if l.Verdict == "accepted" && strings.HasPrefix(strings.TrimSpace(l.Text), "aaa authorization commands ") {
+			on = true
+		}
+	}
+	return false
+}
+
 func (o l98Obs) refused() []l98Line {
 	var out []l98Line
 	for _, l := range o.Lines {
@@ -388,7 +455,7 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	if na := o.noAnswer(); len(na) > 0 {
 		return nm(fmt.Sprintf("no_answer_for_line_%d", na[0].N))
 	}
-	if o.NoRecords {
+	if o.NoRecords || l98MissingRecord(o) {
 		return nm("no_port49_record_for_an_accepted_line")
 	}
 	if o.Local {

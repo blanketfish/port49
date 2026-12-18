@@ -448,3 +448,62 @@ func TestL98LineTableUsesTheDevicesWords(t *testing.T) {
 		t.Errorf("%s", got)
 	}
 }
+
+func TestL98InventoryProof(t *testing.T) {
+	unadmitted := []string{"redeem deny unadmitted_source", "redeem deny unadmitted_source"}
+	if ok, why := l98InventoryProved("out", unadmitted); !ok {
+		t.Errorf("out with only unadmitted_source records: %s", why)
+	}
+	if ok, _ := l98InventoryProved("out", nil); ok {
+		t.Error("out with no record at all is not proved: the router never reached port49")
+	}
+	if ok, _ := l98InventoryProved("out", append(slices.Clone(unadmitted), "authorize_command permit command_permitted")); ok {
+		t.Error("out with a command decision is not proved")
+	}
+	in := []string{"redeem deny token_not_found", "authorize_command permit command_permitted"}
+	if ok, why := l98InventoryProved("in", in); !ok {
+		t.Errorf("in: %s", why)
+	}
+	if ok, _ := l98InventoryProved("in", unadmitted); ok {
+		t.Error("in with unadmitted_source is not proved")
+	}
+	if ok, _ := l98InventoryProved("in", nil); ok {
+		t.Error("in with no record is not proved")
+	}
+}
+
+func TestL98MissingRecordAfterAuthorizationIsOn(t *testing.T) {
+	o := pasted("D", 4)
+	o.Inventory, o.Port49d = "in", "running"
+	o.Lines[1].Text = "aaa authorization commands 1 default group port49 local"
+	// Lines 3 and 4 came after command authorization was on and were accepted: each needs port49's record.
+	if !l98MissingRecord(o) {
+		t.Error("accepted lines with no authorize_command record must be flagged")
+	}
+	o.Lines[2].Records = []string{"authorize_command permit command_permitted"}
+	o.Lines[3].Records = []string{"authorize_command permit command_permitted"}
+	if l98MissingRecord(o) {
+		t.Error("every later line has its record")
+	}
+	// A refused line is not accepted-by-the-router and needs no record to be a refusal, but a stopped port49d or a
+	// router that is out of the inventory expects none.
+	o.Lines[3].Records = nil
+	o.Port49d = "stopped"
+	if l98MissingRecord(o) {
+		t.Error("port49d stopped: no record is expected")
+	}
+	o.Port49d, o.Inventory = "running", "out"
+	if l98MissingRecord(o) {
+		t.Error("router out of the inventory: no command decision is expected")
+	}
+}
+
+func TestGradeL98AcceptedWithoutARecordIsNotMeasured(t *testing.T) {
+	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5)}}
+	o := pasted("D", 4)
+	o.Inventory, o.Port49d = "in", "running"
+	o.Lines[1].Text = "aaa authorization commands 1 default group port49 local"
+	if c := gradeL98Cell(o, r); c.Outcome != l96NotMeasured || c.Why != "no_port49_record_for_an_accepted_line" {
+		t.Errorf("%+v", c)
+	}
+}

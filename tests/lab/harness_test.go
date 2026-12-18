@@ -318,6 +318,11 @@ type lab struct {
 
 	captureNote string // set, a note's Capture line is this and no pcap is read (L71 sends no TACACS+)
 
+	// L98 brings a device up with no AAA at all: noTACACSGate skips the wait for it to speak TACACS+, and cfgOverride
+	// is the port49d config every start of the daemon uses (a private inventory, a wildcard listener).
+	noTACACSGate bool
+	cfgOverride  string
+
 	once sync.Once
 	skip string // image absent: every test skips this platform
 	err  error  // setup failed: every test fails this platform
@@ -842,6 +847,10 @@ func (l *lab) up(clock bootClock) error {
 	// The gate that actually decides. See waitTACACSReady: everything above
 	// proves sshd is serving, and nothing above proves the device is using
 	// TACACS+ yet.
+	if l.noTACACSGate {
+		clock.log(phaseTACACSSeen + "_not_waited_for")
+		return nil
+	}
 	if err := l.waitTACACSReady(tacacsReadyBudget); err != nil {
 		clock.log(phaseTACACSSeen + "_missed")
 		return err
@@ -957,6 +966,9 @@ var platformSessionAttributes = map[string]string{
 // configPath is the daemon config this platform runs against: the checked-in
 // one unless platformSessionAttributes has something to say about it.
 func (l *lab) configPath() (string, error) {
+	if l.cfgOverride != "" {
+		return l.cfgOverride, nil
+	}
 	if l88TLSConfig != "" { // L88 cell h: port49d keeps its RFC 9887 listener across restarts
 		return l88TLSConfig, nil
 	}

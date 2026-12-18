@@ -611,3 +611,9 @@ Results notes: [L96-arista_ceos.md](https://github.com/blanketfish/port49/blob/m
 **Open.** The console lines [L96](#l96) measured (IOS XE candidate B, EOS candidates EC and EL), pasted badly.
 
 No results note yet.
+
+### [L98](#l98): The first paste onto a router with no AAA {#l98}
+
+**Open.** The first paste.
+
+No results note yet.
