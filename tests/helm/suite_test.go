@@ -645,7 +645,11 @@ type tree struct {
 	dir string
 }
 
-var podRoots = []string{"/etc/port49", "/run/port49/keys", "/var/spool/port49d", "/var/lib/port49-broker"}
+var podRoots = []string{"/etc/port49", "/run/port49/keys", "/var/spool/port49d", "/var/lib/port49-broker", "/usr/share/port49"}
+
+// yubicoRoots is where the image carries Yubico's attestation roots, which the broker's config names
+// unless broker.attestationRootsConfigMap is set.
+const yubicoRoots = "/usr/share/port49/yubico-piv-attestation-roots.pem"
 
 func (tr *tree) move(s string) string {
 	for _, r := range podRoots {
@@ -700,6 +704,8 @@ func newTree(t *testing.T) *tree {
 	} {
 		tr.write(f, "not-a-real-pem\n", 0o440)
 	}
+	// the image's file, root-owned and 0644
+	tr.write(yubicoRoots, read(t, "packaging/yubico/yubico-piv-attestation-roots.pem"), 0o644)
 	tr.write("/etc/port49/secrets/encryption.key", "not-a-real-key-v1-not-a-real-key", 0o440)
 	tr.write("/run/port49/keys/tacacs_v1", "not-a-real-key-v1\n", 0o440)
 	return tr
@@ -734,15 +740,27 @@ func checkConfigsLoad(t *testing.T, r renderer) {
 		"roots":    "broker: {attestationRootsConfigMap: port49-attestation}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, b := newTree(t).load(render(t, r, extra))
+			tr := newTree(t)
+			d, b := tr.load(render(t, r, extra))
 			if got := len(d.Stores.Directory.Etcd.Endpoints); got != 3 {
 				t.Errorf("port49d names %d etcd endpoints, want 3", got)
 			}
 			if name == "tls" && d.TLSListener == nil {
 				t.Error("tlsListener.enabled did not render a tls_listener")
 			}
-			if name == "roots" && (b.Broker == nil || b.Broker.Identity == nil || b.Broker.Identity.PerLoginMFA == nil) {
-				t.Error("broker.attestationRootsConfigMap did not render attestation_roots_file")
+			if b.Broker == nil || b.Broker.Identity == nil || b.Broker.Identity.PerLoginMFA == nil {
+				t.Fatal("the broker config names no attestation_roots_file")
+			}
+			// Unset, the image's Yubico roots; set, the operator's own ConfigMap.
+			want := yubicoRoots
+			if name == "roots" {
+				want = "/etc/port49/attestation/attestation-roots.pem"
+			}
+			if got := strings.TrimPrefix(b.Broker.Identity.PerLoginMFA.AttestationRootsFile, tr.dir); got != want {
+				t.Errorf("attestation_roots_file is %q, want %q", got, want)
+			}
+			if b.Broker.Identity.Shorthand {
+				t.Error("the chart renders the client_ca_file shorthand; it must render identity so the roots are named")
 			}
 		})
 	}

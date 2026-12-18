@@ -3,33 +3,37 @@ package config
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-// The compose example's commented identity block, uncommented where it
-// stands, is broker.identity: it sits under broker:, not under store:, and
-// the real checks accept it (Task 14 review M2).
+// commentedYAML is the "# " of a commented-out YAML line, after its indentation.
+var commentedYAML = regexp.MustCompile(`^(\s*)# ?`)
+
+// The compose example's identity block, with its commented-out OIDC entries
+// uncommented where they stand, is broker.identity: it sits under broker:,
+// not under store:, and the real checks accept it (Task 14 review M2).
 func TestTheComposeExampleIdentityBlockIsBrokerIdentity(t *testing.T) {
 	raw, err := os.ReadFile("../../deploy/compose/config/port49-broker.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The identity block is live; the OIDC entries and issuance inside it are commented out, each
+	// comment at the indentation the line has once it is uncommented.
 	var out []string
 	in := false
 	for _, l := range strings.Split(string(raw), "\n") {
 		switch {
-		case strings.HasPrefix(l, "  client_ca_file:"):
-			continue // the block replaces it, as its comment says
-		case l == "  # identity:":
+		case l == "  identity:":
 			in = true
-		case strings.HasPrefix(l, "  # The provider posts"):
+		case in && l != "" && !strings.HasPrefix(l, "    "):
 			in = false
 		}
 		if in {
-			l = strings.Replace(l, "  # ", "  ", 1)
+			l = commentedYAML.ReplaceAllString(l, "$1")
 		}
 		out = append(out, l)
 	}
