@@ -74,7 +74,7 @@ func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	var devices []capability.Device
 	for _, d := range p.Devices() {
 		cd := capability.Device{Name: d.Name, Platform: d.Platform, WirePlatform: p.WirePlatform(d.Platform),
-			Supports: p.Dialect(d.Platform).Supports}
+			Supports: p.Dialect(d.Platform).Supports, Addresses: d.Addresses}
 		cd.Quarantine, _ = p.Quarantined(d.Name, now)
 		devices = append(devices, cd)
 	}

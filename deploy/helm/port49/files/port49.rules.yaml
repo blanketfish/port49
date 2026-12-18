@@ -137,7 +137,7 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends only a privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy."
+          summary: "Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends them no privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_devices_generic_platform"
       - alert: port49_context_refreshes_failed
         expr: "increase(port49_context_refreshes_total{outcome=\"failed\"}[10m]) > 0"

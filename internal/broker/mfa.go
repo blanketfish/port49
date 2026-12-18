@@ -23,6 +23,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/pivattest"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/store"
@@ -153,7 +154,7 @@ func (b *Broker) MFAUnavailable(pol *policy.Policy, now time.Time) string {
 	if len(devices) == 0 {
 		return ""
 	}
-	list := strings.Join(devices[:min(len(devices), named)], ", ")
+	list := platform.NameList(devices[:min(len(devices), named)])
 	if len(devices) > named {
 		list += fmt.Sprintf(" and %d more", len(devices)-named)
 	}

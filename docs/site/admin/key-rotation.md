@@ -135,7 +135,12 @@ each device and the version it last presented:
 port49 keys status --policy policy.yaml --inventory inventory.yaml /var/log/port49/port49d.log
 ```
 
-It infers the version from each device's latest validated login. The same fact is the gauge
+It infers the version from each device's latest validated login. If the log hides part of two devices' names and they read
+the same, it uses the device's address. If that doesn't settle it, the report lists devices that "cannot be told apart in
+the log" and keeps the older version counted as in use. Check each of those devices yourself before you retire the
+version.
+
+The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts
 [port49_key_retirement_within_7d](../reference/alerts.md#port49_key_retirement_within_7d) and
 [port49_key_retirement_within_1d](../reference/alerts.md#port49_key_retirement_within_1d) fire before a device is locked

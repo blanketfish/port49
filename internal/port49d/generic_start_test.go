@@ -57,7 +57,7 @@ func TestStartWritesTheGenericPlatformRecord(t *testing.T) {
 	if recs[0]["reason"] != string(decision.PlatformUnknown) || dev["name"] != "srl1" || dev["platform"] != "nokia_srlinux" {
 		t.Fatalf("record: %v", recs[0])
 	}
-	if !strings.Contains(out.String(), "port49d: policy: platform nokia_srlinux has no adapter: 1 device(s) served by the generic adapter") {
+	if !strings.Contains(out.String(), `port49d: platform "nokia_srlinux" (1 device) is unknown, so port49 sends no privilege level`) {
 		t.Fatalf("stderr: %s", out.String())
 	}
 }

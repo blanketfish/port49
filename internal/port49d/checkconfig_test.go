@@ -37,7 +37,9 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.k version 1 secret_ref",
 		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.lab_key version 1 secret_ref",
 		"port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
-		"port49d check-config: 0 refusals, 4 not checked; the offline checks pass\n",
+		"port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved " +
+			"revocation lists, and what changed since its last run\n",
+		"port49d check-config: 0 refusals, 1 notice, 5 not checked; the offline checks pass\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())

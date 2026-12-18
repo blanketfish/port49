@@ -368,8 +368,16 @@ func TestABrokerServerCertificateOutsideItsValidityIsWarnedAtStart(t *testing.T)
 			defer func(w io.Writer) { stderr = w }(stderr)
 			stderr = &out
 			cfg := brokerConfig(t, minimalPolicy)
+			// The lab's client CA stays the one in validity: an expired one has a line of its own.
+			ca, err := os.ReadFile(cfg.Broker.ClientCAFile)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if err := testpki.WriteLab(filepath.Dir(cfg.Broker.TLSCertFile), "alice@example.com",
 				time.Now().Add(c.shift)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(cfg.Broker.ClientCAFile, ca, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := buildWith(cfg); err != nil {

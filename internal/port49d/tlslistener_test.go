@@ -158,7 +158,7 @@ devices:
 	tlsAddr := find(`port49d: RFC 9887 listener on (127\.0\.0\.1:\d+)`)
 	brokerAddr := find(`broker listening on (127\.0\.0\.1:\d+)`)
 	for _, want := range []string{"RFC 9887 §5.1.1", "recorded transport_changed, not blocked",
-		"holds both the shared keys and the TLS key", "1 devices transport tls", "tls_listener: anchors CN=Device CA"} {
+		"holds both the shared keys and the TLS key", "1 devices transport tls", `tls_listener: anchors "CN=Device CA"`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("stderr lacks %q: %s", want, out.String())
 		}
@@ -459,7 +459,7 @@ func TestTLSMaterialFollowsTheInventoryWhileAFileIsBad(t *testing.T) {
 	if got := l.Material().Config.Certificates[0].Certificate[0]; !bytes.Equal(got, certDER) {
 		t.Fatal("the certificate in force was replaced by the bad file")
 	}
-	if !strings.Contains(sink.all(), "kept: anchors CN=Device CA") ||
+	if !strings.Contains(sink.all(), `kept: anchors "CN=Device CA"`) ||
 		!strings.Contains(sink.all(), "reload_interval: files unchanged; devices the rule cannot identify recomputed (2)") ||
 		strings.Contains(sink.all(), "reload_interval: reloaded") {
 		t.Fatalf("m1 wording: %s", sink.all())
@@ -944,7 +944,7 @@ func TestTLSNewAnchorWithoutAStatusSourceIsSaid(t *testing.T) {
 	r.l.reload("reload_interval")
 	r.l.reload("reload_interval")
 	sum := sha256.Sum256(r.newCA.Cert.Raw)
-	want := "no source can answer for the new anchor CN=Device CA 2 (sha256 " + hex.EncodeToString(sum[:]) + ")"
+	want := "no source can answer for the new anchor \"CN=Device CA 2\" (sha256 " + hex.EncodeToString(sum[:]) + ")"
 	if r.sink.count(want) != 1 || !strings.Contains(r.sink.all(), "Add a crls entry whose issuer_file is that CA, or an "+
 		"ocsp block, to tls_listener.certificate_status; that config edit takes effect at restart") {
 		t.Fatalf("the uncovered anchor is said once: %s", r.sink.all())

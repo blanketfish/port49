@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/issuer"
@@ -89,8 +90,8 @@ func initIssuer(dir string, now time.Time) (created bool, line string, err error
 		ca, _ := issuer.Load(f, now)
 		if ca.Unavailable != nil {
 			return false, "", fmt.Errorf("the issuing CA in %s is there and not usable (%v); init never replaces it: "+
-				"fix the file, or if the CA has expired run rotate-issuer twice, restarting every broker after each",
-				dir, ca.Unavailable)
+				"fix the file, or if the CA has expired run rotate-issuer twice, each time restarting every broker "+
+				advice.StoreFirst, dir, ca.Unavailable)
 		}
 		return false, fmt.Sprintf("the issuing CA in %s is already there (%s); nothing written", dir,
 			issuer.Fingerprint(ca.Cert)), nil
@@ -111,8 +112,8 @@ func initIssuer(dir string, now time.Time) (created bool, line string, err error
 		return false, "", err
 	}
 	return true, fmt.Sprintf("created the issuing CA in %s: %s (%s) and %s, written by uid %d, which the broker must "+
-		"run as; on every further broker on this store, copy both into its broker.state_dir; then restart each broker",
-		dir, issuer.CertFile, fingerprintOf(certPEM), issuer.KeyFile, os.Geteuid()), nil
+		"run as; on every further broker on this store, copy both into its broker.state_dir; then restart each broker "+
+		advice.StoreFirst, dir, issuer.CertFile, fingerprintOf(certPEM), issuer.KeyFile, os.Geteuid()), nil
 }
 
 // rotateIssuer is rotate-issuer (decision 43 ruling 14; R5), run on one
@@ -165,15 +166,15 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 			return "", err
 		}
 		return fmt.Sprintf("staged the next issuing CA in %s (%s): copy %s alone to every other broker on this store "+
-			"(its key, %s, stays here) and restart each, so each trusts it; then run rotate-issuer again here to issue "+
-			"with it", dir, fingerprintOf(certPEM), issuer.NextCertFile, issuer.NextKeyFile), nil
+			"(its key, %s, stays here) and restart each "+advice.StoreFirst+". Each then trusts it; run rotate-issuer "+
+			"again here to issue with it", dir, fingerprintOf(certPEM), issuer.NextCertFile, issuer.NextKeyFile), nil
 	case nextCert != nil && bytes.Equal(cur, nextCert) && (nextKey == nil || bytes.Equal(curKey, nextKey)):
 		if err := removeNext(); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("the staged CA in %s is the current one already (%s), so nothing was promoted; removed "+
 			"the staged files left from its promotion; if this broker promoted it, copy %s, %s and %s to every "+
-			"other broker on this store, and restart each", dir, fingerprintOf(cur), issuer.CertFile, issuer.KeyFile,
+			"other broker on this store, and restart each "+advice.StoreFirst, dir, fingerprintOf(cur), issuer.CertFile, issuer.KeyFile,
 			issuer.PreviousCertFile), nil
 	case nextKey == nil:
 		return "", fmt.Errorf("%s is in %s without %s: this broker trusts the staged CA but cannot promote it; run "+
@@ -185,7 +186,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	case prev != nil && !bytes.Equal(prev, cur) && !bytes.Equal(cur, nextCert):
 		return "", fmt.Errorf("%s from an earlier rotation is still in %s, and a promotion would overwrite it while "+
 			"certificates it issued may still be valid: remove it once certificate_lifetime has passed since that "+
-			"promotion, restart each broker, and run rotate-issuer again", issuer.PreviousCertFile, dir)
+			"promotion, restart each broker "+advice.StoreFirst+", and run rotate-issuer again", issuer.PreviousCertFile, dir)
 	}
 	// The staged pair is checked before anything is written: a promotion
 	// overwrites the working key for good, so a staged certificate that does
@@ -212,8 +213,8 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("promoted the staged CA in %s (%s): copy %s, %s and %s to every other broker on this store, "+
-		"remove the %s staged there, and restart each; each then issues with it and still trusts the previous; after "+
-		"certificate_lifetime, remove %s and restart again", dir, fingerprintOf(nextCert), issuer.CertFile,
+		"remove the %s staged there, and restart each "+advice.StoreFirst+". Each then issues with it and still trusts "+
+		"the previous; after certificate_lifetime, remove %s and restart each again in the same way", dir, fingerprintOf(nextCert), issuer.CertFile,
 		issuer.KeyFile, issuer.PreviousCertFile, issuer.NextCertFile, issuer.PreviousCertFile), nil
 }
 
@@ -251,10 +252,14 @@ func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config,
 	} else {
 		line, err = rotateIssuer(dir, time.Now())
 	}
+	worded := func(s string) string { return s }
+	if sessionsInMemory(cfg) {
+		worded = advice.ForMemory
+	}
 	if err != nil {
-		fmt.Fprintf(stderr, "%s %s: %v\n", proc, op, err)
+		fmt.Fprintf(stderr, "%s %s: %s\n", proc, op, worded(err.Error()))
 		return 1
 	}
-	fmt.Fprintf(stdout, "%s: %s\n", proc, line)
+	fmt.Fprintf(stdout, "%s: %s\n", proc, worded(line))
 	return 0
 }

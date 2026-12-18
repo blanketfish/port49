@@ -1,9 +1,11 @@
 package port49d
 
 import (
+	"encoding/pem"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +111,13 @@ func TestSIGHUPReReadsTheAttestationRoots(t *testing.T) {
 
 	// Unusable files keep the roots in force, and say so once.
 	held := b.PerLoginMFA.Anchors
-	for name, body := range map[string][]byte{"not PEM": []byte("not a certificate"), "empty": {}, "missing": nil} {
+	v1, _, err := testpki.V1Certificate("old server", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	notCA := append(slices.Clone(newPEM), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: v1.Raw})...)
+	for name, body := range map[string][]byte{"not PEM": []byte("not a certificate"), "empty": {}, "missing": nil,
+		"a root that is not a CA": notCA} {
 		if body == nil {
 			_ = os.Remove(path)
 		} else {

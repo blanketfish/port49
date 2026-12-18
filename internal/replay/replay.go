@@ -19,6 +19,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/engine"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // Status is what one record's replay found.
@@ -316,7 +317,7 @@ func one(rec decision.Record, p *program) (Status, string) {
 	var err error
 	session := false
 	switch {
-	case rec.Device != nil && rec.Device.Platform != b.Platform:
+	case rec.Device != nil && platform.HideSecrets(rec.Device.Platform) != platform.HideSecrets(b.Platform):
 		verdict, reason = decision.VerdictDeny, decision.BlobPlatformMismatch
 	case rec.Event == decision.EventAuthorizeSession:
 		// A session is decided by its attributes as much as by its verdict
@@ -361,6 +362,10 @@ func one(rec decision.Record, p *program) (Status, string) {
 		var logged []string
 		if rec.Reply != nil {
 			logged = rec.Reply.Attributes
+		}
+		if !slices.Equal(logged, attrs) && rec.Device != nil && strings.Contains(rec.Device.Name, platform.Redacted) {
+			return Unverifiable, "the device's name was redacted before it was written (spec §5.8), and the session " +
+				"attributes may hold the name"
 		}
 		if !slices.Equal(logged, attrs) && p.verbatim {
 			return Diverge, fmt.Sprintf("the verdict agrees but the session attributes do not: logged %q", logged) +

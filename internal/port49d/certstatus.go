@@ -12,6 +12,7 @@ import (
 	"github.com/blanketfish/port49/internal/certstatus"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
@@ -91,11 +92,11 @@ func certStatusConfig(cs config.CertificateStatusConfig, anchors []*x509.Certifi
 		if !under {
 			return certstatus.Config{}, fmt.Errorf("%s: %s is neither a trust anchor's certificate nor signed by "+
 				"one (%s); CRL %s would vouch for certificates %s does not trust", key,
-				printsafe.Line(issuer.Subject.String(), 200), trusted, src.Name, who)
+				platform.Subject(issuer), trusted, platform.Name(src.Name), who)
 		}
 		if !issuer.BasicConstraintsValid || !issuer.IsCA {
 			return certstatus.Config{}, fmt.Errorf("%s: %s is not a CA certificate, so it signs no CRL", key,
-				printsafe.Line(issuer.Subject.String(), 200))
+				platform.Subject(issuer))
 		}
 		out.CRLs = append(out.CRLs, certstatus.CRLSource{Name: src.Name, File: src.File, URL: src.URL, Issuer: issuer})
 	}
@@ -107,6 +108,33 @@ func certStatusConfig(cs config.CertificateStatusConfig, anchors []*x509.Certifi
 		out.OCSP = &certstatus.OCSPConfig{Responder: o.Responder, UseAIA: o.UseAIA, Timeout: o.Timeout, Hash: hash}
 	}
 	return out, nil
+}
+
+// brokerStatusConfig is broker.certificate_status checked against the
+// broker's anchors: what a start refuses of it.
+func brokerStatusConfig(cfg config.Config, anchors []namedAnchor) (certstatus.Config, error) {
+	ccfg, err := certStatusConfig(*cfg.Broker.CertificateStatus, certsOf(anchors), brokerStateDir(cfg),
+		"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+	if err != nil {
+		return ccfg, fmt.Errorf("broker.certificate_status.%w", err)
+	}
+	return ccfg, nil
+}
+
+// coverLines is what the start says of each anchor, and each CA under one,
+// whose certificates' status nothing configured can establish.
+func coverLines(anchors []namedAnchor, ccfg certstatus.Config, onUnavailable string) []string {
+	var out []string
+	for _, a := range anchors {
+		if line := anchorCoverLine(a, ccfg, onUnavailable); line != "" {
+			out = append(out, line)
+			continue
+		}
+		for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
+			out = append(out, intermediateCoverLine(subject, onUnavailable))
+		}
+	}
+	return out
 }
 
 // readIssuerFile reads one PEM certificate, and nothing else, from a regular
@@ -165,7 +193,7 @@ func anchorCoverLine(a namedAnchor, cfg certstatus.Config, onUnavailable string)
 	if !uncoveredAnchor(cfg, a.cert) {
 		return ""
 	}
-	subj := printsafe.Line(a.cert.Subject.String(), 200)
+	subj := platform.Subject(a.cert)
 	if cfg.OCSP != nil {
 		outcome := "is refused (503; final at port49 workload)"
 		if onUnavailable == "allow" {
@@ -192,8 +220,8 @@ func intermediateCoverLine(subject, onUnavailable string) string {
 	if onUnavailable == "allow" {
 		outcome = "will be admitted with their revocation status unchecked (on_unavailable: allow)"
 	}
-	return fmt.Sprintf("broker: certificate status: certificates issued by %s %s: nothing covers %s itself; "+
-		"name the root CA's CRL", subject, outcome, subject)
+	return fmt.Sprintf("broker: certificate status: certificates issued by %s %s: nothing covers that CA's "+
+		"own certificate; name the root CA's CRL", subject, outcome)
 }
 
 // uncoveredIssuers names each CRL signer other than the anchor whose own
@@ -217,7 +245,7 @@ func uncoveredIssuers(cfg certstatus.Config, anchor *x509.Certificate) []string 
 		}
 		if subject := src.Issuer.Subject.String(); !seen[subject] {
 			seen[subject] = true
-			out = append(out, printsafe.Line(subject, 200))
+			out = append(out, platform.Subject(src.Issuer))
 		}
 	}
 	return out

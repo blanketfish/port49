@@ -11,7 +11,7 @@ import (
 func init() {
 	mustSay["reference/config/port49d.md"] = append(mustSay["reference/config/port49d.md"],
 		"port49d check-config", "port49-broker check-config", "--as-root", "not checked", "a start would fail",
-		"0 refusals", "do not match", "33 or 34 bytes", "newline", "no policy notices", "scrape",
+		"0 refusals", "do not match", "33 or 34 bytes", "newline", "`notice:`", "scrape",
 	)
 	mustSay["admin/policy.md"] = append(mustSay["admin/policy.md"], "port49d check-config")
 	mustSay["admin/inventory.md"] = append(mustSay["admin/inventory.md"], "unadmitted_source")

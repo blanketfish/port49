@@ -108,6 +108,7 @@ func passGuardAtStart(ctx context.Context, cfg config.Config, judged judgedReade
 				}
 				if pol != live.Load() {
 					live.Swap(pol)
+					linePolicy.Store(pol)
 					fmt.Fprintf(stderr, "port49-broker: policy: %s %s passes the guard at start (bundle %s); "+
 						"starting\n", policyKey(cfg), cfg.Policy.File, pol.Bundle)
 					now := time.Now()

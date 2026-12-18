@@ -183,8 +183,8 @@ func (b *Broker) pinPass(ctx context.Context) {
 				"current key (%s): it is left under encryption.previous, and the next pass tries again", p, why)
 		case errors.Is(err, crypt.ErrUnknownKey):
 			b.sayOnce("pin_reseal "+principal, time.Hour, "directory store: %s's pin does not open (%s): it is left "+
-				"as it is; put the key that sealed it back as encryption.previous and restart, or run `port49 "+
-				"directory forget %s`", p, why, p)
+				"as it is; put the key that sealed it back as encryption.previous and restart "+b.restartAdvice()+
+				", or run `port49 directory forget %s`", p, why, p)
 		default:
 			b.sayOnce("pin_reseal "+principal, time.Hour, "directory store: %s's pin does not open (%s): it is left "+
 				"as it is; the record does not match its seal; run `port49 directory forget %s`", p, why, p)

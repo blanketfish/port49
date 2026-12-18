@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/policy"
@@ -142,6 +143,10 @@ func (b *Broker) connClosed(c net.Conn, s http.ConnState) {
 	}
 }
 
+// restartAdvice is what follows "restart": a broker inside port49d keeps its
+// sessions in memory, and port49-broker keeps them in etcd.
+func (b *Broker) restartAdvice() string { return advice.Restart(b.proc() == "port49d") }
+
 // AdminTouchUnavailable is the line port49-broker and port49d say, at start
 // and at every reload, where a subject holds an admin-level right (spec §12):
 // "" when roots are loaded. AdminTouchLine is the one to say.
@@ -151,8 +156,8 @@ func (b *Broker) AdminTouchUnavailable() string {
 	}
 	return "no attestation roots are loaded, so every admin operation will be refused until they are. " +
 		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and " +
-		"restart the process, or fix the file it names and reload (the broker's log from its start says what is " +
-		"wrong with it)"
+		"restart the process " + b.restartAdvice() + ", or fix the file it names and reload (the broker's log from its " +
+		"start says what is wrong with it)"
 }
 
 // AdminTouchLine is AdminTouchUnavailable's line for pol, or "" when roots are

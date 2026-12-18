@@ -1299,6 +1299,12 @@ every login, at most 8h. `applies_to_machines` is false unless spelled out.
 - `idp_mfa`: a fresh sign-in at the identity provider whose `amr` shows a second factor, its
   `nonce` binding the challenge (ruling 13). A browser round trip at each such login.
 
+**The broker's block.** `broker.identity.per_login_mfa` says what the broker can verify; the policy says who
+is asked. A block that can verify nothing is refused at load, because its author would believe a second factor
+is in place: `per_login_mfa: {}`, a method with nothing under it (`idp_mfa:`), and `idp_mfa` with no
+`type: oidc` verifier under `humans`. `idp_mfa: {}` beside such a verifier is complete: it takes
+`amr: [mfa]`, and lets the provider serve as a second factor with no `issuance`.
+
 **Four levels, the strictest wins.** `defaults:` (every device), a role (where it composes, granted
 or attached), a scope selecting by an attribute (a device class or tag), and a scope selecting by
 `name` (one device). On a device the requirement is the intersection of the `accept` lists of every
@@ -3071,6 +3077,33 @@ the hash beside it still names which blob it was. A redacted body does not hash 
 naming it `unverifiable` — never a divergence, and never an agreement — until replay can read
 the verbatim blob from outside the log. A blob with no such rule is logged byte for byte.
 
+**Every operator's line is redacted where it is written.** Everything port49d and port49-broker write to
+stderr, and everything `check-config` prints, goes through one writer that hides what the line quotes by every
+pattern above, and any value of the config, the policy or the inventory that holds a secret, quoted or not: a
+new line needs nothing of its own. A secret pasted into a name is the case: a platform's name and a
+certificate's subject are printed in quotes, and a device's, a group's or a subject's when it is more than one
+word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads; of a
+path another package cut to its last bytes, the writer hides the piece that is left. The
+decision log's `device.name`, `device.platform` and the names in `change` are redacted by the built-in
+patterns; `change.address` is written whole. `port49 keys status` and the capabilities report find a record's
+device by its name whole; then by `device.nas` among the devices the hidden name fits, unless an
+`inventory_change` after the record gave that address to a device; then as the one device the name fits.
+Otherwise the record is unclear. The capabilities report counts it for none of the devices it may be from, and
+says so on each. `keys status` counts the key version it used as in use until every one of them has used a key
+since, and names them: when the log does not say, no version is shown as free to retire. There a lone device
+whose hidden name fits a record from an address not its own is unclear too. `policy replay` takes no device where
+two fit.
+
+A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
+hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's
+`k X` is hidden. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
+or a name, not even after a keyword. The cost: an ordinary name with such a keyword before its last word loses
+every word after it. Those are whole `key`, `password`, `secret` or `token`, and `pass` or `sec`: `Key Services
+Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, and a SPIFFE ID or a service account
+in a namespace named `key` or `password`. Two such names can read the same. What is not hidden: a secret pasted
+alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
+is itself written as an IP address.
+
 **A block's `device_config` line is redacted too.** An operator may hold a device to a line
 that carries a value a pattern hides — `snmp-server community X ro` — and it loads; `port49
 policy test` reports it as `device_config_secret_literal`, naming the line by its platform key
@@ -4818,10 +4851,13 @@ or removed, before the file is contributed.
 An unknown **device** — one not in inventory — fails closed. That is an admission decision.
 
 An unknown **platform** is different: the device is legitimately admitted, we simply lack a
-dialect file. It receives a generic adapter (`priv-lvl` only, `supports: [session]`) and
+dialect file. It receives a generic adapter (`supports: [session]`, the `shell` service) and
 raises an alarm: a `generic_platform` record per device per bundle (§5.7), a line at start and at
-each reload, and `port49_devices_generic_platform`, whatever the inventory's source. Someone will always rack something unmodeled, and that must not take down
-their login.
+each reload, and `port49_devices_generic_platform`, whatever the inventory's source. Someone will
+always rack something unmodeled, so port49 permits their login. The adapter knows `priv-lvl` as a
+privilege attribute and renders none, so a device that needs a level refuses the login itself, as
+SR Linux did (tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md). The line
+says so, and says to define a name that is right under `platforms:`.
 
 ---
 
@@ -6909,19 +6945,55 @@ admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attes
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
 are loaded, so every admin operation will be refused until they are. Set
 broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and
-restart the process, or fix the file it names and reload (the broker's log from its start says what is
-wrong with it)`; port49d says the same,
+restart the process after checking that the store is reachable, because a start waits for it, or fix the
+file it names and reload (the broker's log from its start says what is wrong with it)`; port49d says the same,
 as `port49d:`, when its broker is in process. When the file is named but cannot be used, the start also
 says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
 operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
 path ..., then run systemctl reload <process> (or send it SIGHUP). If you change the setting to
-another path, restart <process> instead: a reload re-reads only the path it started with`, where
-`<process>` is the one running (`port49-broker`, or `port49d` with its broker inside). A SIGHUP re-reads
+another path, restart <process> instead after checking that the store is reachable, because a start waits
+for it: a reload re-reads only the path it started with`, where `<process>` is the one running
+(`port49-broker`, or `port49d` with its broker inside). Every line of either process that asks for a restart
+says what it costs (`internal/advice`): with etcd those words, because a start with its store away serves
+nobody, and on the memory store `(with the memory store, a restart ends every session)`. A SIGHUP re-reads
 the file at the path the process started with, because the config file is not read again; a reload that
 fails with no roots loaded says `no attestation roots are loaded, so admin operations stay refused`
 and repeats that line, and with roots loaded it keeps them. `check-config` prints the same fault as a
 warning (never a refusal) so a tarball install that skipped the file is not told its checks pass
 (decision 63 ruling 2).
+
+**Warnings at a start.** A fault a start goes on with is one line on stderr, and `check-config` prints the
+same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
+them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
+nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
+inventory file) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
+checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
+what needs the store, the network, a secret or the last run, which the "not checked" lines name.
+
+| Fault | What it means |
+|---|---|
+| the broker's server certificate is expired or not valid yet | every login fails until it is replaced |
+| the CA certificate people or workloads are checked against is expired or not valid yet | the handshake refuses every certificate from it |
+| the `tls_listener` server certificate is expired or not valid yet | devices that check it refuse the listener |
+| no CA certificate in `tls_listener.client_ca_file` is valid now: all expired, all not valid yet, or some of each | every device's certificate is refused; an old or a new CA beside a valid one is a rotation and says nothing |
+| the attestation roots file cannot be used | admin operations and touches are refused (above) |
+| the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
+| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
+| `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
+| a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
+| a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |
+| a device is quarantined, one with no platform included | its mints are refused `device_quarantined` (§10) |
+| admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
+| a device's transport has no listener here | its connections are declined `transport_mismatch` |
+| compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
+| group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
+| no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
+| `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
+| the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
+| a `lab:` block | never in production |
+
+A certificate file with no certificate in it, one that does not parse, and a `certificate_status` whose issuer
+file a start refuses are refusals in both.
 
 **`port49 refresh`** re-authenticates the session the agent holds and extends every live context the
 policy in force still grants (§5.6). The agent signs the broker's nonce with the certificate's key
@@ -9938,7 +10010,8 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   connection's TLS exporter value (`EXPORTER-port49-per-login-mfa`), with that key's YubiKey PIV
   attestation, the token's attestation certificate (slot f9), and the session key's attestation.
   The broker verifies: the f9 certificate to `broker.identity.per_login_mfa.hardware_key_touch.
-  attestation_roots_file`, whose self-signed certificates are the roots and whose others are
+  attestation_roots_file`, whose self-signed certificates are the roots (one that is not a CA certificate, a
+  version 1 one included, refuses the file: Go would let its key vouch for any other) and whose others are
   intermediates (`VerifyOptions.Intermediates`), so a firmware whose attestation hierarchy has an
   intermediate under a newer Yubico root verifies once the operator lists both (the chain depth
   per firmware is *provisional on L60*; port49 ships Yubico's roots and the PIV intermediates under

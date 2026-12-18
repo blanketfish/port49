@@ -19,6 +19,7 @@ import (
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/k8sid"
 	"github.com/blanketfish/port49/internal/oidc"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/spiffe"
@@ -177,10 +178,10 @@ func announceWorkloadIdentities(w io.Writer, proc string, cfg config.Config, pol
 			continue // the policy's load refused it already
 		case m == nil:
 			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines x509 verifier is configured",
-				id, ids[id]))
+				id, platform.Name(ids[id])))
 		case !slices.Contains(m.TrustDomains, parsed.TrustDomain):
 			lines = append(lines, fmt.Sprintf("%s (subject %s): no machines x509 verifier lists trust domain %s",
-				id, ids[id], parsed.TrustDomain))
+				id, platform.Name(ids[id]), parsed.TrustDomain))
 		}
 	}
 	if len(lines) > 0 {
@@ -327,9 +328,9 @@ func announceServiceAccountIdentities(w io.Writer, proc string, cfg config.Confi
 			continue // the policy's load refused it already
 		case len(ks) == 0:
 			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines k8s verifier is configured",
-				id, ids[id]))
+				id, platform.Name(ids[id])))
 		case !slices.ContainsFunc(ks, func(v oidc.VerifierConfig) bool { return v.ListsNamespace(parsed.Namespace) }):
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no k8s verifier lists namespace %s", id, ids[id],
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no k8s verifier lists namespace %s", id, platform.Name(ids[id]),
 				parsed.Namespace))
 		}
 	}

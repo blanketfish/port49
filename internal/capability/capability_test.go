@@ -3,6 +3,7 @@ package capability
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"reflect"
 	"slices"
 	"strings"
@@ -234,6 +235,54 @@ func TestNeverSeenIsNoRecordAtAll(t *testing.T) {
 	devices := []Device{{Name: "leaf-01", Platform: "arista_eos", Supports: eos}}
 	if r := Infer(l.recs, devices, Options{}).Rows[0]; len(r.Notes) != 0 || r.System != 1 {
 		t.Fatalf("%+v", r)
+	}
+}
+
+// A device whose name the log hides a part of is the inventory's device: seen, and each accounted command matched
+// with its authorization.
+func TestADeviceWhoseNameIsHiddenIsSeen(t *testing.T) {
+	const name = "leaf 1 password Hunter2"
+	var l logb
+	logged := platform.HideSecrets(name)
+	l.add(decision.EventAuthorizeSession, logged, "arista_eos", "c1", nil)
+	l.command(logged, "c1", decision.VerdictPermit, "show", "version")
+	l.account(logged, "c1", "resolved", "show", "version", "<cr>")
+	r := Infer(l.recs, []Device{{Name: name, Platform: "arista_eos", Supports: eos}}, Options{}).Rows[0]
+	if r.Unauthorized != 0 || len(r.Warnings) != 0 || strings.Contains(strings.Join(r.Notes, "\n"), "never seen") ||
+		!slices.Contains(r.Observed, Commands) {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Two devices whose names hide to the same text: each gets its own records by its address, and a record the address
+// does not settle goes to neither, which both rows say.
+func TestTwoDevicesThatHideAlikeKeepTheirOwnRecords(t *testing.T) {
+	const one, two = "Key West 1", "Key West 2"
+	hidden := platform.HideSecrets(one)
+	devices := []Device{{Name: one, Platform: "arista_eos", Supports: eos, Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.1")}},
+		{Name: two, Platform: "arista_eos", Supports: eos, Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.2")}}}
+	log := func(name, nas string) []decision.Record {
+		var l logb
+		l.add(decision.EventAuthorizeSession, name, "arista_eos", "c1", nil)
+		l.command(name, "c1", decision.VerdictPermit, "show", "version")
+		for i := range l.recs {
+			l.recs[i].Device.NAS = nas
+		}
+		return l.recs
+	}
+	for what, recs := range map[string][]decision.Record{"whole": log(one, ""), "hidden, at its address": log(hidden, "10.0.0.1")} {
+		rows := Infer(recs, devices, Options{}).Rows
+		if len(rows[0].Observed) != 2 || len(rows[0].Notes) != 0 || len(rows[1].Observed) != 0 ||
+			!slices.ContainsFunc(rows[1].Notes, func(n string) bool { return strings.HasPrefix(n, "never seen: ") }) {
+			t.Errorf("%s: %+v", what, rows)
+		}
+	}
+	for i, r := range Infer(log(hidden, "10.9.9.9"), devices, Options{}).Rows {
+		want := "records in the window from Key West 1 or Key West 2: 2. The log does not say which device sent them, so " +
+			"they are counted for none of these and nothing is inferred from them"
+		if len(r.Observed) != 0 || !slices.Equal(r.Notes, []string{want}) {
+			t.Errorf("row %d: %+v", i, r)
+		}
 	}
 }
 

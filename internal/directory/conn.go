@@ -120,7 +120,7 @@ func LoadCredentials(b Bind, resolve func(ref string) ([]byte, error)) (*Credent
 func CheckCredentials(b Bind, check func(ref string) error) error {
 	switch b.Mechanism {
 	case "external":
-		if err := keyfile.CheckX509KeyPair(b.TLSCertFile, b.TLSKeyFile); err != nil {
+		if _, err := keyfile.CheckX509KeyPair(b.TLSCertFile, b.TLSKeyFile); err != nil {
 			return fmt.Errorf("broker.directory.bind tls_cert_file %s, tls_key_file %s: %w", b.TLSCertFile,
 				b.TLSKeyFile, err)
 		}

@@ -27,7 +27,6 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -59,7 +58,6 @@ import (
 	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
-	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/session"
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/crypt"
@@ -111,6 +109,7 @@ func subcommandNames(table map[string]func(args []string) int) []string {
 
 // Main runs port49d with args (os.Args[1:]) and returns its exit code.
 func Main(args []string) int {
+	logToStderr()
 	// The subcommands, before the daemon's flags: each starts nothing, and most
 	// read port49d.yaml (spec §12; §13 decisions 32, amended, and 35).
 	if len(args) > 0 {
@@ -144,7 +143,7 @@ func Main(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *cfgPath); err != nil {
-		fmt.Fprintln(os.Stderr, "port49d:", err)
+		sayExit("port49d", err)
 		return 1
 	}
 	return 0
@@ -269,10 +268,10 @@ func labWarning(lab *config.LabConfig) string {
 		"never be in production\n", strings.Join(enables, "; "))
 }
 
-// stderr is where port49d's operational lines go, and stdout is the decision
-// log; both are swapped in tests.
+// stderr is where port49d's operational lines go, every one redacted as it is
+// written, and stdout is the decision log; both are swapped in tests.
 var (
-	stderr io.Writer = os.Stderr
+	stderr io.Writer = redacted(os.Stderr)
 	stdout io.Writer = os.Stdout
 )
 
@@ -280,6 +279,7 @@ var (
 // file, for every line about it (plan 8).
 type namedAnchor struct {
 	key  string
+	file string
 	cert *x509.Certificate
 }
 
@@ -300,7 +300,7 @@ func distinctAnchors(human, workload namedAnchor) error {
 	if human.cert == nil {
 		return nil
 	}
-	subj := func(c *x509.Certificate) string { return printsafe.Line(c.Subject.String(), 200) }
+	subj := platform.Subject
 	switch {
 	case bytes.Equal(human.cert.Raw, workload.cert.Raw):
 		return fmt.Errorf("%s: holds the same certificate as %s; a certificate it verifies would be a person's and "+
@@ -336,19 +336,11 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	var err error
 	now := time.Now()
 	cert, anchorCert := files.cert, files.human.cert
-	// A server certificate outside its validity does not stop the start:
-	// refusing would take device AAA down with the broker. It is said now, in
-	// one line, rather than first showing up as every operator's failed login.
-	if leaf, err := x509.ParseCertificate(cert.Certificate[0]); err == nil {
-		switch {
-		case now.After(leaf.NotAfter):
-			fmt.Fprintf(stderr, procOf(cfg)+": broker: server certificate expired at %s (tls_cert_file %s); logins "+
-				"will fail\n",
-				leaf.NotAfter.UTC().Format(time.RFC3339), cfg.Broker.TLSCertFile)
-		case now.Before(leaf.NotBefore):
-			fmt.Fprintf(stderr, procOf(cfg)+": broker: server certificate is not valid until %s (tls_cert_file %s); "+
-				"logins will fail\n", leaf.NotBefore.UTC().Format(time.RFC3339), cfg.Broker.TLSCertFile)
-		}
+	// A server certificate or a CA outside its validity does not stop the
+	// start: refusing would take device AAA down with the broker. It is said
+	// now rather than first showing up as every operator's failed login.
+	for _, w := range brokerWarnings(cfg, files, now) {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 	}
 	caBundle, caBundleRefused := loadCABundle(cfg.Broker.TLSCABundleFile, cert, func(format string, args ...any) {
 		fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)
@@ -497,7 +489,7 @@ func startPolicy(cfg config.Config, raw []byte, inventoryFrom string) (*policy.P
 		}
 		cause := fmt.Sprintf("the policy admits none of the %d device(s) in the inventory, so every login would fail "+
 			"(%s: %s); check key_groups and "+bundle.KeyRefsFile+", and %s; "+bundle.StopFleet,
-			n, r.Device.Name, r.Refused, fix)
+			n, platform.Name(r.Device.Name), r.Refused, fix)
 		if cfg.Role == config.RoleBroker {
 			cause = brokerWording(cause)
 		}
@@ -555,6 +547,7 @@ func compileBundle(cfg config.Config, raw []byte, inv admission.Inventory) (*pol
 // refused. The policy must declare its keys: block, the one place port49
 // learns key names (decision 53 ruling 3).
 func parseBundle(cfg config.Config, raw []byte, inv admission.Inventory) (*policy.Policy, error) {
+	hideBundleValues(raw, inv)
 	pol, err := compileBundle(cfg, raw, inv)
 	if err != nil {
 		return nil, err
@@ -625,45 +618,56 @@ func (q quotesCut) Error() string {
 // expiry will bring on is said too, with when, while the device still mints.
 // Each line begins with proc, the process's name (procOf).
 func sayPolicy(proc string, pol *policy.Policy, now time.Time) {
+	for _, l := range policyLines(pol, now) {
+		fmt.Fprintf(stderr, "%s: %s\n", proc, l.text)
+	}
+}
+
+// policyLines is sayPolicy's lines, for check-config too.
+func policyLines(pol *policy.Policy, now time.Time) []startLine {
+	var out []startLine
 	// Every line quotes the policy's own text, and stderr is a log: a rule's
 	// secret value is redacted in it (spec §5.8).
 	redact := pol.Redactions()
-	say := func(format string, args ...any) {
-		fmt.Fprintln(stderr, platform.RedactQuoted(redact, proc+": "+fmt.Sprintf(format, args...)))
+	add := func(notice bool, format string, args ...any) {
+		out = append(out, startLine{platform.RedactQuoted(redact, fmt.Sprintf(format, args...)), notice})
 	}
+	const fault, notice = false, true
 	for _, q := range pol.Quarantines(now) {
 		for _, e := range q.Entries {
 			msg := e.Message(now)
 			if e.Current(now) {
 				msg = "is " + msg
 			}
-			say("broker: device %s (%s) %s", q.Device, q.Platform, msg)
+			add(!e.Current(now), "broker: device %s (%s) %s", platform.Name(q.Device), platform.Name(q.Platform), msg)
 		}
 	}
 	// A deny term that matches any argument, because its platform may send
 	// what was typed and its abbreviations cannot be read, over-denies
 	// rather than refusing the device (spec §3 rule 4); say which.
 	for _, f := range pol.WidenedDenies() {
-		say("broker: %s", f.Message)
+		add(notice, "broker: %s", f.Message)
 	}
 	// A permit naming an interface joined never matches where the platform
 	// sends the name and the index apart (spec §3 rule 5); say which.
 	for _, f := range pol.JoinedNamePermits() {
-		say("broker: %s", f.Message)
+		add(fault, "broker: %s", f.Message)
 	}
 	// A rule with a value redaction hides is echoed redacted everywhere
 	// (spec §5.8); say which, in its redacted form.
 	for _, f := range pol.RuleSecretLiterals() {
-		say("broker: %s", f.Message)
+		add(notice, "broker: %s", f.Message)
 	}
 	// A device admission refuses is refused alone (spec §10): named, with
 	// why, so the line says what to fix.
 	for _, r := range pol.AdmissionRefusals() {
-		say("admission: device %s (%s) is refused: %s", r.Device.Name, r.Device.Platform, r.Refused)
+		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
+			r.Refused)
 	}
 	for _, n := range pol.Notices() {
-		say("policy: %s", n)
+		add(notice, "policy: %s", n)
 	}
+	return out
 }
 
 // liveAdmission is the policy in force's admission index, read at each
@@ -818,6 +822,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if err != nil {
 		return err
 	}
+	hideConfigValues(cfg)
 	// A fault left by a run that ended some other way is not this run's: it
 	// is found again when the directory opens (N2).
 	select {
@@ -949,7 +954,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
 	}
 
-	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
+	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
 	lim := limits.New(cfg.Limits, time.Now)
 
 	// Everything this start reads that is not the store, before the store is waited for: the policy, the
@@ -1220,12 +1225,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 				"(broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until "+
 				"`port49 revoke --cert`")
 		} else {
-			ccfg, err := certStatusConfig(*cs, certsOf(anchors), filepath.Dir(cfg.Broker.RevocationsFile),
-				"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+			ccfg, err := brokerStatusConfig(cfg, anchors)
 			if err != nil {
 				stopSpool()
 				<-spoolDone
-				return fmt.Errorf("broker.certificate_status.%w", err)
+				return err
 			}
 			checker = certstatus.New(ccfg, time.Now, m,
 				func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
@@ -1233,14 +1237,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			for _, err := range checker.LoadPersisted() {
 				fmt.Fprintf(stderr, "port49d: broker: certificate status: %s\n", briefLine(err, 300))
 			}
-			for _, a := range anchors {
-				if line := anchorCoverLine(a, ccfg, cs.OnUnavailable); line != "" {
-					fmt.Fprintf(stderr, "port49d: %s\n", line)
-					continue
-				}
-				for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
-					fmt.Fprintf(stderr, "port49d: %s\n", intermediateCoverLine(subject, cs.OnUnavailable))
-				}
+			for _, line := range coverLines(anchors, ccfg, cs.OnUnavailable) {
+				fmt.Fprintf(stderr, "port49d: %s\n", line)
 			}
 			brk.CertStatus, brk.OnUnavailable = checker, cs.OnUnavailable
 		}
