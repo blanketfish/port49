@@ -324,7 +324,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. Do not restart port49d or a broker until it is fixed: port49d may not start, or may load the rejected policy, and a broker issues no tokens. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
+              summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused"
   - interval: 1m
     input_series:

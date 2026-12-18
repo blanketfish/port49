@@ -246,7 +246,8 @@ directory's mode.
 
 **Don't:** restart port49d or a broker while `port49_policy_file_refused` is firing. port49d does not start on a file it
 cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
-at once: a restarted port49d loads that file, and those devices are refused. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
+at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
+and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
 took effect".
 
 #### Stores
@@ -290,9 +291,12 @@ keep people working, and each has a cost:
 - **Set `session.staleness_ceiling: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
   can then keep access, so undo it afterwards. With the memory store, a restart ends every session.
 
-Do not use `0s` while `port49_store_directory_unreachable` is firing. A port49d that restarts then serves from a saved
-copy, and it closes its listeners once that copy is 4 hours old, even with `0s`. With a single etcd, it does not
-serve at all until etcd answers. A port49d that was not restarted keeps its listeners open.
+Do not use `0s` while `port49_store_directory_unreachable` is firing. If the directory store is a separate etcd, a
+port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
+with `0s`. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
+etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or
+`port49_inventory_persist_failed` is firing either: it may not start, or may start with the wrong policy or an older
+device list.
 
 For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
