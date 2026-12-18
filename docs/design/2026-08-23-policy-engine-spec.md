@@ -4453,8 +4453,10 @@ management session (Junos's `[edit system services]` hierarchy): `database-repli
 nobody listed (plan 5b pre-flight C1). Anywhere in the hierarchy it still fails
 `web-management`, `extension-service` and `xnm-ssh`. L59 (2026-12-17, both images) measured the
 entry deny closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`, so check-config passes
-the four when the set sends that deny, as it passes `netconf`; `xnm-ssh` is absent on both
-releases. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
+the four when the set sends that deny, as it passes `netconf`, and their words outside `system
+services` are no longer findings either; `xnm-ssh` is absent on both
+releases. A word matched outside `system services` may be a name the operator chose, so that
+finding says the line contains the word and claims no more. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
 unmeasured. On vSRX the `rest` cell rests on one clean run (the plans README carries the
 `web-api` restarts). `/config` was unreadable over `ftp`, `scp` and `sftp` for a class holding `clear
 network trace view view-configuration`, with or without the deny, where break-glass read it

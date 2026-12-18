@@ -5978,11 +5978,10 @@ each task reviewed, most through one to three fix rounds. The ledger is
     the finding quotes it: `service-deployment`, `outbound-https`, `tftp-server` or one port49 has
     never heard of. If one of yours serves no management session, report it and it is added with its
     source. A service under `routing-instances` is judged like a top-level one, under both sets
-    (under 1.1.0 it was not read before). REST (`rest`), J-Web (`web-management`), JET/gRPC
-    (`extension-service`), the XML API (`xnm-ssh`, `xnm-ssl`, `xnm-clear-text`) and `outbound-ssh`
-    still fail wherever they are written. L59 (closed 2026-12-17) measured the `junoscript` deny
-    closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`; the follow-up code PR
-    (Carried, 9b1; done 2026-12-18) passes them.
+    (under 1.1.0 it was not read before). J-Web (`web-management`), JET/gRPC (`extension-service`)
+    and `xnm-ssh` still fail wherever they are written. `rest`, `xnm-clear-text`, `xnm-ssl` and
+    `outbound-ssh` failed too until the follow-up code PR (Carried, 9b1; done 2026-12-18): L59
+    (closed 2026-12-17) measured the `junoscript` deny closing them.
   - **No new reason code, metric or config key in `port49d.yaml`.** The decision log records the
     reply as before; the `junoscript` deny appears in it.
 

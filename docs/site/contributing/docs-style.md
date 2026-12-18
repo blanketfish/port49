@@ -60,8 +60,16 @@ Before:
 
 After:
 
-> REST is turned on. port49 hasn't confirmed that its restrictions apply over REST, so a restricted
-> user might get around them there. Turn REST off.
+> J-Web (`web-management`) is turned on. port49 hasn't confirmed that its restrictions apply over
+> J-Web, so a restricted user might get around them there. Check that you can manage the device over
+> SSH, then turn J-Web off by deleting it: a deactivated service still counts.
+
+Two more rules, because someone will do exactly what the message says:
+
+- Advice that removes a login, a fallback or a service says what to check first, so nobody locks
+  themselves out.
+- When port49 matched only a word, say "this line contains the word", and cover the case where it is
+  just a name.
 
 ## Words
 
