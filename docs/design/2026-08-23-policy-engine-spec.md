@@ -12304,13 +12304,36 @@ finding.
 
 Ruling 2, **awaiting Ryan**: with that list, break-glass on the console stays unprivileged (level 1) whatever port49d
 is doing (L96). The branch ships, in a commit of its own so another ruling is a small change, the console lines L96
-measured: IOS XE candidate B (the console's own `aaa authorization` exec and commands lists from the local database,
-so each local account keeps its own level) and EOS candidate EL (`aaa authentication enable console local` and
-`aaa authentication login console local`, which needs the switch's own enable secret, set by hand and never shipped).
-Not measured: what EOS `enable` does on the console with no enable secret set (the lab always set one), and the
-paste order on a live console session. Alternatives measured and not shipped: IOS XE candidate A (`privilege level 15`
-on the console line, which gives every local account level 15, a level-1 account too); EOS candidates ES
-(`aaa authorization serial-console`, which fails during ERROR) and EC (which fails with port49d up).
+measured. IOS XE: candidate B (the console's own `aaa authorization` exec and commands lists from the local database,
+so each local account keeps its own level), active. EOS: candidate EL (`aaa authentication enable console local` and
+`aaa authentication login console local`), **commented out**, under a comment that says to set the switch's own enable
+password first and then remove the `! `. L97 measured EOS with no enable password: `enable` on the console asks for
+nothing and gives privileged mode to break-glass and to a level-1 account, in all three states, and neither closer
+tried helped (tests/lab/results/L97-arista_eos.md). A forgotten step on commented-out lines leaves the console
+limited (L96's NEW cells: break-glass logs in at level 1 and cannot `enable` while port49d is stopped or answering ERROR,
+and cannot log in while it is up) instead of open. A test fails if the lines ship active. Alternatives measured and not
+shipped: IOS XE candidate A (`privilege level 15` on the console line, which gives every local account level 15, a
+level-1 account too); EOS candidates ES (`aaa authorization serial-console`, which fails during ERROR) and EC (which
+fails with port49d up, and opens `enable` with no password like EL).
+
+*Design note, not built: a check that needs another line.* `check-config` must flag a console enable list ending in
+`local` when the configuration has no `enable password` or `enable secret` line. An adapter's `config_checks` entry
+matches one line (`match`, `says`) and `device_config` requires a line unconditionally, so neither can say "this line is
+a finding unless that one exists". The smallest change is an optional `unless_present` regex on a `config_checks` entry:
+`ReadConfig` reports a matching line only if no line of the configuration matches `unless_present`; both are found in
+the one pass it already makes. It ships in platform set 1.4.0 (a released set is never edited), with the EOS entry
+`match: ^aaa authentication enable console .*\blocal\s*$`, `unless_present: ^enable (password|secret)\b`, and a `says`
+in plain words (the console enable list is local and no enable password is set, so anyone who logs in on the console
+gets full access without being asked for one; set the password first). The password line is matched and never copied:
+a finding prints the matched console line and the `says` text only, and no error quotes the `unless_present` line, so
+neither the line nor its hash reaches the output. Tests: the console line with and without each spelling of the
+password line; a finding and its error text never hold a sentinel hash; the regex compiles at load. It lands with the
+1.4.0 enable regex, after #124.
+
+*What the shipped (old) EOS config does with no enable password is not measured.* L97's pre-check shows break-glass on
+the console with port49d stopped reaching configuration mode under the old list, with no password set; the number of
+password prompts was not recorded. The old list's local method very probably behaves as EL's does with no password, so the release
+note says operators on the old EOS config need an enable password now, until a cell measures it.
 
 ---
 

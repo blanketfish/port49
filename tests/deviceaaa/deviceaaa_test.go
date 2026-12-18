@@ -450,6 +450,49 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 	}
 }
 
+// The two EOS console lines ship commented out (L97). With no enable password set, `enable` on the console asks for
+// nothing and gives full access to anyone who can log in there, so a file pasted as it stands must not carry them.
+// The commented-out lines stay in the file so an operator who has set the password can turn them on.
+func TestTheEOSConsoleLinesShipOff(t *testing.T) {
+	lines := []string{"aaa authentication enable console local", "aaa authentication login console local"}
+	for _, transport := range []string{"tcp", "tls"} {
+		t.Run(transport, func(t *testing.T) {
+			body := raw(t, "arista_eos", transport, ".cfg")
+			off := make([]int, len(lines))
+			for i, l := range lines {
+				off[i] = strings.Index(body, "\n! "+l+"\n")
+				if off[i] < 0 {
+					t.Errorf("%q is not in the file as a commented-out line", l)
+				}
+			}
+			for _, c := range commands(t, "arista_eos", transport, ".cfg") {
+				if strings.Contains(c, " console ") && strings.HasPrefix(strings.TrimSpace(c), "aaa authentication") {
+					t.Errorf("a console list ships active: %q", c)
+				}
+			}
+			rendered, err := Render("arista_eos", transport, labValues(), labKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range rendered {
+				if strings.Contains(c, "authentication enable console") || strings.Contains(c, "authentication login console") {
+					t.Errorf("a rendered file carries %q", c)
+				}
+			}
+			// The instruction to set the password comes first, and nothing in the file is a password.
+			set := strings.Index(strings.ToLower(body), "set the switch's own enable password")
+			if set < 0 || (off[0] >= 0 && set > off[0]) {
+				t.Error("the file does not say to set the switch's own enable password before the console lines")
+			}
+			for _, c := range commands(t, "arista_eos", transport, ".cfg") {
+				if strings.HasPrefix(strings.TrimSpace(c), "enable ") {
+					t.Errorf("the file carries an enable line: %q", c)
+				}
+			}
+		})
+	}
+}
+
 func TestRenderRefusesUnsafeValues(t *testing.T) {
 	for _, mut := range []func(*Values){
 		func(v *Values) { v.MgmtVRF = "mgmt\nreload" },

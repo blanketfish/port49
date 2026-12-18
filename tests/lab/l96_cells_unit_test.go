@@ -756,20 +756,22 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 	for _, name := range []string{"arista_eos.cfg", "arista_eos-tls.cfg"} {
 		body, top, _ := read(name)
 		set, _ := l96CandidateLines("EL")
+		// L97: with no enable password EL gives full access, so the lines ship commented out, exactly as L96 pushed
+		// them once the "! " is removed, and never active.
 		first := len(body)
 		for _, l := range set {
-			if !slices.Contains(top, l) {
-				t.Errorf("%s: lacks %q (measured as candidate EL)", name, l)
+			if slices.Contains(top, l) {
+				t.Errorf("%s: %q ships active (L97: it opens the console without a password)", name, l)
 			}
-			if i := strings.Index(body, "\n"+l+"\n"); i >= 0 && i < first {
+			i := strings.Index(body, "\n! "+l+"\n")
+			if i < 0 {
+				t.Errorf("%s: lacks %q as a commented-out line (measured as candidate EL)", name, l)
+			} else if i < first {
 				first = i
 			}
 		}
-		if i := strings.Index(body, "SET THE SWITCH'S ENABLE SECRET FIRST"); name == "arista_eos.cfg" && (i < 0 || i > first) {
-			t.Errorf("%s: the enable-secret warning must come before the console lines", name)
-		}
-		if name == "arista_eos-tls.cfg" && !strings.Contains(body, "Set the switch's own enable secret first") {
-			t.Errorf("%s: no enable-secret warning", name)
+		if i := strings.Index(strings.ToLower(body), "set the switch's own enable password"); i < 0 || i > first {
+			t.Errorf("%s: the instruction to set the enable password must come before the console lines", name)
 		}
 		for _, l := range top {
 			if strings.HasPrefix(l, "enable ") || strings.Contains(l, "serial-console") {
