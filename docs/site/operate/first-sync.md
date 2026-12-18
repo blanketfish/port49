@@ -392,7 +392,7 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
         ```sh
         docker compose logs port49-inventory | grep 'first one signed with the signing key'
         curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics 127.0.0.1:9051/metrics |
-          grep -E '^port49_inventory_(bundle|published)_sequence'
+          grep -e '^port49_inventory_bundle_sequence' -e '^port49_inventory_published_sequence'
         ```
 
     5. Let port49d and the broker refuse the old key:
