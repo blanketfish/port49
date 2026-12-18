@@ -197,7 +197,30 @@ const templateDriftSays = "this line changes a port49 template login class or us
 	"each inherited line (## '...' was inherited from group '...'): narrow the group's wildcard so it skips the " +
 	"p49- templates. Remove the line from the group only if no other login, break-glass included, needs it. " +
 	"Loading the reference won't clear a group's line. Otherwise load `port49 platform export --classes`, which " +
-	"replaces the template"
+	"replaces the template. " + LoadCare
+
+// LoadCare goes with any advice to load the reference: it carries the
+// platform's device_config lines, strict-authorization among them, beside
+// the templates.
+const LoadCare = "The reference also makes the device refuse any login port49 denies. " + AccessCare
+
+// deactivatedSays, deactivatedExtraSays and protectedSays are what a
+// deactivate or protect line at, above or below a template means. Loading the
+// reference clears none of them: under a deactivated ancestor the loaded
+// lines stay inactive, and a protected one fails the load. A deactivated
+// statement the reference does not write must go rather than be activated,
+// which would put it in force.
+const (
+	deactivatedSays = "this line switches off a port49 template login class or user, or part of one, so sessions on " +
+		"that template don't get the access port49 checked. Check what else the statement holds, then run this line " +
+		"on the device with `activate` in place of `deactivate`, commit, and capture again"
+	deactivatedExtraSays = "this line keeps a switched-off statement under a port49 template login class or user that " +
+		"port49's reference doesn't have. Anyone who switches it back on changes what everyone on that template can " +
+		"do. Delete the statement, commit, and capture again"
+	protectedSays = "this line locks a port49 template login class or user against changes, so port49's reference " +
+		"can't be loaded over it and a fix won't apply. Run this line on the device with `unprotect` in place of " +
+		"`protect`, commit, and capture again"
+)
 
 // TemplateDrift reads a projected platform's device configuration, as
 // ConfigCapture prints it, against ReferenceClasses: every reference set line
@@ -304,7 +327,17 @@ func TemplateDrift(config []byte, d Dialect, ages ClassAges) (missing []string, 
 			if path, wildcards := located(words[1:]); slices.ContainsFunc(paths, func(p []string) bool {
 				return hasPrefix(path, p, wildcards) || hasPrefix(p, path, wildcards)
 			}) {
-				extra = append(extra, ConfigFinding{Line: n, Text: line, Says: templateDriftSays})
+				says := protectedSays
+				if words[0] == "deactivate" {
+					says = deactivatedExtraSays
+					if slices.ContainsFunc(want, func(l string) bool {
+						full, _ := located(strings.Fields(l)[1:])
+						return hasPrefix(full, path, wildcards)
+					}) {
+						says = deactivatedSays
+					}
+				}
+				extra = append(extra, ConfigFinding{Line: n, Text: line, Says: says})
 			}
 		default:
 			// Curly form: a statement, a block's open or close, one line or

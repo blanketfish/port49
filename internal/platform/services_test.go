@@ -680,6 +680,10 @@ func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
 		}
 		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to 1.3.0")
 		want := slices.Contains([]string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}, svc)
+		if offers && !strings.Contains(f[0].Says, "--write changes only the policy file: review and deploy the "+
+			"policy, because the device is covered only after that") {
+			t.Errorf("%s: does not say the policy must be deployed: %q", svc, f[0].Says)
+		}
 		if offers != want {
 			t.Errorf("%s: offers the newer set %v, want %v: %q", svc, offers, want, f[0].Says)
 		}

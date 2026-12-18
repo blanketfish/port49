@@ -113,6 +113,21 @@ func TestCheckConfigFindsAMissingRequiredLine(t *testing.T) {
 	if code != 1 || !strings.Contains(out.String(), want) || strings.Count(out.String(), "MISSING: ") != 1 {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
+	// The line turns on command authorization, which can cut the operator
+	// off; a line that sets a command's level cannot (re-review N1).
+	if !strings.Contains(out.String(), "Keep a session open") {
+		t.Errorf("no word on keeping a session open:\n%s", out.String())
+	}
+	cut = strings.Replace(string(raw), "privilege exec level 7 clear counters\n", "", 1)
+	if err := os.WriteFile(cfg, []byte(cut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	code = run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "xe-01", cfg}, &out, &errb)
+	if code != 1 || !strings.Contains(out.String(), "MISSING: "+cfg+": privilege exec level 7 clear counters: ") ||
+		!strings.Contains(out.String(), "Add the line (spec §6; ") || strings.Contains(out.String(), "Keep a session open") {
+		t.Errorf("code %d\n%s%s", code, out.String(), errb.String())
+	}
 }
 
 // A platforms: block's device_config, config_checks and local_accounts add to
@@ -621,7 +636,7 @@ func TestCheckConfigHoldsTheSameClassAges(t *testing.T) {
 	}
 	code, out := checkAge(t, pol, inv, cfg, ageCapture(t, pol, inv, cfg, longer))
 	if code != 1 || !strings.Contains(out, "set system login class p49-remote idle-timeout 60: the device is missing this "+
-		"line of port49's reference login classes") {
+		"line of port49's reference login classes") || !strings.Contains(out, "Keep a session open") {
 		t.Fatalf("the default: code %d\n%s", code, out)
 	}
 }

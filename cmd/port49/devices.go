@@ -264,7 +264,7 @@ func (c checkRun) one(device, file string) int {
 		failed++
 		fmt.Fprintf(stdout, "TEMPLATE: %s: %s: the device is missing this line of port49's reference login "+
 			"classes, so sessions on that template don't get exactly the access port49 checked. Load `port49 "+
-			"platform export --classes`\n", file, line)
+			"platform export --classes`. %s\n", file, line, platform.LoadCare)
 	}
 	for _, f := range drift {
 		failed++
@@ -306,8 +306,8 @@ func (c checkRun) one(device, file string) int {
 	for _, line := range missing {
 		failed++
 		fmt.Fprintf(stdout, "MISSING: %s: %s: the device is missing this line, and port49's %s privilege levels "+
-			"depend on it: without it a level doesn't give the access port49 expects. Add the line (spec §6; %s)\n",
-			file, redact(line), d.Platform, whereWritten(c.files, p.PlatformSet(), d.Platform, line))
+			"depend on it: without it a level doesn't give the access port49 expects. %s (spec §6; %s)\n",
+			file, redact(line), d.Platform, platform.AddSays(line), whereWritten(c.files, p.PlatformSet(), d.Platform, line))
 	}
 	// A partial capture, `| section aaa`, reads every line outside it as
 	// missing (task 17 review, parked). A whole running-config names its

@@ -275,8 +275,8 @@ func servicesSays(svc word) string {
 		// quoted span's words and hides the version (RedactQuoted).
 		says += " To keep " + again + " on, move the policy to a newer platform set, where port49 closes it for " +
 			"users whose command denies it would get around. On a workstation with the policy, port49 platform " +
-			"upgrade --policy FILE --inventory FILE --to " + DefaultSet + " shows what changes, and --write makes the move. " +
-			"If a platforms: block sets rpc_entry_denies to [], take that out too."
+			"upgrade --policy FILE --inventory FILE --to " + DefaultSet + " shows what changes. --write changes only the " +
+			"policy file: review and deploy the policy, because the device is covered only after that. If a platforms: block sets rpc_entry_denies to [], take that out too."
 	}
 	return says
 }

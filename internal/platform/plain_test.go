@@ -34,6 +34,54 @@ func TestEveryShippedConfigCheckHasPlainSays(t *testing.T) {
 	}
 }
 
+// Adding a line that decides who may log in or run commands can cut the
+// operator off, so its advice has them keep a session open and test both ways
+// in (re-review N1). A line that does neither gets the bare advice. Every
+// line a built-in set requires is in the table, so a new one is judged here.
+func TestAddAdviceWarnsWhereTheLineDecidesAccess(t *testing.T) {
+	lines := map[string]bool{
+		"aaa authorization exec default group port49 local":                     true,
+		"aaa authorization commands all default group port49 local":             true,
+		"aaa authorization commands 1 default group port49 local":               true,
+		"aaa authorization commands 7 default group port49 local":               true,
+		"aaa authorization commands 15 default group port49 local":              true,
+		"aaa authorization config-commands":                                     true,
+		"aaa authorization commands default group port49 local":                 true,
+		"aaa authorization config-commands default group port49 local":          true,
+		"aaa authentication login default group port49 local":                   true,
+		"set system tacplus-options strict-authorization":                       true,
+		"set system authentication-order tacplus":                               true,
+		"privilege exec level 7 clear counters":                                 false,
+		"aaa accounting commands all default start-stop group port49":           false,
+		"aaa accounting commands 1 default start-stop group port49":             false,
+		"aaa accounting commands 7 default start-stop group port49":             false,
+		"aaa accounting commands 15 default start-stop group port49":            false,
+		"set system accounting destination tacplus server 192.0.2.1 timeout 5":  false,
+		`set system login message "aaa authorization strict-authorization now"`: false,
+	}
+	for line, warns := range lines {
+		says := AddSays(line)
+		if !strings.HasPrefix(says, "Add the line") {
+			t.Errorf("%s: %q", line, says)
+		}
+		for _, w := range []string{"Keep a session open", "through port49", "break-glass account", "before you close it"} {
+			if strings.Contains(says, w) != warns {
+				t.Errorf("%s: %q: says %q is %v, want %v", line, says, w, !warns, warns)
+			}
+		}
+	}
+	for _, version := range Sets() {
+		set, _ := Set(version)
+		for name, d := range set {
+			for _, line := range d.DeviceConfig {
+				if _, ok := lines[line]; !ok {
+					t.Errorf("set %s %s requires %q, which this test does not judge", version, name, line)
+				}
+			}
+		}
+	}
+}
+
 // check-config's output passes through RedactQuoted, which hides words inside
 // backticks and quotes that look like a secret's. No message may lose a word
 // to it: a command printed as `... --to «redacted»` is advice nobody can run.
@@ -75,7 +123,8 @@ func TestPlainSaysAdviceKeepsTheOperatorsOwnAccess(t *testing.T) {
 			"the list, confirm that your break-glass account reaches privileged mode without `enable`, both over SSH " +
 			"and on the console: with port49 down, expect `enable` not to work"},
 		`authentication-order .*\bpassword\b`: {"`delete system authentication-order` and then `set system " +
-			"authentication-order tacplus`, in one commit", "has a password set", "If it is another list"},
+			"authentication-order tacplus`, in one commit", "has a password set", "If it is another list",
+			"see what logs in through it", "take password out of it too", "you can ignore this finding for that line"},
 		`^aaa authorization commands \d+ default .*\b(none|if-authenticated)\s*$`:       {"break-glass account"},
 		`^aaa authorization commands \S+ default .*\b(none|if-authenticated)\s*$`:       {"break-glass account"},
 		`^aaa authorization (config-)?commands default .*\b(none|if-authenticated)\s*$`: {"break-glass account"},
@@ -112,7 +161,7 @@ func TestTemplateMessagesArePlain(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"in a way port49's reference doesn't", "everyone on that template",
+	for _, w := range []string{"in a way port49's reference doesn't", "everyone on that template", "Keep a session open",
 		"load `port49 platform export --classes`"} {
 		if !strings.Contains(templateDriftSays, w) {
 			t.Errorf("templateDriftSays lacks %q", w)

@@ -202,12 +202,43 @@ var plainSays = map[string]string{
 		"authentication-order`, a user port49 denies can still log in with a local password. Check that your " +
 		"break-glass account has a password set, then run `delete system authentication-order` and then `set " +
 		"system authentication-order tacplus`, in one commit: `set` alone adds to the list and leaves password " +
-		"there. If it is another list, such as an access profile's, those commands don't change it " +
-		"(tests/lab/results/L4-juniper_*.md)",
+		"there. If it is another list, those commands don't change it: see what logs in through it. If " +
+		"people log in to the device through it, as with Telnet's own list, take password out of it too. If it only " +
+		"serves something else, such as an access profile for VPN users, you can ignore this finding for that line, " +
+		"and check-config will keep reporting it (tests/lab/results/L4-juniper_*.md)",
 	`^set\s+system\s+login\s+class\s+p49-remote\s+permissions\b`: "the p49-remote login class has permissions. " +
 		"Every port49 session lands in that class and gets them, which port49 never granted " +
 		"(tests/lab/results/L12-juniper_*.md). Remove the permissions from p49-remote, and check with `show " +
 		"configuration | display set`",
+}
+
+// AccessCare is how to make a change that decides who may log in or run
+// commands without being cut off by it. A deny from port49 is final, so while
+// it answers it may refuse a local account it does not know
+// (tests/lab/results/L4-error-cisco_nxos.md): break-glass is tested with
+// port49 out of reach.
+const AccessCare = "Keep a session open while you do it, and before you close it test two new logins, running a " +
+	"command you need in each: one through port49, and one with your break-glass account while the device can't " +
+	"reach port49 (while port49 answers, it can refuse that account)"
+
+// decidesAccess reports whether a device_config line, by its leading words,
+// decides who may log in or which commands run: an AAA login or
+// authorization list, or Junos's authentication order or
+// strict-authorization. A value further along the line is not read.
+func decidesAccess(line string) bool {
+	f := strings.Fields(line)
+	return len(f) >= 2 && f[0] == "aaa" && (f[1] == "authorization" || f[1] == "authentication") ||
+		len(f) >= 3 && f[0] == "set" && f[1] == "system" && f[2] == "authentication-order" ||
+		len(f) >= 4 && f[0] == "set" && f[1] == "system" && f[2] == "tacplus-options" && f[3] == "strict-authorization"
+}
+
+// AddSays is the remedy for a required line a device lacks, with AccessCare
+// where adding it could cut the operator off.
+func AddSays(line string) string {
+	if decidesAccess(line) {
+		return "Add the line. It decides who can log in or which commands they can run. " + AccessCare
+	}
+	return "Add the line"
 }
 
 // PlainSays is what check-config and `platform show` print as c's says: the
