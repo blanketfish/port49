@@ -160,7 +160,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 	format := fs.String("format", "tsv", "tsv (device, address, platform, username, login[, enable], expires_at) or json")
 	out := fs.String("out", "", "write the tokens here (0600, replaced whole) instead of stdout")
 	scope := fs.String("scope", "", "mint every device this scope selects that the workload holds a grant on, "+
-		"in place of DEVICE... and --devices-file (decision 42)")
+		"in place of DEVICE... and --devices-file")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

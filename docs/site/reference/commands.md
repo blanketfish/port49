@@ -45,7 +45,7 @@ The operator's client. `port49 login` starts the agent that holds your session; 
 | [`port49 hwkey setup`](#port49-hwkey-setup) | Check the security key, then write issued_key and touch_key to the config. |
 | [`port49 hwkey status`](#port49-hwkey-status) | Check the security key that hardware_key_touch needs, changing nothing. |
 | [`port49 revoke`](#port49-revoke) | Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them. |
-| [`port49 directory forget`](#port49-directory-forget) | Forget a principal's directory membership and the entry it is pinned to. |
+| [`port49 directory forget`](#port49-directory-forget) | Forget a principal's saved group membership and which directory entry is theirs. |
 | [`port49 directory reset-second-factor`](#port49-directory-reset-second-factor) | Let a person who lost their authenticator enroll again. |
 | [`port49 directory unlock`](#port49-directory-unlock) | Clear a person's failed directory password sign-ins. |
 | [`port49 directory import`](#port49-directory-import) | Restore the enrollment store from an export. |
@@ -179,7 +179,7 @@ No agent: the certificate and key, or the pod's projected service account token 
 | `--key` | string | its private key (PEM, readable by its owner alone), or a key reference (pkcs11:…;pin-source=file:///path, tpm:file=…): a workload has no terminal, so a token's PIN is read from the reference's pin-source |
 | `--out` | string | write the tokens here (0600, replaced whole) instead of stdout |
 | `--purpose` | string | said in the mint record, e.g. "oxidized nightly backup" |
-| `--scope` | string | mint every device this scope selects that the workload holds a grant on, in place of DEVICE... and --devices-file (decision 42) |
+| `--scope` | string | mint every device this scope selects that the workload holds a grant on, in place of DEVICE... and --devices-file |
 | `--token-file` | string | a projected service account token (the pod's serviceAccountToken volume), read at every request, in place of --cert and --key |
 | `--touch-key` | string | a key reference on the same token as --key, touched to prove a device's per-login second factor (pkcs11:…;pin-source=file:///path); without it such a device is reported, not minted |
 | `--ttl` | duration | ask for this lifetime; the broker clamps it to the subject's token_ttl |
@@ -222,7 +222,7 @@ Asks the broker through your agent; --principal another needs api: explain_other
 |---|---|---|
 | `--command` | string | the command line, quoted; omit it to see the session |
 | `--device` | string | the device, by its inventory name |
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--principal` | string | or the principal, e.g. user:alice@example.com |
 | `--show-attributes` | nothing | show the session attributes and where each came from |
@@ -241,7 +241,7 @@ port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--config` | string | port49d.yaml, for its key_secret_refs alone (the default allowance without it): this is not a port49d.yaml validator; no secret is read |
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 
 ### port49 policy replay {#port49-policy-replay}
@@ -254,7 +254,7 @@ port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--line` | number | replay only the record on this line of the log |
 | `--policy` | string | the policy file |
 
@@ -268,7 +268,7 @@ port49 policy diff --old FILE --new FILE --inventory FILE
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--new` | string | the policy file as the change would leave it |
 | `--old` | string | the policy file as it is |
 
@@ -345,7 +345,7 @@ port49 access review --policy FILE --inventory FILE --subject NAME
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--subject` | string | the subject, by its name in the policy |
 
@@ -360,7 +360,7 @@ port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--base` | string | the branch --pr asks to merge into. Default: `main`. |
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--pr` | nothing | open a pull request that carries the removal, leaving the checkout alone |
 | `--remote` | string | the remote --pr pushes its branch to. Default: `origin`. |
@@ -377,7 +377,7 @@ port49 platform list [--set VERSION | --policy FILE --inventory FILE]
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--set` | string | the built-in platform set, when no --policy is given |
 
@@ -391,7 +391,7 @@ port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--set` | string | the built-in platform set, when no --policy is given |
 
@@ -407,10 +407,10 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | every platform, one file each in --dir (export only) |
-| `--classes` | nothing | a projected platform's reference device configuration, as set lines (export only) |
+| `--classes` | nothing | the reference device configuration of a platform that gets its command rules at login, such as Junos, as set lines (export only) |
 | `--config` | string | port49d.yaml: its session.max_session_age_default is the idle-timeout of a class whose roles name no max_session_age; the policy's roles set the rest (with --classes) |
 | `--dir` | string | the directory --all writes to |
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--set` | string | the built-in platform set, when no --policy is given |
 
@@ -424,10 +424,10 @@ port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
-| `--to` | string | the platform set to pin |
-| `--write` | nothing | rewrite the pin in the policy file |
+| `--to` | string | the platform set to move to |
+| `--write` | nothing | write the new platform_set into the policy file |
 
 ### port49 devices check-config {#port49-devices-check-config}
 
@@ -442,9 +442,9 @@ port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAM
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--batch` | nothing | check each CONFIGFILE against the inventory device its file name names, as it is or less its last extension (srx-01.conf is srx-01): the CI form |
-| `--config` | string | port49d.yaml, whose session.max_session_age_default is the idle-timeout of a template class whose roles name no max_session_age; the policy's roles set the rest (required on a projected platform; under --batch, ignored by the others) |
+| `--config` | string | port49d.yaml, whose session.max_session_age_default is the idle-timeout of a template class whose roles name no max_session_age; the policy's roles set the rest (required on a platform that gets its command rules at login, such as Junos; under --batch, ignored by the others) |
 | `--device` | string | the device the configuration is from, by its inventory name |
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 
 ### port49 devices capabilities {#port49-devices-capabilities}
@@ -457,7 +457,7 @@ port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LO
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 | `--since` | duration | read only the records within this long of the newest one (default: all) |
 
@@ -473,7 +473,7 @@ port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LO
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--list` | nothing | print only the names of the devices to log in to once, one a line: each one whose key version the log does not settle; an empty list does not mean the rotation is done |
 | `--policy` | string | the policy file |
 | `--since` | duration | read only the records within this long of the newest one (default: all) |
@@ -488,7 +488,7 @@ port49 keys show --policy FILE --inventory FILE DEVICE
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--inventory` | string | the inventory file port49d uses (inventory_file) |
 | `--policy` | string | the policy file |
 
 ### port49 hwkey setup {#port49-hwkey-setup}
@@ -567,13 +567,13 @@ More on its exit codes and output: [Client commands](client-commands.md#port49-r
 
 ### port49 directory forget {#port49-directory-forget}
 
-Forget a principal's directory membership and the entry it is pinned to.
+Forget a principal's saved group membership and which directory entry is theirs.
 
 ```text
 port49 directory forget PRINCIPAL
 ```
 
-Forget a principal's directory membership and the entry it is pinned to: for an entry deleted and re-created, once you have confirmed it is the same person.
+Forget a principal's saved group membership and which directory entry is theirs: for an entry deleted and re-created, once you have confirmed it is the same person.
 
 ### port49 directory reset-second-factor {#port49-directory-reset-second-factor}
 

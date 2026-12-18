@@ -118,7 +118,7 @@ const usage = `usage:
                 --sid ends one OIDC session; --mine leaves no mark and asks for no press; exits 3 when the revocation is in
                 force but incomplete or not saved)
   port49 directory forget PRINCIPAL
-                (forget a principal's directory membership and the entry it is pinned to: for an
+                (forget a principal's saved group membership and which directory entry is theirs: for an
                 entry deleted and re-created, once you have confirmed it is the same person)
   port49 directory reset-second-factor (PRINCIPAL | --all)
                 (a person who lost their authenticator may enroll again for the broker's reopen_for;
