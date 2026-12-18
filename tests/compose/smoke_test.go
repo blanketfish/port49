@@ -279,6 +279,8 @@ func TestComposeSmoke(t *testing.T) {
 	if !dev.Permits("alice", "show", "version") {
 		t.Fatal("the session's next command after the recreate was refused: its context did not survive in etcd")
 	}
+	// A redemption spends its token, so the one this cell is about waits until a fresh one has passed.
+	loginOnceTheStoreAnswers(t, dev, mint)
 	if st := dev.Login("alice", later); st != wire.AuthenStatusPass {
 		t.Fatalf("a token minted before the recreate: status %d", st)
 	}
@@ -372,6 +374,20 @@ func TestComposeSmoke(t *testing.T) {
 	fmt.Fprintln(os.Stderr, "compose smoke: login, floor line, recreate, session kept, token redeemed, state_dir kept, key version added, admin cells, encryption key rotated")
 }
 
+// loginOnceTheStoreAnswers logs in with a fresh token each time until one passes. On a slow host an etcd
+// cluster that has just started can miss port49d's store timeout for a moment, and port49d answers ERROR
+// then, as it should. Any other answer fails the test at once.
+func loginOnceTheStoreAnswers(t *testing.T, dev shapetest.Device, mint func() string) {
+	t.Helper()
+	shapetest.WaitFor(t, "a login after the restart", 30*time.Second, func() bool {
+		st := dev.Login("alice", mint())
+		if st != wire.AuthenStatusPass && st != wire.AuthenStatusError {
+			t.Fatalf("a login after the restart: status %d", st)
+		}
+		return st == wire.AuthenStatusPass
+	})
+}
+
 // volumeFileExists reports whether path is in volume (a throwaway container; the bytes never leave it).
 func volumeFileExists(t *testing.T, volume, path string) bool {
 	t.Helper()
@@ -433,9 +449,7 @@ chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); e
 		s.run("restart", "port49d", "port49-broker")
 		s.ready("127.0.0.1:9050")
 		s.ready("127.0.0.1:9049")
-		if st := dev.Login("alice", mint()); st != wire.AuthenStatusPass {
-			t.Fatalf("a login after the encryption key change: status %d", st)
-		}
+		loginOnceTheStoreAnswers(t, dev, mint)
 	}
 	// Step 2: c2 current, c1 previous.
 	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n" +
