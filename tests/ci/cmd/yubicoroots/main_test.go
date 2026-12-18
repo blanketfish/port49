@@ -5,6 +5,9 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,14 +91,14 @@ func orphanOf(t *testing.T) *x509.Certificate {
 
 func TestSelectKeepsTheRootTheIntermediatesUnderItAndThePIVOnes(t *testing.T) {
 	h := newHierarchy(t)
-	kept, other, unclassified := selectPIV(h.bundles())
+	kept, skipped, unclassified := selectPIV(h.bundles())
 	got := strings.Join(subjects(kept), "|")
 	want := "Yubico Attestation Root 1|Yubico Attestation Intermediate A 1|Yubico Attestation Intermediate B 1|Yubico PIV Attestation A 1"
 	if got != want {
 		t.Errorf("kept %q, want %q", got, want)
 	}
-	if other != 1 {
-		t.Errorf("skipped %d other-product certificates, want the one FIDO certificate", other)
+	if len(skipped) != 1 || skipped[0].Subject.CommonName != "Yubico U2F Attestation B 1" {
+		t.Errorf("skipped %v, want the one U2F certificate, named", skipped)
 	}
 	if len(unclassified) != 0 {
 		t.Errorf("unclassified %d, want none", len(unclassified))
@@ -119,6 +122,37 @@ func TestSelectReportsACertificateItCannotPlace(t *testing.T) {
 	_, _, unclassified := selectPIV(h.bundles(orphanOf(t)))
 	if len(unclassified) != 1 || unclassified[0].Subject.CommonName != "Yubico Mystery Product 1" {
 		t.Fatalf("unclassified = %v, want the orphan", unclassified)
+	}
+}
+
+// A new certificate whose name does not say PIV and does not name a known other product sits under a
+// kept PIV intermediate. It is signed by something in the files, but it is not known to be another
+// product's, so the tool reports it and `check` exits 1 instead of leaving it out and saying unchanged.
+func TestACertificateUnderAKeptIntermediateWithAnUnknownNameIsReported(t *testing.T) {
+	h := newHierarchy(t)
+	for _, parent := range []*testpki.CA{h.piv, h.a} {
+		odd, err := parent.IssueCA("Yubico Attestation Slot 9 Z 1", notBefore, notAfter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, unclassified := selectPIV(h.bundles(odd.Cert))
+		if len(unclassified) != 1 || unclassified[0].Subject.CommonName != "Yubico Attestation Slot 9 Z 1" {
+			t.Fatalf("under %s: unclassified = %v, want the new certificate", parent.Cert.Subject.CommonName, unclassified)
+		}
+		code, _, errOut, _ := runIn(t, "check", committedFor(h), fakeFetch(h, odd.Cert))
+		if code != 1 || !strings.Contains(errOut, "Yubico Attestation Slot 9 Z 1") || !strings.Contains(errOut, "could not place") {
+			t.Errorf("under %s: check exit %d, output %q; want 1 naming the certificate", parent.Cert.Subject.CommonName, code, errOut)
+		}
+	}
+}
+
+// Every certificate the tool leaves out is named in the output, so a person reading a release log
+// sees what was not shipped.
+func TestCheckNamesEveryCertificateItLeavesOut(t *testing.T) {
+	h := newHierarchy(t)
+	code, out, _, _ := runIn(t, "check", committedFor(h), fakeFetch(h))
+	if code != 0 || !strings.Contains(out, "left out: CN=Yubico U2F Attestation B 1 (SHA-256 "+fingerprint(h.fido.Cert)+")") {
+		t.Errorf("code %d, output %q; want exit 0 naming the left-out certificate", code, out)
 	}
 }
 
@@ -304,5 +338,50 @@ func TestFetchURLRules(t *testing.T) {
 		if err := checkURL(c.url); (err == nil) != c.ok {
 			t.Errorf("checkURL(%q) = %v, want ok=%v", c.url, err, c.ok)
 		}
+	}
+}
+
+// The fetcher's own rules, against a local TLS server standing in for Yubico: an answer that is not 200,
+// one over the size limit, a redirect off the allowed host, one that takes longer than the timeout.
+func TestTheFetcherRefusesWhatItShould(t *testing.T) {
+	big := bytes.Repeat([]byte("x"), maxBundle+10)
+	other := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("elsewhere")) }))
+	defer other.Close()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ok", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("fine")) })
+	mux.HandleFunc("/404", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
+	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) { w.Write(big) })
+	mux.HandleFunc("/off", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, other.URL+"/x", http.StatusFound) })
+	mux.HandleFunc("/loop", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/loop", http.StatusFound) })
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Write([]byte("late"))
+	})
+	srv := httptest.NewTLSServer(mux)
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	client := srv.Client()
+	client.Timeout = 100 * time.Millisecond
+	fetch := fetcher(client, u.Hostname())
+	if body, err := fetch(srv.URL + "/ok"); err != nil || string(body) != "fine" {
+		t.Fatalf("a good answer: %q, %v", body, err)
+	}
+	for path, want := range map[string]string{"/404": "404", "/big": "larger than", "/loop": "too many redirects", "/slow": "Client.Timeout"} {
+		if _, err := fetch(srv.URL + path); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err %v, want one containing %q", path, err, want)
+		}
+	}
+	// The other server is on the same host name (127.0.0.1) but another port; the host check is by name, so
+	// to test an off-host redirect, point the allowed host at a name the other server does not have.
+	if _, err := fetcher(client, "developers.yubico.com")(srv.URL + "/ok"); err == nil {
+		t.Error("a URL on another host was fetched")
+	}
+	hop := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://elsewhere.example.invalid/x", http.StatusFound)
+	}))
+	defer hop.Close()
+	hu, _ := url.Parse(hop.URL)
+	if _, err := fetcher(hop.Client(), hu.Hostname())(hop.URL + "/x"); err == nil || !strings.Contains(err.Error(), "is not an https://") {
+		t.Errorf("a redirect off the host was followed: %v", err)
 	}
 }

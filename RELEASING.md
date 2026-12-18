@@ -71,8 +71,12 @@ PEP 440 version. The docs site states the same on its Versions page.
    and app versions; `go run ./tests/ci/cmd/versioncheck -tag vX.Y.Z` must pass.
 2. Check Yubico's attestation certificates. The packages and image carry
    `packaging/yubico/yubico-piv-attestation-roots.pem`, and a test pins each certificate by its SHA-256.
-   The release workflow runs `make yubico-roots-check`, which fetches Yubico's published files and
-   fails when the set differs, or when Yubico's site cannot be reached (run the release again later).
+   The release workflow runs `make yubico-roots-check`, which fetches the three Yubico files named in the
+   roots file's `# Source:` comments and fails when the set differs, when a certificate in them is neither
+   PIV nor plainly another Yubico product's, or when Yubico's site cannot be reached (run the release
+   again later). It names every certificate it leaves out. It cannot see a new root that Yubico
+   publishes in a new file, so read `https://developers.yubico.com/PIV/Introduction/PIV_attestation.html`
+   before each release and add any new file as a `# Source:` line.
    If it reports a change:
    1. Run `make yubico-roots-update`. It rewrites the file with the new certificates and still exits 1.
    2. Check each new certificate yourself. Yubico publishes no fingerprints, and
