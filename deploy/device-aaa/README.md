@@ -45,7 +45,7 @@ For IOS XE and EOS. On a device that doesn't use port49 yet:
    session open.
 3. Paste the whole file without a pause. When it has finished, look for refused lines. A refused line shows
    `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows
-   `% Invalid input`: if break-glass still works in this session, a placeholder wasn't replaced. Correct it and paste
+   `% Invalid input`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste
    again. On IOS XE two warnings are harmless, and the file names them.
 4. If the device isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes
    over TLS. IOS XE can answer by itself that long without asking port49: 30 to 39 s over TCP (L88), 57 to 67 s over TLS

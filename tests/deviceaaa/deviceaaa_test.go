@@ -463,7 +463,7 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 }
 
 // What was measured over TLS is said in the TLS files: neither the order nor the steps were. The order itself is held by
-// TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder, here.
+// TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder.
 func TestTheTLSFilesSayTheirOrderWasNotMeasured(t *testing.T) {
 	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
 		if !strings.Contains(flat(raw(t, name, "tls", ".cfg")), "This order was measured over plain TCP only") {
@@ -620,7 +620,7 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 func pasteSteps(t *testing.T, where, text, device string) {
 	t.Helper()
 	at := -1
-	for _, want := range []string{"Log in over SSH with break-glass", "without a pause", "look for refused lines", "port49: this session was not authenticated by port49", "% Invalid input", "a placeholder wasn't replaced", "in the inventory yet, add it on every port49d",
+	for _, want := range []string{"Log in over SSH with break-glass", "without a pause", "look for refused lines", "port49: this session was not authenticated by port49", "% Invalid input", "probably a placeholder wasn't replaced", "in the inventory yet, add it on every port49d",
 		"as a port49 user, and save", "it refuses break-glass's commands", "with a port49 login that may configure it", "save with `write memory` in that session before you start port49d again"} {
 		i := strings.Index(text, want)
 		if i < 0 {
