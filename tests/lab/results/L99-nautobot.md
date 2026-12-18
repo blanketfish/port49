@@ -13,6 +13,9 @@
   own configuration file, and the view-only user was never made. 9f43103a fixes the script.
 - **Capture pointer (the recordings):** `tests/lab/sot/fields/nautobot-1.6/`, `tests/lab/sot/fields/nautobot-2/`,
   `tests/lab/sot/fields/nautobot-3/`
+- **Second run, for limited permissions:** `run.sh nautobot-1.6 limits`, `run.sh nautobot-2 limits` and `run.sh
+  nautobot-3 limits` at 57013083, each with exit 0. Recordings: `tests/lab/sot/limits/<stack>/`. On 2.4.43 and 3.2.6
+  `look-at.json` is empty. On 1.6.32 it has five lines, explained under "Limited permissions".
 - **Credentials:** every password and token was random per run, the view-only one included. `run.sh` found none of them in
   a recording.
 - **Status:** L99 closed — measured 2026-12-18 (spec §15, row L99)
@@ -71,9 +74,50 @@ platform's id. With `?depth=1` on 2.4.43 and 3.2.6, an object the token may not 
 
 With no permission at all, every GraphQL list is empty without an error, and every REST list answers 403.
 
+## Observation: limited permissions
+
+A permission can be limited to some objects. Without a word in the answer, GraphQL then hides the others:
+
+| the token may view | 1.6.32 | 2.4.43 and 3.2.6 |
+|---|---|---|
+| no interface, by a limit that matches none | GraphQL hides nothing; the REST list is 200 and empty | `interfaces` is empty; the REST list is 200 and empty |
+| no address, by a limit that matches none | GraphQL hides nothing; the REST list is 200 and empty | both primary addresses are `null`; the REST list is 200 and empty |
+| interfaces named `Management1` only | GraphQL hides nothing | the other interface is missing |
+| IPv4 addresses only | GraphQL hides nothing | `primary_ip6` is `null` beside a visible `primary_ip4` |
+| platform `eos` only | GraphQL hides nothing | `platform` is `null` on the devices with another platform |
+| tag `edge` only | GraphQL hides nothing | the other tag is missing from the list |
+| location `dc2` only | not recorded | `location` is `null` on every device elsewhere; the location by its id is 404 |
+| device `leaf-01` only | the other devices are missing from GraphQL, REST and every count | the same |
+
+Without the permission at all, the REST lists of interfaces and of addresses answer 403. So a 403 means that the
+permission is missing, and an empty list proves nothing.
+
+**Counting with `limit=1`.** Hiding platforms, addresses, interfaces, tags, locations or statuses changes no count.
+
+| REST filter on devices | 1.6.32 | 2.4.43 and 3.2.6 |
+|---|---|---|
+| no platform | `platform_id=null`, `platform=null`; `platform__isnull` is 400 | `platform__isnull=true`, `platform=null`; `platform_id` is 400 |
+| no tenant | `tenant_id=null`, `tenant=null`; `tenant__isnull` is 400 | all three |
+| no IPv4, or no IPv6 address | **no such filter**: 400 | the same |
+| neither address | `has_primary_ip=false` | the same |
+| two filters together | both apply | both apply |
+| one tag twice with different values | both tags | both tags |
+| two statuses | either | either |
+| a tag that doesn't exist, or an unknown filter | 400 | 400 |
+
+**Devices by id.** `?id=..&id=..` gives those that exist and leaves out the rest. 20 ids are answered. 50 ids get no
+answer, the connection is closed: the server log of one such run on 2.4.43 says `invalid request block size`. GraphQL's
+`device(id: "<uuid>")` gives one device, hidden fields included as `null`.
+
+**A wrong token** is 403 `{"detail": "Invalid token"}` on every path, `/api/status/` and GraphQL included. A missing
+permission is 403 `You do not have permission to perform this action.` over REST, and an empty list over GraphQL.
+
+**The five lines on 1.6.32.** The REST device lists differ between the first read with every permission and the last, in
+`last_updated` alone, on all four devices. It moved once, for all four within 6 ms, about 5 seconds after the seed made a
+custom field, and not again in the reads after that. Nautobot 1.6.32 starts a background job when a custom field is made,
+which saves every object the field is for (`provision_field` in its `extras/tasks.py`). So the seed caused it, and reading
+doesn't. The script now leaves a `last_updated` that moved out of its comparison. The recording is kept as it was made.
+
 ### Not observed
 
-- A permission limited to some objects (a constraint). Each was given or taken away whole.
-- The REST lists of interfaces and addresses.
-- A wrong token, next to one without permissions.
 - Locations on 1.6.32, which has both sites and locations.
