@@ -86,6 +86,9 @@ type Report struct {
 	// those the inventory has on TLS, which OldTLS counts.
 	Old    []string
 	OldTLS int
+	// Unnamed is whether a version that is not current counts as in use by a
+	// device the log doesn't identify, where no login settles it.
+	Unnamed bool
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
 	Warnings []string
@@ -304,11 +307,11 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		records[why].add(record)
 		logins[why].add(login...)
 	}
-	// renamed is each device that may have sent a record of at under a name it
-	// has no more: one the inventory changed after it and that has used no key
+	// renamed is each of devices that may have sent a record of at under a name
+	// it has no more: one the inventory changed after it and that has used no key
 	// since, then one never seen under its own name. A device seen under its
 	// own name by then, and not changed since, was another one all along.
-	renamed := func(at time.Time) []string {
+	renamed := func(devices []Device, at time.Time) []string {
 		var changed, never []string
 		for _, d := range devices {
 			l, seen := last[d.Name]
@@ -356,12 +359,14 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			}
 		}
 		if unknown {
-			login.add(renamed(u.at)...)
+			login.add(renamed(devices, u.at)...)
 		}
 		if !fits {
-			if len(login.list) > 0 || unknown && len(devices) == 0 {
+			// No login is asked of a device on TLS, but it may be the sender.
+			if len(login.list) > 0 || unknown && (len(devices) == 0 || len(renamed(opt.TLS, u.at)) > 0) {
 				use(k.logged, latest{k.ref, k.version, u.at})
 				say(identified, k.logged, login.list)
+				rep.Unnamed = rep.Unnamed || len(login.list) == 0
 			}
 			continue // each device it may be from has used a key since
 		}

@@ -6755,7 +6755,9 @@ material, an unadmitted source, a refused device, and traffic that is not TACACS
 A device on an old version that the inventory no longer holds is marked so, and one it has on `transport: tls`
 is marked `set to TLS in the inventory` (#132). A record with a part of the name hidden may be from a device on TLS
 too (#135): while only such devices may have sent it, the version is shown as used by them, marked, and no login is
-asked for, since one over TLS uses no key. `--list` prints only the
+asked for, since one over TLS uses no key. A device on TLS may also have been renamed and renumbered since, so such a
+record from an address no device has keeps its version in use while one may have sent it; `--list` then says that it
+can't name the device. `--list` prints only the
 devices whose version the log does not settle, one name a line, for a script that logs in to each once. Its note of
 the devices still on an old version counts those on TLS apart and says to check that they connect over TLS before the
 key is retired: one needs no new key once every port49d has loaded that inventory, but one set back to `tcp` needs a

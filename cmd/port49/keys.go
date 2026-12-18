@@ -150,6 +150,10 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "port49 keys status: %s %s set to TLS in the inventory. Check that %s over TLS before you "+
 			"retire the key.\n", who, are, they)
 	}
+	if rep.Unnamed {
+		fmt.Fprintln(stderr, "port49 keys status: an old key version counts as in use by a device this list can't name. "+
+			"Run this without --list to see it.")
+	}
 	return 0
 }
 

@@ -67,6 +67,10 @@ func TestATLSDeviceWhoseNameIsHiddenIsMarked(t *testing.T) {
 		{"and the one on tcp has used a key since", []Device{three, four}, []Device{one},
 			[]decision.Record{leaf, at(time.Hour, hidden, "", 1), at(time.Minute, hidden, "10.0.0.3", 2)},
 			tls, tcp + "," + plain, "rotation not finished: " + tls + mark, "", 1},
+		// The TLS device was "Key West 2" at 10.0.9.2 when it last used version 1.
+		{"renamed and renumbered since, and each on tcp has used a key since", []Device{three}, []Device{dev("new-2", "10.0.0.2")},
+			[]decision.Record{at(time.Hour, hidden, "10.0.9.2", 1), at(time.Minute, hidden, "10.0.0.3", 2)},
+			hidden + " at 10.0.9.2", tcp, "renamed and given a new address: " + hidden + " at 10.0.9.2", "", 0},
 		{"it used the current key later, before TLS", []Device{four}, []Device{one},
 			[]decision.Record{leaf, at(time.Hour, hidden, "10.9.9.9", 1), at(time.Minute, hidden, "10.0.0.1", 2)},
 			"", tls + "," + plain, "", "", 0},

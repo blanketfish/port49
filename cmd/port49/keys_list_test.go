@@ -123,7 +123,11 @@ func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 		{"one moved to TLS, its name hidden", []decision.Record{keyUse(at, "a", "", 3), keyUse(at, "b", "", 3),
 			keyUse(at, hidden, "10.20.0.90", 2)}, "", "port49 keys status: 1 device on an old key version is set to TLS in the " +
 			"inventory. Check that it connects over TLS before you retire the key.\n"},
-		{"one is, and one moved to TLS",[]decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
+		{"no device now fits, and one on TLS may have been renamed", []decision.Record{keyUse(at, "a", "", 3),
+			keyUse(at, "b", "", 3), keyUse(at, "Key West 1", "", 3), keyUse(at.Add(-time.Hour), hidden, "10.20.9.9", 2)}, "",
+			"port49 keys status: an old key version counts as in use by a device this list can't name. Run this without " +
+				"--list to see it.\n"},
+		{"one is, and one moved to TLS", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
 			keyUse(at, "tls-7", "", 2)}, "", oneOld + "port49 keys status: 1 more is set to TLS in the inventory. Check that it " +
 			"connects over TLS before you retire the key.\n"},
 		{"one is, and two moved to TLS", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
