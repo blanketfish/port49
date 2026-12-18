@@ -40,6 +40,29 @@ and the lab register follow them too, but may carry more detail.
 5. **Follow the humanizer rules:** no em dashes, no "not X but Y", no one-line closers, no bold
    label on every item, no inflated words.
 
+## Messages the software prints
+
+A finding, alert or error is read by someone with a problem, often at 3am. Each one says three
+things in their words:
+
+1. **What is on or wrong,** naming the actual service, setting or line.
+2. **Why it matters** to the people using the device.
+3. **What to do.**
+
+Leave out spec vocabulary, decision numbers and lab IDs. Where a reference helps, put it at the end
+in parentheses.
+
+Before:
+
+> a management service that runs RPCs is enabled, and no lab cell measured the reply's `junoscript`
+> deny closing it: a session may reach RPCs through it past every deny port49 sends. Disable it, or
+> pin a set that does not project Junos
+
+After:
+
+> REST is turned on. port49 hasn't confirmed that its restrictions apply over REST, so a restricted
+> user might get around them there. Turn REST off.
+
 ## Words
 
 Some words are port49's own terms. Each is defined once in the concepts glossary and linked on
