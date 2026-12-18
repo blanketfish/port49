@@ -614,16 +614,16 @@ deliberate removal in daytime, with the source's owner reachable.
 
 A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. One edit
 in NetBox or Nautobot can do that to many devices, for example a new `site` that a key group matches. So port49-inventory
-lets 3 devices through in an hour ([`safety.max_connection_changes`](../reference/config/port49-inventory.md#safety-max_connection_changes))
-and holds the change if more would come:
+lets 3 devices through in an hour
+([`safety.max_connection_changes`](../reference/config/port49-inventory.md#safety-max_connection_changes)) and holds the change if more would come:
 
 - **A held device goes on working.** It keeps its old key, transport, platform and attributes, and the same people may log in
   to it.
 - Everything else is published at once, also the removal of a stolen device.
-- All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change, however long
-  that takes, and later changes are held with them.
+- All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change,
+  however long that takes, and later changes are held with them.
 
-The service's log names the devices, and the ticket alert
+`port49 inventory sync --dry-run` lists the devices. The service's log counts them, and the ticket alert
 [port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
 !!! warning "A held device also keeps its old access"
@@ -640,7 +640,8 @@ The service's log names the devices, and the ticket alert
     port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
     ```
 
-2. Compare the devices with what you planned. Moves from TLS to the shared key come first, because they are less secure.
+2. It prints one line for each held device. Compare them with what you planned. Moves from TLS to the
+   shared key come first, because they are less secure.
 3. Run the same command with `--allow-changes ID` and the ID from step 1. Only the changes on that list go through. An edit
    that someone made since stays held, with a new ID.
 4. Change the devices. **Their logins through port49 fail between step 3 and this step,** so keep the batch small and have the
@@ -648,21 +649,41 @@ The service's log names the devices, and the ticket alert
 
 A script that changes a device before step 3 locks port49 out of it until then. With `--json`, the ID is in `allow_id`.
 
+**Example: move 40 switches to TLS.** The switches trust port49's CA and have certificates
+([Migrating a device](../operate/tls.md#migrating-a-device-from-tcp-to-tls)).
+
+1. Add the TLS server to each switch, and keep the old server.
+2. Set the [transport field](#synced-transport) of the 40 switches to `tls` in NetBox or Nautobot. After the next sync they are
+   held, and nothing has changed for anyone.
+3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
+
+    ```sh
+    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
+    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --allow-changes ID
+    port49 ssh leaf-01
+    ```
+
+4. Remove the old server from each switch whose login works.
+
 **One urgent device behind many held ones:** add `--device NAME` in step 3. Only that device's change goes through. Or undo the
 big edit, or allow all of it.
 
 **Keep the key groups for the old values** until the change is allowed or undone, and don't delete them from the policy first.
 If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
-publishes the new record, and the log names the device.
+publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
+by address range, the devices get that group's key, and their logins fail.
 
 **Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
 `secret_ref`. So you can move a site without failed logins: list the old key under `accept` in the new key set first
 ([Key rotation](key-rotation.md#device-keys)).
 
 **After a restore:** if `state_dir` comes back from an old backup, port49-inventory compares with the inventory of that day. A
-change that was allowed since is held again, **with the key the devices had then**. Run `--dry-run` right after a restore, and
-allow the list if the devices have the new keys. Without `connection_changes.json` in `state_dir`, for example after the
-first update, every change is held for an hour.
+change that was allowed since is held again, **with the key the devices had then**. port49d
+[refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
+`--dry-run`, and allow the list if the devices have the new keys.
+
+**In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
+key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
 
 An edit of `key_groups:` in the policy can change many keys too, and this limit doesn't count it. Check it with
 `port49 inventory diff` and `--new-policy` first.

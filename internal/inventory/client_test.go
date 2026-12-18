@@ -307,7 +307,7 @@ func TestAnOlderServiceIsNotAskedToSync(t *testing.T) {
 	if _, err := c.Preview(t.Context()); !errors.Is(err, ErrServiceTooOld) {
 		t.Errorf("preview: %v", err)
 	}
-	if _, err := c.Allow(t.Context(), "7f3a91c2", []string{"sw1"}); !errors.Is(err, ErrServiceTooOld) {
+	if _, err := c.Allow(t.Context(), "7f3a91c2d4e5b608", []string{"sw1"}); !errors.Is(err, ErrServiceTooOld) {
 		t.Errorf("allow: %v", err)
 	}
 	if len(asked) != 2 || slices.Contains(asked, "/v1/sync") {

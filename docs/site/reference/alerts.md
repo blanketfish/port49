@@ -1113,7 +1113,7 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. The inventory service's log names the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
+The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
 
 ```promql
 port49_inventory_devices_held > 0

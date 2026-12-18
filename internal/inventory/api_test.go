@@ -581,7 +581,7 @@ func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(body)
 	}
-	for _, path := range []string{"/v1/sync/preview", "/v1/sync/allow?id=00000000"} {
+	for _, path := range []string{"/v1/sync/preview", "/v1/sync/allow?id=0000000000000000"} {
 		if code, body := post(rig.reader, path); code != http.StatusForbidden {
 			t.Errorf("a reader at %s: %d %s", path, code, body)
 		}
@@ -594,7 +594,7 @@ func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
 	for path, want := range map[string]string{
 		"/v1/sync/allow":                                      "bad_id",
 		"/v1/sync/allow?id=ABC":                               "bad_id",
-		"/v1/sync/allow?id=00000000":                          "unknown_change",
+		"/v1/sync/allow?id=0000000000000000":                  "unknown_change",
 		"/v1/sync/allow?id=" + res.HeldID + "&device=leaf-02": "not_on_list",
 		"/v1/sync/allow?id=" + res.HeldID + "&all=1":          "bad_id",
 	} {
@@ -605,6 +605,14 @@ func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
 	if rig.s.Current().Doc.Sequence != 1 {
 		t.Error("a refused allowance published")
 	}
+	// One that fails lets nothing through, and the log has who asked for it.
+	rig.out.Reset()
+	rig.src.err = errors.New("the source is down")
+	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID); code != 200 || !strings.Contains(body, `"failed"`) ||
+		!strings.Contains(rig.out.String(), "user:alice@example.com asked to allow change "+res.HeldID) {
+		t.Errorf("%d %s\n%s", code, body, rig.out)
+	}
+	rig.src.err = nil
 	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID+"&device=leaf-01"); code != 200 || rig.s.Current().Doc.Sequence != 2 {
 		t.Errorf("%d %s", code, body)
 	}

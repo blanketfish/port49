@@ -202,7 +202,8 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 		counted[c.Device] = true
 	}
 	v.loosened = rest
-	if len(rest) > 0 && (stays || now.Before(v.state.FullUntil) || len(counted) > s.MaxConnectionChanges) {
+	// With an allowance, what isn't on its list was not shown to anybody, however few there are.
+	if len(rest) > 0 && (allow != nil || stays || now.Before(v.state.FullUntil) || len(counted) > s.MaxConnectionChanges) {
 		if err := v.holdBack(policyRaw, prev, prevPol, rest, now); err != nil {
 			return verdict{}, err
 		}
@@ -332,21 +333,27 @@ func countOf(n int) string {
 	return fmt.Sprintf("%d devices", n)
 }
 
-// heldLine is the line about held, as the log, `port49 inventory sync` and a dry run say it.
-func heldLine(held []HeldChange, limit int) string {
+// heldLine is the line about held, as the log, `port49 inventory sync` and a dry run say it. noCount is a service that
+// doesn't know yet what changed in the last hour, because changesName was missing.
+func heldLine(held []HeldChange, limit int, noCount bool) string {
 	if len(held) == 0 {
 		return ""
 	}
-	id, they := bundle.ChangeID(held), "they keep their shared key, their transport, their old attributes and who may log in to them, and their logins go on"
-	if len(held) == 1 {
-		they = "it keeps its shared key, its transport, its old attributes and who may log in to it, and its logins go on"
+	why := fmt.Sprintf("port49 lets at most %d devices change so in an hour (safety.max_connection_changes)", limit)
+	switch {
+	case limit == 0:
+		why = "port49 holds back every such change (safety.max_connection_changes: 0)"
+	case noCount:
+		why = "port49 holds back every such change in the first hour without " + changesName
 	}
-	return fmt.Sprintf("%s would get another shared key or move between TCP and TLS. port49 holds this back: %s. %s. If nobody "+
-		"planned this, undo the edit in your source of truth. If it is planned, look at it with `port49 inventory sync --dry-run`, "+
-		"let it through with `port49 inventory sync --allow-changes %s`, and then change the devices. Until then keep the key groups "+
-		"for the old values. A device whose own key, transport or address was already changed can't log in until then. At most %d may "+
-		"change in an hour (safety.max_connection_changes), and what is held stays held", countOf(len(held)), they, bundle.ChangesText(held),
-		id, limit)
+	n := countOf(len(held)) + " keep their old shared key and transport, and their logins go on. The source of truth now gives them others"
+	if len(held) == 1 {
+		n = "1 device keeps its old shared key and transport, and its logins go on. The source of truth now gives it others"
+	}
+	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? Run `port49 inventory sync "+
+		"--dry-run` to see every device, then `port49 inventory sync --allow-changes %s`, then change the devices. Until then the "+
+		"same people may log in to them, a device you already changed can't log in, and the policy must keep the key groups for "+
+		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held))
 }
 
 // sayHeld says the held list when it changes, what an operator allowed, and each device released.

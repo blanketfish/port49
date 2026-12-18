@@ -425,7 +425,7 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 }
 
 // changeID is the shape of an ID of held changes.
-var changeID = regexp.MustCompile(`^[0-9a-f]{8}$`)
+var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // syncCode is a sync's exit code: 0 for published and unchanged, 1 otherwise, and for a dry run 1 too where it would hold a
 // change back.
@@ -446,6 +446,15 @@ func printHeld(w io.Writer, res inventory.Result) {
 	}
 	if res.HeldSummary != "" {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(res.HeldSummary))
+	}
+	if res.DryRun { // the summary names a few of them, and whoever allows the list has to see all
+		for _, offTLS := range []bool{true, false} { // the moves off TLS first, as in the summary
+			for _, c := range res.Held {
+				if (c.From == "tls") == offTLS {
+					fmt.Fprintf(w, "  held: %s\n", inventory.Printable(c.Device+": "+c.From+" → "+c.To))
+				}
+			}
+		}
 	}
 }
 

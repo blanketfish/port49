@@ -5894,9 +5894,11 @@ sync. Where it is missing or does not parse beside a published bundle, the hour 
 says so. A time in the future is rewritten to the present. A `state_dir` put back from an old backup holds devices on a key they
 may no longer have; port49d's own count catches it, since the sequence went back.
 
-**Allowing one.** An ID is the first 8 hex digits of the SHA-256 of the list shown: each device with its transport and key,
+**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport and key,
 before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
-still the same, or of those only the ones `device` names. All others stay held under a new ID. An ID the service does not
+still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
+read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
+it starts. An ID the service does not
 keep, and a device that is not on its list, are refused, and nothing is synced. `POST /v1/sync/preview` reads the sources
 through copies of what they remember, changes nothing but the kept lists, and answers as a sync would.
 Both are paths of their own: a service older than they are ignores a query on `POST /v1/sync` and would publish.

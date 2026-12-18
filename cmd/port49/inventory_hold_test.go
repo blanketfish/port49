@@ -32,12 +32,12 @@ func TestInventorySyncShowsAndAllowsHeldChanges(t *testing.T) {
 
 	code, out := sync("--dry-run", "--json")
 	var res inventory.Result
-	if err := json.Unmarshal([]byte(out), &res); code != 1 || err != nil || len(res.HeldID) != 8 || !res.DryRun {
+	if err := json.Unmarshal([]byte(out), &res); code != 1 || err != nil || len(res.HeldID) != 16 || !res.DryRun {
 		t.Fatalf("exit %d, %v: %s", code, err, out)
 	}
 	code, out = sync("--dry-run")
 	for _, want := range []string{"dry run, nothing was published", "would hold", "from TLS to the shared key, which is less secure: 2 devices",
-		"who may log in to them", "--allow-changes " + res.HeldID} {
+		"the same people may log in to them", "--allow-changes " + res.HeldID, "held: leaf-01: tls → key ", "held: leaf-02: tls → key "} {
 		if code != 1 || !strings.Contains(out, want) {
 			t.Errorf("exit %d, want %q in:\n%s", code, want, out)
 		}
@@ -46,14 +46,14 @@ func TestInventorySyncShowsAndAllowsHeldChanges(t *testing.T) {
 		t.Errorf("a dry run published bundle %d", seq)
 	}
 
-	if code, out := sync("--allow-changes", "00000000"); code != 1 || !strings.Contains(out, "run `port49 inventory sync --dry-run`") {
+	if code, out := sync("--allow-changes", "0000000000000000"); code != 1 || !strings.Contains(out, "run `port49 inventory sync --dry-run`") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--allow-changes", res.HeldID, "--device", "leaf-09"); code != 1 || !strings.Contains(out, "is not on the list") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--allow-changes", res.HeldID, "--device", "leaf-02"); code != 0 || !strings.Contains(out, "allowed: ") ||
-		!strings.Contains(out, "1 device (leaf-02)") || !strings.Contains(out, "port49 holds this back") {
+		!strings.Contains(out, "1 device (leaf-02)") || !strings.Contains(out, "port49 holds back every such change") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	// The same list again: leaf-02 is done, leaf-01 is still as it was shown.
@@ -69,7 +69,7 @@ func TestInventorySyncShowsAndAllowsHeldChanges(t *testing.T) {
 }
 
 func TestInventorySyncFlagsThatDoNotGoTogether(t *testing.T) {
-	for _, flags := range [][]string{{"--dry-run", "--allow-changes", "7f3a91c2"}, {"--device", "leaf-01"}, {"--allow-changes", "x y"}} {
+	for _, flags := range [][]string{{"--dry-run", "--allow-changes", "7f3a91c2d4e5b608"}, {"--device", "leaf-01"}, {"--allow-changes", "x y"}} {
 		var out, errOut bytes.Buffer
 		if code := run(append([]string{"inventory", "sync", "--service", "https://inv.example", "--ca", "a", "--cert", "b", "--key", "c"},
 			flags...), &out, &errOut); code != 2 {
@@ -98,7 +98,7 @@ func TestInventorySyncToAnOlderServicePublishesNothing(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte(`{"error":"not_found"}`))
 	}))
-	for _, flags := range [][]string{{"--dry-run"}, {"--allow-changes", "7f3a91c2"}} {
+	for _, flags := range [][]string{{"--dry-run"}, {"--allow-changes", "7f3a91c2d4e5b608"}} {
 		var out, errOut bytes.Buffer
 		code := run(append([]string{"inventory", "sync", "--service", url, "--ca", filepath.Join(pki, testpki.InvCA), "--cert",
 			filepath.Join(pki, testpki.InvOperatorCert), "--key", filepath.Join(pki, testpki.InvOperatorKey)}, flags...), &out, &errOut)

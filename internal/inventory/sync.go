@@ -686,7 +686,8 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	next, inv = v.next, v.inv
 	withHeld := func(r Result) Result {
-		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges)
+		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
+			s.Now().Before(v.state.FullUntil))
 		if len(v.held) > 0 {
 			r.HeldID = bundle.ChangeID(v.held)
 		}

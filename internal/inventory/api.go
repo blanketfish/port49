@@ -258,7 +258,7 @@ func (a *API) preview(w http.ResponseWriter, r *http.Request, caller string) {
 // allowErrors are the words the API refuses an allowance with.
 var allowErrors = map[error]string{ErrUnknownChange: "unknown_change", ErrNotOnList: "not_on_list"}
 
-var changeIDShape = regexp.MustCompile(`^[0-9a-f]{8}$`)
+var changeIDShape = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // allow is POST /v1/sync/allow?id=ID, with device=NAME once or more for those devices alone.
 func (a *API) allow(w http.ResponseWriter, r *http.Request, caller string) {
@@ -270,9 +270,11 @@ func (a *API) allow(w http.ResponseWriter, r *http.Request, caller string) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_id"})
 		return
 	}
+	// Said before it starts, so that one that fails, or a service that stops, leaves a trace of who asked.
+	fmt.Fprintf(a.Log, "port49-inventory: %s asked to allow change %s\n", caller, id[0])
 	res, err := a.Syncer.Allow(r.Context(), caller, id[0], devices)
 	if err != nil {
-		fmt.Fprintf(a.Log, "port49-inventory: %s asked to allow change %s, which is refused: %s\n", caller, id[0], err)
+		fmt.Fprintf(a.Log, "port49-inventory: change %s is not allowed for %s: %s\n", id[0], caller, err)
 		writeJSON(w, http.StatusConflict, map[string]string{"error": allowErrors[err]})
 		return
 	}

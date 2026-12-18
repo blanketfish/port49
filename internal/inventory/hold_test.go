@@ -169,14 +169,14 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 		t.Errorf("port49_inventory_devices_held is %v", n)
 	}
 	out := rig.out.String()
-	for _, part := range []string{"49 devices would get another shared key or move between TCP and TLS", "key room → core: 49 devices (leaf-01, " +
-		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "who may log in to them", "--allow-changes " + res.HeldID, "keep the key groups for the old values",
+	for _, part := range []string{"49 devices keep their old shared key and transport", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
+		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--allow-changes " + res.HeldID, "must keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
 			t.Errorf("want %q in:\n%s", part, out)
 		}
 	}
-	if words := plainwords.Find(out[strings.Index(out, "49 devices would"):]); len(words) > 0 {
+	if words := plainwords.Find(out[strings.Index(out, "49 devices keep"):]); len(words) > 0 {
 		t.Errorf("says %q", words)
 	}
 
@@ -261,6 +261,18 @@ func TestTheIDStandsForTheListThatWasShown(t *testing.T) {
 	}
 }
 
+// Edits made after the list was shown stay held, also when they are few and no sync read them before.
+func TestAnEditNobodySawIsHeldWhenAllOfTheListIsAllowed(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	rig.set("core", "leaf-01", "leaf-02", "leaf-03", "leaf-04")
+	first := rig.sync(t)
+	rig.set("core", "leaf-06", "leaf-07")
+	res := rig.allow(t, first.HeldID)
+	if len(res.Allowed) != 4 || len(res.Held) != 2 || rig.device(t, "leaf-06").Attributes["site"] != "room" {
+		t.Fatalf("allowed %+v, held %+v", res.Allowed, res.Held)
+	}
+}
+
 func TestTheHourSurvivesARestart(t *testing.T) {
 	rig := newHoldRig(t, 10)
 	for i, want := range []int{0, 0, 0, 1, 2} {
@@ -288,7 +300,7 @@ func TestTheHourSurvivesARestart(t *testing.T) {
 		if res := rig.sync(t); len(res.Held) != 1 {
 			t.Errorf("%s: the hour counts as used up: %+v", name, res.Held)
 		}
-		if !strings.Contains(rig.out.String(), changesName) {
+		if !strings.Contains(rig.out.String(), "port49 holds back every such change in the first hour without "+changesName) {
 			t.Errorf("%s: %s", name, rig.out)
 		}
 		// What comes after the hour isn't held, once the first is undone.
