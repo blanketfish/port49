@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
 
 // L97's graders (spec §15 L97). Like L96's they are pure: they read what a cell saw and say what it means, and hold
@@ -1347,7 +1349,7 @@ var l97BackOutFinal = "fo-" + l97BackOutStages[len(l97BackOutStages)-1] + "-"
 // (its no-secret pass takes it off and puts that same one back).
 func l97EnableSecretFor(sel, runSecret string) string {
 	if strings.HasPrefix(sel, "iosxe") {
-		return breakglassPassword
+		return labcreds.BreakglassPassword // the same value as harness_test.go's breakglassPassword
 	}
 	return runSecret
 }
