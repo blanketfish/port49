@@ -6914,6 +6914,23 @@ is the one it names") are to be read that way.
 The narrowings — such a permit removed, such a deny added, or a permit meeting a deny the change
 added — are reported and do not fail.
 
+**Acknowledging a move to another key** (decision 65, #162). An edit of `key_groups:` can give many devices another shared key,
+and their logins fail until someone changes the devices. `policy diff` fails for more such devices than
+`inventory.max_connection_changes` (default 3; `--config` reads another limit from port49d.yaml), counted as §10 counts them,
+unless the new policy acknowledges the move:
+
+```yaml
+acknowledge:
+  - {key_from: room, key_to: core, devices: 412, reason: "site room gets its own routers' key"}
+```
+
+- `devices` is the most devices the entry covers. With one more, it lets none of that pair through.
+- **An entry counts only in the edit that brings it.** If the policy before has the same entry, `reason` included, it lets nothing
+  through. So a later move of the same pair needs the entry changed, and is reviewed again. One left behind does no harm and is reported as
+  `acknowledge_stale`.
+- All four keys are required, nothing else is allowed beside them, and two entries for one pair are refused at load.
+- `policy diff` also prints, and does not fail on, a key set that drops its current version at once: after a leak that is right.
+
 **A newly refused mint fails the gate, and no test acknowledges it.** A subject the new policy's
 broker refuses to mint for (`attribute_too_long`, `attribute_unsafe`) is locked out of every
 device the refusal covers; a test cannot make that intended, so the change must fix the attribute
@@ -12683,6 +12700,11 @@ access, which it cannot do while one attribute decides both. The price is that a
 change is allowed or undone; a policy edit or `port49 revoke` takes it away at once. Ruling 8: whoever is in `syncers` may allow
 a change: they can publish nothing that is not in the source of truth. Ruling 9: the two ship in one release. A service restored
 from an old backup holds devices on a key they no longer have, and only port49d sees that.
+
+**65. A policy edit that moves many devices to another key needs the author's leave** (#162, 2026-12-18). It replaces ruling 5 of
+decision 64. Ruling 1: the leave is an `acknowledge:` entry in the policy and not an ID in port49d.yaml: it is reviewed with the edit,
+and reaches every port49d in the same file. Ruling 2: an entry names the two keys and the most devices, and counts only in the edit that brings
+it, so one that is left behind lets nothing through and nothing has to remember that it was used.
 
 ## 14. Required test assertions
 

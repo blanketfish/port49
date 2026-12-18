@@ -718,10 +718,13 @@ func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
 	return inventoryLimits(f.InventoryOpts)
 }
 
+// DefaultMaxConnectionChanges is inventory.max_connection_changes where the file sets none.
+const DefaultMaxConnectionChanges = 3
+
 var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
-	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: 3}
+	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: DefaultMaxConnectionChanges}
 	if p := o.MaxRemovedPercent; p != nil {
 		if *p < 0 || *p > 100 {
 			return InventoryLimits{}, fmt.Errorf("config: inventory.max_removed_percent must be between 0 and 100; got %d", *p)

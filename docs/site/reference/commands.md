@@ -354,13 +354,16 @@ Exit codes: 0 every record agrees; 1 one does not, or the log can't be read; 2 t
 Compare two versions of a policy, and list who gains or loses what.
 
 ```text
-port49 policy diff --old FILE --new FILE --inventory FILE
+port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
 ```
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
 
+It also fails if many devices would get another shared key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.
+
 | Flag | Takes | Meaning |
 |---|---|---|
+| `--config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another shared key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 | `--inventory` | `FILE` | The inventory file to check both with. If you run the inventory service, save one with `port49 inventory export`. |
 | `--new` | `FILE` | The policy file after the change. |
 | `--old` | `FILE` | The policy file before the change. |

@@ -483,6 +483,8 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newPath := fs.String("new", "", "The policy file after the change.")
 	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
 		"one with `port49 inventory export`.")
+	cfgPath := fs.String("config", "", "Read from this port49d.yaml how many devices may get another shared key "+
+		"(inventory.max_connection_changes). Default: 3 devices. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
@@ -497,6 +499,19 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	out, errOut, flush := redactOutput(stdout, stderr)
 	defer flush()
 	stderr = errOut
+	limit := config.DefaultMaxConnectionChanges
+	if *cfgPath != "" {
+		raw, err := os.ReadFile(*cfgPath)
+		var l config.InventoryLimits
+		if err == nil {
+			l, err = config.InventoryLimitsOf(raw)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "port49 policy diff: --config %s: %v\n", *cfgPath, err)
+			return 1
+		}
+		limit = l.MaxConnectionChanges
+	}
 	before, err := bundle.Load(*oldPath, *inventory, policy.Env{})
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 policy diff:", diffFault("--old", err))
@@ -543,6 +558,13 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	rekeys := rekeyed(before, after)
 	for _, line := range rekeys {
 		fmt.Fprintln(stdout, "REFUSED: keys: "+line)
+	}
+	moves := bundle.KeyMoves(bundle.ConnectionChanges(before, after, now), after, before.Acknowledgments())
+	tooManyMoves := len(bundle.Uncovered(moves)) > limit
+	printKeyMoves(stdout, moves, after.Acknowledgments(), limit, tooManyMoves)
+	for _, v := range bundle.DroppedVersions(before, after, now) {
+		fmt.Fprintf(stdout, "keys: %s no longer accepts version %d, and %s may still have it: their logins fail until you change "+
+			"them. Right after a leak. Otherwise list the old version under accept first\n", v.KeyRef, v.Version, devicesText(v.Devices))
 	}
 	for _, u := range d.Unresolved {
 		fmt.Fprintf(stdout, "UNRESOLVED: %s; the diff cannot vouch for it\n", u)
@@ -773,10 +795,47 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	if d.Unacknowledged() > 0 || d.UnacknowledgedLevels() > 0 || d.UnacknowledgedRegex() > 0 ||
 		d.UnacknowledgedMFA() > 0 || d.UnacknowledgedPrincipals() > 0 || len(d.Quarantined) > 0 || len(d.Refused) > 0 ||
 		len(d.Unresolved) > 0 || d.UnacknowledgedAdapters() > 0 || len(d.ProjectionRefusals) > 0 || len(newlyRefused) > 0 ||
-		len(rekeys) > 0 {
+		len(rekeys) > 0 || tooManyMoves {
 		return 1
 	}
 	return 0
+}
+
+func devicesText(n int) string {
+	if n == 1 {
+		return "1 device"
+	}
+	return fmt.Sprintf("%d devices", n)
+}
+
+// printKeyMoves prints each move of devices to another shared key, and the entries of acks that let none through.
+func printKeyMoves(w io.Writer, moves []bundle.KeyMove, acks []policy.Acknowledgment, limit int, tooMany bool) {
+	for _, m := range moves {
+		what := fmt.Sprintf("%s another shared key: %s. Their logins fail until you change the devices", get(len(m.Changes)),
+			m.Text())
+		switch {
+		case m.Covers():
+			fmt.Fprintf(w, "keys (acknowledged: %s): %s\n", m.Ack.Reason, what)
+		case !tooMany:
+			fmt.Fprintf(w, "keys: %s\n", what)
+		default:
+			fmt.Fprintf(w, "KEYS: %s. port49d refuses the policy if more than %d get one (inventory.max_connection_changes). %s. If this "+
+				"undoes an edit of the last 24 hours, port49d takes it without an entry\n", what, limit, m.Remedy())
+		}
+	}
+	for _, a := range acks {
+		if a.KeyFrom != "" && !slices.ContainsFunc(moves, func(m bundle.KeyMove) bool { return m.Ack != nil && *m.Ack == a }) {
+			fmt.Fprintf(w, "report: acknowledge_stale: %s (%s): this edit doesn't move a device between these keys, so the entry does "+
+				"nothing. Delete it once every port49d has the edit it was for\n", ackName(nil, a), a.Reason)
+		}
+	}
+}
+
+func get(devices int) string {
+	if devices == 1 {
+		return "1 device gets"
+	}
+	return fmt.Sprintf("%d devices get", devices)
 }
 
 // yamlList is a list as a policy file writes it in flow style, each item
@@ -797,10 +856,13 @@ func yamlList(values, items []string) string {
 }
 
 // ackName is an acknowledge: entry as review reads it: the deny by role and
-// rule, or the adapter key by platform and field.
+// rule, the adapter key by platform and field, or the two keys of a move.
 func ackName(values []string, a policy.Acknowledgment) string {
 	if a.Platform != "" {
 		return "platforms." + a.Platform + "." + a.Field
+	}
+	if a.KeyFrom != "" {
+		return fmt.Sprintf("key %s → %s, at most %s", a.KeyFrom, a.KeyTo, devicesText(a.Devices))
 	}
 	return a.Role + " " + platform.QuoteShown(values, a.Rule)
 }
