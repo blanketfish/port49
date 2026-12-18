@@ -758,43 +758,45 @@ func New(reg prometheus.Registerer) *Metrics {
 		Requests: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_requests_total",
 			Help: "TACACS+ exchanges handled, by exchange type and outcome."}, []string{"exchange", "outcome"}),
 		Latency: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "port49_request_seconds",
-			Help: "Exchange handling latency.", Buckets: []float64{.0005, .001, .0025, .005, .01, .025, .05, .1, .25, .5, 1}}, []string{"exchange"}),
+			Help: "Seconds port49d took to handle an exchange, by exchange type.", Buckets: []float64{.0005, .001, .0025, .005, .01, .025, .05, .1, .25, .5, 1}}, []string{"exchange"}),
 		Decisions: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_decisions_total",
-			Help: "Decision records by event, verdict, and reason (same vocabulary as the log)."}, []string{"event", "verdict", "reason"}),
+			Help: "Decision log records, by event, verdict and reason. The values are the ones the log uses."}, []string{"event", "verdict", "reason"}),
 		Unvalidated: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_unvalidated_packets_total",
-			Help: "Packets no accepted key validated, by diagnosis."}, []string{"diagnosis"}),
+			Help: "Packets that no accepted shared key could validate, by diagnosis."}, []string{"diagnosis"}),
 		KeyValidations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_key_validations_total",
-			Help: "Key trial outcomes by key_ref and version."}, []string{"key_ref", "version", "outcome"}),
+			Help: "Results of checking a connection against a shared key, by key_ref, key version and outcome."}, []string{"key_ref", "version", "outcome"}),
 		Connections: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_connections",
 			Help: "Connections by state."}, []string{"state"}),
 		ConnectionEvents: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_connection_events_total",
 			Help: "Connection lifecycle events by kind."}, []string{"event"}),
 		ConnectionsMax: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connections_max",
-			Help: "The global TACACS+ connection cap (limits.max_connections), across both listeners."}),
+			Help: "The most TACACS+ connections port49d keeps open at once, across both listeners (limits.max_connections)."}),
 		ConnectionsShed: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_connections_shed_total",
-			Help: "TACACS+ connections reset at Accept because a cap was full, by reason (global_cap)."}, []string{"reason"}),
+			Help: "TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. The reason is global_cap."}, []string{"reason"}),
 		TLSHandshakes: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_tls_handshakes_total",
-			Help: "RFC 9887 listener handshakes by outcome."}, []string{"outcome"}),
+			Help: "TLS handshakes on the TACACS+ over TLS (RFC 9887) listener, by outcome."}, []string{"outcome"}),
 		AuthFailures: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_authentication_failures_total",
-			Help: "Authentication failures from admitted devices."}),
+			Help: "Failed authentications from devices port49d accepts."}),
 		SpoolDepth: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_accounting_spool_depth",
-			Help: "Accounting records waiting for the sink."}),
+			Help: "Accounting records saved to disk and waiting to be written to the decision log."}),
 		SpoolDrops: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_accounting_spool_drops_total",
-			Help: "Accounting records discarded by the spool, by the stage that discarded them."}, []string{"stage"}),
+			Help: "Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so " +
+				"and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the record is in a file " +
+				"beside the spool whose name ends in .unencodable."}, []string{"stage"}),
 		SpoolQuarantines: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_accounting_spool_quarantines_total",
-			Help: "Unreadable spool files renamed aside for an operator."}),
+			Help: "Accounting spool files port49d could not read and renamed, so that you can look at them. The records are still in the file."}),
 		SpoolSyncSeconds: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "port49_accounting_spool_sync_seconds",
-			Help:    "Seconds one accounting spool group commit spent in fsync and close (plus the directory fsync of a new file); every record in the batch waits on it.",
+			Help:    "Seconds it took to flush one batch of accounting records to disk. The device's answer to every record in the batch waits for it.",
 			Buckets: []float64{0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1}}),
 		StoreOps: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_operations_total",
-			Help: "Store operations by op and outcome."}, []string{"op", "outcome"}),
+			Help: "Store operations, by operation and outcome."}, []string{"op", "outcome"}),
 		StoreCalls: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_calls_total",
-			Help: "Store calls through the guard, by component, pool and outcome."}, []string{"component", "pool", "outcome"}),
+			Help: "Calls to the store, by component, kind of request (pool) and outcome. circuit_open and saturated are calls port49 did not send."}, []string{"component", "pool", "outcome"}),
 		StoreCallSeconds: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "port49_store_call_seconds",
-			Help:    "Store call latency through the guard, by component and pool.",
+			Help:    "Seconds a call to the store took, by component and kind of request (pool).",
 			Buckets: []float64{.001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30}}, []string{"component", "pool"}),
 		StoreCircuitOpen: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_circuit_open",
-			Help: "1 while a pool's circuit is open: its calls fail at once until a probe succeeds."}, []string{"component", "pool"}),
+			Help: "1 while port49 has stopped sending this kind of request (pool) to the store because it kept failing. Those calls fail at once until a test call succeeds."}, []string{"component", "pool"}),
 		// A decision record the sink refused is a record that does not exist:
 		// the device was still answered, so without this counter the log is
 		// silently short and nothing says so (design §11). It counts refused
@@ -803,227 +805,232 @@ func New(reg prometheus.Registerer) *Metrics {
 		// a climb with spool depth steady or rising is records held, not
 		// records lost (acct.sinkRetryInterval).
 		DecisionLogWriteFailures: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_decision_log_write_failures_total",
-			Help: "Writes the decision log sink refused. A record the accounting spool retries counts once per attempt."}),
+			Help: "Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts."}),
 		CryptOpenFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_crypt_open_failures_total",
 			Help: "Stored records that would not decrypt, by record kind."}, []string{"record"}),
 		IndexRecordsUndecodable: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "port49_store_index_records_undecodable_total",
-			Help: "etcd index records that would not decode, or index entries whose key would not parse, each time one was skipped, taken unread, written over, or deleted."}),
+			Help: "Times port49 met a damaged index record in etcd and skipped it, used it unread, wrote over it or deleted it. The process log names the record."}),
 		StoreMemberSuspect: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "port49_store_member_suspect_total",
-			Help: "Times the etcd client stopped choosing a member for a while because a call on it timed out; a climb with a member paused or cut off, flat otherwise."}),
+			Help: "Times port49 stopped using one etcd member for a while because a call to it timed out. It climbs while a member is paused or unreachable."}),
 		StoreFastFail: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_fast_fail_total",
-			Help: "Store calls the etcd client refused within 20 ms while the caller still waited, by reason (no_leader, leader_changed, no_connection, other); counted once per hedged copy; a call the guard refuses is port49_store_calls_total outcome circuit_open or saturated."}, []string{"reason"}),
+			Help: "Store calls that failed within 20 ms, by reason: no_leader, leader_changed, no_connection or other. A call sent to two etcd members at once can count twice. A call port49 did not send is in port49_store_calls_total, outcome circuit_open or saturated."}, []string{"reason"}),
 		StoreKeyspaceHeld: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_keyspace_held",
-			Help: "1 while this port49d holds its keyspace on etcd; absent where no runner starts (the memory backend)."}, nil),
+			Help: "1 on the broker that runs the store's upkeep, 0 on the other brokers. Absent with the memory store, which needs no upkeep."}, nil),
 		StoreFeedUp: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_feed_up",
-			Help: "1 while a feed's watch on the store runs, by feed (contexts or marks)."}, []string{"feed"}),
+			Help: "1 while this process is receiving changes from the store, by what it watches (feed): contexts, marks (revocations), pins (directory entries) or logouts."}, []string{"feed"}),
 		StoreFeedLegsColocated: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_feed_legs_colocated",
-			Help: "1 while both legs of a feed's watch are on one etcd member, so that member going dark would stall the feed until a leg is moved; by feed (contexts or marks)."}, []string{"feed"}),
+			Help: "1 while both connections that watch the store for one feed are on the same etcd member. If that member stops answering, changes stop arriving until port49 moves one of them."}, []string{"feed"}),
 		StoreFeedRescans: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_feed_rescans_total",
-			Help: "Rescans of the store after a feed's watch was compacted, by feed."}, []string{"feed"}),
+			Help: "Times port49 read all of a feed's records again because etcd had already discarded (compacted) the changes it missed, by feed."}, []string{"feed"}),
 		StoreFenceTimeouts: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_store_fence_timeouts_total",
-			Help: "Context reads and store health checks denied because this process's context feed had not delivered the record's revision by the deadline."}),
+			Help: "Session reads and store health checks that failed because the latest changes had not arrived from the store in time. If it climbs while etcd answers, the contexts feed is lagging."}),
 		StoreHealthChecks: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_health_checks_total",
 			Help: "port49d's store health checks, by outcome (pass, fail)."}, []string{"outcome"}),
 		StoreHealthFailures: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_health_failures",
-			Help: "port49d's failed store health checks in a row; at the session store's etcd.health.close_after every listener closes."}),
+			Help: "port49d's failed store health checks in a row. When it reaches the session store's etcd.health.close_after, port49d closes every listener, so devices use their local login."}),
 		ContextCacheLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_context_cache_lookups_total",
-			Help: "The context cache's reads by outcome: hit, miss, stale (served past its ttl because the store failed)."},
+			Help: "Reads of port49d's in-memory copies of login contexts, by outcome: hit, miss or stale. stale is a copy used past its time limit because the store failed."},
 			[]string{"outcome"}),
 		ContextCacheEntries: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_context_cache_entries",
-			Help: "Login contexts the context cache holds."}),
+			Help: "Login contexts port49d holds a copy of in memory."}),
 		LedgerPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_ledger_pending",
-			Help: "Context keys whose mark the ledger record does not yet hold; above 0 for a minute, a context put back at one would be taken after a restart."}),
+			Help: "Sessions missing from the ledger, the saved list of session versions port49 uses to reject an old copy of a session put back into the store. If it stays above 0 for a minute, a restarted port49 could accept an old copy."}),
 		LedgerBehind: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_ledger_behind",
-			Help: "1 while the ledger record's keeper runs with its context feed down: the record does not follow other processes' logins, whatever port49_ledger_pending says."}),
+			Help: "1 while the broker that keeps the ledger (the saved list of session versions) is not receiving session changes from the store. The ledger then misses logins made elsewhere, even if port49_ledger_pending is 0."}),
 		CryptStoreKeyUnknown: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_crypt_store_key_unknown",
-			Help: "1 while the store's current encryption key is one this process does not hold, so it refuses sessions saved under that key; also 1 when a start could not read which key that is. A store that does not answer leaves it as it was."}),
+			Help: "1 while the store's current encryption key is one this process does not hold, so it refuses sessions saved under that key. Also 1 when it could not read which key that is, and, until a restart, on a broker that replaced the store's key record with its own keys. If the store does not answer, the value stays as it was."}),
 		StoreCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_client_cert_expiry_timestamp_seconds",
 			Help: "When each component's etcd client certificate expires, in Unix seconds."}, []string{"component"}),
 		StoreDirectoryReachable: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_directory_reachable",
-			Help: "1 while this process's reads of the directory store answer; absent on the memory backend, which has no store to reach."}, nil),
+			Help: "1 while the directory store answers this process. Absent with the memory store."}, nil),
 		StoreDirectoryConfirmed: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_directory_confirmed_timestamp_seconds",
-			Help: "When this process last confirmed its copy of the directory store (a read answered while its marks feed ran), in Unix seconds; 0 before one has, absent on the memory backend."}, nil),
+			Help: "The Unix time this process last confirmed that its copy of the directory store is current. 0 before the first time. Absent with the memory store."}, nil),
 		StoreLogoutsPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_logouts_pending",
-			Help: "Back-channel logouts accepted while the directory store did not answer and not yet forwarded to it."}),
+			Help: "Logouts sent by the identity provider that this region accepted while the directory store did not answer, and has not yet passed on to it."}),
 		Attributions: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_accounting_attributions_total",
-			Help: "Accounting records accepted, by attribution."}, []string{"attribution"}),
+			Help: "Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 did not authenticate, under a username it knows."}, []string{"attribution"}),
 		BrokerItemErrors: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_item_errors_total",
-			Help: "Mint items the broker could not decide, by API error code."}, []string{"error"}),
+			Help: "Token requests for one device that the broker could not decide, by API error code."}, []string{"error"}),
 		BrokerIdempotency: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_idempotency_refusals_total",
-			Help: "Mint requests refused whole at their Idempotency-Key, by outcome."}, []string{"outcome"}),
+			Help: "Token requests refused because of their Idempotency-Key header, by outcome: conflict (the key was used for another request), in_progress (the first request is still running) or store_error."}, []string{"outcome"}),
 		BrokerHandshakeFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_tls_handshake_failures_total",
 			Help: "TLS handshakes the broker's listener did not complete, by reason."}, []string{"reason"}),
 		BrokerConnectionEvents: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_connection_events_total",
-			Help: "Broker connections refused at accept or closed by the broker, by event."}, []string{"event"}),
+			Help: "Connections the broker refused or closed, by event."}, []string{"event"}),
 		BrokerConnections: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_broker_connections",
-			Help: "Broker connections open now: pending (not yet bound to a principal) and held."}, []string{"state"}),
+			Help: "Connections open to the broker now, by state: pending (the broker does not yet know who it is) or held (it does)."}, []string{"state"}),
 		BlobCache: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_blob_cache_lookups_total",
-			Help: "Compiled-blob cache lookups by the authorizer, by outcome."}, []string{"outcome"}),
+			Help: "Lookups in port49d's in-memory copies of compiled policy, by outcome. A miss costs one read of the store."}, []string{"outcome"}),
 		ContextRefreshes: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_context_refreshes_total",
-			Help: "Live login contexts a policy refresh visited, by outcome."}, []string{"outcome"}),
+			Help: "Open sessions (login contexts) port49 checked against a changed policy, by outcome."}, []string{"outcome"}),
 		ContextsReindexed: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_contexts_reindexed_total",
-			Help: "Live login contexts found missing from the index and re-indexed, or revoked when they would not open."}),
+			Help: "Open sessions whose entry in the store's index was missing. port49 adds the entry again, or ends the session if it cannot read it. Any increase means something deleted or changed records in the store."}),
 		ContextsReindexFailures: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "port49_contexts_reindex_failures_total",
-			Help: "Live login contexts the re-index could not re-index or judge, each left for its next pass."}),
+			Help: "Open sessions with a missing index entry that port49 could neither repair nor end. It tries again on the next pass, and the process log names the device and username."}),
 		SessionRefreshes: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_session_refreshes_total",
-			Help: "Session refreshes: per context extended, revoked, past_grace, not_judged, per_login_mfa_required " +
-				"or per_login_mfa_unavailable; per refresh refused, store_error or too_soon."}, []string{"outcome"}),
+			Help: "Session refreshes (port49 refresh), by outcome. One count for each login context: extended, revoked, " +
+				"past_grace, not_judged, per_login_mfa_required or per_login_mfa_unavailable. One count for the whole " +
+				"refresh: refused, store_error or too_soon."}, []string{"outcome"}),
 		TokensSuperseded: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_tokens_superseded_total",
-			Help: "(device, username) keys whose unspent tokens a policy change deleted."}),
+			Help: "Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends."}),
 		CeilingWarnings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_ceiling_warnings_total",
-			Help: "Permitted authorization replies that carried the session ceiling warning."}),
+			Help: "Permitted replies that carried the warning that the session is about to end (session.ceiling_warning)."}),
 		Revocations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_revocations_total",
-			Help: "Revocations by what they named (principal, cert, self, key) and outcome."}, []string{"by", "outcome"}),
+			Help: "Revocations, by what was revoked and outcome: principal (a person or workload), cert (a certificate), self (someone's own sessions) or key (one username on one device)."}, []string{"by", "outcome"}),
 		RevocationsInForce: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_revocations_in_force",
-			Help: "Revocation marks in force now."}, []string{"by"}),
+			Help: "Revocations in force now, by what was revoked."}, []string{"by"}),
 		RevocationsFileFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_revocations_file_failed",
-			Help: "1 while broker.revocations_file could not be written; a restart would forget a revocation."}),
+			Help: "1 while the broker cannot write broker.revocations_file. A restart now would forget a revocation."}),
 		CertStatusChecks: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_cert_status_checks_total",
-			Help: "Certificate status checks, by component, the source that decided and the result."}, []string{"component", "source", "result"}),
+			Help: "Checks of whether a certificate is revoked, by component, the source that answered (crl, ocsp or none) and result."}, []string{"component", "source", "result"}),
 		CRLLoads: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_crl_loads_total",
-			Help: "Loads of a CRL source, by component and outcome: loaded, unchanged, failed or refused."}, []string{"component", "crl", "outcome"}),
+			Help: "Loads of a certificate revocation list (CRL), by component, list and outcome: loaded, unchanged, failed (could not be fetched) or refused."}, []string{"component", "crl", "outcome"}),
 		CRLNextUpdate: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_crl_next_update_timestamp_seconds",
-			Help: "The Unix time the CRL in force passes its next update."}, []string{"component", "crl"}),
+			Help: "The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. Past it, the list is out of date."}, []string{"component", "crl"}),
 		CertStatusUnavailable: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_cert_status_unavailable_total",
-			Help: "Certificate status checks whose status could not be established."}, []string{"component"}),
+			Help: "Checks that could not tell whether a certificate is revoked, by component."}, []string{"component"}),
 		WorkloadRenewalLate: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_workload_certificates_renewal_late_total",
-			Help: "Workload certificates presented with under a quarter of their validity left, once per certificate " +
-				"per 24h on this replica; alert on its increase."}),
+			Help: "Workload certificates used with less than a quarter of their life left, so their renewal is late. " +
+				"This broker counts each certificate once in 24h. Alert on any increase."}),
 		CertificatesIssued: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_certificates_issued_total",
 			Help: "Sign-ins exchanged for a port49-issued certificate, by outcome: issued, refused, unavailable."},
 			[]string{"outcome"}),
 		SignIns: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_sign_ins_total",
 			Help: "Directory-password sign-ins by outcome: issued, refused, throttled, enrollment_started, " +
-				"enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable, store_unavailable; " +
-				"alert on a rise of throttled, on any enrollment_store_lost, and on enrolled outside a rollout."},
+				"enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable or store_unavailable. " +
+				"Alert on a rise of throttled, on any enrollment_store_lost, and on enrolled when you are not enrolling people."},
 			[]string{"outcome"}),
 		DirectoryEnrollmentStoreOK: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_directory_enrollment_store_ok",
-			Help: "1 when the broker's enrollment store opened with its creation mark, 0 when it is lost " +
-				"or not yet initialised and password sign-in is refused (decision 47 D7); absent without a " +
-				"directory_password verifier, and also until the enrollment store first answers (a broker that " +
-				"has never reached it): alert on 0 and on absent()."}, nil),
+			Help: "1 while the store that holds second-factor enrollments is in use. 0 when it is lost or not yet " +
+				"set up, and password sign-in is refused. Absent without a directory_password verifier, and until " +
+				"the store first answers this broker. Alert on 0 and on absent()."}, nil),
 		PerLoginMFA: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_per_login_mfa_total",
-			Help: "Per-login MFA requirements and proofs by method (hardware_key_touch, idp_mfa, none) and outcome " +
-				"(required, proved, refused, reused, unavailable); alert on a run of refused."},
+			Help: "Second-factor checks for devices that ask for one at every login (per_login_mfa), by method " +
+				"(hardware_key_touch, idp_mfa, none) and outcome (required, proved, refused, reused, unavailable). " +
+				"Alert on a run of refused."},
 			[]string{"method", "outcome"}),
 		AdminTouch: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_admin_touch_total",
-			Help: "Admin-level calls by proof outcome (required, proved, refused, unavailable); alert on a run " +
-				"of refused: someone with a certificate or bearer is trying an admin call without the token."},
+			Help: "Admin calls that need a hardware key touch, by outcome (required, proved, refused, unavailable). " +
+				"Alert on a run of refused: someone who can sign in is trying an admin call without the key."},
 			[]string{"outcome"}),
 		IssuingCANotAfter: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_issuing_ca_not_after_timestamp_seconds",
-			Help: "The Unix time the issuing CA in use expires; 0 when none is loaded."}),
+			Help: "The Unix time the CA that issues port49's certificates expires. 0 when none is loaded."}),
 		DirectoryPasswordConfigured: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_directory_password_configured",
-			Help: "1 when this broker has a directory_password verifier; alert on port49_directory_enrollment_store_ok being 0 or absent where this is 1."}),
+			Help: "1 when this broker offers password sign-in (a directory_password verifier). Alert on port49_directory_enrollment_store_ok being 0 or absent where this is 1."}),
 		IssuingCAConfigured: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_issuing_ca_configured",
-			Help: "1 when this broker is configured to issue certificates; alert on port49_issuing_ca_not_after_timestamp_seconds <= time() where this is 1."}),
+			Help: "1 when this broker is configured to issue certificates. Alert on port49_issuing_ca_not_after_timestamp_seconds <= time() where this is 1."}),
 		DirectoryQueries: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_directory_queries_total",
-			Help: "Directory queries by server (host:port) and outcome: ok, fault (the server's), error (the query's answer), refused (the server refused the dial or bind without a fault)."},
+			Help: "Directory queries by server (host:port) and outcome: ok, fault (the server failed), error (the server answered the query with an error) or refused (the server refused the connection or the broker's login)."},
 			[]string{"server", "outcome"}),
 		DirectoryServerUp: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_server_up",
-			Help: "1 while the directory server's breaker is closed."}, []string{"server"}),
+			Help: "1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds."}, []string{"server"}),
 		DirectorySelected: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_selected",
-			Help: "1 for the directory server queries are sent to (sticky selection)."}, []string{"server"}),
+			Help: "1 for the directory server the broker sends queries to now."}, []string{"server"}),
 		DirectorySiteCrossings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_site_crossings_total",
-			Help: "Selections that crossed sites: consistency events, membership read at the other site may lag directory replication."}),
+			Help: "Times the broker switched to a directory server at another site. Group membership read there may be out of date until the directory replicates."}),
 		DirectoryWalksTruncated: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_walks_truncated_total",
-			Help: "Nested-group walks that ended at max_depth or the node bound with groups unconfirmed; those groups are not granted."}),
+			Help: "Nested-group lookups that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access."}),
 		DirectoryLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_directory_lookups_total",
-			Help: "Directory resolutions by outcome: fresh, grace, unavailable, unmapped, ambiguous, collision."},
+			Help: "Lookups of a person or workload in the directory, by outcome: fresh (a server answered), grace (saved " +
+				"membership was used, within broker.directory.grace), unavailable, unmapped, ambiguous or collision."},
 			[]string{"outcome"}),
 		DirectoryPrewarmPrincipals: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_directory_prewarm_principals",
-			Help: "People and workloads together that the last pre-warm pass verified and stored."}),
+			Help: "People and workloads that the last pre-warm pass (broker.directory.prewarm) looked up and saved."}),
 		DirectoryPrewarmLastSuccess: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_directory_prewarm_last_success_timestamp_seconds",
 			Help: "The Unix time the last pre-warm pass finished; 0 before one has."}),
 		DirectoryRefreshLastComplete: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_refresh_last_complete_timestamp_seconds",
-			Help: "The Unix time of the last scheduled refresh that verified every principal; 0 before one has, absent where no scheduled refresh runs."}, nil),
+			Help: "The Unix time of the last scheduled refresh (broker.refresh_interval) that checked everyone against the directory. 0 before the first one, absent where no scheduled refresh runs."}, nil),
 		DirectoryPinsSealedPrevious: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_pins_sealed_previous",
-			Help: "Directory pins the last complete re-seal pass left sealed under encryption.previous; remove " +
-				"encryption.previous only at 0, read on the keyspace holder from a pass that ended after the last " +
-				"restart of the rotation's step 2. Absent until a pass completes, and where the store holds no pins."}, nil),
+			Help: "Pins (records that tie a principal to its directory entry) still encrypted with encryption.previous " +
+				"after the last complete re-encryption pass. Remove encryption.previous only when this is 0. Read it " +
+				"on the broker that runs the store's upkeep, from a pass that ended after the last restart of step 2 " +
+				"of the rotation. Absent until a pass completes, and where the store holds no pins."}, nil),
 		DirectoryPinsUnopenable: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_pins_unopenable",
-			Help: "Directory pins the last complete re-seal pass could not open under either encryption key; " +
-				"their principals cannot bind, mint or refresh. Alert above 0 where port49_store_keyspace_held is 1."}, nil),
+			Help: "Pins (records that tie a principal to its directory entry) that neither encryption key could open in the " +
+				"last complete re-encryption pass. Those people and workloads can't sign in, get a token or refresh. " +
+				"Alert above 0 where port49_store_keyspace_held is 1."}, nil),
 		DirectoryPinsResealLastComplete: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_directory_pins_reseal_last_complete_timestamp_seconds",
-			Help: "The Unix time the last complete re-seal pass of the directory pins ended; absent before one."}, nil),
+			Help: "The Unix time the last complete pass that re-encrypts the directory pins ended. Absent before the first one."}, nil),
 		OIDCKeysLastSuccess: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_oidc_keys_last_success_timestamp_seconds",
-			Help: "Unix time the OIDC or cluster issuer's held keys were fetched (restored included), 0 before any."}, []string{"issuer"}),
+			Help: "The Unix time the broker fetched the signing keys it now holds for an OIDC or Kubernetes issuer. Keys restored at a start keep the time they were first fetched. 0 before any."}, []string{"issuer"}),
 		OIDCKeysFetchFailures: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "port49_oidc_keys_fetch_failures_total",
-			Help: "OIDC or cluster discovery or JWKS fetches that failed, by configured issuer."}, []string{"issuer"}),
+			Help: "Failed fetches of an OIDC or Kubernetes issuer's settings or signing keys, by configured issuer."}, []string{"issuer"}),
 		OIDCTokens: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_oidc_tokens_total",
-			Help: "OIDC or cluster bearer tokens by configured issuer and outcome: accepted, invalid, expired, unavailable, unmapped, logged_out."},
+			Help: "Identity tokens from an OIDC or Kubernetes issuer, by configured issuer and outcome: accepted, invalid, expired, unavailable, unmapped or logged_out."},
 			[]string{"issuer", "outcome"}),
 		OIDCLogouts: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_oidc_logouts_total",
-			Help: "OIDC back-channel logouts by outcome: applied, nothing, replayed, invalid, unavailable, store_error, partial."},
+			Help: "Logouts sent by the identity provider (back-channel logout), by outcome: applied, nothing (it matched no session or token), replayed, invalid, unavailable, store_error or partial."},
 			[]string{"outcome"}),
 		PolicyReloads: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_policy_reloads_total",
-			Help: "Attempts to put a changed policy file in force, by outcome."}, []string{"outcome"}),
+			Help: "Times port49 tried to load a changed policy file, by outcome: applied, unchanged or refused."}, []string{"outcome"}),
 		PolicyFileRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_file_refused",
-			Help: "1 while the policy file on disk is one port49d refused, or has not stopped changing, and an older policy is serving."}),
+			Help: "1 while port49 is using an older policy, because it refused the policy file on disk or the file keeps changing."}),
 		KeySecretFilesChanged: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_key_secret_files_changed",
-			Help: "Key versions whose held file: secret has changed or can no longer be read (spec §12); the held secret stays in force."}),
+			Help: "Shared keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded."}),
 		PolicyFailClosed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_fail_closed_compositions",
-			Help: "Compositions answered fail-closed under the policy in force now: those users are denied all but the allows. `port49 policy test` names them."}),
+			Help: "Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only what their roles explicitly allow. `port49 policy test` names them."}),
 		PolicyRefreshPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_refresh_pending",
-			Help: "1 from a policy swap or grant expiry until its settle pass has carried it into every live login context."}),
+			Help: "1 from a policy change or a grant's expiry until every open session has it."}),
 		PolicyBundleMatchesRunner: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_bundle_matches_runner",
-			Help: "1 while this broker serves the bundle the runner serves, or this port49d the bundle the runner " +
-				"last judged; 0 on a broker is a replica whose policy file differs: its tokens and the contexts they " +
-				"make carry another policy until it reloads; 0 on a port49d past the runner's settle pass is a " +
-				"policy file that differs from the brokers', for admission, quarantine and redaction."}),
+			Help: "1 while this process has the same policy as the broker that runs the store's upkeep. 0 on a broker: its " +
+				"policy file differs, so the tokens it issues and their sessions carry another policy until it " +
+				"reloads. 0 on a port49d that lasts after a policy change: its policy file differs from the brokers', " +
+				"which affects the devices it accepts or quarantines and what it hides in the log."}),
 		BrokerMintGateClosed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_mint_gate_closed",
-			Help: "1 while this broker waits to mark the bundle last judged in doubt for a swap, minting nothing " +
-				"under the swapped bundle, and from its start until it has seen a takeover done for the bundle it " +
-				"serves; 1 for longer than a minute is a store that does not answer, or refuses, the mark, or no " +
-				"runner that judges this broker's bundle."}),
+			Help: "1 while this broker issues no tokens. That is normal for a moment after a start or a policy change, " +
+				"until the store's upkeep has caught up with this broker's policy, and while old tokens are cleared " +
+				"after a store restore. Longer than a minute means the store does not answer or refuses the broker's " +
+				"write, or no broker is doing the upkeep with this policy."}),
 		RedemptionRestoreUnjudged: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_redemption_restore_unjudged",
-			Help: "1 while this port49d refuses every token redemption store_unavailable because its last read of " +
-				"meta/witness failed, so it cannot tell whether its store was restored; 0 otherwise."}),
+			Help: "1 while this port49d refuses every token with store_unavailable, because it could not read the " +
+				"record (meta/witness) that tells it whether the store was restored from a backup. 0 otherwise."}),
 		BrokerLogoutsQueueFull: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_broker_logouts_queue_full_total",
-			Help: "Logouts from another region that found this runner's queue full; each one owes a pass over the " +
-				"whole logout set, which follows."}),
+			Help: "Logouts from another region that arrived while this broker's queue for them was full. None is lost: " +
+				"the broker then goes through all the logouts on record."}),
 		RedemptionRestoredRefused: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_redemption_restored_refused_total",
-			Help: "Token redemptions refused token_spent because the token's store revision is at or below this " +
-				"port49d's restore floor: an etcd restore brought it back."}),
+			Help: "Tokens refused with token_spent because restoring the store from a backup brought them back. They " +
+				"may have been used already."}),
 		TokenMintedAhead: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_token_minted_ahead_total",
-			Help: "Token lookups that found a token whose minted_at is more than a second ahead of this port49d's " +
-				"clock: the minting broker's clock runs ahead of this host's, and every token's life shifts by the skew."}),
+			Help: "Tokens issued more than a second in the future by this host's clock. The broker's clock is ahead of " +
+				"this port49d's, so every token lives longer or shorter by the difference."}),
 		StoreRestoreDetected: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "port49_store_restore_detected_timestamp_seconds",
-			Help: "The Unix time this port49d last found its session store restored from a snapshot, 0 if never: " +
-				"meta/witness or the store's revision fell below what it had read."}),
+			Help: "The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if " +
+				"never. It can tell because the store's revision, or the record port49 keeps in meta/witness, went backwards."}),
 		InventoryReloads: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_reloads_total",
-			Help: "Attempts to put a changed inventory file in force, by outcome."}, []string{"outcome"}),
+			Help: "Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused."}, []string{"outcome"}),
 		InventoryFileRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_file_refused",
-			Help: "1 while the inventory file on disk is one port49d refused, or has not stopped changing."}),
+			Help: "1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
-			Help: "Security-relevant changes a bundle swap made, by kind."}, []string{"kind"}),
+			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
-			Help: "The inventory service's sequence of the document in force; 0 with inventory_file."}),
+			Help: "The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file."}),
 		InventoryPersistFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_persist_failed",
-			Help: "1 while the document in force could not be written to inventory.service.state_dir."}),
+			Help: "1 while port49d can't save the inventory it is using to inventory.service.state_dir. A restart while the inventory service is down would start from an older copy, or none."}),
 		InventoryBundleRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_refused",
-			Help: "1 while a document port49d was given did not open or was refused; the bundle in force keeps serving."}),
+			Help: "1 while port49d is refusing an inventory it was given: it could not be verified, or its contents were refused. port49d keeps using the one it has."}),
 		InventoryPolicyMismatch: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_policy_mismatch",
-			Help: "1 while the inventory service built the document in force against a policy other than the one in force."}),
+			Help: "1 while the inventory service built the current inventory with a different policy than port49d's. Normal for a short time while you roll out a policy."}),
 		InventoryMirrorUnreadable: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_mirror_unreadable",
-			Help: "1 when the start could not read mirror_dir's copy: it hung past the deadline, or the read failed; " +
-				"it holds until the next start."}),
+			Help: "1 when port49d could not read the inventory copy in inventory.service.mirror_dir at its start. It " +
+				"stays 1 until the next start."}),
 		InventoryFetches: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_fetches_total",
-			Help: "Asks of the inventory service, by outcome: unchanged, refused (the service confirmed a document " +
-				"port49d refused), received, invalid or failed."},
+			Help: "Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, " +
+				"refused (the service still offers one port49d refused), invalid (it could not be verified) or " +
+				"failed (no answer)."},
 			[]string{"outcome"}),
 	}
 	m.InventorySnapshotAge = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_inventory_snapshot_age_seconds",
-		Help: "Seconds since the inventory snapshot in force was last confirmed or loaded; NaN while there is none, " +
+		Help: "Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, " +
 			"so alert on port49_inventory_snapshot_age_seconds > N or " +
 			"port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds."}, func() float64 {
 		if age := m.inventoryAge.Load(); age != nil {
@@ -1032,28 +1039,28 @@ func New(reg prometheus.Registerer) *Metrics {
 		return 0
 	})
 	m.DevicesQuarantined = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_devices_quarantined",
-		Help: "Inventory devices the loaded policy quarantines now."}, func() float64 {
+		Help: "Devices the policy quarantines now. port49d does not answer them."}, func() float64 {
 		if count := m.quarantined.Load(); count != nil {
 			return float64((*count)())
 		}
 		return 0
 	})
 	m.DevicesAdmissionRefused = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_devices_admission_refused",
-		Help: "Inventory devices the bundle in force refuses admission."}, func() float64 {
+		Help: "Devices in the inventory that port49d does not serve, because no key group matches them, two match equally, or port49d has no key for their key_ref."}, func() float64 {
 		if count := m.admissionRefused.Load(); count != nil {
 			return float64((*count)())
 		}
 		return 0
 	})
 	m.DevicesGenericPlatform = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_devices_generic_platform",
-		Help: "Admitted devices the bundle in force serves with the generic adapter: their platform has no adapter."}, func() float64 {
+		Help: "Devices served with port49's generic platform settings, because port49 does not know their platform."}, func() float64 {
 		if count := m.genericPlatform.Load(); count != nil {
 			return float64((*count)())
 		}
 		return 0
 	})
 	m.DirectoryBindHoldoff = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_directory_bind_holdoff_seconds",
-		Help: "Seconds left in the hold-off after a directory server refused the broker's bind, during which no unbound server is dialled; 0 when clear."}, func() float64 {
+		Help: "Seconds until the broker tries to log in to a directory server again, after one refused its login (bind). It waits so that it does not lock its own account. 0 when it is not waiting."}, func() float64 {
 		if remaining := m.directoryBindHoldoff.Load(); remaining != nil {
 			return (*remaining)()
 		}
@@ -1067,7 +1074,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		return 0
 	})
 	m.TLSDeviceCertLifetime = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_tls_device_certificate_lifetime_left_ratio",
-		Help: "The least fraction of its own lifetime a device certificate verified in the last 24h has left; 1 with none."},
+		Help: "Of the device certificates checked in the last 24h, how much of its life the one closest to expiry has left, as a fraction: 0.25 is a quarter. 1 when there were none."},
 		func() float64 {
 			if f := m.tlsDeviceLife.Load(); f != nil && *f != nil {
 				if v, ok := (*f)(); ok {
@@ -1077,7 +1084,7 @@ func New(reg prometheus.Registerer) *Metrics {
 			return 1
 		})
 	m.TLSServerCertLifetime = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_tls_server_certificate_lifetime_left_ratio",
-		Help: "The fraction of its own lifetime the RFC 9887 listener's certificate has left, below 0 once expired; 1 with no listener."},
+		Help: "How much of its life the TACACS+ over TLS (RFC 9887) listener's certificate has left, as a fraction: 0.25 is a quarter. Below 0 once it has expired. 1 with no such listener."},
 		func() float64 {
 			if f := m.tlsServerLife.Load(); f != nil && *f != nil {
 				return (*f)()
@@ -1086,7 +1093,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		})
 	for _, tr := range []string{"tcp", "tls"} {
 		m.DevicesByTransport = append(m.DevicesByTransport, prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "port49_devices_by_transport", Help: "Admitted devices by transport.",
+			Name: "port49_devices_by_transport", Help: "Devices port49d serves, by transport (tcp or tls).",
 			ConstLabels: prometheus.Labels{"transport": tr}}, func() float64 {
 			if f := m.devicesTransport.Load(); f != nil && *f != nil {
 				return float64((*f)()[tr])
