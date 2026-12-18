@@ -110,11 +110,40 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 	if b := body("finishStops"); !strings.Contains(b, `"%s: %s", l98StepWords(s), s.Label`) || !strings.Contains(b, `"In short: "`) {
 		t.Error("finishStops no longer starts each row with its result or puts the conclusion first")
 	}
+	// A console password is typed only after the harness has just read a password prompt at the end of the console's output.
+	rawL98, rerr := os.ReadFile("l98_test.go")
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	l98src := string(rawL98)
+	if i := strings.Index(l98src, "func (v *l98Env) consoleStep("); i < 0 {
+		t.Error("no consoleStep")
+	} else {
+		cs := l98src[i:]
+		if j := strings.Index(cs[1:], "\nfunc "); j >= 0 {
+			cs = cs[:j+1]
+		}
+		if strings.Count(cs, "con.send(pw)") != 1 || strings.Index(cs, "l98MaySendPassword(v.node, tail)") < 0 || strings.Index(cs, "l98MaySendPassword(v.node, tail)") > strings.Index(cs, "con.send(pw)") {
+			t.Error("consoleStep types the password somewhere that is not after l98MaySendPassword")
+		}
+		if !strings.Contains(cs, "before anything was typed the console showed") || !strings.Contains(cs, "the console's words after the refusal") {
+			t.Error("consoleStep no longer records the prompt before typing and the console's words after a refusal")
+		}
+	}
+	// On EOS the console is checked before the SSH logins and again after them; a refused break-glass login is repeated.
+	if b := body("probeState"); strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)")`) < 0 ||
+		strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)")`) > strings.Index(b, "v.probeSSH(") ||
+		!strings.Contains(b, `" (after the SSH checks)"`) {
+		t.Error("probeState no longer checks the console before and after the SSH logins on EOS")
+	}
+	if b := body("consoleChecks"); !strings.Contains(b, "l98ConsoleWindowAfter") || !strings.Contains(b, "l98ConsoleTryWords(tries)") || !strings.Contains(b, "!k.must") {
+		t.Error("consoleChecks no longer repeats a refused break-glass login at once and after 60 s, with every try in the note")
+	}
 	// A resume pastes the WHOLE file again, never only the rest.
 	if b := body("resumeOn"); !strings.Contains(b, "v.paste(c, v.dLines, &ao)") {
 		t.Error("resumeOn no longer pastes the whole file")
 	}
-	if b := body("probeState"); !strings.Contains(b, `"console, wrong password", v.x.wrong, true`) {
+	if b := body("consoleChecks"); !strings.Contains(b, `{"wrong password", v.x.wrong, true}`) {
 		t.Error("the console's wrong password is no longer a step that must be refused")
 	}
 	// `enable` at level 15 raises nothing: the session goes back to level 1 first.

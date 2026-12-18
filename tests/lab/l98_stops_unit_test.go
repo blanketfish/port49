@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The old position of the enable line, for the one comparison cell: before the default login and exec lists, as order D
@@ -118,9 +119,66 @@ func TestL98ErrorConsoleSummary(t *testing.T) {
 	if got := l98ErrorConsoleSummary(steps); !strings.Contains(got, "0 of 1 stops") || !strings.Contains(got, "not shown") {
 		t.Errorf("%q", got)
 	}
+	// Where the console is tried before and after the SSH logins, a stop is in only if both were.
+	two := []l98Step{
+		{Label: "after x, port49d answering ERROR, console (before the SSH checks), break-glass", Result: "refused", Proved: true},
+		{Label: "after x, port49d answering ERROR, console (after the SSH checks), break-glass", Result: "in", Level: 15, Proved: true},
+		{Label: "after y, port49d answering ERROR, console (before the SSH checks), break-glass", Result: "in", Level: 15, Proved: true},
+		{Label: "after y, port49d answering ERROR, console (after the SSH checks), break-glass", Result: "in", Level: 15, Proved: true},
+	}
+	if got := l98ErrorConsoleSummary(two); !strings.Contains(got, "1 of 2 stops") || !strings.Contains(got, "after x (refused)") {
+		t.Errorf("%q", got)
+	}
 	// Other steps and other states are not counted.
 	other := []l98Step{{Label: "after x, port49d up, console, break-glass", Result: "in", Level: 15, Proved: true}, {Label: "after x, port49d answering ERROR, console, wrong password", Result: "refused", Proved: true}}
 	if got := l98ErrorConsoleSummary(other); !strings.Contains(got, "not tried") {
+		t.Errorf("%q", got)
+	}
+}
+
+// A console password is typed only when the harness has just read a password prompt at the end of the output it waited for.
+// A login prompt, a banner that holds the word, an old prompt higher up, or silence is never a reason to type it.
+func TestL98MaySendPassword(t *testing.T) {
+	for _, tc := range []struct {
+		name, tail string
+		want       bool
+	}{
+		{"a password prompt at the end", "login: breakglass\r\nPassword: ", true},
+		{"only a login prompt", "\r\nleaf1 login: ", false},
+		{"a password prompt higher up, a login prompt now", "Password: \r\nLogin incorrect\r\nleaf1 login: ", false},
+		{"a banner that holds the word", "Last login: Fri Dec 18 from 172.100.100.1\r\n", false},
+		{"silence", "", false},
+		{"a prompt of the router", "leaf1#", false},
+	} {
+		if got := l98MaySendPassword("leaf1", tc.tail); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}
+
+// What the console showed before anything was typed: its last line, with terminal codes gone and a masked secret never in it.
+func TestL98PromptBefore(t *testing.T) {
+	if got := l98PromptBefore("leaf1", "\x1b[?1h\x1b=\r\nleaf1 login: "); got != "leaf1 login:" {
+		t.Errorf("%q", got)
+	}
+	if got := l98PromptBefore("leaf1", ""); got != "nothing" {
+		t.Errorf("%q", got)
+	}
+}
+
+// A refused console login is tried again at once and after 60 s; the note keeps each try with its time and its records.
+func TestL98ConsoleTryWords(t *testing.T) {
+	got := l98ConsoleTryWords([]l98ConsoleTry{
+		{After: 0, Result: "refused"},
+		{After: 4 * time.Second, Result: "refused", Records: []string{"authorize_session deny store_unavailable"}},
+		{After: 66 * time.Second, Result: "in", Level: 15},
+	})
+	for _, want := range []string{"at once: refused, no port49 record", "after 4 s: refused, port49 recorded authorize_session deny store_unavailable", "after 1 min 6 s: in at level 15, no port49 record"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	if got := l98ConsoleTryWords(nil); got != "" {
 		t.Errorf("%q", got)
 	}
 }

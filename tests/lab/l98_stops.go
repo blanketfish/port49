@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The stop-point pass: where in the new order a paste can stop, and what each login does there. The pure parts are here.
@@ -72,23 +73,40 @@ func l98StatesFor(i int) []string {
 // every stop? It counts the proved "console, break-glass" steps in the ERROR state that arrived at level 15 and names each
 // stop where it did not, with what happened there.
 func l98ErrorConsoleSummary(steps []l98Step) string {
-	total, ok := 0, 0
-	var not []string
+	// A stop counts as in only when every break-glass console login at it (before and after the SSH checks, where both are
+	// made) was in at level 15 with the state shown.
+	var order []string
+	bad := map[string]string{}
+	seen := map[string]bool{}
 	for _, s := range steps {
-		if !strings.Contains(s.Label, "port49d answering ERROR, console, break-glass") {
+		if !strings.Contains(s.Label, "port49d answering ERROR, console") || !strings.HasSuffix(s.Label, "break-glass") {
 			continue
 		}
-		total++
 		stop := strings.SplitN(s.Label, ", port49d", 2)[0]
+		if !seen[stop] {
+			seen[stop] = true
+			order = append(order, stop)
+		}
+		if bad[stop] != "" {
+			continue
+		}
 		switch {
 		case s.Result == "in" && s.Level == 15 && s.Proved:
-			ok++
 		case !s.Proved:
-			not = append(not, stop+" (state not shown)")
+			bad[stop] = stop + " (state not shown)"
 		case s.Result == "in":
-			not = append(not, fmt.Sprintf("%s (in at level %d)", stop, s.Level))
+			bad[stop] = fmt.Sprintf("%s (in at level %d)", stop, s.Level)
 		default:
-			not = append(not, fmt.Sprintf("%s (%s)", stop, s.Result))
+			bad[stop] = fmt.Sprintf("%s (%s)", stop, s.Result)
+		}
+	}
+	total, ok := len(order), 0
+	var not []string
+	for _, stop := range order {
+		if bad[stop] == "" {
+			ok++
+		} else {
+			not = append(not, bad[stop])
 		}
 	}
 	if total == 0 {
@@ -99,6 +117,53 @@ func l98ErrorConsoleSummary(steps []l98Step) string {
 		out += "; not at: " + strings.Join(not, "; ")
 	}
 	return out + "."
+}
+
+// l98MaySendPassword is true only when the output the harness just waited for ENDS at a password prompt. Nothing else is a
+// reason to type a console password: not a login prompt, not a banner that holds the word, not a prompt higher up.
+func l98MaySendPassword(node, tail string) bool { return l96EndKind(node, tail) == "password" }
+
+// l98PromptBefore is the last line the console showed before anything was typed, for the note.
+func l98PromptBefore(node, tail string) string {
+	if l := l96LastLine(tail); l != "" {
+		return l
+	}
+	return "nothing"
+}
+
+// l98ConsoleTry is one console login of a refused one's repeats: how long after the first it started, what it got, and
+// port49's records for it.
+type l98ConsoleTry struct {
+	After   time.Duration
+	Result  string
+	Level   int
+	Records []string
+}
+
+// l98ConsoleTryWords says each try in the note's words.
+func l98ConsoleTryWords(tries []l98ConsoleTry) string {
+	var out []string
+	for _, t := range tries {
+		when := "at once"
+		if t.After >= time.Second {
+			s := int(t.After.Round(time.Second) / time.Second)
+			if s >= 60 {
+				when = fmt.Sprintf("after %d min %d s", s/60, s%60)
+			} else {
+				when = fmt.Sprintf("after %d s", s)
+			}
+		}
+		res := t.Result
+		if t.Result == "in" && t.Level > 0 {
+			res = fmt.Sprintf("in at level %d", t.Level)
+		}
+		recs := "no port49 record"
+		if len(t.Records) > 0 {
+			recs = "port49 recorded " + strings.Join(t.Records, ", ")
+		}
+		out = append(out, fmt.Sprintf("%s: %s, %s", when, res, recs))
+	}
+	return strings.Join(out, "; ")
 }
 
 // l98Attempt is one try at pasting the whole file again after a paste that broke off: who logged in, and what the paste did.

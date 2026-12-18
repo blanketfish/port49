@@ -1471,7 +1471,9 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	shape, tail := "", ""
 	for try := 0; try < 4; try++ {
 		from := len(con.transcript())
-		if try > 0 {
+		// On EOS a login prompt can have stood since before the change: an empty line makes it print a fresh one, so the
+		// prompt the harness types at is one it has just seen.
+		if try > 0 || !v.xe {
 			if try == 2 {
 				con.nl = "\r"
 			}
@@ -1484,6 +1486,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			break
 		}
 	}
+	v.n.fact(fmt.Sprintf("%s: before anything was typed the console showed %q (%s).", label, v.n.mask(l98PromptBefore(v.node, tail)), shape))
 	switch shape {
 	case "open_user", "open_priv":
 		// A prompt with no question asked, on a line that was just reset: the console is open. Its level is read; the next
@@ -1506,6 +1509,11 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 				return s
 			}
 		case "password":
+			// Only at a password prompt the harness has just read at the end of what it waited for.
+			if !l98MaySendPassword(v.node, tail) {
+				v.x.words(label+": no password prompt at the end of the console's output, so no password was typed", tail)
+				return s
+			}
 			if con.send(pw) != nil {
 				return s
 			}
@@ -1522,6 +1530,8 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 				s.Result, s.Level = "in", lvl
 			case "refused":
 				s.Result = "refused"
+				// The console's own words, masked, in every state: they are the evidence of what refused it.
+				v.x.words(label+", the console's words after the refusal", tail)
 			default:
 				v.x.words(label+": after the password", tail)
 			}

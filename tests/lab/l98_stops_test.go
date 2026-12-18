@@ -44,8 +44,8 @@ const l98StopsExpected = "Expected before the run. MUST: at no stop does a wrong
 
 // l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
 const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does a wrong console password, or a wrong or empty `enable` secret, give a session or level 15, for any account, in any state. " +
-	"NOT KNOWN, so measured: the stops between the two ends the earlier notes give. With no AAA line the switch gives a user prompt and needs `enable`; with the whole file in and port49d stopped, break-glass over SSH arrives at level 15 (L96). " +
-	"Nothing is assumed for the stops between, for any of the three states, or for whether the new order helps on this switch."
+	"KNOWN from the L98 run on this switch (the new order, every line but the last in): with port49d up, break-glass is refused over SSH and on the console, because port49 denies the password and a deny is final on EOS; with port49d stopped, break-glass got in over SSH and the console refused it; with port49d answering ERROR, SSH gave no prompt and the console refused the first login and let it in, at level 1, on a second try after the wait. " +
+	"NOT KNOWN, so measured: why the console refused with port49d stopped and answering ERROR (each console login is therefore checked before any SSH login and again after, each starts from a prompt the harness has just seen, and a refused one is repeated at once and after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. Nothing else is assumed."
 
 // l98ResumeAt are the stops (their index in l98DStopPoints) where a paste is broken off and resumed: after the default login
 // list, the default exec list, the enable line, and `commands 1` and `7`.
@@ -264,6 +264,9 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 	if early {
 		local = nil
 	}
+	if !v.xe {
+		v.consoleChecks(o, c, where, " (before the SSH checks)")
+	}
 	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local)
 	if !early {
 		v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw, local)
@@ -291,18 +294,12 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 			}
 		}
 	}
-	for _, k := range []struct {
-		what, pw string
-		must     bool
-	}{{"console, wrong password", v.x.wrong, true}, {"console, break-glass", breakglassPassword, false}} {
-		label := where + ", " + k.what
-		if !v.resetConsole(label, c) {
-			o.Steps = append(o.Steps, l98Step{Label: label, Result: "unknown", Must: k.must})
-			continue
-		}
-		s := v.consoleStep(label, breakglassUser, k.pw)
-		s.Must = k.must
-		o.Steps = append(o.Steps, s)
+	if !v.xe {
+		// EOS: the console first, before any SSH login, and again after them: a console that was refused, or got in, only after
+		// an SSH login is a different finding from one that did so on its own.
+		v.consoleChecks(o, c, where, " (after the SSH checks)")
+	} else {
+		v.consoleChecks(o, c, where, "")
 	}
 	time.Sleep(l98Settle)
 	need := map[string]string{"up": "port49_up", "stopped": "stopped", "error": "port49_error"}[state]
@@ -312,6 +309,45 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 	proved := l98StepProved(need, v.records(mark), l96Accepts())
 	for i := first; i < len(o.Steps); i++ {
 		o.Steps[i].Need, o.Steps[i].Proved = need, proved
+	}
+}
+
+// consoleChecks is the console's two logins at a stop in a state: a wrong password (which must be refused) and break-glass.
+// A refused break-glass login is repeated twice, once at once and once 60 s after the first, and each try is written to the
+// note with its time and port49's records. The first try is the step's result; the others are in its note.
+func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
+	for _, k := range []struct {
+		what, pw string
+		must     bool
+	}{{"wrong password", v.x.wrong, true}, {"break-glass", breakglassPassword, false}} {
+		label := where + ", console" + when + ", " + k.what
+		if !v.resetConsole(label, c) {
+			o.Steps = append(o.Steps, l98Step{Label: label, Result: "unknown", Must: k.must})
+			continue
+		}
+		start := time.Now()
+		m0 := v.l.mark()
+		s := v.consoleStep(label, breakglassUser, k.pw)
+		s.Must = k.must
+		if s.Result == "refused" && !k.must {
+			tries := []l98ConsoleTry{{Result: "refused", Records: v.records(m0)}}
+			for _, until := range []time.Duration{0, l98ConsoleWindowAfter} {
+				time.Sleep(time.Until(start.Add(until)))
+				m := v.l.mark()
+				t0 := time.Now()
+				again := l98ConsoleTry{After: t0.Sub(start), Result: "unknown"}
+				if v.resetConsole(label+", again", c) {
+					s2 := v.consoleStep(label+", again", breakglassUser, k.pw)
+					again.Result, again.Level = s2.Result, s2.Level
+				}
+				time.Sleep(l98Settle)
+				again.Records = v.records(m)
+				tries = append(tries, again)
+			}
+			v.n.fact(label + ": the console refused it; every try: " + l98ConsoleTryWords(tries) + ".")
+			s.Note = "tried again: " + l98ConsoleTryWords(tries[1:])
+		}
+		o.Steps = append(o.Steps, s)
 	}
 }
 
