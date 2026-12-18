@@ -32,6 +32,21 @@ func l98Cells(sel string) []string {
 	return ids
 }
 
+// l98FreshCells says which cells of an image get a router deployed fresh (B1, A1 and A2 go on with the router of the cell
+// before), only the cells that image runs: "C, B, A, D, G and F".
+func l98FreshCells(sel string) string {
+	var ids []string
+	for _, id := range l98Cells(sel) {
+		if id != "B1" && id != "A1" && id != "A2" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) < 2 {
+		return strings.Join(ids, "")
+	}
+	return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1]
+}
+
 // l98Required are the cells the row rests on. D and F are said in sentences of their own and move nothing: D is an
 // alternative order that is not decided yet, F is cell A sent in one write.
 var l98Required = []string{"C", "A", "A1", "A2", "B1"}
@@ -539,6 +554,8 @@ type l98Step struct {
 	// Proved is whether the harness showed it for this very step.
 	Need   string
 	Proved bool
+	// Note says in words what kind of answer Result stands for (a refusal that asked for no password, say).
+	Note string
 }
 
 // l98Rec is one record of port49d's decision log that concerns the router: Words is "event verdict reason".
@@ -952,12 +969,33 @@ func l98StepWords(s l98Step) string {
 		return "no prompt (the switch gave none; port49 recorded store_unavailable)"
 	}
 	if s.Result != "in" {
+		if s.Note != "" {
+			return s.Result + " (" + s.Note + ")"
+		}
 		return s.Result
 	}
+	words := "in, level not read"
 	if s.Level > 0 {
-		return fmt.Sprintf("in at level %d", s.Level)
+		words = fmt.Sprintf("in at level %d", s.Level)
 	}
-	return "in, level not read"
+	if s.Note != "" {
+		words += ", " + s.Note
+	}
+	return words
+}
+
+// l98AskedWords says what a console asked for, in order, when a login was made on it. An open console asked for nothing: no
+// user name and no password was typed, so a row about "a wrong password" must not claim one was.
+func l98AskedWords(asked []string) string {
+	switch strings.Join(asked, "|") {
+	case "":
+		return "the console asked for nothing, so no user name and no password was typed"
+	case "a user name|a password":
+		return "it asked for a user name and a password, and both were typed"
+	case "a user name":
+		return "it asked for a user name only"
+	}
+	return "it asked for " + strings.Join(asked, " and ") + " only"
 }
 
 // l98Stop is a place a paste can stop: After lines have been pasted.
