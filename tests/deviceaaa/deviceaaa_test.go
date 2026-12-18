@@ -642,6 +642,61 @@ func pasteSteps(t *testing.T, where, text, device string) {
 	}
 }
 
+// The way to take port49 off a router is the one that TestL98BackOut typed on both versions, in its order.
+func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
+	want := []string{
+		"no aaa authorization commands 15 default group port49 local",
+		"no aaa authorization config-commands",
+		"no aaa authorization commands 7 default group port49 local",
+		"no aaa authorization commands 1 default group port49 local",
+		"no privilege exec level 7 clear counters",
+		"no aaa accounting commands 15 default start-stop group port49",
+		"no aaa accounting commands 7 default start-stop group port49",
+		"no aaa accounting commands 1 default start-stop group port49",
+		"no aaa accounting exec default start-stop group port49",
+		"no aaa authentication enable default group port49",
+		"aaa authorization exec default local",
+		"aaa authentication login default local",
+		"no aaa authorization console",
+		"line con 0",
+		" no authorization commands 15 CONSOLE",
+		" no authorization commands 7 CONSOLE",
+		" no authorization commands 1 CONSOLE",
+		" no authorization exec CONSOLE",
+		" no login authentication CONSOLE",
+		"exit",
+		"no aaa authorization commands 15 CONSOLE local",
+		"no aaa authorization commands 7 CONSOLE local",
+		"no aaa authorization commands 1 CONSOLE local",
+		"no aaa authorization exec CONSOLE local",
+		"no aaa authentication login CONSOLE local",
+		"no aaa group server tacacs+ port49",
+		"no tacacs server port49-1",
+		"no tacacs server port49-2",
+	}
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, text, _ := strings.Cut(string(b), "## Take port49 off the router\n")
+	_, text, _ = strings.Cut(text, "```text\n")
+	text, _, ok := strings.Cut(text, "\n    ```")
+	var got []string
+	for _, l := range strings.Split(text, "\n") {
+		got = append(got, strings.TrimPrefix(l, "    "))
+	}
+	if !ok || !slices.Equal(got, want) {
+		t.Errorf("the page has\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Nothing else of the file stays but what the page names.
+	stays := map[string]bool{"aaa new-model": true, "privilege exec level 15 clear counters": true, "privilege exec level 1 clear": true}
+	for _, c := range commands(t, "cisco_iosxe", "tcp", ".cfg") {
+		if strings.HasPrefix(c, "privilege ") && !slices.Contains(want, "no "+c) && !stays[c] {
+			t.Errorf("the file's %q is neither taken off nor named as staying", c)
+		}
+	}
+}
+
 // The way to take port49 off a switch is the one L98 typed (cell A2b): the file's lines undone from the last to the first.
 func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
 	var want []string
