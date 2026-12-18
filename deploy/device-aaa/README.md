@@ -67,8 +67,8 @@ asks for the switch's own enable password. This was measured once, after a paste
 On IOS XE, log in again, type `configure terminal`, and paste the whole file again. For the `-tls` file, start at
 `aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in
 the inventory, and port49d can keep running. Use a port49 login over SSH that may configure the router, which works once the
-default exec list is in, or break-glass on the console. This was measured on 17.13.01a, each login at two places where the
-paste had stopped (L98).
+default exec list is in, or break-glass on the console. This was measured on 17.13.01a and
+17.18.02, over plain TCP, each login at two places where the paste had stopped (L98).
 
 Without such a login or console:
 
