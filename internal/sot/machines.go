@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -146,9 +147,34 @@ func (s *Source) readMachines(ctx context.Context, p Profile, api string, l list
 	if err := sameKept(l, m); err != nil {
 		return listing{}, err
 	}
+	s.machines.sayNoMachine(p, len(m.inv.Devices))
 	l.inv.Devices = append(l.inv.Devices, m.inv.Devices...)
 	l.parts = append(l.parts, m.parts...)
 	return l, nil
+}
+
+// sayNoMachine says once that the filter keeps no virtual machine, and again only after it kept one. It's no failure: the first
+// one may get its tag tomorrow.
+func (s *Source) sayNoMachine(p Profile, kept int) {
+	const key = "no virtual machine"
+	if kept > 0 {
+		s.forget(key)
+		return
+	}
+	product, tags := productName(p.Product), s.cfg.Mapping.Filter.Tags
+	text := "virtual_machines.filter keeps no virtual machine. If you expected one, check in " + product + " that it passes the filter"
+	if len(tags) > 0 {
+		quoted := make([]string, len(tags))
+		for i, tag := range tags {
+			quoted[i] = strconv.Quote(tag)
+		}
+		text = fmt.Sprintf("virtual_machines.filter keeps no virtual machine (tags %s). If you expected one, check in %s that it "+
+			"has every tag and passes the rest of the filter", strings.Join(quoted, ", "), product)
+		if p.Product != "netbox" {
+			text += ", and that virtual machines are among each tag's content types"
+		}
+	}
+	s.noteAs(key, text)
 }
 
 // lacks is whether name was in l's last bundle and may be gone: no list of l gives it, or the filters leave out the one

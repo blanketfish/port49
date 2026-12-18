@@ -318,13 +318,18 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 	return raws, nil
 }
 
-// noSuchTag is a tag of filter.tags that the source refuses to filter by: it doesn't have the tag, or has it for other
-// objects than many. Nautobot makes a tag for certain content types, and its answer for another type isn't recorded.
-type noSuchTag struct{ product, tag, key, many string }
+// noSuchTag is a tag of filter.tags that the source refuses to filter by, because it doesn't have it. Nautobot 2 and 3 answer
+// a tag made for other objects with an empty list (limits/nautobot-2). elsewhere is what isn't recorded of the other releases:
+// the objects that the tag may not be made for, or "".
+type noSuchTag struct{ product, tag, key, elsewhere string }
 
 func (e *noSuchTag) Error() string {
-	return fmt.Sprintf("%s has %s, and %s has no such tag, or doesn't allow it for %s, so nothing could be kept: correct the tag in "+
-		"port49-inventory.yaml and restart port49-inventory, or create or allow it in %[3]s", e.key, strconv.Quote(e.tag), e.product, e.many)
+	or, create := "", "create"
+	if e.elsewhere != "" {
+		or, create = ", or doesn't allow it for "+e.elsewhere, "create or allow"
+	}
+	return fmt.Sprintf("%s has %s, and %s has no such tag%s, so nothing could be kept: correct the tag in "+
+		"port49-inventory.yaml and restart port49-inventory, or %s it in %[3]s", e.key, strconv.Quote(e.tag), e.product, or, create)
 }
 
 // look is whether the token is kept from seeing w on a device in raws, and which: none found and no error is a field
@@ -350,7 +355,11 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		f.n, f.devices, err = s.c.restListAt(ctx, p.kind().path, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
 		var bad *statusErr
 		if errors.As(err, &bad) && bad.status == http.StatusBadRequest {
-			err = &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many}
+			gone := &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many}
+			if p.Name == Nautobot2 {
+				gone.elsewhere = ""
+			}
+			err = gone
 		}
 		return f, false, err
 	}
