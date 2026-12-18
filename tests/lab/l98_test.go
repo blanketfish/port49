@@ -259,8 +259,7 @@ func newL98Env(e *l88Env) *l98Env {
 	v.x.curID = "L98" // the device's words lines are written "<curID>: the device's words (...)": never an empty start
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
-		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
-		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is saved only by the save check at the end of D, F and A1 (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
+		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells " + l98FreshCells(v.sel) + ", and the config is saved only by the save check at the end of D, F and A1 (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; cells D, Dstop and F paste the same lines in the new order. A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), map[bool]string{
 		true:  "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` last",
@@ -1480,6 +1479,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	shape, tail := "", ""
 	stepFrom := len(con.transcript()) // what this step saw is the text after here, and the line it began on
 	typedUser := false                // this step typed the user name at a login prompt
+	var asked []string                // what the console asked for and this step typed, in order
 	if tr := con.transcript(); !v.xe && (l96EndKind(v.node, tr) == "login" || l96EndKind(v.node, tr) == "password") {
 		// EOS after a refused login stands at `login:` with no new text to come. Waiting for some and pressing Enter would send
 		// an empty user name, which EOS answers with a password prompt: the name is typed here, at the prompt it stands at.
@@ -1526,6 +1526,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 		// reset ends the session.
 		lvl, _ := v.x.readLevel(con)
 		s.Result, s.Level = "in", lvl
+		s.Note = l98AskedWords(nil) // nothing was asked, so nothing was typed: the row must not say a wrong password was
 		return s
 	case "question":
 	default:
@@ -1542,6 +1543,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 				return s
 			}
 			typedUser = true
+			asked = append(asked, "a user name")
 		case "password":
 			// Only at a password prompt just read at the end of the console's output and, on EOS, one that follows the name
 			// this step typed: a password prompt that was there already, or that an empty name raised, is not its question.
@@ -1552,6 +1554,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			if con.send(pw) != nil {
 				return s
 			}
+			asked = append(asked, "a password")
 		default:
 			v.x.words(label+": a prompt that is neither login nor password", tail)
 			return s
@@ -1562,14 +1565,14 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			switch l96ConsoleLoginResult(v.node, tail) {
 			case "session":
 				lvl, _ := v.x.readLevel(con)
-				s.Result, s.Level = "in", lvl
+				s.Result, s.Level, s.Note = "in", lvl, l98AskedWords(asked)
 			case "refused":
 				// On EOS a refusal counts only if this step's own text shows the user name at the login prompt.
 				if !v.xe && !l98ShowsUserTyped(con.transcript(), stepFrom, user) {
 					v.x.words(label+": a login that showed no user name typed at the prompt, so it is not a refusal", tail)
 					return s
 				}
-				s.Result = "refused"
+				s.Result, s.Note = "refused", l98AskedWords(asked)
 				// The console's own words, masked, in every state: they are the evidence of what refused it.
 				v.x.words(label+", the console's words after the refusal", tail)
 			default:

@@ -205,6 +205,48 @@ func TestL98ConsoleStepIOSXEAtPressReturnIsWokenAndLogsIn(t *testing.T) {
 	}
 }
 
+// A console that lets the login in after a name and a password says what it asked, and one that is open (a prompt, nothing
+// asked) says so, with no name and no password typed: the row of cell G must not say a wrong password was typed then.
+func TestL98ConsoleStepSaysWhatTheConsoleAsked(t *testing.T) {
+	privilege := func(out *syncBuf) { out.Write([]byte("\r\nCurrent privilege level is 1\r\nleaf1>")) }
+	con, sent := playConsole("\r\nleaf1 login: ", "\n", func(st *string, ln string, out *syncBuf) {
+		switch *st {
+		case "start":
+			out.Write([]byte(ln + "\r\nPassword: "))
+			*st = "pw"
+		case "pw":
+			out.Write([]byte("\r\nleaf1>"))
+			*st = "in"
+		default:
+			privilege(out)
+		}
+	})
+	v := eosConsoleEnv(t, con)
+	s := v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, "not-a-real-password-for-the-fake")
+	if s.Result != "in" || s.Level != 1 || !strings.Contains(l98StepWords(s), "it asked for a user name and a password, and both were typed") {
+		t.Errorf("%+v %q (typed %q)", s, l98StepWords(s), sent())
+	}
+	// An open console: a prompt, no question.
+	con2, sent2 := playConsole("", "\n", func(st *string, ln string, out *syncBuf) {
+		if ln == "" && *st == "start" {
+			out.Write([]byte("\r\nleaf1>"))
+			*st = "open"
+			return
+		}
+		privilege(out)
+	})
+	v2 := eosConsoleEnv(t, con2)
+	s2 := v2.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, "not-a-real-password-for-the-fake")
+	for _, ln := range sent2() {
+		if ln == breakglassUser || ln == "not-a-real-password-for-the-fake" {
+			t.Errorf("a name or a password was typed at an open console: %q", sent2())
+		}
+	}
+	if s2.Result != "in" || !strings.Contains(l98StepWords(s2), "the console asked for nothing, so no user name and no password was typed") {
+		t.Errorf("%+v %q", s2, l98StepWords(s2))
+	}
+}
+
 // The note says "before the user name was typed", because the step may have pressed Enter to see a prompt.
 func TestL98ConsoleStepNoteSaysBeforeTheUserNameWasTyped(t *testing.T) {
 	con, _ := newFakeEOSConsole("login")

@@ -342,6 +342,45 @@ func TestGradeL98A1(t *testing.T) {
 	}
 }
 
+// The opening fact names only the cells an image runs: IOS XE has no Dstop, 17.18 has no F, EOS has no G.
+func TestL98FreshCells(t *testing.T) {
+	for sel, want := range map[string]string{
+		"iosxe":     "C, B, A, D, G and F",
+		"iosxe1718": "C, B, A, D and G",
+		"eos":       "C, B, A, D, Dstop and F",
+	} {
+		if got := l98FreshCells(sel); got != want {
+			t.Errorf("%s: %q, want %q", sel, got, want)
+		}
+	}
+}
+
+// A console login says what the console asked, in order. An open console asked for nothing, and then no name and no password
+// were typed: the words must not say a wrong password was typed.
+func TestL98AskedWords(t *testing.T) {
+	for _, tc := range []struct {
+		asked []string
+		want  string
+	}{
+		{nil, "the console asked for nothing, so no user name and no password was typed"},
+		{[]string{"a user name", "a password"}, "it asked for a user name and a password, and both were typed"},
+		{[]string{"a user name"}, "it asked for a user name only"},
+		{[]string{"a password"}, "it asked for a password only"},
+	} {
+		if got := l98AskedWords(tc.asked); got != tc.want {
+			t.Errorf("%v: %q", tc.asked, got)
+		}
+	}
+	open := l98Step{Label: "after `aaa new-model` alone, break-glass with a wrong password on the console", Result: "in", Level: 1, Note: l98AskedWords(nil)}
+	if got := l98StepWords(open); got != "in at level 1, the console asked for nothing, so no user name and no password was typed" {
+		t.Errorf("%q", got)
+	}
+	asked := l98Step{Result: "in", Level: 1, Note: l98AskedWords([]string{"a user name", "a password"})}
+	if got := l98StepWords(asked); !strings.Contains(got, "in at level 1, it asked for a user name and a password, and both were typed") {
+		t.Errorf("%q", got)
+	}
+}
+
 // A record that came at once is "under 1 s", never "0 s": 0 read as no record at all in the final EOS note.
 func TestL98FirstRecordWords(t *testing.T) {
 	if got := l98FirstRecordWords(0, true, 5*time.Minute); !strings.Contains(got, "under 1 s") || strings.Contains(got, "0s") {
