@@ -242,9 +242,10 @@ func TestWithNoCopyItWaitsForTheServiceSayingWhyOnce(t *testing.T) {
 	if err != nil || p.Doc.Sequence != 1 || from != "the service" {
 		t.Fatalf("%v %q %v", p, from, err)
 	}
-	if n := strings.Count(out.String(), "port49d: inventory: no bundle yet (persisted copy: none in "); n != 1 ||
-		!strings.Contains(out.String(), "mirror: none configured; service at https://inv.test:8443: dial tcp") ||
-		!strings.Contains(out.String(), "TACACS+ is not served until one arrives, and /readyz answers 503") {
+	if n := strings.Count(out.String(), "port49d: inventory: there is no inventory yet, so port49d keeps its TACACS+ ports closed"); n != 1 ||
+		!strings.Contains(out.String(), "asks port49-inventory at https://inv.test:8443 again every ") ||
+		!strings.Contains(out.String(), "Last answer: dial tcp") || !strings.Contains(out.String(), "Saved copy: none in ") ||
+		!strings.Contains(out.String(), "Mirror: none configured") {
 		t.Fatalf("said %d times: %s", n, out.String())
 	}
 	if _, err := os.Stat(filepath.Join(svc.StateDir, "bundle.json")); !errors.Is(err, fs.ErrNotExist) {
@@ -270,8 +271,8 @@ func TestTheBrokersColdStartWaitNamesItsAPI(t *testing.T) {
 	if _, err := coldCopies(context.Background(), "port49-broker", svc, keys, c, testMetrics(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "port49-broker: inventory: no bundle yet (") ||
-		!strings.Contains(out.String(), "the API is not served until one arrives, and /readyz answers 503") ||
+	if !strings.Contains(out.String(), "port49-broker: inventory: there is no inventory yet, so port49-broker keeps its API closed") ||
+		!strings.Contains(out.String(), "/readyz answers 503") ||
 		strings.Contains(out.String(), "TACACS+") {
 		t.Fatalf("said: %s", out.String())
 	}
@@ -483,7 +484,7 @@ func TestACopyRefusedForTheClockIsTakenOnceTheClockCatchesUp(t *testing.T) {
 		p, from, err := coldStart(context.Background(), svc, keys, &fakeService{bundles: [][]byte{nil}}, m, nil)
 		done <- result{p, from, err}
 	}()
-	waitFor(t, &out, "port49d: inventory: no bundle yet")
+	waitFor(t, &out, "port49d: inventory: there is no inventory yet")
 	select {
 	case r := <-done:
 		t.Fatalf("started with the clock behind: bundle %d %q %v", seqOf(r.p), r.from, r.err)
@@ -530,7 +531,7 @@ func TestAClockCatchUpDoesNotClearARealRefusal(t *testing.T) {
 		_, from, _ := coldStart(context.Background(), svc, keys, &fakeService{bundles: [][]byte{nil}}, m, nil)
 		done <- from
 	}()
-	waitFor(t, &out, "port49d: inventory: no bundle yet")
+	waitFor(t, &out, "port49d: inventory: there is no inventory yet")
 	clock.Store(published.UnixNano())
 	select {
 	case from := <-done:

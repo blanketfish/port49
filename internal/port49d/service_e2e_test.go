@@ -583,7 +583,7 @@ func TestAFreshPort49dWithNothingWaitsForTheService(t *testing.T) {
 	}
 	out, _, _ := port49dOn(t, "https://"+addr, filepath.Join(dir, "pki"), filepath.Join(dir, "signing.pub"),
 		filepath.Join(safeDir(t), "state"), "")
-	waitFor(t, out, "port49d: inventory: no bundle yet")
+	waitFor(t, out, "port49d: inventory: there is no inventory yet")
 	if readyz(t, out) != http.StatusServiceUnavailable || strings.Contains(out.String(), "port49d: listening on") {
 		t.Fatalf("serving with no bundle: %s", out.String())
 	}
