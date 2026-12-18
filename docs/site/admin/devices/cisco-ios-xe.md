@@ -90,7 +90,7 @@ What break-glass can do meanwhile, measured on 17.13.01a and 17.18.02, over plai
 
 ### Go back to the earlier enable line
 
-**This doesn't remove port49 from the router.** It puts the earlier enable line back and takes the console authorization off.
+**This doesn't remove port49 from the router.** For that, see [Take port49 off the router](#take-port49-off-the-router). This puts the earlier enable line back and takes the console authorization off.
 
 Use a port49 login that may configure the router, or break-glass after steps 1 and 2 of [Locked out partway](#locked-out-partway). Work over SSH. Check that an enable secret is set, and type `configure terminal`. Then, in this order:
 
@@ -117,6 +117,55 @@ no aaa authorization exec CONSOLE local
 Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped ([L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md)).
 
 The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), [L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)). On 17.18.02 the file went in line by line, and not in one go. The lab had one port49d and restarted it to load each change of the inventory.
+
+## Take port49 off the router
+
+1. Check that an enable secret is set. Take the router out of the inventory and wait, as in steps 1 and 2 of [Locked out partway](#locked-out-partway).
+2. Log in over SSH with break-glass, type `configure terminal`, and enter these lines in this order. If you gave the servers other names, use yours in the last two lines:
+
+    ```text
+    no aaa authorization commands 15 default group port49 local
+    no aaa authorization config-commands
+    no aaa authorization commands 7 default group port49 local
+    no aaa authorization commands 1 default group port49 local
+    no privilege exec level 7 clear counters
+    no aaa accounting commands 15 default start-stop group port49
+    no aaa accounting commands 7 default start-stop group port49
+    no aaa accounting commands 1 default start-stop group port49
+    no aaa accounting exec default start-stop group port49
+    no aaa authentication enable default group port49
+    aaa authorization exec default local
+    aaa authentication login default local
+    no aaa authorization console
+    line con 0
+     no authorization commands 15 CONSOLE
+     no authorization commands 7 CONSOLE
+     no authorization commands 1 CONSOLE
+     no authorization exec CONSOLE
+     no login authentication CONSOLE
+    exit
+    no aaa authorization commands 15 CONSOLE local
+    no aaa authorization commands 7 CONSOLE local
+    no aaa authorization commands 1 CONSOLE local
+    no aaa authorization exec CONSOLE local
+    no aaa authentication login CONSOLE local
+    no aaa group server tacacs+ port49
+    no tacacs server port49-1
+    no tacacs server port49-2
+    ```
+
+3. Keep that session open until break-glass has logged in again over SSH and on the console. On the console it now starts at level 1, and `enable` with the router's own secret raises it.
+4. Save with `write memory`.
+
+After the last line, the router doesn't ask port49 any more, even if it is still in the inventory. `aaa new-model` stays on, with the login and exec lists set to `local`. Two lines stay too: `privilege exec level 15 clear counters` and `privilege exec level 1 clear`. What those two do wasn't measured.
+
+**If you stop partway:**
+
+- On the console, break-glass can log in after every block of lines, with port49d running or stopped.
+- Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until `aaa authentication login default local` is in. From then on it gets full control.
+- A port49 user can't log in any more once `aaa authorization exec default local` is in.
+
+This was measured once on 17.13.01a and once on 17.18.02, on a Catalyst 8000V and its virtual console, over plain TCP ([L98-backout-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md), [L98-backout-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md)). The router was out of the inventory only for the first five lines, and back in it for the rest. Saving, a reload, a port49 user typing the lines, and the TLS file were not measured. The list doesn't remove the trustpoints of `cisco_iosxe-tls.cfg`.
 
 ## What the lab measured
 
