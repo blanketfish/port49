@@ -578,9 +578,20 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
     kubectl -n port49 rollout restart statefulset/port49-inventory
     ```
 
-    **Without a backup, or if the key leaked,** make a new one. The helm commands restart the pods. Do all steps in this order, also if the
-    key leaked: a port49d that starts without the old public key can't open its saved devices, and serves no logins until it gets new ones. The
-    leaked key alone gives nobody access, because port49d checks the service's certificate too.
+    **Without a backup, or if the key leaked,** make a new one. The helm commands restart the pods.
+
+    !!! warning "If the key leaked"
+        port49d and the brokers accept the old key until the restarts of step 4 are through. That takes as long as the steps do, usually some minutes.
+        If NetBox can't be read, it takes until it can, because the service signs with the new key only after a sync that works.
+
+        Until then, the old key alone gives nobody access: port49d and the brokers take devices only from a server that also has the service's
+        certificate. Don't do step 4 earlier. A port49d that starts without the old public key can't open its saved devices, and serves no logins until it
+        gets new ones.
+
+        - If the whole Secret `port49-inventory` leaked, the token in it did too. Delete it in NetBox or Nautobot, and put a new one into
+          `~/port49-inventory/netbox-token` before step 2.
+        - If the certificate's key in `port49-inventory-tls` leaked too, this protection is gone. Do step 4 right after step 2, without waiting for
+          step 3, even though logins can stop until the first sync.
 
     1. Make the key, and let port49d and the brokers accept both:
 
