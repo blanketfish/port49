@@ -160,7 +160,7 @@ func TestTheRolesCheckRunsTheBrokersUnderUnenforced(t *testing.T) {
 
 	err := checkRoles(ctx, d, b2, e, map[string]*x509.Certificate{"daemon": dl, "broker": b2l}, sharedRef)
 	if !errors.Is(err, etcdstore.ErrNotSeparated) || !strings.Contains(err.Error(), "a store identity reaches past its role") ||
-		!strings.Contains(err.Error(), "stores.directory.etcd.roles: unenforced") || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
+		!strings.Contains(err.Error(), "port49d store-roles") || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
 		t.Fatalf("enforced, a daemon with the broker's role: %v", err)
 	}
 	e.Roles = config.RolesUnenforced

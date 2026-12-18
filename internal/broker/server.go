@@ -281,9 +281,13 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 		}
 		anchors = append(anchors, c)
 	}
-	if len(anchors) != 1 {
-		return nil, fmt.Errorf("%s holds %d certificates; exactly one trust anchor is accepted (design §19 step 3)",
-			path, len(anchors))
+	if len(anchors) == 0 {
+		return nil, fmt.Errorf("%s holds no PEM certificate; put there the one CA certificate that signs the "+
+			"certificates checked against this file", path)
+	}
+	if len(anchors) > 1 {
+		return nil, fmt.Errorf("%s holds %d certificates, and port49 trusts exactly one here; keep only the CA "+
+			"certificate that signs the certificates checked against this file", path, len(anchors))
 	}
 	// Go lets a version 1 root sign for others, though it cannot say it is a
 	// CA: the holder of an old server's key could sign in as anyone.

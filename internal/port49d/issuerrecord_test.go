@@ -70,7 +70,7 @@ func TestTheIssuerRecordFollowsARotation(t *testing.T) {
 	}
 	err = checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f9"}, "port49-broker@c", &out)
 	if err == nil || !strings.Contains(err.Error(), "sha256:f9") || !strings.Contains(err.Error(), "sha256:f2") ||
-		!strings.Contains(err.Error(), "forget-issuer") {
+		!strings.Contains(err.Error(), "`port49-broker forget-issuer --current sha256:f2`") {
 		t.Fatalf("other: %v", err)
 	}
 }

@@ -131,7 +131,7 @@ func TestEachRoleHoldsItsOwnIdentityAlone(t *testing.T) {
 		want           string
 	}{
 		{"the daemon with a broker block", RoleDaemon, daemon, true, false, "move the broker: block"},
-		{"the daemon with no policy", RoleDaemon, daemon, false, false, "under policy: (file, watch_interval)"},
+		{"the daemon with no policy", RoleDaemon, daemon, false, false, "set policy.file to the same policy file"},
 		{"the daemon naming the broker's identity", RoleDaemon, func(*storeYAML) {}, false, true,
 			"stores.directory.etcd.broker: the broker's identity is port49-broker's alone"},
 		{"the daemon with no identity", RoleDaemon, func(s *storeYAML) { daemon(s); s.Etcd.Daemon = EtcdIdentity{} },
@@ -338,9 +338,9 @@ func TestHealthAndCacheBounds(t *testing.T) {
 		{"open after too many", func(s *storeYAML) { s.Etcd.HealthSet = &EtcdHealth{OpenAfter: 61} },
 			"stores.directory.etcd.health.open_after 61: must be 1 to 60"},
 		{"a cache ttl of minutes", func(s *storeYAML) { s.Etcd.ContextCacheSet = &EtcdContextCache{TTL: 2 * time.Minute} },
-			`stores.directory.etcd.context_cache.ttl 2m0s: must be 100ms to 1m0s ("seconds, not minutes": design §12)`},
+			`stores.directory.etcd.context_cache.ttl 2m0s: must be 100ms to 1m0s`},
 		{"a cache with no ttl", func(s *storeYAML) { s.Etcd.ContextCacheSet = &EtcdContextCache{MaxEntries: 10} },
-			"stores.directory.etcd.context_cache.ttl is not set: the cache's ttl is explicit configuration (design §12)"},
+			"stores.directory.etcd.context_cache.ttl is not set, and the cache has no default: set it to 100ms to 1m0s"},
 		{"a cache too large", func(s *storeYAML) {
 			s.Etcd.ContextCacheSet = &EtcdContextCache{TTL: time.Second, MaxEntries: 1 << 21}
 		}, "stores.directory.etcd.context_cache.max_entries 2097152: must be 1 to 1048576"},
