@@ -213,6 +213,14 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	mode := exportShow
 	if export {
 		mode = exportBlock
+	} else {
+		// A shipped check's says prints in check-config's plain words. Export
+		// keeps the set's own: it is read back, and a changed says would make
+		// it a block's check.
+		d.ConfigChecks = slices.Clone(d.ConfigChecks)
+		for i, c := range d.ConfigChecks {
+			d.ConfigChecks[i].Says = platform.PlainSays(c)
+		}
 	}
 	body, err := adapterFile(platformName, d, mode)
 	if err != nil {
