@@ -21,6 +21,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/crypt"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
@@ -979,7 +980,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	}
 	m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leaf.NotAfter.Unix()))
 	fmt.Fprintf(out, "%s: %s: the %s's etcd certificate (CN=%s) is valid until %s (%d days)\n", procOf(cfg), ref.what(), name,
-		leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))
+		platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))
 	return s, nil
 }
 
@@ -1021,7 +1022,7 @@ func etcdCA(at string, e *config.EtcdConfig, now time.Time) (*x509.CertPool, err
 	for _, ca := range cas {
 		if now.After(ca.NotAfter) || now.Before(ca.NotBefore) {
 			return nil, fmt.Errorf("%s.ca_file %s: CA %s is valid only from %s to %s; "+
-				"replace it", at, e.CAFile, ca.Subject, ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))
+				"replace it", at, e.CAFile, platform.Subject(ca), ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))
 		}
 	}
 	return pool, nil
@@ -1090,10 +1091,10 @@ func leafOf(at string, id config.EtcdIdentity, der []byte, now time.Time) (*x509
 			etcdstore.RootUser)
 	case now.After(leaf.NotAfter):
 		return nil, fmt.Errorf("%s: certificate %s (CN=%s) expired at %s; renew it", at,
-			id.CertFile, leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339))
+			id.CertFile, platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339))
 	case now.Before(leaf.NotBefore):
 		return nil, fmt.Errorf("%s: certificate %s (CN=%s) is not valid until %s; check "+
-			"this host's clock", at, id.CertFile, leaf.Subject.CommonName, leaf.NotBefore.UTC().Format(time.RFC3339))
+			"this host's clock", at, id.CertFile, platform.Name(leaf.Subject.CommonName), leaf.NotBefore.UTC().Format(time.RFC3339))
 	}
 	return leaf, nil
 }
@@ -1187,16 +1188,16 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role); run 'port49d store-roles --config …' "+
 					"and apply its output as etcd's root",
-					at, leaves["daemon"].Subject.CommonName, err)
+					at, platform.Name(leaves["daemon"].Subject.CommonName), err)
 			}
-			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, leaves["daemon"].Subject.CommonName, err)
+			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, platform.Name(leaves["daemon"].Subject.CommonName), err)
 		}
 	}
 	if b == nil {
 		return nil
 	}
 	if err := b.CheckIdentityAt(cctx, true, ref.scope); err != nil {
-		return brokerRolesError(at, leaves["broker"].Subject.CommonName, err)
+		return brokerRolesError(at, platform.Name(leaves["broker"].Subject.CommonName), err)
 	}
 	return nil
 }

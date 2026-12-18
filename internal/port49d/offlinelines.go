@@ -95,7 +95,7 @@ func offlineLines(cfg config.Config, in startInputs, inventoryFrom string, set *
 	add(faults(configWarnings(cfg, in.pol, inventoryFrom, now)))
 	add(faults(platformWarnings(cfg, in.pol)))
 	if in.broker != nil {
-		add(faults(brokerWarnings(cfg.Broker, in.broker, now)))
+		add(faults(brokerWarnings(cfg, in.broker, now)))
 		add(faults(bundleFault(cfg.Broker)))
 		if cs := cfg.Broker.CertificateStatus; cs != nil && !cs.Disabled {
 			if ccfg, err := brokerStatusConfig(cfg, in.broker.anchors()); err == nil { // a refusal otherwise

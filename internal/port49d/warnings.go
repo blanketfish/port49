@@ -12,11 +12,16 @@ import (
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
-	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // The faults a start goes on with, each one line without the process's name. The start says them on stderr and
 // check-config prints the same words as a warning (spec §12, "Warnings at a start").
+
+// sessionsInMemory reports whether a restart of cfg's process ends its sessions: port49d on the memory store, as
+// one with its broker inside always is. port49-broker is always on etcd.
+func sessionsInMemory(cfg config.Config) bool {
+	return cfg.Role != config.RoleBroker && cfg.Stores.Session.Backend != config.BackendEtcd
+}
 
 // configWarnings is what port49d.yaml or port49-broker.yaml, the policy and the inventory say together that the
 // operator can't have meant. pol is nil with no policy; inventoryFrom names where cfg.Inventory came from, ""
@@ -33,7 +38,7 @@ func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string,
 			w += "Check the source port49-inventory reads"
 		case cfg.Policy == nil && cfg.Role == config.RoleDaemon:
 			// With a policy the file is watched.
-			w += "Add your devices to it, then restart port49d " + advice.StoreFirst
+			w += "Add your devices to it, then restart port49d " + advice.Restart(sessionsInMemory(cfg))
 		default:
 			w += "Add your devices to it"
 		}
@@ -85,45 +90,39 @@ func platformWarnings(cfg config.Config, pol *policy.Policy) []string {
 	}
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(count)) {
-		w := unknownPlatform(name, count[name], pol)
-		if pol != nil {
-			w = platform.RedactQuoted(pol.Redactions(), w) // stderr is a log, and the name is the inventory's text
-		}
-		out = append(out, w)
+		out = append(out, unknownPlatform(name, count[name], pol))
 	}
 	return out
 }
 
 // unknownPlatform is the line about one such platform, for check-config, the start and a reload.
 func unknownPlatform(name string, devices int, pol *policy.Policy) string {
-	known := platform.Names()
-	if pol != nil {
-		known = pol.AdaptedPlatforms()
+	noun := "devices"
+	if devices == 1 {
+		noun = "device"
 	}
-	// What the device gets (platform.Generic with a policy, author.Handler's services with none), then both ways
+	w := fmt.Sprintf("platform %s (%d %s) is unknown, so port49 ", platform.Quoted(name, 100), devices, noun)
+	// What the device gets (author.Handler's services with no policy, platform.Generic with one), then both ways
 	// out: a name that is right must not be traded for a wrong one port49 knows.
-	gets := "port49 sends its %d device(s) no privilege level, and some devices then refuse the login"
-	keep := "keep it and define it under platforms: in the policy"
 	if pol == nil {
-		gets = "port49 accepts only the shell service from its %d device(s) and refuses the login of one that asks for another"
-		keep = "keep it: only a policy can define another platform"
+		return w + "answers only the shell service and refuses a login that asks for another. If the name is wrong, use " +
+			"one of " + strings.Join(platform.Names(), ", ") + "; if it is right, only a policy can define it"
 	}
-	cond := "it is another name for one of " + strings.Join(known, ", ")
-	if near := platform.Nearest(name, known); near != "" {
-		cond = "you meant " + near
+	w += "sends no privilege level and some devices refuse the login. "
+	if near := platform.Nearest(name, pol.AdaptedPlatforms()); near != "" {
+		return w + "Did you mean " + near + "? If so, correct the inventory; if not, define it under platforms: in the policy"
 	}
-	name = printsafe.Line(name, 100)
-	return fmt.Sprintf("platform %s is not one port49 knows, so "+gets+". If %s, correct the platform in the inventory; "+
-		"if %s is right, %s", name, devices, cond, name, keep)
+	return w + "If the name is right, define it under platforms: in the policy; if not, use one of " +
+		strings.Join(pol.AdaptedPlatforms(), ", ")
 }
 
 // serverCertWarning is the broker's server certificate outside its validity, or "".
-func serverCertWarning(leaf *x509.Certificate, file string, now time.Time) string {
+func serverCertWarning(leaf *x509.Certificate, file string, inMemory bool, now time.Time) string {
 	switch {
 	case leaf == nil:
 	case now.After(leaf.NotAfter):
 		return fmt.Sprintf("broker: server certificate expired at %s (tls_cert_file %s); logins will fail until you "+
-			"replace it and restart "+advice.StoreFirst, leaf.NotAfter.UTC().Format(time.RFC3339), file)
+			"replace it and restart "+advice.Restart(inMemory), leaf.NotAfter.UTC().Format(time.RFC3339), file)
 	case now.Before(leaf.NotBefore):
 		return fmt.Sprintf("broker: server certificate is not valid until %s (tls_cert_file %s); logins will fail "+
 			"until then; check this host's clock", leaf.NotBefore.UTC().Format(time.RFC3339), file)
@@ -133,20 +132,21 @@ func serverCertWarning(leaf *x509.Certificate, file string, now time.Time) strin
 
 // brokerWarnings is the broker's certificates outside their validity: its own, and the CAs it checks people and
 // workloads against, which the handshake refuses every certificate from.
-func brokerWarnings(bc *config.BrokerConfig, f *brokerFiles, now time.Time) []string {
+func brokerWarnings(cfg config.Config, f *brokerFiles, now time.Time) []string {
 	var out []string
-	if w := serverCertWarning(f.leaf, bc.TLSCertFile, now); w != "" {
+	if w := serverCertWarning(f.leaf, cfg.Broker.TLSCertFile, sessionsInMemory(cfg), now); w != "" {
 		out = append(out, w)
 	}
 	ca := func(a namedAnchor, who string) {
 		if a.cert == nil {
 			return
 		}
-		name := printsafe.Line(a.cert.Subject.String(), 200)
+		name := platform.Subject(a.cert)
 		switch {
 		case now.After(a.cert.NotAfter):
 			out = append(out, fmt.Sprintf("%s %s: the CA certificate %s expired at %s, so %s signs in with a "+
-				"certificate from it is refused. Put the CA's renewed certificate in the file and restart "+advice.StoreFirst,
+				"certificate from it is refused. Put the CA's renewed certificate in the file and restart "+
+				advice.Restart(sessionsInMemory(cfg)),
 				a.key, a.file, name, a.cert.NotAfter.UTC().Format(time.RFC3339), who))
 		case now.Before(a.cert.NotBefore):
 			out = append(out, fmt.Sprintf("%s %s: the CA certificate %s is not valid until %s, so %s signs in "+

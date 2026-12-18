@@ -152,7 +152,7 @@ func TestPort49BrokerAndItsCheckSayTheSameFaults(t *testing.T) {
 	if n := checkConfig(f.broker, config.RoleBroker, &chk); n != 0 {
 		t.Fatalf("%d refusals:\n%s", n, chk.String())
 	}
-	for _, want := range []string{"platform nokia_srlinux is not one port49 knows, ",
+	for _, want := range []string{`platform "nokia_srlinux" (1 device) is unknown, `,
 		"broker: per_login_mfa: 2 device(s) require accept [idp_mfa], and this broker verifies none: "} {
 		if strings.Count(out.String(), "port49-broker: "+want) != 1 {
 			t.Errorf("the start does not say %q once:\n%s", want, out.String())

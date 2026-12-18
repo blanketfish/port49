@@ -15,6 +15,7 @@ import (
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/directory"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/store"
 )
@@ -80,11 +81,11 @@ func sayUnmappedGroups(w io.Writer, proc string, cfg config.Config, pol *policy.
 	d := cfg.Broker.Directory
 	if gs := pol.GroupSubjects(); d == nil && len(gs) > 0 {
 		fmt.Fprintf(w, "%s: policy: %d group subjects (%s) mint for no one: no broker.directory is configured\n",
-			proc, len(gs), strings.Join(gs, ", "))
+			proc, len(gs), platform.NameList(gs))
 	}
 	if gs := pol.MachineGroupSubjects(); (d == nil || d.Workload == nil) && len(gs) > 0 {
 		fmt.Fprintf(w, "%s: policy: %d machine_group subjects (%s) mint for no one: no "+
-			"broker.identity.machines[].directory is configured\n", proc, len(gs), strings.Join(gs, ", "))
+			"broker.identity.machines[].directory is configured\n", proc, len(gs), platform.NameList(gs))
 	}
 }
 

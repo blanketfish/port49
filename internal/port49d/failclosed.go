@@ -3,7 +3,6 @@ package port49d
 import (
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -175,7 +174,7 @@ func deviceList(devices []string) string {
 	if len(shown) > failClosedDevices {
 		shown = shown[:failClosedDevices]
 	}
-	s := fmt.Sprintf("on %d %s: %s", len(devices), noun, strings.Join(shown, ", "))
+	s := fmt.Sprintf("on %d %s: %s", len(devices), noun, platform.NameList(shown))
 	if more := len(devices) - len(shown); more > 0 {
 		s += fmt.Sprintf(" and %d more", more)
 	}

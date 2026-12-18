@@ -29,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/devicecert"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
@@ -393,7 +394,7 @@ func (l *tlsListener) sayUnidentifiable(unid map[string]string) {
 
 func unidentifiableLine(name, why string) string {
 	return fmt.Sprintf("tls_listener: device %s cannot be identified: %s; its connections are declined at Accept "+
-		"until that changes", printsafe.Line(name, 200), why)
+		"until that changes", platform.Name(name), why)
 }
 
 // tlsStatusConfig is tls_listener.certificate_status checked against trusted,
@@ -509,7 +510,7 @@ func tlsCACerts(key, path string, b []byte) ([]*x509.Certificate, error) {
 		}
 		if !c.BasicConstraintsValid || !c.IsCA {
 			return nil, fmt.Errorf("tls_listener.%s %s: %s is not a CA certificate", key, path,
-				printsafe.Line(c.Subject.String(), 200))
+				platform.Subject(c))
 		}
 		out = append(out, c)
 	}
@@ -523,7 +524,7 @@ func tlsCACerts(key, path string, b []byte) ([]*x509.Certificate, error) {
 // its SHA-256, as the start and reload lines name it.
 func describeCert(c *x509.Certificate) string {
 	sum := sha256.Sum256(c.Raw)
-	return printsafe.Line(c.Subject.String(), 120) + " (sha256 " + hex.EncodeToString(sum[:8]) + ")"
+	return platform.Subject(c) + " (sha256 " + hex.EncodeToString(sum[:8]) + ")"
 }
 
 // deviceStatus adapts the TLS listener's certstatus.Checker to devicecert:
@@ -640,7 +641,7 @@ func followStatus(chk *certstatus.Checker, statusConfig func([]*x509.Certificate
 			say("tls_listener: certificate status: no source can answer for the new anchor %s (sha256 %s): devices "+
 				"under it are declined status_unavailable. Add a crls entry whose issuer_file is that CA, or an "+
 				"ocsp block, to tls_listener.certificate_status; that config edit takes effect at restart",
-				printsafe.Line(anchor.Subject.String(), 200), hex.EncodeToString(sum[:]))
+				platform.Subject(anchor), hex.EncodeToString(sum[:]))
 		}
 		known = a
 		return nil
@@ -803,12 +804,12 @@ func sayUnserved(w io.Writer, cfg config.Config, live *policy.Live) {
 	n, names := transportCount(cfg, live)
 	if !servesTLS(cfg) && n["tls"] > 0 {
 		fmt.Fprintf(w, "port49d: %d devices have transport tls and port49d serves no tls_listener; their "+
-			"connections here are declined transport_mismatch: %s\n", n["tls"], strings.Join(names["tls"], ", "))
+			"connections here are declined transport_mismatch: %s\n", n["tls"], platform.NameList(names["tls"]))
 	}
 	if cfg.Listen == "" && n["tcp"] > 0 {
 		fmt.Fprintf(w, "port49d: %d devices have transport tcp and port49d serves no RFC 8907 listener "+
 			"(listen: none); their connections here are declined transport_mismatch: %s\n", n["tcp"],
-			strings.Join(names["tcp"], ", "))
+			platform.NameList(names["tcp"]))
 	}
 }
 

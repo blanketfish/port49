@@ -378,10 +378,16 @@ func TestNoRootsMeansUnavailable(t *testing.T) {
 	f.assertRecord(t, "admin_touch", "deny", "admin_touch_unavailable")
 	const line = "no attestation roots are loaded, so every admin operation will be refused until they are. " +
 		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and " +
-		"restart the process after checking that the store is reachable, because a start waits for it, or fix the file it names and reload (the broker's log from its start says what is " +
+		"restart the process %s, or fix the file it names and reload (the broker's log from its start says what is " +
 		"wrong with it)"
-	if got := f.b.AdminTouchUnavailable(); got != line {
-		t.Fatalf("the start line is %q", got)
+	for proc, cost := range map[string]string{
+		"port49d":       "(with the memory store, a restart ends every session)",
+		"port49-broker": "after checking that the store is reachable, because a start waits for it",
+	} {
+		f.b.Proc = proc
+		if got := f.b.AdminTouchUnavailable(); got != strings.Replace(line, "%s", cost, 1) {
+			t.Fatalf("%s: the start line is %q", proc, got)
+		}
 	}
 	with := newAdminFixture(t)
 	if got := with.b.AdminTouchUnavailable(); got != "" {

@@ -1264,6 +1264,7 @@ func (r *reloader) swap(pol *policy.Policy, kb keyBuild) time.Time {
 		r.keysPut()
 	}
 	r.live.Swap(pol)
+	linePolicy.Store(pol)
 	r.keys.put(kb)
 	if r.keys != nil {
 		if line := keyChanges(old.KeySets(), pol.KeySets()); line != "" {

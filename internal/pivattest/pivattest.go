@@ -17,7 +17,7 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/blanketfish/port49/internal/printsafe"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // Touch policies, as the attestation extension encodes them.
@@ -115,7 +115,7 @@ func ParseAnchors(b []byte) (Anchors, error) {
 				}
 				return Anchors{}, fmt.Errorf("pivattest: %s is not a CA certificate%s, so it cannot vouch for security "+
 					"keys; remove it, and make sure the file still holds your security-key vendor's root CA "+
-					"certificate", printsafe.Line(c.Subject.String(), 200), why)
+					"certificate", platform.Subject(c), why)
 			}
 			a.Roots.AddCert(c)
 			roots++

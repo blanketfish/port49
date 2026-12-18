@@ -343,7 +343,7 @@ func TestARootMustBeACA(t *testing.T) {
 			t.Errorf("%s: taken as a root", name)
 			continue
 		}
-		for _, want := range []string{c.subject + " is not a CA certificate", "remove it, and make sure the file still " +
+		for _, want := range []string{`"` + c.subject + "\" is not a CA certificate", "remove it, and make sure the file still " +
 			"holds your security-key vendor's root CA certificate"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("%s: %q does not say %q", name, err, want)

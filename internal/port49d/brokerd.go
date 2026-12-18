@@ -81,6 +81,7 @@ func BrokerSubcommands() []string { return subcommandNames(brokerSubcommands) }
 // --config and nothing else, or the subcommands `revoke --offline`
 // (offlineRevoke; Ruling 13) and init-enrollments and export-enrollments.
 func BrokerMain(args []string) int {
+	logToStderr()
 	if len(args) > 0 {
 		if cmd, ok := brokerSubcommands[args[0]]; ok {
 			return cmd(args[1:])
@@ -107,7 +108,7 @@ func BrokerMain(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := runBroker(ctx, *cfgPath); err != nil {
-		fmt.Fprintln(os.Stderr, "port49-broker:", err)
+		sayExit("port49-broker", err)
 		return 1
 	}
 	return 0
@@ -465,6 +466,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	if err != nil {
 		return err
 	}
+	hideConfigValues(cfg)
 	ledger := crypt.NewLedger()
 	// A mark outlives any grace window a context is kept past its ceiling
 	// (crypt.DefaultLedgerKeep), as port49d's does.
@@ -556,7 +558,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
 	}
 
-	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
+	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
 	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
 	// ends the start at once rather than after start_timeout on etcd that does not answer.
 	in, ferrs := preflight(cfg, inventoryFrom, false, m)

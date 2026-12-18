@@ -84,9 +84,9 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.b.ClientCAFile, string(expired.PEM()))
 		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
-			`: the CA certificate CN=Staff CA expired at \S+, so everyone who signs in with a certificate from it is `+
-			`refused\. Put the CA's renewed certificate in the file and restart after checking that the store is `+
-			`reachable, because a start waits for it`))
+			`: the CA certificate "CN=Staff CA" expired at \S+, so everyone who signs in with a certificate from it is `+
+			`refused\. Put the CA's renewed certificate in the file and restart \(with the memory store, a restart ends `+
+			`every session\)`))
 	})
 	t.Run("people's before its time", func(t *testing.T) {
 		d := newDriftTree(t)
@@ -136,7 +136,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 		good := caAt(t, now.Add(-time.Hour), now.Add(time.Hour))
 		f := &brokerFiles{human: namedAnchor{key: "broker.client_ca_file", file: "/h.pem", cert: good.Cert},
 			workload: &namedAnchor{key: "broker.identity.machines[].trust_anchor_file", file: "/w.pem", cert: expired.Cert}}
-		got := brokerWarnings(&config.BrokerConfig{}, f, now)
+		got := brokerWarnings(config.Config{Broker: &config.BrokerConfig{}}, f, now)
 		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.machines[].trust_anchor_file /w.pem: ") ||
 			!strings.Contains(got[0], "so every workload that signs in with a certificate from it is refused") {
 			t.Errorf("got %q", got)
@@ -237,7 +237,7 @@ func TestAnEmptyInventoryIsAWarning(t *testing.T) {
 
 	path, start, check := warnedNoPolicy(t, "devices: []\n")
 	line := "inventory_file " + path + " lists no devices, so port49d refuses every device that connects. Add your devices " +
-		"to it, then restart port49d after checking that the store is reachable, because a start waits for it"
+		"to it, then restart port49d (with the memory store, a restart ends every session)"
 	if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "warning: "+line+"\n") {
 		t.Errorf("with no policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
 	}
@@ -272,12 +272,9 @@ func TestAnUnknownPlatformIsAWarning(t *testing.T) {
 		"  - {name: ok1, platform: arista_eos, addresses: [127.0.0.4]}\n" +
 		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n"
 	_, start, check := warnedNoPolicy(t, inventory)
-	for _, line := range []string{"platform arista is not one port49 knows, so port49 accepts only the shell service from its 2 " +
-		"device(s) and refuses the login of one that asks for another. If you meant arista_eos, correct the platform in " +
-		"the inventory; if arista is right, keep it: only a policy can define another platform",
-		"platform nokia_srlinux is not one port49 knows, so port49 accepts only the shell service from its 1 device(s) " +
-			"and refuses the login of one that asks for another. If it is another name for one of " + known + ", correct " +
-			"the platform in the inventory; if nokia_srlinux is right, keep it: only a policy can define another platform"} {
+	const noPolicy = " is unknown, so port49 answers only the shell service and refuses a login that asks for another. If the " +
+		"name is wrong, use one of " + known + "; if it is right, only a policy can define it"
+	for _, line := range []string{`platform "arista" (2 devices)` + noPolicy, `platform "nokia_srlinux" (1 device)` + noPolicy} {
 		if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "port49d check-config: warning: "+line+"\n") {
 			t.Errorf("with no policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
 		}
@@ -289,14 +286,12 @@ func TestAnUnknownPlatformIsAWarning(t *testing.T) {
 	d := newDriftTree(t)
 	d.setInventory(t, inventory)
 	start, check = warned(t, d)
-	for _, line := range []string{"platform arista is not one port49 knows, so port49 sends its 2 device(s) no privilege level, " +
-		"and some devices then refuse the login. If you meant arista_eos, correct the platform in the inventory; if arista " +
-		"is right, keep it and define it under platforms: in the policy",
-		"platform nokia_srlinux is not one port49 knows, so port49 sends its 1 device(s) no privilege level, and some " +
-			"devices then refuse the login. If it is another name for one of " + known + ", correct the platform in the " +
-			"inventory; if nokia_srlinux is right, keep it and define it under platforms: in the policy"} {
-		// The running port49d adds where its record is.
-		if strings.Count(start, "port49d: "+line+" (") != 1 || !strings.Contains(check, "check-config: warning: "+line+"\n") {
+	const gets = " is unknown, so port49 sends no privilege level and some devices refuse the login. "
+	for _, line := range []string{`platform "arista" (2 devices)` + gets + "Did you mean arista_eos? If so, correct the " +
+		"inventory; if not, define it under platforms: in the policy",
+		`platform "nokia_srlinux" (1 device)` + gets + "If the name is right, define it under platforms: in the policy; if " +
+			"not, use one of " + known} {
+		if strings.Count(start, "port49d: "+line+"\n") != 1 || !strings.Contains(check, "check-config: warning: "+line+"\n") {
 			t.Errorf("with a policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
 		}
 	}
@@ -312,7 +307,7 @@ func TestAnUnknownPlatformsQuotedSecretIsHidden(t *testing.T) {
 		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
 	start, check := warned(t, d)
 	for _, said := range []string{start, check} {
-		if !strings.Contains(said, "is not one port49 knows") || strings.Contains(said, "Hunter2") {
+		if !strings.Contains(said, " (1 device) is unknown") || strings.Contains(said, "Hunter2") {
 			t.Errorf("said:\n%s", said)
 		}
 	}
@@ -326,8 +321,8 @@ func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 		overwrite(t, d.b.TLSCertFile, c)
 		overwrite(t, d.b.TLSKeyFile, k)
 		wantWarning(t, d, regexp.MustCompile(`broker: server certificate expired at \S+ \(tls_cert_file `+
-			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it and restart after checking `+
-			`that the store is reachable, because a start waits for it`))
+			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it and restart \(with the memory `+
+			`store, a restart ends every session\)`))
 	})
 	t.Run("the broker's before its time", func(t *testing.T) {
 		d := newDriftTree(t)

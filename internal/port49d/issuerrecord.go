@@ -36,6 +36,11 @@ func loadIssuer(cfg config.Config, now time.Time) *loadedIssuer {
 		return nil
 	}
 	ca, lines := issuer.Load(issuerFiles(brokerStateDir(cfg)), now)
+	if sessionsInMemory(cfg) {
+		for i := range lines {
+			lines[i] = advice.ForMemory(lines[i])
+		}
+	}
 	return &loadedIssuer{ca: ca, lines: lines}
 }
 

@@ -135,6 +135,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			return in, []error{err}
 		}
 		in.pol = pol
+		linePolicy.Store(pol)
 		if !check {
 			now := time.Now()
 			sayPolicy(procOf(cfg), pol, now)

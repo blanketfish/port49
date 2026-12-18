@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
-	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -56,16 +55,13 @@ func (g *genericRecorder) record(pol *policy.Policy, now time.Time) int {
 			delete(g.recorded, name)
 		}
 	}
-	redact := pol.Redactions()
 	platforms := make([]string, 0, len(owed))
 	for p := range owed {
 		platforms = append(platforms, p)
 	}
 	sort.Strings(platforms)
 	for _, p := range platforms {
-		line := fmt.Sprintf("%s: %s (each device has a platform_unknown record in the decision log)", g.proc,
-			unknownPlatform(p, owed[p], pol))
-		fmt.Fprintln(stderr, platform.RedactQuoted(redact, line))
+		fmt.Fprintf(stderr, "%s: %s\n", g.proc, unknownPlatform(p, owed[p], pol))
 	}
 	return n
 }

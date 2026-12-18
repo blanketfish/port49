@@ -32,12 +32,17 @@ func text(e ast.Expr) string {
 		if e.Sel.Name == "StoreFirst" {
 			return StoreFirst
 		}
+	case *ast.CallExpr:
+		if f, ok := e.Fun.(*ast.SelectorExpr); ok && (f.Sel.Name == "Restart" || f.Sel.Name == "restartAdvice") {
+			return StoreFirst
+		}
 	}
 	return ""
 }
 
-// A restart with the store away takes a working server down, so every line that asks for one says to look first.
-func TestEveryLineThatAsksForARestartSaysToCheckTheStore(t *testing.T) {
+// A restart takes a working server down with its store away, or ends every session with the memory store, so every
+// line that asks for one says which.
+func TestEveryLineThatAsksForARestartSaysWhatItCosts(t *testing.T) {
 	found := 0
 	for _, dir := range []string{"port49d", "broker", "issuer", "oidc", "certstatus", "config", "directory", "store", "policy"} {
 		err := filepath.WalkDir(filepath.Join("..", dir), func(path string, d fs.DirEntry, err error) error {
@@ -64,7 +69,7 @@ func TestEveryLineThatAsksForARestartSaysToCheckTheStore(t *testing.T) {
 				if asks > 0 {
 					found++
 					if !strings.Contains(s, StoreFirst) {
-						t.Errorf("%s asks for a restart without advice.StoreFirst:\n%s", fset.Position(n.Pos()), s)
+						t.Errorf("%s asks for a restart without advice.Restart or advice.StoreFirst:\n%s", fset.Position(n.Pos()), s)
 					}
 				}
 				return false // the whole concatenation is judged, not its parts

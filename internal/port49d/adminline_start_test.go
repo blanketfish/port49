@@ -15,7 +15,7 @@ import (
 
 const adminLine = "no attestation roots are loaded, so every admin operation will be refused until they are. " +
 	"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and " +
-	"restart the process after checking that the store is reachable, because a start waits for it, or fix the file it names and reload (the broker's log from its start says what is " +
+	"restart the process (with the memory store, a restart ends every session), or fix the file it names and reload (the broker's log from its start says what is " +
 	"wrong with it)"
 
 // adminPolicy gives alice an admin-level right; plainPolicy gives her none.

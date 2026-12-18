@@ -252,10 +252,14 @@ func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config,
 	} else {
 		line, err = rotateIssuer(dir, time.Now())
 	}
+	worded := func(s string) string { return s }
+	if sessionsInMemory(cfg) {
+		worded = advice.ForMemory
+	}
 	if err != nil {
-		fmt.Fprintf(stderr, "%s %s: %v\n", proc, op, err)
+		fmt.Fprintf(stderr, "%s %s: %s\n", proc, op, worded(err.Error()))
 		return 1
 	}
-	fmt.Fprintf(stdout, "%s: %s\n", proc, line)
+	fmt.Fprintf(stdout, "%s: %s\n", proc, worded(line))
 	return 0
 }

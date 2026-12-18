@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/advice"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // The files, in the broker's state directory (decision 43 ruling 14).
@@ -184,7 +185,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 			if o.name == PreviousCertFile {
 				c.Previous = cert
 			}
-			line := fmt.Sprintf("trusting %s too, %s (%s), valid until %s", o.what, cert.Subject, Fingerprint(cert),
+			line := fmt.Sprintf("trusting %s too, %s (%s), valid until %s", o.what, platform.Subject(cert), Fingerprint(cert),
 				rfc(cert.NotAfter))
 			if o.name == PreviousCertFile {
 				line += "; remove " + PreviousCertFile + " once every certificate it issued has expired " +
@@ -194,7 +195,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 		}
 	}
 	if c.Unavailable == nil {
-		lines = append([]string{fmt.Sprintf("issuing as %s (%s), valid until %s", c.Cert.Subject,
+		lines = append([]string{fmt.Sprintf("issuing as %s (%s), valid until %s", platform.Subject(c.Cert),
 			Fingerprint(c.Cert), rfc(c.Cert.NotAfter))}, lines...)
 	}
 	return c, lines

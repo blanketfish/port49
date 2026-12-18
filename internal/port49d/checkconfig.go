@@ -49,6 +49,7 @@ func checkConfigCmd(bin string, role config.Role, defaultCfg string, args []stri
 // returns the refusal count.
 func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	bin := procOf(config.Config{Role: role})
+	out = redacted(out)
 	res := secretref.NewChecking()
 	cfg, err := config.LoadWith(cfgPath, role, res)
 	var refusals []error
@@ -57,6 +58,7 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	if err != nil {
 		refusals = append(refusals, err)
 	} else {
+		hideConfigValues(cfg)
 		refusals, lines, noCopy = checkStages(cfg)
 	}
 	for _, err := range refusals {
@@ -70,7 +72,7 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 			lines = append(lines, startLine{text: w + "; this does not stop the broker starting"})
 		}
 	}
-	warnings := 0
+	warnings, notices := 0, 0
 	for _, l := range lines {
 		if !l.notice {
 			warnings++
@@ -79,6 +81,7 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	}
 	for _, l := range lines {
 		if l.notice {
+			notices++
 			fmt.Fprintf(out, "%s check-config: notice: %s\n", bin, l.text)
 		}
 	}
@@ -96,6 +99,9 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	if warnings > 0 {
 		total += ", " + count(warnings, "warning")
 		verdict = "a start would go on: read each warning above"
+	}
+	if notices > 0 {
+		total += ", " + count(notices, "notice")
 	}
 	if n > 0 {
 		verdict = "a start would fail: fix each refusal above"
@@ -226,8 +232,8 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 	if cfg.Broker != nil && cfg.Broker.Identity != nil && cfg.Broker.Identity.Issuance != nil {
 		l = append(l, "reads the CA's private key): the issuing CA. A start logs any problem with it and starts anyway")
 	}
-	l = append(l, "needs the running service): its open-file limit, its HTTPS_PROXY, the revocation lists it saved, and "+
-		"what changed since its last run")
+	l = append(l, "only a running "+procOf(cfg)+" knows): its open-file limit, its HTTPS_PROXY, its saved revocation "+
+		"lists, and what changed since its last run")
 	binds := []string{"metrics_listen " + cfg.MetricsListen}
 	if cfg.Listen != "" && cfg.Role == config.RoleDaemon {
 		binds = append(binds, "listen "+cfg.Listen)
