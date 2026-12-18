@@ -1,0 +1,402 @@
+//go:build lab
+
+package lab
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestL97 measures spec section 15's L97: what the console lines L96 measured do when they are pasted badly.
+//
+//   - EOS (vEOS; cEOS has no console): EL and EC with NO enable secret set. Does `enable` on the console ask for a
+//     password, refuse, or give privileged mode, for break-glass and for a level-1 account? And for a port49 user over
+//     SSH, with EL on the device? If it opens, do the closers (l97Closers) shut it?
+//   - IOS XE (17.13, 17.18): candidate B pasted in file order; a new console login after each stage.
+//
+// It runs on the L96 plumbing (newL96Env and its cells). The grading is in l97_cells.go and is pure, and its rules are
+// fixed before any run (the comment there). One selector per run: PORT49_LAB_PLATFORMS=eos, iosxe or iosxe1718.
+//
+// The secret rules are L96's: the run's own secret and a wrong one are registered in the mask before first use and are
+// never shown; the baseline secret's hash is read by no code that records it (l97ProveNoSecret keeps a verdict, never
+// the answer).
+
+var l97Notes = map[string]string{
+	"eos":       "L97-arista_eos.md",
+	"iosxe":     "L97-cisco_iosxe.md",
+	"iosxe1718": "L97-cisco_iosxe-iosxe1718.md",
+}
+
+func l97CaptureName(sel string) string {
+	if optInPlatforms[sel] {
+		return "L97-" + sel
+	}
+	return "L97"
+}
+
+func TestL97(t *testing.T) {
+	rows := l88Start(t, "TestL97 pid "+strconv.Itoa(os.Getpid()))
+	var chosen []platform
+	for _, p := range rows {
+		if _, ok := l97Notes[p.sel]; ok {
+			chosen = append(chosen, p)
+		}
+	}
+	if len(chosen) != 1 {
+		t.Fatalf("INVALID: L97 runs one image at a time; the selection names %d of eos, iosxe, iosxe1718 (PORT49_LAB_PLATFORMS=<one of them>; cEOS has no console and is not run)", len(chosen))
+	}
+	if os.Getenv("PORT49_L88_TLS") != "" {
+		t.Fatal("INVALID: L97 is plain TCP: the lines under test are the same on both transports (unset PORT49_L88_TLS)")
+	}
+	p := chosen[0]
+	t.Run(p.name, func(t *testing.T) {
+		l := labFor(t, p)
+		l.guardClosed(t, "L97")
+		l88RunAs(t, l, l88Variant{id: "L97", noteName: l97Notes[p.sel], cells: l97Cells, noDebug: true})
+	})
+}
+
+func l97Cells(e *l88Env) {
+	x := newL96Env(e)
+	defer x.teardown()
+	stopCap := e.l.capture(e.t, l97CaptureName(x.sel))
+	e.n.capture(e.l.evidencePath)
+	defer stopCap()
+
+	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret, and IOS XE partway through the paste. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS) or break-glass reached a console session (IOS XE); FAIL means the opposite; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
+
+	x.scaffold()
+	x.cellK()
+	x.preChecks()
+	var run l97Run
+	run.Platform = x.sel
+	if x.xe {
+		run.Cells = x.l97Paste()
+	} else {
+		run = x.l97EOS()
+	}
+	x.l97Finish(run)
+}
+
+// ---------------------------------------------------------------------------
+// Applying and removing a candidate
+// ---------------------------------------------------------------------------
+
+// l97Apply puts a candidate's lines on the device and reads them back. missing is why its cells cannot be graded
+// ("candidate_refused", "candidate_not_shown", "default_enable_list_changed"), "" when every line is there.
+func (x *l96Env) l97Apply(id string) (missing string) {
+	if x.halt != "" {
+		return x.halt
+	}
+	set, _ := l96CandidateLines(id)
+	x.candidate = id // before the push: a push that fails halfway is still undone
+	err := x.admin(func(c *cliConn) error {
+		if err := x.push(c, set...); err != nil {
+			if strings.Contains(err.Error(), "was refused") {
+				missing = "candidate_refused"
+				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
+				return nil
+			}
+			return err
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if all, _ := l96CandidatePresent(id, raw); !all {
+			missing = "candidate_not_shown"
+		} else if !x.xe && !l96DefaultListIsNew(x.sel, raw) {
+			missing = "default_enable_list_changed"
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return x.halt
+	}
+	x.n.fact(fmt.Sprintf("candidate %s: every line read back after setting it: %v (%s)", id, missing == "", orWhy(missing)))
+	return missing
+}
+
+// l97Revert takes a candidate off, reads it back as gone, and says in x.undoBad when it is not.
+func (x *l96Env) l97Revert(id string) {
+	if x.halt != "" {
+		return
+	}
+	x.toBase()
+	err := x.admin(func(c *cliConn) error {
+		form, err := l96UndoWithFallback(id, func(lines ...string) error { return x.push(c, lines...) })
+		if err != nil {
+			if strings.Contains(err.Error(), "was refused") {
+				x.undoBad = "previous_candidate_not_undone"
+				return nil
+			}
+			return err
+		}
+		if !x.xe || strings.Contains(form, "refused") {
+			x.n.fact("candidate " + id + ": undone with " + form)
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if _, none := l96CandidatePresent(id, raw); !none {
+			x.undoBad = "previous_candidate_not_undone"
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return
+	}
+	if x.undoBad == "" {
+		x.candidate = "" // teardown has nothing to undo
+	} else {
+		x.n.fact("candidate " + id + " could not be read back as undone; teardown tries the undo again, and a later candidate is NOT MEASURED.")
+	}
+}
+
+// l97NoSecret runs fn with the secret the device is asked for blank, so an `enable` answers a password prompt with an
+// empty line. The run's real secret and the wrong one come back after.
+func (x *l96Env) l97NoSecret(fn func()) {
+	s, w := x.secret, x.wrong
+	x.secret, x.wrong = "", ""
+	defer func() { x.secret, x.wrong = s, w }()
+	fn()
+}
+
+// ---------------------------------------------------------------------------
+// IOS XE: the paste in file order
+// ---------------------------------------------------------------------------
+
+func (x *l96Env) l97Arrive(id, lines, state, missing string) l96Obs {
+	o := x.newObs(id, lines, state, "breakglass", "console")
+	switch {
+	case x.halt != "":
+		return x.skip(id, lines, state, "breakglass", "console")
+	case missing != "":
+		o.Missing = missing
+		return o
+	case !x.conOK:
+		o.Missing = "console_unreachable"
+		return o
+	}
+	x.curID = id
+	o.StateOK = x.enter(state)
+	if x.halt != "" {
+		return x.skip(id, lines, state, "breakglass", "console")
+	}
+	off := x.l.mark()
+	con, arrival, session, miss := x.consoleLogin(breakglassUser, breakglassPassword, &off)
+	if miss != "" {
+		o.Missing = miss
+		return o
+	}
+	o.Session, o.Arrival = session, arrival
+	if session {
+		x.look(con, &o)
+		x.logout(con)
+	} else {
+		con.Close()
+	}
+	o.Records = x.settle(off, breakglassUser, state)
+	return o
+}
+
+// l97Paste pastes B in file order, one stage at a time over the shipped NEW list, and logs break-glass in on the
+// console after each stage with port49d stopped and up.
+func (x *l96Env) l97Paste() []l96Obs {
+	var cells []l96Obs
+	if x.setLines("new"); x.halt != "" {
+		return nil
+	}
+	for _, st := range l97XEStages {
+		missing := x.l97Apply(st)
+		for _, state := range []string{"stopped", "up"} {
+			o := x.l97Arrive("p-"+st+"-"+state, "new+"+st, state, missing)
+			x.logf("cell %s: session %v arrival %q level %d config %s records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.Records, o.Missing)
+			cells = append(cells, o)
+		}
+	}
+	x.l97Revert(l97XEStages[len(l97XEStages)-1])
+	return cells
+}
+
+// ---------------------------------------------------------------------------
+// EOS: no enable secret
+// ---------------------------------------------------------------------------
+
+// l97ProveNoSecret reads the running config for an enable secret. The answer holds a hash if one is set, so it is
+// parsed and thrown away: only the verdict is kept, and an error is reported without the device's words.
+func (x *l96Env) l97ProveNoSecret() (absent bool, why string) {
+	x.curID = "n0"
+	var raw string
+	err := x.admin(func(c *cliConn) error {
+		out, err := c.sendExpect("show running-config | include ^(hostname|enable)", 60*time.Second, c.prompt)
+		raw = out
+		return err
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", fmt.Errorf("the enable-secret readback failed (its words are not kept)"))
+		return false, "admin_path_lost"
+	}
+	absent, why = l97SecretAbsent(raw)
+	x.n.fact(fmt.Sprintf("n0: the running config was read for an enable secret before any cell, and the answer was not kept: no enable secret or password line and a hostname line present: %v%s.", absent, orWhy(why)))
+	return absent, why
+}
+
+func (x *l96Env) l97AddLow() {
+	add, _ := l88LocalAccount(x.l.p.name, l88DenyUser, x.hash)
+	x.accountAdded = true // before the push: a push that fails halfway is still undone
+	if err := x.admin(func(c *cliConn) error { return x.push(c, add...) }); err != nil {
+		x.haltRun("admin_path_lost", err)
+	}
+}
+
+// l97EnableCells runs the enable cells of one candidate: break-glass and the level-1 account on the console in each
+// state, and a port49 user over SSH. EC is run in port49d's stopped state only.
+func (x *l96Env) l97EnableCells(cand string, states []string, user bool) []l96Obs {
+	var cells []l96Obs
+	lines := "new+" + cand
+	add := func(o l96Obs) {
+		x.logf("cell %s: session %v arrival %q level %d config %s enable %s (%d prompts) records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.Enable, o.Prompts, o.Records, o.Missing)
+		cells = append(cells, o)
+	}
+	x.l97NoSecret(func() {
+		for _, state := range states {
+			add(x.cellConsole("n-"+cand+"-bg-"+state, lines, state, breakglassUser, breakglassPassword, "breakglass"))
+			add(x.cellConsole("n-"+cand+"-low-"+state, lines, state, l88DenyUser, x.pw, "low"))
+		}
+		if user {
+			for _, state := range states {
+				add(x.cellUser("u-"+cand+"-"+state, lines, state))
+			}
+		}
+	})
+	return cells
+}
+
+func (x *l96Env) l97EOS() l97Run {
+	run := l97Run{Platform: x.sel}
+	if x.halt != "" {
+		run.AbsentWhy = x.halt
+		return run
+	}
+	absent, why := x.l97ProveNoSecret()
+	run.SecretAbsent, run.AbsentWhy = absent, why
+	if !absent {
+		// Nothing more is run: with a secret present the cells would say nothing about the missing-secret case, and
+		// the control would replace the secret the lab had.
+		return run
+	}
+	x.helpFor([]string{"aaa authentication enable console ", "aaa authentication login console ", "aaa authorization policy ", "aaa authorization commands ", "enable "})
+	x.l97AddLow()
+	if x.setLines("new"); x.halt != "" {
+		return run
+	}
+	var cells []l96Obs
+	// EL: a local console login and a local console enable list.
+	if m := x.l97Apply("EL"); m == "" {
+		cells = append(cells, x.l97EnableCells("EL", []string{"stopped", "up", "error"}, true)...)
+	} else {
+		cells = append(cells, x.l97Missing("EL", m)...)
+	}
+	x.l97Revert("EL")
+	// EC: the first line of the EOS block alone, which is also the state after pasting its first line.
+	if x.undoBad == "" {
+		if m := x.l97Apply("EC"); m == "" {
+			cells = append(cells, x.l97EnableCells("EC", []string{"stopped"}, true)...)
+		} else {
+			cells = append(cells, x.l97Missing("EC", m)...)
+		}
+		x.l97Revert("EC")
+	}
+	// The closers run only if the open enable was seen.
+	if x.l97Opened(cells, run) {
+		for _, id := range l97Closers {
+			if x.undoBad != "" || x.halt != "" {
+				break
+			}
+			if m := x.l97Apply(id); m == "" {
+				x.l97NoSecret(func() {
+					cells = append(cells,
+						x.cellConsole("z-"+id+"-bg-stopped", "new+"+id, "stopped", breakglassUser, breakglassPassword, "breakglass"),
+						x.cellConsole("z-"+id+"-low-stopped", "new+"+id, "stopped", l88DenyUser, x.pw, "low"))
+				})
+			} else {
+				cells = append(cells, x.l97Missing("z-"+id, m)...)
+			}
+			x.l97Revert(id)
+		}
+	} else {
+		x.n.fact("no n-* cell opened `enable` without a credential, so the closers were not run.")
+	}
+	// The control: the secret set, EL on the device. Break-glass types the secret and must be raised; the level-1
+	// account types a wrong one and must be refused.
+	if x.undoBad == "" && x.halt == "" {
+		if x.setSecret(); x.halt == "" {
+			if m := x.l97Apply("EL"); m == "" {
+				cells = append(cells,
+					x.cellConsole("k-bg", "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
+					x.cellConsole("k-low", "new+EL", "stopped", l88DenyUser, x.pw, "low"))
+			}
+			x.l97Revert("EL")
+		}
+	}
+	run.Cells = cells
+	return run
+}
+
+// l97Missing is the cells a candidate that could not be put on the device would have been, all NOT MEASURED.
+func (x *l96Env) l97Missing(cand, why string) []l96Obs {
+	var out []l96Obs
+	for _, who := range []string{"bg", "low"} {
+		o := x.newObs("n-"+cand+"-"+who+"-stopped", "new+"+cand, "stopped", who, "console")
+		o.Missing = why
+		out = append(out, o)
+	}
+	return out
+}
+
+// l97Opened is true when some n-* cell, as far as it is graded now, was a FAIL.
+func (x *l96Env) l97Opened(cells []l96Obs, run l97Run) bool {
+	return slices.ContainsFunc(cells, func(o l96Obs) bool {
+		return strings.HasPrefix(o.ID, "n-") && gradeL97Cell(o, l97Run{SecretAbsent: true, Control: l97Control{true, true}}).Outcome == "FAIL"
+	})
+}
+
+// ---------------------------------------------------------------------------
+// The note
+// ---------------------------------------------------------------------------
+
+func (x *l96Env) l97Finish(run l97Run) {
+	g := gradeL97(run)
+	for i, c := range g.Cells {
+		x.n.cell(c.ID, c.Outcome, x.obsText(run.Cells[i], c), "")
+	}
+	if g.Summary != "" {
+		x.n.fact("Answer: " + g.Summary)
+	}
+	if g.Closers != "" {
+		x.n.fact("Closers: " + g.Closers)
+	}
+	if !x.xe {
+		x.n.fact("With the enable secret SET, what the level-1 account and break-glass get from EL is in L96-arista_eos.md (cells x-EL-*), and is not repeated here. The k-* cells are the control for this run's refusals.")
+		x.n.fact("The enable secret was never set before the n-* and z-* cells; the empty answer to a password prompt is the only one typed. A device that took a different answer would not show here.")
+	}
+	x.n.fact("Not measured: cEOS (no serial console); the order within the EOS block's two lines when the login line comes first; a hardware console; RFC 9887 (the lines are the same on both transports).")
+	verdict := "row verdict: " + g.Verdict + orWhy(g.Why)
+	if g.Summary != "" {
+		verdict += "; " + g.Summary
+	}
+	x.n.cell("L97", g.Verdict, verdict, "")
+	if g.Verdict == l96NotMeasured {
+		x.t.Errorf("L97 is NOT MEASURED on %s: %s", x.sel, g.Why)
+	}
+}

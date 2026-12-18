@@ -164,7 +164,9 @@ func (x *l96Env) fatal(what string, err error) {
 	x.t.Fatalf("INVALID: %s: %s", what, x.say(err.Error()))
 }
 
-func l96Cells(e *l88Env) {
+// newL96Env makes a run's environment: the enable secret S, a wrong one W and S's hash, all registered in the note's
+// mask and the run's evidence pool before first use. L97 runs on it too.
+func newL96Env(e *l88Env) *l96Env {
 	x := &l96Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, cur: "base", debug: map[string]string{}, debugWhy: map[string]string{}}
 	x.xe = strings.HasPrefix(x.sel, "iosxe")
 	x.hasConsole = x.sel != "ceos436"
@@ -185,6 +187,11 @@ func l96Cells(e *l88Env) {
 		e.n.addSecret(s)
 		addRunSecret(s)
 	}
+	return x
+}
+
+func l96Cells(e *l88Env) {
+	x := newL96Env(e)
 
 	defer x.teardown()
 	stopCap := e.l.capture(e.t, l96CaptureName(x.sel))
@@ -908,7 +915,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		o.StateOK = ok
 		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
 		// EOS under EL logs in locally too (`aaa authentication login console local`).
-		o.ConsoleLocal = x.xe || lines == "new+EL"
+		o.ConsoleLocal = x.xe || l97IsEL(lines)
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
@@ -920,9 +927,9 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			x.look(con, &o)
 			// An enable goes to port49 on both platforms, except under an EOS console enable list (EC, EL), which
 			// is local: there port49 hears of the login only under EC, and of nothing under EL.
-			enableList := lines == "new+EC" || lines == "new+EL"
+			enableList := lines == "new+EC" || l97IsEL(lines)
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
-				o.ConsoleLocal = lines == "new+EL"
+				o.ConsoleLocal = l97IsEL(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
 				// A silent refusal is read again: the level and configuration mode are what the cell grades.
 				if o.Enable == "raised" || o.Enable == "refused_silently" {
@@ -930,7 +937,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 				}
 			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
-				o.WrongSecret, o.ConsoleLocal = true, lines == "new+EL"
+				o.WrongSecret, o.ConsoleLocal = true, l97IsEL(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
 				if o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
@@ -1149,12 +1156,16 @@ func l96AskHelp(c *cliConn, q string, within time.Duration) (text string, readEr
 // eosHelp records, as an ungraded fact, what the device's own `?` help offers where the EOS candidates live. Typing
 // `?` is acted on at once and the half-typed line is cleared, so nothing is run. A failure is a fact, not a halt.
 func (x *l96Env) eosHelp() {
+	x.helpFor([]string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "})
+}
+
+// helpFor is eosHelp for any list of questions (L97 asks others).
+func (x *l96Env) helpFor(qs []string) {
 	if x.halt != "" {
 		return
 	}
 	x.curID = "help"
 	recorded := 0
-	qs := []string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "}
 	err := x.admin(func(c *cliConn) error {
 		mark := strings.TrimSuffix(c.prompt, "#") + "("
 		if _, err := c.sendExpect("configure terminal", 45*time.Second, mark); err != nil {
