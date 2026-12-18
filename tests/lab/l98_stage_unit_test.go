@@ -206,7 +206,7 @@ func TestL98TrailingComments(t *testing.T) {
 		t.Errorf("%d", n)
 	}
 	// The real files: the notes quote these numbers.
-	for ref, want := range map[string]int{"cisco_iosxe": 0, "arista_eos": 44} {
+	for ref, want := range map[string]int{"cisco_iosxe": 0, "arista_eos": 45} {
 		d, err := l98OrderDWithComments(l98WithComments(t, ref))
 		if err != nil {
 			t.Fatal(err)

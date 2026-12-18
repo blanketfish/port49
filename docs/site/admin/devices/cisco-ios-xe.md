@@ -42,40 +42,41 @@ tacacs server port49-1
 
 On a router that doesn't use port49 yet:
 
-1. By hand, create the break-glass account and set an enable secret. Keep both credentials together. With `aaa new-model` on and no `aaa authentication enable` line, anyone who can log in on the console can type `enable` and get full control without a password. With a secret set, `enable` asks for it and refuses a wrong or empty answer.
-2. Log in over SSH with break-glass, and keep that session open.
-3. Paste the whole file, in its order and without a pause. If a line is refused, stop, and don't send the rest: see [Locked out partway](#locked-out-partway).
+1. By hand, create the break-glass account and set an enable secret. Keep both credentials together. With `aaa new-model` on and no `aaa authentication enable` line, anyone who can log in on the console can type `enable` and get full control without a password. With a secret set, `enable` asks for it and refuses a wrong or empty answer ([L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md)). For `cisco_iosxe-tls.cfg`, install the device certificate now too: the steps at the top of the file use its two `crypto pki trustpoint` blocks as a first paste. The rest, from `aaa new-model` on, is the paste of step 3. The lab never ran the file in two pastes.
+2. Log in over SSH with break-glass and type `configure terminal`. Keep that session open.
+3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input detected`: if break-glass still works in this session, a placeholder wasn't replaced. Correct it and paste again.
 4. If the router isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS.
 5. Log in on the console with break-glass before you close the SSH session.
 6. Log in over SSH as a port49 user, and save with `write memory`. Break-glass can save too, but only on the console. Once port49 serves the router, it refuses break-glass's commands over SSH, also in the session you pasted in.
 
-On a router that uses port49 already, paste with a port49 login that may configure it. If you have none, follow [Locked out partway](#locked-out-partway).
+On a router that uses port49 already, paste with a port49 login that may configure it. A whole paste there wasn't measured. If you have no such login, follow [Locked out partway](#locked-out-partway).
 
 What you may see, and why:
 
 - The router prints `%Authorization without the global command 'aaa authorization console' is useless` four times. That is expected. Keep pasting.
-- Paste without a pause, because from `aaa new-model` until a login list covers the console, the console asks for nothing. Anyone at it gets a prompt at level 1.
+- On 17.18.02, over plain TCP, it prints a security warning for each `tacacs server`: `TLS is not configured, exposing traffic to ...`. The line is accepted. Keep pasting. The warning is true: over plain TCP, the shared key only obscures the traffic ([L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)).
+- Paste without a pause, because right after `aaa new-model` the console asks for nothing. Anyone at it gets a prompt at level 1. Expect that until `login authentication CONSOLE` is in.
 - The wait is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP ([L88-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)), and 57 to 67 s over TLS, measured once ([L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md)).
 - With the whole file in, break-glass gets full control on the console with port49d running, stopped, or unable to reach its store. A level-1 account stays at level 1 when it logs in.
 
 ### Locked out partway
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
-3. Log in over SSH with break-glass and paste the whole file again.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. Keep a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
+3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 
 In two cases only, stop port49d on every server the router uses, in place of steps 1 and 2. Start it again in place of
 putting the device back:
 
-- port49d can't reach its store. port49 works for no device then anyway.
+- port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again: while port49d can't reach its store, port49 users can't log in to do it. That wasn't measured.
 - The router is the only device in the inventory. port49d refuses an empty inventory, and no other device loses anything.
 
 ### Go back to the earlier enable line
 
 **This doesn't remove port49 from the router.** It puts the earlier enable line back and takes the console authorization off.
 
-Use a port49 login that may configure the router, or break-glass after steps 1 and 2 of [Locked out partway](#locked-out-partway). Work over SSH. Check that an enable secret is set. Then, in this order:
+Use a port49 login that may configure the router, or break-glass after steps 1 and 2 of [Locked out partway](#locked-out-partway). Work over SSH. Check that an enable secret is set, and type `configure terminal`. Then, in this order:
 
 1. Put the old enable line back.
 2. Remove `aaa authorization console`.
@@ -97,9 +98,9 @@ no aaa authorization commands 1 CONSOLE local
 no aaa authorization exec CONSOLE local
 ```
 
-Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped.
+Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped ([L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md)).
 
-The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a, on its virtual console, over plain TCP only ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md)). The lab had one port49d and restarted it to load each change of the inventory.
+The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), [L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)). On 17.18.02 the file went in line by line, and not in one go. The lab had one port49d and restarted it to load each change of the inventory.
 
 ## What the lab measured
 
