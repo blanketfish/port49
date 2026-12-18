@@ -53,6 +53,8 @@ type Source struct {
 	// the device a check last found a hidden field on.
 	published map[string]admission.Device
 	stuckOn   *stuck
+	// hadInterfaces is whether a read gave a kept device an interface address.
+	hadInterfaces bool
 }
 
 // New is the source cfg describes. It reads the CA file once, so a missing
@@ -409,6 +411,13 @@ func (s *Source) noteAs(key, text string) { s.sayOnce(s.said, key, text) }
 // apart from the source's, so a fleet of them cannot use up the bound and
 // silence a rebuilt next or a fallback (plan 6c final review M3).
 func (s *Source) deviceNote(text string) { s.sayOnce(s.saidDevice, text, text) }
+
+// forget lets a note said for key be said again.
+func (s *Source) forget(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.said, key)
+}
 
 // sayOnce says text unless said holds key or is full.
 func (s *Source) sayOnce(said map[string]bool, key, text string) {

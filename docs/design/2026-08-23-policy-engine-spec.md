@@ -5911,10 +5911,11 @@ and GraphQL gave as `null`:
 
 A hidden field on one device fails the sync, and the error names the field, the devices and the permission. An object
 whose value is empty (`platform: {network_driver: ""}`) is visible. A check that itself fails (REST answers with an error,
-or takes more than 30 s) fails the sync only if a device in the bundle in force would lose its value or be dropped by the
-filter, or if no device has a platform or none an address; otherwise the sync goes on and one line says so. Where no
-device has an interface address, a 403 on that list is a missing permission, and a 200 with an empty list is said as
-"can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its `name` or `address` is hidden. Nautobot 1.6
+or takes more than 30 s or a quarter of the time `sync_timeout` leaves) fails the sync only if a device in the bundle in
+force would lose its value or be dropped by the filter, or if no device has a platform or none an address; otherwise the
+sync goes on and one line says so. Where no device has an interface address, the product's own 403 on that list is a
+missing permission. A 200 with an empty list fails the sync if this process read interface addresses before, or if no
+device has an address and the bundle in force gives one; otherwise it is said as "can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its `name` or `address` is hidden. Nautobot 1.6
 hides nothing and is not checked. Not noticed: devices the token may not see at all, and on Nautobot one address
 family hidden on a new device that shows the other.
 

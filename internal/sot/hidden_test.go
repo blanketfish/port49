@@ -300,7 +300,7 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 	}
 	for name, answer := range map[string]func(http.ResponseWriter, *http.Request) bool{
 		"HTTP 500": func(w http.ResponseWriter, r *http.Request) bool { return counts(r) && noAnswer(w, r) },
-		"REST took longer than 100ms": func(w http.ResponseWriter, r *http.Request) bool {
+		"REST took too long": func(w http.ResponseWriter, r *http.Request) bool {
 			if counts(r) {
 				time.Sleep(300 * time.Millisecond)
 			}
@@ -485,5 +485,152 @@ func TestARefusalSaysWhichOfTheTwoItIs(t *testing.T) {
 	var e *statusErr
 	if !errors.As(refusal(http.MethodGet, u, answer{500, nil}), &e) || e.Error() != "GET /api/dcim/devices/ answered HTTP 500" {
 		t.Errorf("%v", e)
+	}
+}
+
+func published(n int) []admission.Device {
+	var out []admission.Device
+	for i := 1; i <= n; i++ {
+		out = append(out, admission.Device{Name: sottest.Name(i), Platform: "arista_eos", Addresses: []netip.Addr{
+			netip.MustParsePrefix(sottest.Addr(i, 5)).Addr()}})
+	}
+	return out
+}
+
+// A check that fails takes nothing from a device that loses nothing: a fleet without IPv6 under has_primary_ip, and a
+// device whose IPv4 address comes from an interface.
+func TestAFailedCheckLeavesAHealthyFleetAlone(t *testing.T) {
+	fails := func(w http.ResponseWriter, r *http.Request) bool {
+		q := r.URL.Query()
+		return (q.Has("id") || q.Has("primary_ip4_id") || q.Has("primary_ip6_id")) && noAnswer(w, r)
+	}
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
+		m := activeOnly
+		m.Filter.HasPrimaryIP = true
+		src, s, _ := source(t, stack, 5, "graphql", m)
+		s.View.Answer = fails
+		src.LastPublished(published(5))
+		if n, err := fetch(src); n != 5 || err != nil {
+			t.Errorf("%s: no IPv6: %d, %v", stack, n, err)
+		}
+
+		m = Mapping{Addresses: Addresses{Primary: true, AllInterfaces: true}}
+		src, s, _ = source(t, stack, 5, "graphql", m)
+		s.View.None = map[int][]string{}
+		for i := 1; i <= 5; i++ {
+			s.IPv6, s.View.None[i] = with(s.IPv6, i), []string{"primary_ip4"}
+		}
+		inv, err := src.Fetch(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		src.LastPublished(inv.Devices)
+		s.View.Answer = fails
+		if n, err := fetch(src); n != 5 || err != nil {
+			t.Errorf("%s: IPv4 from an interface: %d, %v", stack, n, err)
+		}
+	}
+}
+
+// Addresses that came from interfaces and are all gone at once aren't published away, before a restart or after it.
+func TestInterfaceAddressesThatAllGoFailTheSync(t *testing.T) {
+	m := Mapping{Addresses: Addresses{AllInterfaces: true}}
+	for _, restarted := range []bool{false, true} {
+		src, s, _ := source(t, "nautobot-2", 3, "graphql", m)
+		if restarted {
+			src.LastPublished(published(3))
+		} else if _, err := fetch(src); err != nil {
+			t.Fatal(err)
+		}
+		s.View.None = map[int][]string{1: {"interfaces"}, 2: {"interfaces"}, 3: {"interfaces"}}
+		_, err := fetch(src)
+		want(t, "all gone", err, "no device has any interfaces now, and some had before", "dcim.interface",
+			"A device removed from Nautobot also stays in port49 until this is fixed")
+	}
+}
+
+// Interfaces that were really removed, beside primary addresses: the line's way out, a restart, works.
+func TestARestartAcceptsRemovedInterfaces(t *testing.T) {
+	m := Mapping{Addresses: Addresses{Primary: true, AllInterfaces: true}}
+	src, s, _ := source(t, "nautobot-2", 3, "graphql", m)
+	inv, err := src.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.View.None = map[int][]string{1: {"interfaces"}, 2: {"interfaces"}, 3: {"interfaces"}}
+	src.LastPublished(inv.Devices)
+	_, err = fetch(src)
+	want(t, "removed", err, "If they were removed on purpose, restart port49-inventory")
+	again, err := New(src.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.LastPublished(inv.Devices)
+	if n, err := fetch(again); n != 3 || err != nil {
+		t.Errorf("after a restart: %d, %v", n, err)
+	}
+}
+
+// A check that breaks again after it worked is said again.
+func TestACheckThatBreaksAgainIsSaidAgain(t *testing.T) {
+	src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
+	s.View.None = map[int][]string{2: {"platform"}}
+	for _, broken := range []bool{true, true, false, true} {
+		s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+			return broken && (r.URL.Query().Has("platform_id") || r.URL.Query().Has("id")) && noAnswer(w, r)
+		}
+		if n, err := fetch(src); n != 3 || err != nil {
+			t.Fatalf("%d, %v", n, err)
+		}
+	}
+	if n := strings.Count(out.String(), "may see the platform of every device"); n != 2 {
+		t.Errorf("said %d times, want 2:\n%s", n, out)
+	}
+}
+
+// A proxy that blocks the interface list says nothing about the token.
+func TestAProxysRefusalIsNoMissingPermission(t *testing.T) {
+	src, s, _ := source(t, "nautobot-2", 3, "graphql", Mapping{Addresses: Addresses{Primary: true, AllInterfaces: true}})
+	s.View.None = map[int][]string{1: {"interfaces"}, 2: {"interfaces"}, 3: {"interfaces"}}
+	s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+		if !strings.Contains(r.URL.Path, "interfaces") {
+			return false
+		}
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte("<html>blocked</html>"))
+		return true
+	}
+	if n, err := fetch(src); n != 3 || err != nil {
+		t.Errorf("%d, %v", n, err)
+	}
+}
+
+// NetBox fails the whole list over a hidden role, also on a device the filter leaves out, so the filter is no way out.
+func TestTheFilterIsNoWayOutOfAHiddenRole(t *testing.T) {
+	src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
+	s.Status = map[int]string{2: "planned"}
+	s.View.Hidden = map[string]func(int) bool{"role": func(i int) bool { return i == 2 }}
+	src.LastPublished(published(1))
+	_, err := fetch(src)
+	want(t, "role", err, "the role of leaf-002")
+	if err != nil && strings.Contains(err.Error(), "filter") {
+		t.Errorf("%v", err)
+	}
+}
+
+// A short sync_timeout leaves the sync the time to go on after a slow check.
+func TestASlowCheckLeavesTimeForTheSync(t *testing.T) {
+	src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
+	s.View.None = map[int][]string{2: {"platform"}}
+	s.View.Answer = func(_ http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Query().Has("id") || r.URL.Query().Has("platform_id") {
+			time.Sleep(3 * time.Second)
+		}
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if inv, err := src.Fetch(ctx); len(inv.Devices) != 3 || err != nil {
+		t.Errorf("%d, %v", len(inv.Devices), err)
 	}
 }

@@ -26,6 +26,15 @@ import (
 // checkTime bounds what one check asks REST, so that a slow one can't use up sync_timeout. A variable for the tests.
 var checkTime = 30 * time.Second
 
+// checkContext is ctx for one check: checkTime, or less where sync_timeout is short, so that the sync itself can go on.
+func checkContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	d := checkTime
+	if end, ok := ctx.Deadline(); ok {
+		d = min(d, time.Until(end)/4)
+	}
+	return context.WithTimeout(ctx, d)
+}
+
 // wanted is one related object that the map, the filter or the addresses read.
 type wanted struct {
 	related
@@ -91,15 +100,27 @@ func (w wanted) gives(raw map[string]any) bool {
 // had is whether the published device d had a value from w.
 func (w wanted) had(d admission.Device) bool {
 	switch {
-	case w.byFilter && !w.lostOnly:
+	case w.byFilter:
 		return true
-	case w.key == eitherAddress:
-		return len(d.Addresses) > 0
-	case w.key == "primary_ip4" || w.key == "primary_ip6":
-		return slices.ContainsFunc(d.Addresses, func(a netip.Addr) bool { return a.Is4() == (w.key == "primary_ip4") })
 	}
 	return slices.ContainsFunc(w.attrs, func(attr string) bool {
 		return attr == "platform" && d.Platform != "" || d.Attributes[attr] != ""
+	})
+}
+
+// loses is whether publishing raw, which gives nothing for w, takes something from the device as it is published now.
+// An address may come from an interface too, so the addresses themselves are compared.
+func (s *Source) loses(p Profile, w wanted, raw map[string]any) bool {
+	d, was := s.wasPublished(raw)
+	if !was {
+		return false
+	}
+	if !strings.HasPrefix(w.key, eitherAddress) {
+		return w.had(d)
+	}
+	now, keep, _ := s.cfg.Mapping.device(p, "graphql", raw)
+	return !keep || slices.ContainsFunc(d.Addresses, func(a netip.Addr) bool {
+		return (w.key == eitherAddress || a.Is4() == (w.key == "primary_ip4")) && !slices.Contains(now.Addresses, a)
 	})
 }
 
@@ -220,7 +241,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 	}
 	var doubts []doubt
 	broken := map[string]error{}
-	cctx, cancel := context.WithTimeout(ctx, checkTime)
+	cctx, cancel := checkContext(ctx)
 	defer cancel()
 	for _, w := range uses {
 		f, unsure, err := s.look(cctx, p, w, raws)
@@ -235,6 +256,9 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		case unsure || len(f.devices) > 0:
 			doubts = append(doubts, doubt{w, unsure, f})
 		}
+		if err == nil {
+			s.forget("unchecked " + w.label) // so that it is said again if the check breaks again
+		}
 	}
 	if len(doubts) > 0 {
 		// Someone may have filled the field in between the two answers, so GraphQL is read once more, and that read
@@ -246,7 +270,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		for _, raw := range raws {
 			byID[keyOf(raw, "id")] = raw
 		}
-		again, cancel := context.WithTimeout(ctx, checkTime)
+		again, cancel := checkContext(ctx)
 		defer cancel()
 		for _, d := range doubts {
 			if d.unsure {
@@ -303,9 +327,8 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 	nulls := without(p, w, in)
 	if w.lostOnly {
 		nulls = slices.DeleteFunc(nulls, func(raw map[string]any) bool {
-			d, was := s.wasPublished(raw)
 			a, b := primary(raw)
-			return !was || !w.had(d) || a == "" && b == "" // with neither it is eitherAddress's
+			return !s.loses(p, w, raw) || a == "" && b == "" // with neither it is eitherAddress's
 		})
 	}
 	if len(nulls) == 0 {
@@ -335,7 +358,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		}
 	}
 	// The devices that had a value first, then the new ones, then the rest.
-	slices.SortStableFunc(nulls, func(a, b map[string]any) int { return s.rank(w, a) - s.rank(w, b) })
+	slices.SortStableFunc(nulls, func(a, b map[string]any) int { return s.rank(p, w, a) - s.rank(p, w, b) })
 	for batch := range slices.Chunk(nulls, p.idsPerRequest) {
 		q := url.Values{"limit": {strconv.Itoa(p.idsPerRequest)}}
 		for _, raw := range batch {
@@ -350,7 +373,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 				return f, true, nil
 			}
 			if late {
-				err = fmt.Errorf("REST took longer than %s", checkTime)
+				err = errors.New("REST took too long")
 			}
 			return f, false, err
 		}
@@ -373,9 +396,9 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 }
 
 // rank is the order in which w's empty devices are asked for.
-func (s *Source) rank(w wanted, raw map[string]any) int {
-	switch d, was := s.wasPublished(raw); {
-	case was && w.had(d):
+func (s *Source) rank(p Profile, w wanted, raw map[string]any) int {
+	switch _, was := s.wasPublished(raw); {
+	case s.loses(p, w, raw):
 		return 0
 	case !was:
 		return 1
@@ -426,7 +449,7 @@ func spelled(p Profile, statuses []string, raws []map[string]any) []string {
 func (s *Source) unchecked(p Profile, w wanted, raws []map[string]any, cause error) error {
 	var lost []map[string]any
 	for _, raw := range without(p, w, s.within(p, w, raws)) {
-		if d, was := s.wasPublished(raw); was && w.had(d) {
+		if s.loses(p, w, raw) {
 			lost = append(lost, raw)
 		}
 	}
@@ -452,6 +475,23 @@ func (s *Source) unchecked(p Profile, w wanted, raws []map[string]any, cause err
 	return nil
 }
 
+// allLost is whether the interface addresses were there before: an earlier read gave one, or no device in kept has an
+// address and one of them is published with one. restart is whether a new process would publish what is left: some
+// device has an address, and only this process's memory holds the sync back.
+func (s *Source) allLost(p Profile, kept []map[string]any) (lost, restart bool) {
+	s.mu.Lock()
+	had := s.hadInterfaces
+	s.mu.Unlock()
+	for _, raw := range kept {
+		if now, _, _ := s.cfg.Mapping.device(p, "graphql", raw); len(now.Addresses) > 0 {
+			return had, had
+		}
+		d, was := s.wasPublished(raw)
+		lost = lost || was && len(d.Addresses) > 0
+	}
+	return lost || had, false
+}
+
 func hasInterfaceAddress(raw map[string]any) bool {
 	return slices.ContainsFunc(list(raw["interfaces"]), func(i any) bool { return len(list(asMap(i)["ip_addresses"])) > 0 })
 }
@@ -460,10 +500,16 @@ func hasInterfaceAddress(raw map[string]any) bool {
 // is missing, or a source that has none yet.
 func (s *Source) interfaces(ctx context.Context, p Profile, raws []map[string]any) (*hiddenField, error) {
 	kept := s.kept(p, raws)
-	if !s.cfg.Mapping.needsInterfaces() || len(kept) == 0 || slices.ContainsFunc(kept, hasInterfaceAddress) {
+	if !s.cfg.Mapping.needsInterfaces() || len(kept) == 0 {
 		return nil, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, checkTime)
+	if slices.ContainsFunc(kept, hasInterfaceAddress) {
+		s.mu.Lock()
+		s.hadInterfaces = true
+		s.mu.Unlock()
+		return nil, nil
+	}
+	ctx, cancel := checkContext(ctx)
 	defer cancel()
 	r, path := related{key: "interfaces", label: "interfaces", permission: "dcim.interface"}, "/api/dcim/interfaces/"
 	if slices.ContainsFunc(kept, func(raw map[string]any) bool { return len(list(raw["interfaces"])) > 0 }) {
@@ -490,9 +536,19 @@ func (s *Source) interfaces(ctx context.Context, p Profile, raws []map[string]an
 	n, _, err := s.c.restListAt(ctx, path, url.Values{"limit": {"1"}})
 	var bad *statusErr
 	switch {
-	case errors.As(err, &bad) && bad.status == http.StatusForbidden:
+	case errors.As(err, &bad) && bad.denied:
 		return f, nil
 	case err == nil && n == 0:
+		if lost, restart := s.allLost(p, kept); lost {
+			text := fmt.Sprintf("no device has any %s now, and some had before. %s lists none to this token, so port49 can't "+
+				"tell whether they were removed or the token may no longer see them. If port49 went on, logins from these "+
+				"addresses would be refused, so this sync changed nothing. A device removed from %[2]s also stays in port49 "+
+				"until this is fixed. Give the token's user view permission on %[3]s", r.label, productName(p.Product), r.permission)
+			if restart {
+				text += ". If they were removed on purpose, restart port49-inventory, and it goes on without them"
+			}
+			return nil, errors.New(text)
+		}
 		s.noteAs("can't tell "+r.label, fmt.Sprintf("no device has any %s, and %s lists none to this token. port49 can't tell "+
 			"whether there are none yet or the token may not see them: if there are some, give the token's user view "+
 			"permission on %s", r.label, productName(p.Product), r.permission))
@@ -551,7 +607,7 @@ func (s *Source) stillStuck(ctx context.Context, p Profile) error {
 	if at == nil || ctx.Err() != nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, checkTime)
+	ctx, cancel := checkContext(ctx)
 	defer cancel()
 	raw, err := s.c.graphqlDevice(ctx, p, s.cfg.Mapping.selection(p), at.id)
 	if err != nil || raw == nil || !at.w.none(p, raw) || !at.w.byFilter && !s.cfg.Mapping.keeps(p, "graphql", raw) {
@@ -595,14 +651,16 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 			permissions = append(permissions, f.permission)
 		}
 		// Taking out a device that is served now would be what the failed sync prevents.
-		if !f.byFilter && f.key != "interfaces" {
+		// NetBox fails the whole list over a hidden role or site, whatever the filter leaves out.
+		wholeList := p.Product == "netbox" && f.empty == ""
+		if !f.byFilter && f.key != "interfaces" && !wholeList {
 			for _, raw := range without(p, f.wanted, s.kept(p, raws)) {
-				if d, was := s.wasPublished(raw); was && f.had(d) {
-					served[d.Name] = true
+				if s.loses(p, f.wanted, raw) {
+					served[str(raw["name"])] = true
 				}
 			}
 		}
-		wayOut = wayOut && raws != nil && !f.byFilter && f.key != "interfaces" && len(f.devices) > 0
+		wayOut = wayOut && raws != nil && !wholeList && !f.byFilter && f.key != "interfaces" && len(f.devices) > 0
 	}
 	if len(scopes) > 0 {
 		effects = append(effects, "people could lose access through policy scopes that match on "+strings.Join(scopes, " or "))

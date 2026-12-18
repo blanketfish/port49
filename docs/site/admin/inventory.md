@@ -148,14 +148,17 @@ In NetBox, give the token's user view permission on dcim.platform.
 - Logins go on with the last inventory. Fix the token soon: **while the sync fails, a device that you remove from NetBox or
   Nautobot stays in port49 too.**
 - If you can't change the token now and the devices are new, keep them out with the source's `filter`, for example by
-  status. The next sync then goes on, and removals work again.
+  status. The next sync then goes on, and removals work again. This doesn't help with `role` and `site` on NetBox: it
+  refuses the whole list, whatever the filter says.
 - If you don't need an attribute such as `role`, you can leave it out of `map` and don't need its permission.
 
 port49 can't notice these, so check them after the first sync:
 
 - **Devices that the token may not see at all**, for example because its permission is limited to one site. Compare the
   number of devices in port49 with the number in NetBox or Nautobot.
-- **Interfaces that are hidden on some devices only.** If no device has any, the log says so.
+- **Interfaces, or addresses on them, that are hidden on some devices only.** If no device has any, the log says so. If
+  some had them before, the sync fails. If you removed them on purpose and the devices have other addresses, restart
+  `port49-inventory`.
 - **On Nautobot, a new device's IPv6 address that is hidden while its IPv4 address is visible**, or the other way round.
   This needs a permission that is limited to some addresses.
 

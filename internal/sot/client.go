@@ -283,6 +283,8 @@ func (c *client) getJSON(ctx context.Context, u *url.URL, v any) error {
 type statusErr struct {
 	status int
 	text   string
+	// denied is the product's own answer to a permission that is missing; a proxy's 403 is not.
+	denied bool
 }
 
 func (e *statusErr) Error() string { return e.text }
@@ -321,7 +323,7 @@ func refusal(method string, u *url.URL, a answer) error {
 	case a.status >= 300 && a.status < 400:
 		text += ", a redirect, which is not followed: set url to where it points"
 	}
-	return &statusErr{a.status, text}
+	return &statusErr{a.status, text, a.status == http.StatusForbidden && strings.Contains(string(a.body), notAllowed)}
 }
 
 // printable is s, the source's text, as one line of at most maxPrinted
