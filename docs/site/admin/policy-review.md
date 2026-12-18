@@ -21,7 +21,7 @@ set, the key check, the reports, the shadowed-deny report, one line per test and
 [Policy](policy.md), against an inventory whose `leaf1` is an `arista_eos` device with `site: dc1` and `role: leaf`:
 
 ```text
-platform_set: 1.3.0
+platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 report: group_subject: subject "netops" is a group: subject: it mints only with broker.directory configured, through which the broker matches a person to the group; explain and policy tests evaluate it by name
 PASS netops on leaf1: "show version" -> permit permit_dominates

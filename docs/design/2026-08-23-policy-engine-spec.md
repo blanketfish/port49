@@ -4023,7 +4023,7 @@ attribute is complete in four lines:
 | `role_order` | per attribute that names a role, its values lowest first, where the lab measured one fencing less than another: `roles` on `arista_eos` and `shell:roles` on `cisco_nxos` rank `network-operator` below `network-admin` (L16, command authorization LOCAL). A value it does not list is unranked and ranks above every value. The reply gate (§12) and the monotone rule (§8) read it | optional |
 | `device_config` | the device configuration the adapter's renderings depend on, one line each, printed by `platform show` | optional |
 | `unreachable` / `fallback` | per level, the commands the device refuses in its own parser, and what it gives a session on its own when port49 cannot answer: the dead-rule and fallback-exposure reports read them (§12) | optional |
-| `local_accounts` / `config_checks` | patterns that find a device-local account in the device's configuration, and lines the configuration must not carry: `port49 devices check-config` reads them (§5.6) | optional |
+| `local_accounts` / `config_checks` | patterns that find a device-local account in the device's configuration, and lines the configuration must not carry, or must not carry unless another line is there (`unless_present`): `port49 devices check-config` reads them (§5.6) | optional |
 | `verified` | `containerlab` or `community`; a built-in adapter's own claim, refused in a policy file | optional |
 
 ### `session_services`
@@ -6683,7 +6683,8 @@ the same name (§6), CI MUST name both so the override is deliberate.
 prints it, against the policy's adapter for its platform, and exits non-zero on a device-local
 account named as a username port49 serves on that device — the collision §5.6 forbids — or on a
 line the adapter's `config_checks` name: a command method list falling back to `none` or
-`if-authenticated` (§6), an enable list falling back to a local secret (§5.6), a Junos
+`if-authenticated` (§6), an enable list falling back to a local secret (§5.6), a console left open by a missing
+enable password or secret (decision 64), a Junos
 `authentication-order` with `password` in it (L4) — or on a `device_config` line the
 configuration does not carry as a top-level line of its own, the absence no `config_checks`
 entry can see: IOS-XE's level-7 command method list, without which a level-7 command is never
@@ -12674,6 +12675,48 @@ roots. An unreadable file still never refuses the start. A broker with a policy 
 right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
 later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
 verify, until L60 cell (c) closes (decision 45 ruling 12 stays provisional on L60).
+
+**64. The reference enable list ends at `group port49`; the console lines are AWAITING RYAN'S RULING** (L96, closed
+2026-12-18). Ruling 1, made on the measurements and not awaiting anything: the IOS XE and EOS references (plain TCP and
+TLS) carry `aaa authentication enable default group port49` with no local method, as §5.6 already said. Break-glass
+reaches level 15 over SSH without a local enable method, so the method only gave a port49 user who knew the device's
+enable secret a way to privileged mode without port49's checks when port49d was stopped (IOS XE) or answering ERROR
+(EOS). A test (`TestNoReferenceFallsBackOnEnable`) holds every reference to the line, and another
+(`TestReferencesPassTheirOwnConfigChecks`) feeds each reference to its adapter's own `check-config` and expects no
+finding, once the operator's enable secret is set on IOS XE.
+
+Ruling 2, **awaiting Ryan**: with that list, break-glass on the console stays unprivileged (level 1) whatever port49d
+is doing (L96). The branch ships, in a commit of its own so another ruling is a small change, the console lines L96
+measured. IOS XE: candidate B (the console's own `aaa authorization` exec and commands lists from the local database,
+so each local account keeps its own level), active, pasted with `aaa authorization console` last of the block and the
+enable line last of the file, after the operator has set an enable secret by hand. L97 (Catalyst 8000V, 17.13.01a,
+virtual console, plain TCP) is why: with no enable line and no secret, `enable` on the console gives full control and
+asks for nothing; with the secret set, a paste that stops in the console lines or before the enable line leaves
+break-glass no worse off on the console. The back-out runs the other way and keeps the console's login list
+(`TestTheIOSXEPasteOrder`). EOS: candidate EL (`aaa authentication enable console local` and
+`aaa authentication login console local`), **commented out**, under a comment that says to set the switch's own enable
+password first and then remove the `! `. L97 measured EOS with no enable password: `enable` on the console asks for
+nothing and gives privileged mode to break-glass and to a level-1 account, in all three states, and neither closer
+tried helped. A forgotten step on commented-out lines leaves the console
+limited (L96's NEW cells: break-glass logs in at level 1 and cannot `enable` while port49d is stopped or answering ERROR,
+and cannot log in while it is up) instead of open. A test fails if the lines ship active. Alternatives measured and not
+shipped: IOS XE candidate A (`privilege level 15` on the console line, which gives every local account level 15, a
+level-1 account too); EOS candidates ES (`aaa authorization serial-console`, which fails during ERROR) and EC (which
+fails with port49d up, and opens `enable` with no password like EL, measured with port49d stopped only).
+
+Ruling 3: **a check that needs another line.** A `config_checks` entry takes an optional `unless_present` pattern:
+`ReadConfig` reports a line that matches `match` only if no line of the configuration matches `unless_present`. Set
+1.4.0 uses it three times. On EOS, a console enable list that holds `local` is a finding when no enable password is set.
+On IOS XE, a router with no enable secret or password is a finding: the text says the console is open where there is no
+enable list either, and is milder where there is one, because L97's lists refused `enable` without a secret while
+port49d was stopped. A secret set for another level (`enable secret level 5`) does not count. The password line is
+matched and never copied, so neither it nor its hash reaches a finding or an error. A capture with no hostname line
+still fails, and says it may be partial.
+
+Ruling 4: **the earlier EOS list with no enable password is open** (L97, vEOS-lab 4.31.2F), in two separate cases. On
+the console, with port49d stopped, `enable` gives full control and asks for nothing; with port49d unable to reach its
+store, it asks and accepts an empty answer. Over SSH, an empty answer works only when port49d loses its store while a
+port49 user is at the password prompt. The release note tells operators on that list to set an enable password now.
 
 ---
 

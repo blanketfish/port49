@@ -33,7 +33,7 @@ A decision is made in four steps, and each has a block in the file:
 This is a policy that decides one thing:
 
 ```yaml
-platform_set: 1.3.0
+platform_set: 1.4.0
 
 keys:
   core:

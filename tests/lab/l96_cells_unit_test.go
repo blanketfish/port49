@@ -678,9 +678,10 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The default enable list only: a console list (`aaa authentication enable console local`) is its own line.
 		var found []string
 		for _, line := range strings.Split(string(b), "\n") {
-			if strings.HasPrefix(line, "aaa authentication enable") {
+			if strings.HasPrefix(line, "aaa authentication enable default") {
 				found = append(found, strings.TrimSpace(line))
 			}
 		}
@@ -688,13 +689,150 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 			t.Fatalf("%s: %d enable lines, want 1", name, len(found))
 		}
 		for _, p := range platforms {
-			if got := l96EnableLine(p, "old"); got != found[0] {
-				t.Fatalf("%s on %s: OLD is %q, the file has %q", name, p, got, found[0])
+			// The files now ship NEW; OLD is the harness's own measured contrast, no longer a shipped line.
+			if got := l96EnableLine(p, "new"); got != found[0] {
+				t.Fatalf("%s on %s: NEW is %q, the file has %q", name, p, got, found[0])
 			}
-			// Task 7 pins NEW to the files once they change; until then NEW must at least be OLD minus its last method.
-			if nw := l96EnableLine(p, "new"); nw != "aaa authentication enable default group port49" {
-				t.Fatalf("%s: NEW is %q", p, nw)
+			if old := l96EnableLine(p, "old"); !strings.HasPrefix(old, found[0]+" ") {
+				t.Fatalf("%s on %s: OLD %q is not NEW plus a local method", name, p, old)
 			}
+		}
+	}
+}
+
+// The console lines the references ship are the ones L96 measured: IOS XE's candidate B and EOS's EL, line for line
+// (l96CandidateLines is what the harness pushed). Nothing else of a candidate ships, and no file carries an enable
+// secret. Lists are defined before the console line uses them, and EOS says to set the secret before its console
+// lines, so a paste stopped partway does not leave a half-set console.
+func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
+	read := func(name string) (body string, top []string, block []string) {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		inLine := false
+		for _, ln := range strings.Split(string(b), "\n") {
+			t := strings.TrimRight(ln, " \t")
+			switch {
+			case t == "" || strings.HasPrefix(t, "!"):
+			case strings.HasPrefix(t, " "):
+				if inLine {
+					block = append(block, t)
+				}
+			default:
+				inLine = t == "line con 0"
+				top = append(top, t)
+			}
+		}
+		return string(b), top, block
+	}
+	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
+		_, top, block := read(name)
+		set, _ := l96CandidateLines("B")
+		inBlock := false
+		for _, l := range set {
+			switch {
+			case l == "line con 0":
+				inBlock = true
+			case l == "exit":
+				inBlock = false
+			case inBlock:
+				if !slices.Contains(block, l) {
+					t.Errorf("%s: the `line con 0` block lacks %q (measured as candidate B)", name, l)
+				}
+			default:
+				if !slices.Contains(top, l) {
+					t.Errorf("%s: lacks %q (measured as candidate B)", name, l)
+				}
+			}
+		}
+		// A list is defined before the line that uses it.
+		for _, l := range []string{"aaa authorization exec CONSOLE local", "aaa authorization commands 15 CONSOLE local"} {
+			if slices.Index(top, l) < 0 || slices.Index(top, l) > slices.Index(top, "line con 0") {
+				t.Errorf("%s: %q must come before `line con 0`", name, l)
+			}
+		}
+	}
+	for _, name := range []string{"arista_eos.cfg", "arista_eos-tls.cfg"} {
+		body, top, _ := read(name)
+		set, _ := l96CandidateLines("EL")
+		// L97: with no enable password EL gives full access, so the lines ship commented out, exactly as L96 pushed
+		// them once the "! " is removed, and never active.
+		first := len(body)
+		for _, l := range set {
+			if slices.Contains(top, l) {
+				t.Errorf("%s: %q ships active (L97: it opens the console without a password)", name, l)
+			}
+			i := strings.Index(body, "\n! "+l+"\n")
+			if i < 0 {
+				t.Errorf("%s: lacks %q as a commented-out line (measured as candidate EL)", name, l)
+			} else if i < first {
+				first = i
+			}
+		}
+		if i := strings.Index(strings.ToLower(body), "set the switch's own enable password"); i < 0 || i > first {
+			t.Errorf("%s: the instruction to set the enable password must come before the console lines", name)
+		}
+		for _, l := range top {
+			if strings.HasPrefix(l, "enable ") || strings.Contains(l, "serial-console") {
+				t.Errorf("%s: %q does not belong in a reference (a secret, or a candidate EL does not use)", name, l)
+			}
+		}
+	}
+}
+
+// The IOS XE console block is pasted in the order L97 measured (a device with neither login line, and one with them): the
+// login list, the exec and command lists, the whole `line con 0` block with its login line first, and `aaa authorization
+// console` last of the block, with the enable line after it. In L96's order, with `aaa authorization console` first, a
+// console login was refused while port49d was up. The comment says the router prints a warning four times inside the
+// block and to keep pasting.
+func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
+	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := string(b)
+		var cmds []string
+		for _, ln := range strings.Split(body, "\n") {
+			if t := strings.TrimRight(ln, " \t"); t != "" && !strings.HasPrefix(t, "!") {
+				cmds = append(cmds, t)
+			}
+		}
+		idx := func(l string) int { return slices.Index(cmds, l) }
+		want := []string{"aaa authentication login CONSOLE local", "aaa authorization exec CONSOLE local",
+			"aaa authorization commands 1 CONSOLE local", "aaa authorization commands 7 CONSOLE local",
+			"aaa authorization commands 15 CONSOLE local", "line con 0", " login authentication CONSOLE",
+			" authorization exec CONSOLE", " authorization commands 1 CONSOLE", " authorization commands 7 CONSOLE",
+			" authorization commands 15 CONSOLE", "exit", "aaa authorization console"}
+		for i, l := range want {
+			if idx(l) < 0 || (i > 0 && idx(l) <= idx(want[i-1])) {
+				t.Errorf("%s: %q is missing or out of order (want %q)", name, l, want)
+				break
+			}
+		}
+		// The enable line is the last command, straight after the block (L97).
+		if n := len(cmds); cmds[n-2] != "aaa authorization console" || cmds[n-1] != l96EnableLine("iosxe", "new") {
+			t.Errorf("%s: the file does not end in `aaa authorization console` and then the enable line", name)
+		}
+		for _, w := range []string{"is useless", "four times", "Keep pasting", "no aaa authorization console",
+			// The back-out leaves the console login lines (L97 measured it that way) and says why.
+			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`",
+			"the console login goes to port49 and is refused while port49d is running",
+			// The claim about a paste that stops is about these lines, not the whole file.
+			"stops anywhere in these lines"} {
+			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
+				t.Errorf("%s: the comment lacks %q", name, w)
+			}
+		}
+		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
+		if strings.Contains(flat, "then `no login authentication CONSOLE`") || strings.Contains(flat, "then the lists with `no`") {
+			t.Errorf("%s: the back-out still takes the console login lines off", name)
+		}
+		// The back-out puts the old enable line back, then takes `aaa authorization console` off, then the line's lists.
+		if h, i, j := strings.Index(flat, l96EnableLine("iosxe", "old")), strings.Index(flat, "no aaa authorization console"),
+			strings.Index(flat, "no authorization exec CONSOLE"); h < 0 || i < h || j < i {
+			t.Errorf("%s: the back-out must be the old enable line, `no aaa authorization console`, then the line's lists", name)
 		}
 	}
 }

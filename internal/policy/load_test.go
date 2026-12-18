@@ -150,7 +150,7 @@ func TestARolesMaxSessionAgeIsADurationOrNever(t *testing.T) {
 // plan lifts it.
 func TestLoadRefusesByName(t *testing.T) {
 	for _, tt := range []struct{ name, yaml, want string }{
-		{"a platform set this binary does not ship", "platform_set: 1.4.0\n" + roleOK + subjOK, "it ships 1.0.0"},
+		{"a platform set this binary does not ship", "platform_set: 1.5.0\n" + roleOK + subjOK, "it ships 1.0.0"},
 		{"a null max_session_age", "roles:\n  - {name: r, max_session_age: null}\n" + subjOK, `role "r": max_session_age is null`},
 		{"an unknown key", scopeOK + roleOK + subjOK + "gratns: []\n", "line 7: an unknown field; check the key's spelling and indentation"},
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
