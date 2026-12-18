@@ -6,6 +6,7 @@
 package compose
 
 import (
+	"encoding/pem"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,6 +16,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/edkey"
 )
 
 // secretName is an environment variable's name that says it holds a secret.
@@ -291,12 +294,13 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 		}
 	}
 	// port49d key inventory --dir DIR, with a new text at each call.
-	fake := "#!/bin/sh\necho x >> " + at("calls") + "\nfor f in signing.key signing.pub; do cat " + at("calls") + " > \"$4/$f\"; done\n"
+	fake := "#!/bin/sh\necho x >> " + at("calls") + "\nfor f in signing.key signing.pub; do " +
+		"{ echo -----BEGIN; printf %044d $(wc -l < " + at("calls") + ") | base64; echo -----END; } > \"$4/$f\"; done\n"
 	if err := os.WriteFile(at("bin/port49d"), []byte(fake), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	funcs := "pub() { cp \"$1\" \"$2\"; }\n"
-	for _, name := range []string{"signing", "newkey", "pubkeys", "replacekey", "forgetkey"} {
+	for _, name := range []string{"signing", "newkey", "pubkeys", "signedby", "replacekey", "forgetkey"} {
 		funcs += setupFunc(t, name)
 	}
 	run := func(script string) (string, error) {
@@ -333,10 +337,10 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	}
 	const (
 		up      = "signing etc/signing state copy port49d/inventory-signing.pub; pubkeys etc/signing port49d broker"
-		replace = "replacekey etc/signing port49d broker etc"
+		replace = "replacekey etc/signing port49d broker etc state/published.json"
 		forget  = "forgetkey port49d broker"
 	)
-	if out, err := run(replace); err == nil || !strings.Contains(out, "no signing key to replace yet") {
+	if out, err := run(replace); err == nil || !strings.Contains(out, "there is no signing key to replace") {
 		t.Fatalf("a replacement before the first start: %v: %s", err, out)
 	}
 	ok(up)
@@ -344,6 +348,19 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	ok(up)
 	keys("another up", first, first, first)
 
+	// saved writes the inventory that the service keeps, signed with the key in pub.
+	saved := func(pub string) {
+		t.Helper()
+		block, _ := pem.Decode([]byte(strings.NewReplacer("BEGIN", "BEGIN PUBLIC KEY-----", "END", "END PUBLIC KEY-----").Replace(pub)))
+		if block == nil {
+			t.Fatal("the stand-in key isn't PEM")
+		}
+		doc := `{"document":"e30=","key_id":"` + edkey.Ed25519KeyID(block.Bytes[12:]) + `","signature":"AA=="}`
+		if err := os.WriteFile(at("state/published.json"), []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved(first)
 	ok(replace)
 	second := read("etc/signing/signing.key")
 	if second == first || read("etc/signing-old.pub") != first {
@@ -357,6 +374,24 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	ok(forget)
 	ok(up)
 	keys("after the old key is forgotten", second, second, second)
+
+	// Replaced once more before the service has signed anything: it still has the key of what it saved.
+	ok(replace)
+	ok(forget)
+	if third := read("etc/signing/signing.key"); third == second || read("etc/signing-old.pub") != first {
+		t.Error("a key that signed nothing took the place of the one that the service needs for its saved inventory")
+	}
+	second = read("etc/signing/signing.key")
+	saved(second)
+	ok(replace)
+	ok(forget)
+	if read("etc/signing-old.pub") != second {
+		t.Error("the service must keep the key that signed its saved inventory")
+	}
+	second = read("etc/signing/signing.key")
+	if err := os.Remove(at("state/published.json")); err != nil {
+		t.Fatal(err)
+	}
 
 	// Anything that shows that a key was in use keeps setup from making another one.
 	if err := os.RemoveAll(at("etc/signing")); err != nil {

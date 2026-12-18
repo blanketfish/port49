@@ -375,7 +375,8 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
     **Without a backup, or if the key leaked,** make a new one:
 
     1. Check that the service can read NetBox: `docker compose exec port49-inventory port49-inventory sync --dry-run`. Without a sync that
-       works, nothing is signed with the new key. If the service doesn't run, go on with step 2.
+       works, nothing is signed with the new key. If the service doesn't run, go on with step 2. If the key leaked, go on even if this fails:
+       logins go on, and the service signs as soon as it can read NetBox.
     2. Make the key, tell port49d and the broker, and restart the service:
 
         ```sh
@@ -384,8 +385,8 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
         docker compose up -d --no-deps --force-recreate port49-inventory
         ```
 
-    3. If the old key leaked, do step 5 now. Until step 4 is through, the alert
-       [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire.
+    3. If the old key leaked, do step 5 now and then step 4. Until step 4 is through, the alert
+       [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire. Don't make another key before that.
     4. Wait for the first devices that are signed with the new key. port49d and the broker have them when the first command prints a line,
        and the second one prints the same number three times:
 

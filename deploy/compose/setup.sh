@@ -97,17 +97,24 @@ pubkeys() { # the key's directory, port49d's volume, the broker's volume
     pub "$1/signing.pub" "$v/inventory-signing.pub"
   done
 }
-replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume
+signedby() { # a saved inventory, a public key: whether the key signed it, by the id that it names
+  id=$(sed '/^-/d' "$2" | base64 -d | tail -c 32 | sha256sum | cut -c1-16)
+  grep -q "\"key_id\":\"ed25519:$id\"" "$1"
+}
+replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume, its saved inventory
   if [ ! -e "$2/inventory-signing.pub" ]; then
-    echo "setup: there is no signing key to replace yet; setup makes one when you start port49-inventory" >&2
+    echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, remove the volumes inventory-state and broker-inventory and start again: port49d then serves no logins until the first sync works" >&2
     exit 1
   fi
   if ! cmp -s "$2/inventory-signing.pub" "$2/inventory-signing-old.pub"; then
     echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"First sync\" of the docs says" >&2
     exit 1
   fi
-  # the service keeps the old one for its saved inventories
-  pub "$2/inventory-signing.pub" "$4/signing-old.pub"
+  # The service keeps the key that signed its saved inventory. That isn't the current one if nothing
+  # was signed since the last replacement.
+  if [ ! -e "$4/signing-old.pub" ] || [ ! -e "$5" ] || signedby "$5" "$2/inventory-signing.pub"; then
+    pub "$2/inventory-signing.pub" "$4/signing-old.pub"
+  fi
   newkey "$1"
   pubkeys "$1" "$2" "$3"
 }
@@ -133,7 +140,7 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
   dir /vol/port49d-etc /vol/broker-etc
   case "${1:-}" in
     new-signing-key)
-      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I"
+      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I" /vol/inventory-state/published.json
       exit 0 ;;
     forget-old-signing-key)
       forgetkey /vol/port49d-etc /vol/broker-etc
