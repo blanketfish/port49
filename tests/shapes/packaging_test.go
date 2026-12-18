@@ -88,6 +88,43 @@ func TestTheServerTarballFilesAreRootOwned(t *testing.T) {
 	}
 }
 
+// A file the Dockerfile copies out of the checkout keeps the checkout's mode, which depends on the
+// builder's umask (002 makes LICENSE group-writable, and the image layout check refuses that). So every such
+// COPY sets its mode: --chmod, an explicit mode. Copies from another build stage keep that stage's modes,
+// and the first two (the module files and the source for the build stage) never reach the image.
+func TestEveryDockerfileCopyFromTheCheckoutSetsItsMode(t *testing.T) {
+	checked := 0
+	for _, ln := range strings.Split(read(t, "Dockerfile"), "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 3 || f[0] != "COPY" {
+			continue
+		}
+		fromStage, chmod := false, false
+		var args []string
+		for _, a := range f[1:] {
+			switch {
+			case strings.HasPrefix(a, "--from="):
+				fromStage = true
+			case strings.HasPrefix(a, "--chmod="):
+				chmod = true
+			case strings.HasPrefix(a, "--"):
+			default:
+				args = append(args, a)
+			}
+		}
+		if fromStage || strings.Join(args, " ") == "go.mod go.sum ./" || strings.Join(args, " ") == ". ." {
+			continue
+		}
+		checked++
+		if !chmod {
+			t.Errorf("%q copies from the checkout without --chmod: the image's mode would depend on the builder's umask", ln)
+		}
+	}
+	if checked < 2 {
+		t.Errorf("found %d copies from the checkout, want LICENSE and the setup scripts at least", checked)
+	}
+}
+
 func TestTheGoreleaserPackagesNameRealFiles(t *testing.T) {
 	pk := goreleaser(t)
 	if len(pk) != 2 {

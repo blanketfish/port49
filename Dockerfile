@@ -42,7 +42,9 @@ FROM gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e
 
 FROM scratch AS port49
 COPY --from=build /rootfs/ /
-COPY LICENSE /LICENSE
+# A file from the checkout takes its mode from the builder's umask (002 makes it group-writable), so
+# each such COPY sets one (tests/shapes checks every one).
+COPY --chmod=0644 LICENSE /LICENSE
 # what the base image's config sets
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 WORKDIR /home/nonroot
@@ -67,5 +69,5 @@ ENTRYPOINT ["/usr/local/bin/port49d"]
 FROM alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f AS setup
 COPY --from=etcd /usr/local/bin/etcdctl /usr/local/bin/etcdctl
 COPY --from=build /out/port49d /usr/local/bin/port49d
-COPY deploy/compose/setup.sh deploy/compose/etcd-init.sh /usr/local/bin/
+COPY --chmod=0755 deploy/compose/setup.sh deploy/compose/etcd-init.sh /usr/local/bin/
 ENTRYPOINT ["/bin/sh"]
