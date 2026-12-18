@@ -183,6 +183,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
           kubectl -n port49 apply --server-side --force-conflicts -f -
         helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
           --set-file inventoryService.backupSigningPublicKey="$HOME/port49-inventory/old.pub"
+        kubectl -n port49 rollout restart statefulset/port49-inventory
         kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
         ```
 
@@ -216,8 +217,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         mv ~/port49-inventory/signing-new ~/port49-inventory/signing
         ```
 
-    If the new key leaks before step 4, delete `~/port49-inventory/signing-new` and start again at step 1: port49d never accepted that key. If it leaks
-    later, finish step 5 first.
+    If the new key leaks too, finish all the steps, and then start again at step 1.
 
 ## Give the service a new name {#new-name}
 
@@ -258,14 +258,14 @@ that the stolen certificate doesn't have, it no longer fits. This works while Ne
 === "Containers"
 
     You need no new name. The service's name exists only in the stack's own network, so only something on the Docker host or in the stack can answer
-    there. Put a new certificate with a new private key into `local/etcd/`, and run:
+    there. If you have published the service's port 8443 to other hosts, which `compose.inventory.yaml` doesn't do, follow the systemd steps for the
+    port49d and broker there. Put a new certificate with a new private key into `local/etcd/`, and run:
 
     ```sh
     docker compose up -d
     ```
 
-    If somebody got into the Docker host or a container of the stack, set the host up again. If your port49d or broker runs on another host than the
-    service, follow the systemd steps.
+    If somebody got into the Docker host or a container of the stack, set the host up again.
 
 === "Helm"
 
