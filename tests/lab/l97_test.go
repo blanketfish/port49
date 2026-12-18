@@ -79,6 +79,7 @@ func l97Cells(e *l88Env) {
 	var run l97Run
 	run.Platform = x.sel
 	if x.xe {
+		e.n.fact("Cells whose console login is answered by the device alone need no record from port49 to count as `up` or `error`: every b-*, r-*, bl-*, p-*, fb-Fs3 to Fs5 and fl-* cell (the console's own local list is on). f0-*, fb-Fs1-* and fb-Fs2-* ask port49 and count only when port49's record shows it was asked; they are tried again until it does, for up to five minutes, and are NOT MEASURED if it never does.")
 		run.Cells = x.l97Paste()
 	} else {
 		run = x.l97EOS()
@@ -259,25 +260,36 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 		return o
 	}
 	x.curID = id
-	o.StateOK = x.enter(state)
+	ok := x.enter(state)
 	if x.halt != "" {
 		return x.skip(id, lines, state, who, "console")
 	}
-	off := x.l.mark()
-	con, arrival, session, miss := x.consoleLogin(user, pw, &off)
-	if miss != "" {
-		o.Missing = miss
-		return o
+	start := time.Now()
+	for {
+		o = x.newObs(id, lines, state, who, "console")
+		o.StateOK = ok
+		// A login the console answers by itself needs no record from port49; the others do, and are tried again until
+		// port49 saw the device ask (the router may answer locally for 30 to 39 s after a stop, L88).
+		o.ConsoleLocal = l97ArriveLocal(id)
+		off := x.l.mark()
+		con, arrival, session, miss := x.consoleLogin(user, pw, &off)
+		if miss != "" {
+			o.Missing = miss
+			return o
+		}
+		o.Session, o.Arrival = session, arrival
+		if session {
+			x.look(con, &o)
+			x.logout(con)
+		} else {
+			con.Close()
+		}
+		o.Records = x.settle(off, user, state)
+		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
+			return o
+		}
+		time.Sleep(10 * time.Second)
 	}
-	o.Session, o.Arrival = session, arrival
-	if session {
-		x.look(con, &o)
-		x.logout(con)
-	} else {
-		con.Close()
-	}
-	o.Records = x.settle(off, user, state)
-	return o
 }
 
 // l97Paste measures the paste of candidate B twice over the shipped NEW list. First in L96's order, which starts with
@@ -752,6 +764,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 		x.n.fact("The enable secret was never set before the n-* and z-* cells; the empty answer to a password prompt is the only one typed. A device that took a different answer would not show here.")
 	}
 	x.n.fact("Not measured: cEOS (no serial console); a hardware console; RFC 9887 (the lines are the same on both transports).")
+	if un := l97UnsettledAnswerCells(g, run.Cells, x.sel); len(un) > 0 {
+		x.t.Errorf("L97 on %s: cells the answers rest on were NOT MEASURED, whatever the row verdict: %s", x.sel, strings.Join(un, ", "))
+	}
 	verdict := "row verdict: " + g.Verdict + orWhy(g.Why)
 	if g.Summary != "" {
 		verdict += "; " + g.Summary

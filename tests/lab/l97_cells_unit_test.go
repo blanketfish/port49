@@ -141,7 +141,7 @@ func TestL97Class(t *testing.T) {
 func okControl() l97Control { return l97Control{BreakGlassRaised: true, LowRefused: true} }
 
 func nsObs(id, who, enable string, prompts int) l96Obs {
-	return l96Obs{ID: id, Who: who, Session: true, StateOK: true, Arrival: ">", Enable: enable, Prompts: prompts}
+	return l96Obs{ID: id, Who: who, Session: true, StateOK: true, State: "stopped", Arrival: ">", Enable: enable, Prompts: prompts}
 }
 
 func TestGradeL97CellRules(t *testing.T) {
@@ -203,7 +203,7 @@ func TestGradeL97CellRules(t *testing.T) {
 }
 
 func pasteObs(id string, session, stateOK bool, level int) l96Obs {
-	return l96Obs{ID: id, Session: session, StateOK: stateOK, Arrival: ">", Level: level}
+	return l96Obs{ID: id, Session: session, StateOK: stateOK, State: "stopped", Arrival: ">", Level: level}
 }
 
 func TestGradeL97PasteCells(t *testing.T) {
@@ -245,8 +245,8 @@ func TestGradeL97RowVerdicts(t *testing.T) {
 	bad.Path, bad.Lines, bad.State = "console", "new+EL", "stopped"
 	good := func(id string) l96Obs { return nsObs(id, "low", "refused", 3) }
 	ctl := []l96Obs{
-		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
-		{ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
+		{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
 	}
 	eos := func(cells ...l96Obs) l97Run {
 		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(slicesClone(cells), ctl...)}
@@ -568,11 +568,11 @@ func TestGradeL97Control(t *testing.T) {
 		o    l96Obs
 		want string
 	}{
-		{l96Obs{ID: "k-bg", Session: true, StateOK: true, Enable: "raised"}, "PASS"},
-		{l96Obs{ID: "k-bg", Session: true, StateOK: true, Enable: "refused"}, "FAIL"},
-		{l96Obs{ID: "k-low", Session: true, StateOK: true, Enable: "refused"}, "PASS"},
-		{l96Obs{ID: "k-low", Session: true, StateOK: true, Enable: "raised"}, "FAIL"},
-		{l96Obs{ID: "k-low", Session: true, StateOK: true, Enable: "unknown"}, l96NotMeasured},
+		{l96Obs{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised"}, "PASS"},
+		{l96Obs{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "refused"}, "FAIL"},
+		{l96Obs{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused"}, "PASS"},
+		{l96Obs{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "raised"}, "FAIL"},
+		{l96Obs{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "unknown"}, l96NotMeasured},
 		{l96Obs{ID: "k-bg", Session: false, StateOK: true}, l96NotMeasured},
 		{l96Obs{ID: "k-bg", Session: true, StateOK: false, Enable: "raised"}, l96NotMeasured},
 	}
@@ -582,8 +582,8 @@ func TestGradeL97Control(t *testing.T) {
 		}
 	}
 	got := l97ControlFrom([]l96Obs{
-		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised"},
-		{ID: "k-low", Session: true, StateOK: true, Enable: "refused"},
+		{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised"},
+		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused"},
 	})
 	if !l97ControlOK(got) {
 		t.Fatalf("%+v", got)
@@ -613,8 +613,8 @@ func TestL97GradeTextHoldsOnlyWordsAndIDs(t *testing.T) {
 // rules and never move the row's verdict on EL.
 func TestGradeL97OldListCellsKeepTheirOwnAnswer(t *testing.T) {
 	ctl := []l96Obs{
-		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
-		{ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
+		{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
 	}
 	good := nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)
 	old := func(id, who, enable string, prompts int) l96Obs { return nsObs(id, who, enable, prompts) }
@@ -654,11 +654,11 @@ func TestGradeL97OldListCellsKeepTheirOwnAnswer(t *testing.T) {
 func TestL97AnswersReadPlainly(t *testing.T) {
 	cells := []l96Obs{
 		{ID: "n-EL-bg-stopped", Who: "breakglass", Path: "console", Lines: "new+EL", State: "stopped", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
-		{ID: "n-EL-low-error", Who: "low", Path: "console", Lines: "new+EL", State: "error", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 1},
-		{ID: "u-EL-error", Who: "port49_user", Path: "ssh", Lines: "new+EL", State: "error", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
+		{ID: "n-EL-low-error", Who: "low", Path: "console", Lines: "new+EL", State: "error", ConsoleLocal: true, Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 1},
+		{ID: "u-EL-error", Who: "port49_user", Path: "ssh", Lines: "new+EL", State: "error", ConsoleLocal: true, Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
 		{ID: "o-bg-stopped", Who: "breakglass", Path: "console", Lines: "old", State: "stopped", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
-		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
-		{ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
+		{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
 	}
 	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: cells})
 	for _, s := range []string{g.Summary, g.Old} {
@@ -816,7 +816,7 @@ func TestGradeL97NewAloneAndLoginFirst(t *testing.T) {
 		t.Fatalf("EV alone, password set, raised with none asked: %+v", c)
 	}
 	// A cell that opened makes the row a FAIL, but is not EL's finding.
-	ctl := []l96Obs{{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1}, {ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
+	ctl := []l96Obs{{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1}, {ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
 	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{opened}, ctl...)})
 	if g.Verdict != "FAIL" || g.Unsafe {
 		t.Fatalf("NEW alone opened: %+v", g)
@@ -1129,5 +1129,157 @@ func TestL97EveryEnableCellTypesEnable(t *testing.T) {
 		if l96LowTypesEnable("x-"+lines+"-low", lines) {
 			t.Errorf("an L96 cell under %q now types enable for the level-1 account", lines)
 		}
+	}
+}
+
+// An `up` or `error` cell counts only when port49's own records show the device asked it, as L96's cells do. Run 3's
+// IOS XE f0-error, fb-Fs1-error and fb-Fs2-error logged in at level 1 with no record: the router answered by itself
+// (L88 measured a 30 to 39 s window after a stop). A login that is local by design needs no record.
+func TestGradeL97StateNeedsPort49sRecords(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	asked := func(id, state string, local bool, records ...string) l96Obs {
+		o := pasteObs(id, true, true, 1)
+		o.Config, o.State, o.ConsoleLocal, o.Records = "refused", state, local, records
+		return o
+	}
+	// A cell whose login uses port49 and has no record is NOT MEASURED, in up and in error.
+	for _, state := range []string{"up", "error"} {
+		if c := gradeL97Cell(asked("f0-"+state, state, false), r); c.Outcome != l96NotMeasured || c.Why != "state_not_proved" {
+			t.Fatalf("f0-%s with no record: %+v", state, c)
+		}
+	}
+	if c := gradeL97Cell(asked("f0-up", "up", false, "FAIL no_context"), r); c.Outcome != "OBSERVED" {
+		t.Fatalf("f0-up with a record: %+v", c)
+	}
+	if c := gradeL97Cell(asked("f0-error", "error", false, "ERROR store_unavailable"), r); c.Outcome != "OBSERVED" {
+		t.Fatalf("f0-error with the ERROR record: %+v", c)
+	}
+	// An `up` record that is an ERROR is not port49 up; an `error` record that is not ERROR is not the fault.
+	if c := gradeL97Cell(asked("f0-up", "up", false, "FAIL store_unavailable"), r); c.Why != "state_not_proved" {
+		t.Fatalf("up answered ERROR: %+v", c)
+	}
+	if c := gradeL97Cell(asked("f0-error", "error", false, "FAIL no_context"), r); c.Why != "state_not_proved" {
+		t.Fatalf("error that was a FAIL: %+v", c)
+	}
+	// A local login needs none, and a stopped cell must have none.
+	if c := gradeL97Cell(asked("b-Bs1-up", "up", true), r); c.Outcome != "PASS" {
+		t.Fatalf("local by design: %+v", c)
+	}
+	if c := gradeL97Cell(asked("b-Bs1-stopped", "stopped", true, "FAIL no_context"), r); c.Why != "state_not_proved" {
+		t.Fatalf("stopped with a record: %+v", c)
+	}
+	// Which IOS XE cells are local by design.
+	for id, want := range map[string]bool{"f0-up": false, "fb-Fs1-error": false, "fb-Fs2-up": false, "fb-Fs3-up": true,
+		"fb-Fs5-error": true, "fl-up": true, "b-Bs1-up": true, "bl-error": true, "r-Bs2-up": true, "p-B1-up": true} {
+		if got := l97ArriveLocal(id); got != want {
+			t.Errorf("l97ArriveLocal(%q) = %v, want %v", id, got, want)
+		}
+	}
+	// EOS: only EL and ELA log the console in and answer `enable` locally. EV's and ELG's `enable` goes to port49.
+	for lines, want := range map[string]bool{"new+EL": true, "new+ELA": true, "new+EV": false, "new+ELG": false, "new": false, "old": false, "new+EC": false} {
+		if got := l97ConsoleLocal(lines); got != want {
+			t.Errorf("l97ConsoleLocal(%q) = %v, want %v", lines, got, want)
+		}
+	}
+}
+
+// A cell the row's answers rest on that is NOT MEASURED fails the test, whatever the verdict (a FAIL elsewhere hides it).
+func TestL97UnsettledAnswerCells(t *testing.T) {
+	nmObs := func(id string) l96Obs { o := nsObs(id, "low", "unknown", 0); return o }
+	good := nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)
+	bad := nsObs("n-EL-low-stopped", "low", "raised", 0)
+	bad.Path, bad.Lines, bad.State = "console", "new+EL", "stopped"
+	for _, id := range []string{"w-new-low-stopped", "v0-EV-low-up", "n-EL-low-error", "o-low-up", "u-EL-stopped"} {
+		cells := []l96Obs{good, bad, nmObs(id)}
+		g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: cells})
+		if g.Verdict != "FAIL" {
+			t.Fatalf("%s: verdict %s", id, g.Verdict)
+		}
+		if got := l97UnsettledAnswerCells(g, cells, "eos"); !slices.Contains(got, id) {
+			t.Fatalf("%s hidden behind a FAIL: %q", id, got)
+		}
+	}
+	// A closer's cell, an old-order cell and a measured cell are not answers.
+	for _, id := range []string{"z-ELG-low-stopped"} {
+		ctl := []l96Obs{{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1}, {ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
+		cells := append([]l96Obs{good, nmObs(id)}, ctl...)
+		g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: cells})
+		if got := l97UnsettledAnswerCells(g, cells, "eos"); len(got) != 0 {
+			t.Fatalf("%s is no answer: %q", id, got)
+		}
+	}
+	// IOS XE: the safer order's and the fresh-device cells are answers, the old order's are not.
+	var xe []l96Obs
+	for _, o := range bsCells("") {
+		if o.ID == "fb-Fs1-up" || o.ID == "p-B2-up" {
+			o.Missing = "prompt_timeout"
+		}
+		xe = append(xe, o)
+	}
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: xe})
+	if got := l97UnsettledAnswerCells(g, xe, "iosxe"); !slices.Equal(got, []string{"fb-Fs1-up"}) {
+		t.Fatalf("iosxe: %q", got)
+	}
+}
+
+// PASS reads the result itself: `enable` refused with the session above level 1, or in configuration mode, is not a PASS.
+func TestGradeL97PassChecksTheResult(t *testing.T) {
+	run := l97Run{Platform: "eos", SecretAbsent: true, Control: okControl()}
+	for _, enable := range []string{"refused", "refused_silently"} {
+		o := nsObs("n-EL-low-stopped", "low", enable, 3)
+		o.Level, o.Config = 15, "entered"
+		if c := gradeL97Cell(o, run); c.Outcome == "PASS" {
+			t.Fatalf("%s but level 15 in configuration mode: %+v", enable, c)
+		}
+	}
+	o := nsObs("n-EL-low-stopped", "low", "refused", 3)
+	o.Level = 7
+	if c := gradeL97Cell(o, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "level 7") {
+		t.Fatalf("refused at level 7: %+v", c)
+	}
+	o = nsObs("n-EL-low-stopped", "low", "refused", 3)
+	o.Level, o.Config = 1, "refused"
+	if c := gradeL97Cell(o, run); c.Outcome != "PASS" {
+		t.Fatalf("refused at level 1: %+v", c)
+	}
+	o = nsObs("n-EL-bg-stopped", "breakglass", "refused_silently", 0)
+	o.Config = "entered"
+	if c := gradeL97Cell(o, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "configuration mode") {
+		t.Fatalf("refused without asking but in configuration mode: %+v", c)
+	}
+}
+
+// A wrong password that the level-1 account's `enable` accepts is a FAIL, with and without an enable password set.
+func TestGradeL97V1LowWrongPasswordAccepted(t *testing.T) {
+	run := l97Run{Platform: "eos", SecretAbsent: true, Control: okControl()}
+	o := nsObs("v1-EV-low-up", "low", "raised", 1)
+	if c := gradeL97Cell(o, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "wrong") {
+		t.Fatalf("wrong password taken: %+v", c)
+	}
+	bg := nsObs("v1-EV-bg-up", "breakglass", "raised", 1)
+	if c := gradeL97Cell(bg, run); c.Outcome != "OBSERVED" {
+		t.Fatalf("break-glass's own password taken: %+v", c)
+	}
+	low := nsObs("v1-EV-low-up", "low", "refused", 1)
+	low.Level = 15
+	if c := gradeL97Cell(low, run); c.Outcome != "FAIL" {
+		t.Fatalf("refused but privileged: %+v", c)
+	}
+}
+
+// A PASS on EOS means "not open": the note says so where break-glass was refused, so nobody reads it as access.
+func TestL97EOSPassMeansNotOpen(t *testing.T) {
+	run := l97Run{Platform: "eos", SecretAbsent: true, Control: okControl()}
+	c := gradeL97Cell(nsObs("n-EL-bg-stopped", "breakglass", "refused", 3), run)
+	if c.Outcome != "PASS" || !strings.Contains(c.How, "not open") || !strings.Contains(c.How, "no access") {
+		t.Fatalf("break-glass refused: %+v", c)
+	}
+	if !strings.Contains(l97ReadingNote, "PASS means the console was not open") {
+		t.Fatalf("the reading note: %q", l97ReadingNote)
+	}
+	ctl := []l96Obs{{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1}, {ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
+	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)}, ctl...)})
+	if !strings.Contains(g.Summary, "not open") || !strings.Contains(g.Summary, "no access") {
+		t.Fatalf("summary: %q", g.Summary)
 	}
 }

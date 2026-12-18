@@ -930,7 +930,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		o.StateOK = ok
 		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
 		// EOS under EL logs in locally too (`aaa authentication login console local`).
-		o.ConsoleLocal = x.xe || l97IsEL(lines)
+		o.ConsoleLocal = x.xe || l97ConsoleLocal(lines)
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
@@ -944,7 +944,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			// is local: there port49 hears of the login only under EC, and of nothing under EL.
 			enableList := l96LowTypesEnable(id, lines) // L97's cells type enable for the level-1 account under the lists it measures
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
-				o.ConsoleLocal = l97IsEL(lines)
+				o.ConsoleLocal = l97ConsoleLocal(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
 				// A silent refusal is read again: the level and configuration mode are what the cell grades.
 				if o.Enable == "raised" || o.Enable == "refused_silently" {
@@ -952,7 +952,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 				}
 			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
-				o.WrongSecret, o.ConsoleLocal = true, l97IsEL(lines)
+				o.WrongSecret, o.ConsoleLocal = true, l97ConsoleLocal(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
 				if o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
