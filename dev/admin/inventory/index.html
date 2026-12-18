@@ -2052,6 +2052,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#token-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The token's permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#left-out-devices" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3935,6 +3946,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#token-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The token's permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#left-out-devices" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4150,10 +4172,8 @@ reaches each kind of grant.</p>
   policy key group that matches its name (<code>match: {name: leaf1}</code>). A name pin outranks every CIDR and attribute group,
   and no attribute or address edit lifts it. Set it in the policy, not in the inventory record's <code>key_ref</code>, which the
   same writers can change.</li>
-<li>Give a connector's token view permission only, on devices, platforms, sites or locations, roles and IP addresses. Add
-  interfaces if you set <code>addresses.interfaces</code>, and tags if you set <code>filter.tags</code>. The lab has tested only a superuser's
-  token, so check that the first sync finds every device. A webhook's secret lets its holder trigger a sync and nothing
-  else.</li>
+<li>Give a connector's token view permission only, and only on what the source uses. <a href="#token-permissions">The token's
+  permissions</a> lists them. A webhook's secret lets its holder trigger a sync and nothing else.</li>
 <li>Review <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as <code>port49_inventory_address_moved</code>. This also covers edits that arrive with a restart:<ul>
 <li>A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
@@ -4258,6 +4278,64 @@ others. After a restart of port49-inventory, it doesn't know the failing source'
 once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
 on in both cases, and
 <a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1.</p>
+<h3 id="token-permissions">The token's permissions<a class="headerlink" href="#token-permissions" title="Permanent link">&para;</a></h3>
+<p>Give the token's user <strong>view</strong> permission on these, and nothing else:</p>
+<table>
+<thead>
+<tr>
+<th>For</th>
+<th>NetBox</th>
+<th>Nautobot 1.6</th>
+<th>Nautobot 2 and 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every source</td>
+<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>ipam.ipaddress</code></td>
+<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>ipam.ipaddress</code></td>
+<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>extras.role</code>, <code>extras.status</code>, <code>dcim.location</code>, <code>ipam.ipaddress</code></td>
+</tr>
+<tr>
+<td><code>addresses.interfaces</code> or <code>addresses.all_interfaces</code></td>
+<td><code>dcim.interface</code></td>
+<td><code>dcim.interface</code></td>
+<td><code>dcim.interface</code></td>
+</tr>
+<tr>
+<td><code>filter.tags</code></td>
+<td><code>extras.tag</code></td>
+<td><code>extras.tag</code></td>
+<td><code>extras.tag</code></td>
+</tr>
+</tbody>
+</table>
+<p>If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
+of empty values with a second count at every sync. If the token can't see something that the source's <code>map</code>, <code>filter</code> or
+<code>addresses</code> uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
+add:</p>
+<div class="highlight"><pre><span></span><code>the token can't see the platform of 412 devices (leaf-01, leaf-02, leaf-03 and 409 more). If port49 went on, it could not
+serve these devices, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed.
+In NetBox, give the token's user view permission on dcim.platform.
+</code></pre></div>
+<ul>
+<li>Logins go on with the last inventory. Fix the token soon: <strong>while the sync fails, a device that you remove from NetBox or
+  Nautobot stays in port49 too.</strong></li>
+<li>If you can't change the token now and the devices are new, keep them out with the source's <code>filter</code>, for example by
+  status. The next sync then goes on, and removals work again. This doesn't help with <code>role</code> and <code>site</code> on NetBox: it
+  refuses the whole list, whatever the filter says.</li>
+<li>If you don't need an attribute such as <code>role</code>, you can leave it out of <code>map</code> and don't need its permission.</li>
+</ul>
+<p>port49 can't notice these, so check them after the first sync:</p>
+<ul>
+<li><strong>Devices that the token may not see at all</strong>, for example because its permission is limited to one site. Compare the
+  number of devices in port49 with the number in NetBox or Nautobot.</li>
+<li><strong>Interfaces, or addresses on them, that are hidden on some devices only.</strong> If no device has any, the log says so. If
+  some had them before, the sync fails. If you removed them on purpose and the devices have other addresses, restart
+  <code>port49-inventory</code>.</li>
+<li><strong>On Nautobot, a new device's IPv6 address that is hidden while its IPv4 address is visible</strong>, or the other way round.
+  This needs a permission that is limited to some addresses.</li>
+</ul>
 <h3 id="left-out-devices">Devices port49 can't serve<a class="headerlink" href="#left-out-devices" title="Permanent link">&para;</a></h3>
 <p>port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
 print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
