@@ -408,7 +408,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	setPasswordSignIn(cfg, b)
 	b.CABundle, b.CABundleRefused = caBundle, caBundleRefused
 	if id := cfg.Broker.Identity; id != nil {
-		b.PerLoginMFA = loadPerLoginMFA(id.PerLoginMFA, func(format string, args ...any) {
+		b.PerLoginMFA = loadPerLoginMFA(proc, id.PerLoginMFA, func(format string, args ...any) {
 			fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
 		})
 	}
@@ -1587,10 +1587,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		hookTLSReload(r, tl, cfg, live)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
-			r.addHUP(func() {
-				reloadAttestationRoots(id.PerLoginMFA, brk, live.Load, func(format string, args ...any) {
-					fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)
-				})
+			r.addAttestationRootsReload(procOf(cfg), id, brk, live.Load, func(format string, args ...any) {
+				fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)
 			})
 		}
 		r.mfaUnavailable, r.adminTouch = mfaUnavailable, adminTouch

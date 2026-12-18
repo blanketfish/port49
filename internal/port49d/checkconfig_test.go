@@ -196,7 +196,7 @@ func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
 	if n := checkConfig(withRoots(missing), config.RoleDaemon, &out); n != 0 {
 		t.Fatalf("a missing roots file is a refusal (%d):\n%s", n, out.String())
 	}
-	for _, want := range []string{"check-config: warning: the attestation roots file " + missing, "copy Yubico's roots there",
+	for _, want := range []string{"check-config: warning: the attestation roots file " + missing, "copy Yubico's roots to that path",
 		"/usr/share/port49/yubico-piv-attestation-roots.pem", "does not stop the broker starting"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())

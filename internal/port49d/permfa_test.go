@@ -20,7 +20,7 @@ func TestAnUnusableAttestationRootsFileNeverRefusesTheStart(t *testing.T) {
 	var said []string
 	say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
 
-	if v := loadPerLoginMFA(nil, say); v != nil {
+	if v := loadPerLoginMFA("port49-broker", nil, say); v != nil {
 		t.Fatalf("no per_login_mfa configured: %+v", v)
 	}
 	for name, content := range map[string]string{"missing": "", "notpem": "not a certificate"} {
@@ -31,12 +31,12 @@ func TestAnUnusableAttestationRootsFileNeverRefusesTheStart(t *testing.T) {
 			}
 		}
 		said = nil
-		v := loadPerLoginMFA(&oidc.PerLoginMFA{AttestationRootsFile: path}, say)
+		v := loadPerLoginMFA("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: path}, say)
 		if v == nil || v.Anchors != nil || len(said) != 1 || !strings.Contains(said[0], path) {
 			t.Fatalf("%s: verifiers %+v, said %q: want touch unavailable and one line naming the file", name, v, said)
 		}
 		// In plain words: what is wrong, what it costs, and where to copy the file from.
-		for _, w := range []string{"cannot be used", "admin operations", "copy Yubico's roots there",
+		for _, w := range []string{"cannot be used", "admin operations", "copy Yubico's roots to that path",
 			"/usr/share/port49/yubico-piv-attestation-roots.pem", "mode 0644", "systemctl reload port49-broker"} {
 			if !strings.Contains(said[0], w) {
 				t.Errorf("%s: the line lacks %q: %s", name, w, said[0])
@@ -52,7 +52,7 @@ func TestAnUnusableAttestationRootsFileNeverRefusesTheStart(t *testing.T) {
 	if err := os.WriteFile(good, root.PEM(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if v := loadPerLoginMFA(&oidc.PerLoginMFA{AttestationRootsFile: good, AMR: []string{"hwk"}}, say); v == nil ||
+	if v := loadPerLoginMFA("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: good, AMR: []string{"hwk"}}, say); v == nil ||
 		v.Anchors == nil || len(v.AMR) != 1 {
 		t.Fatalf("a good roots file: %+v", v)
 	}
@@ -89,14 +89,14 @@ func TestSIGHUPReReadsTheAttestationRoots(t *testing.T) {
 	pol := func() *policy.Policy { return nil }
 	cfg := &oidc.PerLoginMFA{AttestationRootsFile: path, AMR: []string{"hwk"}, ACRValues: "acr-x"}
 	write(oldPEM)
-	b := &broker.Broker{PerLoginMFA: loadPerLoginMFA(cfg, say)}
+	b := &broker.Broker{PerLoginMFA: loadPerLoginMFA("port49-broker", cfg, say)}
 	if b.PerLoginMFA.Anchors == nil || !b.PerLoginMFA.Anchors.Roots.Equal(oldRoots.Roots) {
 		t.Fatal("the roots at start are not the file's")
 	}
 
 	write(newPEM)
 	said = nil
-	reloadAttestationRoots(cfg, b, pol, say)
+	reloadAttestationRoots("port49-broker", cfg, b, pol, say)
 	if !b.PerLoginMFA.Anchors.Roots.Equal(newRoots.Roots) || b.PerLoginMFA.Anchors.Roots.Equal(oldRoots.Roots) {
 		t.Fatal("a SIGHUP did not put the replaced roots file in force")
 	}
@@ -116,7 +116,7 @@ func TestSIGHUPReReadsTheAttestationRoots(t *testing.T) {
 			write(body)
 		}
 		said = nil
-		reloadAttestationRoots(cfg, b, pol, say)
+		reloadAttestationRoots("port49-broker", cfg, b, pol, say)
 		if b.PerLoginMFA.Anchors != held {
 			t.Errorf("%s: the roots in force were replaced", name)
 		}
@@ -128,8 +128,8 @@ func TestSIGHUPReReadsTheAttestationRoots(t *testing.T) {
 
 	// No roots file configured: nothing read, nothing said.
 	said = nil
-	reloadAttestationRoots(&oidc.PerLoginMFA{}, b, pol, say)
-	reloadAttestationRoots(nil, b, pol, say)
+	reloadAttestationRoots("port49-broker", &oidc.PerLoginMFA{}, b, pol, say)
+	reloadAttestationRoots("port49-broker", nil, b, pol, say)
 	if len(said) != 0 || b.PerLoginMFA.Anchors != held {
 		t.Errorf("with no roots file: said %q", said)
 	}
@@ -144,5 +144,86 @@ func TestAddHUPChains(t *testing.T) {
 	r.onHUP()
 	if strings.Join(order, ",") != "first,second" {
 		t.Fatalf("order %v", order)
+	}
+}
+
+// The line names the process that is running, and says which change needs a reload and which a restart:
+// a reload re-reads the file at the path the process started with, and nothing else.
+func TestTheRootsFaultNamesTheRunningProcessAndWhenToRestart(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "roots.pem")
+	for _, proc := range []string{"port49-broker", "port49d"} {
+		var said []string
+		loadPerLoginMFA(proc, &oidc.PerLoginMFA{AttestationRootsFile: missing},
+			func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) })
+		if len(said) != 1 {
+			t.Fatalf("%s: said %q", proc, said)
+		}
+		other := map[string]string{"port49-broker": "port49d", "port49d": "port49-broker"}[proc]
+		for _, w := range []string{"systemctl reload " + proc, "restart " + proc, "a reload re-reads only the path it started with"} {
+			if !strings.Contains(said[0], w) {
+				t.Errorf("%s: the line lacks %q: %s", proc, w, said[0])
+			}
+		}
+		if strings.Contains(said[0], other) {
+			t.Errorf("%s: the line names %s: %s", proc, other, said[0])
+		}
+	}
+}
+
+// With no roots loaded at start (the file was missing), a failed reload must not say old roots are kept:
+// admin calls stay refused. Once the file is put at the path already configured, a reload loads it.
+func TestAFailedReloadWithNoRootsLoadedSaysAdminCallsStayRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "roots.pem")
+	cfg := &oidc.PerLoginMFA{AttestationRootsFile: path}
+	var said []string
+	say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	b := &broker.Broker{PerLoginMFA: loadPerLoginMFA("port49-broker", cfg, say)}
+	if b.PerLoginMFA.Anchors != nil {
+		t.Fatal("roots loaded from a missing file")
+	}
+	said = nil
+	reloadAttestationRoots("port49-broker", cfg, b, func() *policy.Policy { return nil }, say)
+	if len(said) != 1 || !strings.Contains(said[0], "no attestation roots are loaded, so admin operations stay refused") ||
+		strings.Contains(said[0], "keeping") || !strings.Contains(said[0], path) {
+		t.Fatalf("said %q, want one line that no roots are loaded and admin operations stay refused", said)
+	}
+	pem, _ := rootsPEM(t, "late root")
+	if err := os.WriteFile(path, pem, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said = nil
+	reloadAttestationRoots("port49-broker", cfg, b, func() *policy.Policy { return nil }, say)
+	if b.PerLoginMFA.Anchors == nil || len(said) != 1 || !strings.Contains(said[0], "re-read: 1 roots (was 0)") {
+		t.Fatalf("a file put at the configured path was not loaded by a reload: %q", said)
+	}
+}
+
+// A reload does not read the config file again. The process holds the identity block it started with, so
+// a changed attestation_roots_file setting is not seen until a restart: the docs say restart for that and
+// reload only for a file at the path already configured. This pins that, so the docs cannot drift.
+func TestAReloadKeepsTheRootsPathTheProcessStartedWith(t *testing.T) {
+	dir := t.TempDir()
+	oldPath, newPath := filepath.Join(dir, "old.pem"), filepath.Join(dir, "new.pem")
+	oldPEM, oldRoots := rootsPEM(t, "old root")
+	newPEM, _ := rootsPEM(t, "new root")
+	for p, b := range map[string][]byte{oldPath: oldPEM, newPath: newPEM} {
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := &oidc.Config{PerLoginMFA: &oidc.PerLoginMFA{AttestationRootsFile: oldPath}}
+	var said []string
+	say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	b := &broker.Broker{PerLoginMFA: loadPerLoginMFA("port49-broker", started.PerLoginMFA, say)}
+	r := &reloader{}
+	r.addAttestationRootsReload("port49-broker", started, b, func() *policy.Policy { return nil }, say)
+	// The operator edits port49-broker.yaml to name newPath and sends SIGHUP. The edit is never read.
+	said = nil
+	r.onHUP()
+	if !b.PerLoginMFA.Anchors.Roots.Equal(oldRoots.Roots) {
+		t.Fatal("a reload moved to the path in an edited config; the docs say a changed setting needs a restart")
+	}
+	if len(said) != 1 || !strings.Contains(said[0], oldPath) || strings.Contains(said[0], newPath) {
+		t.Fatalf("the reload said %q, want it to name the path the process started with", said)
 	}
 }

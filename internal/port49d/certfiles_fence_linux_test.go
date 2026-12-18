@@ -111,7 +111,7 @@ func TestAttestationRootsFileIsReadThroughTheFence(t *testing.T) {
 			var said []string
 			say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
 			within(t, func() {
-				v := loadPerLoginMFA(&oidc.PerLoginMFA{AttestationRootsFile: path}, say)
+				v := loadPerLoginMFA("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: path}, say)
 				if v == nil || v.Anchors != nil {
 					t.Errorf("the roots of an unsafe file are in force: %+v", v)
 				}
@@ -134,14 +134,14 @@ func TestAttestationRootsFileIsReadThroughTheFenceAtSIGHUP(t *testing.T) {
 			path := u.make(t, pem)
 			var said []string
 			say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
-			b := &broker.Broker{PerLoginMFA: loadPerLoginMFA(&oidc.PerLoginMFA{AttestationRootsFile: good}, say)}
+			b := &broker.Broker{PerLoginMFA: loadPerLoginMFA("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: good}, say)}
 			held := b.PerLoginMFA.Anchors
 			if held == nil {
 				t.Fatal("the good roots file was not read")
 			}
 			said = nil
 			within(t, func() {
-				reloadAttestationRoots(&oidc.PerLoginMFA{AttestationRootsFile: path}, b, func() *policy.Policy { return nil }, say)
+				reloadAttestationRoots("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: path}, b, func() *policy.Policy { return nil }, say)
 			})
 			if b.PerLoginMFA.Anchors != held {
 				t.Error("an unsafe file replaced the roots in force")
