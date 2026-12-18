@@ -15,6 +15,8 @@ port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same sc
 - `inventory.max_removed_percent` and `inventory.service.verify_key_files`, at SIGHUP
 - the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
 
+A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
+
 **port49d reads a device key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
 port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.
@@ -62,7 +64,7 @@ If a store outage ends a run and a key or policy fault stops the next one, port4
 |---|---|---|
 | <a id="listen"></a>`listen` | string | Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart. |
-| <a id="inventory_file"></a>`inventory_file` | string | Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a policy the file is read once, at start. With a policy, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory. |
+| <a id="inventory_file"></a>`inventory_file` | string | Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | A receipt lets a device send the same token again and still get in. This is how long it stays good after its last use; each use starts the time again. Default `15m`; must be greater than zero and not longer than `receipt_max_age`. After either limit the login fails, with `token_spent` in the log. Needs a restart. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | The longest a receipt lives after the token's first login, however often it is used. Default `2h`; must be greater than zero. Needs a restart. |
 | <a id="context_idle_ttl"></a>`context_idle_ttl` | duration | How long a context with no activity is kept. Default `12h`; must be greater than zero. Needs a restart. |
@@ -293,7 +295,7 @@ If a store outage ends a run and a key or policy fault stops the next one, port4
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. |
+| <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing. |
 | <a id="inventory-service-url"></a>`inventory.service.url` | string | The URL of the inventory service port49d gets its inventory from, in place of `inventory_file`: `https://host[:port]` with no user information, path, query or fragment. Needs a policy. Needs a restart. |
 | <a id="inventory-service-ca_file"></a>`inventory.service.ca_file` | string | Absolute path of the PEM CA that verifies the service's certificate. Required; without it any public CA could vouch for the service. Needs a restart. |
 | <a id="inventory-service-tls_cert_file"></a>`inventory.service.tls_cert_file` | string | Absolute path of port49d's client certificate for the service, presented over mutual TLS. Required. Needs a restart. |

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -227,6 +228,39 @@ func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) 
 		t.Fatal(err)
 	}
 	return path, out.String(), chk.String()
+}
+
+// A port49d with no broker of its own, and no store that port49-broker shares, has no token to accept.
+func TestAConfigNobodyCanLogInWithIsAWarning(t *testing.T) {
+	const line = "nobody can log in through this port49d, because it has no broker and shares no store with one. Add a " +
+		"`broker:` block to run the broker inside port49d, or run port49-broker and set policy: and stores: to the policy " +
+		"file and the etcd it uses"
+	_, start, check := warnedNoPolicy(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
+	if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "warning: "+line+"\n") ||
+		!strings.Contains(check, "a start would go on") {
+		t.Errorf("want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
+	}
+
+	etcd := config.StoresConfig{Session: config.StoreConfig{Backend: config.BackendEtcd}}
+	pol := &config.PolicyConfig{File: "/p.yaml"}
+	for name, c := range map[string]struct {
+		cfg  config.Config
+		said bool
+	}{
+		"nothing":                      {config.Config{}, true},
+		"a policy on the memory store": {config.Config{Policy: pol}, true},
+		"a policy on etcd":             {config.Config{Policy: pol, Stores: etcd}, false},
+		"a broker":                     {config.Config{Policy: pol, Broker: &config.BrokerConfig{}}, false},
+		"port49-broker":                {config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{}, Stores: etcd}, false},
+		"the lab's tokens":             {config.Config{Lab: &config.LabConfig{SeedTokens: []config.SeedToken{{}}}}, false},
+		"a lab: block with no tokens":  {config.Config{Lab: &config.LabConfig{}}, true},
+	} {
+		got := noLoginWarning(c.cfg)
+		if c.said && !slices.Equal(got, []string{line}) || !c.said && len(got) != 0 {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
 }
 
 func TestAnEmptyInventoryIsAWarning(t *testing.T) {

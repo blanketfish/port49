@@ -662,9 +662,9 @@ func TestAPolicyFileMadeUnsafeInPlaceIsRefused(t *testing.T) {
 	}
 }
 
-// With no broker: block SIGHUP still does not end port49d — its default
-// action would take device AAA down — and says it has nothing to reload.
-func TestRunWithNoBrokerSaysSIGHUPDoesNothing(t *testing.T) {
+// With no policy SIGHUP does not end port49d, whose default action would take device AAA down, and says that the
+// inventory and the device keys are the ones from the start: a removed device is still answered.
+func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 	var out syncBuffer
 	defer func(w io.Writer) { stderr = w }(stderr)
 	stderr = &out
@@ -698,7 +698,9 @@ func TestRunWithNoBrokerSaysSIGHUPDoesNothing(t *testing.T) {
 	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, &out, "port49d: SIGHUP: no `broker:` block in the config, so there is no policy to reload")
+	waitFor(t, &out, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because the config has no "+
+		"`broker:` or `policy:` block. port49d still answers a device you removed from the inventory. To load both, restart "+
+		"port49d (with the memory store, a restart ends every session)\n")
 }
 
 // An operator withdrawing a compromised grant reads the summary line and
