@@ -206,6 +206,38 @@ func TestTheInventoryServiceConfigsLoad(t *testing.T) {
 	}
 }
 
+// The compose stack's service config loads with the files that setup.sh writes beside it.
+func TestTheComposeInventoryConfigLoads(t *testing.T) {
+	tr := newTree(t)
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := edkey.EncodeEd25519(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.mkdir("/etc/port49-inventory/signing", 0o700)
+	tr.write("/etc/port49-inventory/signing/signing.key", string(key), 0o600)
+	tr.write("/etc/port49-inventory/netbox-token", "not-a-real-token", 0o600)
+	tr.install("deploy/compose/config/policy.yaml", "/etc/port49-inventory/policy.yaml")
+	svc, err := inventory.Load(tr.install("deploy/compose/config/port49-inventory.yaml", "/etc/port49-inventory/port49-inventory.yaml"))
+	if err != nil {
+		t.Fatalf("port49-inventory.yaml does not load: %v", err)
+	}
+	setup := read(t, "deploy/compose/setup.sh")
+	for _, f := range []string{svc.TLSCertFile, svc.TLSKeyFile, svc.ClientCAFile, svc.PolicyFile} {
+		if name := filepath.Base(f); !strings.Contains(setup, `"$I/`+name+`"`) {
+			t.Errorf("setup.sh doesn't write %s", name)
+		}
+	}
+	// The address that inventory-switch writes into the two other configs.
+	if _, port, _ := net.SplitHostPort(svc.Listen); !strings.Contains(read(t, "deploy/compose/inventory-switch/main.go"), `"https://port49-inventory:`+port+`"`) ||
+		!strings.Contains(read(t, "deploy/compose/compose.inventory.yaml"), "\n  port49-inventory:\n") {
+		t.Errorf("port49d and the broker don't ask where the service listens, %s", svc.Listen)
+	}
+}
+
 // The TLS listener ships commented out, with its port. Uncommented, the file
 // still loads.
 func TestTheTLSListenerIsCommentedOut(t *testing.T) {
@@ -394,7 +426,8 @@ func TestComposeIsPinnedAndHardenedLikeTheChart(t *testing.T) {
 	if want == "" || !strings.Contains(compose, want) {
 		t.Errorf("compose's etcd is not pinned to the chart's %q", want)
 	}
-	for _, svc := range []string{"port49-broker", "port49d"} {
+	compose += read(t, "deploy/compose/compose.inventory.yaml")
+	for _, svc := range []string{"port49-broker", "port49d", "port49-inventory"} {
 		i := strings.Index(compose, "\n  "+svc+":\n")
 		if i < 0 {
 			t.Fatalf("no %s service", svc)

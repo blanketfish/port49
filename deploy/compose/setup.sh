@@ -48,10 +48,83 @@ once() { # source, destination, owner, group, mode
   TMP=
 }
 
+# PORT49_INVENTORY=service (compose.inventory.yaml): port49-inventory gives both processes their
+# devices, so their copies of the configs name it in place of inventory_file.
+conf() { # source, destination
+  if [ "${PORT49_INVENTORY:-}" = service ]; then
+    inventory-switch "$1" > /etc/port49/switched.yaml
+    pub /etc/port49/switched.yaml "$2"
+  else
+    pub "$1" "$2"
+  fi
+}
+devices() { # destination: the file may be gone once port49-inventory has the devices
+  [ "${PORT49_INVENTORY:-}" = service ] && [ ! -e "$C/inventory.yaml" ] || pub "$C/inventory.yaml" "$1"
+}
+need() { # file, what it is
+  [ -s "$1" ] && return 0
+  echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"First sync\" of the docs)" >&2
+  exit 1
+}
+# The key that signs the inventory is made once. With a new one, port49d and the broker refuse
+# every inventory, and the service can't open its own saved ones.
+signing() { # the key's directory, the service's state
+  [ -e "$1/signing.key" ] && return 0
+  if [ -n "$(ls -A "$2" | grep -v -x control.sock || true)" ]; then
+    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume, but its state is there: restore signing.key and signing.pub from your backup to signing/ in that volume" >&2
+    exit 1
+  fi
+  rm -rf "$1" "$1.new"
+  install -d -o "$U" -g "$U" -m 0700 "$1.new"
+  port49d key inventory --dir "$1.new" > /dev/null # its line names the directory before the mv
+  chown "$U:$U" "$1.new/signing.key" "$1.new/signing.pub"
+  mv "$1.new" "$1"
+  echo "setup: made the signing key of port49-inventory; save a copy with your other secrets (the page \"First sync\" of the docs)"
+}
+if [ "${PORT49_INVENTORY:-}" = service ]; then
+  I=/vol/inventory-etc
+  need "$C/port49-inventory.yaml" "the config of port49-inventory"
+  need "$L/etcd/port49-inventory.pem" "the certificate of port49-inventory, from the CA in etcd/ca.pem, with the name port49-inventory"
+  need "$L/etcd/port49-inventory-key.pem" "the key of that certificate"
+  need "$L/inventory" "the directory with the token for NetBox or Nautobot and the CA of its certificate"
+  for f in "$L"/inventory/*; do
+    need "$f" "a file for port49-inventory"
+  done
+  dir "$I"
+  for d in /vol/inventory-state /vol/broker-inventory; do
+    chown "$U:$U" "$d"
+    chmod 0700 "$d"
+  done
+  signing "$I/signing" /vol/inventory-state
+  pub "$C/port49-inventory.yaml" "$I/port49-inventory.yaml"
+  pub "$C/policy.yaml" "$I/policy.yaml"
+  pub "$L/etcd/ca.pem" "$I/etcd-ca.pem"
+  pub "$L/etcd/port49-inventory.pem" "$I/server.pem"
+  key "$L/etcd/port49-inventory-key.pem" "$I/server-key.pem"
+  # the tokens and the CAs of NetBox or Nautobot, under the names they have in local/
+  for f in "$L"/inventory/*; do
+    case "$f" in
+      *-key.pem) key "$f" "$I/$(basename "$f")" ;;
+      *.pem) pub "$f" "$I/$(basename "$f")" ;;
+      *) key "$f" "$I/$(basename "$f")" ;;
+    esac
+  done
+  dir /vol/port49d-etc /vol/broker-etc
+  pub "$I/signing/signing.pub" /vol/port49d-etc/inventory-signing.pub
+  pub "$I/signing/signing.pub" /vol/broker-etc/inventory-signing.pub
+fi
+# `docker compose run --rm setup setup.sh inventory` ends here: the configs that port49d and the
+# broker run with stay as they are, so a restart of one of them doesn't switch it.
+if [ "${1:-}" = inventory ]; then
+  [ "${PORT49_INVENTORY:-}" = service ] || { echo "setup: compose.inventory.yaml isn't in use: put COMPOSE_FILE=compose.yaml:compose.inventory.yaml into .env" >&2; exit 1; }
+  echo "setup: the files of port49-inventory are written; port49d and the broker are unchanged"
+  exit 0
+fi
+
 dir /vol/port49d-etc/etcd /vol/port49d-etc/secrets
-pub "$C/port49d.yaml" /vol/port49d-etc/port49d.yaml
+conf "$C/port49d.yaml" /vol/port49d-etc/port49d.yaml
 pub "$C/policy.yaml" /vol/port49d-etc/policy.yaml
-pub "$C/inventory.yaml" /vol/port49d-etc/inventory.yaml
+devices /vol/port49d-etc/inventory.yaml
 pub "$L/etcd/ca.pem" /vol/port49d-etc/etcd/ca.pem
 pub "$L/etcd/port49d.pem" /vol/port49d-etc/etcd/port49d.pem
 key "$L/etcd/port49d-key.pem" /vol/port49d-etc/etcd/port49d-key.pem
@@ -70,9 +143,9 @@ for k in /vol/port49d-keys/*; do
 done
 
 dir /vol/broker-etc/etcd /vol/broker-etc/broker /vol/broker-etc/secrets
-pub "$C/port49-broker.yaml" /vol/broker-etc/port49-broker.yaml
+conf "$C/port49-broker.yaml" /vol/broker-etc/port49-broker.yaml
 pub "$C/policy.yaml" /vol/broker-etc/policy.yaml
-pub "$C/inventory.yaml" /vol/broker-etc/inventory.yaml
+devices /vol/broker-etc/inventory.yaml
 pub "$L/etcd/ca.pem" /vol/broker-etc/etcd/ca.pem
 pub "$L/etcd/port49-broker.pem" /vol/broker-etc/etcd/port49-broker.pem
 key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem

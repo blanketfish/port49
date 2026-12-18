@@ -473,7 +473,7 @@ image-check: image
 # Docker with Compose v2.24.4+; behind the `compose` tag so `go test ./...`
 # never needs Docker.
 compose-smoke:
-	go test -tags compose ./tests/compose/ -count=1 -v -timeout 20m
+	go test -tags compose ./tests/compose/ -count=1 -v -timeout 35m
 
 # The design 12 failure matrix on the compose stack (plan 12c, Task 9), CI only: it
 # refuses on a host with a security key attached (shapetest.RefuseOnKeyHost).

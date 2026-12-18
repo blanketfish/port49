@@ -125,12 +125,14 @@ func TestNoSecretRefOrEnvironmentEntryIsAnEnvironmentSecret(t *testing.T) {
 			t.Error(c)
 		}
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "compose.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range envEntries("compose.yaml", parse(t, "compose.yaml", body)) {
-		t.Error(c)
+	for _, name := range []string{"compose.yaml", "compose.inventory.yaml"} {
+		body, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range envEntries(name, parse(t, name, body)) {
+			t.Error(c)
+		}
 	}
 }
 
@@ -171,17 +173,23 @@ stores:
 }
 
 // onceFunc is setup.sh's once(), extracted, so its cases run with no Docker.
-func onceFunc(t *testing.T) string {
+func onceFunc(t *testing.T) string { return setupFunc(t, "once") }
+
+// setupFunc is the function name of setup.sh.
+func setupFunc(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile("../../deploy/compose/setup.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(b)
-	i := strings.Index(s, "once() {")
+	i := strings.Index(s, name+"() {")
+	if i < 0 {
+		t.Fatalf("setup.sh has no %s() function", name)
+	}
 	j := strings.Index(s[i:], "\n}\n")
-	if i < 0 || j < 0 {
-		t.Fatal("setup.sh has no once() function")
+	if j < 0 {
+		t.Fatalf("setup.sh has no %s() function", name)
 	}
 	return s[i : i+j+3]
 }
@@ -268,5 +276,59 @@ func TestTheSmokePrintsTheComposeLogsThroughTheSecretFilter(t *testing.T) {
 	}
 	if !regexp.MustCompile(`docker compose logs`).Match(src) {
 		t.Error("the smoke no longer prints the compose logs; update this check")
+	}
+}
+
+// setup.sh makes the key that signs the inventory once. A key that is gone while the service has state stops the stack: with a
+// new one, port49d and the broker would refuse every inventory.
+func TestSetupMakesTheSigningKeyOnce(t *testing.T) {
+	d := t.TempDir()
+	bin, keys, state := filepath.Join(d, "bin"), filepath.Join(d, "signing"), filepath.Join(d, "state")
+	for _, p := range []string{bin, state} {
+		if err := os.Mkdir(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// port49d key inventory --dir DIR, with a new text at each call.
+	fake := "#!/bin/sh\necho x >> " + d + "/calls\nfor f in signing.key signing.pub; do cat " + d + "/calls > \"$4/$f\"; done\n"
+	if err := os.WriteFile(filepath.Join(bin, "port49d"), []byte(fake), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	run := func() (string, error) {
+		cmd := exec.Command("sh", "-c", "set -eu\nU=$(id -u)\n"+setupFunc(t, "signing")+`signing "$1" "$2"`, "sh", keys, state)
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	key := func() string {
+		raw, err := os.ReadFile(filepath.Join(keys, "signing.key"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	if out, err := run(); err != nil {
+		t.Fatalf("a first start: %v: %s", err, out)
+	}
+	first := key()
+	if err := os.WriteFile(filepath.Join(state, "published.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(); err != nil || key() != first {
+		t.Fatalf("another up made another key: %v: %s", err, out)
+	}
+	if err := os.Remove(filepath.Join(keys, "signing.key")); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run()
+	if _, gone := os.Stat(filepath.Join(keys, "signing.key")); err == nil || gone == nil || !strings.Contains(out, "restore signing.key and signing.pub from your backup") {
+		t.Fatalf("a lost key with state: %v: %s", err, out)
+	}
+	// A start that ended before anything was published leaves at most the socket.
+	if err := os.Rename(filepath.Join(state, "published.json"), filepath.Join(state, "control.sock")); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(); err != nil || key() == first {
+		t.Fatalf("a lost key without state: %v: %s", err, out)
 	}
 }
