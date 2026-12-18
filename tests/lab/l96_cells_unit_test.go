@@ -814,13 +814,23 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		if slices.Index(cmds, "aaa authorization console") != len(cmds)-1 {
 			t.Errorf("%s: `aaa authorization console` is not the last command of the file", name)
 		}
-		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console", "with or without the console login lines already on the device", "refused while port49d is up until the `line con 0` lines are in"} {
+		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console", "with or without the console login lines already on the device", "refused while port49d is up until the `line con 0` lines are in",
+			// The back-out leaves the console login lines (L97 measured it that way) and says why.
+			"Leave `aaa authentication login CONSOLE local` and `login authentication CONSOLE` in place",
+			"the console login goes to port49 and is refused while port49d is up",
+			// The comment is about this block, not the whole file.
+			"before this block",
+			// A paste that stops before the console block at the end of the file.
+			"stops before the console block"} {
 			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
 				t.Errorf("%s: the comment lacks %q", name, w)
 			}
 		}
-		// The back-out starts with the line pasted last.
 		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
+		if strings.Contains(flat, "then `no login authentication CONSOLE`") || strings.Contains(flat, "then the lists with `no`") {
+			t.Errorf("%s: the back-out still takes the console login lines off", name)
+		}
+		// The back-out starts with the line pasted last.
 		if i, j := strings.Index(flat, "no aaa authorization console"), strings.Index(flat, "no authorization exec CONSOLE"); i < 0 || (j >= 0 && j < i) {
 			t.Errorf("%s: the back-out must start with `no aaa authorization console`", name)
 		}
