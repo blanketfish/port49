@@ -945,6 +945,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	var startFrom string
 	var verifyKeysAtStart []ed25519.PublicKey
 	var client *inventory.Client
+	var moved movedFrom
+	var onFile bool
+	var movedErr error
 	if cfg.InventoryService != nil {
 		// Spec §10, cold start: a copy, or the service; until one, no
 		// listener and /readyz 503 (Decided 5). The verify keys and the
@@ -963,6 +966,14 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// age: NaN, never the 0 that reads as fresh, for however long the
 		// wait lasts. The reloader dates it from the document it starts from.
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
+		moved, onFile, movedErr = lastFile(cfg)
+		sayMoved(cfg, moved, onFile, movedErr)
+	}
+	if onFile {
+		useStart([]admission.Inventory{moved.inv})
+		cfg.Inventory, inventoryRaw, inventoryAtStart = moved.inv, moved.raw, moved.version
+		inventoryFrom = "the inventory of the last run"
+	} else if cfg.InventoryService != nil {
 		picks, err := coldCopies(ctx, procOf(cfg), cfg.InventoryService, verifyKeysAtStart, client, m, rd)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -1636,6 +1647,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// in force (#86), before the fetcher or any swap can move it.
 		r.startDocument(startDoc, startFrom)
 		r.baseline, r.lastPolicy = baselinePath(cfg), readLastPolicy(cfg)
+		r.fileUncompared = movedErr != nil
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
@@ -1645,7 +1657,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			})
 		}
 		r.mfaUnavailable, r.adminTouch = mfaUnavailable, adminTouch
-		r.inventory, r.cfgPath = inventoryAtStart, cfgPath
+		r.inventory, r.cfgPath, r.onFile = inventoryAtStart, cfgPath, onFile
 		r.lastRun = &lastRunKeeper{cfg: cfg, policyRefused: files.policyOf, inventoryRefused: files.inventoryOf,
 			inventoryRaw: inventoryRaw, inventoryVersion: inventoryAtStart}
 		r.keepLastRun()

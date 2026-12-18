@@ -32,6 +32,8 @@ type distrust struct {
 	// unsplit is set where the service can be trusted, but the new policy doesn't load over the old inventory: nobody can tell
 	// which changes are the policy's, and the service didn't count those.
 	unsplit bool
+	// first is set for the first inventory from the service after an inventory_file: the service had nothing to compare it with.
+	first bool
 }
 
 // checkConnections refuses changes over l's limit, unless they are the list that l.AllowChanges names; for that list it
@@ -55,6 +57,9 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 			"Logins go on as before. The reason: " + tooMany + ". If nobody planned this, undo the edit. If it is planned, check " +
 			"the file with `port49 inventory diff`, then " + allow + ", and change the devices: their logins fail until they " +
 			"match. " + startsUnchecked)
+	case d.first:
+		return "", errors.New(tooMany + ". If the new values are wrong, correct them in your source of truth or in the policy. If they are right, " +
+			allow + ", and change the devices: their logins fail until they match")
 	case d.wentBack > 0:
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key or an address they no longer "+
@@ -154,7 +159,9 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 	if doc == nil {
 		t.kept = append(slices.Clone(byPolicy), byInventory...)
 		t.fileBack, byInventory = r.keysBefore.WaysBack(byInventory, pol, now)
-	} else if d = (distrust{service: true, wentBack: r.wentBack}); d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
+	} else if d = (distrust{service: true, wentBack: r.wentBack, first: r.onFile}); d.first {
+		// Nobody has counted these.
+	} else if d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
 		if d.unsplit = base == nil; !d.unsplit {
 			byInventory = nil // the service counted
 		}
@@ -358,7 +365,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	var fileBack []bundle.ConnectionChange
 	if r.cfg.InventoryService != nil {
 		kept = byPolicy
-		if r.wentBack == 0 && r.docPolicy == pol.Source {
+		if r.wentBack == 0 && r.docPolicy == pol.Source && !r.fileUncompared {
 			byInventory = nil // the service counted
 		}
 	} else {

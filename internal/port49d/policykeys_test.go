@@ -445,11 +445,14 @@ func TestAStartKnowsThePolicysChangeWhateverTheInventoryChanged(t *testing.T) {
 	for name, c := range map[string]struct {
 		policy, inventory string
 		copy              bool
+		uncompared        bool    // the last run's inventory_file couldn't be used
 		want              float64 // with a service that counted its own
 	}{
-		"the policy, and rack":               {roomToCore(), file.String(), true, 20},
-		"the policy, and rack, with no copy": {roomToCore(), file.String(), false, 0},
-		"the inventory alone":                {sitePolicy, siteFile(atSite("core", 1, 20)...), true, 0},
+		"the policy, and rack":               {roomToCore(), file.String(), true, false, 20},
+		"the policy, and rack, with no copy": {roomToCore(), file.String(), false, false, 0},
+		"the inventory alone":                {sitePolicy, siteFile(atSite("core", 1, 20)...), true, false, 0},
+		// The service counted nothing: this was its first inventory here.
+		"the inventory alone, after a file that can't be used": {sitePolicy, siteFile(atSite("core", 1, 20)...), true, true, 20},
 	} {
 		rig := splitRig(t, sitePolicy, 20)
 		next := rig.startAgain(t, c.policy, c.inventory)
@@ -458,11 +461,12 @@ func TestAStartKnowsThePolicysChangeWhateverTheInventoryChanged(t *testing.T) {
 			next.r.lastPolicy = nil
 		}
 		rig.with(func() { rig.r.keepBaseline(bundle.BaselineOf(rig.b.Policy.Load(), rig.now)) }) // as the last run left it
+		next.r.fileUncompared = c.uncompared
 		next.diffAtStart()
 		if got := unconfirmed(next); got != c.want {
 			t.Errorf("%s: gauge %v, want %v: %s", name, got, c.want, next.out.String())
 		}
-		if back := len(next.r.keysBefore["sw1"]) > 0; back != (c.want > 0) {
+		if back := len(next.r.keysBefore["sw1"]) > 0; back != (c.want > 0 && !c.uncompared) {
 			t.Errorf("%s: the way back is remembered: %t", name, back)
 		}
 	}

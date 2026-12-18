@@ -51,6 +51,12 @@ How to limit the risk:
 | Use it for | a lab, a small fleet, CI, `port49 explain` against a device that does not exist | a fleet whose source of truth is a NetBox or a Nautobot |
 | A bad source | the previous inventory keeps serving | the service keeps publishing the last good bundle, and port49d keeps the one it holds |
 
+**Moving from the file to the service:** after the restart, port49d and port49-broker go on with the devices of your old
+file until the service answers. They compare its first inventory with them, under the limits on
+[removed devices](#a-deliberate-large-removal) and [changed keys and addresses](#changed-keys). Over a limit they keep
+the old devices and raise `port49_inventory_bundle_refused`. The log names the devices and says how to allow the change. On
+a first installation there is nothing to compare, and the service's inventory applies at once.
+
 port49d takes exactly one: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at
 start. Both need a policy: the bundle port49d serves is built from the inventory and the policy together.
 
@@ -841,6 +847,8 @@ it is:
   `inventory.allow_changes` as above.
 - **The service's sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back
   in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.
+- **It is the first inventory after an `inventory_file`.** The service had nothing to compare it with. If the new values are right, use
+  `inventory.allow_changes` as above. If not, correct them in the source of truth.
 - **port49d and the service have different policies.** Give both the same one. port49d then tries the inventory again.
 
 What isn't counted is [the same as in the service](#held-changes).

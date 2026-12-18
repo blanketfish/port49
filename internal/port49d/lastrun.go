@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -24,7 +25,7 @@ const lastRunVersion = 1
 type lastRun struct {
 	Version   int      `json:"version"`
 	Policy    keptFile `json:"policy"`
-	Inventory keptFile `json:"inventory"` // empty with inventory.service
+	Inventory keptFile `json:"inventory"` // empty once an inventory from inventory.service is in force
 }
 
 // keptFile is one of the two: the version in force, which the copy must have, and the file refused since.
@@ -38,10 +39,24 @@ type refusedFile struct {
 	Why     string `json:"why"`     // redacted, as the log said it
 }
 
-func lastRunPath(cfg config.Config) string    { return cfg.Accounting.SpoolPath + ".last_run.json" }
-func lastPolicyPath(cfg config.Config) string { return cfg.Accounting.SpoolPath + ".last_policy.yaml" }
-func lastInventoryPath(cfg config.Config) string {
-	return cfg.Accounting.SpoolPath + ".last_inventory.yaml"
+func lastRunPath(cfg config.Config) string       { return keptPath(cfg, "last_run.json") }
+func lastPolicyPath(cfg config.Config) string    { return keptPath(cfg, "last_policy.yaml") }
+func lastInventoryPath(cfg config.Config) string { return keptPath(cfg, "last_inventory.yaml") }
+
+// keptPath is where baselinePath keeps its file too. port49-broker keeps no policy: its start has a guard of its own.
+func keptPath(cfg config.Config, name string) string {
+	if procOf(cfg) == "port49-broker" {
+		return filepath.Join(config.BrokerStateDir(cfg.Broker), name)
+	}
+	return cfg.Accounting.SpoolPath + "." + name
+}
+
+// keptIn names the setting of keptPath's directory.
+func keptIn(cfg config.Config) string {
+	if procOf(cfg) == "port49-broker" {
+		return "broker.state_dir "
+	}
+	return "accounting.spool_path's directory "
 }
 
 // readKept is the file at path, which port49d wrote itself, or fs.ErrNotExist. One that another user owns or can write is
@@ -253,22 +268,26 @@ func (r *reloader) keepLastRun() {
 		return
 	}
 	pol := r.live.Load()
-	want := lastRun{Version: lastRunVersion, Policy: keptFile{InForce: pol.Source, Refused: k.policyRefused}}
-	if r.cfg.InventoryService == nil {
+	broker := r.procName() == "port49-broker"
+	want := lastRun{Version: lastRunVersion}
+	if !broker {
+		want.Policy = keptFile{InForce: pol.Source, Refused: k.policyRefused}
+	}
+	if r.cfg.InventoryService == nil || r.onFile {
 		want.Inventory = keptFile{InForce: r.inventory, Refused: k.inventoryRefused}
 	}
-	if !k.failed && sameKept(want.Policy, k.written.Policy) && sameKept(want.Inventory, k.written.Inventory) {
+	if !k.failed && want.Version == k.written.Version && sameKept(want.Policy, k.written.Policy) && sameKept(want.Inventory, k.written.Inventory) {
 		return
 	}
 	err := func() error {
 		// The copies first: until the record names them, a start doesn't use them.
-		if k.failed || want.Policy.InForce != k.written.Policy.InForce {
-			if err := writeOwnerOnlyAs("accounting.spool_path's directory ", lastPolicyPath(k.cfg), pol.Raw()); err != nil {
+		if !broker && (k.failed || want.Policy.InForce != k.written.Policy.InForce) {
+			if err := writeOwnerOnlyAs(keptIn(k.cfg), lastPolicyPath(k.cfg), pol.Raw()); err != nil {
 				return err
 			}
 		}
 		if v := want.Inventory.InForce; v != "" && v == k.inventoryVersion && (k.failed || v != k.written.Inventory.InForce) {
-			if err := writeOwnerOnlyAs("accounting.spool_path's directory ", lastInventoryPath(k.cfg), k.inventoryRaw); err != nil {
+			if err := writeOwnerOnlyAs(keptIn(k.cfg), lastInventoryPath(k.cfg), k.inventoryRaw); err != nil {
 				return err
 			}
 		}
@@ -276,7 +295,7 @@ func (r *reloader) keepLastRun() {
 		if err != nil {
 			return err
 		}
-		return writeOwnerOnlyAs("accounting.spool_path's directory ", lastRunPath(k.cfg), raw)
+		return writeOwnerOnlyAs(keptIn(k.cfg), lastRunPath(k.cfg), raw)
 	}()
 	if err == nil {
 		k.written, k.failed = want, false
@@ -285,6 +304,11 @@ func (r *reloader) keepLastRun() {
 	if !k.failed {
 		k.failed = true
 		_ = os.Remove(lastRunPath(k.cfg)) // an old record could bring an old policy back
+		if broker {
+			r.sayf("port49-broker can't save the inventory that it uses (%s). It goes on. Until it can, don't move it from inventory_file to "+
+				"inventory.service: it would take the service's first inventory without the limit on removed devices\n", oneLine(err))
+			return
+		}
 		r.sayf("port49d can't save the policy and the inventory that it uses (%s). Logins go on. Until it can, a restart takes the files on "+
 			"disk, also one that port49d refused\n", oneLine(err))
 	}
@@ -299,7 +323,7 @@ const startsUnchecked = "A port49d that starts now takes the file without this c
 
 // atRestart is line, a refusal, with what a restart does where port49d keeps what it has in force.
 func (r *reloader) atRestart(line string) string {
-	if r.lastRun == nil || r.lastRun.failed {
+	if r.lastRun == nil || r.lastRun.failed || r.procName() == "port49-broker" {
 		return line
 	}
 	return strings.NewReplacer(

@@ -6291,7 +6291,7 @@ may change so.
   keeps the one in force in `sequence_went_back`, beside its copy in `inventory.service.state_dir`, so a restart doesn't forget
   it. The file goes when a document is applied or the one in force is confirmed. One that can't be read counts as noticed.
   port49d starts and serves as ever where the file can't be read or written, and a line says so. Not noticed: a service restored while port49d is down, whose sequence is higher again by then, and a start without a persisted
-  copy, which has nothing to compare with. A start with an `inventory_file` refuses nothing (decision 65, below).
+  copy, which has nothing to compare with, except after an `inventory_file` (decision 68, below). A start with an `inventory_file` refuses nothing (decision 65, below).
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
@@ -6404,8 +6404,16 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - Whoever can write as port49d's own user could plant a policy for the next start there, also where the policy file itself is read-only, as a
   ConfigMap is. Accepted: the start says that it uses the copy, the refusal alert fires, and the real file is judged again within two reads.
   A signature would not help, since its key would belong to the same user.
-- `port49-broker` judges its start by the bundle last judged and keeps no such copy. The service's document isn't covered: `state_dir` has the
+- `port49-broker` judges its start by the bundle last judged, so it keeps no copy of the policy. The service's document isn't covered: `state_dir` has the
   persisted one.
+- **The first inventory from the service is compared with the `inventory_file` before it** (decision 68, #177). The service has nothing earlier to
+  compare it with. port49d keeps the file in force as above, and `port49-broker` keeps it too, with its record, in `broker.state_dir`. A start
+  with `inventory.service` whose last run used a file goes on with that file, whatever copies `state_dir` and `mirror_dir` hold, and doesn't wait for the service. The service's document then has to
+  pass `max_removed_percent`, and in port49d `max_connection_changes` whatever its `policy_sha256`, like a reload. Refused, the file stays in force, also over restarts,
+  `port49_inventory_bundle_refused` is 1, and the line names the reason, the missing devices and how to allow it. Once a document is in force, the
+  record of the file goes. Without a record, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
+  the policy, the start takes the service's inventory, says that it was not compared, and port49d counts changes of keys from its baseline in
+  `port49_connection_changes_unconfirmed`.
 - The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.
 
 **The inventory file is privilege-granting, and read as the policy file is.** Its attributes and
@@ -12804,6 +12812,13 @@ same, so ruling 7 of decision 64 holds, and an edit that takes access away isn't
 old device, also when the same edit gives it to another one. Giving it away would be a way around the limit, and lock out many devices at once. The price:
 if both have the same shared key, whoever may log in to the old device gets into the one that has the address now, with the old one's rights, as before the edit. So
 that pages at once, and the line names both. Three devices or fewer go straight through, so an ordinary swap of two never gets there, unless something is held already.
+
+**68. The first inventory from the service has to pass the limits** (#177, 2026-12-18). Moving from an `inventory_file` to the service could give every
+device another key, or drop most of them, with no word from anyone: the service had nothing to compare with, and port49d left the count to it. Ruling 1:
+port49d and the broker start on the file they used last, and judge the service's first inventory as a reload. So the move also needs no service that
+answers at once. Ruling 2: the limits are the ones that exist, and so are the ways to allow a change. Ruling 3: a first installation has no earlier
+inventory and goes straight through. Ruling 4: a copy from an earlier time with the service doesn't win over a file used since.
+The price: until the first inventory passes, removals in the source of truth wait. The line and the alert say so.
 
 ## 14. Required test assertions
 
