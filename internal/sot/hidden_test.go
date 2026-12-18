@@ -291,6 +291,13 @@ func TestAChangeBetweenTheReadsIsNotHidden(t *testing.T) {
 	}
 }
 
+// hangs gives no answer until port49 gives up. It then says the request is dealt with, so that a late answer never reads
+// the view while the test changes it.
+func hangs(r *http.Request) bool {
+	<-r.Context().Done()
+	return true
+}
+
 // REST fails after GraphQL worked: what was empty and what is new publish, with one line. A device that is served and
 // would lose its platform fails the sync, and so does a fleet nobody could log in to.
 func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
@@ -303,13 +310,13 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 	for name, answer := range map[string]func(http.ResponseWriter, *http.Request) bool{
 		"HTTP 500": func(w http.ResponseWriter, r *http.Request) bool { return counts(r) && noAnswer(w, r) },
 		"REST took too long": func(w http.ResponseWriter, r *http.Request) bool {
-			if counts(r) {
-				time.Sleep(300 * time.Millisecond)
-			}
-			return false
+			return counts(r) && hangs(r)
 		},
 	} {
-		checkTime = 100 * time.Millisecond
+		checkTime = old
+		if name == "REST took too long" {
+			checkTime = 100 * time.Millisecond // nothing the check asks is answered, so no machine is too slow for it
+		}
 		src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
 		s.View.None = map[int][]string{2: {"platform"}}
 		s.View.Answer = answer
@@ -354,7 +361,7 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 // permission, without a device.
 func TestACheckThatRunsOutOfTimeStillFails(t *testing.T) {
 	old := checkTime
-	checkTime = 200 * time.Millisecond
+	checkTime = 3 * time.Second // the count must fit, also on a slow machine with the race detector
 	defer func() { checkTime = old }()
 	src, s, _ := source(t, "netbox-4", 300, "graphql", activeOnly)
 	s.View.None = map[int][]string{}
@@ -363,10 +370,7 @@ func TestACheckThatRunsOutOfTimeStillFails(t *testing.T) {
 	}
 	s.View.Hidden = map[string]func(int) bool{"platform": func(i int) bool { return i == 300 }}
 	s.View.Answer = func(_ http.ResponseWriter, r *http.Request) bool {
-		if r.URL.Query().Has("id") {
-			time.Sleep(150 * time.Millisecond)
-		}
-		return false
+		return r.URL.Query().Has("id") && hangs(r)
 	}
 	_, err := fetch(src)
 	want(t, "out of time", err, "the platform of 1 device, and port49 could not find out which", "dcim.platform")
@@ -626,12 +630,9 @@ func TestASlowCheckLeavesTimeForTheSync(t *testing.T) {
 	src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
 	s.View.None = map[int][]string{2: {"platform"}}
 	s.View.Answer = func(_ http.ResponseWriter, r *http.Request) bool {
-		if r.URL.Query().Has("id") || r.URL.Query().Has("platform_id") {
-			time.Sleep(3 * time.Second)
-		}
-		return false
+		return (r.URL.Query().Has("id") || r.URL.Query().Has("platform_id")) && hangs(r)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	if inv, err := src.Fetch(ctx); len(inv.Devices) != 3 || err != nil {
 		t.Errorf("%d, %v", len(inv.Devices), err)

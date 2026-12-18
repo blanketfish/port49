@@ -383,6 +383,8 @@ show only the machines you log in to through port49.
   100 network devices, a sync that loses all 100 devices isn't refused. Taking the servers out again is refused until you
   [raise the limits](#a-deliberate-large-removal).
 - In Nautobot, a tag is made for certain content types. Virtual machines need one that has them among its content types.
+  With another tag Nautobot gives no error, so port49 finds no machine. The log then says `virtual_machines.filter keeps no
+  virtual machine`. The sync goes on, so you can also tag the first machine later.
 - The source's `map`, `addresses`, `platform_aliases` and transport settings apply to virtual machines too. Each one needs
   a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.
 - `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the
