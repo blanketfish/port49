@@ -228,3 +228,63 @@ func TestL97NoSecretOpenedHasItsOwnSentence(t *testing.T) {
 		t.Errorf("who and which list: %q", g.NoSecret)
 	}
 }
+
+// The row verdict itself carries the warning when any s-* cell opened, so it is not read past in the cell list.
+func TestL97RowVerdictWarnsWhenTheNoSecretPassOpened(t *testing.T) {
+	for _, lock := range []string{"s-old-low-stopped", "s-def-ssh-stopped", "s-new-low-stopped"} {
+		cells := bsCells(lock)
+		g := gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+		got := l97VerdictText(g, cells)
+		want := "WARNING: with no enable secret set, the console or SSH opened in: " + lock + ". Set an enable secret first."
+		if !strings.Contains(got, want) || !strings.Contains(got, "row verdict: "+g.Verdict) {
+			t.Errorf("%s: %q", lock, got)
+		}
+	}
+	cells := bsCells("")
+	if got := l97VerdictText(gradeL97(l97Run{Platform: "iosxe", Cells: cells}), cells); strings.Contains(got, "WARNING") {
+		t.Errorf("nothing opened: %q", got)
+	}
+	// Two cells opened: both are named.
+	cells = bsCells("s-old-low-stopped")
+	for i := range cells {
+		if cells[i].ID == "s-new-ssh-stopped" {
+			cells[i].Enable, cells[i].Prompts = "raised", 0
+		}
+	}
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	if got := l97VerdictText(g, cells); !strings.Contains(got, "s-old-low-stopped, s-new-ssh-stopped") {
+		t.Errorf("both cells: %q", got)
+	}
+}
+
+// The fixed text before the no-secret answer says which cells do not move the row.
+func TestL97NoSecretNoteNamesTheCellsThatDoNotMoveTheRow(t *testing.T) {
+	if !strings.Contains(l97NoSecretNote, "s-def-*") || !strings.Contains(l97NoSecretNote, "s-old-*") || !strings.Contains(l97NoSecretNote, "does not move the row") {
+		t.Fatalf("note: %q", l97NoSecretNote)
+	}
+}
+
+// A cell that was asked for a password and took an empty answer is not described as "asked for no password": the sentence
+// and the cell list use the cell's own words.
+func TestL97NoSecretSummaryUsesTheCellsOwnWords(t *testing.T) {
+	asked := nsXE("s-new-low-stopped", "low", ">", "raised", 1) // asked for a password, took the empty answer
+	none := nsXE("s-new-ssh-stopped", "low", ">", "raised", 0)  // never asked
+	cells := []l96Obs{asked, none}
+	graded := []l96Cell{gradeL97Cell(asked, l97Run{Platform: "iosxe", Control: l97Control{true, true}}), gradeL97Cell(none, l97Run{Platform: "iosxe", Control: l97Control{true, true}})}
+	got := l97NoSecretSummary(cells, graded)
+	if strings.Contains(got, "WITH NO PASSWORD") || strings.Contains(got, "and was asked for no password") {
+		t.Errorf("a cell that was asked is described as not asked: %q", got)
+	}
+	if !strings.Contains(got, "asked for a password and took an empty answer") || !strings.Contains(got, "reached privileged mode with no password asked") {
+		t.Errorf("the cells' own words are missing: %q", got)
+	}
+}
+
+// The note's key lists the IOS XE cells that must be measured, the new ones included.
+func TestL97ReadingNoteListsTheIOSXECellsThatMustBeMeasured(t *testing.T) {
+	for _, want := range []string{"fo-*, e-*, ee-*, el-*, s-* and k-*"} {
+		if !strings.Contains(l97ReadingNote, want) {
+			t.Errorf("the reading note lacks %q", want)
+		}
+	}
+}

@@ -976,7 +976,7 @@ func (x *l96Env) l97Finish(run l97Run) {
 		x.n.fact("Answer, the new enable line last: " + g.EnableLast)
 	}
 	if g.NoSecret != "" {
-		x.n.fact("Answer, IOS XE with the enable secret taken off (the secret is proved absent before and after each list's cells, the answers not kept; the control is the level-1 account with the secret back: the right one raises, a wrong one is refused). s-def-* is the device with no enable line, so its answer is the device's own and does not move the row: " + g.NoSecret)
+		x.n.fact(l97NoSecretNote + g.NoSecret)
 	}
 	if g.OldOrder != "" {
 		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)
@@ -992,11 +992,7 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if un := l97UnsettledAnswerCells(g, run.Cells, x.sel); len(un) > 0 {
 		x.t.Errorf("L97 on %s: cells the answers rest on were NOT MEASURED, whatever the row verdict: %s", x.sel, strings.Join(un, ", "))
 	}
-	verdict := "row verdict: " + g.Verdict + orWhy(g.Why)
-	if g.Summary != "" {
-		verdict += "; " + g.Summary
-	}
-	x.n.cell("L97", g.Verdict, verdict, "")
+	x.n.cell("L97", g.Verdict, l97VerdictText(g, run.Cells), "")
 	if g.Verdict == l96NotMeasured {
 		x.t.Errorf("L97 is NOT MEASURED on %s: %s", x.sel, g.Why)
 	}

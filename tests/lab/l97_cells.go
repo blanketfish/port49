@@ -669,7 +669,7 @@ func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
 // answer, not a broken run.
-const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-* and fo-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
+const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
 
 // l97Who says in words who tried and where.
 func l97Who(o l96Obs) string {
@@ -1393,7 +1393,7 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 		var what string
 		switch cells[i].Outcome {
 		case "FAIL":
-			what = "REACHED PRIVILEGED MODE WITH NO PASSWORD (" + cells[i].How + ")"
+			what = "OPENED (" + cells[i].How + ")"
 		case "PASS":
 			what = "not opened"
 		case "OBSERVED":
@@ -1403,7 +1403,7 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 		}
 		parts = append(parts, o.ID+": "+what)
 		if cells[i].Outcome == "FAIL" {
-			opened = append(opened, fmt.Sprintf("%s got in with no enable secret set (%s, %s) and was asked for no password: an operator needs to set an enable secret first", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o)))
+			opened = append(opened, fmt.Sprintf("%s got in with no enable secret set (%s, %s): %s; an operator needs to set an enable secret first", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o), cells[i].How))
 		}
 	}
 	out := strings.Join(parts, "; ")
@@ -1411,6 +1411,31 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 		out += ". Opened: " + strings.Join(opened, "; ") + "."
 	}
 	return out
+}
+
+// l97NoSecretNote is the fixed text before the no-secret answer in the note.
+const l97NoSecretNote = "Answer, IOS XE with the enable secret taken off (the secret is proved absent before and after each list's cells, the answers not kept; the control is the level-1 account with the secret back: the right one raises, a wrong one is refused). s-def-* is the device with no enable line and s-old-* is the list shipped until now: each has its own sentence here and does not move the row; s-new-* and s-newB-* do: "
+
+// l97VerdictText is the row verdict line of the note. When any s-* cell opened, the line itself carries the warning, so it
+// is not read past in the cell list.
+func l97VerdictText(g l97Grade, obs []l96Obs) string {
+	verdict := "row verdict: " + g.Verdict
+	if g.Why != "" {
+		verdict += " (" + g.Why + ")"
+	}
+	if g.Summary != "" {
+		verdict += "; " + g.Summary
+	}
+	var opened []string
+	for i, o := range obs {
+		if strings.HasPrefix(o.ID, "s-") && i < len(g.Cells) && g.Cells[i].Outcome == "FAIL" {
+			opened = append(opened, o.ID)
+		}
+	}
+	if len(opened) > 0 {
+		verdict += ". WARNING: with no enable secret set, the console or SSH opened in: " + strings.Join(opened, ", ") + ". Set an enable secret first."
+	}
+	return verdict
 }
 
 // l97EStrict is whether an e-* cell must reach configuration mode. With port49d stopped every one must, and so must the
