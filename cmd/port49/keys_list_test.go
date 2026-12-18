@@ -62,7 +62,7 @@ func TestKeysStatusListsEveryDeviceToLogInTo(t *testing.T) {
 	list := func(args []string) []string {
 		t.Helper()
 		var out, errOut bytes.Buffer
-		if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 || errOut.Len() != 0 {
+		if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 || errOut.String() != oneOld {
 			t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
 		}
 		return strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
@@ -85,6 +85,36 @@ func TestKeysStatusListsEveryDeviceToLogInTo(t *testing.T) {
 	renamed := keyUse(at.Add(time.Minute), platform.HideSecrets("Key West 1"), "10.20.0.1", 2)
 	if got := list(keysFleet(t, devices.String(), append(seen, renamed)...)); !slices.Equal(got, want[:1]) {
 		t.Errorf("one unclear, %d names: %q", len(got), got)
+	}
+}
+
+const oneOld = "port49 keys status: 1 device is still on an old key version and is not in this list, because it needs the " +
+	"new key first. Run this without --list to see it.\n"
+
+// An empty list is not a finished rotation: a script that retires the key on one would lock out a device still on it.
+func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	const devices = "  - {name: a, platform: arista_eos, addresses: [10.20.0.1]}\n" +
+		"  - {name: b, platform: arista_eos, addresses: [10.20.0.2]}\n"
+	hidden := platform.HideSecrets("Key West 1")
+	for _, c := range []struct {
+		what       string
+		recs       []decision.Record
+		list, note string
+	}{
+		{"none is", []decision.Record{keyUse(at, "a", "", 3), keyUse(at, "b", "", 3)}, "", ""},
+		{"one is", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3)}, "", oneOld},
+		{"two are, one on a version the policy does not name", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 1)}, "",
+			"port49 keys status: 2 devices are still on an old key version and are not in this list, because they need the new " +
+				"key first. Run this without --list to see them.\n"},
+		{"one is, and is in the list", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
+			keyUse(at.Add(time.Minute), hidden, "10.20.0.1", 2)}, "a\n", ""},
+	} {
+		var out, errOut bytes.Buffer
+		if code := run(slices.Insert(keysFleet(t, devices, c.recs...), 2, "--list"), &out, &errOut); code != 0 ||
+			out.String() != c.list || errOut.String() != c.note {
+			t.Errorf("%s: exit %d, list %q\n%s", c.what, code, out.String(), errOut.String())
+		}
 	}
 }
 

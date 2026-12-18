@@ -474,7 +474,7 @@ port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LO
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
-| `--list` | nothing | print only the names of the devices to log in to once, one a line: each one whose key version the log does not settle |
+| `--list` | nothing | print only the names of the devices to log in to once, one a line: each one whose key version the log does not settle; an empty list does not mean the rotation is done |
 | `--policy` | string | the policy file |
 | `--since` | duration | read only the records within this long of the newest one (default: all) |
 

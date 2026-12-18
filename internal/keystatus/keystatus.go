@@ -81,6 +81,8 @@ type Report struct {
 	Unclear []Unclear
 	// Gone is the devices in Rows that the inventory does not hold.
 	Gone map[string]bool
+	// Old is each device known to be on a version that is not current.
+	Old []string
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
 	Warnings []string
@@ -269,6 +271,9 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		// A name with a part hidden may be a device's that the inventory holds.
 		if !held[name] && !strings.Contains(name, platform.Redacted) {
 			rep.Gone[name] = true
+		}
+		if l := last[name]; rep.Rows[rows[verKey{l.ref, l.version}]].State != "current" {
+			rep.Old = append(rep.Old, name)
 		}
 	}
 	maybe := map[string]bool{}

@@ -135,7 +135,7 @@ func TestKeysStatusSaysWhatItCouldNotRead(t *testing.T) {
 		if want != "" {
 			want = "port49 keys status: " + want
 		}
-		if code := run(slices.Insert(args, 2, "--list"), &out, &errOut); code != 0 || out.Len() != 0 || errOut.String() != want {
+		if code := run(slices.Insert(args, 2, "--list"), &out, &errOut); code != 0 || out.Len() != 0 || errOut.String() != want+oneOld {
 			t.Errorf("%s, --list: exit %d\n%s%s", c.what, code, out.String(), errOut.String())
 		}
 	}

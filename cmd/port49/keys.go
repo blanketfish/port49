@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -59,7 +60,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	files.register(fs)
 	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
 	list := fs.Bool("list", false, "print only the names of the devices to log in to once, one a line: each one whose "+
-		"key version the log does not settle")
+		"key version the log does not settle; an empty list does not mean the rotation is done")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -109,11 +110,28 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		rep.Write(stdout, opt.Now)
 		return 0
 	}
-	for _, name := range rep.LogIn() {
+	logIn := rep.LogIn()
+	for _, name := range logIn {
 		fmt.Fprintln(stdout, name)
 	}
 	for _, warning := range rep.Warnings {
 		fmt.Fprintln(stderr, "port49 keys status:", warning) // stdout is a script's input
+	}
+	// An empty list reads as a finished rotation, and is not one while a
+	// device it leaves out is on an old version.
+	old := 0
+	for _, name := range rep.Old {
+		if !slices.Contains(logIn, name) {
+			old++
+		}
+	}
+	switch {
+	case old == 1:
+		fmt.Fprintln(stderr, "port49 keys status: 1 device is still on an old key version and is not in this list, "+
+			"because it needs the new key first. Run this without --list to see it.")
+	case old > 1:
+		fmt.Fprintf(stderr, "port49 keys status: %d devices are still on an old key version and are not in this list, "+
+			"because they need the new key first. Run this without --list to see them.\n", old)
 	}
 	return 0
 }
