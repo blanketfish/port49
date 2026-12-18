@@ -55,7 +55,8 @@ func binaries() []binary {
 	return []binary{
 		{Name: "port49", Docs: "cmd/port49/commands.go", FlagDirs: []string{"cmd/port49"}, Names: portCommandNames,
 			Intro: "The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, " +
-				"revoke or ask about you go through it. The policy and inventory commands read files and need no broker."},
+				"revoke or ask about you go through it. The policy and inventory commands read files and need no broker. " +
+				"A server's own commands are port49d's and port49-broker's."},
 		{Name: "port49d", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				return tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
@@ -88,14 +89,14 @@ var flagFuncs = map[string]string{
 }
 
 // flagSetNames lists the flag sets a command that is two forms in one takes its flags from.
-var flagSetNames = map[string][]string{"port49d key": {"key sealing", "key device"}}
+var flagSetNames = map[string][]string{"port49d key": {"key sealing", "key device", "key inventory"}}
 
 // clientCommandsAnchors is where docs/site/reference/client-commands.md says more about a command: the
 // exit codes and the output a script reads.
 var clientCommandsAnchors = map[string]string{
 	"port49 token": "port49-token-json", "port49 login": "exit-codes", "port49 ssh": "exit-codes",
 	"port49 hwkey setup": "port49-hwkey", "port49 hwkey status": "port49-hwkey",
-	"port49 store status": "port49-store-status", "port49 revoke": "port49-revoke",
+	"port49 revoke": "port49-revoke",
 }
 
 // Commands lists every command of every binary, in the order the page shows them.

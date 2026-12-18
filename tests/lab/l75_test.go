@@ -266,7 +266,7 @@ func l75Addrs(log string) (api, metrics string) {
 func (b *l75Broker) addr() string { return b.api }
 
 // hang cuts b3 from the directory (or heals it) and answers whether the
-// broker's own `port49 store status` then says so (exit 3 cut, exit 0 healed)
+// broker's own `port49d store-status` then says so (exit 3 cut, exit 0 healed)
 // within the bound: the cut is judged by what the broker reports, not by the
 // proxy's say-so.
 func (b *l75Broker) hang(w *regionWorld, on bool) bool {
@@ -278,7 +278,7 @@ func (b *l75Broker) hang(w *regionWorld, on bool) bool {
 		want, bound = 3, 30*time.Second
 	}
 	for deadline := time.Now().Add(bound); ; time.Sleep(time.Second) {
-		if _, code, _ := w.port49("store", "status", "--metrics", b.metrics); code == want {
+		if _, code, _ := w.storeStatus(b.metrics); code == want {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -1021,7 +1021,7 @@ func l75(t *testing.T, w *regionWorld) []string {
 	// read at once can lag the logout it just took: poll for up to 10s.
 	var scode int
 	status, statusAfter, _ := l75Poll(func() string {
-		out, code, _ := w.port49("store", "status", "--metrics", bs[3].metrics)
+		out, code, _ := w.storeStatus(bs[3].metrics)
 		scode = code
 		return out
 	}, l75OnePending, 10*time.Second, time.Second)

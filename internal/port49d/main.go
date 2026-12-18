@@ -85,6 +85,9 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
+	"store-status": func(a []string) int {
+		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
+	},
 	"init-issuer": func(a []string) int {
 		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
@@ -107,8 +110,8 @@ func subcommandNames(table map[string]func(args []string) int) []string {
 
 // Main runs port49d with args (os.Args[1:]) and returns its exit code.
 func Main(args []string) int {
-	// The subcommands, before the daemon's flags: each reads port49d.yaml and
-	// starts nothing (spec §12; §13 decisions 32, amended, and 35).
+	// The subcommands, before the daemon's flags: each starts nothing, and most
+	// read port49d.yaml (spec §12; §13 decisions 32, amended, and 35).
 	if len(args) > 0 {
 		if cmd, ok := daemonSubcommands[args[0]]; ok {
 			return cmd(args[1:])
@@ -133,8 +136,8 @@ func Main(args []string) int {
 	if fs.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "usage: port49d [--config FILE], "+
 			"port49d init-revocations|init-issuer|rotate-issuer|init-enrollments|export-enrollments [--config FILE], "+
-			"port49d key sealing|device …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
-			"port49d revoke --offline …, or port49d store-roles [--config FILE] (a subcommand comes first)")
+			"port49d key sealing|device|inventory …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
+			"port49d revoke --offline …, port49d store-status [--metrics ADDR], or port49d store-roles [--config FILE] (a subcommand comes first)")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

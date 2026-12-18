@@ -342,6 +342,8 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
+Make the new pair with `port49d key inventory --dir <new dir>`. It refuses a directory that already holds one.
+
 A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list
 carry the same id (one key listed under two paths), the last one listed is what a document is checked against, so list
 each public key once. A document that does not verify is refused with `the document's signature by <id> does not

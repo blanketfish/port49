@@ -150,8 +150,8 @@ names the `sudo -u` line to use, because the files it writes belong to that user
     docker compose start port49-broker
     ```
 
-    `--lift` instead of the principal's revoke lifts it. `port49 store status --metrics 127.0.0.1:9050` reads the
-    broker's stores on the metrics port.
+    `--lift` instead of the principal's revoke lifts it. `port49-broker store-status` reads the
+    broker's stores on its metrics port.
 
 === "Helm"
 

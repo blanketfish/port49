@@ -346,11 +346,6 @@ func argsIdent(e ast.Expr) bool {
 	return ok && id.Name == "args"
 }
 
-// refusedSubcommands are the words port49 dispatches only to refuse them: `port49 directory
-// init-enrollments` and `export` run on the broker host as `port49-broker`, and cmd/port49/directory.go
-// prints that and exits 2.
-var refusedSubcommands = map[string][]string{"directory": {"init-enrollments", "export"}}
-
 func portDispatch(t *testing.T) dispatch {
 	t.Helper()
 	funcs, _ := parseDir(t, "cmd/port49")
@@ -394,17 +389,6 @@ func portDispatch(t *testing.T) dispatch {
 	if len(d.top) < 10 {
 		t.Fatalf("found %d top-level port49 commands: the scan is broken", len(d.top))
 	}
-	// A refused word is a case label in the source (it has a clause that prints where the command
-	// runs and exits 2) but not a command. Each must still be one, so a refusal that is removed or
-	// renamed fails here instead of leaving a stale entry.
-	for top, subs := range refusedSubcommands {
-		for _, sub := range subs {
-			if !d.sub[top][sub] {
-				t.Errorf("port49 %s %s is listed as refused, but the source has no case for it", top, sub)
-			}
-			delete(d.sub[top], sub)
-		}
-	}
 	return d
 }
 
@@ -419,7 +403,7 @@ func inventoryDispatch(t *testing.T) map[string]bool {
 }
 
 // hasSubcommand are the port49 commands whose second word is checked.
-var hasSubcommand = map[string]bool{"policy": true, "platform": true, "store": true, "directory": true,
+var hasSubcommand = map[string]bool{"policy": true, "platform": true, "directory": true,
 	"hwkey": true, "keys": true, "devices": true, "access": true, "grants": true, "inventory": true}
 
 var (
@@ -516,18 +500,18 @@ func TestEveryCommandTheDocsNameExists(t *testing.T) {
 // The scan has to find the commands it is meant to find, or a broken scan would pass every page.
 func TestTheCommandScanReadsTheDispatch(t *testing.T) {
 	port := portDispatch(t)
-	for top, sub := range map[string]string{"policy": "test", "platform": "list", "store": "status", "devices": "check-config",
+	for top, sub := range map[string]string{"policy": "test", "platform": "list", "devices": "check-config",
 		"access": "review", "grants": "remove", "keys": "status", "hwkey": "setup", "inventory": "sync", "directory": "forget"} {
 		if !port.top[top] || !port.sub[top][sub] {
 			t.Errorf("the scan does not find port49 %s %s", top, sub)
 		}
 	}
-	for _, bad := range []string{"trust", "start"} {
+	for _, bad := range []string{"trust", "start", "store"} {
 		if port.top[bad] {
 			t.Errorf("the scan finds port49 %s", bad)
 		}
 	}
-	// The CLI refuses these two (they run on the broker host), though its source has them as case labels.
+	// These two run on the broker host: the CLI has no such command, and the scan must not accept one.
 	for _, sub := range []string{"init-enrollments", "export"} {
 		if port.sub["directory"][sub] {
 			t.Errorf("the scan accepts port49 directory %s, which the CLI refuses", sub)

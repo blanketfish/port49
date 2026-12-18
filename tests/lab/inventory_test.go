@@ -27,7 +27,7 @@ const (
 
 // labInventory is port49-inventory as the lab runs it (plan 6b Task 19): on
 // the host, its file source a private copy the test edits, the lab inventory
-// PKI, and a signing key `port49 inventory keygen` wrote for this run.
+// PKI, and a signing key `port49d key inventory` wrote for this run.
 type labInventory struct {
 	cmd                      *exec.Cmd
 	dir, source, policy, pki string
@@ -36,7 +36,7 @@ type labInventory struct {
 }
 
 // newLabInventory is a labInventory's directories, the inventory lab PKI and
-// a signing key `port49 inventory keygen` wrote, named for name. Nothing is
+// a signing key `port49d key inventory` wrote, named for name. Nothing is
 // started. It refuses to go on beside a service this run does not own.
 func newLabInventory(t *testing.T, name string) *labInventory {
 	t.Helper()
@@ -77,10 +77,10 @@ func newLabInventory(t *testing.T, name string) *labInventory {
 	// Its output names the files and the key_id, never the key; it is
 	// printed only on a failure.
 	kctx, kcancel := context.WithTimeout(context.Background(), 30*time.Second)
-	out, err := exec.CommandContext(kctx, filepath.Join(root, "bin", "port49"), "inventory", "keygen", "--dir", keys).CombinedOutput()
+	out, err := exec.CommandContext(kctx, filepath.Join(root, "bin", "port49d"), "key", "inventory", "--dir", keys).CombinedOutput()
 	kcancel()
 	if err != nil {
-		t.Fatalf("port49 inventory keygen (run `make build` first): %v: %s", err, out)
+		t.Fatalf("port49d key inventory (run `make build` first): %v: %s", err, out)
 	}
 	li.pubFile = filepath.Join(keys, "signing.pub")
 	li.source, li.policy = filepath.Join(li.dir, "src", "inventory.yaml"), filepath.Join(li.dir, "policy.yaml")

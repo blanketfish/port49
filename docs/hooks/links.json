@@ -14,7 +14,6 @@
     "port49 identity": "reference/commands.md#port49-identity",
     "port49 inventory diff": "reference/commands.md#port49-inventory-diff",
     "port49 inventory export": "reference/commands.md#port49-inventory-export",
-    "port49 inventory keygen": "reference/commands.md#port49-inventory-keygen",
     "port49 inventory sync": "reference/commands.md#port49-inventory-sync",
     "port49 keys show": "reference/commands.md#port49-keys-show",
     "port49 keys status": "reference/commands.md#port49-keys-status",
@@ -29,7 +28,6 @@
     "port49 refresh": "reference/commands.md#port49-refresh",
     "port49 revoke": "reference/commands.md#port49-revoke",
     "port49 ssh": "reference/commands.md#port49-ssh",
-    "port49 store status": "reference/commands.md#port49-store-status",
     "port49 token": "reference/commands.md#port49-token",
     "port49 version": "reference/commands.md#port49-version",
     "port49 workload identity": "reference/commands.md#port49-workload-identity",
@@ -42,6 +40,7 @@
     "port49-broker init-issuer": "reference/commands.md#port49-broker-init-issuer",
     "port49-broker revoke": "reference/commands.md#port49-broker-revoke",
     "port49-broker rotate-issuer": "reference/commands.md#port49-broker-rotate-issuer",
+    "port49-broker store-status": "reference/commands.md#port49-broker-store-status",
     "port49-inventory healthcheck": "reference/commands.md#port49-inventory-healthcheck",
     "port49d check-config": "reference/commands.md#port49d-check-config",
     "port49d export-enrollments": "reference/commands.md#port49d-export-enrollments",
@@ -53,7 +52,8 @@
     "port49d keys-diagnose": "reference/commands.md#port49d-keys-diagnose",
     "port49d revoke": "reference/commands.md#port49d-revoke",
     "port49d rotate-issuer": "reference/commands.md#port49d-rotate-issuer",
-    "port49d store-roles": "reference/commands.md#port49d-store-roles"
+    "port49d store-roles": "reference/commands.md#port49d-store-roles",
+    "port49d store-status": "reference/commands.md#port49d-store-status"
   },
   "keys": {
     "accounting.spool_capacity": "reference/config/port49d.md#accounting-spool_capacity",

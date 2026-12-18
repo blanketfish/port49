@@ -25,11 +25,11 @@ var subcommands = [][]string{
 	{"login"}, {"token"}, {"refresh"}, {"identity"}, {"ssh"}, {"agent"},
 	{"workload", "token"}, {"workload", "identity"},
 	{"explain"}, {"policy", "test"}, {"policy", "replay"}, {"policy", "diff"},
-	{"inventory", "diff"}, {"inventory", "sync"}, {"inventory", "export"}, {"inventory", "keygen"},
+	{"inventory", "diff"}, {"inventory", "sync"}, {"inventory", "export"},
 	{"access", "review"}, {"grants", "remove"},
 	{"platform", "list"}, {"platform", "show"}, {"platform", "export"}, {"platform", "upgrade"},
 	{"devices", "check-config"}, {"devices", "capabilities"},
-	{"keys"}, {"store"}, {"store", "status"}, {"revoke"}, {"directory"},
+	{"keys"}, {"revoke"}, {"directory"},
 }
 
 func TestNoCommandTakesASocket(t *testing.T) {

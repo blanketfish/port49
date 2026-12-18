@@ -245,16 +245,6 @@ func TestTheImportPromptShowsReplace(t *testing.T) {
 	directoryStdin = nil
 }
 
-// init-enrollments and export are the broker host's, and are said to be.
-func TestDirectoryExportAndInitAreTheBrokerHosts(t *testing.T) {
-	for cmd, want := range map[string]string{"export": "port49-broker export-enrollments",
-		"init-enrollments": "port49-broker init-enrollments"} {
-		if code, _, se := cli("directory", cmd); code != 2 || !strings.Contains(se, want) {
-			t.Errorf("%s: exit %d %q", cmd, code, se)
-		}
-	}
-}
-
 // With no agent the command says to log in, and asks nothing.
 func TestAdminWithNoAgentSaysToLogIn(t *testing.T) {
 	withNoQuestion(t)

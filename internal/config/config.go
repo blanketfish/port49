@@ -1577,7 +1577,7 @@ func checkService(s InventoryServiceConfig) (*InventoryServiceConfig, error) {
 	}
 	if len(s.VerifyKeyFiles) == 0 {
 		return nil, fmt.Errorf("config: inventory.service.verify_key_files must name the service's signing public " +
-			"key (port49 inventory keygen writes it)")
+			"key (port49d key inventory writes it)")
 	}
 	for i, f := range s.VerifyKeyFiles {
 		if !filepath.IsAbs(f) {

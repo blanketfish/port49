@@ -80,7 +80,7 @@ type stores struct {
 	persistent bool
 	// dir is the directory store's raw handle (the session store's own in a
 	// shared store; nil on memory), and fresh the marks' freshness: what
-	// port49 store status reads (plan 11a).
+	// port49d store-status reads (plan 11a).
 	dir   *dirHandle
 	fresh *store.Freshness
 	// follow keeps the ledger following the store's contexts, and the

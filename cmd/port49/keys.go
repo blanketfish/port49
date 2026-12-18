@@ -16,7 +16,7 @@ import (
 var keysNow = time.Now
 
 // keysCmd is `port49 keys` (spec §12): status and show read files and the
-// log offline; diagnose is port49d's (refused here).
+// log offline.
 func keysCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
@@ -24,8 +24,6 @@ func keysCmd(args []string, stdout, stderr io.Writer) int {
 			return keysStatus(args[1:], stdout, stderr)
 		case "show":
 			return keysShow(args[1:], stdout, stderr)
-		case "diagnose":
-			return keysDiagnose(args[1:], stdout, stderr)
 		}
 	}
 	fmt.Fprint(stderr, usage)
@@ -166,13 +164,4 @@ func keysShow(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout, "  the secret is not shown: rendering it is a separately authorized operation this build "+
 		"does not offer (spec §12)")
 	return 0
-}
-
-// keysDiagnose is `port49 keys diagnose`, which is gone (spec §12): it asked
-// port49d's admin socket, and the sockets are removed. The same diagnosis runs
-// offline from a capture, on the host that holds port49d's keys.
-func keysDiagnose(args []string, stdout, stderr io.Writer) int {
-	fmt.Fprintln(stderr, "port49 keys diagnose was removed with the admin socket: run port49d keys-diagnose "+
-		"--device DEVICE --capture FILE on the host that holds the keys")
-	return 2
 }

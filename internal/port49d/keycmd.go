@@ -22,7 +22,7 @@ import (
 // keyUsage is the one line every refusal to parse prints.
 const keyUsage = "usage: port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] " +
 	"[--daemon-user USER] [--broker-user USER], or port49d key device NAME [--dir DIR] " +
-	"[--device-owner USER] [--device-group GROUP]; a user or group given as a number is both uid and gid"
+	"[--device-owner USER] [--device-group GROUP], or port49d key inventory --dir DIR; a user or group given as a number is both uid and gid"
 
 const (
 	defaultSecretsDir = "/etc/port49/secrets"
@@ -116,10 +116,12 @@ func (e keyEnv) mayChown(uid, gid int) bool {
 	return e.euid == 0 || (uid == e.euid && slices.Contains(e.groups, gid))
 }
 
-// keyCmd is `port49d key sealing|device ...` (spec §12): it makes the secret files an operator
-// would otherwise make by shell recipe, each created new in its destination directory, private
-// while it is written, and linked into place only when it is complete and only if the name is
-// free. It reads no config, prints no key, and leaves nothing behind on a failure.
+// keyCmd is `port49d key sealing|device|inventory ...` (spec §12): it makes the secret files an
+// operator would otherwise make by shell recipe. sealing and device create each file new in its
+// destination directory, private while it is written, and link it into place only when it is
+// complete and only if the name is free, and leave nothing behind on a failure; inventory creates
+// each file O_EXCL at its final mode and removes what it wrote when the second file or the
+// directory sync fails (keyinventory.go). It reads no config and prints no key.
 func keyCmd(args []string, stdout, stderr io.Writer) int {
 	return keyCmdWith(args, stdout, stderr, keyEnv{})
 }
@@ -134,6 +136,8 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 		return k.sealing(args[1:])
 	case "device":
 		return k.device(args[1:])
+	case "inventory":
+		return k.inventory(args[1:])
 	}
 	return k.usage("")
 }

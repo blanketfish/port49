@@ -5532,7 +5532,7 @@ malformed packet is a CPU amplifier available to anyone who can reach port 49.
 
 **What this cannot distinguish.** A wrong key on the device and wrong key material in the
 secret manager present identically — nothing validated, and the packet cannot say why. The
-report states `no known key matches` and does not guess; `keys diagnose` is the instrument for
+report states `no known key matches` and does not guess; `port49d keys-diagnose` is the instrument for
 narrowing it. Claiming a cause the evidence does not support would make the whole report
 untrustworthy.
 
@@ -6770,7 +6770,7 @@ against the caller's directory, not port49d's), or when the file appeared while 
 init-revocations is running or has just run; nothing written); 2 on usage.
 
 **`port49d key sealing [--id <id>] [--dir <dir>] [--broker-dir <dir>] [--import <file>] [--daemon-user <u>] [--broker-user <u>]`**
-and **`port49d key device <name> [--dir <dir>] [--device-owner <u>] [--device-group <g>]`** make the secret files an operator
+**`port49d key device <name> [--dir <dir>] [--device-owner <u>] [--device-group <g>]`**, and **`port49d key inventory --dir <dir>`** make the secret files an operator
 would otherwise make by shell recipe; they read no config and resolve no secret. `sealing` writes the
 sealing-key pair: `encryption[-<id>].key`, owned `<daemon-user>:<daemon-user>` 0400, and
 `broker-encryption[-<id>].key`, owned `<broker-user>:<broker-user>` 0400, in `--dir` (default
@@ -6786,9 +6786,14 @@ on a named pipe, and must then be a regular file of exactly 32 bytes not ending 
 that is not is refused, so a host never installs a key it could not load. `device <name>` writes one device-key version file in `--dir`
 (default `/etc/port49/keys`): 32 lowercase hex characters and `"\n"` (33 bytes, from 16 random bytes),
 owned `<device-owner>:<device-group>` (default `root:port49d`) 0440. `--id` and `<name>` hold letters,
-digits, `-`, `_` and `.` only, no leading `.`, at most 128 characters; otherwise exit 2.
+digits, `-`, `_` and `.` only, no leading `.`, at most 128 characters; otherwise exit 2. `inventory` writes the
+inventory service's signing key (`signing.key`, 0600, port49-inventory's `signing_key_file`) and its public half
+(`signing.pub`, 0644, each port49d's `inventory.service.verify_key_files`), refuses to write over either, and prints
+the `key_id` (decision 62). `inventory` creates each file with O_EXCL at its final mode in `--dir` and chowns
+nothing. If the second file or the directory sync fails, it removes what it wrote. It exits 0 when it wrote both, 1 on
+a refusal or a failed write, and 2 on usage.
 
-Every file is created new, in the destination directory (never `/tmp`), mode 0600 while it is
+Every file `sealing` and `device` make is created new, in the destination directory (never `/tmp`), mode 0600 while it is
 written, and chowned and chmodded before it is linked into place with a hard link, which fails if
 the name is there. A name that exists, or a symlink at it, dangling or not, is refused, never
 replaced: `<file> exists; pick a new key id`; both names of a pair (and the pair's `--import` check) are
@@ -6827,9 +6832,10 @@ at different keyspaces are refused.
   `CheckIdentity` probes a refused read of `meta/judged`.
 - **`port49_broker`.** Read-write on the whole keyspace.
 
-**`port49 store status --metrics <addr>`** reads `GET /store/status` on the process's metrics
-listener (plain HTTP, beside `/readyz`) and prints what each store is, as that process sees it
-(decision 51). One status runs at a time per process, and a second request is answered 429. The
+**`port49d store-status [--metrics <addr>]`** and **`port49-broker store-status [--metrics <addr>]`**
+(decision 62) read `GET /store/status` on the process's metrics listener (plain HTTP, beside `/readyz`) and
+print what each store is, as that process sees it (decision 51). `--metrics` defaults to the binary's own
+listener, `127.0.0.1:9049` for port49d and `127.0.0.1:9050` for the broker. One status runs at a time per process, and a second request is answered 429. The
 metrics listener has no authentication, so the answer is store health alone, from a fixed
 allowlist: per role, the backend, `<answering>/<listed> members`, reachability, the directory
 cache's age, the names of the feeds down, the count of logouts pending, and a reason from
@@ -7033,8 +7039,6 @@ inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints 
 otherwise. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
-**`port49 inventory keygen --dir <dir>`** writes the service's signing key (`signing.key`, 0600)
-and its public half (`signing.pub`), refuses to overwrite either, and prints the `key_id`.
 
 **`port49 inventory export --service <url> --ca <file> --cert <file> --key <file> --verify-key
 <file> [--verify-key <file>] [--from <sequence>] [--out <file>]`** reads the bundle the service
@@ -11066,7 +11070,7 @@ reason and cost.
   serves, follows them, and checks a mint against its copy; each region's runner reaches a logout it
   follows in its own sessions. With the directory cut, a logout is accepted (200), applied in-region
   at once, and kept pending in the session store. The runner forwards it to the directory on the
-  heal, so nothing is lost; the count is `port49_store_logouts_pending` and `port49 store status`'s
+  heal, so nothing is lost; the count is `port49_store_logouts_pending` and `port49d store-status`'s (decision 62)
   `N logouts pending`.
 - **Session-side, by the same principle (R14).** OIDC owner records, once-only records (a logout's
   `jti` among them), kept MFA proofs, attempt counts, idempotency, superseded, the indexes, blobs,
@@ -11082,7 +11086,7 @@ reason and cost.
   authorizer as before, and now a login's revocation check and a mint's. A process cut off from the
   directory serves from its copy with no cut-off, and says how old it is: a line at each change,
   `port49_store_directory_reachable`, `port49_store_directory_confirmed_timestamp_seconds`, and
-  `port49 store status`. A revocation, lift, reset or unlock made elsewhere during a cut does not
+  `port49d store-status`. A revocation, lift, reset or unlock made elsewhere during a cut does not
   reach the cut process until the cut heals.
   *Measured on L79 (2026-10-21; tests/lab/results/L79-regions.md)*: a lift reported "could not be
   lifted, and stands" did not land after a heal at 20s: the mark was still in the directory 60s
@@ -11212,7 +11216,7 @@ reason and cost.
   and nothing of `ds/b/`. `port49d
   store-roles` prints a section per store; the directory's section is run once, against the
   directory cluster, not once per region.
-- **`port49 store status` (R6, R21).** Reads `GET /store/status` on the metrics listener
+- **`port49d store-status` (R6, R21).** Reads `GET /store/status` on the metrics listener
   (decision 54 ruling 15): per role, the backend, `<answering>/<listed> members`, reachability, and
   the directory's cache age;
   "shares the directory store" for a shared session store. Exit 3 when a store does not answer.
@@ -11570,7 +11574,7 @@ shapes; Kubernetes is native and never required.
   | `port49 directory import [--replace]` (socket) | API `POST /v1/directory/import`, new right `import_enrollments`, touch |
   | `port49 directory init-enrollments` (socket) | local subcommand `port49-broker init-enrollments` / `port49d init-enrollments`, install-time like `init-revocations` |
   | `port49 directory export` (socket) | local subcommand `port49-broker export-enrollments` / `port49d export-enrollments`: reads sealed bytes with the process's own store identity, so backups need no admin credential |
-  | `port49 store status` (both sockets) | `GET /store/status` on each process's metrics listener, read-only counts, no right; `port49 store status --metrics ADDR` |
+  | `port49 store status` (both sockets) | `GET /store/status` on each process's metrics listener, read-only counts, no right; `port49d store-status` / `port49-broker store-status` (decision 62) |
   | `port49 keys diagnose` (port49d's socket) | local subcommand `port49d keys-diagnose --device D --capture FILE`, offline from a pcap; port49d stops holding an unvalidated packet in memory |
   | `port49 revoke --mine`; `explain_others` | unchanged, no touch |
   | `/v1/logout` (back-channel logout) | unchanged: the provider's signed act, not an admin call; no right, no touch |
@@ -12192,6 +12196,22 @@ that is missing or unreadable, is said in one line and compared with nothing, an
 holds a start. Both inventory alerts also fire on a nonzero count in a process started within
 their window, since a start counts before its first scrape.
 
+**62. port49 is the client; a server's commands are its own binary's** (Ryan, 2026-12-17: "any server commands
+need to be port49d. And client commands should be port49."). (1) A command the operator of a server host runs
+against that host's state (the store and its credentials, keys or a CA on its disk, its state directory, its own
+config file, its metrics listener) is a subcommand of `port49d`, and of `port49-broker` too where a broker host needs
+its own twin, as `healthcheck` and `check-config` have. (2) A command that reaches the broker or a service over the
+network, or reads the user's own files (a policy repo, a copy of a decision log, the user's keys and config), is
+`port49`'s. Reading one key of a copy of port49d.yaml (`policy test`, `devices check-config`, `platform export
+--classes`, `inventory diff --config`) does not make a command a server's: CI runs them on the policy repo. (3) Two
+commands move: `port49 store status` becomes `port49d store-status` and `port49-broker store-status`, each with
+`--metrics` defaulting to its own process's listener (`127.0.0.1:9049`, `127.0.0.1:9050`); `port49 inventory keygen`
+becomes `port49d key inventory --dir`. Pre-beta, they move outright: no alias, and no refusal naming the new home.
+(4) L74, L75 and L79 measured `port49 store status`. The code moved unchanged, so their rows and notes stand as
+measured. (5) The refusals that named a server command's home (`port49 keys diagnose`, `port49 directory
+init-enrollments` and `export`) are removed too, under the same pre-beta rule of no deprecation shims: `port49`
+prints its usage for them.
+
 ---
 
 ## 14. Required test assertions
@@ -12619,7 +12639,7 @@ Beyond those already listed in the design document's §14:
   no reply is constructed from it, while still being identified in the report. With diagnostic
   retention disabled, the same request is refused and reports `no known key matches`.
 - **Cross-group probing is manual only**: no code path tests another key group's material on
-  validation failure; `keys diagnose` does, and names the group that matched.
+  validation failure; `port49d keys-diagnose` does, and names the group that matched.
 - **Attempt accounting**: repeated failures from one source are counted, rate-limited with
   backoff, and never cause the daemon to log the obfuscated body.
 - **Retirement**: past `retire_after` the version is refused; an empty `accept` set for an

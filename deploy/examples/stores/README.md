@@ -27,4 +27,4 @@ In a multi-region deployment the `encryption:` key is the same material in every
 one secret. The README of each shape carries the rotation runbook.
 
 A cut region keeps logging devices in; directory writes and password sign-in are refused there
-(L74), and `port49 store status` exits 3.
+(L74), and `port49d store-status` exits 3.
