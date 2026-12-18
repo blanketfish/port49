@@ -41,7 +41,7 @@ func TestTheMinimalConfigLoadsWithItsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.MetricsListen != ":9050" || c.Interval != 10*time.Minute || c.MaxRemovedPercent != 10 ||
+	if c.MetricsListen != ":9051" || c.Interval != 10*time.Minute || c.MaxRemovedPercent != 10 ||
 		c.Bounds()["lab_file"] != 10 || c.MirrorDir != "" || c.SyncTimeout != 5*time.Minute ||
 		len(c.VerifyKeyFiles) != 0 {
 		t.Fatalf("%+v", c)

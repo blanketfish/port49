@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -151,7 +152,10 @@ type Syncer struct {
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
-	Key                  ed25519.PrivateKey
+	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
+	policyRead atomic.Value
+	policyLook string
+	Key        ed25519.PrivateKey
 	// VerifyKeys are the further keys the service's own state and mirror
 	// are read against: through a signing-key rotation, the old key's
 	// (pre-flight M6). Its own key's public half is always among them.
@@ -234,6 +238,21 @@ const maxPolicy = 1 << 20
 // port49d reads its own (final review Minor 1): whoever can write it decides
 // what the service's bound refuses.
 func readPolicy(path string) ([]byte, error) { return fence.Read(path, maxPolicy, "policy file") }
+
+func policyHash(raw []byte) string { return fmt.Sprintf("%x", sha256.Sum256(raw)) }
+
+// PolicyChanged is whether the policy file holds another policy than the last sync read, and held it at the last look too: an
+// edit that is still being written doesn't count. A file that can't be read is the next sync's to say. One caller at a time.
+func (s *Syncer) PolicyChanged() bool {
+	raw, err := readPolicy(s.PolicyFile)
+	if err != nil {
+		s.policyLook = ""
+		return false
+	}
+	was := s.policyLook
+	s.policyLook = policyHash(raw)
+	return s.policyLook == was && s.policyLook != s.policyRead.Load()
+}
 
 // fetchGrace is how long a source has, once its sync's deadline passes, to
 // return before it is abandoned (spec §10: every Fetch returns within
@@ -614,6 +633,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	policyRaw, err := readPolicy(s.PolicyFile)
+	s.policyRead.Store(policyHash(policyRaw))
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "policy_file " + s.PolicyFile + ": " + oneLine(err)})
 	}

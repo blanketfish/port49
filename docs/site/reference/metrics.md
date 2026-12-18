@@ -183,6 +183,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_published_timestamp_seconds` | gauge |  | The Unix time the current inventory was published. |  |
 | `port49_inventory_reloads_total` | counter | `outcome` | Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused. |  |
 | `port49_inventory_served_devices_lost_total` | counter |  | Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts. | [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost) |
+| `port49_inventory_server_cert_expiry_timestamp_seconds` | gauge | `listener` | The Unix time when the inventory service's own certificate expires, by listener (api, webhook). | [port49_inventory_server_cert_expiring](alerts.md#port49_inventory_server_cert_expiring) |
 | `port49_inventory_snapshot_age_seconds` | gauge |  | Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, so alert on port49_inventory_snapshot_age_seconds > N or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds. | [port49_inventory_snapshot_stale](alerts.md#port49_inventory_snapshot_stale) |
 | `port49_inventory_source_errors_total` | counter | `source` | Failed fetches from an inventory source, by source. |  |
 | `port49_inventory_source_hung` | gauge | `source` | 1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout. |  |

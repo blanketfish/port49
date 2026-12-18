@@ -1600,6 +1600,23 @@ tests:
       - {series: "port49_start_took_unchecked_inventory{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_start_took_unchecked_inventory, exp_alerts: []}
+  # port49_inventory_server_cert_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_server_cert_expiry_timestamp_seconds{instance=\"a\",listener=\"api\"}", values: "864000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_inventory_server_cert_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", listener: "api", severity: "ticket"}
+            exp_annotations:
+              summary: "The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_server_cert_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_server_cert_expiry_timestamp_seconds{instance=\"a\",listener=\"api\"}", values: "7776000+0x30"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: port49_inventory_server_cert_expiring, exp_alerts: []}
   # port49_inventory_mirror_behind
   - interval: 1m
     input_series:

@@ -5799,13 +5799,14 @@ follow the same snapshot contract. A file connector is required regardless, as t
 equivalent of the in-memory store — containerlab runs, CI policy tests, and `port49 explain`
 against a hypothetical device all need an inventory that is not a live source of truth.
 
-Four triggers, not one (the webhook is plan 6c's, with the connectors):
+Five triggers, not one (the webhook is plan 6c's, with the connectors):
 
 - **Scheduled full sync, each source at its `interval` (default 10 minutes).** That is the window a newly-racked device sits
   un-admittable if a webhook is missed, which is about the tolerance before it becomes a
   ticket.
 - **Webhook-driven refresh.** Both products emit outbound webhooks on device create and
   update, giving seconds for the common case without polling harder.
+- **An edit of `policy_file`**, once two looks 5 seconds apart agree on it. port49d takes the new policy as fast, and the bundle it has was made with the old one. A source that asks to be left alone is not read for it.
 - **`port49-inventory sync`** on the service's host, and `port49 inventory sync` from elsewhere, on demand.
 - **Full sync at startup**, refusing to serve with no snapshot at all.
 
@@ -6089,7 +6090,7 @@ returns.
 ```yaml
 # port49-inventory.yaml
 listen: ":8443"
-metrics_listen: ":9050"
+metrics_listen: ":9051"
 webhook_listen: ":8444"           # plan 6c: needed when a source has webhook_secret_ref
 tls_cert_file: /etc/port49-inventory/server.pem
 tls_key_file: /etc/port49-inventory/server-key.pem

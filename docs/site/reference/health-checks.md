@@ -20,7 +20,7 @@ process's own `metrics_listen` and exits 0 (healthy) or 1.
 The broker's `/readyz` is its own: 503 `starting` until its API is up, then 200. The default and
 `--ready` mean the same for it as for port49d.
 
-Without the subcommand, `curl <host>:9049/readyz` asks port49d and `curl <host>:9050/readyz` asks the
+Without the subcommand, `curl <host>:9049/readyz` asks port49d, port 9051 asks port49-inventory, and `curl <host>:9050/readyz` asks the
 broker. A 200 with the line `serving` means the process is up. Anything else is a 503 with a line that
 says why: `starting`, `waiting for the store` or `draining`.
 

@@ -1006,3 +1006,50 @@ func TestTwoClientCAsAreSaidAndTheSyncersCAIsAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// port49d takes an edited policy within seconds and then waits for an inventory made with it, so the service can't wait for its
+// schedule. A renewed certificate is used the same way, without a restart.
+func TestANewPolicyAndANewCertificateNeedNoRestart(t *testing.T) {
+	defer func(p, c time.Duration) { policyLook, certLook = p, c }(policyLook, certLook)
+	policyLook, certLook = 20*time.Millisecond, 20*time.Millisecond
+	f := newFixture(t, 0o600)
+	var out syncBuffer
+	api, metrics, _ := start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "sync (startup): published bundle 1 ")
+	if err := os.WriteFile(filepath.Join(f.dir, "policy.yaml"), []byte(servicePolicy+"\n# edited\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, &out, "sync (policy): ")
+
+	was, err := os.ReadFile(filepath.Join(f.pki, testpki.InvServerCert))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(f.dir, "renewed")
+	if err := testpki.WriteInventoryLab(other, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{testpki.InvServerCert, testpki.InvServerKey} {
+		raw, err := os.ReadFile(filepath.Join(other, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.pki, name), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, &out, "new connections get the new certificate in ")
+	conn, err := tls.Dial("tcp", api, &tls.Config{InsecureSkipVerify: true, MaxVersion: tls.VersionTLS13})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	old, _ := pem.Decode(was)
+	if bytes.Equal(conn.ConnectionState().PeerCertificates[0].Raw, old.Bytes) {
+		t.Error("a new connection still gets the old certificate")
+	}
+	if _, body := get(t, http.DefaultClient, "http://"+metrics+"/metrics"); !strings.Contains(body, `port49_inventory_server_cert_expiry_timestamp_seconds{listener="api"} `) ||
+		strings.Contains(body, `listener="webhook"`) {
+		t.Error("the expiry of the API's certificate alone should be a metric")
+	}
+}

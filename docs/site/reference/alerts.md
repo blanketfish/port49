@@ -1202,6 +1202,18 @@ port49_start_took_unchecked_inventory == 1
 
 **Why this threshold:** The next start ends the alert and not the problem, so it fires at once. It is rare: the saved inventory of the last run must be missing or unusable. A first installation never raises it.
 
+### port49_inventory_server_cert_expiring {#port49_inventory_server_cert_expiring}
+
+**Severity:** ticket. **For:** none.
+
+The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
+
+```promql
+port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+**Why this threshold:** Thirty days leaves time to renew it. Nothing needs a restart.
+
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
 **Severity:** ticket. **For:** 10m.

@@ -172,6 +172,9 @@ type fileConfig struct {
 	Sync               []sourceYAML  `yaml:"sync"`
 }
 
+// DefaultMetricsListen is metrics_listen where the file has none: 9049 is port49d's, and 9050 the broker's.
+const DefaultMetricsListen = ":9051"
+
 // DefaultReaders is port49d and port49-broker, by the common names of the certificates they have for etcd.
 var DefaultReaders = []string{"cn:port49d", "cn:port49-broker"}
 
@@ -252,7 +255,7 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("port49-inventory: sync_timeout must be between 10s and 1h; got %s", c.SyncTimeout)
 	}
 	if c.MetricsListen == "" {
-		c.MetricsListen = ":9050"
+		c.MetricsListen = DefaultMetricsListen
 	}
 	if c.Interval == 0 {
 		c.Interval = 10 * time.Minute

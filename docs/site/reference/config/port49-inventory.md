@@ -24,11 +24,11 @@ a list.
 | Key | Type | Description |
 |---|---|---|
 | <a id="listen"></a>`listen` | string | Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path. |
-| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9050`. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9051`, beside port49d's 9049 and port49-broker's 9050. |
 | <a id="webhook_listen"></a>`webhook_listen` | string | Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook. |
 | <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string | Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`. |
 | <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string | Private key for the webhook listener. Set with `webhook_tls_cert_file`. |
-| <a id="tls_cert_file"></a>`tls_cert_file` | string | Required. The API's server certificate. |
+| <a id="tls_cert_file"></a>`tls_cert_file` | string | Required. The API's server certificate. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart. |
 | <a id="tls_key_file"></a>`tls_key_file` | string | Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write. |
 | <a id="client_ca_file"></a>`client_ca_file` | string | Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart. |
 | <a id="syncer_ca_file"></a>`syncer_ca_file` | string | The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for `port49 login` with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too. The service refuses to start if this CA and one in `client_ca_file` are the same, or one signed the other. Without this key nobody can sync over the network, and [`port49-inventory sync`](../commands.md#port49-inventory-sync) on the service's host still works. Needs a restart. |

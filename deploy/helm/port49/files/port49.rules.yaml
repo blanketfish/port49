@@ -525,6 +525,12 @@ groups:
         annotations:
           summary: "port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_unchecked_inventory"
+      - alert: port49_inventory_server_cert_expiring
+        expr: "port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400"
+        labels: {severity: ticket}
+        annotations:
+          summary: "The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_server_cert_expiring"
       - alert: port49_inventory_mirror_behind
         expr: "port49_inventory_mirror_behind == 1"
         for: 10m

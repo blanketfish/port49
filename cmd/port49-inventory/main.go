@@ -8,6 +8,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
@@ -46,7 +47,7 @@ const prefix = "port49-inventory: "
 var subcommands = map[string]func(args []string) int{
 	// It loads no config and starts nothing; every path exits 0 or 1.
 	"healthcheck": func(args []string) int {
-		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args, os.Stderr)
+		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", inventory.DefaultMetricsListen, args, os.Stderr)
 	},
 	"sync": syncCommand,
 }
@@ -189,11 +190,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	// The webhook's certificate: the API's, or its own (decision 31), read
 	// before any listener opens.
 	wcert := cert
+	certs := map[string]*inventory.LiveCert{"api": inventory.NewLiveCert(cert, cfg.TLSCertFile, cfg.TLSKeyFile, stderr)}
 	if cfg.WebhookTLSCertFile != "" {
 		if wcert, err = keyfile.LoadX509KeyPair(cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile); err != nil {
 			return fmt.Errorf("webhook_tls_cert_file %s, webhook_tls_key_file %s: %w", cfg.WebhookTLSCertFile,
 				cfg.WebhookTLSKeyFile, err)
 		}
+		certs["webhook"] = inventory.NewLiveCert(wcert, cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile, stderr)
 	}
 	sources, err := newSources(cfg.Sync, stderr)
 	if err != nil {
@@ -230,6 +233,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
+	srv.TLSConfig.Certificates, srv.TLSConfig.GetCertificate = nil, certs["api"].Get
+	certTimes := func() {
+		for name, c := range certs {
+			m.ServerCertExpiry.WithLabelValues(name).Set(float64(c.NotAfter().Unix()))
+		}
+	}
+	certTimes()
 	// Every ticker and every API request, a POST /v1/sync's among them, runs
 	// under ctx: a shutdown cancels a sync in flight at once, and the
 	// Syncer says nothing of a sync its caller ended.
@@ -351,6 +361,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		hooks := &inventory.Webhooks{Secrets: cfg.WebhookSecrets(), Notify: deb.Notify, Now: time.Now, Log: stderr,
 			Metrics: m}
 		wsrv = inventory.WebhookServer(cfg.WebhookListen, wcert, hookReqs.wrap(hooks.Handler()), inventory.WebhookErrorLog(m, stderr))
+		wsrv.TLSConfig.Certificates, wsrv.TLSConfig.GetCertificate = nil, cmp.Or(certs["webhook"], certs["api"]).Get
 		webhookErr = make(chan error, 1)
 		go func() { webhookErr <- wsrv.ServeTLS(broker.Limit(wln, maxWebhookConns), "", "") }()
 		deb.Run(ctx, &tickers)
@@ -433,6 +444,10 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	}
 	look := time.NewTicker(retryLook)
 	defer look.Stop()
+	policyTick := time.NewTicker(policyLook)
+	defer policyTick.Stop()
+	certTick := time.NewTicker(certLook)
+	defer certTick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -454,6 +469,16 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			if ctx.Err() == nil {
 				s.Retry(ctx)
 			}
+		case <-policyTick.C:
+			// port49d takes the new policy within seconds and then waits for an inventory made with it.
+			if s.PolicyChanged() {
+				syncNow("policy")
+			}
+		case <-certTick.C:
+			for _, c := range certs {
+				c.Look()
+			}
+			certTimes()
 		case <-hup:
 			syncNow("signal")
 		}
@@ -465,6 +490,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 var (
 	retryEvery = 5 * time.Minute
 	retryLook  = 30 * time.Second
+)
+
+// policyLook is how often the service looks at policy_file, as port49d does, and certLook at its certificate files. Variables for
+// the tests.
+var (
+	policyLook = 5 * time.Second
+	certLook   = time.Minute
 )
 
 // inflight counts the API's requests, so a shutdown joins a POST /v1/sync's
