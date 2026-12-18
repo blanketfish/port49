@@ -188,9 +188,10 @@ type verdict struct {
 }
 
 // hold is spec §10's rule over next, the sources' inventory under the policy, against prev, the bundle in force. inv is
-// not written to. filled is the devices of sources that can't be read yet, as prev has them. Called under mu.
+// not written to. filled is the devices of sources that can't be read yet, as prev has them, and
+// unserved the ones the sources gave that port49 can't serve. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
-	filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
+	unserved []admission.Device, filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
 	v := verdict{next: next, inv: inv, state: s.changes.at(now)}
 	if prev == nil {
 		return v, nil
@@ -235,7 +236,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	v.held = append(v.held, unseen...)
 	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
-	v.keepClaims(filled)
+	v.moreClaims(inv, unserved, filled)
 	v.state.Held, v.state.HeldID, v.state.Claims = nil, "", v.claims
 	for _, c := range v.held {
 		v.state.Held = append(v.state.Held, c.Device)
@@ -263,23 +264,40 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	return v, nil
 }
 
-// keepClaims adds the claims from before that this sync can't judge, because the source of the device that has the address now can't be
-// read: a device that was left out isn't in the bundle in force, so it isn't filled in. filled is as in hold.
-func (v *verdict) keepClaims(filled map[string]bool) {
-	if len(filled) == 0 {
+// moreClaims adds the claims that holdBack can't see. unserved is the devices that the sources gave and port49 can't serve, such as one
+// without a platform yet: port49 takes one for the held device all the same. And while a source can't be read, a claim of its device
+// from before stays, since one that was left out isn't in the bundle in force and so isn't filled in. source is the sources' inventory,
+// and filled as in hold.
+func (v *verdict) moreClaims(source admission.Inventory, unserved []admission.Device, filled map[string]bool) {
+	if len(v.held) == 0 {
 		return
 	}
-	claimant, held := devicesByName(v.inv), map[string]bool{}
+	held := map[string]HeldChange{}
 	for _, c := range v.held {
-		held[c.Device] = true
+		held[c.Device] = c
 	}
-	for _, c := range v.state.Claims {
-		_, here := claimant[c.ClaimedBy]
-		_, out := v.leftOut[c.ClaimedBy]
-		if held[c.Device] && (!here && !out || filled[c.ClaimedBy]) && !slices.Contains(v.claims, c) {
+	gives := devicesByName(source)
+	for _, c := range bundle.AddressClaims(v.inv, admission.Inventory{Devices: unserved}) {
+		change, ok := held[c.Device]
+		left := !slices.ContainsFunc(gives[c.Device].Addresses, func(a netip.Addr) bool { return a.String() == c.Address })
+		if filled[c.Device] { // its source gave the list that was shown, and nothing now
+			left = change.Leaves(c.Address)
+		}
+		if ok && left { // otherwise two devices have the address in the source, and nothing is held back there
 			v.claims = append(v.claims, c)
 		}
 	}
+	if len(filled) > 0 {
+		here := devicesByName(admission.Inventory{Devices: slices.Concat(source.Devices, unserved)})
+		for _, c := range v.state.Claims {
+			_, known := here[c.ClaimedBy]
+			_, ok := held[c.Device]
+			if ok && (!known || filled[c.ClaimedBy]) && !slices.Contains(v.claims, c) {
+				v.claims = append(v.claims, c)
+			}
+		}
+	}
+	slices.SortFunc(v.claims, bundle.CompareClaims)
 }
 
 // replacedLine is the line about the devices of shown, the list held before this sync, that don't keep their old key because
@@ -465,11 +483,12 @@ func upTo(names []string, n int) string {
 // AddressClaim is an address that port49 keeps for a held device, though the sources give it to another one now.
 type AddressClaim = bundle.AddressClaim
 
-// claimsLine is the line about claims, and id what allows the held list.
-func claimsLine(claims []AddressClaim, id string) string {
+// claimsLine is the line about claims, and id what allows the held list. It names one that isn't in said, if there is one.
+func claimsLine(claims, said []AddressClaim, id string) string {
 	if len(claims) == 0 {
 		return ""
 	}
+	first := claims[max(0, slices.IndexFunc(claims, func(c AddressClaim) bool { return !slices.Contains(said, c) }))]
 	more := ""
 	switch n := len(claims) - 1; {
 	case n == 1:
@@ -478,7 +497,7 @@ func claimsLine(claims []AddressClaim, id string) string {
 		more = fmt.Sprintf(". The same goes for %d more addresses: `port49 inventory sync --dry-run` lists them all", n)
 	}
 	return fmt.Sprintf("%s%s. Planned? Allow the held change with `port49 inventory sync --allow-changes %s`. Not planned? Undo the edit "+
-		"in your source of truth", claims[0].Line(), more, id)
+		"in your source of truth", first.Line(), more, id)
 }
 
 func countOf(n int) string {

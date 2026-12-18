@@ -115,6 +115,23 @@ func TestARefusedFileThatGivesAHeldAddressAwayPages(t *testing.T) {
 		t.Fatalf("gauge %v: %s", claimed(rig), rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "inventory.allow_changes: ", "port49 still treats whoever connects from 10.0.0.2 as sw2. The inventory says it's sw1 now")
+	// Another fault in the file ends nothing, and neither does a file that can't be parsed.
+	rig.r.cfg.MaxRemovedPercent = 10
+	for _, file := range []string{siteFile(devices[:10]...), "devices: ["} {
+		rig.writeInventory(t, file)
+		rig.pollTwice()
+		if claimed(rig) != 1 {
+			t.Fatalf("gauge %v: %s", claimed(rig), rig.out.String())
+		}
+	}
+	// The claim undone does, though the file is still refused.
+	rig.writeInventory(t, siteFile(atSite("room", 1, 10)...))
+	rig.pollTwice()
+	if claimed(rig) != 0 || testutil.ToFloat64(rig.m.InventoryFileRefused) != 1 {
+		t.Fatalf("gauge %v without the claim: %s", claimed(rig), rig.out.String())
+	}
+	rig.writeInventory(t, siteFile(devices...))
+	rig.pollTwice()
 	rig.writeInventory(t, room)
 	rig.pollTwice()
 	if claimed(rig) != 0 {

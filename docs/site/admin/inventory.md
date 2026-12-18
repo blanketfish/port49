@@ -738,7 +738,8 @@ key, transport or address is held, even of one device. It stays held until you a
 An edit of `key_groups:` in the policy can change many keys too. This limit doesn't count it, but `port49 policy diff` and port49d
 [refuse it](policy.md#changed-keys).
 
-**When an address counts:** a device had IPv4 addresses and keeps none of them, or the same for IPv6. Two cases don't count, so check
+**When an address counts:** a device had IPv4 addresses and keeps none of them, or the same for IPv6. So if someone added
+wrong IPv6 addresses to devices with IPv4, taking them away again is held too, and needs the ID. Two cases don't count, so check
 them yourself before a bulk edit:
 
 - The device keeps an address, but loses the one it connects from. Its logins fail. port49 can't tell which of its addresses a

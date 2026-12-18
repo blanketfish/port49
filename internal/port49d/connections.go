@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/engine"
@@ -112,7 +113,7 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 	}
 	// Tried with a new policy too, an inventory that passes here can still be refused for that policy, and then nothing has changed.
 	if err != nil || base == old {
-		r.metrics.HeldAddressesClaimed.Set(float64(len(claims)))
+		r.claimed(len(claims))
 	}
 	if len(claims) > 0 {
 		more := ""
@@ -128,6 +129,20 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 		err = fmt.Errorf("%w. %s%s", err, claims[0].Line(), more)
 	}
 	return t, err
+}
+
+// claimed sets port49_inventory_held_addresses_claimed.
+func (r *reloader) claimed(n int) {
+	r.addressesClaimed = n
+	r.metrics.HeldAddressesClaimed.Set(float64(n))
+}
+
+// stillClaimed is claimed for an inventory refused for something else than its changes: another fault in the file doesn't end the
+// page, and an undone claim does.
+func (r *reloader) stillClaimed(old *policy.Policy, inv admission.Inventory) {
+	if r.addressesClaimed > 0 {
+		r.claimed(len(bundle.AddressClaims(old.Inventory(), inv)))
+	}
 }
 
 func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {

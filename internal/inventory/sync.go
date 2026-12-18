@@ -613,6 +613,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		d   admission.Device
 	}
 	var kept []owned
+	var unserved []admission.Device
 	read = s.readSources(ctx, caller, only, prev, allow != nil || s.dry)
 	if read.failed != "" {
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
@@ -642,6 +643,8 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, why))
 				groups = group(groups, src, why, label, key)
 				problems[d.Name] = problem{src.Name(), why}
+				d.Name = label // which can be printed
+				unserved = append(unserved, d)
 				continue
 			}
 			if len(d.Addresses) == 0 {
@@ -694,7 +697,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		}
 	}
 	s.loadChanges(s.Now())
-	v, err := s.hold(policyRaw, prev, prevPol, next, inv, filled, allow, s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
@@ -724,7 +727,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held) > 0 {
 			r.HeldID = bundle.ChangeID(v.held)
-			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, r.HeldID)
+			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
 		}
 		return withLists(r)
 	}

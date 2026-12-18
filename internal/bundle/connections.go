@@ -94,6 +94,11 @@ func Readdressed(c ConnectionChange, p *policy.Policy, device string, old, new [
 func (c ConnectionChange) MovesAddress() bool { return c.readdressed() }
 func (c ConnectionChange) MovesKey() bool     { return c.From != c.To }
 
+// Leaves is whether the device had address before c and doesn't after it.
+func (c ConnectionChange) Leaves(address string) bool {
+	return slices.Contains(strings.Split(c.FromAddress, ", "), address) && !slices.Contains(strings.Split(c.ToAddress, ", "), address)
+}
+
 // AddressList is addresses as a ConnectionChange writes them.
 func AddressList(addresses []netip.Addr) string {
 	texts := make([]string, len(addresses))

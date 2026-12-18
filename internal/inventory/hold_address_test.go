@@ -212,3 +212,59 @@ func TestTheClaimOfAHeldAddressOutlastsARestart(t *testing.T) {
 		t.Fatalf("the new device is gone: %+v", res)
 	}
 }
+
+// A device that is being set up has no platform yet, and one may have a name that can't be printed. port49 takes both for leaf-01. One
+// that has the address of a device that isn't held, or that the held device still has, is nothing new.
+func TestADeviceThatCannotBeServedClaimsAHeldAddressToo(t *testing.T) {
+	rig := newHoldRig(t, 6)
+	rig.fourAway()
+	rig.give("leaf-04", "10.0.0.4", "10.0.0.14")
+	rig.give("leaf-05", "10.9.0.5")
+	unserved := func(name, address string) {
+		rig.src.inv.Devices = append(rig.src.inv.Devices, admission.Device{Name: name, SourceID: "17", Addresses: []netip.Addr{netip.MustParseAddr(address)},
+			Transport: admission.TransportTCP})
+	}
+	unserved("panel-6", "10.0.0.6")
+	if res := rig.sync(t); len(res.Held) != 4 || len(res.Claims) != 0 {
+		t.Fatalf("%+v", res)
+	}
+	unserved("edge-09", "10.0.0.1")
+	res := rig.sync(t)
+	if !slices.Equal(res.Claims, []AddressClaim{{Address: "10.0.0.1", Device: "leaf-01", ClaimedBy: "edge-09"}}) ||
+		testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 1 {
+		t.Fatalf("%+v", res)
+	}
+	// The next one is the one the new line names.
+	rig.out.Reset()
+	unserved("edge\x1b[2J", "10.0.0.3")
+	if res = rig.sync(t); len(res.Claims) != 2 || !strings.Contains(rig.out.String(), "connects from 10.0.0.3 as leaf-03. The inventory says it's ID 17 now. "+
+		"The same goes for 1 more address") || strings.Contains(rig.out.String(), "\x1b") {
+		t.Fatalf("%+v\n%s", res.Claims, rig.out)
+	}
+	if res = rig.allow(t, res.HeldID); len(res.Claims) != 0 || testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 0 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// The held device's source is down after a restart, and the device that has its address now can't be served.
+func TestAClaimOnADeviceWhoseSourceIsDown(t *testing.T) {
+	rig, b, _, _ := twoSources(t)
+	rig.s.MaxConnectionChanges = 0
+	rig.sync(t)
+	moved := devices(len(rig.src.inv.Devices))
+	moved.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.9.0.1")}
+	rig.src.inv = moved
+	rig.sync(t)
+	sources := rig.s.Sources
+	rig.s = rig.syncer(rig.s.Key)
+	rig.s.Sources = sources
+	if err := rig.s.Restore(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	rig.src.err = errors.New("a is down")
+	b.inv.Devices = append(slices.Clone(b.inv.Devices), admission.Device{Name: "edge-09", Transport: admission.TransportTCP,
+		Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.1")}})
+	if res := rig.sync(t); len(res.Held) != 1 || len(res.Claims) != 1 || res.Claims[0].ClaimedBy != "edge-09" {
+		t.Fatalf("%+v", res)
+	}
+}

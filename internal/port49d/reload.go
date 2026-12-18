@@ -139,6 +139,8 @@ type reloader struct {
 	// keysBefore is the keys that devices had in the last 24 hours and may get back without leave, kept with the baseline;
 	// atStart is the changes of this start that port49_connection_changes_unconfirmed counts (connections.go).
 	keysBefore bundle.KeysBefore
+	// addressesClaimed is port49_inventory_held_addresses_claimed.
+	addressesClaimed int
 	// undone is the same for changes that were undone.
 	atStart, undone bundle.UnconfirmedChanges
 	// lastPolicy is the policy file of the last run, which a start compares with; nil without one (readLastPolicy).
@@ -565,7 +567,7 @@ func (r *reloader) pollInventory(ctx context.Context) {
 		// Set whatever was said: a retry may have cleared invRefused, and
 		// the file in force is refused by nothing.
 		r.metrics.InventoryFileRefused.Set(0)
-		r.metrics.HeldAddressesClaimed.Set(0)
+		r.claimed(0)
 		if r.invRefused != "" || alarmed {
 			r.invRefused = ""
 			r.sayf("inventory: inventory_file %s is the inventory in force again (bundle %s)\n",
@@ -813,7 +815,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.lastRun.refusedInventory("", "")
 		r.metrics.InventoryFileRefused.Set(0)
 	}
-	r.metrics.HeldAddressesClaimed.Set(0)
+	r.claimed(0)
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
 	rep, base := swapDiff(old, pol, now)
@@ -947,7 +949,7 @@ func (r *reloader) confirmed() {
 	}
 	r.docRefused = ""
 	r.setWentBack(0)
-	r.metrics.HeldAddressesClaimed.Set(0)
+	r.claimed(0)
 	r.metrics.InventoryBundleRefused.Set(0)
 	if r.persistOwed && r.latestRaw != nil {
 		r.persist(r.latestRaw)
@@ -1038,8 +1040,8 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	var taken keyChangesTaken
 	if err == nil {
 		taken, err = r.connections(old, old, pol, pub)
-	} else {
-		r.metrics.HeldAddressesClaimed.Set(0) // refused for something else
+	} else if opened {
+		r.stillClaimed(old, pub.Inv)
 	}
 	var kb keyBuild
 	if err == nil {
@@ -1345,7 +1347,7 @@ func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) 
 	if err == nil {
 		taken, err = r.connections(old, old, pol, nil)
 	} else {
-		r.metrics.HeldAddressesClaimed.Set(0) // refused for something else
+		r.stillClaimed(old, inv)
 	}
 	if err != nil {
 		return nil, taken, fmt.Errorf("inventory_file %s, loaded against the policy in force: %w", r.cfg.InventoryFile,

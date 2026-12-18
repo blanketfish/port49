@@ -37,8 +37,11 @@ func AddressClaims(inForce, new admission.Inventory) []AddressClaim {
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b AddressClaim) int {
-		return strings.Compare(a.Device+"\x00"+a.Address, b.Device+"\x00"+b.Address)
-	})
+	slices.SortFunc(out, CompareClaims)
 	return out
+}
+
+// CompareClaims sorts claims by the device that has the address.
+func CompareClaims(a, b AddressClaim) int {
+	return strings.Compare(a.Device+"\x00"+a.Address+"\x00"+a.ClaimedBy, b.Device+"\x00"+b.Address+"\x00"+b.ClaimedBy)
 }

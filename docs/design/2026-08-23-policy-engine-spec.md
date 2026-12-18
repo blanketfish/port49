@@ -5893,6 +5893,7 @@ may change so in one hour.
   port49 still treats whoever connects from there as the held device. `port49_inventory_held_addresses_claimed` (gauge, no label) is their number, and the
   page `port49_inventory_held_address_claimed` has no delay. `port49_inventory_address_moved` can't say it, since no address has moved yet.
   `connection_changes.json` keeps the claims: after a restart the gauge is up before the first sync, and a claim stays while the source of the device that has the address now can't be read.
+  A device that is left out for another reason, such as no platform yet, counts too.
 - **Leave for one of them may not be enough.** If an allowed device's new address still belongs to a held one, it stays held. The answer has it in `still_held`, and
   every device to allow with it in `allow_with`.
 - **A held device is released** only by the policy: if it no longer admits the old record, the new one is published, and a line names the device and the reason.
@@ -6265,7 +6266,7 @@ may change so.
   inventory, a change that the policy makes to the old inventory by itself is not counted. Another address counts as in the service, and is
   always the inventory's change. A device whose key the policy changes and whose address the inventory changes is one device.
   If the refused inventory gives an address to another device, the line names both, and port49d's own
-  `port49_inventory_held_addresses_claimed` raises the same page until the inventory is taken or undone.
+  `port49_inventory_held_addresses_claimed` raises the same page until the inventory is taken or the claim undone. Another fault in the file meanwhile doesn't end it.
 - **For `inventory_file`, at every reload.** For the service's document only where the service's own count can't be trusted:
   a document since the one in force had a `sequence` that was not higher, so the service lost its state or got an older one back,
   or the document's `policy_sha256` is not the policy it is loaded with. The mirror's copy is judged so against the persisted

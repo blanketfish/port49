@@ -172,14 +172,14 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	if strings.Contains(rig.sites(), "leaf-07") || rig.device(t, "leaf-51").Attributes["site"] != "core" {
 		t.Errorf("a removal or a new device waits: %s", rig.sites())
 	}
-	if d := rig.device(t, "leaf-02"); d.Attributes["site"] != "room" || d.Addresses[0].String() != "10.0.9.9" {
+	if d := rig.device(t, "leaf-02"); d.Attributes["site"] != "room" || d.Addresses[0].String() != "10.0.0.2" {
 		t.Errorf("leaf-02 is %+v", d)
 	}
 	if n := testutil.ToFloat64(rig.s.Metrics.DevicesHeld); n != 49 {
 		t.Errorf("port49_inventory_devices_held is %v", n)
 	}
 	out := rig.out.String()
-	for _, part := range []string{"49 devices keep their old shared key and transport", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
+	for _, part := range []string{"49 devices keep their old shared key, transport and address", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
 		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--allow-changes " + res.HeldID, "must keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
