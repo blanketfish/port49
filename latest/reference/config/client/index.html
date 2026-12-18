@@ -3704,7 +3704,7 @@ same key in the system file.</p>
 <p>Whoever can write these files chooses which broker you trust, so a file, or a directory holding one, that
 anyone else can write is refused and never read. An unknown key or a second YAML document is refused.</p>
 <p>A relative path is resolved from the file's own directory, and <code>~/</code> is your home directory (<code>~user</code> is not
-expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</code> or <code>secure-enclave:</code>) is carried as written.</p>
+expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</code> or <code>secure-enclave:</code>) is used as written.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3723,7 +3723,7 @@ expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</c
 <tr>
 <td><a id="broker_ca"></a><code>broker_ca</code></td>
 <td>string</td>
-<td>The CA file that pins the broker's certificate. Read once, and held to the same ownership rule as the config file.</td>
+<td>The CA file port49 checks the broker's certificate against. Like the config file, it is refused if anyone else can write it. port49 also trusts the CA certificates the broker sent when you last logged in, if it sent any.</td>
 </tr>
 <tr>
 <td><a id="cert"></a><code>cert</code></td>
@@ -3763,12 +3763,12 @@ expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</c
 <tr>
 <td><a id="broker_crl"></a><code>broker_crl</code></td>
 <td>string</td>
-<td>Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: <code>check</code> (default) refuses a revoked certificate and says when a list cannot be obtained, <code>require</code> refuses in that case too, <code>off</code> checks nothing.</td>
+<td>Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: <code>check</code> (default) refuses a revoked certificate and says when it can't get a list, <code>require</code> also refuses when it can't get a list, <code>off</code> checks nothing, so a revoked certificate is accepted until it expires.</td>
 </tr>
 <tr>
 <td><a id="touch_key"></a><code>touch_key</code></td>
 <td>string</td>
-<td>A key reference on the same token as <code>key</code>, whose touch the agent may use.</td>
+<td>A second key on the hardware token that holds your login key (<code>key</code>, or <a href="./#issued_key"><code>issued_key</code></a> with <code>oidc</code> or <code>directory</code>), as a <code>pkcs11:</code> key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch.</td>
 </tr>
 <tr>
 <td><a id="issued_key_store"></a><code>issued_key_store</code></td>
@@ -3778,7 +3778,7 @@ expanded). A key reference (a value starting <code>pkcs11:</code>, <code>tpm:</c
 <tr>
 <td><a id="issued_key"></a><code>issued_key</code></td>
 <td>string</td>
-<td>The key reference for <code>issued_key_store: tpm</code> or <code>pkcs11</code>. It starts with <code>pkcs11:</code>, <code>tpm:</code> or <code>secure-enclave:</code>.</td>
+<td>The key on your hardware token that the broker issues a certificate for, as a <code>pkcs11:</code> key reference. Required with <code>issued_key_store: pkcs11</code>. With <code>auto</code> it is used only if <a href="./#touch_key"><code>touch_key</code></a> is set too. The other stores ignore it. port49 does not make the key.</td>
 </tr>
 </tbody>
 </table>

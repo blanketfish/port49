@@ -3820,150 +3820,151 @@
 <p>port49 writes one JSON record for every decision it makes, and each record is one line of the log. The log is
 port49's own record of what it decided, for whom and against which rule. It is separate from the accounting
 records a device sends, which report what a device did. Every key is snake_case.</p>
-<p>Every record has the same envelope: <code>ts</code>, <code>event</code> and, for a decision, <code>verdict</code> and <code>reason</code>. The blocks
-that follow (<code>auth</code>, <code>device</code>, <code>session</code> and the rest) appear on the records they apply to. Most fields are
-left out of a record when they have no value, so a query must treat a missing key as "not set".</p>
-<p>A record that names its policy blob can be replayed offline and must give the same verdict. The
+<p>Every record has <code>ts</code> and <code>event</code> and, for a decision, <code>verdict</code> and <code>reason</code>. The blocks that follow
+(<code>auth</code>, <code>device</code>, <code>session</code> and the rest) appear on the records they apply to. Most fields are left out of a
+record when they have no value, so a query must treat a missing key as "not set". The
 <a href="../reason-codes/">reason codes</a> page lists every value of <code>reason</code>.</p>
-<p>The meanings are the policy-engine spec's own text, so a section or decision number in one points into <a href="https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md">the spec</a>. A lab ID in a meaning is an entry of the spec's lab register, marked open or closed. It stays open until a lab test has measured the behavior it names, and a claim that cites an open entry is not yet measured.</p>
+<p>Some words come up often. To mint is to issue a token, and to redeem is to log in to a device with it. A
+context is port49's record of one open session. A policy blob is the compiled policy for one person on one
+device. With it, you can replay a logged decision offline and check that it gives the same verdict.</p>
 <h2 id="events">Events<a class="headerlink" href="#events" title="Permanent link">&para;</a></h2>
-<p>A decision event records one decision, with a verdict and a reason.</p>
+<p>A decision event records one decision, with a verdict and a reason. <code>blob</code> is the one exception.</p>
 <table>
 <thead>
 <tr>
 <th>Event</th>
-<th>Emitted by</th>
-<th>What it decides</th>
+<th>Written by</th>
+<th>What it records</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>mint</code></td>
-<td>broker</td>
-<td>which grants matched, which roles composed, which blob resulted. A record a sweep page writes through the mint (<code>POST /v1/tokens</code> by <code>scope</code>) carries <code>sweep: {scope, after}</code>; the revocation re-check's records after the mint do not (§13 decision 42 ruling 4). A record of a device under a per-login requirement carries <code>per_login_mfa: {accept, reuse_for_seconds, levels, method, proved_at, reused}</code> (§5.1.5)</td>
+<td>port49-broker</td>
+<td>Whether a person or workload gets a token for a device, and which grants and roles it came from. A request for a whole scope adds the <code>sweep</code> block. A device that asks for a second factor at every login adds the <code>per_login_mfa</code> block.</td>
 </tr>
 <tr>
 <td><code>redeem</code></td>
-<td>daemon</td>
-<td>whether a presented credential is valid, and creates the context</td>
+<td>port49d</td>
+<td>Whether a login with a token is accepted. If it is, the session starts.</td>
 </tr>
 <tr>
 <td><code>authorize_session</code></td>
-<td>daemon</td>
-<td>the session and its returned attributes (§6)</td>
+<td>port49d</td>
+<td>Whether a session may start on the device, and which attributes the device is sent.</td>
 </tr>
 <tr>
 <td><code>authorize_command</code></td>
-<td>daemon</td>
-<td>one command vector</td>
+<td>port49d</td>
+<td>Whether one command may run.</td>
 </tr>
 <tr>
 <td><code>escalate</code></td>
-<td>daemon</td>
-<td>an <code>enable</code> exchange, attributed to the principal (§7)</td>
+<td>port49d</td>
+<td>Whether an enable request gets more privilege, and for whom.</td>
 </tr>
 <tr>
 <td><code>refresh</code></td>
-<td>broker</td>
-<td>whether a live context takes the policy now in force, or is revoked (§5.1.3); or, on a session refresh (<code>/v1/refresh</code>), whether it is extended, with <code>session.auth_time</code> and <code>session.session_expires</code> (§5.6); or, on a policy refresh, <code>session.session_expires</code> where the ceiling moved earlier. A context on a platform that never asks about a command carries <code>session.unreached: true</code> (decision 21). On a session refresh, a context under a requirement no proof covers is <code>deny per_login_mfa_required</code>, not extended (§5.1.5). A refresh record under a requirement carries <code>per_login_mfa: {…}</code> as the mint's does</td>
+<td>port49-broker</td>
+<td>Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After <a href="../commands/#port49-refresh"><code>port49 refresh</code></a>, the session is extended or not; if it is, <code>session.auth_time</code> and <code>session.session_expires</code> hold the new times.</td>
 </tr>
 <tr>
 <td><code>revoke</code></td>
-<td>broker</td>
-<td>a revocation by principal or by certificate (§5.1.4): what it reached, and the live contexts it could not; a revocation lifted; or, over HTTP, a principal ending its own sessions (<code>by: self</code>) or a <code>(device, username)</code> key ended (<code>by: key</code>), neither leaving a mark</td>
+<td>port49-broker</td>
+<td>A revocation, of a person or workload, a certificate, the caller's own sessions (<code>by: self</code>) or one username on one device (<code>by: key</code>). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here.</td>
 </tr>
 <tr>
 <td><code>identity</code></td>
-<td>broker</td>
-<td>what <code>GET /v1/identity</code> resolved the caller to: <code>permit grants_matched</code> when its subject holds a grant unexpired now, else <code>deny no_grants_matched</code> (design document §17)</td>
+<td>port49-broker</td>
+<td>The answer to <a href="../commands/#port49-identity"><code>port49 identity</code></a>: who the caller is. The verdict is <code>permit</code> when the caller holds at least one grant that has not expired.</td>
 </tr>
 <tr>
 <td><code>explain</code></td>
-<td>broker</td>
-<td>a hypothetical decision <code>POST /v1/explain</code> answered, about the caller or, under <code>explain_others</code>, another principal: its verdict and reason are the answer given, or <code>deny api_right_missing</code>. It authorizes nothing, and replay passes over it</td>
+<td>port49-broker</td>
+<td>The answer to a "what if" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it.</td>
 </tr>
 <tr>
 <td><code>issue</code></td>
-<td>broker</td>
-<td>whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at <code>POST /v1/certificate</code> (§13 decision 43 ruling 8), or a directory-password sign-in at <code>POST /v1/sign-in</code> or <code>/v1/sign-in/confirm</code> (§13 decision 47): <code>permit certificate_issued</code>, carrying <code>certificate: {serial, issuer, fingerprint, not_after}</code> and <code>auth.oidc</code> or <code>auth.directory_password: {amr, auth_time, entry_sha256}</code>, or a deny with the refusal's reason. A directory sign-in's record carries <code>sign_in: {source}</code>, and on a deny <code>failed</code> (<code>name</code>, <code>second_factor</code>, <code>second_factor_skew</code>, <code>password</code>, <code>directory_state</code>, <code>enrollment</code>, <code>principal_limit</code>, <code>source_limit</code>) with <code>skew_seconds</code>, <code>directory_result</code> and <code>directory_data</code> where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (<code>issuance_unavailable</code>) records nothing</td>
+<td>port49-broker</td>
+<td>Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The <code>certificate</code> block describes the certificate. After a refused password sign-in, <code>sign_in.failed</code> says which check failed. The password, the code and the name typed are never logged.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa</code></td>
-<td>broker</td>
-<td>whether a per-login proof posted to <code>POST /v1/mfa</code> is accepted (§5.1.5; §13 decision 45): <code>permit per_login_mfa_proved</code> or <code>deny per_login_mfa_refused</code>, carrying <code>per_login_mfa: {method, challenge_sha256}</code>. A proof the broker cannot judge (<code>store_unavailable</code>) records that</td>
+<td>port49-broker</td>
+<td>Whether the second factor a person gave for a login is accepted.</td>
 </tr>
 <tr>
 <td><code>admin_touch</code></td>
-<td>broker</td>
-<td>an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): <code>deny admin_touch_required</code> (a challenge was issued, nothing done), <code>permit admin_touch_proved</code> (the operation's own record follows), <code>deny admin_touch_refused</code> or <code>deny admin_touch_unavailable</code>, carrying <code>admin: {operation, target, challenge_sha256, why}</code>, where <code>why</code> is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: <code>no_roots</code>, <code>bearer</code>, <code>no_client_certificate</code>, <code>no_exporter</code>, <code>malformed_proof</code>, <code>unknown_challenge</code>, <code>touch_slot_chain</code>, <code>session_slot_chain</code>, <code>device_mismatch</code>, <code>touch_policy</code>, <code>session_key</code>, <code>bad_signature</code>. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone</td>
+<td>port49-broker</td>
+<td>Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. <code>admin.why</code> gives the cause of a refusal.</td>
 </tr>
 <tr>
 <td><code>enroll</code></td>
-<td>broker</td>
-<td>whether a person's TOTP second factor is enrolled (<code>POST /v1/sign-in/confirm</code>; §13 decision 47 ruling 4): <code>permit second_factor_enrolled</code>, carrying <code>auth.directory_password</code> and <code>sign_in: {source}</code>, or a deny with the sign-in's reasons. Every enrollment is alertable: inside an enrollment window a stolen password enrolls the thief's authenticator</td>
+<td>port49-broker</td>
+<td>Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own.</td>
 </tr>
 <tr>
 <td><code>blob</code></td>
-<td>broker</td>
-<td>not a decision: the full compiled blob, emitted once per hash so replay depends on the log alone (§5.1.1)</td>
+<td>port49-broker</td>
+<td>The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict.</td>
 </tr>
 </tbody>
 </table>
 <h3 id="report-events">Report events<a class="headerlink" href="#report-events" title="Permanent link">&para;</a></h3>
-<p>A report event shares the envelope but is not a decision: it carries no verdict.</p>
+<p>A report event is not a decision, so it has no verdict.</p>
 <table>
 <thead>
 <tr>
 <th>Event</th>
-<th>Emitted by</th>
-<th>What it reports</th>
+<th>Written by</th>
+<th>What it records</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>account</code></td>
-<td>daemon</td>
-<td>A device's accounting record: what the device did, after the fact. It carries the <code>record</code> block and no <code>policy</code> block.</td>
+<td>port49d</td>
+<td>What a device says it did, such as a command that was run. The details are in the <code>record</code> block.</td>
 </tr>
 <tr>
 <td><code>account_gap</code></td>
-<td>daemon</td>
-<td>Accounting records port49 received and did not write to the log, with the <code>gap</code> block: the stage, how many and since when. A window with a gap cannot say a device did not ask.</td>
+<td>port49d</td>
+<td>Accounting records that port49 received but did not write to the log. The <code>gap</code> block says how many, since when and why. For that time, a command missing from the log may still have been run.</td>
 </tr>
 <tr>
 <td><code>unvalidated</code></td>
-<td>daemon</td>
-<td>A packet no key validated, or a connection the listener refused or ended: the <code>unvalidated</code> block, with a diagnosis, the cleartext header fields and a hash of the body. Never the body.</td>
+<td>port49d</td>
+<td>A packet that no shared key could validate, or a connection port49d refused or closed. The <code>unvalidated</code> block says why. It holds a hash of the packet's body, never the body.</td>
 </tr>
 <tr>
 <td><code>inventory_change</code></td>
-<td>daemon and broker</td>
-<td>One security-relevant change made by a policy or inventory swap, or by a start onto a changed bundle, in the <code>change</code> block, with the device in the <code>device</code> block. <code>port49_inventory_changes_total{kind}</code> counts them.</td>
+<td>port49d and port49-broker</td>
+<td>A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The <code>change</code> block says what changed, and the <code>device</code> block says on which device. <code>port49_inventory_changes_total{kind}</code> counts them.</td>
 </tr>
 <tr>
 <td><code>directory_forget</code></td>
-<td>broker</td>
-<td>An operator ran <a href="../commands/#port49-directory-forget"><code>port49 directory forget</code></a> for a principal, which deleted the principal's directory membership and the entry it was pinned to. The <code>forget</code> block holds the entry.</td>
+<td>port49-broker</td>
+<td>An operator ran <a href="../commands/#port49-directory-forget"><code>port49 directory forget</code></a> for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The <code>forget</code> block names that entry.</td>
 </tr>
 <tr>
 <td><code>second_factor_reset</code></td>
-<td>broker</td>
+<td>port49-broker</td>
 <td>An operator reset a person's second factor (<a href="../commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a>), or <a href="../commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> created the enrollment store. The <code>second_factor_reset</code> block holds the cleared enrollment.</td>
 </tr>
 <tr>
 <td><code>sign_in_unlock</code></td>
-<td>broker</td>
+<td>port49-broker</td>
 <td>An operator cleared a principal's failed-attempt count (<a href="../commands/#port49-directory-unlock"><code>port49 directory unlock</code></a>). The <code>sign_in_unlock</code> block holds the count the broker held.</td>
 </tr>
 <tr>
 <td><code>enrollments_import</code></td>
-<td>broker</td>
+<td>port49-broker</td>
 <td>An operator ran <a href="../commands/#port49-directory-import"><code>port49 directory import</code></a>, which filled or replaced the enrollment store. The <code>enrollments_import</code> block holds the record count and the export time.</td>
 </tr>
 <tr>
 <td><code>generic_platform</code></td>
-<td>daemon</td>
-<td>port49d serves an admitted device whose platform has no adapter, with the set's generic adapter. One record per such device at start and at each bundle swap. It carries no verdict, and the broker does not write it.</td>
+<td>port49d</td>
+<td>port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory.</td>
 </tr>
 </tbody>
 </table>
@@ -3995,7 +3996,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>reason</code></td>
 <td>string</td>
-<td>Why the verdict is what it is: one value of the closed reason vocabulary.</td>
+<td>Why the verdict is what it is: one of the <a href="../reason-codes/">reason codes</a>.</td>
 </tr>
 <tr>
 <td><code>principal</code></td>
@@ -4010,17 +4011,17 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>auth.credential_sha256</code></td>
 <td>string</td>
-<td>The SHA-256 of the credential presented on the wire. The credential itself is never logged. A mint record has no value here and carries <code>mint.token_sha256</code> for each token it issued.</td>
+<td>The SHA-256 of the credential the device sent. The credential itself is never logged. A <code>mint</code> record has <code>mint.token_sha256</code> instead, for each token it issued.</td>
 </tr>
 <tr>
 <td><code>auth.fingerprint</code></td>
 <td>string</td>
-<td>The SHA-256 of a client certificate that the trust anchor verified and the broker then refused. It says whose certificate it was. Identity, not a secret.</td>
+<td>The SHA-256 of a client certificate that came from a trusted CA but that the broker refused. It tells you which certificate it was. It is not a secret.</td>
 </tr>
 <tr>
 <td><code>auth.directory.source</code></td>
 <td>string</td>
-<td>Where the directory membership this decision used came from: <code>fresh</code> (read from a server for this request) or <code>grace</code> (the stored membership, still inside the grace period).</td>
+<td>Where the directory membership this decision used came from: <code>fresh</code> (read from a server for this request) or <code>grace</code> (the saved membership, because no server answered).</td>
 </tr>
 <tr>
 <td><code>auth.directory.verified_at</code></td>
@@ -4055,12 +4056,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>auth.oidc.amr</code></td>
 <td>list of string</td>
-<td>The token's authentication methods references. Recorded because how someone authenticated cannot be established afterwards. No decision reads it.</td>
+<td>How the person authenticated, as the identity provider says in the token (authentication methods references). It is there for your information; no decision uses it.</td>
 </tr>
 <tr>
 <td><code>auth.oidc.acr</code></td>
 <td>string</td>
-<td>The token's authentication context class reference. Recorded and read by nothing.</td>
+<td>The level of sign-in the identity provider says it did (authentication context class reference). It is there for your information; no decision uses it.</td>
 </tr>
 <tr>
 <td><code>auth.oidc.auth_time</code></td>
@@ -4140,12 +4141,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>device.key_ref</code></td>
 <td>string</td>
-<td>The key that validated the exchange. Set on every record of a validated exchange and on no other. A record from the TLS listener has none.</td>
+<td>The name of the shared key the device used. Only on records where a key validated the packet, so a device on TLS has none.</td>
 </tr>
 <tr>
 <td><code>device.key_version</code></td>
 <td>integer</td>
-<td>The version of that key. <a href="../commands/#port49-keys-status"><code>port49 keys status</code></a> reads a rotation's phase-out from it.</td>
+<td>The version of that key. During a key rotation, <a href="../commands/#port49-keys-status"><code>port49 keys status</code></a> uses it to show which devices still use the old version.</td>
 </tr>
 <tr>
 <td><code>device.transport</code></td>
@@ -4175,12 +4176,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>session.replaced_ctx_id</code></td>
 <td>string</td>
-<td>On a <code>redeem</code> that replaced an existing context for the same device and username, the id of the displaced context. A second login by the same principal joins the context and sets nothing here.</td>
+<td>On a <code>redeem</code> that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set.</td>
 </tr>
 <tr>
 <td><code>session.replaced_unreadable</code></td>
 <td>boolean</td>
-<td><code>true</code> when the replaced context could not be opened (sealed under a key that has left the two-key window, or failing authentication), so its id cannot be named.</td>
+<td><code>true</code> when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in <code>encryption:</code>, or it is damaged.</td>
 </tr>
 <tr>
 <td><code>session.revoked_at</code></td>
@@ -4190,27 +4191,27 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>session.privilege_clamped.from</code></td>
 <td>integer</td>
-<td>The privilege level the context held before a login joined it.</td>
+<td>The privilege level the session had before a second login by the same person lowered it.</td>
 </tr>
 <tr>
 <td><code>session.privilege_clamped.to</code></td>
 <td>integer</td>
-<td>The level it was lowered to, which is the newest login's ceiling. Another window's next command above this level is denied <code>privilege_exceeded</code>.</td>
+<td>The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with <code>privilege_exceeded</code>.</td>
 </tr>
 <tr>
 <td><code>session.auth_time</code></td>
 <td>string</td>
-<td>On a <code>refresh</code> record that moved it, the session's new authentication time.</td>
+<td>On a <code>refresh</code> record that changed it, the new time the person authenticated.</td>
 </tr>
 <tr>
 <td><code>session.session_expires</code></td>
 <td>string</td>
-<td>On a <code>refresh</code> record that moved it, the session's new ceiling; on a <code>redeem</code> refused <code>session_expired</code>, the ceiling that refused it.</td>
+<td>When the session ends. On a <code>refresh</code> record that changed it, the new time. On a <code>redeem</code> refused with <code>session_expired</code>, the time that had already passed.</td>
 </tr>
 <tr>
 <td><code>session.unreached</code></td>
 <td>boolean</td>
-<td><code>true</code> on a <code>refresh</code> record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The live session keeps what it had.</td>
+<td><code>true</code> on a <code>refresh</code> record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The change does not reach the open session, which keeps the rules it had until the person logs in again.</td>
 </tr>
 <tr>
 <td><code>session.port</code></td>
@@ -4225,17 +4226,17 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>session.privilege</code></td>
 <td>integer</td>
-<td>On <code>authorize_session</code> and <code>authorize_command</code>, the privilege level in the request's header, which is the level the device asked at. On other events, what that event says: a refresh's is the context's level and a redeem's is the login's start level.</td>
+<td>On <code>authorize_session</code> and <code>authorize_command</code>, the privilege level in the request's header, which is the level the device asked at. On <code>refresh</code>, the session's level. On <code>redeem</code>, the level the login starts at.</td>
 </tr>
 <tr>
 <td><code>session.held_privilege</code></td>
 <td>integer</td>
-<td>The privilege level port49 held for the context when the request arrived, before any raise this request makes. Present on authorize records whose context was read and is this user's, denials included. Compare it with <code>session.privilege</code> to see what the device asked for against what port49 held.</td>
+<td>The privilege level the session had when the request arrived. On <code>authorize_session</code> and <code>authorize_command</code> records where port49 found the session, denials included. Compare it with <code>session.privilege</code>, the level the device asked at.</td>
 </tr>
 <tr>
 <td><code>request.service</code></td>
 <td>string</td>
-<td>The <code>service</code> attribute of the request. Recorded on every <code>authorize_session</code> and <code>authorize_command</code> record, denials included, so it can be grouped by. It is checked against the platform's session services and nothing else.</td>
+<td>The <code>service</code> attribute of the request. Recorded on every <code>authorize_session</code> and <code>authorize_command</code> record, denials included. port49 only checks that the platform uses this service.</td>
 </tr>
 <tr>
 <td><code>request.raw</code></td>
@@ -4345,7 +4346,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>mint.blob</code></td>
 <td>string</td>
-<td>The hash of the policy blob the mint resulted in.</td>
+<td>The hash of the policy blob made for the token.</td>
 </tr>
 <tr>
 <td><code>policy.bundle</code></td>
@@ -4355,7 +4356,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>policy.blob</code></td>
 <td>string</td>
-<td>The hash of the compiled blob the decision was made against. With <code>policy.bundle</code>, it is what makes the record replayable.</td>
+<td>The hash of the policy blob the decision used. You need it, with <code>policy.bundle</code>, to replay the decision.</td>
 </tr>
 <tr>
 <td><code>policy.subject</code></td>
@@ -4390,12 +4391,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>policy.matched_deny.specificity</code></td>
 <td>list of integer</td>
-<td>The specificity tuple the rule scored against this command.</td>
+<td>How specific the rule is for this command, as a list of numbers. port49 compares these to decide whether a permit wins over a deny.</td>
 </tr>
 <tr>
 <td><code>policy.matched_deny.role</code></td>
 <td>string</td>
-<td>The role that carries the rule. The rule is the deny that decided a <code>no_permit_dominates_deny</code>, or the most specific deny a permit overrode.</td>
+<td>The role the rule is in. On a denial with <code>no_permit_dominates_deny</code>, this rule decided it. On a permit, it is the most specific deny that a permit won over.</td>
 </tr>
 <tr>
 <td><code>policy.matched_permits.[].rule</code></td>
@@ -4405,17 +4406,17 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>policy.matched_permits.[].specificity</code></td>
 <td>list of integer</td>
-<td>The specificity tuple the rule scored against this command.</td>
+<td>How specific the rule is for this command, as in <code>policy.matched_deny.specificity</code>.</td>
 </tr>
 <tr>
 <td><code>policy.matched_permits.[].role</code></td>
 <td>string</td>
-<td>The role that carries the rule. The permits that matched the command are listed most specific first, and the first decided a permit.</td>
+<td>The role the rule is in. The permits that matched the command are listed most specific first, and the first decided a permit.</td>
 </tr>
 <tr>
 <td><code>policy.stage</code></td>
 <td>integer</td>
-<td>The 1-based pipeline stage that a <code>pipe_stage_denied</code> refused. The stage's words are in <code>request.raw</code>.</td>
+<td>On a denial with <code>pipe_stage_denied</code>, which filter after a pipe was refused: <code>1</code> is the first. Its words are in <code>request.raw</code>.</td>
 </tr>
 <tr>
 <td><code>blob.hash</code></td>
@@ -4425,12 +4426,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>blob.body</code></td>
 <td>object</td>
-<td>On a <code>blob</code> record, the compiled blob whole, emitted once per hash, so replay depends on the log alone.</td>
+<td>On a <code>blob</code> record, the whole compiled policy blob, written once for each hash.</td>
 </tr>
 <tr>
 <td><code>blob.redacted</code></td>
 <td>boolean</td>
-<td><code>true</code> when rule text in the body was redacted before it was logged. The body is then not the blob the hash names, and replay reports every record that names it unverifiable.</td>
+<td><code>true</code> when port49 hid part of a rule in the body because it looked like a secret. The body then no longer matches the hash, so replay can't check the decisions that used this blob.</td>
 </tr>
 <tr>
 <td><code>unvalidated.source</code></td>
@@ -4440,7 +4441,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>unvalidated.diagnosis</code></td>
 <td>string</td>
-<td>Why the packet or connection is on this record. <code>no_known_key_matches</code>: no key of the device's <code>key_ref</code> validates it. <code>matches_retired</code>: a retired key validates it, and <code>unvalidated.version</code> says which. <code>unencrypted_refused</code>: the packet was not obfuscated. <code>not_tacacs</code>: the header is not TACACS+. <code>unadmitted_source</code>: the source address is not in the inventory. <code>malformed_after_validation</code>: the key validated and the body did not decode. <code>device_quarantined</code>: the device is admitted but quarantined by policy. <code>admission_refused</code>: the device is in the inventory and admission refused it. <code>admission_withdrawn</code>: a reload renamed, re-keyed or re-platformed the device of an open connection. <code>transport_mismatch</code>: the device reached the listener it does not speak. <code>tls_refused</code>: the TLS listener refused or ended the connection, and <code>unvalidated.tls_outcome</code> says why. <code>obfuscated_over_tls</code>: a packet over TLS with the unencrypted flag clear.</td>
+<td>Why the packet or connection is on this record. <code>no_known_key_matches</code>: the device uses a shared key that is not a version of its <code>key_ref</code>. <code>matches_retired</code>: the device still uses a retired key version, and <code>unvalidated.version</code> says which. <code>unencrypted_refused</code>: the packet was sent without a shared key. <code>not_tacacs</code>: the packet is not TACACS+. <code>unadmitted_source</code>: the source address is not in the inventory. <code>malformed_after_validation</code>: the key is right, but the packet's contents are broken. <code>device_quarantined</code>: the policy can't work on this device, so port49d does not answer it. <code>admission_refused</code>: the device is in the inventory, but port49d refuses it, for example because it has no key for it. <code>admission_withdrawn</code>: a new policy or inventory changed the device's name, key, platform or transport (on TLS, also its addresses) while its connection was open. port49d closes the connection, and the device can connect again. <code>transport_mismatch</code>: the device is set to TLS and used the plain listener, or the other way round. <code>tls_refused</code>: the TLS listener refused or closed the connection, and <code>unvalidated.tls_outcome</code> says why. <code>obfuscated_over_tls</code>: a device on TLS also used a shared key, which the TLS standard for TACACS+ does not allow.</td>
 </tr>
 <tr>
 <td><code>unvalidated.key_ref</code></td>
@@ -4490,7 +4491,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>unvalidated.detail</code></td>
 <td>string</td>
-<td>A bounded, printable note on a record from the TLS listener, or on a <code>transport_mismatch</code> record from either listener (which names the transport the device record says and the listener it reached). It is never a body.</td>
+<td>More about the cause, on a record from the TLS listener. On a <code>transport_mismatch</code> record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body.</td>
 </tr>
 <tr>
 <td><code>unvalidated.cert_sha256</code></td>
@@ -4500,27 +4501,27 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>server_msg</code></td>
 <td>string</td>
-<td>The message the reply carried to the person at the device. A denial's names the rule that decided and does not echo the command.</td>
+<td>The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command.</td>
 </tr>
 <tr>
 <td><code>gap.stage</code></td>
 <td>string</td>
-<td>Where accounting records were dropped: <code>offer_refused</code> (answered <code>ERROR</code>, so the device may send the record again), <code>drain_unparseable</code> or <code>drain_set_aside</code> (answered <code>SUCCESS</code> and not in the log).</td>
+<td>Why the records are not in the log. <code>offer_refused</code>: port49d could not save them and told the device so; the device may send them again. <code>drain_unparseable</code>: port49d told the device they were saved, but could not read them back. <code>drain_set_aside</code>: port49d told the device they were saved, but the decision log could not encode them. A file beside the spool, ending in <code>.unencodable</code>, has a line for each, often only its length and SHA-256.</td>
 </tr>
 <tr>
 <td><code>gap.records</code></td>
 <td>integer</td>
-<td>How many accounting records were dropped at this stage.</td>
+<td>How many accounting records are missing for this cause.</td>
 </tr>
 <tr>
 <td><code>gap.since</code></td>
 <td>string</td>
-<td>The earliest arrival among the dropped records, as far as the spool knows it.</td>
+<td>When the first of the missing records arrived, as far as port49d knows.</td>
 </tr>
 <tr>
 <td><code>change.kind</code></td>
 <td>string</td>
-<td>What changed. Only security-relevant changes are written: <code>device_added</code> (a device added and admitted), <code>admission_changed</code> (a device already in the inventory becoming admitted), <code>address_added</code> (an address added to a device already in the inventory), <code>address_moved</code> (an address that left one device and landed on another in the same swap: <code>change.address</code>, <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now), <code>key_ref_changed</code>, <code>transport_changed</code> and <code>platform_changed</code> (a device's key assignment, <code>transport</code> or <code>platform</code> changed), and <code>scope_joined</code> or <code>scope_left</code> (a device entering or leaving a scope with <code>security_log: true</code>).</td>
+<td>What changed. Only changes that can affect who gets access are written: <code>device_added</code> (a new device that port49 serves), <code>admission_changed</code> (a device already in the inventory that port49 refused before and serves now), <code>address_added</code> (an address added to a device already in the inventory), <code>address_moved</code> (an address that moved from one device to another in the same change: <code>change.address</code>, <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now), <code>key_ref_changed</code>, <code>transport_changed</code> and <code>platform_changed</code> (a device's key assignment, <code>transport</code> or <code>platform</code> changed), and <code>scope_joined</code> or <code>scope_left</code> (a device entering or leaving a scope with <code>security_log: true</code>).</td>
 </tr>
 <tr>
 <td><code>change.scope</code></td>
@@ -4545,7 +4546,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>change.from_bundle</code></td>
 <td>string</td>
-<td>The policy version before the swap that made the change.</td>
+<td>The policy version before the change.</td>
 </tr>
 <tr>
 <td><code>change.to_bundle</code></td>
@@ -4555,7 +4556,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>forget.entry_id</code></td>
 <td>string</td>
-<td>The id of the directory entry the principal was pinned to.</td>
+<td>The id of the directory entry port49 had on record for the principal.</td>
 </tr>
 <tr>
 <td><code>forget.dn</code></td>
@@ -4580,12 +4581,12 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>sweep.scope</code></td>
 <td>string</td>
-<td>On a mint record made through a sweep page, the scope the sweep walked.</td>
+<td>On a <code>mint</code> record from a request for every device in a scope (a sweep), the scope.</td>
 </tr>
 <tr>
 <td><code>sweep.after</code></td>
 <td>string</td>
-<td>The page's cursor.</td>
+<td>A sweep gets its devices a page at a time. This is where the page started.</td>
 </tr>
 <tr>
 <td><code>revocation.by</code></td>
@@ -4620,7 +4621,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>revocation.principals</code></td>
 <td>list of string</td>
-<td>Every principal a logout reached, when its owner record named more than one. The record's <code>principal</code> is then the first.</td>
+<td>Every principal a logout reached, when there was more than one. <code>principal</code> is then the first of them.</td>
 </tr>
 <tr>
 <td><code>revocation.device</code></td>
@@ -4650,7 +4651,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>revocation.token_keys</code></td>
 <td>integer</td>
-<td>How many token keys it reached. Zero is left out.</td>
+<td>For how many device and username pairs it deleted unused tokens. Zero is left out.</td>
 </tr>
 <tr>
 <td><code>revocation.connections</code></td>
@@ -4670,7 +4671,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>revocation.saved</code></td>
 <td>boolean</td>
-<td>Whether <a href="../config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a> was written. Present for a standing mark only: absent for a self or key revocation, which writes none, and on a broker that keeps no <code>revocations_file</code>.</td>
+<td>Whether the revocation was saved to <a href="../config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>. Absent when there is nothing to save (<code>by: self</code> and <code>by: key</code>) and on a broker without that file.</td>
 </tr>
 <tr>
 <td><code>revocation.error</code></td>
@@ -4680,7 +4681,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>explain.asked_by</code></td>
 <td>string</td>
-<td>The principal that asked the hypothetical question.</td>
+<td>The principal that asked the question.</td>
 </tr>
 <tr>
 <td><code>explain.asked_by_fingerprint</code></td>
@@ -4720,7 +4721,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>per_login_mfa.accept</code></td>
 <td>list of string</td>
-<td>On a mint or refresh record under a per-login requirement, the proof methods the requirement accepts.</td>
+<td>On a <code>mint</code> or <code>refresh</code> record for a device that asks for a second factor at every login, the methods it accepts.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa.reuse_for_seconds</code></td>
@@ -4730,17 +4731,17 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>per_login_mfa.levels</code></td>
 <td>list of string</td>
-<td>The privilege levels the requirement covers.</td>
+<td>The privilege levels that need the second factor.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa.method</code></td>
 <td>string</td>
-<td>The method of the proof that covered the record, or of the proof a <code>per_login_mfa</code> record judged.</td>
+<td>The method the person used.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa.proved_at</code></td>
 <td>string</td>
-<td>When the covering proof was made.</td>
+<td>When the person gave the second factor.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa.reused</code></td>
@@ -4830,7 +4831,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>sign_in_unlock.failures</code></td>
 <td>integer</td>
-<td>The failed-attempt count the answering broker held. Absent when its session store did not answer the clear: the unlock is then in force but the count is unknown, which is not zero.</td>
+<td>How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known.</td>
 </tr>
 <tr>
 <td><code>sign_in_unlock.origin</code></td>
@@ -4860,7 +4861,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>index_error</code></td>
 <td>string</td>
-<td>What a failed session-index write cost, on the record for the session that lost it. That session is missing from the index, so a later revocation cannot find it. This is different from <code>revocation.unreached</code>, which lists live contexts a revocation found and could not reach.</td>
+<td>Why port49 could not add this session to the store's index. Without the index entry, a later revocation may not find the session. This is different from <code>revocation.unreached</code>, which lists live contexts a revocation found and could not reach.</td>
 </tr>
 </tbody>
 </table>
@@ -4877,7 +4878,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tbody>
 <tr>
 <td><code>version_refused</code></td>
-<td>The ClientHello offered no TLS 1.3.</td>
+<td>The device did not offer TLS 1.3.</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -4887,7 +4888,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 </tr>
 <tr>
 <td><code>unknown_ca</code></td>
-<td>Its chain reaches no <a href="../config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> anchor.</td>
+<td>The device's certificate does not come from a CA in <a href="../config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>.</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -4897,7 +4898,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 </tr>
 <tr>
 <td><code>certificate_invalid</code></td>
-<td>Any other path error, a serverAuth-only leaf included.</td>
+<td>The device's certificate, or one above it, is not valid for another reason, for example because it is only for servers (serverAuth).</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -4907,32 +4908,32 @@ left out of a record when they have no value, so a query must treat a missing ke
 </tr>
 <tr>
 <td><code>status_unavailable</code></td>
-<td>Its status could not be established under <code>on_unavailable: refuse</code>. A decline: the window stands until it lapses.</td>
+<td>port49d could not tell whether the certificate is revoked, and <code>on_unavailable</code> is <code>refuse</code>.</td>
 <td>no</td>
 </tr>
 <tr>
 <td><code>identity_mismatch</code></td>
-<td>The leaf does not name the device its source address is.</td>
+<td>The certificate names another device than the one the inventory has at this address.</td>
 <td>yes</td>
 </tr>
 <tr>
 <td><code>sni_mismatch</code></td>
-<td>The ClientHello asked for a server name not in <code>server_names</code>. A decline: the window stands until it lapses.</td>
+<td>The device asked for a server name that is not in <code>server_names</code>.</td>
 <td>no</td>
 </tr>
 <tr>
 <td><code>early_data_refused</code></td>
-<td>The ClientHello carried <code>early_data</code> (RFC 9887 section 5.1.2).</td>
+<td>The device sent TLS early data, which TACACS+ over TLS does not allow (RFC 9887 section 5.1.2).</td>
 <td>yes</td>
 </tr>
 <tr>
 <td><code>handshake_timeout</code></td>
-<td>No handshake within <code>handshake_timeout</code>.</td>
+<td>The device did not finish the handshake within <code>handshake_timeout</code>.</td>
 <td>yes</td>
 </tr>
 <tr>
 <td><code>handshake_failed</code></td>
-<td>Anything else: a bad signature, a client abort.</td>
+<td>Any other cause, such as a bad signature or a device that gave up.</td>
 <td>yes</td>
 </tr>
 </tbody>

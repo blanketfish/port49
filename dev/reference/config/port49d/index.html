@@ -4056,8 +4056,8 @@
 <li><a href="./#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> and <a href="./#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>, at SIGHUP</li>
 <li>the <code>tls_listener</code> certificate, key and CA files, every <code>reload_interval</code> and at SIGHUP</li>
 </ul>
-<p><strong>The file that a key version's <code>secret_ref</code> names is read once</strong>, when the version comes into force: at start, or in a policy reload that adds it. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.</p>
-<p>An unknown key, a second YAML document and a key the loader has removed refuse the start. The error names the line, never the value.</p>
+<p><strong>port49d reads a device key's secret file (<code>secret_ref</code>) once</strong>: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.</p>
+<p>port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.</p>
 <p>Durations are written with a unit (<code>30s</code>, <code>15m</code>, <code>12h</code>). A bare number is refused, except where an entry says <code>0</code> is allowed.</p>
 <p>Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.</p>
 <h2 id="checking-a-config-before-a-restart">Checking a config before a restart<a class="headerlink" href="#checking-a-config-before-a-restart" title="Permanent link">&para;</a></h2>
@@ -4065,7 +4065,7 @@
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49d.yaml
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49-broker.yaml
 </code></pre></div>
-<p>It makes the start's own offline checks: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or <a href="./#broker-state_dir"><code>broker.state_dir</code></a>. It reads no secret, waits for no store and binds nothing, so it is safe beside a running port49d. A fault in the config, the inventory or the policy ends it there. Past those it prints every refusal at once, as the start would print it, then what it did not check, then a total:</p>
+<p>It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or <a href="./#broker-state_dir"><code>broker.state_dir</code></a>. It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:</p>
 <div class="highlight"><pre><span></span><code>port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
@@ -4073,7 +4073,7 @@ port49d check-config: not checked (only a running port49d knows): its open-file 
 port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
 port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 </code></pre></div>
-<p>A clean tree ends <code>0 refusals, N not checked; the offline checks pass</code>. A <code>warning:</code> line is a fault the start goes on with, in the words the start uses: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify. A <code>notice:</code> line is advice that refuses nobody, such as an accepted key version with no <code>retire_after</code>. The total counts both, as in <code>0 refusals, 1 notice, 2 not checked; the offline checks pass</code>. With warnings and no refusal it ends <code>0 refusals, 1 warning, N not checked; a start would go on: read each warning above</code>. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.</p>
+<p>When nothing is wrong, the last line is <code>0 refusals, N not checked; the offline checks pass</code>. A <code>warning:</code> line is a fault that does not stop a start: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify. A <code>notice:</code> line is advice that refuses nobody, such as an accepted key version with no <code>retire_after</code>. The total counts both, as in <code>0 refusals, 1 notice, 2 not checked; the offline checks pass</code>. With warnings and no refusal it ends <code>0 refusals, 1 warning, N not checked; a start would go on: read each warning above</code>. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.</p>
 <p>Run as root, the check refuses and prints the <code>sudo -u</code> line to run instead, because the owner and group of each file are judged by who runs it. Pass <code>--as-root</code> for a port49d that runs as root.</p>
 <p>What the check cannot see, because it reads no secret:</p>
 <ul>
@@ -4106,17 +4106,17 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory_file"></a><code>inventory_file</code></td>
 <td>string</td>
-<td>Path of the device inventory. Exactly one of <code>inventory_file</code> and <code>inventory.service</code> is required. Without a policy the file is read once, at start; with a policy it is re-read at every policy watch and at SIGHUP, and a file that does not load leaves the previous inventory serving. A relative path resolves against port49d's working directory.</td>
+<td>Path of the device inventory. Exactly one of <code>inventory_file</code> and <code>inventory.service</code> is required. Without a policy the file is read once, at start. With a policy, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory.</td>
 </tr>
 <tr>
 <td><a id="receipt_idle_ttl"></a><code>receipt_idle_ttl</code></td>
 <td>duration</td>
-<td>How long a receipt stays good after its last presentation: each presentation it answers slides the window forward. Default <code>15m</code>; must be greater than zero and not longer than <a href="./#receipt_max_age"><code>receipt_max_age</code></a>. A presentation past either bound is a FAIL on the wire and <code>token_spent</code> in the log. Needs a restart.</td>
+<td>A receipt lets a device send the same token again and still get in. This is how long it stays good after its last use; each use starts the time again. Default <code>15m</code>; must be greater than zero and not longer than <a href="./#receipt_max_age"><code>receipt_max_age</code></a>. After either limit the login fails, with <code>token_spent</code> in the log. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="receipt_max_age"></a><code>receipt_max_age</code></td>
 <td>duration</td>
-<td>The longest a receipt lives from its first redemption, however often it is presented. Default <code>2h</code>; must be greater than zero. Needs a restart.</td>
+<td>The longest a receipt lives after the token's first login, however often it is used. Default <code>2h</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="context_idle_ttl"></a><code>context_idle_ttl</code></td>
@@ -4153,7 +4153,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="tls_listener-client_ca_file"></a><code>tls_listener.client_ca_file</code></td>
 <td>string</td>
-<td>The device CA certificates, PEM: the anchors a device certificate must chain to. Required. Re-read every <code>reload_interval</code> and at SIGHUP.</td>
+<td>The CA certificates that sign your devices' certificates, PEM. A device certificate must chain to one of them. Required. Re-read every <code>reload_interval</code> and at SIGHUP.</td>
 </tr>
 <tr>
 <td><a id="tls_listener-intermediates_file"></a><code>tls_listener.intermediates_file</code></td>
@@ -4173,7 +4173,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="tls_listener-server_names"></a><code>tls_listener.server_names</code></td>
 <td>list of string</td>
-<td>When set, the SNI names a ClientHello may ask for: DNS names (lower-cased) and IP addresses (canonical form). A name that looks like an address but is not one in canonical form is refused. Needs a restart.</td>
+<td>When set, the only server names (SNI) a device may ask for when it connects: DNS names (lower-cased) and IP addresses (canonical form). A name that looks like an address but is not one in canonical form is refused. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="tls_listener-handshake_timeout"></a><code>tls_listener.handshake_timeout</code></td>
@@ -4198,7 +4198,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="tls_listener-certificate_status-disabled"></a><code>tls_listener.certificate_status.disabled</code></td>
 <td>boolean</td>
-<td>Set <code>true</code> to check no revocation status. Then none of <code>crls</code>, <code>ocsp</code>, <code>refresh_interval</code> and <code>on_unavailable</code> may be set. The block is required: leaving it out is refused, so skipping the check is always a written choice. Needs a restart.</td>
+<td>Set <code>true</code> to skip the check for revoked certificates. port49 then accepts a revoked certificate until it expires, and <code>crls</code>, <code>ocsp</code>, <code>refresh_interval</code> and <code>on_unavailable</code> may not be set. The <code>certificate_status</code> block is required, so you can't skip the check by accident. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="tls_listener-certificate_status-crls-name"></a><code>tls_listener.certificate_status.crls.[].name</code></td>
@@ -4248,12 +4248,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="tls_listener-certificate_status-on_unavailable"></a><code>tls_listener.certificate_status.on_unavailable</code></td>
 <td>string</td>
-<td>What to do when a certificate's status cannot be established: <code>refuse</code> (default) refuses the connection, <code>allow</code> admits it and says so.</td>
+<td>What to do when port49 can't tell whether a certificate is revoked: <code>refuse</code> (default) refuses the connection, <code>allow</code> accepts it and says so.</td>
 </tr>
 <tr>
 <td><a id="tls_listener-expiry_warning_fraction"></a><code>tls_listener.expiry_warning_fraction</code></td>
 <td>number</td>
-<td>A device certificate with less than this fraction of its own lifetime left is named once a day. Default <code>0.33</code>, the last third of its life; <code>0</code> turns the warning off; it must be below <code>1</code>. Needs a restart.</td>
+<td>port49d warns once a day about a device certificate with less than this fraction of its life left. Default <code>0.33</code>, the last third of its life; <code>0</code> turns the warning off; it must be below <code>1</code>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -4280,7 +4280,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="keys-<name>-current-retire_after"></a><code>keys.&lt;name&gt;.current.retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version: retire it by making another version current. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; midnight after that day it is refused. On a <code>retired</code> version it is refused.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a <code>retired</code> one. To retire the current version, make another version current.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-accept-version"></a><code>keys.&lt;name&gt;.accept.[].version</code></td>
@@ -4295,7 +4295,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="keys-<name>-accept-retire_after"></a><code>keys.&lt;name&gt;.accept.[].retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version: retire it by making another version current. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; midnight after that day it is refused. On a <code>retired</code> version it is refused.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a <code>retired</code> one. To retire the current version, make another version current.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-retired-version"></a><code>keys.&lt;name&gt;.retired.[].version</code></td>
@@ -4310,7 +4310,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="keys-<name>-retired-retire_after"></a><code>keys.&lt;name&gt;.retired.[].retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version: retire it by making another version current. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; midnight after that day it is refused. On a <code>retired</code> version it is refused.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a <code>retired</code> one. To retire the current version, make another version current.</td>
 </tr>
 </tbody>
 </table>
@@ -4332,7 +4332,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="limits-max_connections"></a><code>limits.max_connections</code></td>
 <td>integer</td>
-<td>Global cap on simultaneous connections. Leave it out to size it from the open-file limit at start; otherwise <code>64</code> to <code>1048576</code>. Needs a restart.</td>
+<td>Most simultaneous connections from all devices together. Leave it out and port49d works it out from its open-file limit at start; otherwise <code>64</code> to <code>1048576</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="limits-idle_timeout"></a><code>limits.idle_timeout</code></td>
@@ -4342,17 +4342,17 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="limits-malformed_backoff_base"></a><code>limits.malformed_backoff_base</code></td>
 <td>duration</td>
-<td>A source that sends a malformed packet is held this long before its connection is closed; each further strike doubles the hold, up to <code>malformed_backoff_max</code>. Default <code>100ms</code>; must be greater than zero. Needs a restart.</td>
+<td>How long port49d waits before it closes a connection that sent a malformed packet. Each further malformed packet from that address doubles the wait, up to <code>malformed_backoff_max</code>. Default <code>100ms</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="limits-malformed_backoff_max"></a><code>limits.malformed_backoff_max</code></td>
 <td>duration</td>
-<td>The ceiling of the malformed-packet hold. Default <code>5s</code>; must be greater than zero. Needs a restart.</td>
+<td>The longest wait after a malformed packet. Default <code>5s</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="limits-malformed_window"></a><code>limits.malformed_window</code></td>
 <td>duration</td>
-<td>A source's strike count resets when no strike has arrived within this window. Default <code>10m</code>; zero or negative is refused. Needs a restart.</td>
+<td>port49d forgets an address's malformed packets when none has arrived for this long. Default <code>10m</code>; zero or negative is refused. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="limits-auth_failure_delay_base"></a><code>limits.auth_failure_delay_base</code></td>
@@ -4362,7 +4362,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="limits-auth_failure_delay_max"></a><code>limits.auth_failure_delay_max</code></td>
 <td>duration</td>
-<td>The ceiling of the failed-authentication delay. Default <code>2s</code>; must be greater than zero. Keep it below your devices' shortest TACACS+ reply timeout: a FAIL that arrives after the device gave up reads as an unreachable server, and the device falls back to its local password. Needs a restart.</td>
+<td>The longest delay after a failed authentication. Default <code>2s</code>; must be greater than zero. Keep it below your devices' shortest TACACS+ reply timeout: a FAIL that arrives after the device gave up reads as an unreachable server, and the device falls back to its local password. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="limits-auth_failure_window"></a><code>limits.auth_failure_window</code></td>
@@ -4384,7 +4384,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="accounting-spool_capacity"></a><code>accounting.spool_capacity</code></td>
 <td>integer</td>
-<td>Reserved: it must be at least <code>1</code>, and it does not bound the spool today, which is an append-only durable file. Default <code>10000</code>. Needs a restart.</td>
+<td>Has no effect today: the spool file can grow past it. Must be at least <code>1</code>. Default <code>10000</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="accounting-spool_path"></a><code>accounting.spool_path</code></td>
@@ -4406,7 +4406,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="platforms-<name>-session_services"></a><code>platforms.&lt;name&gt;.session_services</code></td>
 <td>list of string</td>
-<td>Replaces the built-in list of authorization <code>service</code> values a session on this platform may arrive with. <code>&lt;name&gt;</code> must be a platform port49 ships an adapter for, or the start is refused. A fleet part-way through a service rename lists both names. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart.</td>
+<td>Replaces the built-in list of authorization <code>service</code> values a session on this platform may arrive with. <code>&lt;name&gt;</code> must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-enable_username"></a><code>platforms.&lt;name&gt;.enable_username</code></td>
@@ -4428,7 +4428,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="encryption-current-id"></a><code>encryption.current.id</code></td>
 <td>string</td>
-<td>Identifier of the key every token, receipt and context is sealed under at rest, 1 to 64 of <code>A-Z a-z 0-9 . _ -</code>. It is written into every record the key seals. <code>encryption.current</code> is required. Needs a restart.</td>
+<td>Name of the key that encrypts what port49 keeps in the store: tokens, receipts, contexts, saved group memberships, directory pins and second factors. 1 to 64 of <code>A-Z a-z 0-9 . _ -</code>. Each record says which key encrypted it. <code>encryption.current</code> is required. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="encryption-current-secret_ref"></a><code>encryption.current.secret_ref</code></td>
@@ -4438,7 +4438,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="encryption-previous-id"></a><code>encryption.previous.id</code></td>
 <td>string</td>
-<td>Identifier of the previous key, kept so records sealed under it still open during a rotation. Optional, and it must differ from <a href="./#encryption-current-id"><code>encryption.current.id</code></a>: the id labels each record, so a rotation has to change it. Needs a restart.</td>
+<td>Name of the previous key, kept during a rotation so that port49 can still read records encrypted with it. Optional. It must differ from <a href="./#encryption-current-id"><code>encryption.current.id</code></a>, so give every new key a new id. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="encryption-previous-secret_ref"></a><code>encryption.previous.secret_ref</code></td>
@@ -4460,32 +4460,32 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="session-grace_window"></a><code>session.grace_window</code></td>
 <td>duration</td>
-<td>How long past <code>session_expires</code> a context is kept: the authorizer denies through it and then deletes the context, and the broker's refresh can resume inside it. Default <code>10m</code>; must be greater than zero. Needs a restart.</td>
+<td>How long port49 keeps a context after the session ends (<code>session_expires</code>). Commands are denied during this time, but <a href="../../commands/#port49-refresh"><code>port49 refresh</code></a> can still resume the session. After it, port49d deletes the context. Default <code>10m</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="session-ceiling_warning_platforms"></a><code>session.ceiling_warning_platforms</code></td>
 <td>list of string</td>
-<td>Platforms you add to the list that receive the session-ceiling warning. Each is a platform name: lowercase letters, digits and <code>_</code>, starting with a letter. Not checked against the shipped platform set. Needs a restart.</td>
+<td>More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and <code>_</code>, starting with a letter. port49 does not check that the platform exists. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="session-index_ttl"></a><code>session.index_ttl</code></td>
 <td>duration</td>
-<td>How long the context indexes (principal, session id, certificate) outlive a write. They let a revocation reach a live context. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
+<td>How long port49 keeps the index entries that find a session by person, session id or certificate, counted from their last write. A revocation uses them to find open sessions. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="session-max_session_age_default"></a><code>session.max_session_age_default</code></td>
 <td>duration</td>
-<td>The <code>max_session_age</code> a mint uses when the policy names none; <code>session_expires</code> is the authentication time plus this. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
+<td>How long a session may last when the policy sets no <code>max_session_age</code>, counted from when the person authenticated. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="session-ceiling_warning"></a><code>session.ceiling_warning</code></td>
 <td>duration</td>
-<td>How long before <code>session_expires</code> a permitted reply carries the warning in <code>server_msg</code>. Default <code>30m</code>; <code>0s</code> turns the warning off; at most <code>24h</code>. Needs a restart.</td>
+<td>How long before a session ends (<code>session_expires</code>) port49 starts to warn the person, in the message a permitted command returns (<code>server_msg</code>). Default <code>30m</code>; <code>0s</code> turns the warning off; at most <code>24h</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="session-staleness_ceiling"></a><code>session.staleness_ceiling</code></td>
 <td>duration</td>
-<td>A context whose last refresh is older than this is denied <code>context_stale</code>. Default <code>4h</code>. <code>0s</code> turns the check off, and every start says so; otherwise at least <code>1m</code>. With a broker in the same process, <a href="./#broker-refresh_interval"><code>broker.refresh_interval</code></a> may not exceed half of it. Needs a restart.</td>
+<td>The longest port49 serves a session that the broker has not re-checked (<a href="./#broker-refresh_interval"><code>broker.refresh_interval</code></a>). After that, port49d denies its commands with <code>context_stale</code>. Default <code>4h</code>. <code>0s</code> turns the check off, and every start says so; otherwise at least <code>1m</code>. With a broker in the same process, <a href="./#broker-refresh_interval"><code>broker.refresh_interval</code></a> may not exceed half of it. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -4502,7 +4502,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="token-candidate_cap"></a><code>token.candidate_cap</code></td>
 <td>integer</td>
-<td>How many unspent tokens may stand for one device and username at once. Past it the mint is refused with the count. Default <code>8</code>; at least <code>1</code>. Needs a restart.</td>
+<td>How many unused tokens one device and username may have at once. At the limit the broker refuses to issue another, and says how many there are. Default <code>8</code>; at least <code>1</code>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -4529,7 +4529,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-tls_ca_bundle_file"></a><code>broker.tls_ca_bundle_file</code></td>
 <td>string</td>
-<td>Optional. The CAs clients are to trust for the server certificate, sent on <code>GET /v1/config</code>: the CA in use and, through a rotation, the next. A bundle that does not verify <a href="../port49-inventory/#tls_cert_file"><code>tls_cert_file</code></a> is not sent. Read once, at start.</td>
+<td>Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on <code>GET /v1/config</code>: the CA in use and, during a rotation, the next one. A bundle that does not verify <a href="../port49-inventory/#tls_cert_file"><code>tls_cert_file</code></a> is not sent. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-tls_key_file"></a><code>broker.tls_key_file</code></td>
@@ -4539,7 +4539,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-client_ca_file"></a><code>broker.client_ca_file</code></td>
 <td>string</td>
-<td>Shorthand for one x509 human verifier: the one trust anchor client certificates are verified against, which must hold exactly one certificate. Use it or <code>broker.identity</code>, not both; with <code>broker.identity</code>, set <code>trust_anchor_file</code> on the x509 verifier instead. Read once, at start.</td>
+<td>The CA certificate that signs people's client certificates; the file must hold exactly one. A short way to write one <code>x509</code> verifier under <code>broker.identity.humans</code>. Use it or <code>broker.identity</code>, not both; with <code>broker.identity</code>, set <code>trust_anchor_file</code> on the x509 verifier instead. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-type"></a><code>broker.identity.humans.[].type</code></td>
@@ -4549,7 +4549,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-trust_anchor_file"></a><code>broker.identity.humans.[].trust_anchor_file</code></td>
 <td>string</td>
-<td><code>x509</code> only: the PEM file of the one trust anchor a chain is verified against. At most one <code>x509</code> verifier per list, and the two lists may not name the same file. Read once, at start.</td>
+<td><code>x509</code> only: the PEM file of the one CA certificate that client certificates must chain to. At most one <code>x509</code> verifier per list, and the two lists may not name the same file. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-issuer"></a><code>broker.identity.humans.[].issuer</code></td>
@@ -4639,12 +4639,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-machines-trust_anchor_file"></a><code>broker.identity.machines.[].trust_anchor_file</code></td>
 <td>string</td>
-<td><code>x509</code> only: the PEM file of the one trust anchor a chain is verified against. At most one <code>x509</code> verifier per list, and the two lists may not name the same file. Read once, at start.</td>
+<td><code>x509</code> only: the PEM file of the one CA certificate that client certificates must chain to. At most one <code>x509</code> verifier per list, and the two lists may not name the same file. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-spiffe_trust_domains"></a><code>broker.identity.machines.[].spiffe_trust_domains</code></td>
 <td>list of string</td>
-<td><code>x509</code> only, and required: the SPIFFE trust domains whose workloads this anchor may name (<code>spiffe://&lt;trust domain&gt;/&lt;path&gt;</code>), each written as the domain is, never folded to lower case.</td>
+<td><code>x509</code> only, and required: the SPIFFE trust domains whose workloads this CA may sign for (<code>spiffe://&lt;trust domain&gt;/&lt;path&gt;</code>). Write each one exactly as it is, because upper and lower case differ.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-issuer"></a><code>broker.identity.machines.[].issuer</code></td>
@@ -4704,12 +4704,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-machines-directory-allow_weak"></a><code>broker.identity.machines.[].directory.allow_weak</code></td>
 <td>boolean</td>
-<td><code>x509</code> only: acknowledges that this mapping is weak. Required to be <code>true</code>, with <code>issuers</code>.</td>
+<td><code>x509</code> only, and must be <code>true</code>: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set <code>issuers</code> with it.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-issuers"></a><code>broker.identity.machines.[].directory.issuers</code></td>
 <td>list of string</td>
-<td><code>x509</code> only: the RFC 4514 issuer DNs the workload certificate's issuer must be one of. Required.</td>
+<td><code>x509</code> only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514).</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-user_filter"></a><code>broker.identity.machines.[].directory.user_filter</code></td>
@@ -4744,7 +4744,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></td>
 <td>string</td>
-<td>The PEM roots a touch key's attestation chains to. Required when <code>hardware_key_touch</code> is present. SIGHUP re-reads it; a file that does not load keeps the roots in force.</td>
+<td>The CA certificates (PEM) of your hardware keys' makers. They prove that a key is real hardware that needs a touch. Required when <code>hardware_key_touch</code> is present. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-per_login_mfa-idp_mfa-amr"></a><code>broker.identity.per_login_mfa.idp_mfa.amr</code></td>
@@ -4759,12 +4759,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-policy_file"></a><code>broker.policy_file</code></td>
 <td>string</td>
-<td>Path of the policy file this process admits from. Required. It is watched every <code>policy_watch_interval</code> and re-read at SIGHUP; a file that does not load is refused and the policy in force keeps serving. The file and its directory must be writable by port49's user or root alone.</td>
+<td>Path of the policy file this process uses. Required. It is checked for a change every <code>policy_watch_interval</code> and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone.</td>
 </tr>
 <tr>
 <td><a id="broker-batch_max"></a><code>broker.batch_max</code></td>
 <td>integer</td>
-<td>The most devices in one mint request; a larger sweep pages. Default <code>100</code>; <code>1</code> to <code>1000</code>. Needs a restart.</td>
+<td>The most devices one token request may name. For more devices, the client sends several requests. Default <code>100</code>; <code>1</code> to <code>1000</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-policy_watch_interval"></a><code>broker.policy_watch_interval</code></td>
@@ -4774,7 +4774,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-revocations_file"></a><code>broker.revocations_file</code></td>
 <td>string</td>
-<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): where port49d keeps the revocations <a href="../../commands/#port49-revoke"><code>port49 revoke</code></a> puts in force, so a restart forgets none. Required in a <code>broker:</code> block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run <a href="../../commands/#port49d-init-revocations"><code>port49d init-revocations</code></a> once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart.</td>
+<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): where port49d saves the revocations made with <a href="../../commands/#port49-revoke"><code>port49 revoke</code></a>, so that a restart does not forget them. Required in a <code>broker:</code> block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run <a href="../../commands/#port49d-init-revocations"><code>port49d init-revocations</code></a> once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-max_conns_per_principal"></a><code>broker.max_conns_per_principal</code></td>
@@ -4784,12 +4784,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-max_pending_conns_per_source"></a><code>broker.max_pending_conns_per_source</code></td>
 <td>integer</td>
-<td>The most broker connections one address may hold that are not yet bound to a principal; the next is reset. Default <code>16</code>; <code>1</code> to <code>256</code>. Needs a restart.</td>
+<td>The most connections one address may have open before the broker knows who is calling. The broker closes the next one. Default <code>16</code>; <code>1</code> to <code>256</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-certificate_status-disabled"></a><code>broker.certificate_status.disabled</code></td>
 <td>boolean</td>
-<td>Set <code>true</code> to check no revocation status. Then none of <code>crls</code>, <code>ocsp</code>, <code>refresh_interval</code> and <code>on_unavailable</code> may be set. The block is required: leaving it out is refused, so skipping the check is always a written choice. Needs a restart.</td>
+<td>Set <code>true</code> to skip the check for revoked certificates. port49 then accepts a revoked certificate until it expires, and <code>crls</code>, <code>ocsp</code>, <code>refresh_interval</code> and <code>on_unavailable</code> may not be set. The <code>certificate_status</code> block is required, so you can't skip the check by accident. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-certificate_status-crls-name"></a><code>broker.certificate_status.crls.[].name</code></td>
@@ -4839,12 +4839,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-certificate_status-on_unavailable"></a><code>broker.certificate_status.on_unavailable</code></td>
 <td>string</td>
-<td>What to do when a certificate's status cannot be established: <code>refuse</code> (default) refuses the connection, <code>allow</code> admits it and says so.</td>
+<td>What to do when port49 can't tell whether a certificate is revoked: <code>refuse</code> (default) refuses the connection, <code>allow</code> accepts it and says so.</td>
 </tr>
 <tr>
 <td><a id="broker-state_dir"></a><code>broker.state_dir</code></td>
 <td>string</td>
-<td>port49-broker.yaml only (refused as a key of <code>port49d.yaml</code>): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state. Required under the broker's role, which has no revocations file. It may not be inside <a href="./#inventory-service-state_dir"><code>inventory.service.state_dir</code></a> or <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>, nor hold them. Needs a restart.</td>
+<td>port49-broker.yaml only (refused as a key of <code>port49d.yaml</code>): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state. Required. It may not be inside <a href="./#inventory-service-state_dir"><code>inventory.service.state_dir</code></a> or <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>, nor hold them. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-servers-uri"></a><code>broker.directory.servers.[].uri</code></td>
@@ -4974,12 +4974,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-directory-certificate_mapping-allow_weak"></a><code>broker.directory.certificate_mapping.allow_weak</code></td>
 <td>boolean</td>
-<td>Acknowledges a weak mapping. Required <code>true</code> for a weak kind or a repointed strong one, with <code>issuers</code>. Needs a restart.</td>
+<td>Set <code>true</code> to accept a weak mapping: one that trusts a name the CA put in the certificate. Required, with <code>issuers</code>, for a weak <code>kind</code> or a strong one with another <code>attribute</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-certificate_mapping-issuers"></a><code>broker.directory.certificate_mapping.issuers</code></td>
 <td>list of string</td>
-<td>RFC 4514 issuer DNs the mapping is pinned to. Required for a weak or repointed mapping. Needs a restart.</td>
+<td>The only CAs the mapping accepts certificates from, each as an issuer DN (RFC 4514). Required whenever <code>allow_weak</code> is. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-nested_groups"></a><code>broker.directory.nested_groups</code></td>
@@ -5009,12 +5009,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-directory-circuit_breaker-failure_threshold"></a><code>broker.directory.circuit_breaker.failure_threshold</code></td>
 <td>integer</td>
-<td>Consecutive failures that open a server's circuit. Default <code>3</code>; <code>1</code> to <code>20</code>. Needs a restart.</td>
+<td>How many failures in a row make the broker stop using a directory server. Default <code>3</code>; <code>1</code> to <code>20</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-circuit_breaker-probe_interval"></a><code>broker.directory.circuit_breaker.probe_interval</code></td>
 <td>duration</td>
-<td>How often an open circuit is probed. Default <code>1m</code>; <code>5s</code> to <code>10m</code>. Needs a restart.</td>
+<td>How often the broker tests a directory server it has stopped using, to see whether it answers again. Default <code>1m</code>; <code>5s</code> to <code>10m</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-failback-stability_window"></a><code>broker.directory.failback.stability_window</code></td>
@@ -5024,22 +5024,22 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-directory-grace"></a><code>broker.directory.grace</code></td>
 <td>duration</td>
-<td>When no directory server answers, the membership stored from the last good lookup is used if it was verified no longer ago than this; older than this, the principal is refused <code>directory_unavailable</code>. A refusal the directory already gave is never overruled. Default <code>4h</code>; <code>0s</code> to <code>24h</code>; not above <a href="./#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> when both run in one process. Needs a restart.</td>
+<td>How long the broker may use a person's saved group membership while no directory server answers, counted from the last time the directory confirmed it. After that, the broker refuses them with <code>directory_unavailable</code>. If the directory's last answer was a refusal, it stands. Default <code>4h</code>; <code>0s</code> to <code>24h</code>; not above <a href="./#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> when both run in one process. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-prewarm-interval"></a><code>broker.directory.prewarm.interval</code></td>
 <td>duration</td>
-<td>How often the broker pre-verifies every known principal. Default <code>1h</code>; <code>0s</code> turns it off; otherwise <code>5m</code> to <code>24h</code>. Needs a restart.</td>
+<td>How often the broker looks up everyone it knows in the directory and saves the answer, so that they can still sign in if the directory goes down. Default <code>1h</code>; <code>0s</code> turns it off; otherwise <code>5m</code> to <code>24h</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-prewarm-max_principals"></a><code>broker.directory.prewarm.max_principals</code></td>
 <td>integer</td>
-<td>The most principals one pre-warm pass verifies. People and, under a workload mapping, workloads each take up to it, so one interval verifies up to twice it. Default <code>10000</code>; <code>1</code> to <code>1000000</code>. Needs a restart.</td>
+<td>The most people the broker looks up in one such pass. If workloads are mapped to the directory too, it looks up as many of them again. Default <code>10000</code>; <code>1</code> to <code>1000000</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-refresh_interval"></a><code>broker.refresh_interval</code></td>
 <td>duration</td>
-<td>How often the broker re-verifies every live principal and stamps <code>refreshed_at</code>. Default <code>5m</code>; <code>1m</code> to <code>1h</code>. In one process with <a href="./#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> it may not exceed half of it. Needs a restart.</td>
+<td>How often the broker re-checks everyone with an open session, against the directory if you use one. Default <code>5m</code>; <code>1m</code> to <code>1h</code>. If the broker runs inside port49d, it may be at most half of <a href="./#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -5118,12 +5118,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-max_removed_percent"></a><code>inventory.max_removed_percent</code></td>
 <td>integer</td>
-<td>The most devices, as a percentage of the devices in force, an inventory reload may take out of service (removed, or kept and newly refused). A reload that takes more is refused and the previous inventory keeps serving. Default <code>10</code>; <code>0</code> refuses every removal; <code>100</code> turns the bound off. An empty inventory is refused whatever this says. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again.</td>
+<td>The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default <code>10</code>; <code>0</code> refuses every removal; <code>100</code> turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-url"></a><code>inventory.service.url</code></td>
 <td>string</td>
-<td>Where port49d takes its inventory from when the inventory service publishes it, in place of <a href="./#inventory_file"><code>inventory_file</code></a>: <code>https://host[:port]</code> with no user information, path, query or fragment. Needs a policy. Needs a restart.</td>
+<td>The URL of the inventory service port49d gets its inventory from, in place of <a href="./#inventory_file"><code>inventory_file</code></a>: <code>https://host[:port]</code> with no user information, path, query or fragment. Needs a policy. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-ca_file"></a><code>inventory.service.ca_file</code></td>
@@ -5143,22 +5143,22 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-service-verify_key_files"></a><code>inventory.service.verify_key_files</code></td>
 <td>list of string</td>
-<td>Absolute paths of the service's signing public keys: two while its key rotates. At least one is required. Every document, from the service or from disk, is verified against them. SIGHUP re-reads the list.</td>
+<td>Absolute paths of the service's signing public keys: two while its key rotates. At least one is required. port49d checks every inventory against them, whether it comes from the service or from disk. SIGHUP re-reads the list.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-poll_interval"></a><code>inventory.service.poll_interval</code></td>
 <td>duration</td>
-<td>How often port49d asks the service for the bundle's version. Default <code>30s</code>; <code>5s</code> to <code>10m</code>. Needs a restart.</td>
+<td>How often port49d asks the service whether the inventory has changed. Default <code>30s</code>; <code>5s</code> to <code>10m</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-state_dir"></a><code>inventory.service.state_dir</code></td>
 <td>string</td>
-<td>Absolute directory that holds the last document port49d applied, so a restart starts from it with no service. Required, and outside <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
+<td>Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Required, and outside <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-mirror_dir"></a><code>inventory.service.mirror_dir</code></td>
 <td>string</td>
-<td>Optional absolute directory of the shared copy the service writes, read at a cold start when <a href="../port49-inventory/#state_dir"><code>state_dir</code></a> has none. Outside <a href="../port49-inventory/#state_dir"><code>state_dir</code></a>. Needs a restart.</td>
+<td>Optional absolute directory of the copy that the service writes. port49d reads it at start when <a href="../port49-inventory/#state_dir"><code>state_dir</code></a> is empty. It must be outside <a href="../port49-inventory/#state_dir"><code>state_dir</code></a>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -5180,7 +5180,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-packet_deadline"></a><code>stores.directory.packet_deadline</code></td>
 <td>duration</td>
-<td>Bounds all store work for one TACACS+ packet, so a device hears an answer before its own timeout. Default <code>2s</code>; <code>100ms</code> to <code>2s</code>; for the session store at least <code>etcd.call_timeout</code>. Needs a restart.</td>
+<td>The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default <code>2s</code>; <code>100ms</code> to <code>2s</code>; for the session store at least <code>etcd.call_timeout</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-endpoints"></a><code>stores.directory.etcd.endpoints</code></td>
@@ -5195,7 +5195,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-prefix"></a><code>stores.directory.etcd.prefix</code></td>
 <td>string</td>
-<td>The keyspace prefix. Default <code>/port49/</code>; it must start with <code>/</code>.</td>
+<td>The start of the name of every record port49 keeps in etcd. Default <code>/port49/</code>; it must start with <code>/</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-daemon-cert_file"></a><code>stores.directory.etcd.daemon.cert_file</code></td>
@@ -5220,57 +5220,57 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-roles"></a><code>stores.directory.etcd.roles</code></td>
 <td>string</td>
-<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
+<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd user has more rights than port49d needs. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-call_timeout"></a><code>stores.directory.etcd.call_timeout</code></td>
 <td>duration</td>
-<td>Bounds each token and context call to etcd. Default <code>500ms</code>; <code>10ms</code> to <code>5s</code>.</td>
+<td>How long one call to etcd for a token or a login context may take. Default <code>500ms</code>; <code>10ms</code> to <code>5s</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-bulk_timeout"></a><code>stores.directory.etcd.bulk_timeout</code></td>
 <td>duration</td>
-<td>Bounds each bulk scan. Default <code>30s</code>; <code>1s</code> to <code>5m</code>.</td>
+<td>How long one bulk scan (a read of many records at once) may take. Default <code>30s</code>; <code>1s</code> to <code>5m</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-breaker-failures"></a><code>stores.directory.etcd.breaker.failures</code></td>
 <td>integer</td>
-<td>Consecutive failures that open a pool's circuit. Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
+<td>port49 counts three kinds of store request apart: token, context and bulk. This is how many failures in a row make it stop sending one kind for a while (<code>open_for</code>). Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-breaker-open_for"></a><code>stores.directory.etcd.breaker.open_for</code></td>
 <td>duration</td>
-<td>How long an opened circuit stays open. Default <code>5s</code>; <code>1s</code> to <code>5m</code>.</td>
+<td>How long port49 waits before it tries that kind of request again. Until then those requests fail at once. Default <code>5s</code>; <code>1s</code> to <code>5m</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-max_in_flight-token"></a><code>stores.directory.etcd.max_in_flight.token</code></td>
 <td>integer</td>
-<td>In-flight token calls. Default <code>64</code>; <code>1</code> to <code>4096</code>. A call that gets no slot within its deadline is refused, never queued.</td>
+<td>The most token calls to etcd at once. Default <code>64</code>; <code>1</code> to <code>4096</code>. A call that can't start within its time limit fails.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-max_in_flight-context"></a><code>stores.directory.etcd.max_in_flight.context</code></td>
 <td>integer</td>
-<td>In-flight context calls. Default <code>128</code>; <code>1</code> to <code>4096</code>.</td>
+<td>The most login context calls to etcd at once. Default <code>128</code>; <code>1</code> to <code>4096</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-max_in_flight-bulk"></a><code>stores.directory.etcd.max_in_flight.bulk</code></td>
 <td>integer</td>
-<td>In-flight bulk scans. Default <code>4</code>; <code>1</code> to <code>4096</code>.</td>
+<td>The most bulk scans at once. Default <code>4</code>; <code>1</code> to <code>4096</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-lease_grace"></a><code>stores.directory.etcd.lease_grace</code></td>
 <td>duration</td>
-<td>How long past a record's own expiry its lease reclaims it. Default <code>5m</code>; <code>1m</code> to <code>1h</code>.</td>
+<td>How long etcd keeps a record after it has expired. port49 never uses an expired record; this only sets when etcd deletes it. Default <code>5m</code>; <code>1m</code> to <code>1h</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-hold_ttl"></a><code>stores.directory.etcd.hold_ttl</code></td>
 <td>duration</td>
-<td>The keyspace hold's lease, which is also how long a pool's circuit stays open before the store is gone. Default <code>15s</code>; <code>10s</code> to <code>60s</code>.</td>
+<td>Used for two things. If the broker that runs the store's upkeep stops, another can take over after this long. And if port49 can't send token or context requests to the store for this long, it treats the store as gone; port49d then closes its listeners, so devices use their local login. Default <code>15s</code>; <code>10s</code> to <code>60s</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-sweep_interval"></a><code>stores.directory.etcd.sweep_interval</code></td>
 <td>duration</td>
-<td>How often the index sweep runs. Default <code>10m</code>; <code>1m</code> to <code>24h</code>.</td>
+<td>How often port49-broker removes index entries that are no longer needed. Default <code>10m</code>; <code>1m</code> to <code>24h</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-start_timeout"></a><code>stores.directory.etcd.start_timeout</code></td>
@@ -5295,7 +5295,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-context_cache-ttl"></a><code>stores.directory.etcd.context_cache.ttl</code></td>
 <td>duration</td>
-<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): how long command and session authorization may read a context from the cache, which adds to revocation latency. Required when the block is present; <code>100ms</code> to <code>1m</code>. Leave the block out for no cache.</td>
+<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): how long port49d may answer from its own copy of a login context before it reads the store again. A revocation can take this much longer to reach a session. While the store does not answer, port49d also uses older copies, until it closes its listeners. Required when the block is present; <code>100ms</code> to <code>1m</code>. Leave the block out and port49d reads the store every time.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-context_cache-max_entries"></a><code>stores.directory.etcd.context_cache.max_entries</code></td>
@@ -5310,7 +5310,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-packet_deadline"></a><code>stores.session.packet_deadline</code></td>
 <td>duration</td>
-<td>Bounds all store work for one TACACS+ packet, so a device hears an answer before its own timeout. Default <code>2s</code>; <code>100ms</code> to <code>2s</code>; for the session store at least <code>etcd.call_timeout</code>. Needs a restart.</td>
+<td>The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default <code>2s</code>; <code>100ms</code> to <code>2s</code>; for the session store at least <code>etcd.call_timeout</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-endpoints"></a><code>stores.session.etcd.endpoints</code></td>
@@ -5325,7 +5325,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-prefix"></a><code>stores.session.etcd.prefix</code></td>
 <td>string</td>
-<td>The keyspace prefix. Default <code>/port49/</code>; it must start with <code>/</code>.</td>
+<td>The start of the name of every record port49 keeps in etcd. Default <code>/port49/</code>; it must start with <code>/</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-daemon-cert_file"></a><code>stores.session.etcd.daemon.cert_file</code></td>
@@ -5350,57 +5350,57 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-roles"></a><code>stores.session.etcd.roles</code></td>
 <td>string</td>
-<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
+<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd user has more rights than port49d needs. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-call_timeout"></a><code>stores.session.etcd.call_timeout</code></td>
 <td>duration</td>
-<td>Bounds each token and context call to etcd. Default <code>500ms</code>; <code>10ms</code> to <code>5s</code>.</td>
+<td>How long one call to etcd for a token or a login context may take. Default <code>500ms</code>; <code>10ms</code> to <code>5s</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-bulk_timeout"></a><code>stores.session.etcd.bulk_timeout</code></td>
 <td>duration</td>
-<td>Bounds each bulk scan. Default <code>30s</code>; <code>1s</code> to <code>5m</code>.</td>
+<td>How long one bulk scan (a read of many records at once) may take. Default <code>30s</code>; <code>1s</code> to <code>5m</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-breaker-failures"></a><code>stores.session.etcd.breaker.failures</code></td>
 <td>integer</td>
-<td>Consecutive failures that open a pool's circuit. Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
+<td>port49 counts three kinds of store request apart: token, context and bulk. This is how many failures in a row make it stop sending one kind for a while (<code>open_for</code>). Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-breaker-open_for"></a><code>stores.session.etcd.breaker.open_for</code></td>
 <td>duration</td>
-<td>How long an opened circuit stays open. Default <code>5s</code>; <code>1s</code> to <code>5m</code>.</td>
+<td>How long port49 waits before it tries that kind of request again. Until then those requests fail at once. Default <code>5s</code>; <code>1s</code> to <code>5m</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-max_in_flight-token"></a><code>stores.session.etcd.max_in_flight.token</code></td>
 <td>integer</td>
-<td>In-flight token calls. Default <code>64</code>; <code>1</code> to <code>4096</code>. A call that gets no slot within its deadline is refused, never queued.</td>
+<td>The most token calls to etcd at once. Default <code>64</code>; <code>1</code> to <code>4096</code>. A call that can't start within its time limit fails.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-max_in_flight-context"></a><code>stores.session.etcd.max_in_flight.context</code></td>
 <td>integer</td>
-<td>In-flight context calls. Default <code>128</code>; <code>1</code> to <code>4096</code>.</td>
+<td>The most login context calls to etcd at once. Default <code>128</code>; <code>1</code> to <code>4096</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-max_in_flight-bulk"></a><code>stores.session.etcd.max_in_flight.bulk</code></td>
 <td>integer</td>
-<td>In-flight bulk scans. Default <code>4</code>; <code>1</code> to <code>4096</code>.</td>
+<td>The most bulk scans at once. Default <code>4</code>; <code>1</code> to <code>4096</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-lease_grace"></a><code>stores.session.etcd.lease_grace</code></td>
 <td>duration</td>
-<td>How long past a record's own expiry its lease reclaims it. Default <code>5m</code>; <code>1m</code> to <code>1h</code>.</td>
+<td>How long etcd keeps a record after it has expired. port49 never uses an expired record; this only sets when etcd deletes it. Default <code>5m</code>; <code>1m</code> to <code>1h</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-hold_ttl"></a><code>stores.session.etcd.hold_ttl</code></td>
 <td>duration</td>
-<td>The keyspace hold's lease, which is also how long a pool's circuit stays open before the store is gone. Default <code>15s</code>; <code>10s</code> to <code>60s</code>.</td>
+<td>Used for two things. If the broker that runs the store's upkeep stops, another can take over after this long. And if port49 can't send token or context requests to the store for this long, it treats the store as gone; port49d then closes its listeners, so devices use their local login. Default <code>15s</code>; <code>10s</code> to <code>60s</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-sweep_interval"></a><code>stores.session.etcd.sweep_interval</code></td>
 <td>duration</td>
-<td>How often the index sweep runs. Default <code>10m</code>; <code>1m</code> to <code>24h</code>.</td>
+<td>How often port49-broker removes index entries that are no longer needed. Default <code>10m</code>; <code>1m</code> to <code>24h</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-start_timeout"></a><code>stores.session.etcd.start_timeout</code></td>
@@ -5425,7 +5425,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-context_cache-ttl"></a><code>stores.session.etcd.context_cache.ttl</code></td>
 <td>duration</td>
-<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): how long command and session authorization may read a context from the cache, which adds to revocation latency. Required when the block is present; <code>100ms</code> to <code>1m</code>. Leave the block out for no cache.</td>
+<td>port49d.yaml only (refused in <code>port49-broker.yaml</code>): how long port49d may answer from its own copy of a login context before it reads the store again. A revocation can take this much longer to reach a session. While the store does not answer, port49d also uses older copies, until it closes its listeners. Required when the block is present; <code>100ms</code> to <code>1m</code>. Leave the block out and port49d reads the store every time.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-context_cache-max_entries"></a><code>stores.session.etcd.context_cache.max_entries</code></td>
@@ -5447,7 +5447,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="policy-file"></a><code>policy.file</code></td>
 <td>string</td>
-<td>Path of the policy file a port49d with no <code>broker:</code> block admits from. Required when <code>policy:</code> is present. Refused beside a <code>broker:</code> block, whose policy is <a href="./#broker-policy_file"><code>broker.policy_file</code></a>. Re-read every <code>watch_interval</code> and at SIGHUP.</td>
+<td>Path of the policy file, for a port49d with no <code>broker:</code> block. Required when <code>policy:</code> is present. Refused beside a <code>broker:</code> block, whose policy is <a href="./#broker-policy_file"><code>broker.policy_file</code></a>. Re-read every <code>watch_interval</code> and at SIGHUP.</td>
 </tr>
 <tr>
 <td><a id="policy-watch_interval"></a><code>policy.watch_interval</code></td>

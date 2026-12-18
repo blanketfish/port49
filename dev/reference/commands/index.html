@@ -5192,7 +5192,7 @@ commands are in <a href="../client-commands/">Client commands</a>.</p>
 </tr>
 <tr>
 <td><a href="#port49-directory-forget"><code>port49 directory forget</code></a></td>
-<td>Forget a principal's directory membership and the entry it is pinned to.</td>
+<td>Forget a principal's saved group membership and which directory entry is theirs.</td>
 </tr>
 <tr>
 <td><a href="#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a></td>
@@ -5487,7 +5487,7 @@ port49 login [--config FILE] [--broker URL] --delete-key
 <tr>
 <td><code>--scope</code></td>
 <td>string</td>
-<td>mint every device this scope selects that the workload holds a grant on, in place of DEVICE... and --devices-file (decision 42)</td>
+<td>mint every device this scope selects that the workload holds a grant on, in place of DEVICE... and --devices-file</td>
 </tr>
 <tr>
 <td><code>--token-file</code></td>
@@ -5596,7 +5596,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -5642,7 +5642,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -5667,7 +5667,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--line</code></td>
@@ -5697,7 +5697,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--new</code></td>
@@ -5878,7 +5878,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -5913,7 +5913,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -5958,7 +5958,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -5988,7 +5988,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6024,7 +6024,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--classes</code></td>
 <td>nothing</td>
-<td>a projected platform's reference device configuration, as set lines (export only)</td>
+<td>the reference device configuration of a platform that gets its command rules at login, such as Junos, as set lines (export only)</td>
 </tr>
 <tr>
 <td><code>--config</code></td>
@@ -6039,7 +6039,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6069,7 +6069,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6079,12 +6079,12 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--to</code></td>
 <td>string</td>
-<td>the platform set to pin</td>
+<td>the platform set to move to</td>
 </tr>
 <tr>
 <td><code>--write</code></td>
 <td>nothing</td>
-<td>rewrite the pin in the policy file</td>
+<td>write the new platform_set into the policy file</td>
 </tr>
 </tbody>
 </table>
@@ -6110,7 +6110,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--config</code></td>
 <td>string</td>
-<td>port49d.yaml, whose session.max_session_age_default is the idle-timeout of a template class whose roles name no max_session_age; the policy's roles set the rest (required on a projected platform; under --batch, ignored by the others)</td>
+<td>port49d.yaml, whose session.max_session_age_default is the idle-timeout of a template class whose roles name no max_session_age; the policy's roles set the rest (required on a platform that gets its command rules at login, such as Junos; under --batch, ignored by the others)</td>
 </tr>
 <tr>
 <td><code>--device</code></td>
@@ -6120,7 +6120,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6145,7 +6145,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6176,7 +6176,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--list</code></td>
@@ -6211,7 +6211,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--inventory</code></td>
 <td>string</td>
-<td>the inventory file the daemon admits from (inventory_file)</td>
+<td>the inventory file port49d uses (inventory_file)</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>
@@ -6392,10 +6392,10 @@ port49 revoke --mine [--device NAME --username NAME]
 </table>
 <p>More on its exit codes and output: <a href="../client-commands/#port49-revoke">Client commands</a>.</p>
 <h3 id="port49-directory-forget">port49 directory forget<a class="headerlink" href="#port49-directory-forget" title="Permanent link">&para;</a></h3>
-<p>Forget a principal's directory membership and the entry it is pinned to.</p>
+<p>Forget a principal's saved group membership and which directory entry is theirs.</p>
 <div class="highlight"><pre><span></span><code>port49 directory forget PRINCIPAL
 </code></pre></div>
-<p>Forget a principal's directory membership and the entry it is pinned to: for an entry deleted and re-created, once you have confirmed it is the same person.</p>
+<p>Forget a principal's saved group membership and which directory entry is theirs: for an entry deleted and re-created, once you have confirmed it is the same person.</p>
 <h3 id="port49-directory-reset-second-factor">port49 directory reset-second-factor<a class="headerlink" href="#port49-directory-reset-second-factor" title="Permanent link">&para;</a></h3>
 <p>Let a person who lost their authenticator enroll again.</p>
 <div class="highlight"><pre><span></span><code>port49 directory reset-second-factor (PRINCIPAL | --all)

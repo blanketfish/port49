@@ -3943,9 +3943,14 @@
 <code>port49d</code> does and runs its <code>tests:</code>.</p>
 <p>It is one YAML document. An unknown key, a second document (a <code>---</code> separator) or a key this build
 does not read is refused, and the error names the key or the line.</p>
-<p>Paths below use <code>[]</code> for an item of a list and <code>&lt;name&gt;</code> for a key you choose. Every table row is a
-leaf; a key whose value is a block is documented by the keys under it. Durations need a unit, for
-example <code>60s</code>.</p>
+<p>Paths below use <code>[]</code> for an item of a list and <code>&lt;name&gt;</code> for a name you choose. A key that holds a
+block has no entry of its own; look at the keys under it. Durations need a unit, for example <code>60s</code>.</p>
+<p>An adapter is port49's settings for one platform. A platform set is a numbered
+version of all the adapters port49 ships. Most policies set nothing under <code>platforms:</code>.</p>
+<p>A session-only platform here is one that gets all its command rules at login and never asks about a
+single command. Junos is one from set <code>1.1.0</code> on. With set <code>1.0.0</code>, which a policy that names no set
+uses, port49 does not send your <code>permit</code> and <code>deny</code> rules to Junos: what a user can run depends on the
+login class on the device and on any <code>attributes:</code> you set.</p>
 <p>Rules are written as words: <code>*</code> for one word, <code>**</code> for any number, and <code>/regex/</code> or <code>@class</code> for a
 term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the
 list and the position.</p>
@@ -3962,7 +3967,7 @@ list and the position.</p>
 <tr>
 <td><a id="platform_set"></a><code>platform_set</code></td>
 <td>string</td>
-<td>Pins the platform set (the shipped adapters) this policy renders with, for example <code>1.0.0</code>, so that a binary upgrade never changes what the policy renders. Unset means set <code>1.0.0</code>. A set the binary does not ship is refused, and the error lists the sets it does ship.</td>
+<td>The version of the platform set this policy uses, for example <code>1.0.0</code>. An upgrade of port49 keeps using it, so the adapters change only when you change this. Unset means <code>1.0.0</code>, the oldest. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships.</td>
 </tr>
 </tbody>
 </table>
@@ -4006,17 +4011,17 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-supports"></a><code>platforms.&lt;name&gt;.supports</code></td>
 <td>list of string</td>
-<td>The capabilities the adapter declares, a list that must include <code>session</code>. Replaces the inherited list.</td>
+<td>What port49 can decide on this platform, a list that must include <code>session</code>. It replaces the shipped list. On a platform port49 ships, you may remove a value but not add one.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-privilege"></a><code>platforms.&lt;name&gt;.privilege</code></td>
 <td>map of list of string</td>
-<td>Per privilege level, the attribute strings the reply carries at that level, for example <code>readonly: ["priv-lvl=1"]</code>. A level may not send an attribute twice.</td>
+<td>For each privilege level, the attributes port49 sends the device at that level, for example <code>readonly: ["priv-lvl=1"]</code>. A level may not send an attribute twice. On a session-only platform, list permission bits instead: the most that a session at that level may get.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-ceiling_levels"></a><code>platforms.&lt;name&gt;.ceiling_levels</code></td>
 <td>map of integer</td>
-<td>Per level, the <code>priv-lvl</code> number (0 to 15) the level stands for where the rendering sends no <code>priv-lvl</code>, used for the token's ceiling.</td>
+<td>For a level that sends the device no <code>priv-lvl</code>: the number (0 to 15) the level counts as. port49 uses it to work out the highest privilege a token may have.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-entity_classes"></a><code>platforms.&lt;name&gt;.entity_classes</code></td>
@@ -4026,7 +4031,7 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-expands_abbreviations"></a><code>platforms.&lt;name&gt;.expands_abbreviations</code></td>
 <td>boolean</td>
-<td>Whether the device sends resolved command words. Needed when the platform sends per-command authorization.</td>
+<td>Whether the device sends the full command when someone types a short form, such as <code>show</code> for <code>sh</code>. Needed when the platform sends per-command authorization.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-splits_interface_names"></a><code>platforms.&lt;name&gt;.splits_interface_names</code></td>
@@ -4036,7 +4041,7 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-pipe_token"></a><code>platforms.&lt;name&gt;.pipe_token</code></td>
 <td>string</td>
-<td>The modifier separator, one argument with no whitespace, for example <code>\|</code>.</td>
+<td>The character or word that separates a command from its output filter, for example <code>\|</code>. One argument with no spaces.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-pipe_authorized"></a><code>platforms.&lt;name&gt;.pipe_authorized</code></td>
@@ -4056,27 +4061,27 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-privilege_attributes"></a><code>platforms.&lt;name&gt;.privilege_attributes</code></td>
 <td>list of string</td>
-<td>The attribute names that carry privilege on this platform. The only names an <code>attributes:</code> placeholder may go in, and the names whose change <a href="../../commands/#port49-policy-diff"><code>port49 policy diff</code></a> gates.</td>
+<td>The attribute names that give privilege on this platform. An <code>attributes:</code> value for one of these may not use a placeholder such as <code>{device}</code>, and <a href="../../commands/#port49-policy-diff"><code>port49 policy diff</code></a> asks you to acknowledge a change to one, unless it clearly lowers access. On a platform port49 ships, you may add a name but not remove one.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-inert_attributes"></a><code>platforms.&lt;name&gt;.inert_attributes</code></td>
 <td>list of string</td>
-<td>The attribute names held to carry no privilege. A name may not also be in <code>privilege_attributes</code>, and a name a level renders is refused here.</td>
+<td>The attribute names that give no privilege on this platform. Only these may use a placeholder, and <code>idletime</code> and <code>timeout</code> never may, because they take a number. An attribute in neither list is treated as one that gives privilege. A name may not also be in <code>privilege_attributes</code>, and may not be one that a privilege level sends. On a platform port49 ships, you may remove a name but not add one.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-accepted_attributes"></a><code>platforms.&lt;name&gt;.accepted_attributes</code></td>
 <td>list of string</td>
-<td>Where set, every attribute name the session reply may carry. A reply with any other, or a <code>priv-lvl</code> the levels do not render, quarantines the device. An empty list is refused: list the names or remove the key.</td>
+<td>When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a <code>priv-lvl</code> that no level sends, port49 quarantines the device. If port49 ships a list for the platform, you may shorten it but not add to it. An empty list is refused: list the names or remove the key. Not allowed on a session-only platform.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-role_order"></a><code>platforms.&lt;name&gt;.role_order</code></td>
 <td>map of list of string</td>
-<td>Per attribute that names a role, its values lowest first, where the lab measured one fencing less than another. A value not listed ranks above every listed one. <code>priv-lvl</code> ranks by its number and may not be listed.</td>
+<td>For an attribute that names a device role, its values from least access to most, for example <code>network-operator</code> before <code>network-admin</code>. A value you don't list counts as more access than every listed one. <code>priv-lvl</code> ranks by its number and may not be listed.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-device_config"></a><code>platforms.&lt;name&gt;.device_config</code></td>
 <td>list of string</td>
-<td>The device configuration the adapter's renderings depend on, one printable ASCII line per item, printed by <a href="../../commands/#port49-platform-show"><code>port49 platform show</code></a>.</td>
+<td>The configuration a device needs for this adapter to work, one printable ASCII line per item. <a href="../../commands/#port49-platform-show"><code>port49 platform show</code></a> prints it.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-enable_username"></a><code>platforms.&lt;name&gt;.enable_username</code></td>
@@ -4101,27 +4106,27 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-verified"></a><code>platforms.&lt;name&gt;.verified</code></td>
 <td>string</td>
-<td>Port49's own claim about its lab coverage of a built-in adapter. Refused in a policy file: an adapter written here is unverified.</td>
+<td>Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-unreachable"></a><code>platforms.&lt;name&gt;.unreachable</code></td>
 <td>map of list of string</td>
-<td>Per level, the commands the device refuses in its own parser, as rules. The dead-rule report reads them.</td>
+<td>For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report <code>permit</code> rules that can never have an effect.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-unreachable_note"></a><code>platforms.&lt;name&gt;.unreachable_note</code></td>
 <td>map of list of string</td>
-<td>Port49's own record of a block's unreachable rules the set did not measure. Refused in a policy file; write the rules under <code>unreachable</code>.</td>
+<td>For port49's own use. Not allowed in a policy file; write the rules under <code>unreachable</code>.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-fallback"></a><code>platforms.&lt;name&gt;.fallback</code></td>
 <td>map of string</td>
-<td>Per level, what the device gives a session on its own when port49 cannot answer, as text. Not empty.</td>
+<td>For each level, what the device lets a session do when port49 does not answer, as text. Not empty.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-fallback_note"></a><code>platforms.&lt;name&gt;.fallback_note</code></td>
 <td>map of string</td>
-<td>Port49's own record of a block's fallback text over the set's. Refused in a policy file; write the text under <code>fallback</code>.</td>
+<td>For port49's own use. Not allowed in a policy file; write the text under <code>fallback</code>.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-local_accounts"></a><code>platforms.&lt;name&gt;.local_accounts</code></td>
@@ -4136,27 +4141,27 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-config_checks-says"></a><code>platforms.&lt;name&gt;.config_checks.[].says</code></td>
 <td>string</td>
-<td>What the matching line costs, shown when it is found. Required.</td>
+<td>What goes wrong when a device has that line. The check prints it when it finds one. Required.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-command_projection"></a><code>platforms.&lt;name&gt;.command_projection</code></td>
 <td>string</td>
-<td>How rules render for a session-only platform. The only value this build renders is <code>junos_regex</code>. Only a platform the pinned set projects may set it; elsewhere it is refused.</td>
+<td>For a session-only platform: the form port49 sends the rules in. The only value is <code>junos_regex</code>. Allowed only on a platform that has it in the platform set you use, or on one based on such a platform.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-bits"></a><code>platforms.&lt;name&gt;.bits</code></td>
 <td>map of list of string</td>
-<td>On a projected platform, each permission bit's reach in rule form. A block may add to a bit's reach.</td>
+<td>For a session-only platform: the commands each device permission (a permission bit, such as Junos <code>view</code>) allows, as rules. <code>baseline</code> is what every session can run, even with no permission. To add commands to a permission, write its shipped commands and yours. You may not leave a shipped one out, or add a permission.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-carve_outs"></a><code>platforms.&lt;name&gt;.carve_outs</code></td>
 <td>map of list of string</td>
-<td>On a projected platform, the commands a bit alone makes available. A block may drop one and never add one.</td>
+<td>For a session-only platform: the commands that only this one permission bit allows, even if another bit's rules also match them. You may remove one but not add one.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-bit_delivery"></a><code>platforms.&lt;name&gt;.bit_delivery</code></td>
 <td>string</td>
-<td>How permission bits travel to the device: <code>user_permissions</code> (as a <code>user-permissions=</code> attribute of the session reply) or <code>local_user_name</code> (as the name of a template user on the device, see <code>local_user_names</code>). Required on a projected platform.</td>
+<td>For a session-only platform, required: how port49 gives the device its permission bits. <code>user_permissions</code> sends them in a <code>user-permissions=</code> attribute at login. <code>local_user_name</code> sends the name of a template user on the device (see <code>local_user_names</code>).</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-local_user_names"></a><code>platforms.&lt;name&gt;.local_user_names</code></td>
@@ -4166,22 +4171,22 @@ list and the position.</p>
 <tr>
 <td><a id="platforms-<name>-rpc_entry_denies"></a><code>platforms.&lt;name&gt;.rpc_entry_denies</code></td>
 <td>list of string</td>
-<td>On a projected platform, the denies a reply adds where a wire deny is the only guard beneath a sent bit. Each is words with a trailing <code>**</code>.</td>
+<td>For a session-only platform: denies that block commands which start a script or an RPC session and so get around the other rules. port49 adds them at login only when a deny is all that keeps the session from a command. Each is words and a final <code>**</code>. Keep the whole list, or drop it with <code>[]</code>. Without the list, a session that needs these denies gets only the commands port49 is sure its roles allow.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-deny_reach_bits"></a><code>platforms.&lt;name&gt;.deny_reach_bits</code></td>
 <td>list of string</td>
-<td>On a projected platform, the bits a reply may send where the grant permits a carve-out of the bit.</td>
+<td>For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see <code>carve_outs</code>). port49 then denies the rest of the bit's commands at login. It has no effect if you drop <code>rpc_entry_denies</code>. You may remove a bit but not add one.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-replace"></a><code>platforms.&lt;name&gt;.replace</code></td>
 <td>boolean</td>
-<td>Set <code>true</code> to discard the shipped adapter of this name and start from the generic adapter. Not with <code>based_on</code>.</td>
+<td>Set <code>true</code> to discard the shipped adapter of this name and start from the generic adapter. The shipped <code>unreachable</code> and <code>fallback</code> stay, and so do the limits on what you may change. Not with <code>based_on</code>.</td>
 </tr>
 <tr>
 <td><a id="platforms-<name>-based_on"></a><code>platforms.&lt;name&gt;.based_on</code></td>
 <td>string</td>
-<td>Start this new platform from another platform of the pinned set. Not for a name the set already ships, and not with <code>replace</code>.</td>
+<td>Start this new platform from another platform in your <a href="./#platform_set"><code>platform_set</code></a>. Not for a name the set already ships, and not with <code>replace</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -4203,7 +4208,7 @@ list and the position.</p>
 <tr>
 <td><a id="privilege_levels-parent"></a><code>privilege_levels.[].parent</code></td>
 <td>string</td>
-<td>The level this one renders as where a platform has no rendering for it. Must be declared, and the reserved levels have no parent.</td>
+<td>The level to use instead on a platform that has no settings for this one. It must come earlier in the list. <code>readonly</code>, <code>operator</code> and <code>admin</code> have no parent.</td>
 </tr>
 </tbody>
 </table>
@@ -4230,22 +4235,22 @@ list and the position.</p>
 <tr>
 <td><a id="scopes-on_missing"></a><code>scopes.[].on_missing</code></td>
 <td>string</td>
-<td>What to do with a device that has no value for a match key: <code>include</code> or <code>exclude</code>. Required on a scope that attaches a deny or carries a grant with a deny, and where <code>per_login_mfa</code> is set. Default <code>exclude</code>.</td>
+<td>What to do with a device that has no value for a match key: <code>include</code> or <code>exclude</code>. Required on a scope that attaches a deny or carries a grant with a deny, and where <code>per_login_mfa</code> is set. Default <code>exclude</code>. A grant on an <code>include</code> scope is refused, unless the scope matches every device or matches by name only.</td>
 </tr>
 <tr>
 <td><a id="scopes-security_log"></a><code>scopes.[].security_log</code></td>
 <td>boolean</td>
-<td>Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is <code>false</code>.</td>
+<td>Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is <code>false</code>. It must be <code>true</code> where <code>per_login_mfa</code> is set, unless the scope matches every device or matches by name only.</td>
 </tr>
 <tr>
 <td><a id="scopes-attached_roles-humans"></a><code>scopes.[].attached_roles.humans</code></td>
 <td>list of string</td>
-<td>Roles every human principal gets on the devices in the scope, without a grant. On an <code>include</code> scope only roles with no permit, privilege or attributes are accepted.</td>
+<td>Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an <code>include</code> scope only roles with no permit, privilege or attributes are accepted.</td>
 </tr>
 <tr>
 <td><a id="scopes-attached_roles-machines"></a><code>scopes.[].attached_roles.machines</code></td>
 <td>list of string</td>
-<td>Roles every machine principal gets on the devices in the scope, without a grant. Same limit on an <code>include</code> scope.</td>
+<td>Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an <code>include</code> scope.</td>
 </tr>
 <tr>
 <td><a id="scopes-per_login_mfa-accept"></a><code>scopes.[].per_login_mfa.accept</code></td>
@@ -4297,7 +4302,7 @@ list and the position.</p>
 <tr>
 <td><a id="roles-deny"></a><code>roles.[].deny</code></td>
 <td>list of string</td>
-<td>Command rules the role denies. A permit wins over a matching deny only when it is more specific than every deny that matches (dominance; see Policy). A class used in a deny may not turn case-insensitivity off.</td>
+<td>Command rules the role denies. When a permit and a deny both match, the permit wins only if it is more specific than every deny that matches. A class used in a deny may not turn case-insensitivity off.</td>
 </tr>
 <tr>
 <td><a id="roles-pipe-permit"></a><code>roles.[].pipe.permit</code></td>
@@ -4307,7 +4312,7 @@ list and the position.</p>
 <tr>
 <td><a id="roles-attributes"></a><code>roles.[].attributes</code></td>
 <td>map of list of string</td>
-<td>Per platform (or <code>all</code>), attribute strings added to the reply. The key must be <code>all</code>, a platform port49 ships or one the inventory names.</td>
+<td>Per platform (or <code>all</code>), attribute strings added to the reply. The key must be <code>all</code>, a platform port49 ships, one under <code>platforms:</code> or one the inventory names. A session-only platform takes only names in its <code>inert_attributes</code>, and is not sent an <code>idletime</code> or <code>timeout</code> that is under <code>all</code>.</td>
 </tr>
 <tr>
 <td><a id="roles-max_session_age"></a><code>roles.[].max_session_age</code></td>
@@ -4354,7 +4359,7 @@ list and the position.</p>
 <tr>
 <td><a id="subjects-machine_group"></a><code>subjects.[].machine_group</code></td>
 <td>string</td>
-<td>A group of workloads, resolved through the workload mapping. Not with <code>group</code>. Do not set <code>username</code>.</td>
+<td>A directory group of workloads, which needs a <code>directory</code> block on the broker's <code>x509</code> machines verifier. Not with <code>group</code>. Do not set <code>username</code>.</td>
 </tr>
 <tr>
 <td><a id="subjects-identity"></a><code>subjects.[].identity</code></td>
@@ -4369,7 +4374,7 @@ list and the position.</p>
 <tr>
 <td><a id="subjects-enable"></a><code>subjects.[].enable</code></td>
 <td>string</td>
-<td>How the subject escalates: <code>none</code> (default), <code>auto</code> or <code>token</code>.</td>
+<td>What the enable command on a device takes to give the subject more privilege: <code>none</code> (default), <code>auto</code> or <code>token</code>.</td>
 </tr>
 <tr>
 <td><a id="subjects-token_ttl"></a><code>subjects.[].token_ttl</code></td>
@@ -4411,7 +4416,7 @@ list and the position.</p>
 <tr>
 <td><a id="grants-max_privilege"></a><code>grants.[].max_privilege</code></td>
 <td>string</td>
-<td>A ceiling on the privilege level a token from this grant may carry. A level some platform numbers.</td>
+<td>The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device. At least one platform must give the level a number, with a <code>priv-lvl</code> or in <code>ceiling_levels</code>.</td>
 </tr>
 <tr>
 <td><a id="grants-expires"></a><code>grants.[].expires</code></td>
@@ -4421,7 +4426,7 @@ list and the position.</p>
 <tr>
 <td><a id="grants-attributes"></a><code>grants.[].attributes</code></td>
 <td>map of list of string</td>
-<td>Per platform (or <code>all</code>), attribute strings the grant adds to the reply.</td>
+<td>Per platform (or <code>all</code>), attribute strings the grant adds to the reply. The same limits as for a role's <code>attributes</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -4468,12 +4473,12 @@ list and the position.</p>
 <tr>
 <td><a id="tests-level"></a><code>tests.[].level</code></td>
 <td>string</td>
-<td>Session test: the privilege level the subject must be minted a token at.</td>
+<td>Session test: the privilege level the subject's token must have.</td>
 </tr>
 <tr>
 <td><a id="tests-max_privilege"></a><code>tests.[].max_privilege</code></td>
 <td>string</td>
-<td>Session test: the ceiling the token must carry, a level or <code>none</code>.</td>
+<td>Session test: the limit the token must carry, which is the highest privilege level it allows, or <code>none</code> for no limit.</td>
 </tr>
 <tr>
 <td><a id="tests-priv_lvl"></a><code>tests.[].priv_lvl</code></td>
@@ -4488,7 +4493,7 @@ list and the position.</p>
 <tr>
 <td><a id="tests-reply"></a><code>tests.[].reply</code></td>
 <td>list of string</td>
-<td>Session test: the exact session reply, in order, as a list of attribute strings. An empty list asserts an empty reply.</td>
+<td>Session test: the exact session reply, in order, as a list of attribute strings. An empty list means the reply must be empty.</td>
 </tr>
 <tr>
 <td><a id="tests-api"></a><code>tests.[].api</code></td>
@@ -4498,7 +4503,7 @@ list and the position.</p>
 <tr>
 <td><a id="tests-per_login_mfa"></a><code>tests.[].per_login_mfa</code></td>
 <td>none or mapping</td>
-<td>Session test: the effective per-login requirement on the device, <code>none</code> or a mapping of <code>accept</code> and <code>reuse_for</code>.</td>
+<td>Session test: the per-login second factor the device must ask for, <code>none</code> or a mapping of <code>accept</code> and <code>reuse_for</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -4572,7 +4577,7 @@ list and the position.</p>
 <tr>
 <td><a id="key_groups-key_ref"></a><code>key_groups.[].key_ref</code></td>
 <td>string</td>
-<td>The key (a name under <code>keys:</code>) that devices in the group are admitted under. Required. It names the key and never holds it.</td>
+<td>The key (a name under <code>keys:</code>) that devices in the group use. Required. It names the key and never holds it.</td>
 </tr>
 </tbody>
 </table>
@@ -4594,12 +4599,12 @@ list and the position.</p>
 <tr>
 <td><a id="keys-<name>-current-secret_ref"></a><code>keys.&lt;name&gt;.current.secret_ref</code></td>
 <td>secret reference</td>
-<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once, when the version comes into force (at start, or in a policy reload that adds it); later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read, and port49d keeps the secret it read. A changed secret goes in a new file under a new version.</td>
+<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has. To change a secret, put the new one in a new file under a new version.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-current-retire_after"></a><code>keys.&lt;name&gt;.current.retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version or a retired one. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; it is refused from midnight after that day.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-accept-version"></a><code>keys.&lt;name&gt;.accept.[].version</code></td>
@@ -4609,12 +4614,12 @@ list and the position.</p>
 <tr>
 <td><a id="keys-<name>-accept-secret_ref"></a><code>keys.&lt;name&gt;.accept.[].secret_ref</code></td>
 <td>secret reference</td>
-<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once, when the version comes into force (at start, or in a policy reload that adds it); later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read, and port49d keeps the secret it read. A changed secret goes in a new file under a new version.</td>
+<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has. To change a secret, put the new one in a new file under a new version.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-accept-retire_after"></a><code>keys.&lt;name&gt;.accept.[].retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version or a retired one. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; it is refused from midnight after that day.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-retired-version"></a><code>keys.&lt;name&gt;.retired.[].version</code></td>
@@ -4624,12 +4629,12 @@ list and the position.</p>
 <tr>
 <td><a id="keys-<name>-retired-secret_ref"></a><code>keys.&lt;name&gt;.retired.[].secret_ref</code></td>
 <td>secret reference</td>
-<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once, when the version comes into force (at start, or in a policy reload that adds it); later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read, and port49d keeps the secret it read. A changed secret goes in a new file under a new version.</td>
+<td>Where the shared secret is read from: <code>env:NAME</code> or <code>file:/absolute/path</code>. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has. To change a secret, put the new one in a new file under a new version.</td>
 </tr>
 <tr>
 <td><a id="keys-<name>-retired-retire_after"></a><code>keys.&lt;name&gt;.retired.[].retire_after</code></td>
 <td>string</td>
-<td>Not allowed on the current version or a retired one. On an <code>accept</code> version, the last day (UTC, <code>YYYY-MM-DD</code>) it still admits; it is refused from midnight after that day.</td>
+<td>Only for an <code>accept</code> version: the last day (UTC, <code>YYYY-MM-DD</code>) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one.</td>
 </tr>
 </tbody>
 </table>

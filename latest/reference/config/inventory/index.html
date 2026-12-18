@@ -3721,7 +3721,7 @@
 <h1 id="inventory-file-reference">Inventory file reference<a class="headerlink" href="#inventory-file-reference" title="Permanent link">&para;</a></h1>
 <p>An inventory file lists the devices port49 serves: their names, platforms, addresses, attributes and the key
 that admits each. It is one YAML document; an unknown key (a typo such as <code>keyref:</code> for <code>key_ref:</code>) or a second
-document is refused, so a mistake cannot silently un-pin a device onto a group key.</p>
+document is refused, so a mistyped <code>key_ref:</code> can't leave a device on its group's key without an error.</p>
 <p>The <code>key_groups:</code> block is read from the policy file, where key assignment is reviewed. A block here still
 loads, with a notice, until it is moved; where both files have one, the policy file's wins.</p>
 <p>Paths below use <code>[]</code> for an item of a list.</p>
@@ -3743,7 +3743,7 @@ loads, with a notice, until it is moved; where both files have one, the policy f
 <tr>
 <td><a id="devices-platform"></a><code>devices.[].platform</code></td>
 <td>string</td>
-<td>The device's platform, lowercase letters, digits and <code>_</code>, matching an adapter in the pinned platform set or one the policy file defines. A platform with no adapter gets the generic one.</td>
+<td>The device's platform, lowercase letters, digits and <code>_</code>, for example <code>cisco_iosxe</code>. <a href="../../commands/#port49-platform-list"><code>port49 platform list</code></a> prints the ones port49 ships. A platform that neither port49 nor your policy file knows gets generic settings.</td>
 </tr>
 <tr>
 <td><a id="devices-addresses"></a><code>devices.[].addresses</code></td>
@@ -3758,12 +3758,12 @@ loads, with a notice, until it is moved; where both files have one, the policy f
 <tr>
 <td><a id="devices-key_ref"></a><code>devices.[].key_ref</code></td>
 <td>string</td>
-<td>Pins the device to one key, by name. The key is a name that the policy file's <code>keys:</code> block (or port49d's) defines; it never holds the secret.</td>
+<td>The name of the shared key this device uses. It wins over a key group that matches by <code>cidr</code> or <code>attributes</code>. If a key group matches the device by <code>name</code> with another key, port49d refuses the device. Ignored with <code>transport: tls</code>. The name must be in the policy file's <code>keys:</code> block (or port49d's). Never put the secret itself here.</td>
 </tr>
 <tr>
 <td><a id="devices-transport"></a><code>devices.[].transport</code></td>
 <td>string</td>
-<td>How the device speaks TACACS+: <code>tcp</code> (default), obfuscated under a shared key, or <code>tls</code>, mutual TLS with no shared key. Any other value makes the device refused rather than the file.</td>
+<td>How the device speaks TACACS+: <code>tcp</code> (default), obfuscated under a shared key, or <code>tls</code>, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file.</td>
 </tr>
 </tbody>
 </table>
@@ -3790,7 +3790,7 @@ loads, with a notice, until it is moved; where both files have one, the policy f
 <tr>
 <td><a id="key_groups-key_ref"></a><code>key_groups.[].key_ref</code></td>
 <td>string</td>
-<td>The key that devices in the group are admitted under. Required. A key name: lowercase letters, digits and <code>_</code>, starting with a letter, at most 64, and not the reserved <code>single_device</code>.</td>
+<td>The name of the key that devices in the group use. Required. A key name is lowercase letters, digits and <code>_</code>, starting with a letter, at most 64, and not the reserved <code>single_device</code>.</td>
 </tr>
 </tbody>
 </table>
