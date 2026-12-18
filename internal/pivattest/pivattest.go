@@ -114,7 +114,8 @@ func ParseAnchors(b []byte) (Anchors, error) {
 					why = fmt.Sprintf(" (it is an X.509 version %d certificate, which cannot say it is one)", c.Version)
 				}
 				return Anchors{}, fmt.Errorf("pivattest: %s is not a CA certificate%s, so it cannot vouch for security "+
-					"keys; remove it from the file", printsafe.Line(c.Subject.String(), 200), why)
+					"keys; remove it, and make sure the file still holds your security-key vendor's root CA "+
+					"certificate", printsafe.Line(c.Subject.String(), 200), why)
 			}
 			a.Roots.AddCert(c)
 			roots++
