@@ -6879,6 +6879,9 @@ when the listener does not.
 The output is run once, by etcd's root user.
 
 `port49-broker --config port49-broker.yaml` is the broker on etcd (plan 7e; decision 36).
+A `broker.state_dir` this process cannot write refuses the start, and `check-config`, with one line
+naming the fix: the broker creates, writes, syncs and removes a probe file there before it reads the
+store (decision 63 ruling 1).
 `port49-broker revoke --offline` revokes, lifts and (with `--list`) lists with every broker down,
 as the broker's user (host-local, §2); it writes `broker.state_dir/marks.json`, which the broker's user owns, so
 run as root against such a directory it changes nothing and refuses with one line naming `sudo -u <owner>
@@ -12211,6 +12214,20 @@ becomes `port49d key inventory --dir`. Pre-beta, they move outright: no alias, a
 measured. (5) The refusals that named a server command's home (`port49 keys diagnose`, `port49 directory
 init-enrollments` and `export`) are removed too, under the same pre-beta rule of no deprecation shims: `port49`
 prints its usage for them.
+
+**63. Broker start: a writable state_dir** (docs fix list item 38-39; Ryan, 2026-12-07). Ruling 1: `port49-broker`
+refuses to start, and `port49-broker check-config` refuses, a `broker.state_dir` its own process cannot write. After
+the owner check and before preflight and etcd, it creates a probe file there (`.port49-broker-write-check-*`, mode
+0600, `O_EXCL`), writes one byte, syncs it, closes it and removes it, on every path including a failed write or sync;
+the sync makes a full filesystem or an exhausted quota fail now rather than at the first real write. Nothing is
+kept and no directory sync is made. The refusal is one line, exit 1, not wrapped in `broker.state_dir:`, starting
+`broker.state_dir <dir> cannot be written by this process (uid <euid>): <error>;` and then the fix by cause:
+permission denied, `chown <euid> <dir>` and `chmod 0700` it; a read-only filesystem, mount it read-write; a full
+filesystem or quota, free space there; any other error, the error alone. It names no secret. The same function
+serves both, as `check-config` runs the start's own checks as the service user. `port49d` has no such check: its
+broker's directory was made by `init-revocations` as port49d's user, and refusing port49d's start would stop TACACS+
+for every device over a fault that touches revocation writes alone; an inventory `state_dir` persist failure is
+already said and counted (`port49_inventory_persist_failed`). Ruling 2: Part A (shipped attestation roots), PR 2.
 
 ---
 
