@@ -999,6 +999,9 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	if o.PortUser == "in_user_mode_unproved" {
 		return nm("port49_user_at_the_user_prompt_without_a_session_permit_record")
 	}
+	if o.PortUser == "in_no_prompt_first" {
+		return nm("port49_user_got_no_prompt_for_terminal_length_0")
+	}
 	if o.PortUser == "in_no_prompt" {
 		return nm("port49_permitted_the_command_but_no_prompt_came_back")
 	}

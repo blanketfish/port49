@@ -400,6 +400,10 @@ func TestGradeL98A1PortUserAtTheUserPrompt(t *testing.T) {
 	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_at_the_user_prompt_without_a_session_permit_record" {
 		t.Errorf("%+v", c)
 	}
+	a1.PortUser = "in_no_prompt_first"
+	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_got_no_prompt_for_terminal_length_0" {
+		t.Errorf("%+v", c)
+	}
 	a1.PortUser = "in_no_prompt"
 	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_permitted_the_command_but_no_prompt_came_back" {
 		t.Errorf("%+v", c)

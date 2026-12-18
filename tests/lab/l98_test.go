@@ -1075,7 +1075,8 @@ func (v *l98Env) cellB1() {
 func (v *l98Env) accessChecks(o *l98Obs) {
 	o.PortUser = "unknown"
 	kept := false // the device's words for a command that did not work are kept once
-	first := true // the arrival and the level go in the note once, not at every retry
+	arrivalNoted := false
+	first := true // the level goes in the note once, not at every retry
 	deadline := time.Now().Add(l98FirstRec)
 	for {
 		// Every login is a new user with a token not used before: a token port49 has spent is refused the second time, and
@@ -1097,7 +1098,8 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 			// A port49 user must also be able to work: after the last line only that user can finish and save. The command
 			// must be one port49 recorded as permitted for this user, so a local answer cannot count.
 			o.PortUser = "in_command_unproved"
-			if first {
+			if !arrivalNoted {
+				arrivalNoted = true
 				v.n.fact(fmt.Sprintf("%s: the port49 user %s arrived at %q over SSH.", o.ID, user, arrival))
 			}
 			if arrival == ">" {
@@ -1128,6 +1130,7 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 					kept = true
 					v.n.fact(v.lastBytes(o.ID+", the port49 user's `terminal length 0`", c.transcript()[tl0:]))
 				}
+				o.PortUser = "in_no_prompt_first"
 				c.Close()
 				if time.Now().After(deadline) {
 					break
