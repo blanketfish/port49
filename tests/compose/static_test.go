@@ -337,7 +337,7 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	}
 	const (
 		up      = "signing etc/signing state copy port49d/inventory-signing.pub; pubkeys etc/signing port49d broker"
-		replace = "replacekey etc/signing port49d broker etc state/published.json"
+		replace = "replacekey etc/signing port49d broker etc state"
 		forget  = "forgetkey port49d broker"
 	)
 	if out, err := run(replace); err == nil || !strings.Contains(out, "there is no signing key to replace") {
@@ -348,18 +348,7 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	ok(up)
 	keys("another up", first, first, first)
 
-	// saved writes the inventory that the service keeps, signed with the key in pub.
-	saved := func(pub string) {
-		t.Helper()
-		block, _ := pem.Decode([]byte(strings.NewReplacer("BEGIN", "BEGIN PUBLIC KEY-----", "END", "END PUBLIC KEY-----").Replace(pub)))
-		if block == nil {
-			t.Fatal("the stand-in key isn't PEM")
-		}
-		doc := `{"document":"e30=","key_id":"` + edkey.Ed25519KeyID(block.Bytes[12:]) + `","signature":"AA=="}`
-		if err := os.WriteFile(at("state/published.json"), []byte(doc), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	saved := func(pub string) { saveSigned(t, at("state/published.json"), pub) }
 	saved(first)
 	ok(replace)
 	second := read("etc/signing/signing.key")
@@ -375,20 +364,6 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	ok(up)
 	keys("after the old key is forgotten", second, second, second)
 
-	// Replaced once more before the service has signed anything: it still has the key of what it saved.
-	ok(replace)
-	ok(forget)
-	if third := read("etc/signing/signing.key"); third == second || read("etc/signing-old.pub") != first {
-		t.Error("a key that signed nothing took the place of the one that the service needs for its saved inventory")
-	}
-	second = read("etc/signing/signing.key")
-	saved(second)
-	ok(replace)
-	ok(forget)
-	if read("etc/signing-old.pub") != second {
-		t.Error("the service must keep the key that signed its saved inventory")
-	}
-	second = read("etc/signing/signing.key")
 	if err := os.Remove(at("state/published.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -500,5 +475,111 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	}
 	if !ignored("local/port49-signing.tar") || !ignored(".env") {
 		t.Error("local/ and .env must be ignored")
+	}
+}
+
+// saveSigned writes an inventory as port49-inventory saves it, signed with the key in pub, a PEM file's text.
+func saveSigned(t *testing.T, path, pub string) {
+	t.Helper()
+	block, _ := pem.Decode([]byte(strings.NewReplacer("BEGIN\n", "BEGIN PUBLIC KEY-----\n", "END\n", "END PUBLIC KEY-----\n").Replace(pub)))
+	if block == nil {
+		t.Fatal("the public key isn't PEM")
+	}
+	doc := `{"document":"e30=","key_id":"` + edkey.Ed25519KeyID(block.Bytes[12:]) + `","signature":"AA=="}`
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A second new signing key stops while the service still needs the one before for its saved inventory, and only then: someone
+// with a leaked key must not be held up for another reason. The keys are real ones.
+func TestAnotherSigningKeyStopsOnlyWhileTheLastOneIsNeeded(t *testing.T) {
+	bin := t.TempDir()
+	if out, err := exec.Command("go", "build", "-o", bin+"/", "../../cmd/port49d").CombinedOutput(); err != nil {
+		t.Fatalf("building port49d: %v: %s", err, out)
+	}
+	funcs := "set -eu\nU=$(id -u)\npub() { cp \"$1\" \"$2\"; }\n"
+	for _, name := range []string{"newkey", "pubkeys", "signedby", "replacekey", "forgetkey"} {
+		funcs += setupFunc(t, name)
+	}
+	const replace, forget = "replacekey etc/signing port49d broker etc state", "forgetkey port49d broker"
+	for name, c := range map[string]struct {
+		signed string // the key of the saved inventory: first, second, other, or none
+		file   string
+		lost   bool // the second key is lost
+		want   string
+		old    string // the key that the service keeps
+	}{
+		"the service signed with the second":       {signed: "second", file: "published.json", old: "second"},
+		"the service signed with the first only":   {signed: "first", file: "published.json", want: "no new key was made", old: "first"},
+		"the same, with the second key lost":       {signed: "first", file: "published.json", lost: true, old: "first"},
+		"only the history is left, from the first": {signed: "first", file: "history/10.json", want: "no new key was made", old: "first"},
+		"nothing saved":                     {signed: "none", old: "second"},
+		"saved with a key that is not here": {signed: "other", file: "published.json", want: "setup can't tell", old: "first"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := t.TempDir()
+			at := func(name string) string { return filepath.Join(d, name) }
+			for _, dir := range []string{"etc", "state", "port49d", "broker", "other"} {
+				if err := os.Mkdir(at(dir), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run := func(script string) (string, error) {
+				cmd := exec.Command("sh", "-c", funcs+script)
+				cmd.Dir, cmd.Env = d, append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			read := func(name string) string {
+				t.Helper()
+				raw, err := os.ReadFile(at(name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(raw)
+			}
+			pubs := map[string]string{}
+			if out, err := run("newkey other/signing; newkey etc/signing; pubkeys etc/signing port49d broker"); err != nil {
+				t.Fatalf("the first key: %v: %s", err, out)
+			}
+			pubs["first"], pubs["other"] = read("etc/signing/signing.pub"), read("other/signing/signing.pub")
+			saveSigned(t, at("state/published.json"), pubs["first"])
+			if out, err := run(replace + "; " + forget); err != nil { // a leaked key: the old one goes at once
+				t.Fatalf("the second key: %v: %s", err, out)
+			}
+			pubs["second"] = read("etc/signing/signing.pub")
+			if err := os.Remove(at("state/published.json")); err != nil {
+				t.Fatal(err)
+			}
+			if c.signed != "none" {
+				saveSigned(t, at("state/"+c.file), pubs[c.signed])
+			}
+			if c.file == "history/10.json" { // the newest by number, not by name
+				saveSigned(t, at("state/history/9.json"), pubs["other"])
+			}
+			if c.lost {
+				if err := os.RemoveAll(at("etc/signing")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := run(replace)
+			stops := c.want == "no new key was made"
+			if (err != nil) != stops || !strings.Contains(out, c.want) {
+				t.Fatalf("%v, want it to stop: %v, and to say %q: %s", err, stops, c.want, out)
+			}
+			if now := read("etc/signing/signing.pub"); (now == pubs["second"]) != stops {
+				t.Error("a new key must be there unless it stopped")
+			}
+			if read("port49d/inventory-signing.pub") != read("etc/signing/signing.pub") || read("broker/inventory-signing-old.pub") != pubs["second"] {
+				t.Error("the readers don't accept the new key and the one before")
+			}
+			if read("etc/signing-old.pub") != pubs[c.old] {
+				t.Errorf("the service must keep the %s key", c.old)
+			}
+		})
 	}
 }

@@ -101,7 +101,7 @@ signedby() { # a saved inventory, a public key: whether the key signed it, by th
   id=$(sed '/^-/d' "$2" | base64 -d | tail -c 32 | sha256sum | cut -c1-16)
   grep -q "\"key_id\":\"ed25519:$id\"" "$1"
 }
-replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume, its saved inventory
+replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume, its state
   if [ ! -e "$2/inventory-signing.pub" ]; then
     echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, remove the volumes inventory-state and broker-inventory and start again: port49d then serves no logins until the first sync works" >&2
     exit 1
@@ -110,11 +110,18 @@ replacekey() { # the key's directory, port49d's volume, the broker's volume, the
     echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"First sync\" of the docs says" >&2
     exit 1
   fi
-  # The service keeps the key that signed its saved inventory. That isn't the current one if nothing
-  # was signed since the last replacement.
-  if [ ! -e "$4/signing-old.pub" ] || [ ! -e "$5" ] || signedby "$5" "$2/inventory-signing.pub"; then
+  # The service needs the key that signed its saved inventory, and it has room for one old key.
+  saved=$5/published.json
+  [ -e "$saved" ] || saved=$5/history/$(ls "$5/history" 2>/dev/null | sort -n | tail -n 1)
+  if [ ! -e "$4/signing-old.pub" ] || [ ! -f "$saved" ] || signedby "$saved" "$2/inventory-signing.pub"; then
     pub "$2/inventory-signing.pub" "$4/signing-old.pub"
+  elif ! signedby "$saved" "$4/signing-old.pub"; then
+    echo "setup: the saved inventory of port49-inventory is signed with a key that isn't here, so setup can't tell which old key the service needs. It goes on and leaves signing-old.pub as it is. If the service doesn't start, the page \"First sync\" of the docs has the steps under \"A lost or leaked signing key\"" >&2
+  elif [ -e "$1/signing.key" ]; then
+    echo "setup: no new key was made. port49-inventory hasn't signed anything with the last new key yet, and it still needs the one before to open its saved inventory. With another new key it wouldn't start. First start it (docker compose up -d --no-deps port49-inventory) and let a sync work (docker compose exec port49-inventory port49-inventory sync). Then run this again" >&2
+    exit 1
   fi
+  # else the last new key is lost before it signed anything: the one before stays with the service
   newkey "$1"
   pubkeys "$1" "$2" "$3"
 }
@@ -140,7 +147,7 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
   dir /vol/port49d-etc /vol/broker-etc
   case "${1:-}" in
     new-signing-key)
-      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I" /vol/inventory-state/published.json
+      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I" /vol/inventory-state
       exit 0 ;;
     forget-old-signing-key)
       forgetkey /vol/port49d-etc /vol/broker-etc

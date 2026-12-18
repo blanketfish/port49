@@ -162,9 +162,10 @@ func TestComposeInventory(t *testing.T) {
 
 	// 4. Another signing key. The broker's copy is from the old one until the service has signed with the new one.
 	setup := func(step string) { s.run("run", "--rm", "setup", "/usr/local/bin/setup.sh", step) }
+	s.run("stop", "port49-inventory")
 	setup("new-signing-key")
 	s.run("kill", "-s", "HUP", "port49d", "port49-broker")
-	s.run("restart", "port49-inventory")
+	s.run("up", "-d", "--no-deps", "--force-recreate", "port49-inventory")
 	shapetest.WaitFor(t, "the service to sign with the new key", 2*time.Minute, func() bool {
 		return strings.Contains(s.run("logs", "--no-color", "port49-inventory"), "is the first one signed with the signing key")
 	})
