@@ -116,8 +116,8 @@ a newly racked device cannot be admitted for up to one `interval`.
 If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
 because a device may have moved from one to another. If two sources have the same device name, it reads those two.
-With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are a second list, with
-requests of its own.
+With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
+a second list, with requests of its own.
 
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
 others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
@@ -378,6 +378,8 @@ To log in to a virtual firewall or router that NetBox or Nautobot holds as a vir
 - If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
   Rename one, or take the tag off.
 - If the list of virtual machines can't be read, the whole source fails, so that they don't look removed.
+- If you listed virtual machines in a `type: file` source, turn this on first. The sync then stops, because each name is
+  there twice, and logins go on. Then take them out of the file. The other way round, they lose their logins in between.
 - The token needs more permissions ([The token's permissions](#token-permissions)).
 - For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.
 - With `api: rest` on Nautobot 2 and 3, `site: location.name` can't be read for virtual machines. Use
@@ -401,7 +403,7 @@ true/false), then add its key to `map`. A `map` replaces the built-in one. It mu
   key, the log says so once, and the attribute is never set:
 
     ```text
-    no device has a custom field pcl, so the attribute pci is never set. Compare map.pci in port49-inventory.yaml with the
+    no device has a custom field pcl, so the attribute pci is never set there. Compare map.pci in port49-inventory.yaml with the
     field's Key in Nautobot, which is not its label, and check that the field is for devices
     ```
 
