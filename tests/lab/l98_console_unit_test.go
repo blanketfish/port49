@@ -109,6 +109,113 @@ func TestL98ConsoleStepAtAStandingLoginPromptTypesTheNameFirst(t *testing.T) {
 	}
 }
 
+// playConsole is a console that starts with start on its screen and answers each line with react (state, line, out).
+func playConsole(start, nl string, react func(state *string, ln string, out *syncBuf)) (*l96Console, func() []string) {
+	out := &syncBuf{}
+	out.Write([]byte(start))
+	var mu sync.Mutex
+	var sent []string
+	state := "start"
+	c := &cliConn{name: "console", out: out, in: writerFunc(func(p []byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		ln := strings.TrimRight(string(p), "\r\n")
+		sent = append(sent, ln)
+		react(&state, ln, out)
+	})}
+	c.prompt = "leaf1#"
+	return &l96Console{cliConn: c, nl: nl}, func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), sent...) }
+}
+
+// EOS after a console timeout: nothing readable stands on the screen, and Enter makes the getty take an empty user name, so a
+// password prompt follows. No password may go out for it: the step gets out of it with an empty line, which brings `login:`
+// back, then types the name, and only then the password.
+func TestL98ConsoleStepAnEmptyNameTakenIsLeftWithoutAPassword(t *testing.T) {
+	con, sent := playConsole("Login timed out\r\n", "\n", func(st *string, ln string, out *syncBuf) {
+		switch *st {
+		case "start": // the first line is the step's Enter: an empty name
+			out.Write([]byte("\r\nPassword: "))
+			*st = "emptyname"
+		case "emptyname": // leaving it with an empty password
+			out.Write([]byte("\r\nLogin incorrect\r\nleaf1 login: "))
+			*st = "login"
+		case "login":
+			out.Write([]byte(ln + "\r\nPassword: "))
+			*st = "pw"
+		case "pw":
+			out.Write([]byte("\r\nLogin incorrect\r\nleaf1 login: "))
+			*st = "login"
+		}
+	})
+	v := eosConsoleEnv(t, con)
+	s := v.consoleStep("console, port49d stopped, break-glass", breakglassUser, "not-a-real-password-for-the-fake")
+	got := sent()
+	if len(got) != 4 || got[0] != "" || got[1] != "" || got[2] != breakglassUser || got[3] != "not-a-real-password-for-the-fake" {
+		t.Fatalf("the lines typed were %q: want Enter, an empty line to leave the password prompt, the name, then the password", got)
+	}
+	if s.Result != "refused" {
+		t.Errorf("%q", s.Result)
+	}
+}
+
+// EOS with nothing readable on the screen: one Enter makes the console print a fresh `login:`, and the name goes there.
+func TestL98ConsoleStepAtASilentEOSConsolePressesEnterOnceThenTypesTheName(t *testing.T) {
+	con, sent := playConsole("", "\n", func(st *string, ln string, out *syncBuf) {
+		switch *st {
+		case "start":
+			out.Write([]byte("\r\nleaf1 login: "))
+			*st = "login"
+		case "login":
+			out.Write([]byte(ln + "\r\nPassword: "))
+			*st = "pw"
+		case "pw":
+			out.Write([]byte("\r\nLogin incorrect\r\nleaf1 login: "))
+			*st = "login"
+		}
+	})
+	v := eosConsoleEnv(t, con)
+	s := v.consoleStep("console, port49d up, break-glass", breakglassUser, "not-a-real-password-for-the-fake")
+	got := sent()
+	if len(got) != 3 || got[0] != "" || got[1] != breakglassUser || s.Result != "refused" {
+		t.Errorf("lines %q, result %q", got, s.Result)
+	}
+}
+
+// IOS XE at "Press RETURN to get started": the step wakes it and types the user name and the password, as it always did.
+func TestL98ConsoleStepIOSXEAtPressReturnIsWokenAndLogsIn(t *testing.T) {
+	con, sent := playConsole("xe1 con0 is now available\r\n\r\nPress RETURN to get started.\r\n", "\r", func(st *string, ln string, out *syncBuf) {
+		switch *st {
+		case "start":
+			out.Write([]byte("\r\nUser Access Verification\r\n\r\nUsername: "))
+			*st = "user"
+		case "user":
+			out.Write([]byte(ln + "\r\nPassword: "))
+			*st = "pw"
+		case "pw":
+			out.Write([]byte("\r\n% Authentication failed\r\n\r\nUsername: "))
+			*st = "user"
+		}
+	})
+	v := eosConsoleEnv(t, con)
+	v.xe, v.sel, v.node, v.x.node, v.x.sel = true, "iosxe", "xe1", "xe1", "iosxe"
+	s := v.consoleStep("console, break-glass", breakglassUser, "not-a-real-password-for-the-fake")
+	got := sent()
+	if len(got) != 3 || got[0] != "" || got[1] != breakglassUser || s.Result != "refused" {
+		t.Errorf("lines %q, result %q", got, s.Result)
+	}
+}
+
+// The note says "before the user name was typed", because the step may have pressed Enter to see a prompt.
+func TestL98ConsoleStepNoteSaysBeforeTheUserNameWasTyped(t *testing.T) {
+	con, _ := newFakeEOSConsole("login")
+	v := eosConsoleEnv(t, con)
+	v.consoleStep("console, x", breakglassUser, "not-a-real-password-for-the-fake")
+	all := strings.Join(v.n.facts, "\n")
+	if !strings.Contains(all, "before the user name was typed the console showed") || strings.Contains(all, "before anything was typed") {
+		t.Errorf("%s", all)
+	}
+}
+
 // A console that stands at `Password:` that this step did not ask for gets no password, and the step is unknown.
 func TestL98ConsoleStepNeverTypesAPasswordItDidNotAskFor(t *testing.T) {
 	con, f := newFakeEOSConsole("password")
@@ -122,7 +229,7 @@ func TestL98ConsoleStepNeverTypesAPasswordItDidNotAskFor(t *testing.T) {
 	if s.Result != "unknown" {
 		t.Errorf("%q", s.Result)
 	}
-	if !strings.Contains(strings.Join(v.n.facts, "\n"), "before anything was typed the console showed") {
+	if !strings.Contains(strings.Join(v.n.facts, "\n"), "before the user name was typed the console showed") {
 		t.Error("the prompt the step stood at is not in the note")
 	}
 }
