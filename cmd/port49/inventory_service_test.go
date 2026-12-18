@@ -260,7 +260,7 @@ func exportArgs(svc *testService, more ...string) []string {
 func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 	svc := startService(t)
 	svc.writeSource(t, leaf01+"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.0.2, \"2001:db8::2\"], "+
-		"attributes: {site: dc1}}\n")
+		"attributes: {site: dc1}}\n  - {name: leaf-03, platform: arista_eos, transport: tls, addresses: [10.0.0.3]}\n")
 	svc.sync(t)
 	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o755); err != nil { // the fence refuses a directory others could write
@@ -269,7 +269,7 @@ func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 	out := filepath.Join(dir, "inventory.yaml")
 	var stdout, stderr bytes.Buffer
 	if code := run(exportArgs(svc, "--out", out), &stdout, &stderr); code != 0 ||
-		!strings.Contains(stderr.String(), "port49 inventory export: bundle 1, 2 device(s), written to "+out) {
+		!strings.Contains(stderr.String(), "port49 inventory export: bundle 1, 3 device(s), written to "+out) {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	fi, err := os.Stat(out)
@@ -286,7 +286,7 @@ func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	inv, err := admission.ParseFile(raw, out)
-	if err != nil || len(inv.Devices) != 2 {
+	if err != nil || len(inv.Devices) != 3 || inv.Devices[2].Transport != "tls" {
 		t.Fatalf("%+v %v", inv, err)
 	}
 	pol, err := os.ReadFile(filepath.Join(svc.dir, "policy.yaml"))

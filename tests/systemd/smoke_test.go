@@ -180,7 +180,7 @@ func newBox(t *testing.T) box {
 	id := ""
 	t.Cleanup(func() {
 		if t.Failed() {
-			for _, u := range []string{"port49d", "port49-broker", "etcd@etcd-1", "etcd@etcd-2", "etcd@etcd-3"} {
+			for _, u := range []string{"port49d", "port49-broker", "port49-inventory", "etcd@etcd-1", "etcd@etcd-2", "etcd@etcd-3"} {
 				t.Logf("journal of %s:\n%s", u, filter(b.journal(u, 0)))
 			}
 		}
@@ -259,7 +259,7 @@ func bringUp(t *testing.T) stack {
 		t.Fatalf("docker cp the package: %v\n%s", err, out)
 	}
 	b.sh("apt-get install -y --no-install-recommends /smoke/port49-server.deb")
-	for _, u := range []string{"port49d", "port49-broker"} {
+	for _, u := range []string{"port49d", "port49-broker", "port49-inventory"} {
 		if out := b.sh("systemctl is-enabled " + u + " || true"); strings.TrimSpace(out) == "enabled" {
 			t.Fatalf("the package enabled %s: it must never enable or start a unit", u)
 		}
@@ -529,7 +529,9 @@ func TestSystemdSmoke(t *testing.T) {
 			shapetest.OfflineRevoked(t, brokerDir, "127.0.0.1:8443", bob)
 		}
 	}
-	fmt.Fprintln(os.Stderr, "systemd smoke: login, floor line, restart, state_dir, key version added, /etc fence, retry loop, reload, hardening, backups, admin cells")
+	// 7. The move from inventory.yaml to NetBox.
+	inventoryCell(t, u)
+	fmt.Fprintln(os.Stderr, "systemd smoke: login, floor line, restart, state_dir, key version added, /etc fence, retry loop, reload, hardening, backups, admin cells, inventory service")
 }
 
 func atLeast(s string, n int) bool {

@@ -71,6 +71,30 @@ func Policy(body, subnet string) (string, error) {
 	return out, nil
 }
 
+// WithKeyGroup is policy with one more key group at the end: the addresses of cidr use the key set ref.
+func WithKeyGroup(policy, cidr, ref string) (string, error) {
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(policy), &doc); err != nil {
+		return "", err
+	}
+	groups, ok := doc["key_groups"].([]any)
+	if !ok {
+		return "", errors.New("sdtest: the policy has no key_groups: list")
+	}
+	doc["key_groups"] = append(groups, map[string]any{"match": map[string]any{"cidr": cidr}, "key_ref": ref})
+	b, err := yaml.Marshal(doc)
+	return string(b), err
+}
+
+// Inventory is the shipped port49-inventory.yaml with the NetBox at url.
+func Inventory(body, url string) (string, error) {
+	out := strings.Replace(body, "url: https://netbox.example.com\n", "url: "+url+"\n", 1)
+	if out == body {
+		return "", errors.New("sdtest: port49-inventory.yaml names no NetBox to rewrite")
+	}
+	return out, nil
+}
+
 // NoKeys is policy without its keys: block (the key groups still name a key set), which port49d
 // refuses at every load.
 func NoKeys(policy string) (string, error) {
