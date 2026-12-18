@@ -452,8 +452,10 @@ func tlsPairFault(cfg config.TLSListenerConfig, err error) error {
 		keyfile.PairError(cfg.CertFile, cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
 }
 
+// sayExpired says which of the files just put in force have expired.
 func (l *tlsListener) sayExpired(leaf *x509.Certificate) {
-	if w := tlsCertWarning(leaf, l.now()); w != "" {
+	anchors, _, _ := trustOf(l.cfg, l.files) // they parsed in build
+	for _, w := range tlsWarnings(l.cfg, leaf, anchors, l.now()) {
 		l.say("%s", w)
 	}
 }

@@ -6931,7 +6931,9 @@ row here before the code.
 | Fault | What it means |
 |---|---|
 | the broker's server certificate is expired or not valid yet | every login fails until it is replaced |
+| the CA certificate people or workloads are checked against is expired or not valid yet | the handshake refuses every certificate from it |
 | the `tls_listener` server certificate is expired | devices that check it refuse the listener |
+| every CA certificate in `tls_listener.client_ca_file` is expired | every device's certificate is refused; one old CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 
 A certificate file with no certificate in it, or one that does not parse, is a refusal in both.

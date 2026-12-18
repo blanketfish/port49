@@ -64,6 +64,59 @@ func certAt(t *testing.T, ca *testpki.CA, from, to time.Time) (certPEM, keyPEM s
 	return string(c), string(k)
 }
 
+func caAt(t *testing.T, from, to time.Time) *testpki.CA {
+	t.Helper()
+	ca, err := testpki.NewCA("Staff CA", from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ca
+}
+
+// The client CA outside its validity refuses every certificate from it at the handshake, so it is said before
+// anyone tries.
+func TestAnExpiredClientCAIsAWarning(t *testing.T) {
+	now := time.Now()
+	expired := caAt(t, now.Add(-2*time.Hour), now.Add(-time.Hour))
+	t.Run("people's", func(t *testing.T) {
+		d := newDriftTree(t)
+		overwrite(t, d.b.ClientCAFile, string(expired.PEM()))
+		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
+			`: the CA certificate CN=Staff CA expired at \S+, so everyone who signs in with a certificate from it is `+
+			`refused\. Put the CA's renewed certificate in the file and restart`))
+	})
+	t.Run("people's before its time", func(t *testing.T) {
+		d := newDriftTree(t)
+		overwrite(t, d.b.ClientCAFile, string(caAt(t, now.Add(time.Hour), now.Add(2*time.Hour)).PEM()))
+		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file .* is not valid until \S+, so everyone who signs `+
+			`in with a certificate from it is refused until then\. Check this host's clock`))
+	})
+	t.Run("devices'", func(t *testing.T) {
+		d := newDriftTree(t)
+		overwrite(t, d.p.caFile, string(expired.PEM()))
+		wantWarning(t, d, regexp.MustCompile(`tls_listener: every CA certificate in client_ca_file `+
+			regexp.QuoteMeta(d.p.caFile)+` has expired, so every device's certificate is refused\. Put the CA's renewed `+
+			`certificate in the file; it is read again every reload_interval`))
+	})
+	t.Run("one of the devices' two", func(t *testing.T) {
+		d := newDriftTree(t)
+		overwrite(t, d.p.caFile, string(expired.PEM())+string(d.p.ca.PEM()))
+		if start, check := warned(t, d); strings.Contains(start, "has expired") || strings.Contains(check, "warning") {
+			t.Errorf("an old CA beside the one in use is a rotation:\n%s\n%s", start, check)
+		}
+	})
+	t.Run("workloads'", func(t *testing.T) {
+		good := caAt(t, now.Add(-time.Hour), now.Add(time.Hour))
+		f := &brokerFiles{human: namedAnchor{key: "broker.client_ca_file", file: "/h.pem", cert: good.Cert},
+			workload: &namedAnchor{key: "broker.identity.machines[].trust_anchor_file", file: "/w.pem", cert: expired.Cert}}
+		got := brokerWarnings(&config.BrokerConfig{}, f, now)
+		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.machines[].trust_anchor_file /w.pem: ") ||
+			!strings.Contains(got[0], "so every workload that signs in with a certificate from it is refused") {
+			t.Errorf("got %q", got)
+		}
+	})
+}
+
 func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 	now := time.Now()
 	t.Run("the broker's", func(t *testing.T) {

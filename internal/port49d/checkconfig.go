@@ -148,16 +148,11 @@ func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy boo
 	in, perrs := preflight(cfg, inventoryFrom, true, m)
 	errs = append(errs, perrs...)
 	errs = append(errs, checkEtcdFiles(cfg, now)...)
-	warn := func(w string) {
-		if w != "" {
-			warnings = append(warnings, w)
-		}
-	}
 	if in.broker != nil {
-		warn(serverCertWarning(in.broker.leaf, cfg.Broker.TLSCertFile, now))
+		warnings = append(warnings, brokerWarnings(cfg.Broker, in.broker, now)...)
 	}
 	if in.tls != nil {
-		warn(tlsCertWarning(in.tls.leaf, now))
+		warnings = append(warnings, tlsWarnings(*cfg.TLSListener, in.tls.leaf, in.tls.anchors, now)...)
 	}
 	if cfg.Broker != nil {
 		if d := cfg.Broker.Directory; d != nil {

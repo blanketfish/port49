@@ -28,7 +28,9 @@ type startInputs struct {
 type tlsRead struct {
 	files tlsFiles
 	sum   [32]byte
-	leaf  *x509.Certificate // the server certificate, in check mode alone
+	// The server certificate and client_ca_file's CAs, in check mode alone: the listener parses its own.
+	leaf    *x509.Certificate
+	anchors []*x509.Certificate
 }
 
 // brokerFiles is the broker's server pair and trust anchors. In check mode cert is zero.
@@ -47,7 +49,7 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 	if bc == nil {
 		return nil, nil
 	}
-	f := &brokerFiles{human: namedAnchor{key: "broker.client_ca_file"}}
+	f := &brokerFiles{human: namedAnchor{key: "broker.client_ca_file", file: bc.ClientCAFile}}
 	if id := bc.Identity; id != nil && !id.Shorthand {
 		f.human.key = "broker.identity.humans[].trust_anchor_file"
 	}
@@ -94,7 +96,7 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 				return nil, errs
 			}
 		} else {
-			w := namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: wa}
+			w := namedAnchor{key: "broker.identity.machines[].trust_anchor_file", file: wf, cert: wa}
 			if err := distinctAnchors(f.human, w); err != nil {
 				errs = append(errs, err)
 				if !check {
@@ -161,11 +163,12 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 	if tc := cfg.TLSListener; tc != nil {
 		files, sum, err := readTLSFiles(*tc, check)
 		var leaf *x509.Certificate
+		var anchors []*x509.Certificate
 		if err == nil && check {
 			if leaf, err = keyfile.Leaf(files.cert); err != nil {
 				err = tlsPairFault(*tc, err)
 			} else {
-				_, _, err = trustOf(*tc, files) // the error names the file it is about
+				anchors, _, err = trustOf(*tc, files) // the error names the file it is about
 			}
 		}
 		if err != nil {
@@ -174,7 +177,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			}
 			errs = append(errs, err)
 		} else {
-			in.tls = &tlsRead{files: files, sum: sum, leaf: leaf}
+			in.tls = &tlsRead{files: files, sum: sum, leaf: leaf, anchors: anchors}
 		}
 	}
 	return in, errs

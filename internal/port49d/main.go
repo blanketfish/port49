@@ -280,6 +280,7 @@ var (
 // file, for every line about it (plan 8).
 type namedAnchor struct {
 	key  string
+	file string
 	cert *x509.Certificate
 }
 
@@ -336,10 +337,10 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	var err error
 	now := time.Now()
 	cert, anchorCert := files.cert, files.human.cert
-	// A server certificate outside its validity does not stop the start:
-	// refusing would take device AAA down with the broker. It is said now, in
-	// one line, rather than first showing up as every operator's failed login.
-	if w := serverCertWarning(files.leaf, cfg.Broker.TLSCertFile, now); w != "" {
+	// A server certificate or a CA outside its validity does not stop the
+	// start: refusing would take device AAA down with the broker. It is said
+	// now rather than first showing up as every operator's failed login.
+	for _, w := range brokerWarnings(cfg.Broker, files, now) {
 		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 	}
 	caBundle, caBundleRefused := loadCABundle(cfg.Broker.TLSCABundleFile, cert, func(format string, args ...any) {
