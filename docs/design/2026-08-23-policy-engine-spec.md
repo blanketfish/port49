@@ -11648,6 +11648,10 @@ shapes; Kubernetes is native and never required.
   | `certificate_status.crls[].issuer_file` | `readIssuerFile` |
   | `broker.tls_ca_bundle_file` | `readCABundle` |
 
+  `broker.ReadAnchor` also refuses a certificate that is not a CA (basic constraints, `cA` true), as the TLS
+  listener does (2026-12-18). An X.509 version 1 certificate carries no such mark, and Go lets one used as a
+  root sign for others, so the holder of its key could sign in as anyone in the policy.
+
   A mounted CA is `root:<fsGroup>` 0440 behind `..data` links the chart's ConfigMaps and Secrets give, which
   the fence admits (a read-only mount of a root-owned source, a link that stays inside its own volume). `subPath` is no remedy:
   it still gives 0440 under `fsGroup`, and it loses the kubelet's in-place update (ruling 2).
