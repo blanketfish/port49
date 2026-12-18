@@ -234,9 +234,9 @@ func TestAllowAndDryRunNeedEverySource(t *testing.T) {
 	rig.again(t, time.Hour)
 	rig.sync(t)
 	seq := rig.s.Current().Doc.Sequence
-	for name, res := range map[string]Result{"allow": rig.allow(t, id), "dry run": rig.s.Preview(context.Background())} {
-		if res.Outcome != OutcomeFailed || !strings.Contains(res.Reason, "source a: a is down. This needs an answer from every source") {
-			t.Errorf("%s: %+v", name, res)
+	for needs, res := range map[string]Result{"This needs": rig.allow(t, id), "A dry run needs": rig.s.Preview(context.Background())} {
+		if res.Outcome != OutcomeFailed || !strings.Contains(res.Reason, "source a: a is down. "+needs+" an answer from every source") {
+			t.Errorf("%+v", res)
 		}
 	}
 	if rig.s.Current().Doc.Sequence != seq || rig.device(t, "leaf-01").Attributes["site"] != "room" {
