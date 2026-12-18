@@ -454,7 +454,7 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 // nothing and gives full access to anyone who can log in there, so a file pasted as it stands must not carry them.
 // The commented-out lines stay in the file so an operator who has set the password can turn them on.
 func TestTheEOSConsoleLinesShipOff(t *testing.T) {
-	lines := []string{"aaa authentication enable console local", "aaa authentication login console local"}
+	lines := []string{"aaa authentication login console local", "aaa authentication enable console local"}
 	for _, transport := range []string{"tcp", "tls"} {
 		t.Run(transport, func(t *testing.T) {
 			body := raw(t, "arista_eos", transport, ".cfg")
@@ -464,6 +464,11 @@ func TestTheEOSConsoleLinesShipOff(t *testing.T) {
 				if off[i] < 0 {
 					t.Errorf("%q is not in the file as a commented-out line", l)
 				}
+			}
+			// The login line comes first, then the enable line (L97: the login line alone is safe; the enable line is not
+			// without the password), so a paste that stops after one line leaves the safe state.
+			if off[0] >= 0 && off[1] >= 0 && off[0] > off[1] {
+				t.Error("the enable line comes before the login line")
 			}
 			for _, c := range commands(t, "arista_eos", transport, ".cfg") {
 				if strings.Contains(c, " console ") && strings.HasPrefix(strings.TrimSpace(c), "aaa authentication") {
@@ -509,8 +514,8 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 				t.Errorf("arista_eos %s lacks %q", transport, want)
 			}
 		}
-		if strings.Index(body, "no aaa authentication login console local") > strings.Index(body, "no aaa authentication enable console local") {
-			t.Errorf("arista_eos %s: the login line comes off first", transport)
+		if strings.Index(body, "no aaa authentication enable console local") > strings.Index(body, "no aaa authentication login console local") {
+			t.Errorf("arista_eos %s: the enable line comes off first, the reverse of the paste", transport)
 		}
 		// The password is kept with the break-glass credentials, which a team shares: never "a value only you know".
 		if !strings.Contains(body, "keep it with the break-glass credentials") || strings.Contains(body, "enable password, by hand, with a value only you know") {
