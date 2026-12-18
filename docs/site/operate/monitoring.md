@@ -29,7 +29,7 @@ scrape_configs:
       - targets: ["<inventory-host>:9051"]
 ```
 
-On Helm, `prometheusRule.enabled: true` renders both with those job names
+On Helm, `prometheusRule.enabled: true` renders a scrape for each of them with those job names
 ([Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options)).
 
 The metrics ports listen on every address of the host or pod and need no credential. Restrict them to your

@@ -6,7 +6,7 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 # First sync from NetBox or Nautobot
 
 `port49-inventory` reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
-one host. Install port49 first, with [systemd](systemd/install.md) or [containers](containers/install.md).
+one host. Install port49 first, with [systemd](systemd/install.md), [containers](containers/install.md) or [Helm](helm/install.md).
 
 If port49-inventory or NetBox is down, logins go on with the last devices.
 
@@ -81,6 +81,50 @@ setting, and they show it the certificates they already have.
     **The signing key.** port49d and the broker accept only devices signed with it. `setup` makes it at the first start, in the `inventory-etc`
     volume.
 
+=== "Helm"
+
+    The commands are for a release `port49` in the namespace `port49`, from the repository root. Keep the files outside the repository, so
+    that no secret gets into a commit:
+
+    ```sh
+    mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing
+    ```
+
+    Put these files into `~/port49-inventory`:
+
+    | File | Holds |
+    |---|---|
+    | `tls.crt`, `tls.key` | the service's certificate and its key, for the name `port49-inventory.port49.svc`, which is `<release>-inventory.<namespace>.svc` |
+    | `netbox-token` | the token |
+    | `netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+
+    **The token.** Put it in its file without showing it in the shell's history:
+
+    ```sh
+    install -m 0600 /dev/stdin ~/port49-inventory/netbox-token
+    ```
+
+    Paste the token, press Enter, then Ctrl-D.
+
+    **The signing key.** port49d and the brokers accept only devices signed with it. Make it once:
+
+    ```sh
+    port49d key inventory --dir ~/port49-inventory/signing
+    ```
+
+    **The Secrets.** Only the service's pod mounts them:
+
+    ```sh
+    kubectl -n port49 create secret generic port49-inventory \
+      --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
+      --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
+      --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem"
+    kubectl -n port49 create secret tls port49-inventory-tls \
+      --cert="$HOME/port49-inventory/tls.crt" --key="$HOME/port49-inventory/tls.key"
+    ```
+
+    If cert-manager makes the certificate, let it write the Secret `port49-inventory-tls`, and leave the last command out.
+
 ## 3. Configure the service
 
 === "systemd"
@@ -102,6 +146,20 @@ setting, and they show it the certificates they already have.
     ```yaml
     --8<-- "deploy/compose/config/port49-inventory.yaml"
     ```
+
+=== "Helm"
+
+    ```sh
+    cp deploy/helm/port49/examples/values-inventory.yaml ~/port49-inventory/values.yaml
+    ```
+
+    In that copy, change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the Secrets above:
+
+    ```yaml
+    --8<-- "deploy/helm/port49/examples/values-inventory.yaml"
+    ```
+
+    Settings that aren't about a source, such as `interval` and `safety`, go under `config.inventory` in the same file.
 
 Your policy's `key_groups` must match the devices, by address, site, role or name. port49d has no shared key for a device that none of them
 matches, so its logins fail.
@@ -170,6 +228,41 @@ matches, so its logins fail.
 
     Without it, a lost key means [a new one](#signing-key).
 
+=== "Helm"
+
+    If port49 runs already, start the service alone. port49d and the brokers keep their devices, and their pods don't restart:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml \
+      --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing/signing.pub" \
+      --set inventoryService.startOnly=true
+    ```
+
+    On a new install, add two flags to `helm install` in the [install guide](helm/install.md), and leave
+    `--set-file inventory=inventory.yaml` out. port49d and the brokers wait for the first sync:
+
+    ```text
+    -f ~/port49-inventory/values.yaml
+    --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing/signing.pub"
+    ```
+
+    Then, in both cases:
+
+    ```sh
+    kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
+    kubectl -n port49 logs port49-inventory-0 | grep 'published bundle'
+    ```
+
+    The first command waits for the first sync, usually less than a minute, and longer for thousands of devices. If it gives up, read
+    `kubectl -n port49 logs port49-inventory-0`. The log says what failed, and the service tries again after 5 minutes. To try at once, run
+    `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`.
+
+    Save `~/port49-inventory` with your other secrets, then delete it here when you are done with this page. Without the signing key in it, a lost Secret means
+    [a new key](#signing-key).
+
+    To change a setting of the service later, edit `values.yaml` and run
+    `helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml`. The service restarts by itself.
+
 The log line says how many devices came:
 
 ```text
@@ -190,6 +283,12 @@ Compare the number with the one in NetBox. To see devices that were left out, an
     docker compose exec port49-inventory port49-inventory sync --show-left-out
     ```
 
+=== "Helm"
+
+    ```sh
+    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --show-left-out
+    ```
+
 If it prints that a platform is unknown, port49 doesn't know the name that NetBox has for it, and logins there get no privilege level. Give the
 name port49's own in [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases), and restart the service.
 
@@ -205,7 +304,7 @@ Skip this on a new install.
       and its logins fail.
 
     With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
-    for the comparison.
+    for the comparison. With Helm, [upgrade with the changed policy](helm/upgrade.md#5-change-the-policy-or-the-inventory), and wait until it is in force.
 
 2. Compare the two lists.
 
@@ -229,6 +328,16 @@ Skip this on a new install.
           --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
         docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
           /etc/port49/inventory.yaml /dev/stdin < local/netbox.yaml
+        ```
+
+    === "Helm"
+
+        ```sh
+        kubectl -n port49 exec port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8443 \
+          --ca /etc/port49/etcd-ca/ca.crt --cert /etc/port49/etcd/tls.crt --key /etc/port49/etcd/tls.key \
+          --verify-key /etc/port49/config/inventory-signing.pub > ~/port49-inventory/netbox.yaml
+        kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory diff --policy /etc/port49/config/policy.yaml \
+          --config /etc/port49/config/port49d.yaml /etc/port49/config/inventory.yaml /dev/stdin < ~/port49-inventory/netbox.yaml
         ```
 
     If a device is removed in this list, its logins will stop. Add it to NetBox, or make sure that you don't need it.
@@ -293,6 +402,30 @@ to do.
     `port49d` and the broker show `healthy` within about a minute. The last command prints a number above 0 for both when they have the devices from NetBox.
     If it doesn't, read `docker compose logs port49d` and `docker compose logs port49-broker`.
 
+=== "Helm"
+
+    On a new install, skip the first command: port49d and the brokers use the service already.
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set inventoryService.startOnly=false
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    The pods restart one after the other. You can leave the value `inventory` as it is. It isn't used any more, and you have it for the way back.
+    You can still set `inventory.max_removed_percent` and the other limits under `config.port49d` and `config.broker`.
+
+    To check, run:
+
+    ```sh
+    for pod in port49-port49d-0:9049 port49-port49d-1:9049 port49-broker-0:9050 port49-broker-1:9050; do
+      kubectl get --raw "/api/v1/namespaces/port49/pods/$pod/proxy/metrics" | grep '^port49_inventory_bundle_sequence'
+    done
+    ```
+
+    It prints a number above 0 for each pod when they have the devices from NetBox. That takes up to 30 seconds after the restart. If one stays at 0, read
+    its log with `kubectl -n port49 logs`.
+
 ## 7. Log in
 
 ```sh
@@ -323,6 +456,16 @@ you out of all of them. They go on working as before. The alert
     docker compose exec port49-inventory port49-inventory sync --allow-changes ID
     ```
 
+=== "Helm"
+
+    ```sh
+    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
+    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --allow-changes ID
+    ```
+
+    Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of them, and the audit log of
+    Kubernetes has the person.
+
 The first command prints the devices and the ID. [Held changes](../admin/inventory.md#held-changes) has the details.
 
 You need no certificate on this host. To do it from another computer, see
@@ -351,6 +494,16 @@ old file.
     2. Take the `COMPOSE_FILE` line out of `.env`.
     3. Run `docker compose up -d --remove-orphans`. It starts port49d and the broker with the file, and removes the service's container. Its
        volumes stay.
+
+=== "Helm"
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
+    ```
+
+    `inventory.yaml` is your old file, or an export from step 5. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
+    Its Secrets and its volume claim `data-port49-inventory-0` stay.
 
 ## A lost or leaked signing key {#signing-key}
 
@@ -409,6 +562,76 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
     Both `setup.sh` commands print which keys port49d and the broker accept before and after the SIGHUP, and the two log them as well. If the
     new key leaks too, do step 5 if you haven't, and start again at step 2.
 
+=== "Helm"
+
+    Put your saved `~/port49-inventory` back first. If you have none, put the token and NetBox's CA there again, as in
+    [step 2](#2-put-the-files-in-place).
+
+    **Lost, and you have the key:** make the Secret again, and restart the service:
+
+    ```sh
+    kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
+      --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
+      --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
+      --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem" |
+      kubectl -n port49 apply --server-side --force-conflicts -f -
+    kubectl -n port49 rollout restart statefulset/port49-inventory
+    ```
+
+    **Without a backup, or if the key leaked,** make a new one. The helm commands restart the pods. Do all steps in this order, also if the
+    key leaked: a port49d that starts without the old public key can't open its saved devices, and serves no logins until it gets new ones. The
+    leaked key alone gives nobody access, because port49d checks the service's certificate too.
+
+    1. Make the key, and let port49d and the brokers accept both:
+
+        ```sh
+        mkdir -m 0700 ~/port49-inventory/signing-new
+        port49d key inventory --dir ~/port49-inventory/signing-new
+        kubectl -n port49 get configmap port49-port49d -o jsonpath='{.data.inventory-signing\.pub}' > ~/port49-inventory/old.pub &&
+          helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+            --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing-new/signing.pub" \
+            --set-file inventoryService.previousSigningPublicKey="$HOME/port49-inventory/old.pub"
+        kubectl -n port49 rollout status statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
+
+    2. Give the service the new key:
+
+        ```sh
+        kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
+          --from-file=signing.key="$HOME/port49-inventory/signing-new/signing.key" \
+          --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
+          --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem" |
+          kubectl -n port49 apply --server-side --force-conflicts -f -
+        kubectl -n port49 rollout restart statefulset/port49-inventory
+        kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
+        ```
+
+    3. Wait until the first command prints a line, and the second one the same number for every pod:
+
+        ```sh
+        kubectl -n port49 logs port49-inventory-0 | grep 'first one signed with the signing key'
+        for pod in port49-inventory-0:9051 port49-port49d-0:9049 port49-port49d-1:9049 port49-broker-0:9050 port49-broker-1:9050; do
+          kubectl get --raw "/api/v1/namespaces/port49/pods/$pod/proxy/metrics" |
+            grep -e '^port49_inventory_bundle_sequence' -e '^port49_inventory_published_sequence'
+        done
+        ```
+
+    4. Let port49d and the brokers refuse the old key. The pods restart once more:
+
+        ```sh
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set inventoryService.previousSigningPublicKey=
+        ```
+
+    5. Put the new key in the place of the old one, and save `~/port49-inventory` as in [step 4 of the setup](#4-start-it). The old public key
+       stays in it, in case the service's volume [comes back from a backup](#service-does-not-start):
+
+        ```sh
+        rm -r ~/port49-inventory/signing
+        mv ~/port49-inventory/old.pub ~/port49-inventory/old-backup.pub
+        mv ~/port49-inventory/signing-new ~/port49-inventory/signing
+        ```
+
 ### If port49-inventory doesn't start {#service-does-not-start}
 
 After a restored backup or a damaged disk, its log can say that it can't open its saved inventory. Logins go on with the devices that
@@ -433,6 +656,18 @@ port49d and the broker have.
         docker compose up -d
         ```
 
+    === "Helm"
+
+        Save the old `signing.pub` as `~/port49-inventory/old-backup.pub`, and run:
+
+        ```sh
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set-file inventoryService.backupSigningPublicKey="$HOME/port49-inventory/old-backup.pub"
+        ```
+
+        Only the service accepts this key. Once it has published new devices, you can take the key out again with
+        `--set inventoryService.backupSigningPublicKey=`.
+
 2. Otherwise let the service start without its saved inventory. It then reads all devices from NetBox again. First make sure that the service can
    reach the REST API of NetBox or Nautobot.
 
@@ -454,6 +689,15 @@ port49d and the broker have.
         ```
 
         If `new-signing-key` or `forget-old-signing-key` sent you here, run it again now, with the steps of the section above.
+
+    === "Helm"
+
+        ```sh
+        kubectl -n port49 scale statefulset/port49-inventory --replicas=0
+        kubectl -n port49 wait --for=delete pod/port49-inventory-0 --timeout=2m
+        kubectl -n port49 delete pvc data-port49-inventory-0
+        kubectl -n port49 scale statefulset/port49-inventory --replicas=1
+        ```
 
 3. The service doesn't know the old devices any more, so port49d and the broker compare its first inventory with theirs. If they refuse it because
    devices are missing, [don't raise the limit](../admin/inventory.md#missing-after-lost-state). If it's because of changed keys or addresses, see
@@ -480,7 +724,7 @@ Restart only one host, or one etcd member, at a time:
 
 1. **Trust both CAs.** Put both certificates, the old and the new one, into `trusted-ca-file` of each etcd member and into
    `/etc/port49/etcd/ca.pem` on every port49 host (with containers, `local/etcd/ca.pem`, then
-   `docker compose up -d`). Restart etcd's members, then port49-inventory, port49d and the broker.
+   `docker compose up -d`; with Helm, `ca.crt` in the Secret `port49-etcd-ca`). Restart etcd's members, then port49-inventory, port49d and the broker.
 2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
    they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
 
