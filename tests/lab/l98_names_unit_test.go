@@ -123,16 +123,35 @@ func TestL98MaskHashesHidesACryptHashInALauncherLine(t *testing.T) {
 }
 
 func TestL98CommentFactSaysOnlyWhatTheCountsShow(t *testing.T) {
-	if l98CommentFact(0, 5, 0) != "" {
+	if l98CommentFact(0, 5, 0, true) != "" {
 		t.Error("IOS XE's file ends on its last command: no sentence")
 	}
-	if f := l98CommentFact(47, 1, 0); !strings.Contains(f, "did NOT ask") || strings.Contains(f, "ASKED") {
+	if f := l98CommentFact(47, 1, 0, true); !strings.Contains(f, "did NOT ask") || strings.Contains(f, "ASKED") {
 		t.Errorf("one record may be the line that turns authorization on: %s", f)
 	}
-	if f := l98CommentFact(47, 0, 0); !strings.Contains(f, "did NOT ask") {
+	if f := l98CommentFact(47, 0, 0, true); !strings.Contains(f, "did NOT ask") {
 		t.Errorf("%s", f)
 	}
-	if f := l98CommentFact(47, 48, 3); !strings.Contains(f, "ASKED") || !strings.Contains(f, "47 comment lines") || !strings.Contains(f, "3 of them not permitted") {
+	if f := l98CommentFact(47, 48, 3, true); !strings.Contains(f, "ASKED") || !strings.Contains(f, "47 comment lines") || !strings.Contains(f, "3 of them not permitted") {
 		t.Errorf("%s", f)
+	}
+	// A paste that stopped early or was refused measured nothing about comments: no conclusion either way.
+	for _, asked := range []int{0, 1, 48} {
+		f := l98CommentFact(47, asked, 0, false)
+		if !strings.Contains(f, "NOT MEASURED") || strings.Contains(f, "did NOT ask") || strings.Contains(f, "ASKED") {
+			t.Errorf("an unfinished paste, %d asked: %s", asked, f)
+		}
+	}
+}
+
+func TestL98PasteFinishedNeedsThePromptAndNoRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		verdict string
+		refused int
+		want    bool
+	}{{"accepted", 0, true}, {"no_answer", 0, false}, {"refused", 0, false}, {"accepted", 1, false}} {
+		if got := l98PasteFinished(tc.verdict, tc.refused); got != tc.want {
+			t.Errorf("%+v: %v", tc, got)
+		}
 	}
 }

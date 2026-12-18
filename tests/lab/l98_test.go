@@ -1529,7 +1529,8 @@ func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
 			}
 		}
 	}
-	if f := l98CommentFact(l98TrailingComments(raw), asked, denied); f != "" {
+	finished := l98PasteFinished(l.Verdict, len(o.PasteRefused))
+	if f := l98CommentFact(l98TrailingComments(raw), asked, denied, finished); f != "" {
 		v.n.fact(f)
 	}
 }

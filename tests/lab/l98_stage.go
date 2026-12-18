@@ -96,15 +96,27 @@ func l98MaskHashes(text string) string { return l98HashRE.ReplaceAllString(text,
 // l98CommentFact is the note's sentence about comment lines in the one-write paste, "" when no comment follows the last
 // command (IOS XE's file ends on its last command). Nothing else is typed in the window, so at most one record can be the
 // line that turned command authorization on; more than one means the device asked port49 about a comment.
-func l98CommentFact(trailing, asked, denied int) string {
+//
+// finished is whether the device came back to its prompt and refused nothing: with a paste that stopped early, or an
+// authorization line that was refused, the count says nothing about comments, and the note says it was not measured.
+func l98CommentFact(trailing, asked, denied int, finished bool) string {
 	if trailing == 0 {
 		return ""
+	}
+	if !finished {
+		return fmt.Sprintf("F, comment lines: NOT MEASURED. The one-write paste did not finish cleanly (the device did not come back to its prompt, or it refused a line), so port49's %d command authorizations in the window say nothing about the %d comment lines that follow the file's last command.", asked, trailing)
 	}
 	verdict := "the device did NOT ask port49 about the comment lines"
 	if asked > 1 {
 		verdict = "the device ASKED port49 about comment lines, so the file we ship must end at the line that turns command authorization on"
 	}
 	return fmt.Sprintf("F, comment lines: %d comment lines follow the file's last command, the line that turns command authorization on. port49 recorded %d command authorizations in the paste's window, %d of them not permitted; one of them may be that line itself, so %s.", trailing, asked, denied, verdict)
+}
+
+// l98PasteFinished is whether the one-write paste came back to the prompt (any verdict but no_answer) and the device refused
+// nothing, neither as the paste's verdict nor as a command in it.
+func l98PasteFinished(verdict string, refusedCommands int) bool {
+	return verdict != "no_answer" && verdict != "refused" && refusedCommands == 0
 }
 
 // l98TrailingComments counts the comment lines after the last command of a file (blank lines are not counted).
