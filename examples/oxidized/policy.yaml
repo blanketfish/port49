@@ -1,15 +1,16 @@
 # The port49 policy for Oxidized (plan 8): merge into your policy file, whose platform_set stands.
-# Measured in lab L49 (policy engine spec §15): the permits are the commands
+# Measured in lab L49 (policy engine spec §15): config_backup permits the commands
 # Oxidized 0.37.0's eos, ios and nxos models sent port49 during a backup
-# (tests/lab/results/L49-oxidized-<platform>.md). Junos under platform set 1.0.0
-# asks port49 about no command (README §5a).
+# (tests/lab/results/L49-oxidized-<platform>.md). What its junos model sends is not
+# measured, so config_backup_junos permits every show command (README §5a).
 #
 # The principal is the workload certificate's SPIFFE ID, verbatim; the
 # username is declared, since a workload has no directory entry (spec §2).
-# all_devices is an ordinary scope since plan 4 (spec §5.5); skip these two
-# lines if your policy already declares it.
+# Junos has a scope and a role of its own: it takes the rules at login, in one
+# reply, and a long reply can be a problem on Junos hardware.
 scopes:
-  - {name: all_devices, match: {}}
+  - {name: backup_cli, match: {platform: [arista_eos, cisco_iosxe, cisco_nxos]}}
+  - {name: backup_junos, match: {platform: juniper_junos}}
 roles:
   - name: config_backup
     # privilege: admin, as spec §2 gives a backup account so show running-config
@@ -27,13 +28,18 @@ roles:
       - "show vtp status"
       - "terminal length *"
       - "terminal width *"
+  - name: config_backup_junos
+    privilege: readonly
+    permit: ["show **"]
+    pipe: {permit: ["display omit"]}
 subjects:
   - name: svc_oxidized
     identity: ["spiffe://corp.example.com/host/oxidized-01"]
     username: svc-oxidized
     token_ttl: 900s
 grants:
-  - {subject: svc_oxidized, scope: all_devices, roles: [config_backup], max_privilege: admin}
+  - {subject: svc_oxidized, scope: backup_cli, roles: [config_backup], max_privilege: admin}
+  - {subject: svc_oxidized, scope: backup_junos, roles: [config_backup_junos], max_privilege: readonly}
 tests:
   - {subject: svc_oxidized, device: leaf-01, command: "show running-config", expect: permit}
   - {subject: svc_oxidized, device: leaf-01, command: "configure terminal", expect: deny}
