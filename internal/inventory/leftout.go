@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/sot"
@@ -40,6 +41,8 @@ type unserved struct {
 	names, keys []string
 	// wanted is the address a device of the source needs.
 	wanted string
+	// withheld is the first of the devices, for a group that the source left out.
+	withheld *admission.Withheld
 	// changed is whether the devices are others than when last said, and fresh the names of the new
 	// ones: none when all are, as on the first sync after a start.
 	changed bool
@@ -65,6 +68,54 @@ func group(groups []unserved, src Source, why, name, key string) []unserved {
 	return groups
 }
 
+// groupWithheld is group for a device that src left out: one group for each set of fields, and for a check that failed.
+func groupWithheld(groups []unserved, src Source, w admission.Withheld, name, key string) []unserved {
+	why := "hidden\x00"
+	if w.Cause != "" {
+		why = "unchecked\x00"
+	}
+	why += strings.Join(w.Fields, "\x00")
+	groups = group(groups, src, why, name, key)
+	i := slices.IndexFunc(groups, func(g unserved) bool { return g.source == src.Name() && g.why == why })
+	if groups[i].withheld == nil {
+		groups[i].withheld = &w
+	}
+	return groups
+}
+
+// withheldText is why w is left out; whose is "its" or "their".
+func withheldText(w admission.Withheld, whose string) string {
+	fields := whose + " " + strings.Join(w.Fields, " and ")
+	if w.Cause != "" {
+		return fmt.Sprintf("is left out, because port49 couldn't check whether the token can see %s (%s)", fields, w.Cause)
+	}
+	return "is left out, because the token can't see " + fields
+}
+
+// withheldLine is line for such a group.
+func (g unserved) withheldLine() string {
+	n, w := len(g.names), *g.withheld
+	devices, text, logins := "1 device ", withheldText(w, "its"), "Its logins through port49 fail"
+	if n > 1 {
+		devices, text = fmt.Sprintf("%d devices ", n), "are"+strings.TrimPrefix(withheldText(w, "their"), "is")
+		logins = "Their logins through port49 fail"
+	}
+	permissions := strings.Join(w.Permissions, " and ")
+	do := fmt.Sprintf("The token's user may not see every %s: in %s, widen the permission on %s so that it covers %s", strings.Join(w.Fields, " and "),
+		w.Product, permissions, map[bool]string{true: "this one", false: "these"}[n == 1])
+	if w.Cause != "" {
+		do = fmt.Sprintf("port49 checks again at each sync. If this goes on, look at why %s doesn't answer that check", w.Product)
+	}
+	named := firstOf(g.names)
+	if f := len(g.fresh); f > 0 {
+		named = fmt.Sprintf("%s (new on this list: %s)", named, firstOf(g.fresh))
+	}
+	if n > namedInSummary {
+		named += ". port49 inventory sync --show-left-out lists them"
+	}
+	return fmt.Sprintf("source %s: %s%s: %s. %s. %s. The other devices go on as usual", g.source, devices, text, named, logins, do)
+}
+
 // compare sets changed and fresh against said, the sorted keys of each group last said. The order
 // of the devices doesn't count.
 func (g *unserved) compare(said map[string][]string) {
@@ -87,6 +138,9 @@ func (g *unserved) compare(said map[string][]string) {
 // changed, and otherwise the first. It offers no filter: the page says what one can break.
 func (g unserved) line() string {
 	const list = "port49 inventory sync --show-left-out lists them"
+	if g.withheld != nil {
+		return g.withheldLine()
+	}
 	n := len(g.names)
 	devices, are, have, them, each := fmt.Sprintf("%d devices", n), "are", "have", "them", "each"
 	ignore, give, correct := "Ignore the ones nobody needs to log in to. ", "Give each of the others ",

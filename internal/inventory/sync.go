@@ -341,6 +341,13 @@ func (s *Syncer) fetch(ctx, caller context.Context, src Source, prev *Published)
 	if k, ok := src.(PublishedKeeper); ok {
 		k.LastPublished(publishedFrom(prev, name))
 	}
+	if k, ok := src.(FleetKeeper); ok {
+		if prev != nil {
+			k.PublishedAnywhere(prev.Inv.Devices, true)
+		} else {
+			k.PublishedAnywhere(nil, false)
+		}
+	}
 	ch, done := make(chan got, 1), make(chan struct{})
 	go func() {
 		inv, err := src.Fetch(ctx)
@@ -619,8 +626,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	type owned struct {
 		src string
 		d   admission.Device
+		out bool // left out by its source, and only here for the checks for duplicates
 	}
 	var kept []owned
+	hidden := 0
 	var unserved []admission.Device
 	read = s.readSources(ctx, caller, trigger, only, prev, allow != nil || s.dry)
 	if read.failed != "" {
@@ -659,12 +668,29 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
-			kept = append(kept, owned{src.Name(), d})
+			kept = append(kept, owned{src.Name(), d, false})
+		}
+		for i, w := range got.Withheld {
+			hidden++
+			d, key := w.Device, w.Device.Name
+			label := deviceLabel(i, d.Name)
+			if label != d.Name && d.SourceID != "" {
+				label, key = "ID "+d.SourceID, "ID "+d.SourceID
+			}
+			leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, withheldText(w, "its")))
+			groups = groupWithheld(groups, src, w, label, key)
+			// One without a platform, which port49 only couldn't check, is left out in any case, with no such check.
+			if bundle.DeviceNameOK(d.Name) && (w.Cause == "" || d.Platform != "") {
+				kept = append(kept, owned{src.Name(), d, true})
+			}
+			d.Name = label
+			unserved = append(unserved, d)
 		}
 	}
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	s.Metrics.DevicesHidden.Set(float64(hidden))
 	for i := range groups {
 		groups[i].compare(s.leftOutSaid)
 	}
@@ -673,6 +699,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Unread, r.nothingRead, r.faults = unreads, read.nothing, read.faults
 		return r
 	}
+	var all []admission.Device
 	for _, k := range kept {
 		if o, dup := owner[k.d.Name]; dup {
 			same := fmt.Sprintf("device %s is in both source %s and source %s; a device name is one device", k.d.Name, o, k.src)
@@ -680,13 +707,17 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				refusedBy: []string{o, k.src}})
 		}
 		owner[k.d.Name] = k.src
+		all = append(all, k.d)
+		if k.out {
+			continue
+		}
 		inv.Devices = append(inv.Devices, k.d)
 		sources[k.src] = append(sources[k.src], k.d.Name)
 	}
 	for _, names := range sources {
 		slices.Sort(names)
 	}
-	if err := admission.Validate(inv.Devices); err != nil {
+	if err := admission.Validate(all); err != nil {
 		return held(Result{Outcome: OutcomeRefused, Reason: oneLine(err), refusedBy: s.names()})
 	}
 	// The service judges admission with the policy's own key names (its keys:

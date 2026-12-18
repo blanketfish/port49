@@ -1,0 +1,246 @@
+package sot
+
+import (
+	"context"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/sot/sottest"
+)
+
+// hides hides name on the devices is.
+func hides(name string, is ...int) map[string]func(int) bool {
+	return map[string]func(int) bool{name: func(i int) bool { return slices.Contains(is, i) }}
+}
+
+// leftOut is the names of the devices left out, and fails the test on an error.
+func leftOut(t *testing.T, what string, src *Source, devices int) []admission.Withheld {
+	t.Helper()
+	inv, err := src.Fetch(context.Background())
+	if err != nil || len(inv.Devices) != devices {
+		t.Fatalf("%s: %d devices, want %d: %v", what, len(inv.Devices), devices, err)
+	}
+	return inv.Withheld
+}
+
+func namesIn(out []admission.Withheld) string {
+	var names []string
+	for _, w := range out {
+		names = append(names, w.Device.Name+":"+strings.Join(w.Fields, "+"))
+	}
+	slices.Sort(names)
+	return strings.Join(names, " ")
+}
+
+// The token may see one platform only, and someone adds a few switches with another one: they wait, and the rest goes on. A fourth
+// one, or a published device among them, fails the sync.
+func TestAFewNewDevicesWithAHiddenFieldAreLeftOut(t *testing.T) {
+	for _, c := range []struct{ stack, api string }{{"netbox-3.7", "graphql"}, {"netbox-4", "graphql"}, {"nautobot-2", "graphql"},
+		{"nautobot-3", "graphql"}, {"nautobot-3", "rest"}} {
+		what := c.stack + " " + c.api
+		src, s, _ := source(t, c.stack, 8, c.api, activeOnly)
+		src.PublishedAnywhere(published(4), true)
+		src.LastPublished(published(4))
+		s.View.Hidden = hides("platform", 6, 7, 8)
+		out := leftOut(t, what, src, 5)
+		if got := namesIn(out); got != "leaf-006:platform leaf-007:platform leaf-008:platform" || out[0].Cause != "" ||
+			!slices.Equal(out[0].Permissions, []string{"dcim.platform"}) || len(out[0].Device.Addresses) != 1 {
+			t.Errorf("%s: %+v", what, out)
+		}
+		// A second sync reads the list no more often than one with nothing hidden, since the devices are asked for alone.
+		if c.api == "graphql" {
+			from := len(s.Requests())
+			leftOut(t, what, src, 5)
+			list := map[string]string{"netbox": "device_list", "nautobot": "devices("}[strings.SplitN(c.stack, "-", 2)[0]]
+			if n := asked(s, from, list); n != 1 {
+				t.Errorf("%s: read the list %d times", what, n)
+			}
+		}
+		s.View.Hidden = hides("platform", 5, 6, 7, 8)
+		_, err := fetch(src)
+		want(t, what+": four", err, "the platform of 4 devices", "port49 leaves out at most 3 new devices for this, and there are 4")
+		s.View.Hidden = hides("platform", 2, 7)
+		_, err = fetch(src)
+		want(t, what+": one is served", err, "the platform of 2 devices (leaf-002")
+		s.View.Hidden = nil
+		if out := leftOut(t, what, src, 8); len(out) != 0 {
+			t.Errorf("%s: the token sees everything: %+v", what, out)
+		}
+	}
+}
+
+// Beside many patch panels without a platform, the two with a hidden one are in different requests.
+func TestAllHiddenDevicesAreFoundBesideManyEmptyOnes(t *testing.T) {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
+		src, s, _ := source(t, stack, 120, "graphql", activeOnly)
+		src.PublishedAnywhere(published(4), true)
+		s.View.None = map[int][]string{}
+		for i := 5; i <= 120; i++ {
+			if i != 10 && i != 120 {
+				s.View.None[i] = []string{"platform"}
+			}
+		}
+		s.View.Hidden = hides("platform", 10, 120)
+		if out := leftOut(t, stack, src, 118); namesIn(out) != "leaf-010:platform leaf-120:platform" {
+			t.Errorf("%s: %s", stack, namesIn(out))
+		}
+	}
+}
+
+// What decides is whether port49 serves the device now, also under another name or from another source.
+func TestADeviceThatIsServedIsNeverLeftOut(t *testing.T) {
+	replaced := published(3)
+	replaced[2].Name = "sw-07"
+	for name, c := range map[string]struct {
+		fleet  []admission.Device
+		hidden string
+		says   []string
+	}{
+		"from another source":                   {published(3), "platform", []string{"leaf-003"}},
+		"renamed, at the same address":          {replaced, "platform", []string{"leaf-003 has 10.5.0.3, which port49 serves as sw-07 now"}},
+		"renamed, and the address is hidden":    {replaced, "primary_ip4", []string{"leaf-003 has 10.5.0.3, which port49 serves as sw-07 now"}},
+		"nothing else in the source is visible": {[]admission.Device{{Name: "other"}}, "platform", []string{"of 3 devices", "would give no device at all"}},
+	} {
+		replaced[2].Addresses = []netip.Addr{netip.MustParsePrefix(sottest.Addr(3, 5)).Addr()}
+		src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
+		src.PublishedAnywhere(c.fleet, true)
+		if s.View.Hidden = hides(c.hidden, 3); strings.HasPrefix(name, "nothing") {
+			s.View.Hidden = hides(c.hidden, 1, 2, 3)
+		}
+		_, err := fetch(src)
+		for i, p := range c.says {
+			c.says[i] = strings.Replace(p, "10.5.0.3", replaced[2].Addresses[0].String(), 1)
+		}
+		want(t, name, err, append(c.says, "the token can't see")...)
+	}
+	// Without a published inventory port49 can't tell.
+	src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
+	src.PublishedAnywhere(nil, false)
+	s.View.Hidden = hides("platform", 3)
+	_, err := fetch(src)
+	want(t, "nothing published", err, "the token can't see the platform of 1 device (leaf-003)")
+}
+
+// A field that the filter reads, or a tag, can't be judged for one device, and NetBox refuses the whole list over a role.
+func TestAFieldThatDecidesForAllStillFails(t *testing.T) {
+	withIP := activeOnly
+	withIP.Filter.HasPrimaryIP = true
+	for hidden, m := range map[string]Mapping{"role": activeOnly, "primary_ip4": withIP} {
+		src, s, _ := source(t, "netbox-4", 5, "graphql", m)
+		src.PublishedAnywhere(published(3), true)
+		s.View.Hidden = hides(hidden, 5)
+		_, err := fetch(src)
+		want(t, hidden, err, "the token can't see the")
+	}
+}
+
+// The field is filled in between the two answers: the whole list is read again, and the device comes in.
+func TestANewDeviceThatGetsItsFieldMeanwhileComesIn(t *testing.T) {
+	src, s, _ := source(t, "netbox-4", 5, "graphql", activeOnly)
+	src.PublishedAnywhere(published(3), true)
+	s.View.Hidden = hides("platform", 5)
+	s.View.Before = func(r sottest.Request) {
+		if strings.Contains(r.Query, "device(id:") {
+			s.View.Hidden = nil
+		}
+	}
+	if out := leftOut(t, "filled in", src, 5); len(out) != 0 {
+		t.Errorf("%+v", out)
+	}
+}
+
+// Left out because its platform is hidden, then port49 restarts and the check fails: it must not come in without the platform, where a
+// deny that matches on it would miss it.
+func TestAFailedCheckLetsNoNewDeviceIn(t *testing.T) {
+	m := activeOnly
+	m.Map = map[string]string{"platform": "role.slug", "tenant": "platform.slug"}
+	for _, restarted := range []bool{false, true} {
+		src, s, _ := source(t, "netbox-4", 5, "graphql", m)
+		src.PublishedAnywhere(published(4), true)
+		s.View.Hidden = hides("platform", 5)
+		if out := leftOut(t, "hidden", src, 4); len(out) != 1 || out[0].Cause != "" {
+			t.Fatalf("%+v", out)
+		}
+		if restarted {
+			again, err := New(src.cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src = again
+			src.PublishedAnywhere(published(4), true)
+		}
+		s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+			return (r.URL.Query().Has("platform_id") || r.URL.Query().Has("id")) && noAnswer(w, r)
+		}
+		if out := leftOut(t, "the check fails", src, 4); len(out) != 1 || out[0].Device.Name != "leaf-005" || out[0].Cause == "" {
+			t.Errorf("restarted %t: %+v", restarted, out)
+		}
+		// A device that was renamed would lose its logins.
+		renamed := published(5)
+		renamed[4].Name = "sw-07"
+		src.PublishedAnywhere(renamed, true)
+		_, err := fetch(src)
+		want(t, "renamed", err, "It can't be left out, because it has", "which port49 serves as sw-07 now")
+	}
+}
+
+// No device has IPv6, and the check for that fails: a new device comes in all the same.
+func TestAFailedCheckOfAnAddressKeepsNobodyOut(t *testing.T) {
+	src, s, _ := source(t, "netbox-4", 5, "graphql", activeOnly)
+	src.PublishedAnywhere(published(3), true)
+	s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+		return (r.URL.Query().Has("primary_ip6_id") || r.URL.Query().Has("id")) && noAnswer(w, r)
+	}
+	if out := leftOut(t, "IPv4 only", src, 5); len(out) != 0 {
+		t.Errorf("%+v", out)
+	}
+}
+
+// A virtual machine is left out as a device is.
+func TestANewVirtualMachineWithAHiddenFieldIsLeftOut(t *testing.T) {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
+		f := readFields(t, stack)
+		f.only = tagged49()
+		for _, vm := range f.vms {
+			vm["platform"] = nil
+		}
+		src, _ := f.source(t, "graphql", 50, vmMap(stack))
+		src.PublishedAnywhere([]admission.Device{{Name: "leaf-01"}}, true)
+		if out := leftOut(t, stack, src, len(f.graphql)); namesIn(out) != "fw-01:platform" {
+			t.Errorf("%s: %+v", stack, out)
+		}
+		// A location gives only a count.
+		f = readFields(t, stack)
+		if f.only = tagged49(); stack != "nautobot-2" {
+			continue
+		}
+		for _, vm := range f.vms {
+			if c, ok := vm["cluster"].(map[string]any); ok {
+				vm["cluster"] = map[string]any{"name": c["name"], "location": nil}
+			}
+		}
+		src, _ = f.source(t, "graphql", 50, vmMap(stack))
+		src.PublishedAnywhere([]admission.Device{{Name: "leaf-01"}}, true)
+		_, err := fetch(src)
+		want(t, stack+" location", err, "the location of 1 virtual machine, and port49 could not find out which")
+	}
+}
+
+// Devices and virtual machines share the limit, and a name is one device also while one of the two is left out.
+func TestTheLimitIsForBothLists(t *testing.T) {
+	w := func(name string) admission.Withheld { return admission.Withheld{Device: admission.Device{Name: name}} }
+	l := listing{inv: admission.Inventory{Devices: published(1), Withheld: []admission.Withheld{w("a"), w("b"), w("vm-1"), w("vm-2")}},
+		fail: []func() error{func() error { return &hiddenError{"the token can't see the platform of 2 devices (a, b)"} }}}
+	want(t, "four in two lists", l.judgeWithheld(), "of 2 devices (a, b)", "at most 3 new devices for this, and there are 4")
+	l.inv.Withheld = l.inv.Withheld[1:]
+	if err := l.judgeWithheld(); err != nil {
+		t.Error(err)
+	}
+	if err := sameKept(l, listing{inv: admission.Inventory{Withheld: []admission.Withheld{w("vm-1")}}}); err == nil {
+		t.Error("the same name twice, and no error")
+	}
+}

@@ -320,17 +320,22 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 		src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
 		s.View.None = map[int][]string{2: {"platform"}}
 		s.View.Answer = answer
-		for range 2 {
-			if n, err := fetch(src); n != 3 || err != nil {
-				t.Errorf("%s: a PDU: %d, %v", name, n, err)
+		_, err := fetch(src)
+		want(t, name+": nothing is published yet", err, "leaf-002 has no platform, and port49 could not check", "no published inventory")
+		src.PublishedAnywhere(published(1), true)
+		for range 2 { // leaf-002 is new, so it is left out
+			if inv, err := src.Fetch(context.Background()); len(inv.Devices) != 2 || err != nil || len(inv.Withheld) != 1 ||
+				inv.Withheld[0].Device.Name != "leaf-002" || !strings.Contains(inv.Withheld[0].Cause, name) {
+				t.Errorf("%s: a PDU: %+v, %v", name, inv.Withheld, err)
 			}
 		}
+		src.PublishedAnywhere(published(3), true)
 		if n := strings.Count(out.String(), "port49 could not check whether the token may see the platform of every device"); n != 1 ||
 			!strings.Contains(out.String(), name) {
 			t.Errorf("%s: said %d times: %s", name, n, out)
 		}
 		src.LastPublished([]admission.Device{{Name: "leaf-002", Platform: "arista_eos"}})
-		_, err := fetch(src)
+		_, err = fetch(src)
 		want(t, name+": a device that was served", err, "the platform of 1 device (leaf-002) is gone, and port49 could not check", name)
 		src.LastPublished([]admission.Device{{Name: "leaf-002"}})
 		if n, err := fetch(src); n != 3 || err != nil {
@@ -581,6 +586,7 @@ func TestARestartAcceptsRemovedInterfaces(t *testing.T) {
 // A check that breaks again after it worked is said again.
 func TestACheckThatBreaksAgainIsSaidAgain(t *testing.T) {
 	src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
+	src.PublishedAnywhere(published(3), true)
 	s.View.None = map[int][]string{2: {"platform"}}
 	for _, broken := range []bool{true, true, false, true} {
 		s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {

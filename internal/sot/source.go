@@ -56,6 +56,7 @@ type Source struct {
 	// the device a check last found a hidden field on.
 	published map[string]admission.Device
 	stuckOn   *stuck
+	fleet     *fleet // PublishedAnywhere
 	// without is the devices last said to have no location of a type, by attribute (sayWithout).
 	without map[string]string
 	// hadInterfaces is whether a read gave a kept device an interface address.
@@ -90,7 +91,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
 		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
-		hadInterfaces: s.hadInterfaces}
+		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
 		at := *s.stuckOn
@@ -124,6 +125,8 @@ func (a Addresses) Wanted() string {
 type listing struct {
 	inv   admission.Inventory
 	parts []part
+	// fail is the error for the devices left out of each list for a hidden field, if they may not be.
+	fail []func() error
 }
 
 // maxConfirm is the most absent names a read confirms one by one. Past it,
@@ -305,6 +308,9 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	if err == nil && s.machines != nil {
 		l, err = s.readMachines(ctx, p, api, l)
 	}
+	if err == nil {
+		err = l.judgeWithheld()
+	}
 	if err != nil {
 		return listing{}, err
 	}
@@ -323,9 +329,10 @@ func (s *Source) check(p Profile, api string) error {
 // readList is one list of the source, p's, read over api and through the map.
 func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, error) {
 	var raws []map[string]any
+	var out *withheld
 	var err error
 	if api == "graphql" {
-		raws, err = s.seen(ctx, p)
+		raws, out, err = s.seen(ctx, p)
 	} else {
 		var rebuilt bool
 		raws, rebuilt, err = s.c.restDevices(ctx, p, s.cfg.PageSize)
@@ -334,7 +341,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 				"is sent nowhere else: check the proxy's Host and X-Forwarded-Proto headers")
 		}
 		if err == nil {
-			err = s.hiddenAtDepth(p, raws)
+			out, err = s.hiddenAtDepth(p, raws)
 		}
 	}
 	if err != nil {
@@ -350,12 +357,22 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 	s.mu.Lock()
 	m.onTLS = s.onTLS
 	s.mu.Unlock()
+	if out == nil {
+		out = newWithheld()
+	}
+	if len(out.hidden) > 0 {
+		l.fail = append(l.fail, out.fail)
+	}
 	filled := m.TransportField == ""
 	for _, raw := range raws {
 		if n, _ := raw["name"].(string); n != "" {
 			names[n] = true
 		}
 		d, keep, notes := m.device(p, api, raw)
+		if w, ok := out.of(p, raw, d); ok && keep {
+			l.inv.Withheld = append(l.inv.Withheld, w)
+			continue
+		}
 		for _, n := range notes {
 			s.deviceNote(n)
 		}

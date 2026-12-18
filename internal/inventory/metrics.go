@@ -30,6 +30,8 @@ type Metrics struct {
 	// DevicesHeld is how many devices keep their old record, because a change of their key, transport or address is held, and
 	// AddressesClaimed how many of their old addresses the sources give to another device.
 	DevicesHeld, AddressesClaimed prometheus.Gauge
+	// DevicesHidden is how many new devices the sources left out for a field their token can't see, or that couldn't be checked.
+	DevicesHidden prometheus.Gauge
 	// ServedLost counts devices a bundle stopped serving, because they lost
 	// their address or were left out. Only a device the bundle before it
 	// served raises it, so a new device never does.
@@ -96,6 +98,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Help: "Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before."})
 	m.AddressesClaimed = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
 		Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."})
+	m.DevicesHidden = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_hidden",
+		Help: "New devices the last sync left out, because the source's token can't see a field of theirs or port49 couldn't check whether it can."})
 	m.ServedLost = prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_inventory_served_devices_lost_total",
 		Help: "Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts."})
 	m.Webhooks = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_webhooks_total",
@@ -105,6 +109,6 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
 		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.SourceHung, m.GenericDevices,
-		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.ServedLost, m.Webhooks)
+		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.DevicesHidden, m.ServedLost, m.Webhooks)
 	return m
 }
