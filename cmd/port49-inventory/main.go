@@ -56,6 +56,12 @@ func main() {
 	} else if err != nil {
 		os.Exit(2)
 	}
+	if flag.NArg() != 0 {
+		if flag.Arg(0) == "healthcheck" {
+			os.Exit(cmdhelp.Wrong(flag.CommandLine, "put healthcheck first, before the flags"))
+		}
+		os.Exit(cmdhelp.Wrong(flag.CommandLine, "%s", cmdhelp.Extra(flag.CommandLine, 0)))
+	}
 	if *showVersion {
 		fmt.Println(version.Line("port49-inventory"))
 		return

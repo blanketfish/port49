@@ -10,7 +10,22 @@ import (
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/printsafe"
+	"github.com/blanketfish/port49/internal/version"
 )
+
+// versionCmd is `port49 version`, and port49 --version.
+func versionCmd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("port49 version", flag.ContinueOnError)
+	setHelp(fs, stderr)
+	if err := cmdhelp.Parse(fs, args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
+	}
+	fmt.Fprintln(stdout, version.Line("port49"))
+	return 0
+}
 
 // needsFiles refuses a command line without --policy, --inventory or either.
 func needsFiles(fs *flag.FlagSet) int {

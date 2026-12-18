@@ -47,8 +47,15 @@ func TestHelp(t *testing.T) {
 			t.Errorf("%s: exit %d: %s", commandExamples[name], code, out)
 		}
 	}
-	if out, code := run("--no-such-flag"); code != 2 ||
-		out != "port49-inventory: there is no flag --no-such-flag\nRun \"port49-inventory --help\" for the flags.\n" {
-		t.Errorf("a wrong flag: exit %d: %s", code, out)
+	for args, why := range map[string]string{
+		"--no-such-flag":  "there is no flag --no-such-flag",
+		"extra":           `unexpected word "extra"`,
+		"--version extra": `unexpected word "extra"`,
+		"--config /nonexistent/x.yaml healthcheck":     "put healthcheck first, before the flags",
+		"extra --config /nonexistent/x.yaml --version": `unexpected word "extra"`,
+	} {
+		if out, code := run(args); code != 2 || out != "port49-inventory: "+why+"\nRun \"port49-inventory --help\" for the flags.\n" {
+			t.Errorf("%s: exit %d: %s", args, code, out)
+		}
 	}
 }

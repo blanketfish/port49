@@ -14,9 +14,6 @@ func wrongLines(name, why string) string {
 // Each command answers a flag it doesn't have with two lines on stderr, and not its whole help.
 func TestAWrongFlagIsTwoLines(t *testing.T) {
 	for name := range commandPurposes {
-		if name == "version" {
-			continue // it takes no flags, and prints the version whatever follows it
-		}
 		var out, errb bytes.Buffer
 		code := run(append(strings.Fields(name), "--no-such-flag"), &out, &errb)
 		if want := wrongLines("port49 "+name, "there is no flag --no-such-flag"); code != 2 || out.Len() != 0 || errb.String() != want {
@@ -30,6 +27,10 @@ func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 	const files = " --policy p --inventory i"
 	const svc = " --service https://x --ca c --cert c --key k"
 	for _, c := range []struct{ name, args, why string }{
+		{"version", "extra", `unexpected word "extra"`},
+		{"login", "alice", `unexpected word "alice"`},
+		{"login", "alice --oidc", `unexpected word "alice"`},
+		{"login", "--delete-key now", `unexpected word "now"`},
 		{"login", "--oidc --directory", "--directory and --oidc are two logins; name one"},
 		{"token", "", "name the device to get a token for"},
 		{"token", "core --json", `flags come first: put --json before "core"`},

@@ -40,7 +40,6 @@ import (
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
-	"github.com/blanketfish/port49/internal/version"
 )
 
 // usage is how each command is typed. Every --help and the command reference (internal/docgen) take a
@@ -127,8 +126,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	switch args[0] {
 	case "version", "--version":
-		fmt.Fprintln(stdout, version.Line("port49"))
-		return 0
+		return versionCmd(args[1:], stdout, stderr)
 	case "login":
 		return login(args[1:], stdout, stderr)
 	case "token":
@@ -522,6 +520,9 @@ func login(args []string, stdout, stderr io.Writer) int {
 		"issued_key_store: secure_enclave.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })

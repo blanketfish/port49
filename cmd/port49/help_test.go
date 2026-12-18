@@ -22,9 +22,6 @@ func helpOf(t *testing.T, name string) string {
 // A command's help starts with what it is for, and has an example. Its words are the operator's.
 func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 	for name, purpose := range commandPurposes {
-		if name == "version" {
-			continue // port49 version takes nothing, --help included
-		}
 		help := helpOf(t, name)
 		flat := strings.Join(strings.Fields(help), " ")
 		if want := "port49 " + name + ": " + purpose; !strings.HasPrefix(flat, want) {
@@ -51,9 +48,6 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 // Each flag's text is a sentence, so it reads the same at a terminal and in the reference's table.
 func TestEachFlagTextIsASentence(t *testing.T) {
 	for name := range commandPurposes {
-		if name == "version" {
-			continue
-		}
 		var text []string
 		flagName := ""
 		check := func() {
