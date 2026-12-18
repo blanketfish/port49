@@ -440,17 +440,69 @@ func gradeL97Control(o l96Obs) l96Cell {
 		// IOS XE: the level-1 account types the device's own enable secret (the lab's startup one; L97 never sets another).
 		c.Outcome, c.How = "PASS", "the device's own enable secret raised `enable` for the level-1 account on the console"
 	case bg && o.Enable == "raised":
-		c.Outcome, c.How = "PASS", "the run's secret raised `enable` for break-glass on the console"
+		c.Outcome, c.How = "PASS", "the run's "+l97ControlNoun(o.ID)+" raised `enable` for break-glass on the console"
 	case low && o.Enable == "refused":
-		c.Outcome, c.How = "PASS", "a wrong secret was refused for the level-1 account"
+		c.Outcome, c.How = "PASS", "a wrong "+l97ControlNoun(o.ID)+" was refused for the level-1 account"
 	case low && o.Enable == "raised":
-		c.Outcome, c.How = "FAIL", "a wrong secret raised `enable` for the level-1 account"
+		c.Outcome, c.How = "FAIL", "a wrong "+l97ControlNoun(o.ID)+" raised `enable` for the level-1 account"
 	case o.Enable == "raised" || o.Enable == "refused":
 		c.Outcome, c.How = "FAIL", "the control did not behave as expected: enable "+o.Enable
 	default:
 		c.Outcome, c.Why = l96NotMeasured, "enable_outcome_unclear"
 	}
 	return c
+}
+
+// l97ControlNoun is the word for what a control cell types: EOS has an enable password, IOS XE an enable secret.
+func l97ControlNoun(id string) string {
+	if strings.HasPrefix(id, "k-xe-") {
+		return "secret"
+	}
+	return "password"
+}
+
+// l97EOSKCells is the nine EOS control cells, each in the states it ran in: k-bg-*, k-low-* and k-empty-*, stopped, up
+// and error.
+func l97EOSKCells() []string {
+	var ids []string
+	for _, k := range []string{"k-bg-", "k-low-", "k-empty-"} {
+		for _, st := range []string{"stopped", "up", "error"} {
+			ids = append(ids, k+st)
+		}
+	}
+	return ids
+}
+
+// l97EOSELPassed is whether all nine EOS control cells ran and passed: EL, with the enable password set, held in all three
+// states. Never true for IOS XE, which has no such cells.
+func l97EOSELPassed(obs []l96Obs, cells []l96Cell) bool {
+	for _, id := range l97EOSKCells() {
+		ok := false
+		for i, o := range obs {
+			if o.ID == id && i < len(cells) && cells[i].Outcome == "PASS" {
+				ok = true
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// l97EOSInShort is the note's first sentence for EOS: what passed with the enable password set, so a reader does not take
+// the FAIL on the row for the whole of it. It is printed only when all nine control cells passed.
+func l97EOSInShort(g l97Grade, obs []l96Obs) string {
+	if !l97EOSELPassed(obs, g.Cells) {
+		return ""
+	}
+	s := "In short: with an enable password set, the two console lines (EL) passed with port49d stopped, up and answering ERROR. " +
+		"Break-glass logged in on the console, typed `enable` and the password, and reached configuration mode. " +
+		"The level-1 account was refused with a wrong password and with an empty answer."
+	if g.Verdict == "FAIL" {
+		s += " The FAIL on this note's L97 row is about the same lines with NO enable password set: then `enable` on the console gives full control and asks for nothing."
+	}
+	return s
 }
 
 // gradeL97KEmpty grades a k-empty-* cell (EOS, EL, the enable password SET): the level-1 account on the console types an
@@ -785,7 +837,18 @@ func l97LoginSummary(obs []l96Obs, cells []l96Cell) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return "With `aaa authentication login console local` alone (the enable list stays the NEW one): " + strings.Join(parts, "; ")
+	out := "With `aaa authentication login console local` alone (the enable list stays the NEW one): " + strings.Join(parts, "; ")
+	// With a password set the note says what was typed: break-glass the right one, and the level-1 account a wrong one.
+	var bg, low bool
+	for _, o := range obs {
+		if strings.HasPrefix(o.ID, "v1-") {
+			bg, low = bg || o.Who == "breakglass", low || o.Who == "low"
+		}
+	}
+	if bg && low {
+		out += ". With a password set, break-glass typed the right password and the level-1 account a wrong one"
+	}
+	return out
 }
 
 func l97EnableWords(o l96Obs) string {
@@ -1405,7 +1468,7 @@ func l97NotMeasuredFact(xe bool) string {
 	if xe {
 		return "Not measured: `enable` over SSH with no enable secret while port49d is up or answering ERROR; s-old, s-new and s-newB in those two states; s-defB in those two states; s-def on the console with port49d answering ERROR; the remedy (rm-*) with port49d answering ERROR; the old order (p-*) with port49d answering ERROR; stopping the paste earlier in the file than the console block; an empty answer or the right secret with port49d up; a hardware console; RFC 9887 (the lines are the same on both transports)."
 	}
-	return "Not measured: cEOS (no serial console); a hardware console; an empty answer with the enable password set, other than the level-1 account on the console under EL (k-empty-*); RFC 9887 (the lines are the same on both transports)."
+	return "Not measured: cEOS (no serial console); EC with port49d up or answering ERROR and no enable password set; a hardware console; an empty answer with the enable password set, other than the level-1 account on the console under EL (k-empty-*); RFC 9887 (the lines are the same on both transports)."
 }
 
 // l97OpeningFact is the note's second fact: what the run measures and how a cell is graded, for the platform.
@@ -1887,6 +1950,9 @@ func l97VerdictText(g l97Grade, obs []l96Obs) string {
 	if len(warnings) > 0 {
 		// Each warning ends in a full stop: the line before them must not, or the note prints two.
 		verdict = strings.TrimSuffix(verdict, ".") + ". " + strings.Join(warnings, " ")
+	}
+	if l97EOSELPassed(obs, g.Cells) {
+		verdict += "; with an enable password set, EL passed in all three states (k-*)"
 	}
 	return verdict
 }

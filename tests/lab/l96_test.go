@@ -731,7 +731,11 @@ func (x *l96Env) setSecret() {
 		x.haltRun("admin_path_lost", err)
 		return
 	}
-	x.n.fact("the enable secret was set with `" + x.enableSpelling + "`; its value is the run's own and is not shown.")
+	noun := "secret"
+	if !x.xe {
+		noun = "password" // EOS has an enable password
+	}
+	x.n.fact("the enable " + noun + " was set with `" + x.enableSpelling + "`; its value is the run's own and is not shown.")
 }
 
 // setLines puts the enable list on the device and reads it back. It records whether the device accepted the
@@ -1133,7 +1137,12 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 		x.faults.set(x.t, "")
 	}
 	x.l.flushCapture(x.t)
-	x.n.fact(fmt.Sprintf("%s, the wire during the enable (headers only): %s", id, x.say(l88Wire(x.l, t0.Add(-time.Second), time.Now()))))
+	wireWords := "the wire during the enable"
+	if !x.xe {
+		// The window starts a second before the cell: with port49d stopped it still shows the login, when port49d was up.
+		wireWords = "the wire from one second before the cell to the end of the enable"
+	}
+	x.n.fact(fmt.Sprintf("%s, %s (headers only): %s", id, wireWords, x.say(l88Wire(x.l, t0.Add(-time.Second), time.Now()))))
 	if x.l97Proof && state == "error" {
 		x.n.fact(fmt.Sprintf("%s: the level (%d) was read BEFORE `enable` was typed, while port49 still answered; the fault switch was turned to ERROR when the password prompt appeared, so the level after the enable is the one that shows what the ERROR allowed.", id, o.Level))
 	}

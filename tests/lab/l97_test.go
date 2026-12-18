@@ -1001,6 +1001,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if !x.xe {
 		x.n.fact(l97EOSSetFact)
 		x.n.fact(l97EOSNeverSetFact)
+		if s := l97EOSInShort(g, run.Cells); s != "" {
+			x.n.factFirst(s)
+		}
 	}
 	x.n.fact(l97NotMeasuredFact(x.xe))
 	if un := l97UnsettledAnswerCells(g, run.Cells, x.sel); len(un) > 0 {

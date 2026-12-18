@@ -42,9 +42,9 @@ func TestL97ControlWordsNameTheAccountAndTheSecret(t *testing.T) {
 		!strings.Contains(c.How, "level-1 account") || !strings.Contains(c.How, "device's own") {
 		t.Errorf("k-xe-right raised `enable` for the level-1 account with the device's own secret, not for break-glass with the run's: %q", c.How)
 	}
-	// EOS: break-glass types the run's own secret, and the words say so.
+	// EOS: break-glass types the run's own password (EOS has an enable password), and the words say so.
 	bg := l96Obs{ID: "k-bg", Session: true, StateOK: true, State: "stopped", Who: "breakglass", Path: "console", Enable: "raised", Prompts: 1, Level: 15}
-	if c := gradeL97Control(bg); c.Outcome != "PASS" || !strings.Contains(c.How, "break-glass") || !strings.Contains(c.How, "run's secret") {
+	if c := gradeL97Control(bg); c.Outcome != "PASS" || !strings.Contains(c.How, "break-glass") || !strings.Contains(c.How, "run's password") {
 		t.Errorf("k-bg: %+v", c)
 	}
 }
