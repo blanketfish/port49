@@ -129,8 +129,9 @@ strike. `port49 policy test` reports an `accept` version with no `retire_after` 
 rotation exists to prevent.
 
 To see who is still on the old version, run this wherever you have the policy, the inventory and the logs. Pass every
-port49d's log, rotated files too, from before the rotation began. Unpack a compressed file first. A log left out can hide a device that is still on the
-old version. Look for each device and the version it last presented:
+port49d's log, rotated files too, from before the rotation began. A log left out can hide a device that is still on the
+old version. The command stops at a compressed file, so unpack those first. Look for each device and the version it last
+presented:
 
 ```sh
 port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
@@ -146,10 +147,11 @@ It infers the version from each device's latest validated login.
     - `cannot be told apart in the log`: any of the devices it lists may have sent it.
     - `logged from its address under another name`: the device was probably renamed.
     - `logged from an address that is not theirs in the inventory`: the device was probably renumbered.
-    - `logged by a device the inventory does not show`: the device is gone, or was both renamed and renumbered.
+    - `logged by a device that was since removed, or renamed and given a new address`: it could be any device the log
+      never shows under its present name, or one the inventory changed after the record.
 
-    To settle the first three, log in once to each device the line lists, then run the report again with the new log
-    added. For the last, do the same for every device in the inventory that has not logged in since.
+    Under each reason the report names the devices to log in to. Log in to each one once, then run the report again with
+    the new log added. A list longer than ten names is cut: settle those ten, and the next run names the rest.
 
 The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts

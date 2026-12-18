@@ -3096,9 +3096,16 @@ two fit.
 
 A renamed device is in the log under its old name (#129). So where a record is unclear, the device that has its
 address now is one it may be from, whatever that device is called. Where the address changed hands after the record,
-or is no device's now, the sender may also have been renamed and renumbered: `keys status` then counts the version as
-in use until every device in the inventory has used a key since, unless the version is the current one. The report
-says that logging in once to each device it names settles it, and which logs to pass.
+or is no device's now, the sender may also have been renamed and renumbered. `keys status` then counts the version as
+in use, unless it is the current one, while a device is left that could be the sender: one never seen in the log under
+its present name, or one with an `inventory_change` after the record and no login since. A device seen under its
+present name by then, and not changed since, was another device all along, so a quiet fleet holds nothing. The case
+this misses: hardware given a name that another device had earlier in the log, where no change was logged and nobody
+has logged in to it since. The report groups these records by reason, names the devices to log in to once (ten, and
+how many more), and says which logs to pass.
+
+Every command that reads a log refuses a compressed one, known by its first bytes (gzip, zstd, xz, bzip2), with exit 1:
+without its records an old key would look free. A file that holds no record is named on stderr.
 
 A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
 hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's
@@ -3107,7 +3114,8 @@ hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA`
 core2` is a pseudowire. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
 or a name, not even after a keyword. The cost: an ordinary name with such a keyword before its last word loses
 every word after it. Those are whole `key`, `password`, `secret`, `token` and the words above, and `pass` or `sec`:
-`Key Services Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, `PWD Garage 3`, and a SPIFFE ID or a service account
+`Key Services Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, `PWD Garage 3`,
+the circuit `E1 bearer 7 to Leeds`, and a SPIFFE ID or a service account
 in a namespace named `key` or `password`. Two such names can read the same. What is not hidden: a secret pasted
 alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
 is itself written as an IP address.
