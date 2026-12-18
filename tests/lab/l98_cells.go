@@ -214,6 +214,21 @@ func l98ConsoleWasReset(node, before, after string) bool {
 	return false
 }
 
+// l98PromptOf reads what came back after a typed line: the words between the echoed line and a prompt of the node, and
+// the prompt. EOS wraps some answers in terminal codes (ESC[?1h ESC= ... ESC[K ESC[?1l ESC>, L22) that hide a prompt
+// from a match on the line's start, so they are taken off first. ok is false until the last line is a prompt.
+func l98PromptOf(seg, node string) (said, prompt string, ok bool) {
+	parts := strings.Split(strings.ReplaceAll(l96Clean(seg), "\r", ""), "\n")
+	if len(parts) < 2 {
+		return "", "", false
+	}
+	last := strings.TrimSpace(parts[len(parts)-1])
+	if strings.HasPrefix(last, node) && (strings.HasSuffix(last, "#") || strings.HasSuffix(last, ">")) {
+		return strings.TrimSpace(strings.Join(parts[1:len(parts)-1], "\n")), last, true
+	}
+	return "", "", false
+}
+
 // l98SSHResult is what an SSH login that did not open is called in a step. "Unable to authenticate" is a refusal. A login
 // that got no prompt in time is "no_prompt" only where the step claims port49d answers ERROR and port49 recorded
 // store_unavailable for it (L96, s-new-error on EOS: no session). A dropped connection and anything else stays "unknown".
@@ -981,8 +996,8 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	if o.PortUser == "in_command_unproved" {
 		return nm("port49_user_command_not_recorded")
 	}
-	if o.PortUser == "in_user_mode" {
-		return nm("port49_user_arrived_at_the_user_prompt")
+	if o.PortUser == "in_no_prompt" {
+		return nm("port49_permitted_the_command_but_no_prompt_came_back")
 	}
 	xe := strings.HasPrefix(o.Platform, "iosxe")
 	if xe && (o.Console == "" || o.Console == "unknown") {
@@ -993,6 +1008,8 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	case "in":
 	case "in_command_refused":
 		bad = append(bad, "a port49 user logged in over SSH but its command was refused")
+	case "in_user_mode":
+		bad = append(bad, "a port49 user logged in over SSH at the user prompt, not the privileged one, so the file does not give it a working session")
 	default:
 		bad = append(bad, "a port49 user could not log in over SSH")
 	}

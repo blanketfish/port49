@@ -386,13 +386,39 @@ func TestGradeL98A1NeedsThePort49UsersCommand(t *testing.T) {
 }
 
 // EOS run 1 (A1, D, F): the port49 user's command was never recorded and the note did not say where the user arrived.
-// EOS lands a port49 user in enable mode where port49 answers priv-lvl=15 (L3); an arrival at the user prompt is not
-// explained here, so it is NOT MEASURED and never a FAIL from an `enable` this cell would have to guess.
+// EOS lands a port49 user at `leaf1#` where port49 answers priv-lvl=15 (L16, `show privilege` says 15). An arrival at
+// the user prompt means our file is at fault: FAIL. A command port49 permitted whose answer never ended at a prompt is
+// NOT MEASURED, and never says "not recorded".
 func TestGradeL98A1PortUserAtTheUserPrompt(t *testing.T) {
 	r := l98Run{Platform: "eos", Cells: []l98Obs{linesObs("C", []string{"x"}, "in")}}
 	a1 := l98Obs{ID: "A1", Platform: "eos", StateOK: true, PortUser: "in_user_mode"}
-	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_arrived_at_the_user_prompt" {
+	if c := gradeL98Cell(a1, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "at the user prompt") {
 		t.Errorf("%+v", c)
+	}
+	a1.PortUser = "in_no_prompt"
+	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_permitted_the_command_but_no_prompt_came_back" {
+		t.Errorf("%+v", c)
+	}
+}
+
+// EOS run 1: port49 permitted the port49 user's command four times and no prompt was ever read. EOS wraps some answers in
+// terminal codes (L22) that hid the prompt from a match on the line's start.
+func TestL98PromptOfReadsAPromptBehindTerminalCodes(t *testing.T) {
+	wrapped := "show running-config | include hostname\r\n\x1b[?1h\x1b=hostname leaf1\r\n\x1b[K\x1b[?1l\x1b>leaf1#"
+	said, prompt, ok := l98PromptOf(wrapped, "leaf1")
+	if !ok || prompt != "leaf1#" || !strings.Contains(said, "hostname leaf1") {
+		t.Errorf("%q %q %v", said, prompt, ok)
+	}
+	// A pager waiting for a key is no prompt.
+	if _, _, ok := l98PromptOf("show running-config\r\nhostname leaf1\r\n --More--", "leaf1"); ok {
+		t.Error("a pager line read as a prompt")
+	}
+	if _, _, ok := l98PromptOf("show clock\r\n(END)", "leaf1"); ok {
+		t.Error("(END) read as a prompt")
+	}
+	// The echoed command alone, with the prompt not yet back, is not an answer either.
+	if _, _, ok := l98PromptOf("show clock", "leaf1"); ok {
+		t.Error("an echo alone read as a prompt")
 	}
 }
 

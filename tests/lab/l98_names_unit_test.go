@@ -128,6 +128,14 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 		!strings.Contains(b, "words = c.transcript()[from:]") || strings.Contains(b, "enableAt(") {
 		t.Error("accessChecks must stop at the user prompt, turn the pager off, and keep the bytes when no prompt comes back")
 	}
+	// The mark for the command's record comes after the commands typed before it, or their permits would count for it.
+	if b := body("accessChecks"); !(strings.Index(b, `"terminal length 0"`) < strings.Index(b, "off = v.l.mark()") &&
+		strings.Index(b, "off = v.l.mark()") < strings.Index(b, `c.send("show running-config | include hostname")`)) {
+		t.Error("accessChecks takes the mark for the port49 user's command before `terminal length 0` and `show privilege`")
+	}
+	if b := body("waitPrompt"); !strings.Contains(b, "l98PromptOf(") {
+		t.Error("waitPrompt no longer takes terminal codes off before it looks for a prompt")
+	}
 	if b := body("cellDstop"); !strings.Contains(b, "l98SSHResult(sshKind, st.need, step.Proved)") {
 		t.Error("Dstop no longer reads a missing prompt from port49's own record")
 	}

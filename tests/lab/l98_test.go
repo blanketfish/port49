@@ -528,13 +528,8 @@ func (v *l98Env) open() (*cliConn, error) {
 func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said, prompt string, ok bool) {
 	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
-		seg := c.transcript()[from:]
-		parts := strings.Split(strings.ReplaceAll(seg, "\r", ""), "\n")
-		if len(parts) >= 2 {
-			last := strings.TrimSpace(parts[len(parts)-1])
-			if strings.HasPrefix(last, v.node) && (strings.HasSuffix(last, "#") || strings.HasSuffix(last, ">")) {
-				return v.n.mask(strings.TrimSpace(strings.Join(parts[1:len(parts)-1], "\n"))), last, true
-			}
+		if said, prompt, ok := l98PromptOf(c.transcript()[from:], v.node); ok {
+			return v.n.mask(said), prompt, true
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -1096,16 +1091,21 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 				v.n.fact(fmt.Sprintf("%s: the port49 user %s arrived at %q over SSH.", o.ID, user, arrival))
 			}
 			if arrival == ">" {
-				// A port49 user lands in enable mode already where port49 answers priv-lvl=15 (L3, EOS). At the user
-				// prompt the grant did not take, which this cell does not explain: it is NOT MEASURED, with the arrival
-				// in the note.
+				// A port49 user lands at the privileged prompt where port49 answers priv-lvl=15 (L16, EOS: `leaf1#`,
+				// `show privilege` says 15). At the user prompt the grant did not take, and the shipped file is at fault.
 				o.PortUser = "in_user_mode"
 				c.Close()
 				break
 			}
-			first = false
-			// A pager would hold the command's answer back from the prompt.
+			// Before the command: no pager, and the level in the note. Their own commands are authorized too, so the
+			// mark for the command's record is taken after both: their permits can never count for it.
 			_, _ = c.sendExpect("terminal length 0", 30*time.Second, v.node+"#")
+			if first {
+				lvl, _ := v.x.readLevel(c)
+				v.n.fact(fmt.Sprintf("%s: the port49 user %s: `show privilege` says %d.", o.ID, user, lvl))
+			}
+			first = false
+			off = v.l.mark()
 			from := len(c.transcript())
 			if c.send("show running-config | include hostname") == nil {
 				said, _, ok := v.waitPrompt(c, from, 60*time.Second)
@@ -1133,10 +1133,18 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 					o.PortUser = "in"
 				case denied || ok && l98Classify(said) == "refused":
 					o.PortUser = "in_command_refused"
+				case !ok && permitted:
+					// port49 allowed it and the answer never ended at a prompt we know: say so, never "not recorded".
+					o.PortUser = "in_no_prompt"
 				}
 				if o.PortUser != "in" && !kept {
 					kept = true
-					v.x.words(o.ID+", the port49 user's command", words)
+					// The last bytes the switch sent, escape codes shown as they are: a failed wait is never guessed at.
+					clean, _ := l96Scrub(words, withRunSecrets(v.x.n.secrets))
+					if len(clean) > 400 {
+						clean = clean[len(clean)-400:]
+					}
+					v.n.fact(fmt.Sprintf("%s, the port49 user's command: the last bytes the switch sent were %s", o.ID, v.n.mask(l96Raw(clean, 400))))
 				}
 			}
 			c.Close()
