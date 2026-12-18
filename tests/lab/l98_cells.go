@@ -26,9 +26,7 @@ func l98Cells(sel string) []string {
 	} else {
 		ids = append(ids, "Dstop") // EOS: the one extra stop in order D
 	}
-	if sel == "iosxe" || sel == "eos" {
-		ids = append(ids, "F") // the whole file with its comments in one write, in order D
-	}
+	ids = append(ids, "F") // the whole file with its comments in one write, in order D, on every image
 	return ids
 }
 

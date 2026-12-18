@@ -169,8 +169,8 @@ func TestGradeL98FNamesTheLineThatWasLostOrRefused(t *testing.T) {
 	}
 }
 
-func TestL98PlanRunsFOnTheFirstIOSXEImageAndEOS(t *testing.T) {
-	if !slices.Contains(l98Cells("iosxe"), "F") || !slices.Contains(l98Cells("eos"), "F") || slices.Contains(l98Cells("iosxe1718"), "F") {
+func TestL98PlanRunsFOnEveryImage(t *testing.T) {
+	if !slices.Contains(l98Cells("iosxe"), "F") || !slices.Contains(l98Cells("eos"), "F") || !slices.Contains(l98Cells("iosxe1718"), "F") {
 		t.Errorf("%v %v %v", l98Cells("iosxe"), l98Cells("eos"), l98Cells("iosxe1718"))
 	}
 }

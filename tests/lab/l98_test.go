@@ -2001,7 +2001,7 @@ func (v *l98Env) cellDstop() {
 	v.add(o)
 }
 
-// cellF (IOS XE 17.13 and EOS): the whole file, with its comments and in order D, sent in one write as a person pastes it,
+// cellF (every image): the whole file, with its comments and in order D, sent in one write as a person pastes it,
 // router in the inventory, port49d running. It is graded like D (a port49 login, the console, the last command) and the
 // configuration is compared with the file afterwards: a refused or lost line is a FAIL that names it.
 func (v *l98Env) cellF() {

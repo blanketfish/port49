@@ -343,11 +343,11 @@ func TestGradeL98A1(t *testing.T) {
 	}
 }
 
-// The opening fact names only the cells an image runs: IOS XE has no Dstop, 17.18 has no F, EOS has no G.
+// The opening fact names only the cells an image runs: IOS XE has no Dstop, EOS has no G; every image runs F.
 func TestL98FreshCells(t *testing.T) {
 	for sel, want := range map[string]string{
 		"iosxe":     "C, B, A, D, G and F",
-		"iosxe1718": "C, B, A, D and G",
+		"iosxe1718": "C, B, A, D, G and F",
 		"eos":       "C, B, A, D, Dstop and F",
 	} {
 		if got := l98FreshCells(sel); got != want {
@@ -360,7 +360,7 @@ func TestL98FreshCells(t *testing.T) {
 func TestL98RunCells(t *testing.T) {
 	for _, tc := range []struct{ sel, order, saved string }{
 		{"iosxe", "D and F", "D, F and A1"},
-		{"iosxe1718", "D", "D and A1"},
+		{"iosxe1718", "D and F", "D, F and A1"},
 		{"eos", "D, Dstop and F", "D, F and A1"},
 	} {
 		if got := l98RunCells(tc.sel, "D", "Dstop", "F"); got != tc.order {
@@ -375,7 +375,7 @@ func TestL98RunCells(t *testing.T) {
 func TestL98NewOrderCells(t *testing.T) {
 	for sel, want := range map[string]string{
 		"iosxe":     "cells D and F paste",
-		"iosxe1718": "cell D pastes",
+		"iosxe1718": "cells D and F paste",
 		"eos":       "cells D, Dstop and F paste",
 	} {
 		if got := l98NewOrderCells(sel); got != want {
@@ -480,9 +480,9 @@ func TestGradeL98RowAndAnswer(t *testing.T) {
 	}
 }
 
-func TestL98PlanRunsTheControlFirstAndFOnlyOn17_13(t *testing.T) {
+func TestL98PlanRunsTheControlFirstAndFOnEveryImage(t *testing.T) {
 	xe, other := l98Cells("iosxe"), l98Cells("eos")
-	if xe[0] != "C" || other[0] != "C" || xe[len(xe)-1] != "F" || !slices.Contains(other, "F") || slices.Contains(l98Cells("iosxe1718"), "F") {
+	if xe[0] != "C" || other[0] != "C" || xe[len(xe)-1] != "F" || !slices.Contains(other, "F") || !slices.Contains(l98Cells("iosxe1718"), "F") {
 		t.Errorf("%v %v", xe, other)
 	}
 	if slices.Index(xe, "A") > slices.Index(xe, "A1") || slices.Index(xe, "A1") > slices.Index(xe, "A2") || slices.Index(xe, "B") > slices.Index(xe, "B1") {

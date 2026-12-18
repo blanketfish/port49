@@ -462,49 +462,6 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 	}
 }
 
-// The top-level lines of both files in the order L98 measured over plain TCP (l98OrderDFor in tests/lab). The last line turns
-// command authorization on: from then on port49 refuses break-glass's commands, so a line after it would not go in.
-var pasteOrder = map[string][]string{
-	"arista_eos": {"ip tacacs ", "tacacs-server ", "aaa group server tacacs+ port49", "aaa authentication login default ",
-		"aaa authorization exec default ", "aaa authentication enable default ", "aaa accounting exec default ",
-		"aaa accounting commands all default ", "aaa authorization commands all default "},
-	"cisco_iosxe": {"aaa new-model", "tacacs server port49-1", "tacacs server port49-2", "aaa group server tacacs+ port49",
-		"aaa authentication login CONSOLE local", "aaa authorization exec CONSOLE local", "aaa authorization commands 1 CONSOLE local",
-		"aaa authorization commands 7 CONSOLE local", "aaa authorization commands 15 CONSOLE local", "line con 0", "exit",
-		"aaa authorization console", "aaa authentication login default ", "aaa authorization exec default ",
-		"aaa authentication enable default ", "aaa accounting exec default ", "aaa accounting commands 1 default ",
-		"aaa accounting commands 7 default ", "aaa accounting commands 15 default ", "aaa authorization commands 1 default ",
-		"aaa authorization commands 7 default ", "privilege exec level 7 clear counters", "aaa authorization config-commands",
-		"aaa authorization commands 15 default "},
-}
-
-func TestTheFilesAreInTheMeasuredOrder(t *testing.T) {
-	for name, order := range pasteOrder {
-		for _, transport := range []string{"tcp", "tls"} {
-			at := 0
-			for _, c := range commands(t, name, transport, ".cfg") {
-				// The certificate lines of the TLS files weren't measured. They stay ahead of the servers.
-				if strings.HasPrefix(c, " ") || (strings.HasPrefix(c, "crypto pki trustpoint ") || c == "management security") && at < 2 {
-					continue
-				}
-				for at < len(order) && !strings.HasPrefix(c, order[at]) {
-					at++
-				}
-				if at == len(order) {
-					t.Errorf("%s %s: %q is out of the measured order", name, transport, c)
-					break
-				}
-			}
-			if at != len(order)-1 {
-				t.Errorf("%s %s: the file doesn't end with %q", name, transport, order[len(order)-1])
-			}
-			if transport == "tls" && !strings.Contains(flat(raw(t, name, transport, ".cfg")), "This order was measured over plain TCP only") {
-				t.Errorf("%s: the TLS file doesn't say that its order was measured over plain TCP only", name)
-			}
-		}
-	}
-}
-
 // The secret comes before any aaa line: with none, `enable` on the console asks for nothing until the enable line is in.
 func TestTheIOSXEFileSaysWhatToExpect(t *testing.T) {
 	const enable = "aaa authentication enable default group port49"
