@@ -199,7 +199,12 @@ func TestComposeInventory(t *testing.T) {
 				return volumeHolds(t, at[0], at[1], `"key_id":"`+key+`"`)
 			})
 		}
-		shapetest.WaitFor(t, "port49d and the broker to have the service's inventory", time.Minute, func() bool {
+		// The same number and key can be another inventory, if the service's state came back from a backup. So compare the files.
+		shapetest.WaitFor(t, "port49d and the broker to have the service's inventory", 2*time.Minute, func() bool {
+			published := volumeSHA256(t, "inventory-state", "published.json")
+			if volumeSHA256(t, "port49d-spool", "inventory/bundle.json") != published || volumeSHA256(t, "broker-inventory", "bundle.json") != published {
+				return false
+			}
 			seq := shapetest.Gauge(t, "127.0.0.1:9051", "port49_inventory_published_sequence")
 			for _, at := range []string{daemon, broker} {
 				if shapetest.Gauge(t, at, "port49_inventory_bundle_sequence") != seq || shapetest.Gauge(t, at, "port49_inventory_bundle_refused") != 0 {
