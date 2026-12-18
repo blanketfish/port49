@@ -462,46 +462,34 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 	}
 }
 
-// The top-level lines of both files in the order L98 measured over plain TCP (l98OrderDFor in tests/lab). The last line turns
-// command authorization on: from then on port49 refuses break-glass's commands, so a line after it would not go in.
-var pasteOrder = map[string][]string{
-	"arista_eos": {"ip tacacs ", "tacacs-server ", "aaa group server tacacs+ port49", "aaa authentication login default ",
-		"aaa authorization exec default ", "aaa authentication enable default ", "aaa accounting exec default ",
-		"aaa accounting commands all default ", "aaa authorization commands all default "},
-	"cisco_iosxe": {"aaa new-model", "tacacs server port49-1", "tacacs server port49-2", "aaa group server tacacs+ port49",
-		"aaa authentication login CONSOLE local", "aaa authorization exec CONSOLE local", "aaa authorization commands 1 CONSOLE local",
-		"aaa authorization commands 7 CONSOLE local", "aaa authorization commands 15 CONSOLE local", "line con 0", "exit",
-		"aaa authorization console", "aaa authentication login default ", "aaa authorization exec default ",
-		"aaa authentication enable default ", "aaa accounting exec default ", "aaa accounting commands 1 default ",
-		"aaa accounting commands 7 default ", "aaa accounting commands 15 default ", "aaa authorization commands 1 default ",
-		"aaa authorization commands 7 default ", "privilege exec level 7 clear counters", "aaa authorization config-commands",
-		"aaa authorization commands 15 default "},
+// What was measured over TLS is said in the TLS files: neither the order nor the steps were. The order itself is held by
+// TestL98ShippedFilesAreTheMeasuredOrderExactly in tests/lab.
+func TestTheTLSFilesSayTheirOrderWasNotMeasured(t *testing.T) {
+	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
+		if !strings.Contains(flat(raw(t, name, "tls", ".cfg")), "This order was measured over plain TCP only") {
+			t.Errorf("%s: the TLS file doesn't say that its order was measured over plain TCP only", name)
+		}
+	}
 }
 
-func TestTheFilesAreInTheMeasuredOrder(t *testing.T) {
-	for name, order := range pasteOrder {
-		for _, transport := range []string{"tcp", "tls"} {
-			at := 0
-			for _, c := range commands(t, name, transport, ".cfg") {
-				// The certificate lines of the TLS files weren't measured. They stay ahead of the servers.
-				if strings.HasPrefix(c, " ") || (strings.HasPrefix(c, "crypto pki trustpoint ") || c == "management security") && at < 2 {
-					continue
-				}
-				for at < len(order) && !strings.HasPrefix(c, order[at]) {
-					at++
-				}
-				if at == len(order) {
-					t.Errorf("%s %s: %q is out of the measured order", name, transport, c)
-					break
-				}
-			}
-			if at != len(order)-1 {
-				t.Errorf("%s %s: the file doesn't end with %q", name, transport, order[len(order)-1])
-			}
-			if transport == "tls" && !strings.Contains(flat(raw(t, name, transport, ".cfg")), "This order was measured over plain TCP only") {
-				t.Errorf("%s: the TLS file doesn't say that its order was measured over plain TCP only", name)
-			}
+// Getting a certificate means waiting for a CA, and on IOS XE a pause after `aaa new-model` leaves the console open. So the
+// certificate is a step before the paste, and the trustpoints it needs are the first lines, a paste of their own.
+func TestTheTLSFilesTakeTheCertificateFirst(t *testing.T) {
+	for name, step := range map[string]string{"arista_eos": "security pki certificate generate signing-request", "cisco_iosxe": "crypto pki enroll <CERT_ID>"} {
+		body := raw(t, name, "tls", ".cfg")
+		cert, paste := strings.Index(body, step), strings.Index(body, "doesn't use port49 yet:")
+		if cert < 0 || cert > paste {
+			t.Errorf("%s: the certificate isn't a step before the paste", name)
 		}
+	}
+	cmds := commands(t, "cisco_iosxe", "tls", ".cfg")
+	for i, c := range cmds[:slices.Index(cmds, "aaa new-model")] {
+		if !strings.HasPrefix(c, " ") && !strings.HasPrefix(c, "crypto pki trustpoint ") {
+			t.Errorf("line %d, %q, is in the first paste", i+1, c)
+		}
+	}
+	if n := strings.Count(joined(t, "cisco_iosxe", "tls", ".cfg")[:strings.Index(joined(t, "cisco_iosxe", "tls", ".cfg"), "aaa new-model")], "crypto pki trustpoint "); n != 2 {
+		t.Errorf("%d trustpoints in the first paste, want 2", n)
 	}
 }
 
@@ -529,7 +517,7 @@ func TestTheIOSXEFileSaysWhatToExpect(t *testing.T) {
 			at = max(at, i)
 		}
 		for _, w := range []string{"four times", "Keep pasting", "With `aaa new-model` on and no `aaa authentication enable` line",
-			"from `aaa new-model` until a login list covers the console, the console asks for nothing"} {
+			"right after `aaa new-model` the console asks for nothing", "until `login authentication CONSOLE` is in"} {
 			if !strings.Contains(text, w) {
 				t.Errorf("%s: the comments lack %q", transport, w)
 			}
@@ -592,6 +580,11 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 			where, body := p.name+" "+transport, raw(t, p.name, transport, ".cfg")
 			steps, _, _ := strings.Cut(body, "\n"+commands(t, p.name, transport, ".cfg")[0]+"\n")
 			pasteSteps(t, where, flat(steps), "this "+p.device)
+			// Without it every line of the paste is refused: the file doesn't enter configuration mode itself.
+			mode := map[string]string{"cisco_iosxe": "`configure terminal`", "arista_eos": "Type `enable`, then `configure`"}[p.name]
+			if n := strings.Count(flat(steps), mode); n < 2 {
+				t.Errorf("%s: says %s %d times, want it before the paste and before the second one", where, mode, n)
+			}
 			if n := strings.Count(flat(steps), "wait "+wait); n != 2 {
 				t.Errorf("%s: says to wait %s %d times, want twice", where, wait, n)
 			}
@@ -611,8 +604,11 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		text = flat(text)
 		pasteSteps(t, where, text, device)
 		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
-			"over plain TCP only"} {
-			if !strings.Contains(text, want) {
+			"over plain TCP only", "type `enable`, then `configure`", "type `configure terminal`"} {
+			if page := strings.TrimSuffix(filepath.Base(where), ".md"); page == "arista-eos" && strings.Contains(want, "terminal") || page == "cisco-ios-xe" && strings.Contains(want, "enable") {
+				continue // the other platform's
+			}
+			if !strings.Contains(strings.ToLower(text), strings.ToLower(want)) {
 				t.Errorf("%s lacks %q", where, want)
 			}
 		}
@@ -624,15 +620,15 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 func pasteSteps(t *testing.T, where, text, device string) {
 	t.Helper()
 	at := -1
-	for _, want := range []string{"Log in over SSH with break-glass", "without a pause", "If a line is refused, stop", "in the inventory yet, add it on every port49d",
-		"as a port49 user, and save", "it refuses break-glass's commands", "with a port49 login that may configure it"} {
+	for _, want := range []string{"Log in over SSH with break-glass", "without a pause", "look for refused lines", "port49: this session was not authenticated by port49", "% Invalid input", "a placeholder wasn't replaced", "in the inventory yet, add it on every port49d",
+		"as a port49 user, and save", "it refuses break-glass's commands", "with a port49 login that may configure it", "save with `write memory` in that session before you start port49d again"} {
 		i := strings.Index(text, want)
 		if i < 0 {
 			t.Errorf("%s lacks %q", where, want)
 		}
 	}
 	for _, want := range []string{"Take " + device + " out of the inventory on every port49d it uses", "Check that each port49d has loaded the change",
-		"paste the whole file again", "back in the inventory, ", "In two cases only, stop port49d on every server " + device + " uses",
+		"again", "back in the inventory, ", "In two cases only, stop port49d on every server " + device + " uses",
 		"port49d can't reach its store", "is the only device in the inventory"} {
 		i := strings.Index(text[at+1:], want)
 		if i < 0 {
@@ -755,7 +751,7 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
 	// The earlier enable list, with no password set, has two cases: the console one needs nothing to happen during
 	// `enable`; only the SSH one needs port49d to lose its store while the prompt is up.
-	for _, want := range []string{"Over SSH it gets full control only while port49d is stopped",
+	for _, want := range []string{"Over SSH it gets full control only while port49d is stopped (L96), or this switch is out of the inventory",
 		"If port49d can't reach its store, the console asks for a password and accepts an empty one",
 		"If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control"} {
 		if !strings.Contains(body, want) {
