@@ -832,7 +832,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	for i, at := range instants {
 		if res, err := p.resolve(p.subs[name], d, at); err == nil && res.Projection != nil {
 			replies[i] = res.Projection
-			sizes[i] = p.replySize(p.subs[name], d, res)
+			sizes[i] = p.replySize(p.subs[name], d, res, at)
 		}
 	}
 	// What each reply reports: its composition, and a warning for each allow
@@ -899,16 +899,19 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 // bytes. Ryan saw the lock-out on hardware Junos in production; the lab saw
 // none on two VM images (L78, open for hardware).
 const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
-	"hardware, and which total it counts isn't known, so before you deploy read " +
-	"https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
+	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage
+
+const replySizePage = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
 
 // replySize says how long the session reply of res, sub's on d, is on the
 // wire: the body, which is 6 bytes, 1 for each attribute and the attributes,
 // each placeholder filled as port49d fills it. A finding covers every device
 // of d's class and every identity of the subject, so the longest counts. A
 // group's members are not known here: their placeholders count as nothing, and
-// the text says so.
-func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution) string {
+// the text says so. It says too when someone can match another subject with a
+// grant there at now: their one reply is made from both, and who they are is
+// the directory's to know.
+func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now time.Time) string {
 	uses := func(placeholder string) bool {
 		return slices.ContainsFunc(res.Blob.Attributes, func(a string) bool { return strings.Contains(a, placeholder) })
 	}
@@ -951,10 +954,33 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution) str
 		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
 			strings.Join(unknown, " and "))
 	}
-	if n > 255 || len(unknown) > 0 {
+	shared := p.sharesDevice(sub, d, now)
+	if shared {
+		says += "; someone who also matches another subject gets another reply, which can be longer"
+	}
+	switch {
+	case n > 255 || len(unknown) > 0:
 		says += ReplySizeWarning
+	case shared:
+		says += ": see " + replySizePage
 	}
 	return says
+}
+
+// sharesDevice is whether another subject that one principal can match beside
+// sub has a grant on d at now. A principal is in one identity list at most, so
+// one of the two is a group's, and both are people's or both workloads'
+// (subjectsOf).
+func (p *Policy) sharesDevice(sub *Subject, d admission.Device, now time.Time) bool {
+	return slices.ContainsFunc(p.grants, func(g *Grant) bool {
+		other := p.subs[g.Subject]
+		if other == sub || other.Domain != sub.Domain || other.Group == "" && sub.Group == "" ||
+			!g.Expires.IsZero() && !now.Before(g.Expires) {
+			return false
+		}
+		ok, _ := p.scopes[g.Scope].selects(d)
+		return ok
+	})
 }
 
 // text is g worded as `policy test` words it. lands is the devices each

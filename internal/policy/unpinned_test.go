@@ -176,12 +176,75 @@ func TestTheProjectionReportSaysTheReplySize(t *testing.T) {
 	}
 }
 
+// Someone who matches two subjects gets one reply made from both, so a size of one subject alone says so: only
+// where another subject the same person can match has a grant on the same device.
+func TestTheReplySizeSaysThatAnotherSubjectChangesIt(t *testing.T) {
+	const (
+		scopes = "scopes:\n  - {name: four, match: {name: srx-fw-04}, on_missing: exclude}\n" +
+			"  - {name: five, match: {name: srx-fw-05}, on_missing: exclude}\n"
+		roles = "roles:\n  - {name: r, privilege: readonly, permit: [\"show version\"]}\n" +
+			"  - {name: long, privilege: readonly, permit: [\"show **\"], deny: [\"show configuration **\"]}\n"
+		one      = "  - {name: s, group: netops, token_ttl: 60s}\n"
+		two      = "  - {name: t, group: backbone, token_ttl: 60s}\n"
+		person   = "  - {name: t, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n"
+		other    = "  - {name: s, identity: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"
+		workload = "  - {name: t, identity: [\"spiffe://example.com/backup\"], username: w, token_ttl: 60s}\n"
+		onFour   = "  - {subject: s, scope: four, roles: [r]}\n"
+		says     = "; someone who also matches another subject gets another reply, which can be longer"
+		page     = ": see https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
+	)
+	for _, c := range []struct {
+		name, subjects, grants string
+		want                   map[string]string // how each subject's line ends
+	}{
+		{"one subject", one, onFour, map[string]string{"s": " bytes"}},
+		{"two groups on one device", one + two, onFour + "  - {subject: t, scope: four, roles: [r]}\n",
+			map[string]string{"s": " bytes" + says + page, "t": " bytes" + says + page}},
+		{"two groups on two devices", one + two, onFour + "  - {subject: t, scope: five, roles: [r]}\n",
+			map[string]string{"s": " bytes", "t": " bytes"}},
+		{"a person and a group", one + person, onFour + "  - {subject: t, scope: four, roles: [r]}\n",
+			map[string]string{"s": " bytes" + says + page, "t": " bytes" + says + page}},
+		// Nobody is two identities, and a workload is in no people's group.
+		{"two people", other + person, onFour + "  - {subject: t, scope: four, roles: [r]}\n",
+			map[string]string{"s": " bytes", "t": " bytes"}},
+		{"a group and a workload", one + workload, onFour + "  - {subject: t, scope: four, roles: [r]}\n",
+			map[string]string{"s": " bytes", "t": " bytes"}},
+		{"a grant that has ended", one + two, onFour + "  - {subject: t, scope: four, roles: [r], expires: 2020-01-01}\n",
+			map[string]string{"s": " bytes"}},
+		// The warning links to the page already.
+		{"a long reply", one + two, "  - {subject: s, scope: four, roles: [long]}\n  - {subject: t, scope: four, roles: [r]}\n",
+			map[string]string{"s": " bytes" + says + ReplySizeWarning, "t": " bytes" + says + page}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+scopes+roles+"subjects:\n"+c.subjects+"grants:\n"+c.grants)
+			got := map[string]string{}
+			for _, f := range p.Projections(noon) {
+				if f.Kind == FindingProjection {
+					name := strings.Split(f.Message, `"`)[1]
+					if got[name] != "" {
+						t.Errorf("%s has two lines: %s", name, f.Message)
+					}
+					got[name] = f.Message
+				}
+			}
+			if len(got) != len(c.want) {
+				t.Errorf("%d lines, want %d", len(got), len(c.want))
+			}
+			for name, want := range c.want {
+				if _, size, _ := strings.Cut(got[name], "; the reply is "); strings.TrimLeft(size, "0123456789") != want {
+					t.Errorf("%s: the size does not end %q: %s", name, want, got[name])
+				}
+			}
+		})
+	}
+}
+
 // The warning starts where the encoded reply passes 255 bytes, and not where the attributes alone do.
 func TestTheReplySizeWarningCountsWhatIsSent(t *testing.T) {
 	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+subjOK+grantOK)
 	for length, warned := range map[int]bool{248: false, 249: true} { // and 6 bytes, and 1 for the attribute
 		res := Resolution{Blob: engine.Blob{Attributes: []string{strings.Repeat("x", length)}}}
-		if got := p.replySize(p.subs["s"], p.env.Devices[4], res); strings.Contains(got, "lock the user out") != warned {
+		if got := p.replySize(p.subs["s"], p.env.Devices[4], res, noon); strings.Contains(got, "lock the user out") != warned {
 			t.Errorf("%d: %s", length, got)
 		}
 	}

@@ -100,7 +100,9 @@ add `--write`, which rewrites the pin and nothing else. Then:
 - **A new deployment:** put `platform_set: 1.3.0` in the policy from the start, before you add Junos devices.
 - **Junos devices already in use, on a policy that names no set or names `1.0.0`:** don't change it on the live policy
   yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
-  with its own broker and store, and one device. The [container trial](../operate/containers/trial.md) has both.
+  with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working
+  local account. The [container trial](../operate/containers/trial.md) has its own broker and store. It listens only on
+  its own host: set `PORT49_TACACS_PUBLISH` to an address the device can reach.
 
 ### A reply over 255 bytes {#junos-reply-size}
 
@@ -124,5 +126,6 @@ It takes very little: a role with `permit: ["show **"]` and `deny: ["show config
 `the reply is at least` means that a name is sent which `policy test` can't know, such as the user name of someone in a
 directory group. Add its length yourself.
 
-Someone in several subjects gets one reply made from all of them. To see its size, add one made-up subject with all their
-roles and grant attributes to a scratch copy of the policy, run `policy test` on it, and don't deploy that copy.
+Someone who matches several subjects gets one reply made from all of them, and `policy test` can't add it up. To see its
+size, work on a scratch copy of the policy. Add one made-up subject with an `identity:` and a `username:` as long as that
+person's, copy every grant of those subjects to it, and run `policy test`. Don't deploy that copy.
