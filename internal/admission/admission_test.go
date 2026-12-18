@@ -557,10 +557,11 @@ func TestAZonedMappedFileAddressIsRefusedAndOtherZonesStillLoad(t *testing.T) {
 // to write, and where.
 func TestASyncedDevicesRefusalSaysWhatToWrite(t *testing.T) {
 	for transport, want := range map[string]string{
-		TransportInvalid: "has a transport that is not tcp or tls: write one of them in its transport field in your " +
-			"source of truth",
-		TransportTLSUnconfirmed: "was on TLS, and its transport field in your source of truth no longer says so: write " +
-			"tls to keep TLS, or tcp to move it to the shared key",
+		TransportInvalid: "has a transport that is not tcp or tls: write one of them, in lower case and with " +
+			"nothing else, in its transport field in your source of truth",
+		TransportTLSUnconfirmed: "was on TLS, and nothing says tls or tcp for it now. If you changed " +
+			"port49-inventory.yaml, put its transport: tls or transport_field line back. Otherwise write tls in the " +
+			"device's transport field, or tcp to move it to the shared key",
 	} {
 		r := Resolve(Device{Name: "leaf-01", Transport: transport}, nil)
 		if r.Refusal != RefusedTransport || r.Refused != want {

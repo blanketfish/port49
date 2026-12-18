@@ -210,14 +210,35 @@ time:
         transport_field: custom_fields.tacacs_transport
     ```
 
-3. When a device is [ready for TLS](../operate/tls.md#migrating-a-device-from-tcp-to-tls), write `tls` in its field.
-   Every device with an empty field stays on its shared key.
+    Nothing changes yet. The service's log says `no device has a value in custom_fields.tacacs_transport`, which is
+    expected while the field is empty everywhere.
+
+3. Move one device, as described [below](#move-one-device). Every device with an empty field stays on its shared key.
 4. When nearly all have moved, add `transport: tls` to the source. Empty then means TLS. First write `tcp` on each device
    that must keep its shared key, because this moves every device with an empty field at once.
 
 A fleet that is all on TLS needs only `transport: tls`, with no custom field.
 
-**What port49 does with the field**
+##### Move one device {#move-one-device}
+
+Logins to the device can fail during the move, so keep a local account and the console at hand. What a device does when
+one of its two servers declines it, and whether it tries the other, has not been measured for this move.
+
+1. Give the device its certificate, start the TLS listener, and add the TLS server on the device beside the old one, as in
+   [steps 1 to 3 of the TLS page](../operate/tls.md#migrating-a-device-from-tcp-to-tls). Until step 3 below is done,
+   port49d declines the device on the TLS port.
+2. Write `tls` in the device's field.
+3. Wait for the next sync, which can take up to
+   [`interval`](../reference/config/port49-inventory.md#interval) (10 minutes by default), and then for port49d's next
+   poll (30 seconds by default). To start the sync at once, run `port49 inventory sync`. From then on port49d declines the
+   device on the old port, and the [`transport_changed`](../reference/alerts.md#port49_inventory_transport_changed) alert
+   opens a ticket for the move.
+4. Log in over TLS, then remove the old server from the device.
+
+If the device stays on its shared key, check the spelling of the field's key in `transport_field`. The service's log says
+`no device has a value in` once after each start, so a misspelled key shows no new line when you write `tls`.
+
+##### What port49 does with the field {#transport-field-values}
 
 | The field says | The device |
 |---|---|
@@ -226,22 +247,39 @@ A fleet that is all on TLS needs only `transport: tls`, with no custom field.
 | nothing, but the device was on TLS and the source's `transport` is `tcp` | is refused until you write `tls` or `tcp` |
 | anything else | is refused until you write `tls` or `tcp` |
 
-Emptying the field never moves a device off TLS, since that would replace its certificate with a shared key. While a
-device is refused, its logins through port49 fail. The service's log and port49d's name the device and what to write. If
-the field is emptied or deleted on more devices than
-[`max_removed_percent`](#the-removal-bound-max_removed_percent) allows, the sync is refused and they all keep working.
+Spaces around the value are ignored.
 
-!!! warning "When an empty field can still move a device off TLS"
-    port49 compares with the last inventory it published, so it can't tell that a device was on TLS in these cases:
+Emptying the field never moves a device off TLS, since that would replace its certificate with a shared key. Neither does
+removing `transport: tls` or `transport_field` from the configuration. Only a written `tcp` does. While a device is
+refused, its logins through port49 fail. The service's log and port49d's name the device and what to write.
 
-    - **The service lost its state,** both `state_dir` and `mirror_dir`. port49d still has the old inventory, so it
-      records `transport_changed` and its [alert](../reference/alerts.md#port49_inventory_transport_changed) fires.
+If one sync would refuse more devices than [`max_removed_percent`](#the-removal-bound-max_removed_percent) allows, the
+sync is refused and they all keep working. While a sync is refused, no other change arrives either. While only a few
+devices are on TLS, the limit isn't reached, and all of them are refused.
+
+!!! warning "Deleting the field or changing it in bulk can move many devices at once"
+    `max_removed_percent` doesn't count a device that moves between TCP and TLS. Once the source's `transport` is `tls`,
+    deleting the field, or removing `transport_field`, moves every device that said `tcp` to TLS. Their logins fail until
+    you put it back. A bulk edit that writes `tls` does the same.
+
+    Before either, run `port49 inventory export` and look at the file: a device of that source with no `transport` line is
+    on TCP, and it would move. After the sync, `port49 inventory diff --service URL ... --from SEQUENCE` lists each device that moved. It
+    compares published inventories, so it can't show an edit before a sync takes it.
+
+!!! warning "When a device can still move off TLS with an empty field"
+    In the first three cases port49 can't tell that the device was on TLS, because it compares with the last inventory it
+    published:
+
+    - **The service lost its state,** both `state_dir` and `mirror_dir`, or got a copy back from before the device moved.
+      port49d still has the old inventory, so it records `transport_changed` and its
+      [alert](../reference/alerts.md#port49_inventory_transport_changed) fires.
     - **You renamed the device and emptied its field.** port49d sees a new device at an old address, so the
       [address moved](../reference/alerts.md#port49_inventory_address_moved) alert pages, and nothing says
       `transport_changed`.
     - **The device left the inventory and came back** with an empty field.
-    - **You removed `transport_field` or changed `transport` in the configuration.** That applies to every device it
-      affects at once, and `max_removed_percent` doesn't count it.
+    - **You moved the device to a file source.** There, an entry without `transport` means `tcp`.
+    - **You wrote `transport: tcp` and removed `transport_field`.** That moves every device of the source at once, and
+      `max_removed_percent` doesn't count it.
 
     A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
     `transport` is `tcp`.

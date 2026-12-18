@@ -26,7 +26,7 @@ const (
 	// The two a NetBox or Nautobot source gives a device it cannot place, each
 	// refused as any other word is (spec §10, "A synced device's transport").
 	TransportInvalid        = "invalid"         // its field is neither tcp nor tls
-	TransportTLSUnconfirmed = "tls_unconfirmed" // it was on TLS, and its field no longer says tcp or tls
+	TransportTLSUnconfirmed = "tls_unconfirmed" // it was on TLS, and nothing written says tcp or tls now
 )
 
 type Device struct {
@@ -282,10 +282,12 @@ func transportRefusal(d Device) string {
 	case "", TransportTCP, TransportTLS:
 		return ""
 	case TransportInvalid:
-		return "has a transport that is not tcp or tls: write one of them in its transport field in your source of truth"
+		return "has a transport that is not tcp or tls: write one of them, in lower case and with nothing " +
+			"else, in its transport field in your source of truth"
 	case TransportTLSUnconfirmed:
-		return "was on TLS, and its transport field in your source of truth no longer says so: write tls to keep TLS, " +
-			"or tcp to move it to the shared key"
+		return "was on TLS, and nothing says tls or tcp for it now. If you changed port49-inventory.yaml, put its " +
+			"transport: tls or transport_field line back. Otherwise write tls in the device's transport field, or tcp to " +
+			"move it to the shared key"
 	default:
 		return fmt.Sprintf("has transport %q, which is not tcp or tls", d.Transport)
 	}

@@ -24,9 +24,14 @@ func tlsRig(t *testing.T) (rig *syncRig, nb *sottest.Server, field func(i int, v
 
 func netboxSourceOn(t *testing.T, rig *syncRig, nb *sottest.Server, name string) Source {
 	t.Helper()
+	return netboxSourceWith(t, rig, nb, name, sot.Mapping{TransportField: "custom_fields.tacacs_transport"})
+}
+
+func netboxSourceWith(t *testing.T, rig *syncRig, nb *sottest.Server, name string, m sot.Mapping) Source {
+	t.Helper()
+	m.Addresses.Primary = true
 	src, err := sot.New(sot.Config{Name: name, Product: "netbox", URL: nb.URL, CAFile: nb.CAFile,
-		Token: sot.NewSecret("t"), API: "graphql", PageSize: 50, Log: rig.out,
-		Mapping: sot.Mapping{TransportField: "custom_fields.tacacs_transport", Addresses: sot.Addresses{Primary: true}}})
+		Token: sot.NewSecret("t"), API: "graphql", PageSize: 50, Log: rig.out, Mapping: m})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +101,9 @@ func TestADeletedFieldIsRefusedByTheSafetyLimit(t *testing.T) {
 		all = append(all, sottest.Name(i)+"=tls")
 	}
 	rig.wants(t, "all on TLS", "published", strings.Join(all, " "))
-	why := sottest.Name(2) + " was on TLS, and its transport field in your source of truth no longer says so: write tls to " +
-		"keep TLS, or tcp to move it to the shared key"
+	why := sottest.Name(2) + " was on TLS, and nothing says tls or tcp for it now. If you changed port49-inventory.yaml, " +
+		"put its transport: tls or transport_field line back. Otherwise write tls in the device's transport field, or " +
+		"tcp to move it to the shared key"
 	for i := 1; i <= 3; i++ {
 		field(i, nil)
 	}

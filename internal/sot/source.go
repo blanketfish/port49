@@ -281,8 +281,12 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 		}
 	}
 	if !filled && len(l.inv.Devices) > 0 {
-		s.note(fmt.Sprintf("no device has a value in %s, so every device gets the source's transport, %s: if you "+
-			"filled it in, check the field's key", m.TransportField, m.defaultTransport()))
+		who := "Every device"
+		if m.defaultTransport() == admission.TransportTCP {
+			who = "A device that wasn't on TLS"
+		}
+		s.note(fmt.Sprintf("no device has a value in %s. %s gets the source's transport, %s. If you filled it in, check "+
+			"the field's key", m.TransportField, who, m.defaultTransport()))
 	}
 	// Pre-flight M14: a default path many installations leave empty
 	// (Nautobot's platform.network_driver) leaves every device out, one line

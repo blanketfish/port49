@@ -25,12 +25,12 @@ type Mapping struct {
 	Addresses Addresses
 	// Aliases are the source's platform_aliases, keys in lower case.
 	Aliases map[string]string
-	// Transport is every device's, "" for tcp. TransportField, set, is the
-	// custom_fields.<key> that wins over it per device (spec §10, "A synced
-	// device's transport").
+	// Transport is every device's, "" for none written, which is tcp.
+	// TransportField, set, is the custom_fields.<key> that wins over it per
+	// device (spec §10, "A synced device's transport").
 	Transport, TransportField string
 	// onTLS is the devices the last bundle published holds on TLS, by name:
-	// an emptied field never moves one of them to tcp.
+	// neither an emptied field nor a lost configuration line moves one to tcp.
 	onTLS map[string]bool
 }
 
@@ -230,6 +230,13 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 		}
 		d.Attributes[attr] = v
 	}
+	if m.TransportField == "" && m.Transport == "" && m.onTLS[name] {
+		d.Transport = admission.TransportTLSUnconfirmed
+		notes = append(notes, fmt.Sprintf("device %s was on TLS, and its source in port49-inventory.yaml has no transport "+
+			"or transport_field now, so port49d will refuse it once this is published: put back the line you removed. "+
+			"transport: tcp would move every device of the source to the shared key, and transport: tls would move every "+
+			"one to TLS", label))
+	}
 	if m.TransportField != "" {
 		var note string
 		if d.Transport, note = m.transport(name, m.transportValue(p, api, raw)); note != "" {
@@ -259,11 +266,12 @@ func blank(v any) bool {
 
 // transport is the transport of the device name whose field holds v, and what
 // to say of one port49d will refuse, without the value (spec §10, "A synced
-// device's transport"). A device on TLS leaves it only for a field that says
-// tcp, or for none under a default an operator wrote; until then it is
-// TransportTLSUnconfirmed, which the next sync reads as on TLS.
+// device's transport"). White space around the value is dropped, since no
+// screen shows it. A device on TLS leaves it only for a field that says tcp;
+// until then it is TransportTLSUnconfirmed, which the next sync reads as on
+// TLS.
 func (m Mapping) transport(name string, v any) (transport, note string) {
-	if s := str(v); s == admission.TransportTCP || s == admission.TransportTLS {
+	if s := strings.TrimSpace(str(v)); s == admission.TransportTCP || s == admission.TransportTLS {
 		return s, ""
 	}
 	def, key := m.defaultTransport(), strings.TrimPrefix(m.TransportField, "custom_fields.")
@@ -271,11 +279,13 @@ func (m Mapping) transport(name string, v any) (transport, note string) {
 	case blank(v) && (def == admission.TransportTLS || !m.onTLS[name]):
 		return def, ""
 	case m.onTLS[name]:
-		return admission.TransportTLSUnconfirmed, fmt.Sprintf("was on TLS, and its custom field %s no longer says so, "+
-			"so port49d refuses it: write tls to keep TLS, or tcp to move it to the shared key", key)
+		return admission.TransportTLSUnconfirmed, fmt.Sprintf("was on TLS, and its custom field %s doesn't say tls or "+
+			"tcp, so port49d will refuse it once this is published: if you changed transport in port49-inventory.yaml, put "+
+			"it back; otherwise write tls in the field, or tcp to move the device to the shared key", key)
 	default:
-		return admission.TransportInvalid, fmt.Sprintf("has no usable transport: its custom field %s is not tcp or tls, so port49d "+
-			"refuses it; write one of them", key)
+		return admission.TransportInvalid, fmt.Sprintf("has no usable transport: its custom field %s holds something "+
+			"other than tcp or tls, so port49d will refuse it once this is published: write one of them, in lower case "+
+			"and with nothing else", key)
 	}
 }
 
