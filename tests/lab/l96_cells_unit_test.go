@@ -198,7 +198,7 @@ func TestGradeL96EOSConsoleCandidates(t *testing.T) {
 		return r
 	}
 	g := gradeL96(build(true, false, 1))
-	if g.Verdict != "PASS" || g.Console != "only with candidate ES" {
+	if g.Verdict != "PASS" || g.Console != "only with candidate ES, which works with port49d stopped" {
 		t.Fatalf("ES carries the console: %q, Console %q (%s)", g.Verdict, g.Console, g.Why)
 	}
 	if !strings.Contains(g.Others, "ES level 1") {
@@ -207,7 +207,7 @@ func TestGradeL96EOSConsoleCandidates(t *testing.T) {
 	if g := gradeL96(build(false, false, 1)); g.Verdict != "FAIL" || !strings.Contains(g.Console, "no console option") {
 		t.Fatalf("neither carries it: %q, Console %q", g.Verdict, g.Console)
 	}
-	if g := gradeL96(build(false, true, 1)); g.Verdict != "PASS" || g.Console != "only with candidate EX" {
+	if g := gradeL96(build(false, true, 1)); g.Verdict != "PASS" || g.Console != "only with candidate EX, which works with port49d stopped" {
 		t.Fatalf("EX carries it: %q, Console %q", g.Verdict, g.Console)
 	}
 	// A candidate that raises the level-1 account is said so.

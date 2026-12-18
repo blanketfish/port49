@@ -395,20 +395,16 @@ func (x *l96Env) level(s l96Sess) int {
 // when nothing ended at a prompt. When the level cannot be read, the bytes the device sent are put in the note,
 // control characters escaped, scrubbed and masked, so the cause is known after the run.
 func (x *l96Env) readLevel(s l96Sess) (lvl int, ok bool) {
-	from := len(s.transcript())
-	if s.send("show privilege") != nil {
-		return -1, false
-	}
-	kind, tail := l96WaitEnd(s, x.node, from, l96Step)
-	if kind != ">" && kind != "#" {
-		return -1, false
-	}
-	lvl = l96Level(tail)
+	lvl, tail, ok := l96ReadPrivilege(s, x.node, l96Step)
 	if lvl < 0 {
+		why := "show privilege gave no level"
+		if !ok {
+			why = "show privilege did not end at a clean prompt"
+		}
 		clean, _ := l96Scrub(tail, withRunSecrets(x.n.secrets))
-		x.n.fact(fmt.Sprintf("%s: show privilege gave no level; the bytes after it were %s", x.curID, x.n.mask(l96Raw(clean, 400))))
+		x.n.fact(fmt.Sprintf("%s: %s; the bytes after it were %s", x.curID, why, x.n.mask(l96Raw(clean, 400))))
 	}
-	return lvl, true
+	return lvl, ok
 }
 
 // look reads the level (show privilege) and tries configuration mode, on a session at a prompt. A reply that
@@ -418,12 +414,9 @@ func (x *l96Env) look(s l96Sess, o *l96Obs) {
 	if x.xe {
 		cfg = "configure terminal"
 	}
-	lvl, got := x.readLevel(s)
-	if !got {
-		o.Level, o.Missing = -1, "prompt_timeout"
-		return
-	}
-	o.Level = lvl
+	// A level that cannot be read stays -1 (its bytes are in the note) and the cell goes on to configuration mode:
+	// the grade for -1 needs that, and a session that is gone shows at the next step.
+	o.Level, _ = x.readLevel(s)
 	out, err := s.sendExpect(cfg, l96Step, "(config", x.node+">", x.node+"#")
 	if err != nil {
 		o.Config, o.Missing = "not_tried", "prompt_timeout"
@@ -1270,15 +1263,28 @@ func (x *l96Env) candidates() {
 // candidateReadback is the lines a candidate changes, read from the device: the console line's block and the
 // AAA authorization lines.
 func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
+	// Each answer is waited for to a prompt that has stood still: a pty redraws the prompt while the command is
+	// echoed, and a wait for the prompt alone returns before the lines.
+	run := func(cmd string) (string, error) {
+		from := len(c.transcript())
+		if err := c.send(cmd); err != nil {
+			return "", err
+		}
+		kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second)
+		if kind != "#" && kind != ">" {
+			return "", fmt.Errorf("%q did not end at a prompt within 60s", cmd)
+		}
+		return tail, nil
+	}
 	if !x.xe {
 		// EOS: both candidates are AAA lines.
-		return c.sendExpect("show running-config | include aaa authorization", 60*time.Second, c.prompt)
+		return run("show running-config | include aaa authorization")
 	}
-	a, err := c.sendExpect("show running-config | section line con 0", 60*time.Second, c.prompt)
+	a, err := run("show running-config | section line con 0")
 	if err != nil {
 		return "", err
 	}
-	b, err := c.sendExpect("show running-config | include aaa authorization", 60*time.Second, c.prompt)
+	b, err := run("show running-config | include aaa authorization")
 	if err != nil {
 		return "", err
 	}

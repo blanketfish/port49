@@ -79,7 +79,7 @@ type l96Grade struct {
 const l96NotMeasured = "NOT MEASURED"
 
 var (
-	l96LevelRE   = regexp.MustCompile(`(?m)^[ \t]*Current privilege level is (\d+)[ \t\r]*$`)
+	l96LevelRE   = regexp.MustCompile(`(?m)^[ \t\r]*Current privilege level is (\d+)[ \t\r]*$`)
 	l96LogLineRE = regexp.MustCompile(`^[A-Z][a-z]{2} +\d+ +\d\d:\d\d:\d\d`)
 )
 
@@ -145,6 +145,21 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 	return strings.Join(append([]string{"EOS console candidates, break-glass: " + strings.Join(parts, "; ")}, warns...), ". ")
 }
 
+// l96ReadPrivilege types show privilege and waits for its answer to end at a prompt that has stood still. ended
+// is false when it never did: the level is then -1 (never read from an unfinished answer) and tail holds the
+// bytes for the note. The caller goes on either way.
+func l96ReadPrivilege(s l96Typer, node string, within time.Duration) (lvl int, tail string, ended bool) {
+	from := len(s.transcript())
+	if s.send("show privilege") != nil {
+		return -1, "", false
+	}
+	kind, tail := l96WaitEnd(s, node, from, within)
+	if kind != ">" && kind != "#" {
+		return -1, tail, false
+	}
+	return l96Level(tail), tail, true
+}
+
 // l96Raw is s with its control characters escaped, in quotes and cut at max bytes, for a note that must show the
 // bytes a parser did not understand. The caller masks and scrubs it.
 func l96Raw(s string, max int) string {
@@ -160,8 +175,16 @@ func l96CandidateGone(id, raw string, err error) bool {
 	if err != nil {
 		return false
 	}
-	text := l96Clean(raw)
-	if !strings.Contains(text, "aaa authorization") && !strings.Contains(text, "line con 0") {
+	// An answer is a line that starts with one of the device's own AAA or console lines; an echoed command holds
+	// the words but starts with `show`, so it proves nothing.
+	answered := false
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
+		t := strings.TrimSpace(ln)
+		if strings.HasPrefix(t, "aaa authorization") || strings.HasPrefix(t, "line con 0") {
+			answered = true
+		}
+	}
+	if !answered {
 		return false
 	}
 	_, none := l96CandidatePresent(id, raw)
@@ -842,17 +865,23 @@ func gradeL96(r l96Run) l96Grade {
 				return c.Why
 			}
 			// "only" is said only when the other candidate was measured and fell short.
+			// An EOS candidate's console result is for port49d stopped; its up and error cells are in the candidates
+			// line. The IOS XE words stay as the committed 17.13 note has them.
+			var limBoth, limOnly, limWorks string
+			if !strings.HasPrefix(r.Platform, "iosxe") {
+				limBoth, limOnly, limWorks = " (both work with port49d stopped)", ", which works with port49d stopped", " with port49d stopped"
+			}
 			switch {
 			case priv(a, aok) && priv(b, bok):
-				g.Console = ca + " and " + cb + ", not NEW alone"
+				g.Console = ca + " and " + cb + ", not NEW alone" + limBoth
 			case priv(a, aok) && ok && l96Measured(b) && bok:
-				g.Console = "only with candidate " + ca
+				g.Console = "only with candidate " + ca + limOnly
 			case priv(a, aok):
-				g.Console = "candidate " + ca + " works; candidate " + cb + " not measured (" + why(b, bok) + ")"
+				g.Console = "candidate " + ca + " works" + limWorks + "; candidate " + cb + " not measured (" + why(b, bok) + ")"
 			case priv(b, bok) && aok && l96Measured(a):
-				g.Console = "only with candidate " + cb
+				g.Console = "only with candidate " + cb + limOnly
 			case priv(b, bok):
-				g.Console = "candidate " + cb + " works; candidate " + ca + " not measured (" + why(a, aok) + ")"
+				g.Console = "candidate " + cb + " works" + limWorks + "; candidate " + ca + " not measured (" + why(a, aok) + ")"
 			case !aok:
 				nms = append(nms, "cell_missing:x-"+ca+"-stopped")
 			case !bok:

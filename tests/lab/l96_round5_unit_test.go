@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // B1: the EOS console answers an authorization refusal with its own words and a new login prompt. The text is the
@@ -194,6 +195,33 @@ func TestL96IOSXEWordingMatchesTheCommittedNote(t *testing.T) {
 	}
 }
 
+// The level read keeps -1 and goes on when the output never ends at a clean prompt; it does not stop the cell.
+func TestL96ReadPrivilegeNeverStopsTheCell(t *testing.T) {
+	l96QuickQuiet(t)
+	f := &l96FakeSess{replies: []string{"show privilege\r\nCurrent privilege level is 15\r\nleaf1#"}}
+	if lvl, tail, ended := l96ReadPrivilege(f, "leaf1", time.Second); lvl != 15 || !ended || !strings.Contains(tail, "Current") {
+		t.Fatalf("a clean answer: level %d ended %v", lvl, ended)
+	}
+	// Never ends at a prompt: level -1, not ended, and the bytes come back for the note.
+	f = &l96FakeSess{replies: []string{"show privilege\r\nCurrent privilege level is 15\r\n--More--"}}
+	lvl, tail, ended := l96ReadPrivilege(f, "leaf1", 200*time.Millisecond)
+	if lvl != -1 || ended || !strings.Contains(tail, "--More--") {
+		t.Fatalf("an unfinished answer: level %d ended %v tail %q, want -1 false and the bytes", lvl, ended, tail)
+	}
+	// Ends at a clean prompt with no level line: -1, ended.
+	f = &l96FakeSess{replies: []string{"show privilege\r\nleaf1#"}}
+	if lvl, _, ended := l96ReadPrivilege(f, "leaf1", time.Second); lvl != -1 || !ended {
+		t.Fatalf("no level line: level %d ended %v, want -1 true", lvl, ended)
+	}
+}
+
+// A leading carriage return from the pager does not hide the level line.
+func TestL96LevelAcceptsALeadingCarriageReturn(t *testing.T) {
+	if got := l96Level("show privilege\r\n\rCurrent privilege level is 1\r\nleaf1>"); got != 1 {
+		t.Fatalf("level %d, want 1", got)
+	}
+}
+
 // B2: a refused candidate whose lines are not on the device needs no undo; anything unclear keeps it.
 func TestL96CandidateGone(t *testing.T) {
 	ref := "aaa authorization exec default group port49 local\n"
@@ -208,6 +236,14 @@ func TestL96CandidateGone(t *testing.T) {
 	}
 	if l96CandidateGone("ES", "", nil) {
 		t.Fatal("an empty readback proves nothing")
+	}
+	// An echoed command is not an answer: its text holds "aaa authorization" but no line starts with it.
+	echo := "show running-config | include aaa authorization\r\nleaf1#"
+	if l96CandidateGone("ES", echo, nil) {
+		t.Fatal("the echo of the command alone proves nothing")
+	}
+	if !l96CandidateGone("ES", echo+"\naaa authorization exec default group port49 local\n", nil) {
+		t.Fatal("a real AAA line after the echo shows the readback was made")
 	}
 	// B has several lines: one of them present means not gone.
 	if l96CandidateGone("B", "line con 0\n authorization exec CONSOLE\n", nil) {
