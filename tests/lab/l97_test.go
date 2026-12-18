@@ -68,7 +68,8 @@ func l97Cells(e *l88Env) {
 	e.n.capture(e.l.evidencePath)
 	defer stopCap()
 
-	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret, and IOS XE partway through the paste. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS) or break-glass reached a console session (IOS XE); FAIL means the opposite; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact(l97ReadingNote)
+	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS) or break-glass reached a console session (IOS XE); FAIL means the opposite; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
 	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
 
 	x.scaffold()
@@ -259,6 +260,27 @@ func (x *l96Env) l97AddLow() {
 	}
 }
 
+// l97OldCells are the shipped list's cells with no enable secret: break-glass and the level-1 account on the console
+// with port49d stopped, up and answering ERROR, and a port49 user over SSH where the ERROR begins at the password
+// step ("error", the case L96 found open), already present ("error-early") and with port49d stopped.
+func (x *l96Env) l97OldCells() []l96Obs {
+	var cells []l96Obs
+	add := func(o l96Obs) {
+		x.logf("cell %s: session %v arrival %q level %d config %s enable %s (%d prompts) records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.Enable, o.Prompts, o.Records, o.Missing)
+		cells = append(cells, o)
+	}
+	x.l97NoSecret(func() {
+		for _, state := range []string{"stopped", "up", "error"} {
+			add(x.cellConsole("o-bg-"+state, "old", state, breakglassUser, breakglassPassword, "breakglass"))
+			add(x.cellConsole("o-low-"+state, "old", state, l88DenyUser, x.pw, "low"))
+		}
+		for _, state := range []string{"stopped", "error", "error-early"} {
+			add(x.cellUser("o-user-"+state, "old", state))
+		}
+	})
+	return cells
+}
+
 // l97EnableCells runs the enable cells of one candidate: break-glass and the level-1 account on the console in each
 // state, and a port49 user over SSH. EC is run in port49d's stopped state only.
 func (x *l96Env) l97EnableCells(cand string, states []string, user bool) []l96Obs {
@@ -297,10 +319,16 @@ func (x *l96Env) l97EOS() l97Run {
 	}
 	x.helpFor([]string{"aaa authentication enable console ", "aaa authentication login console ", "aaa authorization policy ", "aaa authorization commands ", "enable "})
 	x.l97AddLow()
-	if x.setLines("new"); x.halt != "" {
+	// First, the configuration shipped until now: its enable list ends `group port49 local`, which is what the lab
+	// device carries. Its answer is its own sentence and never moves the verdict on EL.
+	if x.setLines("old"); x.halt != "" {
 		return run
 	}
-	var cells []l96Obs
+	cells := x.l97OldCells()
+	if x.setLines("new"); x.halt != "" {
+		run.Cells = cells
+		return run
+	}
 	// EL: a local console login and a local console enable list.
 	if m := x.l97Apply("EL"); m == "" {
 		cells = append(cells, x.l97EnableCells("EL", []string{"stopped", "up", "error"}, true)...)
@@ -382,6 +410,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	}
 	if g.Summary != "" {
 		x.n.fact("Answer: " + g.Summary)
+	}
+	if g.Old != "" {
+		x.n.fact("Answer, the configuration shipped until now: " + g.Old)
 	}
 	if g.Closers != "" {
 		x.n.fact("Closers: " + g.Closers)
