@@ -336,15 +336,16 @@ func TestGradeL96NamesTheConsoleOutcome(t *testing.T) {
 	if g := gradeL96(r); !strings.Contains(g.Others, "B not measured") {
 		t.Fatalf("Others %q should say B not measured", g.Others)
 	}
-	// EOS has no candidates.
+	// EOS with no candidate cell says nothing about them.
 	e := l96PassRun("eos")
 	if g := gradeL96(e); g.Console != "NEW alone" || g.Others != "" {
 		t.Fatalf("EOS: Console %q Others %q", g.Console, g.Others)
 	}
 	e2 := l96PassRun("eos")
 	l96Replace(&e2, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
-	if g := gradeL96(e2); !strings.Contains(g.Console, "NEW alone fails") {
-		t.Fatalf("EOS failing console: %q", g.Console)
+	// With no EOS candidate measured, a console at '>' is not graded.
+	if g := gradeL96(e2); g.Verdict != "NOT MEASURED" || strings.Contains(g.Console, "NEW alone") {
+		t.Fatalf("EOS failing console, no candidates: verdict %q, Console %q", g.Verdict, g.Console)
 	}
 }
 

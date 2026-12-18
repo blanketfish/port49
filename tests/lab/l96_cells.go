@@ -807,7 +807,14 @@ func gradeL96(r l96Run) l96Grade {
 			}
 			return "not measured"
 		}
-		g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, %s %s, %s %s", word("new"), ca, word("new+"+ca), cb, word("new+"+cb))
+		// An EOS run with no candidate cell at all has nothing to say about them.
+		measuredAny := strings.HasPrefix(r.Platform, "iosxe")
+		for _, o := range r.Cells {
+			measuredAny = measuredAny || strings.HasPrefix(o.Lines, "new+")
+		}
+		if measuredAny {
+			g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, %s %s, %s %s", word("new"), ca, word("new+"+ca), cb, word("new+"+cb))
+		}
 	}
 
 	// (c) a port49 user with the local secret, under NEW.
