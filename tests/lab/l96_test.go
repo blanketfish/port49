@@ -194,7 +194,7 @@ func l96Cells(e *l88Env) {
 		}
 		x.matrix(lines)
 	}
-	if x.xe {
+	if x.hasConsole {
 		x.candidates()
 	}
 	x.run.Last = x.control("p2")
@@ -531,11 +531,18 @@ func (x *l96Env) consoleLogin(user, pw string, mark *int64) (c l96Console, arriv
 
 // words puts the device's own last words in the note when an answer could not be read, so the fix after the run is
 // not a guess. The text goes through the redactor (secrets and hashes) before any cut; l96Clean drops terminal codes.
-func (x *l96Env) words(where, text string) {
+func (x *l96Env) words(where, text string) { x.wordsMax(where, text, 300) }
+
+// wordsMax is words with a longer cut, for a help listing; the scrub and the mask are the same.
+func (x *l96Env) wordsMax(where, text string, max int) {
 	// l96Scrub first, on the whole text: a secret split by a wrap or a backspace would not survive the cut intact
 	// but its halves would still be in the note. Withheld text is replaced whole.
 	clean, _ := l96Scrub(text, withRunSecrets(x.n.secrets))
-	x.n.fact(fmt.Sprintf("%s: the device's words (%s): %s", x.curID, where, x.say(clean)))
+	s := oneLine(x.n.mask(clean))
+	if len(s) > max {
+		s = s[:max] + "..."
+	}
+	x.n.fact(fmt.Sprintf("%s: the device's words (%s): %s", x.curID, where, s))
 }
 
 // logout ends a console session, so the next cell starts from a login prompt, and closes it. IOS XE answers
@@ -1076,10 +1083,46 @@ func (x *l96Env) control(id string) l96Control {
 	return ctl
 }
 
-// candidates measure the two IOS XE console fixes, under NEW, and what a level-1 local account gets.
+// eosHelp records, as an ungraded fact, what the device's own `?` help offers where the EOS candidates live. Typing
+// `?` is acted on at once and the half-typed line is cleared, so nothing is run. A failure is a fact, not a halt.
+func (x *l96Env) eosHelp() {
+	if x.halt != "" {
+		return
+	}
+	x.curID = "help"
+	err := x.admin(func(c *cliConn) error {
+		mark := strings.TrimSuffix(c.prompt, "#") + "("
+		if _, err := c.sendExpect("configure terminal", 45*time.Second, mark); err != nil {
+			return err
+		}
+		for _, q := range []string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "} {
+			out, err := c.sendKeysExpect(q+"?", 30*time.Second, ")#"+q)
+			x.wordsMax("`"+q+"?` help", l96Clean(out), 2500)
+			if _, cerr := c.sendKeysExpect("\x15", 10*time.Second, ")#"); cerr != nil && err == nil {
+				err = cerr
+			}
+			if err != nil {
+				x.n.fact("help `" + q + "?` could not be read: " + x.say(err.Error()))
+			}
+		}
+		_, err := c.sendExpect("end", 30*time.Second, c.prompt)
+		return err
+	})
+	if err != nil {
+		x.n.fact("the device's `?` help was not recorded: " + x.say(err.Error()))
+	}
+}
+
+// candidates measure the console fixes (IOS XE A and B, EOS ES and EX), under NEW, and what a level-1 local
+// account gets.
 func (x *l96Env) candidates() {
 	if x.halt != "" {
 		return
+	}
+	cands := []string{"A", "B"}
+	if !x.xe {
+		cands = []string{"ES", "EX"}
+		x.eosHelp()
 	}
 	add, _ := l88LocalAccount(x.l.p.name, l88DenyUser, x.hash)
 	x.accountAdded = true // before the push: a push that fails halfway is still undone
@@ -1095,7 +1138,7 @@ func (x *l96Env) candidates() {
 			x.add(x.cellConsole(w.id, "new", "stopped", l88DenyUser, x.pw, "low"))
 		}
 	}
-	for _, cand := range []string{"A", "B"} {
+	for _, cand := range cands {
 		if x.halt != "" {
 			return
 		}
@@ -1174,6 +1217,10 @@ func (x *l96Env) candidates() {
 // candidateReadback is the lines a candidate changes, read from the device: the console line's block and the
 // AAA authorization lines.
 func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
+	if !x.xe {
+		// EOS: both candidates are AAA lines.
+		return c.sendExpect("show running-config | include aaa authorization", 60*time.Second, c.prompt)
+	}
 	a, err := c.sendExpect("show running-config | section line con 0", 60*time.Second, c.prompt)
 	if err != nil {
 		return "", err
