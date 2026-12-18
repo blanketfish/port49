@@ -643,6 +643,11 @@ func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
 	time.AfterFunc(20*time.Millisecond, cancel)
 	rig.s.Sync(ctx, "api")
 	rig.s.Sources[1] = b
+	for n := 1; n > 0; time.Sleep(time.Millisecond) { // b's read ends under the lock, and Retry gives way to whoever holds it
+		rig.s.mu.Lock()
+		n = len(rig.s.out)
+		rig.s.mu.Unlock()
+	}
 	if testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
 		t.Fatal("the cut-off sync moved the gauge, so this tests nothing")
 	}
