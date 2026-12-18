@@ -61,10 +61,14 @@ If you have no such login, do the next steps.
 
 On EOS, if you have a port49 login that may configure the switch, use it first: log in over SSH, type `configure`, and paste
 the whole file again. The switch can stay in the inventory. If the prompt ends in `>`, type `enable` before `configure`: it
-asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line (L98). On
-IOS XE it hasn't been measured.
+asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line (L98).
 
-Without such a login:
+On IOS XE, log in again, type `configure terminal`, and paste the whole file again. For the `-tls` file, start at
+`aaa new-model`. The router can stay in the inventory, and port49d can keep running. Use a port49 login over SSH that may
+configure the router, which works once the default exec list is in, or break-glass on the console. This was measured on
+17.13.01a, each login at two places where the paste had stopped (L98).
+
+Without such a login or console:
 
 1. Take the device out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../../docs/site/admin/inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On IOS XE, keep a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.

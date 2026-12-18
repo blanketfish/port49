@@ -55,11 +55,21 @@ What you may see, and why:
 
 - The router prints `%Authorization without the global command 'aaa authorization console' is useless` four times. That is expected. Keep pasting.
 - On 17.18.02, over plain TCP, it prints a security warning for each `tacacs server`: `TLS is not configured, exposing traffic to ...`. The line is accepted. Keep pasting. The warning is true: over plain TCP, the shared key only obscures the traffic ([L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)).
-- Paste without a pause, because right after `aaa new-model` the console asks for nothing. Anyone at it gets a prompt at level 1. Expect that until `login authentication CONSOLE` is in.
+- Paste without a pause, because right after `aaa new-model` the console asks for nothing. Anyone at it gets a prompt at level 1. Expect that until `login authentication CONSOLE` is in. This is also why the enable secret comes first.
+- The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In this order, break-glass gets full control over SSH while port49d is stopped (17.13.01a, [L98-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md)).
 - The wait is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP ([L88-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)), and 57 to 67 s over TLS, measured once ([L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md)).
 - With the whole file in, break-glass gets full control on the console with port49d running, stopped, or unable to reach its store. A level-1 account stays at level 1 when it logs in.
 
 ### Locked out partway
+
+Log in again, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`. The router can stay in the inventory, and port49d can keep running. Use either login:
+
+- A port49 user over SSH, if theirs may configure the router. This works once the default exec list is in.
+- Break-glass on the console.
+
+This was measured on 17.13.01a, each login at two places where the paste had stopped ([L98-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md)).
+
+If you have neither:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. Keep a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
@@ -71,6 +81,12 @@ putting the device back:
 
 - port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again: while port49d can't reach its store, port49 users can't log in to do it. That wasn't measured.
 - The router is the only device in the inventory. port49d refuses an empty inventory, and no other device loses anything.
+
+What break-glass can do meanwhile, measured on 17.13.01a ([L98-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md)). Before the default login list is in, it can still log in over SSH. It starts at level 1, and `enable` with the router's own secret raises it. Once the default login list is in:
+
+- **port49d runs:** it is refused over SSH. On the console it gets full control. A port49 user can log in over SSH.
+- **port49d is stopped:** it gets in over SSH and on the console. After the login list alone, SSH starts at level 1 and `enable` with the router's own secret raises it. Once the exec list is in, SSH gives full control.
+- **port49d can't reach its store:** it is refused over SSH. The console gives it full control.
 
 ### Go back to the earlier enable line
 
