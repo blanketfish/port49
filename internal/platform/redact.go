@@ -367,6 +367,12 @@ func AllRedactions() []Redaction {
 // show prints it. A line that quotes policy text, an error or a report, goes
 // to a log like any other (spec §5.8).
 func RedactQuoted(rules []Redaction, line string) string {
+	return redactQuoted(rules, line, func(string) bool { return false })
+}
+
+// redactQuoted is RedactQuoted, with a quoted value keep says yes to printed
+// as written.
+func redactQuoted(rules []Redaction, line string, keep func(value string) bool) string {
 	var out strings.Builder
 	for i := 0; i < len(line); {
 		var quoted, value string
@@ -389,7 +395,10 @@ func RedactQuoted(rules []Redaction, line string) string {
 			i++
 			continue
 		}
-		shown, redacted := redactQuotedValue(rules, value)
+		shown, redacted := value, false
+		if !keep(value) {
+			shown, redacted = redactQuotedValue(rules, value)
+		}
 		switch {
 		case !redacted:
 			out.WriteString(quoted)
