@@ -2,63 +2,11 @@ package lab
 
 import (
 	"fmt"
-	"regexp"
-	"slices"
 	"strings"
 )
 
-// The enable-order probe: where in the paste is a router whose SSH session died the worst off, and does moving the enable
-// line (order D2) help or open a hole? Order D puts the enable line before the default login list; D2 puts it right after
-// the default login and exec lists, before accounting and the command lists.
-
-// l98OrderD2 is order D with the enable line and the default login and exec lists swapped: the lists first, then the
-// enable line, then the rest as in D.
-var l98OrderD2 = func() []*regexp.Regexp {
-	t := slices.Clone(l98OrderD)
-	t[3], t[4] = t[4], t[3]
-	return t
-}()
-
-// l98OrderD2For returns the lines in order D2.
-func l98OrderD2For(lines []string) ([]string, error) { return l98OrderBy(lines, l98OrderD2) }
-
-// l98ProbeStops are the three stops of the probe for an order ("D" or "D2"), found by the lines themselves: after the
-// enable line (5), after the default login list (6a) and after the default exec list (6), in the order the lines come.
-func l98ProbeStops(order string, lines []string) ([]l98Stop, error) {
-	find := func(prefix string) (int, error) {
-		for i, ln := range lines {
-			if strings.HasPrefix(ln, prefix) {
-				return i, nil
-			}
-		}
-		return -1, fmt.Errorf("order %s has no line starting %q", order, prefix)
-	}
-	enable, err := find("aaa authentication enable default")
-	if err != nil {
-		return nil, err
-	}
-	login, err := find("aaa authentication login default")
-	if err != nil {
-		return nil, err
-	}
-	exec, err := find("aaa authorization exec default")
-	if err != nil {
-		return nil, err
-	}
-	stops := map[string][]l98Stop{
-		"D":  {{After: enable + 1, Label: "stop 5, after the enable line"}, {After: login + 1, Label: "stop 6a, after the default login list"}, {After: exec + 1, Label: "stop 6, after the default exec list"}},
-		"D2": {{After: login + 1, Label: "stop 6a, after the default login list"}, {After: exec + 1, Label: "stop 6, after the default exec list"}, {After: enable + 1, Label: "stop 5, after the enable line"}},
-	}[order]
-	if stops == nil {
-		return nil, fmt.Errorf("the probe knows orders D and D2, not %q", order)
-	}
-	for i := 1; i < len(stops); i++ {
-		if stops[i].After <= stops[i-1].After {
-			return nil, fmt.Errorf("order %s does not put %q after %q", order, stops[i].Label, stops[i-1].Label)
-		}
-	}
-	return stops, nil
-}
+// The checks of the stop-point pass: how an `enable` outcome is read, the enable tokens, and the grade of a cell of steps.
+// The cells themselves are in l98_stops_test.go; the pass came from the enable-order probe.
 
 // l98EnableResult is what an `enable` outcome (l96EnableFlow's) is called in a step: "in" when the level was raised,
 // "refused" for every way the router said no (note keeps which), "unknown" for a wait that ended or an answer it can't

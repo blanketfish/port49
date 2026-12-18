@@ -530,6 +530,9 @@ type l98Obs struct {
 
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt
+	// Resume is a resume cell's tries at pasting the whole file again, and ResumeStop the place the paste broke off.
+	Resume     []l98Attempt
+	ResumeStop string
 }
 
 // l98Step is one thing a cell looked at: a login, and what it got. Result is "in", "refused" or "unknown"; Level is the

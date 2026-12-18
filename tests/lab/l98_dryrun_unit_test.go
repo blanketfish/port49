@@ -16,7 +16,7 @@ import (
 // A dry run of everything the probe does before its first deploy, for both IOS XE images, starting as a real run starts
 // (`root` and `labYAML` empty). No docker, no sudo, no setcap. It also checks the level-1 password is a run secret: it is
 // never in the note's words.
-func TestL98EnableProbeDryRunBeforeTheFirstDeploy(t *testing.T) {
+func TestL98StopPassDryRunBeforeTheFirstDeploy(t *testing.T) {
 	for _, sel := range []string{"iosxe", "iosxe1718"} {
 		t.Run(sel, func(t *testing.T) {
 			tmp := l98DryRoot(t)
@@ -35,9 +35,9 @@ func TestL98EnableProbeDryRunBeforeTheFirstDeploy(t *testing.T) {
 				t.Fatalf("%s: %v %v", sel, rows, err)
 			}
 			v, e, l := l98Prepare(t, rows[0])
-			d2 := v.probeBegin()
-			if len(d2) != len(v.dLines) {
-				t.Errorf("D2 has %d lines, D %d", len(d2), len(v.dLines))
+			v.stopsBegin()
+			if old, err := l98OrderOldFor(v.lines); err != nil || len(old) != len(v.dLines) {
+				t.Errorf("the old order has %d lines, the new %d: %v", len(old), len(v.dLines), err)
 			}
 			// The config the probe's port49d runs: the port49 users have an enable token; the note's own facts replaced L98's.
 			if err := v.writeConfig(); err != nil {
@@ -54,8 +54,8 @@ func TestL98EnableProbeDryRunBeforeTheFirstDeploy(t *testing.T) {
 			if v.lvl1pw == "" || strings.Contains(v.n.mask("password "+v.lvl1pw), v.lvl1pw) {
 				t.Error("the level-1 password is empty or not masked")
 			}
-			note := strings.Replace(l98Notes[sel], "L98-", "L98-probe-", 1)
-			if note == l98Notes[sel] || !strings.HasPrefix(note, "L98-probe-") {
+			note := strings.Replace(l98Notes[sel], "L98-", "L98-stops-", 1)
+			if note == l98Notes[sel] || !strings.HasPrefix(note, "L98-stops-") {
 				t.Errorf("the probe's note would be %q", note)
 			}
 			if !slices.ContainsFunc(e.n.facts, func(s string) bool { return strings.HasPrefix(s, "Expected before the run.") }) {

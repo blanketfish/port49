@@ -1,0 +1,112 @@
+package lab
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// The stop-point pass: where in the new order a paste can stop, and what each login does there. The pure parts are here.
+
+// l98OrderOld is the table of l98OrderD with the enable line and the default login and exec lists swapped back: the enable
+// line right after the console block, ahead of the lists. It is the old position, for one comparison cell.
+var l98OrderOld = func() []*regexp.Regexp {
+	t := slices.Clone(l98OrderD)
+	t[3], t[4] = t[4], t[3]
+	return t
+}()
+
+// l98OrderOldFor returns the lines with the enable line ahead of the default login and exec lists.
+func l98OrderOldFor(lines []string) ([]string, error) { return l98OrderBy(lines, l98OrderOld) }
+
+// l98OldStop is the stop after the enable line in the old order.
+func l98OldStop(lines []string) (l98Stop, error) {
+	for i, ln := range lines {
+		if strings.HasPrefix(ln, "aaa authentication enable default") {
+			return l98Stop{After: i + 1, Label: "after the enable line, in the old order (the enable line ahead of the default lists)"}, nil
+		}
+	}
+	return l98Stop{}, fmt.Errorf("the old order has no enable line")
+}
+
+// l98StatesFor are the port49d states tried at stop i of l98DStopPoints. Before the default login list is in (the first
+// four stops) no list asks port49d for a login, so only up and stopped are tried; from the list on, port49d answering ERROR
+// is tried too.
+func l98StatesFor(i int) []string {
+	if i < 4 {
+		return []string{"up", "stopped"}
+	}
+	return []string{"up", "stopped", "error"}
+}
+
+// l98ErrorConsoleSummary answers the question under ERROR that matters most: is break-glass on the console in at level 15 at
+// every stop? It counts the proved "console, break-glass" steps in the ERROR state that arrived at level 15 and names each
+// stop where it did not, with what happened there.
+func l98ErrorConsoleSummary(steps []l98Step) string {
+	total, ok := 0, 0
+	var not []string
+	for _, s := range steps {
+		if !strings.Contains(s.Label, "port49d answering ERROR, console, break-glass") {
+			continue
+		}
+		total++
+		stop := strings.SplitN(s.Label, ", port49d", 2)[0]
+		switch {
+		case s.Result == "in" && s.Level == 15 && s.Proved:
+			ok++
+		case !s.Proved:
+			not = append(not, stop+" (state not shown)")
+		case s.Result == "in":
+			not = append(not, fmt.Sprintf("%s (in at level %d)", stop, s.Level))
+		default:
+			not = append(not, fmt.Sprintf("%s (%s)", stop, s.Result))
+		}
+	}
+	if total == 0 {
+		return "Break-glass on the console with port49d answering ERROR was not tried."
+	}
+	out := fmt.Sprintf("With port49d answering ERROR, break-glass on the console was in at level 15 at %d of %d stops", ok, total)
+	if len(not) > 0 {
+		out += "; not at: " + strings.Join(not, "; ")
+	}
+	return out + "."
+}
+
+// l98Attempt is one try at pasting the whole file again after a paste that broke off: who logged in, and what the paste did.
+type l98Attempt struct {
+	Who                      string
+	In                       bool
+	Level                    int
+	Why                      string // why it did not get in, or why it could not paste
+	Lines, Refused, NoAnswer int
+	First                    string // the first refused line, masked
+}
+
+// Finished is true when the whole file went in again: logged in, at a level that could paste it, every line accepted.
+func (a l98Attempt) Finished() bool {
+	return a.In && a.Why == "" && a.Lines > 0 && a.Refused == 0 && a.NoAnswer == 0
+}
+
+// l98ResumeWords says what each attempt did, in the order tried.
+func l98ResumeWords(atts []l98Attempt) string {
+	if len(atts) == 0 {
+		return "no attempt was made."
+	}
+	var out []string
+	for _, a := range atts {
+		switch {
+		case !a.In:
+			out = append(out, fmt.Sprintf("%s: not in (%s)", a.Who, a.Why))
+		case a.Why != "":
+			out = append(out, fmt.Sprintf("%s: in at level %d, but %s", a.Who, a.Level, a.Why))
+		case a.Finished():
+			out = append(out, fmt.Sprintf("%s: in at level %d, the whole file went in (%d lines)", a.Who, a.Level, a.Lines))
+		case a.Refused > 0:
+			out = append(out, fmt.Sprintf("%s: in at level %d, %d of %d lines refused, the first `%s`", a.Who, a.Level, a.Refused, a.Lines, a.First))
+		default:
+			out = append(out, fmt.Sprintf("%s: in at level %d, the paste did not finish (%d lines sent, %d unanswered)", a.Who, a.Level, a.Lines, a.NoAnswer))
+		}
+	}
+	return strings.Join(out, "; ") + "."
+}

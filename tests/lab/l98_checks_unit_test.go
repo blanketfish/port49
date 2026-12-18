@@ -2,13 +2,12 @@ package lab
 
 import (
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
 
-// The enable-order probe (stops 5, 6a and 6 of order D, and the same stops in order D2, the enable line after the default
-// login and exec lists). These are the pure parts; the cell that runs them is in l98_probe_test.go.
+// The checks of the stop-point pass (they came from the enable-order probe). These are the pure parts; the cells that run
+// them are in l98_stops_test.go.
 
 func probeIndex(t *testing.T, lines []string, prefix string) int {
 	t.Helper()
@@ -19,76 +18,6 @@ func probeIndex(t *testing.T, lines []string, prefix string) int {
 	}
 	t.Fatalf("no line starts with %q", prefix)
 	return -1
-}
-
-func TestL98OrderD2PutsTheEnableLineRightAfterTheDefaultLists(t *testing.T) {
-	for _, ref := range []string{"cisco_iosxe", "arista_eos"} {
-		file := l98Rendered(t, ref)
-		d, err := l98OrderDFor(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d2, err := l98OrderD2For(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(d2) != len(d) {
-			t.Fatalf("%s: D has %d lines and D2 %d", ref, len(d), len(d2))
-		}
-		a, b := slices.Clone(d), slices.Clone(d2)
-		slices.Sort(a)
-		slices.Sort(b)
-		if !slices.Equal(a, b) {
-			t.Errorf("%s: D2 is not the same lines as D", ref)
-		}
-		en, ex := probeIndex(t, d2, "aaa authentication enable default"), probeIndex(t, d2, "aaa authorization exec default")
-		if en != ex+1 {
-			t.Errorf("%s: the enable line is at %d and the default exec list at %d: not adjacent", ref, en, ex)
-		}
-		if first := probeIndex(t, d2, "aaa accounting "); first < en {
-			t.Errorf("%s: accounting (%d) comes before the enable line (%d)", ref, first, en)
-		}
-		// In D the enable line comes before the default login list.
-		if probeIndex(t, d, "aaa authentication enable default") > probeIndex(t, d, "aaa authentication login default") {
-			t.Errorf("%s: order D no longer puts the enable line before the default login list", ref)
-		}
-	}
-}
-
-func TestL98ProbeStops(t *testing.T) {
-	file := l98Rendered(t, "cisco_iosxe")
-	d, _ := l98OrderDFor(file)
-	d2, _ := l98OrderD2For(file)
-	for _, tc := range []struct {
-		order string
-		lines []string
-		want  []string // the line each stop comes after
-	}{
-		{"D", d, []string{"aaa authentication enable default", "aaa authentication login default", "aaa authorization exec default"}},
-		{"D2", d2, []string{"aaa authentication login default", "aaa authorization exec default", "aaa authentication enable default"}},
-	} {
-		stops, err := l98ProbeStops(tc.order, tc.lines)
-		if err != nil {
-			t.Fatalf("%s: %v", tc.order, err)
-		}
-		if len(stops) != 3 {
-			t.Fatalf("%s: %d stops", tc.order, len(stops))
-		}
-		for i, s := range stops {
-			if got := tc.lines[s.After-1]; !strings.HasPrefix(got, tc.want[i]) {
-				t.Errorf("%s stop %d (%s) comes after %q, want a line starting %q", tc.order, i, s.Label, got, tc.want[i])
-			}
-			if i > 0 && s.After <= stops[i-1].After {
-				t.Errorf("%s: stops are not in order", tc.order)
-			}
-		}
-	}
-	if _, err := l98ProbeStops("D3", d); err == nil {
-		t.Error("an order the probe does not know must be an error")
-	}
-	if _, err := l98ProbeStops("D", []string{"aaa new-model"}); err == nil {
-		t.Error("a file with none of the lines must be an error")
-	}
 }
 
 func probeObs(steps ...l98Step) l98Obs {
@@ -133,7 +62,7 @@ func TestGradeL98Probe(t *testing.T) {
 
 // The lab part is not run by unit tests, so the rules it must keep are read from its source.
 func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
-	raw, err := os.ReadFile("l98_probe_test.go")
+	raw, err := os.ReadFile("l98_stops_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,8 +96,23 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 	if b := body("probeEnable"); !strings.Contains(b, "l98EnableResult(outcome)") || !strings.Contains(b, "session lowered with `disable`") {
 		t.Error("probeEnable no longer reads the outcome through l98EnableResult and says when it lowered the session")
 	}
-	if b := body("probeBegin"); !strings.Contains(b, "v.n.facts = nil") || !strings.Contains(b, "l98ProbeEnableSeeds(") {
-		t.Error("probeBegin must give the note its own opening facts and the port49 users their enable tokens")
+	if b := body("stopsBegin"); !strings.Contains(b, "v.n.facts = nil") || !strings.Contains(b, "l98ProbeEnableSeeds(") || !strings.Contains(b, "l98StopsExpected") {
+		t.Error("stopsBegin must give the note its own opening facts, the expected results, and the port49 users their enable tokens")
+	}
+	// The device's words carry the check they belong to.
+	if b := body("probeEnable"); !strings.Contains(b, "v.x.curID = label") {
+		t.Error("probeEnable no longer names the check in the device's words")
+	}
+	if b := body("probeSSH"); !strings.Contains(b, "v.x.curID = label") {
+		t.Error("probeSSH no longer names the check in the device's words")
+	}
+	// The ERROR state is tried from the default login list on, and a result row starts with its words.
+	if b := body("finishStops"); !strings.Contains(b, `"%s: %s", l98StepWords(s), s.Label`) || !strings.Contains(b, `"In short: "`) {
+		t.Error("finishStops no longer starts each row with its result or puts the conclusion first")
+	}
+	// A resume pastes the WHOLE file again, never only the rest.
+	if b := body("resumeOn"); !strings.Contains(b, "v.paste(c, v.dLines, &ao)") {
+		t.Error("resumeOn no longer pastes the whole file")
 	}
 	if b := body("probeState"); !strings.Contains(b, `"console, wrong password", v.x.wrong, true`) {
 		t.Error("the console's wrong password is no longer a step that must be refused")
@@ -178,9 +122,11 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		t.Error("probeEnable no longer drops to level 1 before `enable`")
 	}
 	// Each state change waits until port49 records the router asking again; the counter starts over with new tokens.
-	if b := body("probeStop"); !strings.Contains(b, "v.waitAsking()") || !strings.Contains(b, "v.portLogins = 0") ||
-		strings.Index(b, `v.probeState(o, c, st, "up")`) > strings.Index(b, `v.probeState(o, c, st, "stopped")`) {
-		t.Error("probeStop must check up, then stopped, then restart port49d, reset the port49 users and wait for the router to ask again")
+	if b := body("stopStates"); !strings.Contains(b, "v.waitAsking()") || !strings.Contains(b, "v.portLogins = 0") || !strings.Contains(b, `v.x.enter("up")`) || !strings.Contains(b, "v.x.faultOn = false") {
+		t.Error("stopStates must run each state, then bring port49d up, reset the port49 users and wait for the router to ask again")
+	}
+	if b := body("cellStops"); !strings.Contains(b, "l98StatesFor") {
+		t.Error("cell S no longer takes its states from l98StatesFor")
 	}
 	// The state is shown by port49's own records, as G and Dstop do.
 	if b := body("probeState"); !strings.Contains(b, "l98StepProved(need,") {
