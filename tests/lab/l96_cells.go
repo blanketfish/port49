@@ -1,6 +1,7 @@
 package lab
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -157,21 +158,22 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 			switch {
 			case o.Who == "low" && o.WrongSecret && o.Lines == "new+"+id:
 				switch c := cells[i]; {
-				case !l96Measured(c):
-					wrongs = append(wrongs, id+" not measured ("+c.Why+")")
-				case c.Outcome == "wrong_secret_accepted":
+				// An accepted secret warns whether or not the cell's state was proved: the device took it.
+				case o.Enable == "raised":
 					wrongs = append(wrongs, id+" ACCEPTED it")
 					warns = append(warns, "WARNING: under "+id+" the level-1 account reached privileged mode with a wrong enable secret")
+				case !l96Measured(c):
+					wrongs = append(wrongs, id+" not measured ("+c.Why+")")
 				default:
 					wrongs = append(wrongs, id+" refused")
 				}
 			case o.Who == "port49_user" && o.Lines == "new+"+id:
 				switch c := cells[i]; {
-				case !l96Measured(c):
-					users = append(users, "under "+id+": not measured ("+c.Why+")")
-				case c.Outcome == "secret_accepted" || c.Outcome == "raised_below_15":
+				case o.Enable == "raised":
 					users = append(users, "under "+id+": the secret was ACCEPTED")
 					warns = append(warns, "WARNING: under "+id+" a port49 user's enable took the local secret over SSH during ERROR")
+				case !l96Measured(c):
+					users = append(users, "under "+id+": not measured ("+c.Why+")")
 				case c.Outcome == "secret_refused":
 					users = append(users, "under "+id+": secret refused")
 				default:
@@ -187,6 +189,78 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 		out = append(out, "port49 user over SSH with the local secret during ERROR "+strings.Join(users, ", "))
 	}
 	return strings.Join(append(out, warns...), ". ")
+}
+
+// l96RunResult says what `go test` reports for a graded run. A NOT MEASURED row is a skip only when the one thing
+// missing is the console of an image that has none; any other NOT MEASURED (a lost admin path, an unread level) fails.
+func l96RunResult(g l96Grade, hasConsole bool) (skip, fail bool) {
+	if g.Verdict != l96NotMeasured {
+		return false, false
+	}
+	if !hasConsole && g.OnlyConsoleMissing {
+		return true, false
+	}
+	return false, true
+}
+
+// l96NoSessionByError is true when an SSH login that never reached a prompt was refused by the device with its own
+// words, under ERROR, as port49's record shows: all three are needed. said is the harness's error text, which holds
+// what the device sent.
+func l96NoSessionByError(node, said string, records []string) bool {
+	if !strings.Contains(said, "Authorization denied") {
+		return false
+	}
+	tail := said
+	if i := strings.Index(said, "what it said was:"); i >= 0 {
+		tail = said[i+len("what it said was:"):]
+	}
+	if l96EndKind(node, tail) != "" {
+		return false // a prompt followed the words: a session opened
+	}
+	if len(records) == 0 {
+		return false
+	}
+	for _, r := range records {
+		if _, reason := l96Verdict(r); reason != "store_unavailable" {
+			return false
+		}
+	}
+	return true
+}
+
+// l96DefaultListIsNew is true when the readback holds the NEW default enable line, once and alone; a console list
+// beside it does not count.
+func l96DefaultListIsNew(platform, raw string) bool {
+	shown, _ := l96ReadLine(l96EnableLine(platform, "new"), raw)
+	return shown
+}
+
+// l96UndoPlain is the undo EOS may want if it refuses the `local` forms: the console lists removed by name.
+func l96UndoPlain(id string) []string {
+	switch id {
+	case "EC":
+		return []string{"no aaa authentication enable console"}
+	case "EL":
+		return []string{"no aaa authentication login console", "no aaa authentication enable console"}
+	}
+	return nil
+}
+
+// l96UndoWithFallback pushes a candidate's undo. If the device's parser refuses the `local` forms it tries the
+// plain `no` forms, and form says which worked. Any other failure is returned as it is.
+func l96UndoWithFallback(id string, push func(...string) error) (form string, err error) {
+	_, undo := l96CandidateLines(id)
+	if err = push(undo...); err == nil {
+		return strings.Join(undo, "; "), nil
+	}
+	alt := l96UndoPlain(id)
+	if alt == nil || !strings.Contains(err.Error(), "was refused") {
+		return "", err
+	}
+	if err2 := push(alt...); err2 != nil {
+		return "", errors.Join(err, err2)
+	}
+	return strings.Join(alt, "; ") + " (the `local` forms were refused)", nil
 }
 
 // l96EOSCandidateIDs are the EOS console candidates, in the order they are measured.
