@@ -31,9 +31,11 @@ The package makes the user `port49-inventory` and the directories. On the servic
 | `/etc/port49/policy.yaml` | `root:root` 0644 | port49d's policy. If port49d runs on other hosts, roll the file out to this one too. |
 
 **The certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will use in the
-URL. They then trust it without a setting, and they show the service the certificates they already have.
+URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a setting, and they show it the certificates they already have.
 
-Put the token in its file without showing it in the shell's history:
+**The firewall.** The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.
+
+**The token.** Put it in its file without showing it in the shell's history:
 
 ```sh
 sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/netbox-token
@@ -71,11 +73,15 @@ matches, so its logins fail.
 ```sh
 sudo -u port49-inventory port49-inventory check-config
 sudo systemctl enable --now port49-inventory
-port49-inventory healthcheck --ready
+until port49-inventory healthcheck --ready; do sleep 5; done
 sudo journalctl -u port49-inventory -b | grep 'published bundle'
 ```
 
-`check-config` ends with `the offline checks pass`. The log line says how many devices came:
+`check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
+thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says
+what failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
+
+The log line says how many devices came:
 
 ```text
 port49-inventory: sync (startup): published bundle 1 (sha256:...): first bundle: +412 device(s); 0 quarantined
@@ -87,8 +93,8 @@ Compare the number with the one in NetBox. To see devices that were left out, an
 sudo port49-inventory sync --show-left-out
 ```
 
-If there is no such line, the log says what failed. The service tries again after 5 minutes. To try at once, run
-`sudo port49-inventory sync`.
+If it prints that a platform is unknown, port49 doesn't know the name that NetBox has for it, and logins there get no privilege level. Give the
+name port49's own in [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases), and restart the service.
 
 ## 5. Moving from an inventory file {#moving-from-a-file}
 
@@ -104,10 +110,10 @@ Skip this on a new install.
 2. Compare the two lists. On a port49d host:
 
     ```sh
-    sudo port49 inventory export --service https://port49-inventory.example.com:8445 \
+    sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
       --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-      --verify-key /etc/port49/inventory-signing.pub --out netbox.yaml
-    sudo port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
+      --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
+    port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
       /etc/port49/inventory.yaml netbox.yaml
     ```
 
@@ -141,9 +147,12 @@ Then, on one host after the other:
 sudo -u port49d port49d check-config
 sudo -u port49-broker port49-broker check-config
 sudo systemctl restart port49d port49-broker
-port49d healthcheck --ready && port49-broker healthcheck --ready
+until port49d healthcheck --ready && port49-broker healthcheck --ready; do sleep 5; done
 curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
 ```
+
+The `until` line ends within about a minute. If it goes on for longer, stop it with Ctrl-C and read `sudo journalctl -u port49d -b` and
+`sudo journalctl -u port49-broker -b`.
 
 The last command prints a number above 0 for both when they have the devices from NetBox. That takes up to 30 seconds. On a new install,
 port49d opens its TACACS+ ports and the broker its API only then.
@@ -190,9 +199,15 @@ You need no certificate on this host. To do it from another computer, see
 ## Replacing etcd's CA {#replacing-etcds-ca}
 
 port49-inventory checks port49d's and the broker's certificates with etcd's CA, and they check its certificate with the same one. So
-port49-inventory needs the new CA before any of these certificates changes:
+port49-inventory needs the new CA before any of these certificates changes.
 
-1. Put both CA certificates, the old and the new one, into `/etc/port49/etcd/ca.pem` on every port49 host, and restart port49-inventory, port49d
-   and the broker. etcd's members need both too, in their `trusted-ca-file`.
-2. Replace the certificates of etcd's members, port49d, the broker and port49-inventory.
-3. When none from the old CA is left, take it out of the files, and restart them again.
+!!! warning "Finish before the old CA expires"
+    port49d and the broker don't start while `ca.pem` has an expired CA in it, even beside a valid one.
+
+Restart only one host, or one etcd member, at a time:
+
+1. **Trust both CAs.** Put both certificates, the old and the new one, into `trusted-ca-file` of each etcd member and into
+   `/etc/port49/etcd/ca.pem` on every port49 host. Restart etcd's members, then port49-inventory, port49d and the broker.
+2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
+   they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
+3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.

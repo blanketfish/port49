@@ -116,6 +116,14 @@ func inventoryCell(t *testing.T, u stack) {
 	taken(2)
 	login("on a device that only NetBox has", "leaf-01")
 
+	// The comparison of the old file with NetBox's devices. Only port49d may read its key, so root can't export.
+	b.sh("sudo -u port49d port49 inventory export --service https://localhost:8445 --ca /etc/port49/etcd/ca.pem " +
+		"--cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem --verify-key /etc/port49/inventory-signing.pub > /root/netbox.yaml")
+	diff := b.sh("port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml /etc/port49/inventory.yaml /root/netbox.yaml")
+	if !strings.Contains(diff, "device removed smoke1") || !strings.Contains(diff, "ok: port49d would take the new inventory") {
+		t.Fatalf("the diff must name smoke1 and accept the move: %s", filter(diff))
+	}
+
 	// Four devices get another address: one more than the limit, so the service holds them until someone allows it.
 	for i := 2; i <= 5; i++ {
 		nb.SetAddr(i, fmt.Sprintf("10.5.9.%d/32", i))

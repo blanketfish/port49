@@ -436,7 +436,7 @@ If many devices would get another shared key or address, or move between TCP and
 Example:
 
 ```sh
-port49 inventory sync --service https://port49-inventory.example.com:8443 \
+port49 inventory sync --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
@@ -466,7 +466,7 @@ The other commands can then use the file as --inventory. Nothing is written if t
 Example:
 
 ```sh
-port49 inventory export --service https://port49-inventory.example.com:8443 \
+port49 inventory export --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem \
   --verify-key signing.pub --out inventory.yaml
 ```

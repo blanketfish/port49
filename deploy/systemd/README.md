@@ -29,10 +29,10 @@ The verify command prints `Verification succeeded`. The package creates the thre
 
 ```sh
 systemctl list-unit-files 'port49*'
-id port49d && id port49-broker
+id port49d && id port49-broker && id port49-inventory
 ```
 
-All three units show `disabled`, and `id` prints both users.
+All three units show `disabled`, and `id` prints the three users.
 
 ## 2. Install etcd
 
