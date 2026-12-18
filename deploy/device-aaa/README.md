@@ -54,9 +54,9 @@ For IOS XE and EOS. On a device that doesn't use port49 yet:
 6. Log in over SSH as a port49 user, and save with `write memory`. On IOS XE break-glass can save too, but only on the
    console. Once port49 serves the device, it refuses break-glass's commands over SSH, also in the session you pasted in.
 
-On a device that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole
-paste was measured only after a paste that had broken off, not on a device that already had a finished file. If you have no such
-login, do the next steps.
+On a device that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was
+measured only after a paste that had broken off, not on a device that already had a finished file. If you have no such login,
+do the next steps.
 
 ### Locked out partway
 
@@ -65,9 +65,10 @@ the whole file again. The switch can stay in the inventory. If the prompt ends i
 asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line (L98).
 
 On IOS XE, log in again, type `configure terminal`, and paste the whole file again. For the `-tls` file, start at
-`aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in the inventory, and port49d can keep running. Use a port49 login over SSH that may
-configure the router, which works once the default exec list is in, or break-glass on the console. This was measured on
-17.13.01a, each login at two places where the paste had stopped (L98).
+`aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in
+the inventory, and port49d can keep running. Use a port49 login over SSH that may configure the router, which works once the
+default exec list is in, or break-glass on the console. This was measured on 17.13.01a, each login at two places where the
+paste had stopped (L98).
 
 Without such a login or console:
 
