@@ -124,6 +124,8 @@ type l96Env struct {
 	// words in the note (L97).
 	levelTail      string
 	recordRefusals bool
+	// helpTexts holds what each `?` question of helpFor answered, by question (L97 reads the method words from it).
+	helpTexts map[string]string
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -1184,6 +1186,10 @@ func (x *l96Env) helpFor(qs []string) {
 		for _, q := range qs {
 			text, readErr, clearErr := l96AskHelp(c, q, 30*time.Second)
 			x.wordsMax("`"+q+"?` help", text, 2500)
+			if x.helpTexts == nil {
+				x.helpTexts = map[string]string{}
+			}
+			x.helpTexts[q] = text
 			if readErr != nil {
 				x.n.fact("help `" + q + "?` could not be read: " + x.say(readErr.Error()))
 			} else {

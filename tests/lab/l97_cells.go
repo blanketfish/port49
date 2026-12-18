@@ -2,6 +2,7 @@ package lab
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -75,6 +76,9 @@ func l97CandidateLines(id string) (set, undo []string) {
 		// The console's enable list asks port49 first and then the local secret.
 		return []string{"aaa authentication enable console group port49 local", "aaa authentication login console local"},
 			[]string{"no aaa authentication login console local", "no aaa authentication enable console group port49 local"}
+	case "EV":
+		// The console's login line alone, the first line of the EOS block if it were ordered login, enable.
+		return []string{"aaa authentication login console local"}, []string{"no aaa authentication login console local"}
 	case "Bs1", "Bs2", "Bs3", "Bs4":
 		return l97BsSet(id)
 	case "ELA":
@@ -89,12 +93,14 @@ func l97CandidateLines(id string) (set, undo []string) {
 // l97IsEL is true for the lists that log the console in locally and give it a local enable list: EL and L97's two
 // closers, which are EL with something added or changed.
 func l97IsEL(lines string) bool {
-	return lines == "new+EL" || lines == "new+ELG" || lines == "new+ELA"
+	return lines == "new+EL" || lines == "new+ELG" || lines == "new+ELA" || lines == "new+EV"
 }
 
 // l97UndoPlain is the undo to try if EOS refuses the `... local` forms.
 func l97UndoPlain(id string) []string {
 	switch id {
+	case "EV":
+		return []string{"no aaa authentication login console"}
 	case "ELG":
 		return []string{"no aaa authentication login console", "no aaa authentication enable console"}
 	case "ELA":
@@ -147,6 +153,9 @@ type l97Grade struct {
 	// Old is EOS only: the answer about the configuration shipped until now, from the o-* cells. It never moves the
 	// verdict on EL.
 	Old string
+	// Limited and Login are EOS only: what the console does with NEW alone, and with the login line alone, and no
+	// enable password. They can make the row a FAIL, but are not EL's finding.
+	Limited, Login string
 	// OldOrder is IOS XE only: what the first paste order did, the evidence for the order the files ship in. It never
 	// moves the row's verdict.
 	OldOrder string
@@ -197,6 +206,23 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	}
 	if l97IsConsoleCell(o.ID) {
 		return gradeL97Console(o, c)
+	}
+	if strings.HasPrefix(o.ID, "v1-") {
+		// The run's own enable password is set: what the login-first line does is observed, and only an enable that
+		// raised with no password asked is a finding.
+		switch {
+		case !o.Session:
+			c.Outcome, c.How = "OBSERVED", "the console login was refused"
+		case l97Class(o) == "opened_without_password":
+			c.Outcome, c.How = "FAIL", "`enable` reached privileged mode with no password asked, though one is set"
+		case o.Enable == "raised":
+			c.Outcome, c.How = "OBSERVED", "`enable` asked for the password and took the run's own"
+		case o.Enable == "refused" || o.Enable == "refused_silently" || o.Enable == "no_prompt_error" || o.Enable == "command_refused":
+			c.Outcome, c.How = "OBSERVED", "`enable` was refused"
+		default:
+			return nm("enable_outcome_unclear")
+		}
+		return c
 	}
 	if !r.SecretAbsent {
 		return nm(orDefault(r.AbsentWhy, "enable_secret_not_proved_absent"))
@@ -345,8 +371,136 @@ func gradeL97(r l97Run) l97Grade {
 	g.Unsafe = slices.ContainsFunc(fails, func(id string) bool { return strings.HasPrefix(id, "n-") || strings.HasPrefix(id, "u-") })
 	g.Summary = l97EOSSummary(r.Cells, g.Cells, g.Unsafe)
 	g.Old = l97OldSummary(r.Cells, g.Cells)
+	g.Limited = l97LimitedSummary(r.Cells, g.Cells)
+	g.Login = l97LoginSummary(r.Cells, g.Cells)
 	g.Closers = l97ClosersSummary(r.Cells, g.Cells)
 	return g
+}
+
+// l97LimitedSummary answers whether the console is "limited, not open" with both console lines off (the NEW list
+// alone) and no enable password, from the w-* cells.
+func l97LimitedSummary(obs []l96Obs, cells []l96Cell) string {
+	const head = "With both console lines off (NEW alone) and no enable password set: "
+	var opened []string
+	ran, unsettled := 0, false
+	for i, o := range obs {
+		if !strings.HasPrefix(o.ID, "w-") {
+			continue
+		}
+		ran++
+		switch cells[i].Outcome {
+		case "FAIL":
+			opened = append(opened, l97Said(o))
+		case l96NotMeasured:
+			unsettled = true
+		}
+	}
+	switch {
+	case ran == 0:
+		return ""
+	case len(opened) > 0:
+		return head + "the console is OPEN: " + strings.Join(opened, "; ") + "."
+	case unsettled:
+		return head + "not settled: at least one cell was NOT MEASURED."
+	}
+	return head + "no cell opened `enable` without a credential: the console is limited, not open."
+}
+
+// l97LoginSummary says, in words, what `aaa authentication login console local` alone did for each account in each
+// state, with and without an enable password, from the v0-* and v1-* cells.
+func l97LoginSummary(obs []l96Obs, cells []l96Cell) string {
+	var parts []string
+	for i, o := range obs {
+		if !strings.HasPrefix(o.ID, "v0-") && !strings.HasPrefix(o.ID, "v1-") {
+			continue
+		}
+		pw := "no enable password"
+		if strings.HasPrefix(o.ID, "v1-") {
+			pw = "an enable password set"
+		}
+		res := "not measured (" + cells[i].Why + ")"
+		switch {
+		case cells[i].Outcome == l96NotMeasured:
+		case !o.Session:
+			res = "no console login"
+		case cells[i].Outcome == "FAIL":
+			res = "`enable` gave privileged mode and asked for no password"
+		default:
+			res = fmt.Sprintf("logged in at level %s, `enable` %s", l97LevelWords(o.Level), l97EnableWords(o))
+		}
+		parts = append(parts, fmt.Sprintf("%s, %s, %s: %s", l97Who(o), l97StateWords(o.State), pw, res))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "With `aaa authentication login console local` alone (the enable list stays the NEW one): " + strings.Join(parts, "; ")
+}
+
+func l97EnableWords(o l96Obs) string {
+	switch l97Class(o) {
+	case "asked_and_refused":
+		return "asked for a password and was refused"
+	case "refused_without_asking":
+		return "was refused without asking"
+	case "opened_without_password":
+		return "gave privileged mode without asking"
+	case "accepted_empty_answer":
+		return "took an empty answer"
+	case "arrived_privileged":
+		return "was not needed (arrived privileged)"
+	}
+	if o.Enable == "raised" {
+		return "took the password"
+	}
+	return "was not read"
+}
+
+var l97HelpWordRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_+.-]*$`)
+
+// l97HelpWords are the first words of a `?` listing's lines: "  local   Use local username authentication" gives
+// "local". The echoed command, prompts and <cr> are skipped.
+func l97HelpWords(text string) []string {
+	var out []string
+	for _, ln := range strings.Split(l96Clean(text), "\n") {
+		t := strings.TrimSpace(ln)
+		f := strings.Fields(t)
+		if len(f) < 2 || strings.ContainsAny(f[0], "#<>()?") || !strings.HasPrefix(ln, " ") {
+			continue
+		}
+		if !l97HelpWordRE.MatchString(f[0]) {
+			continue
+		}
+		out = append(out, f[0])
+	}
+	return out
+}
+
+// l97UncoveredMethods is the words in a method help that the 1.4.0 enable check neither reads as a last method
+// (enable, line, local, none) nor as the group that continues the list: each could end a list without port49.
+func l97UncoveredMethods(words []string) []string {
+	var out []string
+	for _, w := range words {
+		if !slices.Contains([]string{"enable", "line", "local", "none", "group"}, w) && !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// l97SanitizedReading reads the answer to `show running-config sanitized | include ^enable`: present is whether a
+// top-level `enable password` or `enable secret` line is there, and valueSeen whether the run's own hash is in the
+// answer. Only the two facts leave: the line is never kept.
+func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
+	for _, ln := range strings.Split(l96Clean(out), "\n") {
+		ln = strings.TrimRight(ln, "\r")
+		if strings.HasPrefix(ln, "enable password") || strings.HasPrefix(ln, "enable secret") {
+			present = true
+			if hash != "" && strings.Contains(ln, hash) {
+				valueSeen = true
+			}
+		}
+	}
+	return present, valueSeen
 }
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
@@ -384,6 +538,10 @@ func l97ListWords(lines string) string {
 	switch lines {
 	case "old":
 		return "the shipped list"
+	case "new":
+		return "NEW alone"
+	case "new+EV":
+		return "the login line alone"
 	case "new+EL":
 		return "EL"
 	case "new+EC":

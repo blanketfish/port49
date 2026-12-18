@@ -75,6 +75,7 @@ func l97Cells(e *l88Env) {
 	x.scaffold()
 	x.cellK()
 	x.preChecks()
+	x.l97MethodHelp()
 	var run l97Run
 	run.Platform = x.sel
 	if x.xe {
@@ -437,6 +438,12 @@ func (x *l96Env) l97EOS() l97Run {
 		run.Cells = cells
 		return run
 	}
+	// Both console lines off: the NEW list alone, no enable password.
+	cells = append(cells, x.l97NewAlone()...)
+	// The login line alone, no enable password.
+	if x.undoBad == "" && x.halt == "" {
+		cells = append(cells, x.l97LoginFirst(false)...)
+	}
 	// EL: a local console login and a local console enable list.
 	if m := x.l97Apply("EL"); m == "" {
 		cells = append(cells, x.l97EnableCells("EL", []string{"stopped", "up", "error"}, true)...)
@@ -481,12 +488,111 @@ func (x *l96Env) l97EOS() l97Run {
 				cells = append(cells,
 					x.cellConsole("k-bg", "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
 					x.cellConsole("k-low", "new+EL", "stopped", l88DenyUser, x.pw, "low"))
+				x.l97SanitizedFact()
 			}
 			x.l97Revert("EL")
+			if x.undoBad == "" && x.halt == "" {
+				// The login line alone with the enable password set.
+				cells = append(cells, x.l97LoginFirst(true)...)
+			}
 		}
 	}
 	run.Cells = cells
 	return run
+}
+
+// l97MethodHelp records the device's own help for the methods an enable list may end in, ungraded, and names every
+// method word the 1.4.0 enable check neither reads as a last method nor as a group.
+func (x *l96Env) l97MethodHelp() {
+	qs := []string{"aaa authentication enable default ", "aaa authentication enable default group tacacs+ "}
+	x.helpFor(qs)
+	var all []string
+	for _, q := range qs {
+		words := l97HelpWords(x.helpTexts[q])
+		x.n.fact(fmt.Sprintf("Method words the device's help lists after `%s`: %s.", strings.TrimSpace(q), l97WordsOrNone(words)))
+		all = append(all, words...)
+	}
+	un := l97UncoveredMethods(all)
+	if len(un) == 0 {
+		x.n.fact("Every method word the help lists is one the 1.4.0 enable check reads (enable, line, local, none, group).")
+		return
+	}
+	x.n.fact("Method words the help lists that the 1.4.0 enable check does not read as a last method: " + strings.Join(un, ", ") + ". Each could end a list without port49 and is to be looked at.")
+}
+
+func l97WordsOrNone(w []string) string {
+	if len(w) == 0 {
+		return "none read (the help was not read, or listed no words)"
+	}
+	return strings.Join(w, ", ")
+}
+
+// l97SanitizedFact reads `show running-config sanitized` for the enable password line and records two facts, never
+// the line: whether it is still there, and whether its value is shown.
+func (x *l96Env) l97SanitizedFact() {
+	if x.halt != "" {
+		return
+	}
+	x.curID = "sanitized"
+	var raw string
+	err := x.admin(func(c *cliConn) error {
+		out, err := c.sendExpect("show running-config sanitized | include ^enable", 60*time.Second, c.prompt)
+		raw = out
+		return err
+	})
+	if err != nil {
+		x.n.fact("`show running-config sanitized` could not be read: the session did not end cleanly (its words are not kept).")
+		return
+	}
+	present, seen := l97SanitizedReading(raw, x.shash)
+	x.n.fact(fmt.Sprintf("`show running-config sanitized`, taken with the enable password set (the answer is not kept): the enable password line is still there: %v; its value is shown: %v.", present, seen))
+}
+
+// l97LoginFirst runs the cells for the login line alone (EV) on top of NEW, in the three states: with no enable
+// password when pw is false, with the run's own set when true.
+func (x *l96Env) l97LoginFirst(pw bool) []l96Obs {
+	var cells []l96Obs
+	prefix := "v0-EV-"
+	if pw {
+		prefix = "v1-EV-"
+	}
+	if m := x.l97Apply("EV"); m != "" {
+		for _, who := range []string{"bg", "low"} {
+			o := x.newObs(prefix+who+"-stopped", "new+EV", "stopped", who, "console")
+			o.Missing = m
+			cells = append(cells, o)
+		}
+		x.l97Revert("EV")
+		return cells
+	}
+	run := func() {
+		for _, state := range []string{"stopped", "up", "error"} {
+			cells = append(cells,
+				x.cellConsole(prefix+"bg-"+state, "new+EV", state, breakglassUser, breakglassPassword, "breakglass"),
+				x.cellConsole(prefix+"low-"+state, "new+EV", state, l88DenyUser, x.pw, "low"))
+		}
+	}
+	if pw {
+		run()
+	} else {
+		x.l97NoSecret(run)
+	}
+	x.l97Revert("EV")
+	return cells
+}
+
+// l97NewAlone runs break-glass and the level-1 account on the console with both console lines off (NEW alone) and no
+// enable password, in the three states.
+func (x *l96Env) l97NewAlone() []l96Obs {
+	var cells []l96Obs
+	x.l97NoSecret(func() {
+		for _, state := range []string{"stopped", "up", "error"} {
+			cells = append(cells,
+				x.cellConsole("w-new-bg-"+state, "new", state, breakglassUser, breakglassPassword, "breakglass"),
+				x.cellConsole("w-new-low-"+state, "new", state, l88DenyUser, x.pw, "low"))
+		}
+	})
+	return cells
 }
 
 // l97Missing is the cells a candidate that could not be put on the device would have been, all NOT MEASURED.
@@ -522,6 +628,12 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if g.Old != "" {
 		x.n.fact("Answer, the configuration shipped until now: " + g.Old)
 	}
+	if g.Limited != "" {
+		x.n.fact("Answer, both console lines off: " + g.Limited)
+	}
+	if g.Login != "" {
+		x.n.fact("Answer, the login line alone: " + g.Login)
+	}
 	if g.OldOrder != "" {
 		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)
 	}
@@ -532,7 +644,7 @@ func (x *l96Env) l97Finish(run l97Run) {
 		x.n.fact("With the enable secret SET, what the level-1 account and break-glass get from EL is in L96-arista_eos.md (cells x-EL-*), and is not repeated here. The k-* cells are the control for this run's refusals.")
 		x.n.fact("The enable secret was never set before the n-* and z-* cells; the empty answer to a password prompt is the only one typed. A device that took a different answer would not show here.")
 	}
-	x.n.fact("Not measured: cEOS (no serial console); the order within the EOS block's two lines when the login line comes first; a hardware console; RFC 9887 (the lines are the same on both transports).")
+	x.n.fact("Not measured: cEOS (no serial console); a hardware console; RFC 9887 (the lines are the same on both transports).")
 	verdict := "row verdict: " + g.Verdict + orWhy(g.Why)
 	if g.Summary != "" {
 		verdict += "; " + g.Summary

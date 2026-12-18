@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"slices"
 	"strings"
 	"testing"
@@ -679,5 +681,132 @@ func TestL97NoteAndCaptureNames(t *testing.T) {
 	}
 	if l97CaptureName("eos") != "L97" || l97CaptureName("iosxe1718") != "L97-iosxe1718" {
 		t.Fatalf("capture names: %q %q", l97CaptureName("eos"), l97CaptureName("iosxe1718"))
+	}
+}
+
+// The device's `?` help names the methods an enable list may end in. A word the 1.4.0 check neither reads as a last
+// method (enable, line, local, none) nor passes as a group is reported, since it could let someone in without port49.
+func TestL97HelpWordsAndWhatTheCheckMisses(t *testing.T) {
+	const iosxe = "xe1(config)#aaa authentication enable default ?\r\n" +
+		"  cache         Use Cached-group\r\n  enable        Use enable password for authentication.\r\n" +
+		"  group         Use Server-group\r\n  krb5          Use Kerberos 5 authentication.\r\n" +
+		"  line          Use line password for authentication.\r\n  local         Use local username authentication.\r\n" +
+		"  local-case    Use case-sensitive local username authentication\r\n" +
+		"  none          NO authentication.\r\nxe1(config)#aaa authentication enable default "
+	words := l97HelpWords(iosxe)
+	want := []string{"cache", "enable", "group", "krb5", "line", "local", "local-case", "none"}
+	if !slices.Equal(words, want) {
+		t.Fatalf("words %q, want %q", words, want)
+	}
+	if got := l97UncoveredMethods(words); !slices.Equal(got, []string{"cache", "krb5", "local-case"}) {
+		t.Fatalf("uncovered %q", got)
+	}
+	const eos = "leaf1(config)#aaa authentication enable default ?\r\n  group  Use Server-group\r\n  local  Use local database\r\n" +
+		"  none   NO authentication\r\n<cr>\r\nleaf1(config)#aaa authentication enable default "
+	if w := l97HelpWords(eos); !slices.Equal(w, []string{"group", "local", "none"}) || len(l97UncoveredMethods(w)) != 0 {
+		t.Fatalf("eos: %q %q", w, l97UncoveredMethods(w))
+	}
+	if len(l97HelpWords("")) != 0 || len(l97HelpWords("leaf1(config)#")) != 0 {
+		t.Fatal("no help, no words")
+	}
+}
+
+// What `show running-config sanitized | include ^enable` says about the password line, as two facts: it is there, and
+// its value is shown. The line itself is never returned.
+func TestL97SanitizedReading(t *testing.T) {
+	h := sentinelHash(t)
+	cases := []struct {
+		name, out          string
+		present, valueSeen bool
+	}{
+		{"masked", "show running-config sanitized | include ^enable\r\nenable password sha512 <removed>\r\nleaf1#", true, false},
+		{"shown", "enable password sha512 " + h + "\r\nleaf1#", true, true},
+		{"gone", "show running-config sanitized | include ^enable\r\nleaf1#", false, false},
+		{"secret spelling", "enable secret sha512 ******\r\n", true, false},
+		{"indented", "  enable password sha512 " + h + "\r\n", false, false},
+		{"another command's echo", "show running-config sanitized | include ^enable password\r\n", false, false},
+	}
+	for _, tc := range cases {
+		present, seen := l97SanitizedReading(tc.out, h)
+		if present != tc.present || seen != tc.valueSeen {
+			t.Fatalf("%s: present %v seen %v, want %v %v", tc.name, present, seen, tc.present, tc.valueSeen)
+		}
+	}
+}
+
+func sentinelHash(t *testing.T) string {
+	t.Helper()
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// EV is the console's login line alone: the first line of the EOS block if the block ships in the order login, enable.
+func TestL97LoginFirstCandidate(t *testing.T) {
+	set, undo := l96CandidateLines("EV")
+	if !slices.Equal(set, []string{"aaa authentication login console local"}) || !slices.Equal(undo, []string{"no aaa authentication login console local"}) {
+		t.Fatalf("%q %q", set, undo)
+	}
+	if plain := l96UndoPlain("EV"); !slices.Equal(plain, []string{"no aaa authentication login console"}) {
+		t.Fatalf("plain undo %q", plain)
+	}
+	if !l97IsEL("new+EV") {
+		t.Fatal("EV logs the console in locally")
+	}
+	if all, none := l96CandidatePresent("EV", "aaa authentication login console local\n"); !all || none {
+		t.Fatal("EV is not read back as present")
+	}
+}
+
+// With both console lines off (the NEW list alone) and no enable password, `enable` on the console must still ask and
+// refuse: "limited, not open" rests on it. EV alone is judged the same way. With the password set, EV is observed.
+func TestGradeL97NewAloneAndLoginFirst(t *testing.T) {
+	run := l97Run{Platform: "eos", SecretAbsent: true, Control: okControl()}
+	opened := nsObs("w-new-bg-stopped", "breakglass", "raised", 0)
+	opened.Path, opened.Lines, opened.State = "console", "new", "stopped"
+	asked := nsObs("w-new-low-stopped", "low", "refused", 3)
+	asked.Path, asked.Lines, asked.State = "console", "new", "stopped"
+	if c := gradeL97Cell(opened, run); c.Outcome != "FAIL" {
+		t.Fatalf("NEW alone opened: %+v", c)
+	}
+	if c := gradeL97Cell(asked, run); c.Outcome != "PASS" {
+		t.Fatalf("NEW alone asked and refused: %+v", c)
+	}
+	if c := gradeL97Cell(nsObs("v0-EV-bg-up", "breakglass", "raised", 0), run); c.Outcome != "FAIL" {
+		t.Fatalf("EV alone, no password, opened: %+v", c)
+	}
+	// With the password set the cell is an observation, except that a raise with no password asked is a FAIL.
+	withPw := l97Run{Platform: "eos", SecretAbsent: true, Control: okControl()}
+	if c := gradeL97Cell(nsObs("v1-EV-bg-stopped", "breakglass", "refused", 1), withPw); c.Outcome != "OBSERVED" {
+		t.Fatalf("EV alone, password set, refused: %+v", c)
+	}
+	if c := gradeL97Cell(nsObs("v1-EV-bg-stopped", "breakglass", "raised", 1), withPw); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "password") {
+		t.Fatalf("EV alone, password set, raised with the password: %+v", c)
+	}
+	if c := gradeL97Cell(nsObs("v1-EV-low-stopped", "low", "raised", 0), withPw); c.Outcome != "FAIL" {
+		t.Fatalf("EV alone, password set, raised with none asked: %+v", c)
+	}
+	// A cell that opened makes the row a FAIL, but is not EL's finding.
+	ctl := []l96Obs{{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1}, {ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
+	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{opened}, ctl...)})
+	if g.Verdict != "FAIL" || g.Unsafe {
+		t.Fatalf("NEW alone opened: %+v", g)
+	}
+	if !strings.Contains(g.Limited, "NEW alone") || !strings.Contains(g.Limited, "break-glass on the console") ||
+		!strings.Contains(g.Limited, "never asked for a password") {
+		t.Fatalf("limited sentence: %q", g.Limited)
+	}
+	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{asked}, ctl...)})
+	if g.Verdict != "PASS" || !strings.Contains(g.Limited, "no cell opened") {
+		t.Fatalf("NEW alone, closed: %+v", g)
+	}
+	// The login-first sentence names each state's result in words.
+	login := nsObs("v0-EV-bg-up", "breakglass", "refused_silently", 0)
+	login.Path, login.Lines, login.State = "console", "new+EV", "up"
+	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{login}, ctl...)})
+	if !strings.Contains(g.Login, "login console local") || !strings.Contains(g.Login, "break-glass on the console") {
+		t.Fatalf("login sentence: %q", g.Login)
 	}
 }
