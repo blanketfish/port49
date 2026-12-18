@@ -1,0 +1,3171 @@
+[
+  {
+    "step": "site",
+    "method": "POST",
+    "path": "/api/dcim/sites/",
+    "request": {
+      "name": "dc1",
+      "slug": "dc1"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "621",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.462068+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/sites/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "31d5779e-6365-4d9a-88de-c51de41ae055"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/sites/1/",
+      "display": "dc1",
+      "name": "dc1",
+      "slug": "dc1",
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "region": null,
+      "group": null,
+      "tenant": null,
+      "facility": "",
+      "time_zone": null,
+      "description": "",
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "owner": null,
+      "comments": "",
+      "asns": [],
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.462056Z",
+      "last_updated": "2026-12-18T16:22:33.462068Z",
+      "circuit_count": 0,
+      "device_count": 0,
+      "prefix_count": 0,
+      "rack_count": 0,
+      "virtualmachine_count": 0,
+      "vlan_count": 0
+    }
+  },
+  {
+    "step": "manufacturer",
+    "method": "POST",
+    "path": "/api/dcim/manufacturers/",
+    "request": {
+      "name": "Arista",
+      "slug": "arista"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "420",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.544922+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "63797307-79e5-4688-993c-3dc2bf9584b9"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/manufacturers/1/",
+      "display": "Arista",
+      "name": "Arista",
+      "slug": "arista",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.544912Z",
+      "last_updated": "2026-12-18T16:22:33.544922Z",
+      "devicetype_count": 0,
+      "moduletype_count": 0,
+      "inventoryitem_count": 0,
+      "platform_count": 0
+    }
+  },
+  {
+    "step": "device_type",
+    "method": "POST",
+    "path": "/api/dcim/device-types/",
+    "request": {
+      "manufacturer": 1,
+      "model": "vEOS",
+      "slug": "veos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1136",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.574696+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "facfb9fb-ad83-4cfa-9913-8afdd1ca56a8"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/device-types/1/",
+      "display": "vEOS",
+      "manufacturer": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+        "display": "Arista",
+        "name": "Arista",
+        "slug": "arista",
+        "description": ""
+      },
+      "default_platform": null,
+      "model": "vEOS",
+      "slug": "veos",
+      "part_number": "",
+      "u_height": 1.0,
+      "exclude_from_utilization": false,
+      "is_full_depth": true,
+      "subdevice_role": null,
+      "airflow": null,
+      "cooling_method": null,
+      "weight": null,
+      "weight_unit": null,
+      "end_of_life": null,
+      "front_image": null,
+      "rear_image": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.574687Z",
+      "last_updated": "2026-12-18T16:22:33.574696Z",
+      "device_count": 0,
+      "console_port_template_count": 0,
+      "console_server_port_template_count": 0,
+      "power_port_template_count": 0,
+      "power_outlet_template_count": 0,
+      "cooling_intake_template_count": 0,
+      "cooling_outflow_template_count": 0,
+      "interface_template_count": 0,
+      "front_port_template_count": 0,
+      "rear_port_template_count": 0,
+      "device_bay_template_count": 0,
+      "module_bay_template_count": 0,
+      "inventory_item_template_count": 0
+    }
+  },
+  {
+    "step": "role",
+    "method": "POST",
+    "path": "/api/dcim/device-roles/",
+    "request": {
+      "color": "00ff00",
+      "name": "leaf",
+      "slug": "leaf"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "449",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.602962+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "28d932c8-c24e-40d7-ace7-6ba0b401bff0"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/device-roles/1/",
+      "display": "leaf",
+      "name": "leaf",
+      "slug": "leaf",
+      "color": "00ff00",
+      "vm_role": true,
+      "config_template": null,
+      "parent": null,
+      "description": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.602953Z",
+      "last_updated": "2026-12-18T16:22:33.602962Z",
+      "device_count": 0,
+      "virtualmachine_count": 0,
+      "owner": null,
+      "comments": "",
+      "_depth": 0
+    }
+  },
+  {
+    "step": "platform",
+    "method": "POST",
+    "path": "/api/dcim/platforms/",
+    "request": {
+      "name": "eos",
+      "slug": "eos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "428",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.628099+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "5ce64148-1552-46bd-ac3d-fad8c180c79e"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/platforms/1/",
+      "display": "eos",
+      "parent": null,
+      "name": "eos",
+      "slug": "eos",
+      "manufacturer": null,
+      "config_template": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.628091Z",
+      "last_updated": "2026-12-18T16:22:33.628099Z",
+      "device_count": 0,
+      "virtualmachine_count": 0,
+      "_depth": 0
+    }
+  },
+  {
+    "step": "tag",
+    "method": "POST",
+    "path": "/api/extras/tags/",
+    "request": {
+      "name": "port49",
+      "slug": "port49"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "331",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.650913+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/extras/tags/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "2d170e85-d7da-4445-a106-efd6f985c507"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+      "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+      "display": "port49",
+      "name": "port49",
+      "slug": "port49",
+      "color": "9e9e9e",
+      "description": "",
+      "weight": 1000,
+      "object_types": [],
+      "tagged_items": 0,
+      "created": "2026-12-18T16:22:33.650907Z",
+      "last_updated": "2026-12-18T16:22:33.650913Z"
+    }
+  },
+  {
+    "step": "custom_field",
+    "method": "POST",
+    "path": "/api/extras/custom-fields/",
+    "request": {
+      "name": "os_version",
+      "object_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "type": "text"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "933",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.680894+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/extras/custom-fields/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "eb0a0143-b9b5-4be5-9d31-9245d7599fd4"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/extras/custom-fields/1/",
+      "display_url": "http://127.0.0.1:18080/extras/custom-fields/1/",
+      "display": "Os version",
+      "object_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "type": {
+        "value": "text",
+        "label": "Text"
+      },
+      "related_object_type": null,
+      "data_type": "string",
+      "name": "os_version",
+      "label": "",
+      "group_name": "",
+      "description": "",
+      "required": false,
+      "unique": false,
+      "search_weight": 1000,
+      "filter_logic": {
+        "value": "loose",
+        "label": "Loose"
+      },
+      "ui_visible": {
+        "value": "always",
+        "label": "Always"
+      },
+      "ui_editable": {
+        "value": "yes",
+        "label": "Yes"
+      },
+      "is_cloneable": false,
+      "nulls_first": true,
+      "default": null,
+      "related_object_filter": null,
+      "weight": 100,
+      "validation_minimum": null,
+      "validation_maximum": null,
+      "validation_regex": "",
+      "validation_schema": null,
+      "choice_set": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "owner": null,
+      "comments": "",
+      "created": "2026-12-18T16:22:33.680887Z",
+      "last_updated": "2026-12-18T16:22:33.680894Z"
+    }
+  },
+  {
+    "step": "custom_field_v3",
+    "method": "POST",
+    "path": "/api/extras/custom-fields/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "name": "os_version",
+      "type": "text"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "99",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "23f059cb-04ee-4540-9d4d-894ec8da3640"
+    },
+    "body": {
+      "object_types": [
+        "This field is required."
+      ],
+      "name": [
+        "custom field with this name already exists."
+      ]
+    }
+  },
+  {
+    "step": "device",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "device_type": 1,
+      "name": "leaf-01",
+      "platform": 1,
+      "role": 1,
+      "site": 1,
+      "status": "active",
+      "tags": [
+        {
+          "slug": "port49"
+        }
+      ]
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2041",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.725131+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/devices/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "88188c4d-3365-41f4-a4f3-9f13cd47f58a"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/1/",
+      "display": "leaf-01",
+      "name": "leaf-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "created": "2026-12-18T16:22:33.725121Z",
+      "last_updated": "2026-12-18T16:22:33.725131Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "device_v3",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "device_role": 1,
+      "device_type": 1,
+      "name": "leaf-01",
+      "platform": 1,
+      "site": 1,
+      "status": "active",
+      "tags": [
+        {
+          "slug": "port49"
+        }
+      ]
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "36",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "a2839a00-0ac2-4030-ba09-ccd4327a0e84"
+    },
+    "body": {
+      "role": [
+        "This field is required."
+      ]
+    }
+  },
+  {
+    "step": "mgmt",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": 1,
+      "name": "Management1",
+      "type": "virtual"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1315",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:33 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.849496+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "63f53203-3422-4568-a9c2-3fec3255d8ba"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/interfaces/1/",
+      "display": "Management1",
+      "device": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+        "display": "leaf-01",
+        "name": "leaf-01",
+        "description": ""
+      },
+      "vdcs": [],
+      "module": null,
+      "name": "Management1",
+      "label": "",
+      "type": {
+        "value": "virtual",
+        "label": "Virtual"
+      },
+      "channels": null,
+      "channel_id": null,
+      "enabled": true,
+      "parent": null,
+      "bridge": null,
+      "bridge_interfaces": [],
+      "lag": null,
+      "mtu": null,
+      "mac_address": null,
+      "primary_mac_address": null,
+      "mac_addresses": [],
+      "speed": null,
+      "duplex": null,
+      "wwn": null,
+      "mgmt_only": false,
+      "description": "",
+      "mode": null,
+      "rf_role": null,
+      "rf_channel": null,
+      "poe_mode": null,
+      "poe_type": null,
+      "rf_channel_frequency": null,
+      "rf_channel_width": null,
+      "tx_power": null,
+      "untagged_vlan": null,
+      "tagged_vlans": [],
+      "qinq_svlan": null,
+      "vlan_translation_policy": null,
+      "mark_connected": false,
+      "cable": null,
+      "cable_end": null,
+      "wireless_link": null,
+      "link_peers": [],
+      "link_peers_type": null,
+      "wireless_lans": [],
+      "vrf": null,
+      "l2vpn_termination": null,
+      "connected_endpoints": null,
+      "connected_endpoints_type": null,
+      "connected_endpoints_reachable": false,
+      "owner": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.849484Z",
+      "last_updated": "2026-12-18T16:22:33.849496Z",
+      "count_ipaddresses": 0,
+      "count_fhrp_groups": 0,
+      "_occupied": false
+    }
+  },
+  {
+    "step": "loopback",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": 1,
+      "name": "Loopback0",
+      "type": "virtual"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1311",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:33.990126+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/interfaces/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "ec9cbe0c-e08d-4b5a-b6eb-c3b3d40c1ae6"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/dcim/interfaces/2/",
+      "display_url": "http://127.0.0.1:18080/dcim/interfaces/2/",
+      "display": "Loopback0",
+      "device": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+        "display": "leaf-01",
+        "name": "leaf-01",
+        "description": ""
+      },
+      "vdcs": [],
+      "module": null,
+      "name": "Loopback0",
+      "label": "",
+      "type": {
+        "value": "virtual",
+        "label": "Virtual"
+      },
+      "channels": null,
+      "channel_id": null,
+      "enabled": true,
+      "parent": null,
+      "bridge": null,
+      "bridge_interfaces": [],
+      "lag": null,
+      "mtu": null,
+      "mac_address": null,
+      "primary_mac_address": null,
+      "mac_addresses": [],
+      "speed": null,
+      "duplex": null,
+      "wwn": null,
+      "mgmt_only": false,
+      "description": "",
+      "mode": null,
+      "rf_role": null,
+      "rf_channel": null,
+      "poe_mode": null,
+      "poe_type": null,
+      "rf_channel_frequency": null,
+      "rf_channel_width": null,
+      "tx_power": null,
+      "untagged_vlan": null,
+      "tagged_vlans": [],
+      "qinq_svlan": null,
+      "vlan_translation_policy": null,
+      "mark_connected": false,
+      "cable": null,
+      "cable_end": null,
+      "wireless_link": null,
+      "link_peers": [],
+      "link_peers_type": null,
+      "wireless_lans": [],
+      "vrf": null,
+      "l2vpn_termination": null,
+      "connected_endpoints": null,
+      "connected_endpoints_type": null,
+      "connected_endpoints_reachable": false,
+      "owner": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:33.990117Z",
+      "last_updated": "2026-12-18T16:22:33.990126Z",
+      "count_ipaddresses": 0,
+      "count_fhrp_groups": 0,
+      "_occupied": false
+    }
+  },
+  {
+    "step": "mgmt_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.5/32",
+      "assigned_object_id": 1,
+      "assigned_object_type": "dcim.interface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "857",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.035617+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "ec7554f6-ac07-4440-bcad-3435a4caff8c"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/1/",
+      "display": "10.0.1.5/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.0.1.5/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "dcim.interface",
+      "assigned_object_id": 1,
+      "assigned_object": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
+        "display": "Management1",
+        "device": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+          "display": "leaf-01",
+          "name": "leaf-01",
+          "description": ""
+        },
+        "name": "Management1",
+        "description": "",
+        "cable": null,
+        "_occupied": false
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.035608Z",
+      "last_updated": "2026-12-18T16:22:34.035617Z"
+    }
+  },
+  {
+    "step": "loop_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.6/32",
+      "assigned_object_id": 2,
+      "assigned_object_type": "dcim.interface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "853",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.077877+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "c466fcc9-7df3-4103-9a3f-b3de925e7c24"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/2/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/2/",
+      "display": "10.0.1.6/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.0.1.6/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "dcim.interface",
+      "assigned_object_id": 2,
+      "assigned_object": {
+        "id": 2,
+        "url": "http://127.0.0.1:18080/api/dcim/interfaces/2/",
+        "display": "Loopback0",
+        "device": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+          "display": "leaf-01",
+          "name": "leaf-01",
+          "description": ""
+        },
+        "name": "Loopback0",
+        "description": "",
+        "cable": null,
+        "_occupied": false
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.077868Z",
+      "last_updated": "2026-12-18T16:22:34.077877Z"
+    }
+  },
+  {
+    "step": "primary",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/1/",
+    "request": {
+      "primary_ip4": 1
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2461",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.163171+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "7ac24e8f-4ad3-481d-aaf8-f3f48578c455"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/1/",
+      "display": "leaf-01",
+      "name": "leaf-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+        "display": "10.0.1.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.1.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+        "display": "10.0.1.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.1.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "created": "2026-12-18T16:22:33.725121Z",
+      "last_updated": "2026-12-18T16:22:34.163171Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 2,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "tenant",
+    "method": "POST",
+    "path": "/api/tenancy/tenants/",
+    "request": {
+      "name": "blue",
+      "slug": "blue"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "510",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.220280+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "c270903b-82b1-49d2-9962-976c368456eb"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+      "display_url": "http://127.0.0.1:18080/tenancy/tenants/1/",
+      "display": "blue",
+      "name": "blue",
+      "slug": "blue",
+      "group": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.220272Z",
+      "last_updated": "2026-12-18T16:22:34.220280Z",
+      "circuit_count": 0,
+      "device_count": 0,
+      "ipaddress_count": 0,
+      "prefix_count": 0,
+      "rack_count": 0,
+      "site_count": 0,
+      "virtualmachine_count": 0,
+      "vlan_count": 0,
+      "vrf_count": 0,
+      "cluster_count": 0
+    }
+  },
+  {
+    "step": "leaf_tenant",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/1/",
+    "request": {
+      "tenant": 1
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2581",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.303637+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "bb50b39a-c571-4949-af23-5ba86186d122"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/1/",
+      "display": "leaf-01",
+      "name": "leaf-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 1
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+        "display": "blue",
+        "name": "blue",
+        "slug": "blue",
+        "description": ""
+      },
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+        "display": "10.0.1.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.1.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+        "display": "10.0.1.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.1.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "created": "2026-12-18T16:22:33.725121Z",
+      "last_updated": "2026-12-18T16:22:34.303637Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 2,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "device_2",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": 1,
+      "name": "leaf-02",
+      "platform": 1,
+      "role": 1,
+      "site": 1,
+      "status": "active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1856",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.358927+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/devices/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "8076bd86-bd96-4148-8dd7-e6285e2d4b15"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/2/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/2/",
+      "display": "leaf-02",
+      "name": "leaf-02",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 2
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [],
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.358917Z",
+      "last_updated": "2026-12-18T16:22:34.358927Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "device_bare",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": 1,
+      "name": "pdu-01",
+      "role": 1,
+      "site": 1,
+      "status": "active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1685",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.439969+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/devices/3/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "689a1688-58e9-487c-a564-aea8b0a6bd0a"
+    },
+    "body": {
+      "id": 3,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/3/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/3/",
+      "display": "pdu-01",
+      "name": "pdu-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 3
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": null,
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [],
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.439959Z",
+      "last_updated": "2026-12-18T16:22:34.439969Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "cluster_type",
+    "method": "POST",
+    "path": "/api/virtualization/cluster-types/",
+    "request": {
+      "name": "kvm",
+      "slug": "kvm"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "364",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.501319+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/cluster-types/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "63bf47d3-736a-4e52-b7ed-eb0c7bef14f9"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/virtualization/cluster-types/1/",
+      "display_url": "http://127.0.0.1:18080/virtualization/cluster-types/1/",
+      "display": "kvm",
+      "name": "kvm",
+      "slug": "kvm",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.501311Z",
+      "last_updated": "2026-12-18T16:22:34.501319Z",
+      "cluster_count": 0
+    }
+  },
+  {
+    "step": "cluster",
+    "method": "POST",
+    "path": "/api/virtualization/clusters/",
+    "request": {
+      "name": "cluster-dc1",
+      "scope_id": 1,
+      "scope_type": "dcim.site",
+      "site": 1,
+      "type": 1
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "827",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.531168+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "85843cd4-d67c-4c35-89eb-290f67eb5c58"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+      "display_url": "http://127.0.0.1:18080/virtualization/clusters/1/",
+      "display": "cluster-dc1",
+      "name": "cluster-dc1",
+      "type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/cluster-types/1/",
+        "display": "kvm",
+        "name": "kvm",
+        "slug": "kvm",
+        "description": ""
+      },
+      "group": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "tenant": null,
+      "scope_type": "dcim.site",
+      "scope_id": 1,
+      "scope": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.531159Z",
+      "last_updated": "2026-12-18T16:22:34.531168Z",
+      "device_count": 0,
+      "virtualmachine_count": 0,
+      "allocated_vcpus": null,
+      "allocated_memory": null,
+      "allocated_disk": null
+    }
+  },
+  {
+    "step": "cluster_bare",
+    "method": "POST",
+    "path": "/api/virtualization/clusters/",
+    "request": {
+      "name": "cluster-nowhere",
+      "type": 1
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "719",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.560401+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "582fe915-2db5-4ede-9c0c-1411657f7595"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+      "display_url": "http://127.0.0.1:18080/virtualization/clusters/2/",
+      "display": "cluster-nowhere",
+      "name": "cluster-nowhere",
+      "type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/cluster-types/1/",
+        "display": "kvm",
+        "name": "kvm",
+        "slug": "kvm",
+        "description": ""
+      },
+      "group": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "tenant": null,
+      "scope_type": null,
+      "scope_id": null,
+      "scope": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.560389Z",
+      "last_updated": "2026-12-18T16:22:34.560401Z",
+      "device_count": 0,
+      "virtualmachine_count": 0,
+      "allocated_vcpus": null,
+      "allocated_memory": null,
+      "allocated_disk": null
+    }
+  },
+  {
+    "step": "vm",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": 1,
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "name": "fw-01",
+      "platform": 1,
+      "role": 1,
+      "status": "active",
+      "tags": [
+        {
+          "slug": "port49"
+        }
+      ],
+      "tenant": 1
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1667",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.593082+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "3eac1adb-0bf6-4ba6-94fd-f19f55eb9b6c"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+      "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/1/",
+      "display": "fw-01",
+      "name": "fw-01",
+      "virtual_machine_type": null,
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "start_on_boot": {
+        "value": "off",
+        "label": "Off"
+      },
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "cluster": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+        "display": "cluster-dc1",
+        "name": "cluster-dc1",
+        "description": ""
+      },
+      "device": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "description": "",
+      "serial": "",
+      "tenant": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+        "display": "blue",
+        "name": "blue",
+        "slug": "blue",
+        "description": ""
+      },
+      "owner": null,
+      "comments": "",
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "local_context_data": null,
+      "config_template": null,
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "created": "2026-12-18T16:22:34.593072Z",
+      "last_updated": "2026-12-18T16:22:34.593082Z",
+      "interface_count": 0,
+      "virtual_disk_count": 0,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_bare",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": 2,
+      "name": "fw-02",
+      "status": "active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "917",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.647383+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "bbdee373-a51b-4508-9dcc-188fafb67297"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+      "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+      "display": "fw-02",
+      "name": "fw-02",
+      "virtual_machine_type": null,
+      "role": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "start_on_boot": {
+        "value": "off",
+        "label": "Off"
+      },
+      "site": null,
+      "cluster": {
+        "id": 2,
+        "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+        "display": "cluster-nowhere",
+        "name": "cluster-nowhere",
+        "description": ""
+      },
+      "device": null,
+      "platform": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "description": "",
+      "serial": "",
+      "tenant": null,
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "local_context_data": null,
+      "config_template": null,
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.647373Z",
+      "last_updated": "2026-12-18T16:22:34.647383Z",
+      "interface_count": 0,
+      "virtual_disk_count": 0,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_same_name",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": 1,
+      "name": "leaf-01",
+      "platform": 1,
+      "status": "active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1194",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.689868+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/3/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "65aafc37-d845-4d14-bb58-0c22c623b1c7"
+    },
+    "body": {
+      "id": 3,
+      "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/3/",
+      "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/3/",
+      "display": "leaf-01",
+      "name": "leaf-01",
+      "virtual_machine_type": null,
+      "role": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "start_on_boot": {
+        "value": "off",
+        "label": "Off"
+      },
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "cluster": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+        "display": "cluster-dc1",
+        "name": "cluster-dc1",
+        "description": ""
+      },
+      "device": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "description": "",
+      "serial": "",
+      "tenant": null,
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "local_context_data": null,
+      "config_template": null,
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.689859Z",
+      "last_updated": "2026-12-18T16:22:34.689868Z",
+      "interface_count": 0,
+      "virtual_disk_count": 0,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_site",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "name": "fw-03",
+      "site": 1,
+      "status": "active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "893",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.731311+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/4/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "2acc25c4-e7a6-4e8d-92b0-c64f314e3194"
+    },
+    "body": {
+      "id": 4,
+      "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/4/",
+      "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/4/",
+      "display": "fw-03",
+      "name": "fw-03",
+      "virtual_machine_type": null,
+      "role": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "start_on_boot": {
+        "value": "off",
+        "label": "Off"
+      },
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "cluster": null,
+      "device": null,
+      "platform": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "description": "",
+      "serial": "",
+      "tenant": null,
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "local_context_data": null,
+      "config_template": null,
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.731302Z",
+      "last_updated": "2026-12-18T16:22:34.731311Z",
+      "interface_count": 0,
+      "virtual_disk_count": 0,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_mgmt",
+    "method": "POST",
+    "path": "/api/virtualization/interfaces/",
+    "request": {
+      "name": "mgmt",
+      "virtual_machine": 1
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "761",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.768965+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/interfaces/1/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "4c9dac09-2734-4339-90d0-e378d085b99a"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/virtualization/interfaces/1/",
+      "display_url": "http://127.0.0.1:18080/virtualization/interfaces/1/",
+      "display": "mgmt",
+      "virtual_machine": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+        "display": "fw-01",
+        "name": "fw-01",
+        "description": ""
+      },
+      "name": "mgmt",
+      "enabled": true,
+      "parent": null,
+      "bridge": null,
+      "mtu": null,
+      "mac_address": null,
+      "primary_mac_address": null,
+      "mac_addresses": [],
+      "description": "",
+      "mode": null,
+      "untagged_vlan": null,
+      "tagged_vlans": [],
+      "qinq_svlan": null,
+      "vlan_translation_policy": null,
+      "vrf": null,
+      "l2vpn_termination": null,
+      "owner": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.768955Z",
+      "last_updated": "2026-12-18T16:22:34.768965Z",
+      "count_ipaddresses": 0,
+      "count_fhrp_groups": 0
+    }
+  },
+  {
+    "step": "vm_mgmt_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.2.5/32",
+      "assigned_object_id": 1,
+      "assigned_object_type": "virtualization.vminterface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "858",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.804556+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "d73b0915-cb9e-48e2-b88f-8b23745ee263"
+    },
+    "body": {
+      "id": 3,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/3/",
+      "display": "10.0.2.5/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.0.2.5/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "virtualization.vminterface",
+      "assigned_object_id": 1,
+      "assigned_object": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/interfaces/1/",
+        "display": "mgmt",
+        "virtual_machine": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "description": ""
+        },
+        "name": "mgmt",
+        "description": ""
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.804548Z",
+      "last_updated": "2026-12-18T16:22:34.804556Z"
+    }
+  },
+  {
+    "step": "vm_loopback",
+    "method": "POST",
+    "path": "/api/virtualization/interfaces/",
+    "request": {
+      "name": "loopback",
+      "virtual_machine": 1
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "769",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.831735+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/virtualization/interfaces/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "2b218152-be14-4f67-9b6b-b613d2c08e00"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/virtualization/interfaces/2/",
+      "display_url": "http://127.0.0.1:18080/virtualization/interfaces/2/",
+      "display": "loopback",
+      "virtual_machine": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+        "display": "fw-01",
+        "name": "fw-01",
+        "description": ""
+      },
+      "name": "loopback",
+      "enabled": true,
+      "parent": null,
+      "bridge": null,
+      "mtu": null,
+      "mac_address": null,
+      "primary_mac_address": null,
+      "mac_addresses": [],
+      "description": "",
+      "mode": null,
+      "untagged_vlan": null,
+      "tagged_vlans": [],
+      "qinq_svlan": null,
+      "vlan_translation_policy": null,
+      "vrf": null,
+      "l2vpn_termination": null,
+      "owner": null,
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.831726Z",
+      "last_updated": "2026-12-18T16:22:34.831735Z",
+      "count_ipaddresses": 0,
+      "count_fhrp_groups": 0
+    }
+  },
+  {
+    "step": "vm_loopback_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.2.6/32",
+      "assigned_object_id": 2,
+      "assigned_object_type": "virtualization.vminterface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "866",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.864154+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/4/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "9fe67b44-0604-4c1d-907d-10e4095c8c85"
+    },
+    "body": {
+      "id": 4,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/4/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/4/",
+      "display": "10.0.2.6/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.0.2.6/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "virtualization.vminterface",
+      "assigned_object_id": 2,
+      "assigned_object": {
+        "id": 2,
+        "url": "http://127.0.0.1:18080/api/virtualization/interfaces/2/",
+        "display": "loopback",
+        "virtual_machine": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "description": ""
+        },
+        "name": "loopback",
+        "description": ""
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.864145Z",
+      "last_updated": "2026-12-18T16:22:34.864154Z"
+    }
+  },
+  {
+    "step": "vm_primary",
+    "method": "PATCH",
+    "path": "/api/virtualization/virtual-machines/1/",
+    "request": {
+      "primary_ip4": 3
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2087",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:34 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.932153+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "a223860f-a387-48f0-a92b-1a51d7c9504d"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+      "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/1/",
+      "display": "fw-01",
+      "name": "fw-01",
+      "virtual_machine_type": null,
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "start_on_boot": {
+        "value": "off",
+        "label": "Off"
+      },
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "cluster": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+        "display": "cluster-dc1",
+        "name": "cluster-dc1",
+        "description": ""
+      },
+      "device": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "primary_ip": {
+        "id": 3,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+        "display": "10.0.2.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.2.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 3,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+        "display": "10.0.2.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.2.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "description": "",
+      "serial": "",
+      "tenant": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+        "display": "blue",
+        "name": "blue",
+        "slug": "blue",
+        "description": ""
+      },
+      "owner": null,
+      "comments": "",
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "local_context_data": null,
+      "config_template": null,
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "created": "2026-12-18T16:22:34.593072Z",
+      "last_updated": "2026-12-18T16:22:34.932153Z",
+      "interface_count": 2,
+      "virtual_disk_count": 0,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "ipv4_described",
+    "method": "PATCH",
+    "path": "/api/ipam/ip-addresses/1/",
+    "request": {
+      "description": "v4"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "859",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:34.995486+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "b8659fc9-e6e3-4503-b5e7-8063c37761e1"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/1/",
+      "display": "10.0.1.5/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.0.1.5/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "dcim.interface",
+      "assigned_object_id": 1,
+      "assigned_object": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
+        "display": "Management1",
+        "device": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+          "display": "leaf-01",
+          "name": "leaf-01",
+          "description": ""
+        },
+        "name": "Management1",
+        "description": "",
+        "cable": null,
+        "_occupied": false
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "v4",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:34.035608Z",
+      "last_updated": "2026-12-18T16:22:34.995486Z"
+    }
+  },
+  {
+    "step": "ipv6",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "2001:db8::5/128",
+      "assigned_object_id": 1,
+      "assigned_object_type": "dcim.interface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "865",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:35.028127+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/5/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "77061be5-fd34-462a-8d8f-c115d3c206bf"
+    },
+    "body": {
+      "id": 5,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/5/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/5/",
+      "display": "2001:db8::5/128",
+      "family": {
+        "value": 6,
+        "label": "IPv6"
+      },
+      "address": "2001:db8::5/128",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "dcim.interface",
+      "assigned_object_id": 1,
+      "assigned_object": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
+        "display": "Management1",
+        "device": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+          "display": "leaf-01",
+          "name": "leaf-01",
+          "description": ""
+        },
+        "name": "Management1",
+        "description": "",
+        "cable": null,
+        "_occupied": false
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:35.028118Z",
+      "last_updated": "2026-12-18T16:22:35.028127Z"
+    }
+  },
+  {
+    "step": "ipv6_primary",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/1/",
+    "request": {
+      "primary_ip6": 5
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2809",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:35.115305+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "49ab086e-8ac7-427d-94de-e8c535e6083c"
+    },
+    "body": {
+      "id": 1,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/1/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/1/",
+      "display": "leaf-01",
+      "name": "leaf-01",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 3
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+        "display": "blue",
+        "name": "blue",
+        "slug": "blue",
+        "description": ""
+      },
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 5,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/5/",
+        "display": "2001:db8::5/128",
+        "family": {
+          "value": 6,
+          "label": "IPv6"
+        },
+        "address": "2001:db8::5/128",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
+        "display": "10.0.1.5/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.0.1.5/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": "v4"
+      },
+      "primary_ip6": {
+        "id": 5,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/5/",
+        "display": "2001:db8::5/128",
+        "family": {
+          "value": 6,
+          "label": "IPv6"
+        },
+        "address": "2001:db8::5/128",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "created": "2026-12-18T16:22:33.725121Z",
+      "last_updated": "2026-12-18T16:22:35.115305Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 2,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "platform_2",
+    "method": "POST",
+    "path": "/api/dcim/platforms/",
+    "request": {
+      "name": "junos",
+      "slug": "junos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "434",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:35.164906+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/dcim/platforms/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "c505f679-43fd-4732-b490-4fcbb7c151cc"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/dcim/platforms/2/",
+      "display_url": "http://127.0.0.1:18080/dcim/platforms/2/",
+      "display": "junos",
+      "parent": null,
+      "name": "junos",
+      "slug": "junos",
+      "manufacturer": null,
+      "config_template": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-18T16:22:35.164898Z",
+      "last_updated": "2026-12-18T16:22:35.164906Z",
+      "device_count": 0,
+      "virtualmachine_count": 0,
+      "_depth": 0
+    }
+  },
+  {
+    "step": "tag_2",
+    "method": "POST",
+    "path": "/api/extras/tags/",
+    "request": {
+      "name": "edge",
+      "slug": "edge"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "325",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:35.185578+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/extras/tags/2/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "d87745e5-2068-4f52-86e6-bb0a870e9a04"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/extras/tags/2/",
+      "display_url": "http://127.0.0.1:18080/extras/tags/2/",
+      "display": "edge",
+      "name": "edge",
+      "slug": "edge",
+      "color": "9e9e9e",
+      "description": "",
+      "weight": 1000,
+      "object_types": [],
+      "tagged_items": 0,
+      "created": "2026-12-18T16:22:35.185571Z",
+      "last_updated": "2026-12-18T16:22:35.185578Z"
+    }
+  },
+  {
+    "step": "leaf_2",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/2/",
+    "request": {
+      "platform": 2,
+      "tags": [
+        {
+          "slug": "port49"
+        },
+        {
+          "slug": "edge"
+        }
+      ]
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2217",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Etag": "W/\"2026-12-18T16:22:35.260427+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "4d2ec021-2099-409c-bf78-9759a98888fb"
+    },
+    "body": {
+      "id": 2,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/2/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/2/",
+      "display": "leaf-02",
+      "name": "leaf-02",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 3
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 2,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/2/",
+        "display": "junos",
+        "name": "junos",
+        "slug": "junos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/extras/tags/2/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/2/",
+          "display": "edge",
+          "name": "edge",
+          "slug": "edge",
+          "color": "9e9e9e"
+        },
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+          "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+          "display": "port49",
+          "name": "port49",
+          "slug": "port49",
+          "color": "9e9e9e"
+        }
+      ],
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-18T16:22:34.358917Z",
+      "last_updated": "2026-12-18T16:22:35.260427Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 0,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  }
+]

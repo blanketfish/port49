@@ -1,0 +1,7 @@
+[
+  "rest_devices differs between the first run with every permission and the last",
+  "rest_two_devices differs between the first run with every permission and the last",
+  "rest_one_device_gone differs between the first run with every permission and the last",
+  "rest_twenty_ids differs between the first run with every permission and the last",
+  "rest_devices_no_context differs between the first run with every permission and the last"
+]

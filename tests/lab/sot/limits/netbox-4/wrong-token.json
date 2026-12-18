@@ -1,0 +1,574 @@
+[
+  {
+    "step": "status",
+    "method": "GET",
+    "path": "/api/status/",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "2819d2d3-02d0-4f33-9496-2c1448459b65"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "devices",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list(pagination: {offset: 0, limit: 50}) { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 403,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "16",
+      "Content-Type": "text/html; charset=utf-8",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "30a47142-0b4e-426a-8194-ffc286c70bf1"
+    },
+    "body": "Invalid v1 token"
+  },
+  {
+    "step": "device_by_id",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device(id: 1) { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 403,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "16",
+      "Content-Type": "text/html; charset=utf-8",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "795f98ef-ab13-4c06-b004-72d3aca4e974"
+    },
+    "body": "Invalid v1 token"
+  },
+  {
+    "step": "rest_devices",
+    "method": "GET",
+    "path": "/api/dcim/devices/?limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "7f72ae62-077a-4f98-a7a1-331ae07caab7"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_two_devices",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "99a441cf-3150-431b-9581-2d5cf7ee8754"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_one_device_gone",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=900000\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "851de704-8d12-4592-8398-2df2e4026990"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_twenty_ids",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026id=900000\u0026id=900001\u0026id=900002\u0026id=900003\u0026id=900004\u0026id=900005\u0026id=900006\u0026id=900007\u0026id=900008\u0026id=900009\u0026id=900010\u0026id=900011\u0026id=900012\u0026id=900013\u0026id=900014\u0026id=900015\u0026id=900016\u0026id=900017\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "724717ee-1232-481d-9da5-ca52fee589a0"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_fifty_ids",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026id=900000\u0026id=900001\u0026id=900002\u0026id=900003\u0026id=900004\u0026id=900005\u0026id=900006\u0026id=900007\u0026id=900008\u0026id=900009\u0026id=900010\u0026id=900011\u0026id=900012\u0026id=900013\u0026id=900014\u0026id=900015\u0026id=900016\u0026id=900017\u0026id=900018\u0026id=900019\u0026id=900020\u0026id=900021\u0026id=900022\u0026id=900023\u0026id=900024\u0026id=900025\u0026id=900026\u0026id=900027\u0026id=900028\u0026id=900029\u0026id=900030\u0026id=900031\u0026id=900032\u0026id=900033\u0026id=900034\u0026id=900035\u0026id=900036\u0026id=900037\u0026id=900038\u0026id=900039\u0026id=900040\u0026id=900041\u0026id=900042\u0026id=900043\u0026id=900044\u0026id=900045\u0026id=900046\u0026id=900047\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "68f459e9-dd99-44f2-a7a3-9d59e9b68fa6"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_interfaces",
+    "method": "GET",
+    "path": "/api/dcim/interfaces/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "d5b47f7a-4384-4835-88a7-b8423fc637cc"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_vm_interfaces",
+    "method": "GET",
+    "path": "/api/virtualization/interfaces/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "0e9c6861-1952-4026-a8a1-b6f80dad389f"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_addresses",
+    "method": "GET",
+    "path": "/api/ipam/ip-addresses/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "4f78e4e6-43b7-4fc7-a3fd-ffa51073ab39"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "rest_devices_no_context",
+    "method": "GET",
+    "path": "/api/dcim/devices/?limit=50\u0026exclude=config_context",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "8aa24315-a822-4749-9984-0f8fc099d1c4"
+    },
+    "body": {
+      "detail": "Invalid v1 token"
+    }
+  },
+  {
+    "step": "status",
+    "method": "GET",
+    "path": "/api/status/",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "f2ec4b2a-8e1f-4c57-a490-18b80d70b235"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "devices",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list(pagination: {offset: 0, limit: 50}) { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 403,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "16",
+      "Content-Type": "text/html; charset=utf-8",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "4de684fc-491c-4e53-bc53-587081e0b679"
+    },
+    "body": "Invalid v2 token"
+  },
+  {
+    "step": "device_by_id",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device(id: 1) { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 403,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "16",
+      "Content-Type": "text/html; charset=utf-8",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "776e0c30-34c4-4d58-a025-b82a7e585bd2"
+    },
+    "body": "Invalid v2 token"
+  },
+  {
+    "step": "rest_devices",
+    "method": "GET",
+    "path": "/api/dcim/devices/?limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "3c41f10b-95b1-467b-b095-3d3ad662b412"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_two_devices",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "9cd0db3a-4285-4020-88e3-0115e954738c"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_one_device_gone",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=900000\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "ba8e9018-b48c-446e-bcd1-2429ae71020d"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_twenty_ids",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026id=900000\u0026id=900001\u0026id=900002\u0026id=900003\u0026id=900004\u0026id=900005\u0026id=900006\u0026id=900007\u0026id=900008\u0026id=900009\u0026id=900010\u0026id=900011\u0026id=900012\u0026id=900013\u0026id=900014\u0026id=900015\u0026id=900016\u0026id=900017\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "abba72e6-e1a8-4954-80c8-68fe7f9d631d"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_fifty_ids",
+    "method": "GET",
+    "path": "/api/dcim/devices/?id=1\u0026id=2\u0026id=900000\u0026id=900001\u0026id=900002\u0026id=900003\u0026id=900004\u0026id=900005\u0026id=900006\u0026id=900007\u0026id=900008\u0026id=900009\u0026id=900010\u0026id=900011\u0026id=900012\u0026id=900013\u0026id=900014\u0026id=900015\u0026id=900016\u0026id=900017\u0026id=900018\u0026id=900019\u0026id=900020\u0026id=900021\u0026id=900022\u0026id=900023\u0026id=900024\u0026id=900025\u0026id=900026\u0026id=900027\u0026id=900028\u0026id=900029\u0026id=900030\u0026id=900031\u0026id=900032\u0026id=900033\u0026id=900034\u0026id=900035\u0026id=900036\u0026id=900037\u0026id=900038\u0026id=900039\u0026id=900040\u0026id=900041\u0026id=900042\u0026id=900043\u0026id=900044\u0026id=900045\u0026id=900046\u0026id=900047\u0026limit=50",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "a2c3f1f5-a1de-4cf3-8696-d8927ed961f1"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_interfaces",
+    "method": "GET",
+    "path": "/api/dcim/interfaces/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "fb7646e2-c52a-4dc6-8021-64d85a1c3678"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_vm_interfaces",
+    "method": "GET",
+    "path": "/api/virtualization/interfaces/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "44bb9dee-68c5-430c-b88c-007df550e345"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_addresses",
+    "method": "GET",
+    "path": "/api/ipam/ip-addresses/?limit=1",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "f40bd1dd-3092-48e1-9c26-1cc4ade82109"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  },
+  {
+    "step": "rest_devices_no_context",
+    "method": "GET",
+    "path": "/api/dcim/devices/?limit=50\u0026exclude=config_context",
+    "status": 403,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "29",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "8a855393-12a0-4a60-bae9-063572100867"
+    },
+    "body": {
+      "detail": "Invalid v2 token"
+    }
+  }
+]
