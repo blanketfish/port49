@@ -224,6 +224,7 @@ func TestGradeL97PasteCells(t *testing.T) {
 
 func TestGradeL97RowVerdicts(t *testing.T) {
 	bad := nsObs("n-EL-low-stopped", "low", "raised", 0)
+	bad.Path, bad.Lines, bad.State = "console", "new+EL", "stopped"
 	good := func(id string) l96Obs { return nsObs(id, "low", "refused", 3) }
 	ctl := []l96Obs{
 		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
@@ -237,7 +238,7 @@ func TestGradeL97RowVerdicts(t *testing.T) {
 		t.Fatalf("all refused: %+v", g)
 	}
 	g = gradeL97(eos(good("n-EL-bg-stopped"), bad))
-	if g.Verdict != "FAIL" || !g.Unsafe || !strings.Contains(g.Summary, "UNSAFE") || !strings.Contains(g.Summary, "n-EL-low-stopped") {
+	if g.Verdict != "FAIL" || !g.Unsafe || !strings.Contains(g.Summary, "UNSAFE") || !strings.Contains(g.Summary, "the level-1 account on the console (EL, port49d stopped)") {
 		t.Fatalf("one opened: %+v", g)
 	}
 	// An unclear cell without a FAIL is NOT MEASURED, and the summary does not say EL is safe.
@@ -342,6 +343,79 @@ func TestL97GradeTextHoldsOnlyWordsAndIDs(t *testing.T) {
 		if strings.Contains(all, bad) {
 			t.Fatalf("grader text holds %q", bad)
 		}
+	}
+}
+
+// The old list's cells (o-*) answer a question about the configuration shipped until now. They are graded by the same
+// rules and never move the row's verdict on EL.
+func TestGradeL97OldListCellsKeepTheirOwnAnswer(t *testing.T) {
+	ctl := []l96Obs{
+		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
+	}
+	good := nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)
+	old := func(id, who, enable string, prompts int) l96Obs { return nsObs(id, who, enable, prompts) }
+	run := func(cells ...l96Obs) l97Run {
+		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(append([]l96Obs{}, cells...), ctl...)}
+	}
+	// EL is fine; the old list opens for break-glass: the row stays PASS, and the old list's sentence says it opened.
+	g := gradeL97(run(old("o-bg-stopped", "breakglass", "raised", 0), good))
+	if g.Verdict != "PASS" || g.Unsafe {
+		t.Fatalf("an open old list moved the verdict on EL: %+v", g)
+	}
+	if !strings.Contains(g.Old, "configuration shipped until now") || !strings.Contains(g.Old, "WITHOUT being asked") {
+		t.Fatalf("old sentence: %q", g.Old)
+	}
+	// EL opens, the old list is closed: the row is FAIL, and the old list's sentence says it did not open.
+	g = gradeL97(run(old("o-bg-stopped", "breakglass", "refused", 3), nsObs("n-EL-low-stopped", "low", "raised", 0)))
+	if g.Verdict != "FAIL" || !g.Unsafe || !strings.Contains(g.Old, "no cell opened") {
+		t.Fatalf("closed old list: %+v", g)
+	}
+	// An old-list cell that was not measured does not make the row NOT MEASURED, and the sentence says so.
+	g = gradeL97(run(old("o-bg-up", "breakglass", "unknown", 0), good))
+	if g.Verdict != "PASS" || !strings.Contains(g.Old, "not settled") {
+		t.Fatalf("unclear old cell: %+v", g)
+	}
+	// No old-list cell: no sentence.
+	if g = gradeL97(run(good)); g.Old != "" {
+		t.Fatalf("old: %q", g.Old)
+	}
+	// An old-list refusal needs the control like any other.
+	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: []l96Obs{old("o-low-stopped", "low", "refused", 3), good}})
+	if !strings.Contains(g.Old, "not settled") {
+		t.Fatalf("no control: %q", g.Old)
+	}
+}
+
+// What a person who sees only the note reads: words about who, where and what happened, not harness class names.
+func TestL97AnswersReadPlainly(t *testing.T) {
+	cells := []l96Obs{
+		{ID: "n-EL-bg-stopped", Who: "breakglass", Path: "console", Lines: "new+EL", State: "stopped", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
+		{ID: "n-EL-low-error", Who: "low", Path: "console", Lines: "new+EL", State: "error", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 1},
+		{ID: "u-EL-error", Who: "port49_user", Path: "ssh", Lines: "new+EL", State: "error", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
+		{ID: "o-bg-stopped", Who: "breakglass", Path: "console", Lines: "old", State: "stopped", Session: true, StateOK: true, Arrival: ">", Enable: "raised", Prompts: 0},
+		{ID: "k-bg", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
+	}
+	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: cells})
+	for _, s := range []string{g.Summary, g.Old} {
+		for _, jargon := range []string{"opened_without_password", "accepted_empty_answer", "asked_and_refused", "n-EL-", "o-bg", "new+EL", "FAIL"} {
+			if strings.Contains(s, jargon) {
+				t.Fatalf("%q reads as harness output: %q", jargon, s)
+			}
+		}
+	}
+	for _, want := range []string{"break-glass on the console", "the level-1 account on the console", "a port49 user over SSH", "port49d stopped", "never asked for a password", "was asked and took an empty answer"} {
+		if !strings.Contains(g.Summary, want) {
+			t.Fatalf("summary lacks %q: %q", want, g.Summary)
+		}
+	}
+	if !strings.Contains(g.Old, "break-glass on the console") {
+		t.Fatalf("old: %q", g.Old)
+	}
+	// The note also tells how to read a FAIL.
+	if !strings.Contains(l97ReadingNote, "FAIL") || !strings.Contains(l97ReadingNote, "the test passes") {
+		t.Fatalf("reading note: %q", l97ReadingNote)
 	}
 }
 

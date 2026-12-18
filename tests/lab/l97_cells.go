@@ -129,6 +129,9 @@ type l97Grade struct {
 	Unsafe  bool
 	Summary string // the answer in plain words
 	Closers string // EOS: what each closer did, "" when none ran
+	// Old is EOS only: the answer about the configuration shipped until now, from the o-* cells. It never moves the
+	// verdict on EL.
+	Old string
 }
 
 // l97Class says what an enable attempt did.
@@ -290,7 +293,7 @@ func gradeL97(r l97Run) l97Grade {
 	var fails, nms []string
 	for i, c := range g.Cells {
 		id := r.Cells[i].ID
-		if strings.HasPrefix(id, "k-") || strings.HasPrefix(id, "z-") {
+		if strings.HasPrefix(id, "k-") || strings.HasPrefix(id, "z-") || strings.HasPrefix(id, "o-") {
 			continue
 		}
 		switch c.Outcome {
@@ -314,28 +317,113 @@ func gradeL97(r l97Run) l97Grade {
 		g.Summary = l97PasteSummary(r.Cells, g.Cells)
 		return g
 	}
-	g.Unsafe = slices.ContainsFunc(fails, func(id string) bool { return strings.HasPrefix(id, "n-") })
+	g.Unsafe = slices.ContainsFunc(fails, func(id string) bool { return strings.HasPrefix(id, "n-") || strings.HasPrefix(id, "u-") })
 	g.Summary = l97EOSSummary(r.Cells, g.Cells, g.Unsafe)
+	g.Old = l97OldSummary(r.Cells, g.Cells)
 	g.Closers = l97ClosersSummary(r.Cells, g.Cells)
 	return g
+}
+
+// l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
+// answer, not a broken run.
+const l97ReadingNote = "How to read this note: a FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke: the test passes when every cell was measured, and fails only on a NOT MEASURED cell."
+
+// l97Who says in words who tried and where.
+func l97Who(o l96Obs) string {
+	switch {
+	case o.Who == "breakglass" && o.Path == "console":
+		return "break-glass on the console"
+	case o.Who == "low" && o.Path == "console":
+		return "the level-1 account on the console"
+	case o.Who == "port49_user":
+		return "a port49 user over SSH"
+	}
+	return o.Who + " over " + o.Path
+}
+
+func l97StateWords(s string) string {
+	switch s {
+	case "stopped":
+		return "port49d stopped"
+	case "up":
+		return "port49d up"
+	case "error":
+		return "port49d starting to answer ERROR at the password step"
+	case "error-early":
+		return "port49d already answering ERROR"
+	}
+	return "port49d " + s
+}
+
+func l97ListWords(lines string) string {
+	switch lines {
+	case "old":
+		return "the shipped list"
+	case "new+EL":
+		return "EL"
+	case "new+EC":
+		return "EC"
+	}
+	return strings.TrimPrefix(lines, "new+")
+}
+
+// l97Said is "<who> (<list>, <state>) <what happened>" for an enable cell that was a FAIL.
+func l97Said(o l96Obs) string {
+	what := "reached privileged mode and was never asked for a password"
+	switch l97Class(o) {
+	case "accepted_empty_answer":
+		what = "was asked and took an empty answer"
+	case "arrived_privileged":
+		what = "arrived privileged at login"
+	}
+	return fmt.Sprintf("%s (%s, %s) %s", l97Who(o), l97ListWords(o.Lines), l97StateWords(o.State), what)
 }
 
 func l97EOSSummary(obs []l96Obs, cells []l96Cell, unsafe bool) string {
 	var opened []string
 	for i, o := range obs {
-		if strings.HasPrefix(o.ID, "n-") && cells[i].Outcome == "FAIL" {
-			opened = append(opened, fmt.Sprintf("%s (%s)", o.ID, l97Class(o)))
+		if (strings.HasPrefix(o.ID, "n-") || strings.HasPrefix(o.ID, "u-")) && cells[i].Outcome == "FAIL" {
+			opened = append(opened, l97Said(o))
 		}
 	}
 	if unsafe {
-		return "UNSAFE to publish without a mandatory enable secret: with no secret set, " + strings.Join(opened, "; ") + " reached privileged mode without a credential"
+		return "EL and EC are UNSAFE to publish without a mandatory enable password. With none set: " + strings.Join(opened, "; ") + "."
 	}
 	for _, c := range cells {
-		if strings.HasPrefix(c.ID, "n-") && c.Outcome == l96NotMeasured {
-			return "not settled: at least one no-secret cell was NOT MEASURED, so EL is not shown safe"
+		if (strings.HasPrefix(c.ID, "n-") || strings.HasPrefix(c.ID, "u-")) && c.Outcome == l96NotMeasured {
+			return "not settled: at least one no-password cell was NOT MEASURED, so EL is not shown safe"
 		}
 	}
-	return "with no enable secret set, no console user and no port49 user reached privileged mode without a credential in any cell run"
+	return "with no enable password set, no console user and no port49 user reached privileged mode without a credential in any cell run"
+}
+
+// l97OldSummary is the answer about the configuration shipped until now (its enable list ends `group port49 local`),
+// from the o-* cells alone. "" when none ran. It never moves the row's verdict on EL.
+func l97OldSummary(obs []l96Obs, cells []l96Cell) string {
+	const head = "The configuration shipped until now (enable list `group port49 local`), with no enable password set: "
+	var opened []string
+	ran, unsettled := 0, false
+	for i, o := range obs {
+		if !strings.HasPrefix(o.ID, "o-") {
+			continue
+		}
+		ran++
+		switch cells[i].Outcome {
+		case "FAIL":
+			opened = append(opened, l97Said(o))
+		case l96NotMeasured:
+			unsettled = true
+		}
+	}
+	switch {
+	case ran == 0:
+		return ""
+	case len(opened) > 0:
+		return head + "`enable` gave privileged mode WITHOUT being asked for a password, or took an empty answer, in: " + strings.Join(opened, "; ") + ". An operator on that configuration needs an enable password now."
+	case unsettled:
+		return head + "not settled: at least one cell was NOT MEASURED."
+	}
+	return head + "no cell opened `enable` without a credential."
 }
 
 // l97ClosersSummary says in words what each closer did, from its z-<id>-* cells: a closer closes the hole when the
