@@ -349,6 +349,42 @@ drain. The chart refuses a smaller value.
 
 Two server groups, for example a lab and production, are two releases in two namespaces with their own
 Secrets and their own etcd. They share nothing. Upgrade one release, check it, then the other.
+
+## 5. Change the policy or the inventory
+
+```sh
+helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+  --set-file policy=policy.yaml --set-file inventory=inventory.yaml
+```
+
+This restarts no pod. **It takes up to about 2 minutes:** Kubernetes first updates the files in the pods, then port49d and the
+brokers read them and need two equal reads, 5 seconds apart.
+
+**`helm upgrade` succeeds even if port49 refuses the new file.** To see whether a policy is in force, look for its hash in every
+pod's log:
+
+```sh
+sha256sum policy.yaml
+for pod in port49-port49d-0 port49-port49d-1 port49-broker-0 port49-broker-1; do
+  kubectl -n port49 logs "$pod" | grep -E 'policy (and inventory )?reload' | tail -n 1
+done
+```
+
+`reloaded` with that hash means that it is. `refused` gives the reason. A pod that started after the edit has no such line,
+because it read the file at its start. After a refusal, the policy before it stays in force, logins go on, and the alert
+[port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused) fires after
+5 minutes. For an inventory, look for `inventory reload` instead. The metric `port49_inventory_file_refused` is 1 while port49
+refuses one. Fix the file and upgrade again. Don't restart port49d to push it through: at a start it doesn't compare the file
+with the one before, so it can lock out every device that the file leaves out.
+
+| You change | What happens |
+|---|---|
+| `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
+| A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
+| `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
+| `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
+
+A change of the policy and of the config in one upgrade is a restart, so do the policy first and the config after it.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

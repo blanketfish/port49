@@ -21,8 +21,9 @@ spec:
       labels:
         {{- include "port49.labels" $c | nindent 8 }}
       annotations:
-        # a changed config or policy rolls the pods (the policy is also re-read at watch_interval)
-        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+        # A changed port49d.yaml restarts the pods. The policy and the inventory are not in it: port49d
+        # reads them again by itself, and keeps the ones in force if it refuses the new ones.
+        checksum/config: {{ include "port49.port49dYaml" . | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}-port49d
       automountServiceAccountToken: false

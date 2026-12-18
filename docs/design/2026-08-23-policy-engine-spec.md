@@ -11774,7 +11774,13 @@ shapes; Kubernetes is native and never required.
   on connections, never CPU). Two server groups are two releases. etcd is not in the chart:
   `deploy/helm/port49/examples/etcd/` is a reference StatefulSet with an `etcd-init` Job, which
   the smoke uses. `broker.site` sets `PORT49_SITE`, and `broker.directory.keytabSecret` mounts a
-  keytab.
+  keytab. Each pod template's `checksum/config` is of the component's own config file alone
+  (`port49d.yaml`, `port49-broker.yaml`), which a process reads only at its start. The policy and the
+  inventory are left out: both processes read them again at their watch interval from a ConfigMap
+  mounted whole, judge them against the ones in force and keep those if they refuse the new ones. A
+  restart would take them without that (port49d compares nothing at a start), or not start at all. So
+  `helm upgrade` succeeds with a policy that is refused later, and the README says how to check. The
+  kind smoke edits the policy so and sees no pod restart.
 - **10. Issuing CA copies.** Kubernetes: `deploy/helm/port49/scripts/copy-issuer.sh` runs
   `init-issuer` once, in a one-shot pod from the port49 image that mounts broker-0's PVC and
   config (never `kubectl exec` into broker-0, which may be the one crash-looping), then copies
