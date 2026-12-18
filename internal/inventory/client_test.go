@@ -25,8 +25,8 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// clientFiles writes a certificate for l and the CA to files, as a deployment
-// holds them.
+// clientFiles writes a certificate for l and the service's CA to files, as a deployment
+// holds them. A person's certificate, one with an email, is from the CA for people.
 func (rig *apiRig) clientFiles(t *testing.T, l testpki.Leaf) (ca, cert, key string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,7 +34,11 @@ func (rig *apiRig) clientFiles(t *testing.T, l testpki.Leaf) (ca, cert, key stri
 		t.Fatal(err)
 	}
 	l.Client, l.NotBefore, l.NotAfter = true, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
-	c, err := rig.ca.Issue(l)
+	issuer := rig.ca
+	if len(l.Emails) > 0 {
+		issuer = rig.people
+	}
+	c, err := issuer.Issue(l)
 	if err != nil {
 		t.Fatal(err)
 	}
