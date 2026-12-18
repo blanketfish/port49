@@ -74,8 +74,9 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 	device := fs.String("device", "", "The device, by its name in the inventory.")
 	command := fs.String("command", "", "One command to ask about, in quotes. Without it, you see whether they may log in "+
 		"and what they get.")
-	attrs := fs.Bool("show-attributes", false, "Also show what port49d sends the device at login, and which part of the "+
-		"policy each value comes from. It needs --policy and --inventory.")
+	attrs := fs.Bool("show-attributes", false, "With --command: also show what port49d sends the device at login, and which "+
+		"part of the policy each value comes from. Without --command you see that anyway. It needs --policy and "+
+		"--inventory.")
 	socket := agent.SocketPath()
 	if err := fs.Parse(args); err != nil {
 		return 2

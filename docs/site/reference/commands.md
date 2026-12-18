@@ -287,7 +287,7 @@ With --policy and --inventory it reads those files and needs no broker. Without 
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 | `--principal` | `ID` | Who to ask about, as port49 names them, such as user:alice@example.com. Default when asking the broker: yourself. |
-| `--show-attributes` | nothing | Also show what port49d sends the device at login, and which part of the policy each value comes from. It needs --policy and --inventory. |
+| `--show-attributes` | nothing | With --command: also show what port49d sends the device at login, and which part of the policy each value comes from. Without --command you see that anyway. It needs --policy and --inventory. |
 | `--subject` | `NAME` | Who to ask about, by the subject's name in the policy. Use this or --principal. It needs --policy and --inventory. |
 
 Example:

@@ -38,6 +38,9 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 		if strings.Contains(help, "Usage of") {
 			t.Errorf("port49 %s --help is the flag package's", name)
 		}
+		if strings.Contains(help, "<serial>") {
+			t.Errorf("port49 %s --help went through the mask for serial numbers:\n%s", name, help)
+		}
 		// A PIN is the security key's, and pin-source is a word to type.
 		if bad := plainwords.Find(strings.NewReplacer("PIN", "", "pin-source", "").Replace(help)); len(bad) != 0 {
 			t.Errorf("port49 %s --help says %q", name, bad)

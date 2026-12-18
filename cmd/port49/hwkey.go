@@ -55,9 +55,11 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		return noCommand(append([]string{"hwkey"}, args...), stderr)
 	}
 	setup := args[0] == "setup"
+	raw := stderr
 	stdout, stderr = maskWriter{stdout}, maskWriter{stderr}
 	fs := flag.NewFlagSet("port49 hwkey "+args[0], flag.ContinueOnError)
-	setHelp(fs, stderr)
+	setHelp(fs, raw) // the help names no serial, and the mask would take the number in PKCS#11 for one
+	fs.SetOutput(stderr)
 	module := fs.String("module", "", "The PKCS#11 library that talks to your security key (libykcs11). Default: the one "+
 		"your config file's keys name, or one found on this computer.")
 	tokenN := fs.Int("token", 0, "Which security key to check, when more than one is plugged in. Run without it to see "+
