@@ -243,7 +243,7 @@ func l96UndoPlain(id string) []string {
 	case "EL":
 		return []string{"no aaa authentication login console", "no aaa authentication enable console"}
 	}
-	return nil
+	return l97UndoPlain(id)
 }
 
 // l96UndoWithFallback pushes a candidate's undo. If the device's parser refuses the `local` forms it tries the
@@ -756,7 +756,7 @@ func l96CandidateLines(id string) (set, undo []string) {
 		}
 		return set, undo
 	}
-	return nil, nil
+	return l97CandidateLines(id) // L97's partial pastes and closers
 }
 
 func l96Verdict(rec string) (verdict, reason string) {
