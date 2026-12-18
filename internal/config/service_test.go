@@ -182,11 +182,11 @@ func TestInventoryServiceDecodeErrorsEchoNothing(t *testing.T) {
 	if _, err := InventoryServiceOf([]byte(raw), RoleDaemon); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    poll_interval: " + secret + "\n"), RoleDaemon); err == nil ||
+	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    poll_interval: "+secret+"\n"), RoleDaemon); err == nil ||
 		strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    url: https://" + secret + "@inv.example\n"), RoleDaemon); err == nil ||
+	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    url: https://"+secret+"@inv.example\n"), RoleDaemon); err == nil ||
 		strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
