@@ -9,6 +9,26 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 )
 
+// The line for several devices can mix PDUs, which need nothing, with a switch that needs an address.
+func TestTheLineForSeveralDevicesSaysWhatToDo(t *testing.T) {
+	inv := withPDUs(devices(9), 2)
+	inv.Devices[1].Platform, inv.Devices[2].Platform = "", ""
+	inv.Devices[3].Attributes = map[string]string{"site": "a\tb"}
+	inv.Devices[4].Attributes = inv.Devices[3].Attributes
+	rig := newSyncRig(t, keyByAttribute, inv)
+	rig.sync(t)
+	const ignore = "Ignore the ones nobody needs to log in to. "
+	for _, want := range []string{
+		": pdu-001, pdu-002. " + ignore + "Give each of the others an address in the source\n",
+		": leaf-02, leaf-03. " + ignore + "Give each of the others a platform\n",
+		": leaf-04, leaf-05. " + ignore + "Correct that in the source for the others\n",
+	} {
+		if !strings.Contains(rig.out.String(), want) {
+			t.Errorf("want a line that ends %q in:\n%s", want, rig.out)
+		}
+	}
+}
+
 // Most devices without an address are PDUs, which need nothing, so the line says that first. It offers
 // no filter: one that drops a tenth of the devices stops every sync, and one with a forgotten tag takes
 // a working device out.
@@ -21,9 +41,9 @@ func TestTheLineSaysWhatToDo(t *testing.T) {
 	rig.sync(t)
 	out := rig.out.String()
 	for _, want := range []string{
-		"no address, so port49 can't serve it: leaf-03. If it never logs in, ignore this. Otherwise give it an address in the source\n",
-		"has no platform: leaf-02. If it never logs in, ignore this. Otherwise give it a platform\n",
-		": leaf-04. If it never logs in, ignore this. Otherwise correct that in the source\n",
+		"no address, so port49 can't serve it: leaf-03. If nobody needs to log in to it, ignore this. Otherwise give it an address in the source\n",
+		"has no platform: leaf-02. If nobody needs to log in to it, ignore this. Otherwise give it a platform\n",
+		": leaf-04. If nobody needs to log in to it, ignore this. Otherwise correct that in the source\n",
 	} {
 		if len(linesWith(out+"\n", strings.TrimSuffix(want, "\n"))) != 1 || !strings.Contains(out, want) {
 			t.Errorf("want a line that ends %q in:\n%s", want, out)
@@ -48,7 +68,7 @@ func TestTheLineNamesTheNewDevices(t *testing.T) {
 	rig.out.Reset()
 	res := rig.sync(t)
 	want := "source a: 501 devices have no address, so port49 can't serve them. 1 of them is new: zleaf-new (port49 " +
-		"inventory sync --show-left-out lists them all). If they never log in, ignore this. Otherwise give each an address in the source"
+		"inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others an address in the source"
 	if len(linesWith(rig.out.String(), want)) != 1 || !slices.Equal(res.LeftOutSummary, []string{want}) {
 		t.Fatalf("want %q in:\n%s\nsummary %q", want, rig.out, res.LeftOutSummary)
 	}

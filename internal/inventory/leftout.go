@@ -86,19 +86,22 @@ func (g *unserved) compare(said map[string][]string) {
 func (g unserved) line() string {
 	const list = "port49 inventory sync --show-left-out lists them"
 	n := len(g.names)
-	devices, are, have, them, each, ignore, give := fmt.Sprintf("%d devices", n), "are", "have", "them", "each",
-		"If they never log in, ignore this", "give each"
+	devices, are, have, them, each := fmt.Sprintf("%d devices", n), "are", "have", "them", "each"
+	ignore, give, correct := "Ignore the ones nobody needs to log in to. ", "Give each of the others ",
+		"Correct that in the source for the others"
 	if n == 1 {
-		devices, are, have, them, each, ignore, give = "1 device", "is", "has", "it", "it",
-			"If it never logs in, ignore this", "give it"
+		devices, are, have, them, each = "1 device", "is", "has", "it", "it"
+		ignore, give, correct = "If nobody needs to log in to it, ignore this. ", "Otherwise give it ",
+			"Otherwise correct that in the source"
 	}
-	fault := fmt.Sprintf("%s no address, so port49 can't serve %s", have, them)
-	advice := give + " " + g.wanted
-	if g.why != noAddress {
-		fault = fmt.Sprintf("%s left out, so port49 can't serve %s, because %s %s", are, them, each, g.why)
-		advice = "correct that in the source"
+	var fault, advice string
+	switch g.why {
+	case noAddress:
+		fault, advice = fmt.Sprintf("%s no address, so port49 can't serve %s", have, them), give+g.wanted
+	default:
+		fault, advice = fmt.Sprintf("%s left out, so port49 can't serve %s, because %s %s", are, them, each, g.why), correct
 		if g.why == bundle.NoPlatform {
-			advice = give + " a platform"
+			advice = give + "a platform"
 		}
 	}
 	named := ": " + firstOf(g.names)
@@ -112,7 +115,7 @@ func (g unserved) line() string {
 		}
 		named = fmt.Sprintf(". %d of them %s new: %s (%s all)", f, are, firstOf(g.fresh), list)
 	}
-	return fmt.Sprintf("source %s: %s %s%s. %s. Otherwise %s", g.source, devices, fault, named, ignore, advice)
+	return fmt.Sprintf("source %s: %s %s%s. %s%s", g.source, devices, fault, named, ignore, advice)
 }
 
 // firstOf is the first names of names, and how many more there are.
