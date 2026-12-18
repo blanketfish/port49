@@ -692,6 +692,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
 	s.Metrics.DevicesHidden.Set(float64(hidden))
 	for i := range groups {
+		groups[i].blind = prev == nil
 		groups[i].compare(s.leftOutSaid)
 	}
 	withLists := func(r Result) Result {

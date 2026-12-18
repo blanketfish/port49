@@ -127,3 +127,20 @@ func TestADeviceItsSourceLeavesOutClaimsAHeldAddress(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+// After a lost state_dir the devices left out may have been in service, and the line says so. With an inventory they are new.
+func TestTheLineSaysWhenNobodyKnowsWhatWasServed(t *testing.T) {
+	const one, more = "port49-inventory has no earlier inventory, so this one may have worked until now", "so some of these may have worked until now"
+	for n, want := range map[int]string{1: one, 2: more} {
+		rig, _, _, _ := twoSources(t)
+		rig.src.inv.Withheld = []admission.Withheld{hiddenDevice("sw-1", "10.0.0.78", "HTTP 500"), hiddenDevice("sw-2", "10.0.0.79", "HTTP 500")}[:n]
+		if rig.sync(t); !strings.Contains(rig.out.String(), want) {
+			t.Errorf("%d: %s", n, rig.out)
+		}
+		rig.out.Reset()
+		rig.src.inv.Withheld = []admission.Withheld{hiddenDevice("sw-3", "10.0.0.80", "HTTP 500")}
+		if rig.sync(t); !strings.Contains(rig.out.String(), "sw-3") || strings.Contains(rig.out.String(), "worked until now") {
+			t.Errorf("%d, with an inventory: %s", n, rig.out)
+		}
+	}
+}

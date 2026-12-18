@@ -564,7 +564,7 @@ groups:
         for: 10m
         labels: {severity: ticket}
         annotations:
-          summary: "The inventory service leaves out new devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
+          summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
       - alert: port49_inventory_served_device_lost
         expr: "increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"

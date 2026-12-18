@@ -1266,13 +1266,13 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service leaves out new devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them.
+The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them.
 
 ```promql
 port49_inventory_devices_hidden > 0
 ```
 
-**Why this threshold:** Only logins on the new devices fail. A permission that someone is still setting, or a check that failed once, clears within ten minutes.
+**Why this threshold:** Only logins on these devices fail, and usually they are new. A permission that someone is still setting, or a check that failed once, clears within ten minutes.
 
 ### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}
 

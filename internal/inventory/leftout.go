@@ -43,6 +43,8 @@ type unserved struct {
 	wanted string
 	// withheld is the first of the devices, for a group that the source left out.
 	withheld *admission.Withheld
+	// blind is whether no inventory is published, so that nobody knows whether port49 served the devices.
+	blind bool
 	// changed is whether the devices are others than when last said, and fresh the names of the new
 	// ones: none when all are, as on the first sync after a start.
 	changed bool
@@ -105,6 +107,12 @@ func (g unserved) withheldLine() string {
 		w.Product, permissions, map[bool]string{true: "this one", false: "these"}[n == 1])
 	if w.Cause != "" {
 		do = fmt.Sprintf("port49 checks again at each sync. If this goes on, find out why %s doesn't answer port49's REST requests", w.Product)
+	}
+	if g.blind {
+		logins += ". port49-inventory has no earlier inventory, so some of these may have worked until now"
+		if n == 1 {
+			logins = "Its logins through port49 fail. port49-inventory has no earlier inventory, so this one may have worked until now"
+		}
 	}
 	named := firstOf(g.names)
 	if f := len(g.fresh); f > 0 {
