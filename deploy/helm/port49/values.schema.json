@@ -148,7 +148,6 @@
           "properties": {"existingSecret": {"type": "string"}}
         },
         "signingPublicKey": {"type": "string"},
-        "previousSigningPublicKey": {"type": "string"},
         "backupSigningPublicKey": {"type": "string"},
         "resources": {"type": "object"},
         "state": {"type": "object"}

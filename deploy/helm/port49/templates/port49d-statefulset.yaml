@@ -23,7 +23,7 @@ spec:
       annotations:
         # A changed port49d.yaml restarts the pods. The policy and the inventory are not in it: port49d
         # reads them again by itself, and keeps the ones in force if it refuses the new ones.
-        checksum/config: {{ printf "%s%s" (include "port49.port49dYaml" .) (include "port49.inventoryKeysRead" .) | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "port49.port49dYaml" .) (include "port49.inventoryKeyRead" .) | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}-port49d
       automountServiceAccountToken: false

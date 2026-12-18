@@ -25,7 +25,7 @@ spec:
         {{- include "port49.labels" $c | nindent 8 }}
       annotations:
         # port49-broker.yaml alone, as for port49d: the broker reads the policy and the inventory by itself.
-        checksum/config: {{ printf "%s%s" (include "port49.brokerYaml" .) (include "port49.inventoryKeysRead" .) | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "port49.brokerYaml" .) (include "port49.inventoryKeyRead" .) | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}-broker
       automountServiceAccountToken: false

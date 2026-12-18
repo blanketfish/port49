@@ -60,9 +60,9 @@ func (s *smoke) cellInventory(t *testing.T) {
 	nb.Serve(2, s.gateway)
 	page := s.newPageCommands(t)
 	home := func(name string) string { return filepath.Join(page.home, "port49-inventory", name) }
-	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing\n")
+	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls\n")
 	for name, body := range map[string]string{"netbox-token": shapetest.NetBoxToken, "netbox-ca.pem": string(nb.CA),
-		"tls.crt": readFile(t, s.pkiFile("etcd/port49-inventory.pem")), "tls.key": readFile(t, s.pkiFile("etcd/port49-inventory-key.pem"))} {
+		"../port49-inventory-tls/tls.crt": readFile(t, s.pkiFile("etcd/port49-inventory.pem")), "../port49-inventory-tls/tls.key": readFile(t, s.pkiFile("etcd/port49-inventory-key.pem"))} {
 		writeFile(t, home(name), body)
 	}
 	page.run("port49d key inventory --dir ~/port49-inventory/signing\n")
@@ -92,36 +92,34 @@ func (s *smoke) cellInventory(t *testing.T) {
 	seq := m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
 
-	// The signing key leaked.
-	taken := func(key string) {
-		t.Helper()
-		for _, p := range []string{"t-port49d-0", "t-port49d-1"} {
-			s.c.WaitReady(ns, p, 4*time.Minute)
-		}
-		m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
-		seq = m.Taken(t, seq)
-		if got := s.c.Kubectl("-n", ns, "get", "configmap", "t-port49d", "-o", `jsonpath={.data.inventory-signing\.pub}`); got != key {
-			t.Error("port49d has another public key than the one in use")
-		}
-	}
+	// The signing key leaked. Until the service has signed with the new one, no reader restarts.
 	oldPublic := readFile(t, home("signing/signing.pub"))
-	page.run("signing-new/signing.pub")
+	before = uids()
+	page.run("port49d key inventory --dir ~/port49-inventory/signing-new")
 	newPublic := readFile(t, home("signing-new/signing.pub"))
+	if readFile(t, home("old.pub")) != oldPublic {
+		t.Fatal("old.pub isn't the key in use")
+	}
 	page.run(`signing.key="$HOME/port49-inventory/signing-new/signing.key"`)
 	shapetest.WaitFor(t, "the service to sign with the new key", 3*time.Minute, func() bool {
 		_, err := page.try("logs t-inventory-0 | grep 'first one signed")
 		return err == nil
 	})
-	taken(newPublic)
-	page.run("inventoryService.previousSigningPublicKey=\n")
-	rollout("port49d", "broker", "inventory")
-	page.run("mv ~/port49-inventory/signing-new ~/port49-inventory/signing")
-	if cm := s.c.Kubectl("-n", ns, "get", "configmap", "t-port49d", "t-broker", "-o", "yaml"); strings.Contains(cm, "inventory-signing-old.pub") {
-		t.Error("port49d or the broker still accepts the leaked key")
+	if uids() != before {
+		t.Error("the service's new key replaced another pod")
 	}
+	login("while the service signs with a key that port49d doesn't accept", "leaf-01")
+	page.run("signing-new/signing.pub")
+	for _, cm := range []string{"t-port49d", "t-broker"} {
+		if got := s.c.Kubectl("-n", ns, "get", "configmap", cm, "-o", `jsonpath={.data.inventory-signing\.pub}`); got != newPublic {
+			t.Errorf("%s has another public key than the one in use", cm)
+		}
+	}
+	page.run("mv ~/port49-inventory/signing-new ~/port49-inventory/signing")
+	rollout("inventory")
 	login("after a new signing key", "leaf-01")
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
-	seq = shapetest.Gauge(t, m.Daemon, "port49_inventory_bundle_sequence")
+	seq = m.Taken(t, seq)
 
 	// The Secret is lost, and the key comes from the saved files.
 	s.c.Kubectl("-n", ns, "delete", "secret", "port49-inventory")
@@ -143,7 +141,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		return now > 0 && now < seq
 	})
 	writeFile(t, home("old-backup.pub"), oldPublic)
-	page.run("inventoryService.backupSigningPublicKey=")
+	page.run(`old-backup.pub"`)
 	rollout("inventory")
 	login("after the service's volume was lost", "leaf-01")
 

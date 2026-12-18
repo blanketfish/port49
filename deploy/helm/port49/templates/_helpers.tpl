@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "previousSigningPublicKey" "" "backupSigningPublicKey" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -140,7 +140,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- if not $s.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.existingSecret: the Secret with signing.key, and the token and the CA of each source" }}{{ end }}
 {{- if not $s.tls.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.tls.existingSecret: the Secret with the service's certificate (tls.crt, tls.key)" }}{{ end }}
 {{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: --set-file inventoryService.signingPublicKey=signing.pub" }}{{ end }}
-{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "previousSigningPublicKey" $s.previousSigningPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
+{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}
 {{- if and (not $s.startOnly) (or (index .Values.config.port49d "inventory_file") (index .Values.config.broker "inventory_file")) }}{{ fail "inventoryService.sync is on, so config.port49d and config.broker can't name an inventory_file: remove it" }}{{ end }}
@@ -162,9 +162,6 @@ inventory:
     url: https://{{ .root.Release.Name }}-inventory.{{ .root.Release.Namespace }}.svc:8443
     verify_key_files:
       - /etc/port49/config/inventory-signing.pub
-      {{- if (include "port49.inventoryValues" .root | fromYaml).previousSigningPublicKey }}
-      - /etc/port49/config/inventory-signing-old.pub
-      {{- end }}
     {{- if .stateDir }}
     state_dir: {{ .stateDir }}
     {{- end }}
@@ -173,21 +170,18 @@ inventory_file: /etc/port49/config/inventory.yaml
 {{- end }}
 {{- end }}
 
-{{/* The public keys as files of a ConfigMap: public, unlike the Secret that only the service's pod mounts. */}}
-{{- define "port49.inventoryKeys" -}}
+{{/* The public key as a file of a ConfigMap: public, unlike the Secret that only the service's pod mounts. */}}
+{{- define "port49.inventoryKey" -}}
 {{- with include "port49.inventoryValues" . | fromYaml -}}
 {{- if .sync -}}
 inventory-signing.pub: {{ .signingPublicKey | toJson }}
-{{- if .previousSigningPublicKey }}
-inventory-signing-old.pub: {{ .previousSigningPublicKey | toJson }}
-{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
 
-{{/* The public keys as port49d and the brokers read them at their start, for the checksum that restarts them. */}}
-{{- define "port49.inventoryKeysRead" -}}
-{{- if include "port49.inventoryUsed" . }}{{ include "port49.inventoryKeys" . }}{{ end }}
+{{/* The public key as port49d and the brokers read it at their start, for the checksum that restarts them. */}}
+{{- define "port49.inventoryKeyRead" -}}
+{{- if include "port49.inventoryUsed" . }}{{ include "port49.inventoryKey" . }}{{ end }}
 {{- end }}
 
 {{/*

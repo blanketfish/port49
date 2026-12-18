@@ -131,10 +131,8 @@ inventoryService:
   tls: {existingSecret: ""}
   # The text of signing.pub: --set-file inventoryService.signingPublicKey=signing.pub
   signingPublicKey: ""
-  # Only while you replace the signing key: the text of the signing.pub before.
-  previousSigningPublicKey: ""
-  # Only after the service's volume came back from a backup that another key signed: the text of that signing.pub.
-  # port49d and the brokers don't get it.
+  # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
+  # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.
   backupSigningPublicKey: ""
   resources: {}
   state: {size: 1Gi, storageClassName: ""}

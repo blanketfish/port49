@@ -91,14 +91,8 @@ tls_cert_file: /etc/port49/inventory-tls/tls.crt
 tls_key_file: /etc/port49/inventory-tls/tls.key
 client_ca_file: /etc/port49/etcd-ca/ca.crt
 signing_key_file: /etc/port49/inventory/signing.key
-{{- if or $s.previousSigningPublicKey $s.backupSigningPublicKey }}
-verify_key_files:
-  {{- if $s.previousSigningPublicKey }}
-  - /etc/port49-inventory/inventory-signing-old.pub
-  {{- end }}
-  {{- if $s.backupSigningPublicKey }}
-  - /etc/port49-inventory/inventory-signing-backup.pub
-  {{- end }}
+{{- if $s.backupSigningPublicKey }}
+verify_key_files: [/etc/port49-inventory/inventory-signing-backup.pub]
 {{- end }}
 policy_file: /etc/port49-inventory/policy.yaml
 state_dir: /var/lib/port49-inventory/state
@@ -107,7 +101,7 @@ sync: {{ $s.sync | toJson }}
 
 {{/*
 Each config file as it is written. The pods' checksum/config is of this file and the inventory's public
-keys: a process reads them only when it starts, while it reads the policy and the inventory again by itself. A restart would take
+key: a process reads them only when it starts, while it reads the policy and the inventory again by itself. A restart would take
 those two without the check against the ones in force (spec decision 54 ruling 9).
 */}}
 {{- define "port49.port49dYaml" -}}
@@ -130,7 +124,7 @@ data:
     {{- include "port49.port49dYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
-  {{- with include "port49.inventoryKeys" . }}
+  {{- with include "port49.inventoryKey" . }}
   {{- . | nindent 2 }}
   {{- end }}
 ---
@@ -145,7 +139,7 @@ data:
     {{- include "port49.brokerYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
-  {{- with include "port49.inventoryKeys" . }}
+  {{- with include "port49.inventoryKey" . }}
   {{- . | nindent 2 }}
   {{- end }}
 {{- if (include "port49.inventoryValues" . | fromYaml).sync }}
@@ -160,7 +154,6 @@ data:
   port49-inventory.yaml: |
     {{- include "port49.inventoryYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
-  {{- include "port49.inventoryKeys" . | nindent 2 }}
   {{- with (include "port49.inventoryValues" . | fromYaml).backupSigningPublicKey }}
   inventory-signing-backup.pub: {{ . | toJson }}
   {{- end }}

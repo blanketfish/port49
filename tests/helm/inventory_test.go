@@ -203,32 +203,22 @@ func checkInventorySecrets(t *testing.T, r renderer) {
 	}
 }
 
-// While the key is replaced, all three accept the old public key too. A changed key restarts port49d and the brokers, which
-// have no other way to read it: the image has no shell to send a SIGHUP with.
+// While the key is replaced, only the service accepts the old public key too. Then a changed key restarts port49d and the brokers,
+// which have no other way to read it: the image has no shell to send a SIGHUP with.
 func checkInventoryKeyChange(t *testing.T, r renderer) {
 	_, first := signingKey(t)
 	_, second := signingKey(t)
-	values := func(now, before string) string {
-		return inventoryValues(t, map[string]any{"signingPublicKey": now, "previousSigningPublicKey": before})
+	values := func(public, backup string) string {
+		return inventoryValues(t, map[string]any{"signingPublicKey": public, "backupSigningPublicKey": backup})
 	}
 	docs := render(t, r, values(second, first))
 	tr := newTree(t)
-	d, b := tr.load(docs)
-	if len(d.InventoryService.VerifyKeyFiles) != 2 || len(b.InventoryService.VerifyKeyFiles) != 2 {
-		t.Errorf("port49d accepts %d keys and the broker %d, want two", len(d.InventoryService.VerifyKeyFiles), len(b.InventoryService.VerifyKeyFiles))
-	}
-	if cfg := str(at(one(t, docs, "ConfigMap", "t-inventory"), "data", "port49-inventory.yaml")); !strings.Contains(cfg, "/etc/port49-inventory/inventory-signing-old.pub") {
-		t.Errorf("the service can't open what it saved with the old key: %s", cfg)
-	}
-	// The key of a restored volume is for the service alone.
-	docs = render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": second, "backupSigningPublicKey": first}))
-	tr = newTree(t)
-	if d, b = tr.load(docs); len(d.InventoryService.VerifyKeyFiles) != 1 || len(b.InventoryService.VerifyKeyFiles) != 1 {
-		t.Error("port49d or the broker accepts the key of a restored volume")
+	if d, b := tr.load(docs); len(d.InventoryService.VerifyKeyFiles) != 1 || len(b.InventoryService.VerifyKeyFiles) != 1 {
+		t.Error("port49d or the broker accepts the old key")
 	}
 	if cm := at(one(t, docs, "ConfigMap", "t-inventory"), "data"); str(at(cm, "inventory-signing-backup.pub")) != first ||
 		!strings.Contains(str(at(cm, "port49-inventory.yaml")), "/etc/port49-inventory/inventory-signing-backup.pub") {
-		t.Error("the service doesn't accept the key of a restored volume")
+		t.Error("the service can't open what it saved with the old key")
 	}
 	template := func(values, name string) any {
 		return at(one(t, render(t, r, values), "StatefulSet", name), "spec", "template")
@@ -236,6 +226,9 @@ func checkInventoryKeyChange(t *testing.T, r renderer) {
 	for _, name := range []string{"t-port49d", "t-broker"} {
 		if reflect.DeepEqual(template(values(first, ""), name), template(values(second, ""), name)) {
 			t.Errorf("another signing key doesn't restart %s, so it would go on with the old one", name)
+		}
+		if !reflect.DeepEqual(template(values(first, ""), name), template(values(first, first), name)) {
+			t.Errorf("the service's old key restarts %s", name)
 		}
 	}
 }
@@ -256,7 +249,7 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		"no public key":     {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
 		"the private key":   {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
 		"both keys":         {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
-		"a path":            {on(map[string]any{"previousSigningPublicKey": "signing.pub"}), "inventoryService.previousSigningPublicKey isn't a public key"},
+		"a path":            {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
 		"a file beside it":  {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"the broker's file": {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
 	}

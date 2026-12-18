@@ -747,10 +747,8 @@ func (tr *tree) load(docs []doc) (d, b config.Config) {
 		tr.write("/etc/port49/config/"+k, tr.move(str(v)), 0o644)
 	}
 	dp := filepath.Join(tr.dir, "/etc/port49/config/port49d.yaml")
-	for _, k := range []string{"inventory-signing.pub", "inventory-signing-old.pub"} {
-		if bd[k] != dd[k] {
-			tr.t.Errorf("port49d and the broker have another %s", k)
-		}
+	if k := "inventory-signing.pub"; bd[k] != dd[k] {
+		tr.t.Errorf("port49d and the broker have another %s", k)
 	}
 	tr.write("/etc/port49/config/port49-broker.yaml", tr.move(str(bd["port49-broker.yaml"])), 0o644)
 	bp := filepath.Join(tr.dir, "/etc/port49/config/port49-broker.yaml")
