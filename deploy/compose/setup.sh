@@ -141,7 +141,7 @@ nokey() {
 replacekey() { # the service's volume, its state, port49d's volume, the broker's volume
   [ -e "$3/inventory-signing.pub" ] || nokey
   if ! cmp -s "$3/inventory-signing.pub" "$3/inventory-signing-old.pub"; then
-    echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"First sync\" of the docs says" >&2
+    echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"A lost or leaked inventory key\" of the docs says" >&2
     exit 1
   fi
   serviceold "$1" "$2" must "$3" "$4"

@@ -66,7 +66,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		writeFile(t, home(name), body)
 	}
 	page.run("port49d key inventory --dir ~/port49-inventory/signing\n")
-	page.run("create secret tls port49-inventory-tls")
+	page.run("create secret tls port49-inventory-tls \\\n")
 	page.run("examples/values-inventory.yaml ~/port49-inventory/values.yaml")
 	writeFile(t, home("values.yaml"), must(shapetest.WithNetBox(readFile(t, home("values.yaml")), nb.URL))+"  state: {storageClassName: "+scName+"}\n")
 
@@ -91,6 +91,24 @@ func (s *smoke) cellInventory(t *testing.T) {
 		Login: login, Sync: sync}
 	seq := m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
+
+	// Both keys leaked. First the service gets a name that the stolen certificate doesn't have.
+	if out, err := page.try("get secret port49-inventory-tls"); err != nil || !strings.Contains(out, "*."+ns+".svc") || strings.Contains(out, "cluster.local") {
+		t.Fatalf("the old certificate must not have the new name (%v): %s", err, kindtest.Filter(out))
+	}
+	writeFile(t, home("../port49-inventory-tls/tls.crt"), readFile(t, s.pkiFile("etcd/port49-inventory-new.pem")))
+	writeFile(t, home("../port49-inventory-tls/tls.key"), readFile(t, s.pkiFile("etcd/port49-inventory-new-key.pem")))
+	page.run("create secret tls port49-inventory-tls --dry-run")
+	page.run("'^port49_inventory_persist_failed'\ndone")
+	page.run("config.port49d.inventory.service.url=")
+	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
+	// Only an answer under the new name brings port49d a newer inventory.
+	nb.SetAddr(6, "10.5.9.6/32")
+	if out, err := sync(); err != nil {
+		t.Fatalf("sync: %v: %s", err, kindtest.Filter(out))
+	}
+	seq = m.Taken(t, seq)
+	login("after the new name", "leaf-01")
 
 	// The signing key leaked. Until the service has signed with the new one, no reader restarts.
 	oldPublic := readFile(t, home("signing/signing.pub"))
@@ -157,7 +175,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	login("back on the file", "smoke1")
 }
 
-// pageCommands runs the shell commands of the Helm tabs of First sync on the test's cluster. The release there is port49, and t here.
+// pageCommands runs the shell commands of the Helm tabs of First sync and "A lost or leaked inventory key" on the test's cluster. The release there is port49, and t here.
 type pageCommands struct {
 	t         *testing.T
 	s         *smoke
@@ -186,7 +204,8 @@ func (s *smoke) newPageCommands(t *testing.T) pageCommands {
 			t.Fatal(err)
 		}
 	}
-	for _, m := range regexp.MustCompile("(?s)( *)```sh\n(.*?)```").FindAllStringSubmatch(readFile(t, filepath.Join(s.root, "docs/site/operate/first-sync.md")), -1) {
+	pages := readFile(t, filepath.Join(s.root, "docs/site/operate/first-sync.md")) + readFile(t, filepath.Join(s.root, "docs/site/operate/inventory-keys.md"))
+	for _, m := range regexp.MustCompile("(?s)( *)```sh\n(.*?)```").FindAllStringSubmatch(pages, -1) {
 		b := strings.ReplaceAll("\n"+m[2], "\n"+m[1], "\n")[1:]
 		for _, r := range pageRelease {
 			b = r.from.ReplaceAllString(b, r.to)
@@ -207,7 +226,7 @@ func (p pageCommands) try(text string) (string, error) {
 		}
 	}
 	if len(found) != 1 {
-		p.t.Fatalf("First sync has %d blocks of commands with %q, want one", len(found), text)
+		p.t.Fatalf("the two pages have %d blocks of commands with %q, want one", len(found), text)
 	}
 	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
 	cmd := exec.Command("sh", "-ec", block)
@@ -220,6 +239,6 @@ func (p pageCommands) try(text string) (string, error) {
 func (p pageCommands) run(text string) {
 	p.t.Helper()
 	if out, err := p.try(text); err != nil {
-		p.t.Fatalf("the commands of First sync with %q: %v: %s", text, err, kindtest.Filter(out))
+		p.t.Fatalf("the page's commands with %q: %v: %s", text, err, kindtest.Filter(out))
 	}
 }

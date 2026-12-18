@@ -387,7 +387,7 @@ with the one before, so it can lock out every device that the file leaves out.
 | `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
 | `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
 | `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
-| `inventoryService.signingPublicKey` | port49d and the brokers restart too, one after the other. Follow [A lost or leaked signing key](https://blanketfish.github.io/port49/latest/operate/first-sync/#signing-key). |
+| `inventoryService.signingPublicKey` | port49d and the brokers restart too, one after the other. Follow [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/). |
 | A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |

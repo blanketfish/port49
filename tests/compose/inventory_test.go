@@ -327,7 +327,7 @@ func TestComposeInventory(t *testing.T) {
 	login("back on the file", "smoke1")
 }
 
-// pageCommands runs the shell commands of the container tabs of First sync on the test's stack.
+// pageCommands runs the shell commands of the container tabs of First sync and "A lost or leaked inventory key" on the test's stack.
 type pageCommands struct {
 	t      *testing.T
 	s      stack
@@ -337,9 +337,13 @@ type pageCommands struct {
 
 func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
-	raw, err := os.ReadFile("../../docs/site/operate/first-sync.md")
-	if err != nil {
-		t.Fatal(err)
+	var raw []byte
+	for _, name := range []string{"first-sync.md", "inventory-keys.md"} {
+		b, err := os.ReadFile(filepath.Join("../../docs/site/operate", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(raw, b...)
 	}
 	p := pageCommands{t: t, s: s, dir: t.TempDir()}
 	if err := os.Symlink(s.local, filepath.Join(p.dir, "local")); err != nil {
@@ -361,7 +365,7 @@ func (p pageCommands) try(text string) (string, error) {
 		}
 	}
 	if len(found) != 1 {
-		p.t.Fatalf("First sync has %d blocks of commands with %q, want one", len(found), text)
+		p.t.Fatalf("the two pages have %d blocks of commands with %q, want one", len(found), text)
 	}
 	cmd := exec.Command("sh", "-ec", found[0])
 	cmd.Dir = p.dir
@@ -374,7 +378,7 @@ func (p pageCommands) try(text string) (string, error) {
 func (p pageCommands) run(text string) {
 	p.t.Helper()
 	if out, err := p.try(text); err != nil {
-		p.t.Fatalf("the commands of First sync with %q: %v: %s", text, err, shapetest.Filtered("../..", out))
+		p.t.Fatalf("the page's commands with %q: %v: %s", text, err, shapetest.Filtered("../..", out))
 	}
 }
 

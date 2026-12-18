@@ -97,9 +97,20 @@ func writeStack(dir, email string, now time.Time, members []member, brokerDNS []
 		}
 	}
 	// port49-inventory's server certificate, of the CA that port49d and the broker trust for it by default.
-	if err := issue("port49-inventory", Leaf{CommonName: "port49-inventory",
-		DNSNames: append([]string{"port49-inventory", "localhost"}, brokerDNS...), IPs: Loopback()}); err != nil {
+	names, short := append([]string{"port49-inventory", "localhost"}, brokerDNS...), []string(nil)
+	for _, n := range names {
+		if !strings.HasSuffix(n, ".cluster.local") {
+			short = append(short, n)
+		}
+	}
+	if err := issue("port49-inventory", Leaf{CommonName: "port49-inventory", DNSNames: short, IPs: Loopback()}); err != nil {
 		return err
+	}
+	if len(short) < len(names) {
+		// In a cluster, the one that replaces it after a leak has a name that the first one hasn't.
+		if err := issue("port49-inventory-new", Leaf{CommonName: "port49-inventory", DNSNames: names, IPs: Loopback()}); err != nil {
+			return err
+		}
 	}
 	tacacs, err := secret(32)
 	if err != nil {

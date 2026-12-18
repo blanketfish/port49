@@ -85,6 +85,16 @@ func checkInventoryService(t *testing.T, r renderer) {
 		}
 	}
 
+	// Another name for the service, after its certificate leaked, as the page about its keys sets it: the rest stays.
+	const other = "https://t-inventory.port49.svc.cluster.local:8443"
+	renamed := newTree(t)
+	d2, b2 := renamed.load(render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": pub})+
+		"config: {port49d: {inventory: {service: {url: '"+other+"'}}}, broker: {inventory: {service: {url: '"+other+"'}}}}\n"))
+	if d2.InventoryService.URL != other || b2.InventoryService.URL != other || len(d2.InventoryService.VerifyKeyFiles) != 1 ||
+		len(b2.InventoryService.VerifyKeyFiles) != 1 || strings.TrimPrefix(b2.InventoryService.StateDir, renamed.dir) != "/var/lib/port49-broker/inventory" {
+		t.Errorf("another name for the service: port49d %+v, the broker %+v", d2.InventoryService, b2.InventoryService)
+	}
+
 	for name, body := range map[string]string{"inventory/signing.key": key, "inventory/netbox-token": "not-a-real-token",
 		"inventory/netbox-ca.pem": "not-a-real-pem\n", "inventory-tls/tls.crt": "not-a-real-pem\n", "inventory-tls/tls.key": "not-a-real-pem\n"} {
 		tr.write("/etc/port49/"+name, body, 0o440)

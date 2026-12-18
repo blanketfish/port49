@@ -448,13 +448,13 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 		}
 	}
 
-	var tabs string // the container tabs of First sync
-	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md"), `=== "`)[1:] {
+	var tabs string // the container tabs of First sync and of the page about its keys
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/operate/inventory-keys.md"), `=== "`)[1:] {
 		if strings.HasPrefix(tab, "Containers") {
 			tabs += tab
 		}
 	}
-	for page, text := range map[string]string{"first-sync.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
+	for page, text := range map[string]string{"first-sync.md and inventory-keys.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
 		files := hostFiles(text)
 		if len(files) < 2 {
 			t.Errorf("%s: found only %q; the check no longer reads its commands", page, files)

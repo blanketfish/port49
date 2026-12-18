@@ -405,32 +405,9 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-With Docker Compose or Helm, follow [A lost or leaked signing key](../operate/first-sync.md#signing-key), which has the commands. With Helm a
-changed public key restarts port49d and the brokers, so the order there differs.
-
-With systemd, make the new pair in a new directory, as the service's user. The command refuses a directory that already holds one:
-
-```sh
-sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
-sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing-2
-```
-
-Then, in this order:
-
-1. Add the new public key to `inventory.service.verify_key_files` of every port49d and broker that reads from the service, and send
-   them SIGHUP.
-2. Add the old public key to `verify_key_files` of port49-inventory, put the new `signing_key_file` in, and restart it when every source can be
-   read.
-3. Wait for `bundle N is the first one signed with the signing key` in its log. It comes after the first sync that works. If a source can't be
-   read or the sync is refused, the old key stays in use until that is solved.
-4. Wait until every port49d and broker shows the same [`port49_inventory_bundle_sequence`](../reference/metrics.md) as the service's
-   `port49_inventory_published_sequence`, with `port49_inventory_bundle_refused` and `port49_inventory_persist_failed` at 0. If you use a
-   mirror, `port49_inventory_mirror_behind` on the service must be 0 too. Then remove the old key everywhere. A port49d that loses the old key
-   too early can't open its saved inventory.
-
-**If the old key leaked,** don't wait: after step 1, remove it from every port49d and broker at once and send SIGHUP. They go on with the
-inventory they have, and `port49_inventory_bundle_refused` is 1 until the service signs with the new key. Don't restart them before that:
-without the old key they can't open their saved inventory, and port49d serves no logins until it gets one it can open.
+[Make a new signing key](../operate/inventory-keys.md#new-signing-key) has the steps for systemd, containers and Helm. For a planned change, take the way for a key that is only
+lost: port49d and the broker accept both until the service has signed with the new one. If you use a [mirror](../reference/config/port49-inventory.md#mirror_dir), `port49_inventory_mirror_behind` on the service must be 0 too before
+you take the old key out.
 
 **If you restored the service from a backup** made before the key change, don't add the old key to port49d again. port49d goes on with its own
 inventory until the service signs with the new key.
