@@ -191,12 +191,12 @@ var uidLine = regexp.MustCompile(`^set system login user \S+ uid [0-9]+$`)
 // templateDriftSays is what a line under a template the reference does not
 // write means. The inherited capture cannot say which group brought a line,
 // so it points at the curly form, which does (L57; decision 44 ruling 7).
-const templateDriftSays = "a line under a port49 template the reference does not write: it changes what every " +
-	"subject at that template runs, or lets the template user log in locally. If a configuration group put it " +
-	"there, `show configuration system login | display inheritance` names the group behind each inherited line " +
-	"(## '...' was inherited from group '...'): remove the statement from that group, or narrow the group's " +
-	"wildcard past the p49- templates, since loading the reference does not clear it. Otherwise load port49 " +
-	"platform export --classes, which replaces the template"
+const templateDriftSays = "port49's reference has no such line under this template login class or user. It " +
+	"changes what everyone on that template can run, or lets the template's account log in locally. If a " +
+	"configuration group adds it, `show configuration system login | display inheritance` names the group on " +
+	"each inherited line (## '...' was inherited from group '...'): remove the line from that group, or narrow " +
+	"the group's wildcard so it skips the p49- templates (loading the reference won't clear it). Otherwise load " +
+	"`port49 platform export --classes`, which replaces the template"
 
 // TemplateDrift reads a projected platform's device configuration, as
 // ConfigCapture prints it, against ReferenceClasses: every reference set line
@@ -257,8 +257,8 @@ func TemplateDrift(config []byte, d Dialect, ages ClassAges) (missing []string, 
 		// eachLine took one trailing carriage return as a line ending; any
 		// other could join two statements into one line.
 		if strayCR == nil && strings.Contains(line, "\r") {
-			strayCR = fmt.Errorf("line %d holds a carriage return that does not end it: capture the configuration "+
-				"with `%s`", n, ConfigCapture)
+			strayCR = fmt.Errorf("line %d has a carriage return in the middle, which can hide a second statement "+
+				"on the same line. Capture the configuration again with `%s`", n, ConfigCapture)
 		}
 		words := strings.Fields(line)
 		if len(words) == 0 {
@@ -267,7 +267,7 @@ func TemplateDrift(config []byte, d Dialect, ages ClassAges) (missing []string, 
 		line = strings.Join(words, " ")
 		if notInherited == nil && slices.Contains([]string{"set", "deactivate", "protect"}, words[0]) &&
 			groupSign(line) {
-			notInherited = fmt.Errorf("line %d %s: capture the whole configuration with `%s`", n, notInheritedWhy,
+			notInherited = fmt.Errorf("line %d %s. Capture the whole configuration again with `%s`", n, notInheritedWhy,
 				ConfigCapture)
 		}
 		switch words[0] {
@@ -330,14 +330,15 @@ func TemplateDrift(config []byte, d Dialect, ages ClassAges) (missing []string, 
 	}
 	switch {
 	case !setForm:
-		return nil, nil, errors.New("the configuration has no set line: the template check reads `" + ConfigCapture + "`")
+		return nil, nil, errors.New("the capture has no set-form lines, and check-config reads a Junos " +
+			"configuration only in set form. Capture it with `" + ConfigCapture + "`")
 	case !version:
-		return nil, nil, errors.New("the configuration has no top-level set version line, which a whole `show " +
-			"configuration | display set` prints: a capture of part of it leaves what reaches a template from " +
-			"outside that part unread: capture the whole configuration with `" + ConfigCapture + "`")
+		return nil, nil, errors.New("the capture has no top-level `set version` line, which every full display set " +
+			"has, so it looks like only part of the configuration, and a change to a template from outside that " +
+			"part would go unchecked. Capture the whole configuration with `" + ConfigCapture + "`")
 	case curly:
-		return nil, nil, errors.New("the configuration mixes curly-form statements into set form, and the template " +
-			"check cannot read what a curly block carries under a template: capture the whole configuration with `" +
+		return nil, nil, errors.New("the capture mixes curly-brace statements into set form, and check-config " +
+			"can't read what a curly block adds under a template. Capture the whole configuration with `" +
 			ConfigCapture + "`")
 	}
 	for _, l := range want {

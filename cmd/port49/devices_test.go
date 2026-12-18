@@ -29,9 +29,13 @@ func TestCheckConfigFindsACollisionAndAForbiddenLine(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
-		`COLLISION: ` + cfg + `:3: a device-local account "noc" is the username port49 serves subject noc on leaf-01`,
-		`CONFIG: ` + cfg + `:4: aaa authorization commands all default group port49 none: the command method list falls back`,
-		"MISSING: " + cfg + ": aaa authorization exec default group port49 local: ",
+		`COLLISION: ` + cfg + `:3: a device-local account "noc" has the same name port49 uses for subject noc on ` +
+			`leaf-01, so a login to that local account is authorized by port49 as if it were noc. Rename the local account`,
+		`CONFIG: ` + cfg + `:4: aaa authorization commands all default group port49 none: the command authorization ` +
+			`list ends in none or if-authenticated, so when port49 can't answer, an operator session at level 15 can ` +
+			`run every command. End the list in local`,
+		"MISSING: " + cfg + ": aaa authorization exec default group port49 local: the device is missing this line, " +
+			"and port49's arista_eos privilege levels depend on it",
 		"MISSING: " + cfg + ": aaa authorization commands all default group port49 local: ",
 		"2 local accounts, 2 usernames served on leaf-01 (arista_eos), 4 findings\n",
 	} {
@@ -133,7 +137,7 @@ func TestCheckConfigHoldsTheSetsLinesUnderABlock(t *testing.T) {
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
 		"MISSING: " + cfg + ": aaa authorization commands all default group port49 local: ",
-		"CONFIG: " + cfg + ":3: aaa authorization commands all default group port49 none: the command method list falls back",
+		"CONFIG: " + cfg + ":3: aaa authorization commands all default group port49 none: the command authorization list ends",
 		`COLLISION: ` + cfg + `:1: a device-local account "noc"`,
 		"3 findings\n",
 	} {
@@ -206,7 +210,7 @@ func TestCheckConfigNeverPrintsASecret(t *testing.T) {
 	out.Reset()
 	errb.Reset()
 	code = run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
-	if code != 1 || !strings.Contains(errb.String(), "not read to the end") ||
+	if code != 1 || !strings.Contains(errb.String(), "could not read the configuration to the end") ||
 		strings.Contains(out.String()+errb.String(), "Hunter2") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -314,8 +318,8 @@ key_groups:
 	out.Reset()
 	errb.Reset()
 	code = run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "fw-01", cfg}, &out, &errb)
-	if code != 0 || !strings.Contains(out.String(), "note: local-account collisions were not checked: the "+
-		"fortinet_fortios adapter has no local_accounts") {
+	if code != 0 || !strings.Contains(out.String(), "note: local-account collisions were not checked: port49 "+
+		"doesn't know how a fortinet_fortios configuration names an account (no local_accounts for the platform)") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -418,8 +422,10 @@ func TestCheckConfigNamesSubjectsWhoseUsernameIsTheDirectorys(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
-		"note: subject oncall reaches leaf-01; its usernames come from its directory entries, so they are not checked\n",
-		"note: subject oxidized reaches leaf-01; its usernames come from its directory entries, so they are not checked\n",
+		"note: subject oncall can log in to leaf-01, but its usernames come from its directory entries, so they " +
+			"were not checked for collisions\n",
+		"note: subject oxidized can log in to leaf-01, but its usernames come from its directory entries, so they " +
+			"were not checked for collisions\n",
 		"2 usernames served on leaf-01 (arista_eos), 0 findings\n",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -502,7 +508,9 @@ func TestCheckConfigBatch(t *testing.T) {
 	errb.Reset()
 	bare := write("nosuch", "hostname nosuch\n")
 	if code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--batch", bare},
-		&out, &errb); code != 1 || !strings.Contains(errb.String(), bare+`: no inventory device "nosuch"`+"\n") {
+		&out, &errb); code != 1 || !strings.Contains(errb.String(), bare+`: no inventory device "nosuch". Under --batch `+
+		"a file is named after its device (srx-01.conf for srx-01): rename the file or add the device to the "+
+		"inventory\n") {
 		t.Errorf("unplaceable: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	// A path given twice is one capture; two paths for one device are two.
@@ -611,7 +619,8 @@ func TestCheckConfigHoldsTheSameClassAges(t *testing.T) {
 		return strings.Replace(l, "p49-remote idle-timeout 60", "p49-remote idle-timeout 480", 1)
 	}
 	code, out := checkAge(t, pol, inv, cfg, ageCapture(t, pol, inv, cfg, longer))
-	if code != 1 || !strings.Contains(out, "set system login class p49-remote idle-timeout 60: the configuration does not carry") {
+	if code != 1 || !strings.Contains(out, "set system login class p49-remote idle-timeout 60: the device is missing this "+
+		"line of port49's reference login classes") {
 		t.Fatalf("the default: code %d\n%s", code, out)
 	}
 }

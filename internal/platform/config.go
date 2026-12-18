@@ -104,7 +104,8 @@ func eachLine(config []byte, fn func(n int, line string)) error {
 		fn(n, sc.Text())
 	}
 	if err := sc.Err(); err != nil {
-		return fmt.Errorf("the configuration was not read to the end: %w", err)
+		return fmt.Errorf("check-config could not read the configuration to the end (%w), so everything after that "+
+			"point went unchecked. Check that the file is a plain-text configuration capture", err)
 	}
 	return nil
 }
@@ -171,6 +172,44 @@ func ShippedConfigCheck(c ConfigCheck) bool {
 		}
 	}
 	return false
+}
+
+// plainSays is what `port49 devices check-config` and `port49 platform show`
+// print for each config check a built-in set ships, by its match: what is
+// wrong, why it matters and what to do, in the operator's words (Ryan,
+// 2026-12-18). A released set is never edited (spec §8), so its file keeps
+// the `says` it shipped with, which `platform export` writes. Every shipped
+// match has an entry (TestEveryShippedConfigCheckHasPlainSays).
+var plainSays = map[string]string{
+	`^aaa authorization commands \d+ default .*\b(none|if-authenticated)\s*$`: "the command authorization list ends " +
+		"in none or if-authenticated, so when port49 answers with an error or can't be reached, the device allows " +
+		"every command at that level. End the list in local (tests/lab/results/L4-error-cisco_iosxe.md)",
+	`^aaa authorization commands \S+ default .*\b(none|if-authenticated)\s*$`: "the command authorization list ends " +
+		"in none or if-authenticated, so when port49 can't answer, an operator session at level 15 can run every " +
+		"command. End the list in local",
+	`^aaa authorization (config-)?commands default .*\b(none|if-authenticated)\s*$`: "the command authorization list " +
+		"ends in none or if-authenticated, so when port49 can't answer, an operator session can run every " +
+		"command. End the list in local",
+	`^aaa authentication enable default .*\b(local|enable)\s*$`: "the enable list falls back to a local enable " +
+		"secret, so someone who reaches enable that way gets the level port49 granted their username without " +
+		"port49 checking it. Take local and enable off the end of the list",
+	`authentication-order .*\bpassword\b`: "authentication-order includes password, so a user port49 denies can " +
+		"still log in with a local password. Set authentication-order to tacplus alone " +
+		"(tests/lab/results/L4-juniper_*.md)",
+	`^set\s+system\s+login\s+class\s+p49-remote\s+permissions\b`: "the p49-remote login class has permissions. " +
+		"Every port49 session lands in that class and gets them, which port49 never granted " +
+		"(tests/lab/results/L12-juniper_*.md). Remove the permissions from p49-remote, and check with `show " +
+		"configuration | display set`",
+}
+
+// PlainSays is what check-config and `platform show` print as c's says: the
+// plain text for a check a built-in set ships (ShippedConfigCheck), and a
+// `platforms:` block's own says, as written, for any other.
+func PlainSays(c ConfigCheck) string {
+	if s, ok := plainSays[c.Match]; ok && ShippedConfigCheck(c) {
+		return s
+	}
+	return c.Says
 }
 
 // ShippedConfigMatch reports whether some built-in set's adapter ships a

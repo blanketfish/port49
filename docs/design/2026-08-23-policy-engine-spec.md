@@ -6441,7 +6441,10 @@ pattern that applies under the policy (§5.8), and a text it could not read to t
 the check without quoting it. The patterns are best-effort, so the check echoes a line only
 for a check a set ships, which reads a method list or an authentication order: a block's check
 may match any line, and its finding names the check by key and index,
-`platforms.arista_eos.config_checks[2]`, with its `says` redacted, never the line. A device-local
+`platforms.arista_eos.config_checks[2]`, with its `says` redacted, never the line. For a check a set
+ships, `devices check-config` and `platform show` print a plain-language text the binary keeps per
+check in place of the set's `says`, since a released set is never edited (§8), and `platform export`
+writes the set's own (Ryan's ruling, 2026-12-18). A device-local
 account collides in any form the daemon reads as the served username — `NOC`, `CORP\noc`,
 `noc@corp`, a quoted name (§2) — and a Junos account under `protect:` or `inactive:` is read.
 The check never reports a device clean when it looked for nothing (final review I4): where the

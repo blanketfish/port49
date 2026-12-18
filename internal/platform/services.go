@@ -3,6 +3,7 @@ package platform
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -95,12 +96,12 @@ const ConfigCapture = `show configuration | display set | display inheritance`
 
 // notInheritedWhy is why a capture with a group line is refused, after the
 // line's number. It quotes nothing of the line.
-const notInheritedWhy = "applies or defines a configuration group, which a capture taken with `display " +
-	"inheritance` never prints: this capture was taken without it, so what a group adds where it lands was not " +
-	"expanded and cannot be checked. If it was taken with it, the device keeps a group application switched off " +
-	"or locked, which reads the same: remove that application (a protected one: unprotect it and remove it), " +
-	"then capture again (a one-word value spelled apply-groups, which display set prints bare, is read the " +
-	"same way: rename it)"
+const notInheritedWhy = "defines or applies a configuration group. A capture taken with `display inheritance` " +
+	"never shows that, so this one was taken without it, and what each group adds was not expanded where it " +
+	"lands, so check-config can't check it. If you did use `display inheritance`, the device has a group " +
+	"application that is deactivated or protected: remove that application (if it's protected, unprotect it and " +
+	"remove it), then capture again. If a value on this line is spelled apply-groups, display set prints it bare " +
+	"and it reads the same way: rename it"
 
 // groupSign reports whether a statement shows its capture was taken without
 // `display inheritance`: a `set groups` line, a logical system's or tenant's
@@ -190,14 +191,106 @@ var entryServices = []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "ou
 	"database-replication", "dhcp", "dhcp-local-server", "dns", "dynamic-dns", "finger", "ftp", "static-subscribers",
 	"subscriber-management", "subscriber-management-helper"}
 
-const unlistedSays = "a service under `system services` that set 1.2.0's check does not list: only `netconf`, `ssh`, " +
-	"`telnet` and the services it names as serving no management session may be on, so a service no one listed " +
-	"fails rather than passes (decision 44 ruling 6). Disable it, or, if it serves no management session, report " +
-	"it to port49 to be listed with its source"
+// serviceNames are the plain names a finding gives the services port49
+// knows, each with its configuration word where the name alone would not
+// find it. A service with none is named by its word.
+var serviceNames = map[string]string{
+	"netconf":           "NETCONF",
+	"rest":              "REST",
+	"ssh":               "SSH",
+	"telnet":            "Telnet",
+	"web-management":    "J-Web (`web-management`)",
+	"extension-service": "JET (`extension-service`)",
+	"xnm-ssh":           "the XML API over SSH (`xnm-ssh`)",
+	"xnm-ssl":           "the XML API over TLS (`xnm-ssl`)",
+	"xnm-clear-text":    "the XML API in clear text (`xnm-clear-text`)",
+	"outbound-ssh":      "Outbound SSH (`outbound-ssh`)",
+}
 
-const entrySays = "a management service that runs RPCs is enabled, and no lab cell measured the reply's " +
-	"`junoscript` deny closing it (decision 44 ruling 6; tests/lab/results/L26c-scripts-juniper_*.md): a session " +
-	"may reach RPCs through it past every deny port49 sends. Disable it, or pin a set that does not project Junos"
+// shortNames are how a finding names a service a second time, in its
+// remedy, where serviceNames gives the word in parentheses.
+var shortNames = map[string]string{
+	"web-management": "J-Web", "extension-service": "JET", "xnm-ssh": "the XML API over SSH",
+	"xnm-ssl": "the XML API over TLS", "xnm-clear-text": "the XML API in clear text", "outbound-ssh": "Outbound SSH",
+}
+
+// plainWord is a configuration word a finding may quote: a keyword's
+// letters, digits and dashes. A value, or a word with anything else in it,
+// is never quoted, so a finding prints nothing of the line beyond the
+// service's name (the line itself is printed redacted beside it).
+var plainWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
+
+// serviceName is w's plain name, and its name a second time, for a finding.
+func serviceName(w word) (name, again string) {
+	if w.value || !plainWord.MatchString(w.text) {
+		return "the service on this line", "it"
+	}
+	k := strings.ToLower(w.text)
+	if n, ok := serviceNames[k]; ok {
+		if s, ok := shortNames[k]; ok {
+			return n, s
+		}
+		return n, n
+	}
+	return "`" + w.text + "`", "`" + w.text + "`"
+}
+
+// upper is s with its first letter in upper case, for a sentence's start.
+func upper(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// servicesSays is a finding under a set that sends no entry deny (set 1.1.0):
+// only SSH and Telnet may be on. NETCONF's reach past a deny was measured
+// (tests/lab/results/L12-netconf-juniper_*.md); any other service's is
+// assumed.
+func servicesSays(svc word, enabled bool) string {
+	name, again := serviceName(svc)
+	why := "port49 hasn't confirmed that its restrictions apply there, so a restricted user might get around them."
+	if svc.keyword("netconf") {
+		why = "port49's restrictions don't apply there, so a restricted user can get around them."
+	}
+	if !enabled {
+		return upper(name) + " is configured on this line. " + why + " Remove it."
+	}
+	return upper(name) + " is turned on. " + why + " Turn " + again + " off: with the platform set this policy " +
+		"uses, only SSH and Telnet may be on."
+}
+
+// optionSays is a finding for a statement under SSH or Telnet that is not
+// one of its known options.
+func optionSays(svc, option word) string {
+	name, _ := serviceName(svc)
+	opt := "an option"
+	if !option.value && plainWord.MatchString(option.text) {
+		opt = "option `" + option.text + "`"
+	}
+	return upper(name+" "+opt) + " is on. port49 allows only the " + name + " options it knows keep a session on " +
+		"the command line, and this isn't one, so a restricted user might get around port49's restrictions through " +
+		"it. Remove it from `system services " + strings.ToLower(svc.text) + "`."
+}
+
+// entrySays is a finding under a set that sends the entry deny for a service
+// no lab run measured it closing (rpcPastEntryDeny; decision 44 ruling 6).
+func entrySays(svc word, enabled bool) string {
+	name, again := serviceName(svc)
+	if !enabled {
+		return upper(name) + " is configured on this line. port49 hasn't confirmed that its restrictions apply " +
+			"over " + again + ", so a restricted user might get around them there. Remove it."
+	}
+	return upper(name) + " is turned on. port49 hasn't confirmed that its restrictions apply over " + again +
+		", so a restricted user might get around them there. Turn " + again + " off."
+}
+
+// unlistedSays is a finding under a set that sends the entry deny for a
+// service entryServices does not list (decision 44 ruling 6).
+func unlistedSays(svc word) string {
+	name, _ := serviceName(svc)
+	return upper(name) + " is turned on, and port49 doesn't know whether its restrictions apply over it, so a " +
+		"restricted user might get around them there. Turn it off. If it carries no logins or management " +
+		"sessions, open a port49 issue to add it to the allowed list."
+}
 
 // CheckServices reads a device's configuration, as ConfigCapture prints it,
 // where RPCServicesChecked(d), a statement under a logical system, tenant or
@@ -231,15 +324,15 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 	var formErr error
 	version := false
 	refuse := func(n int, why string) {
-		formErr = fmt.Errorf("line %d %s: capture the configuration with `%s`", n, why, ConfigCapture)
+		formErr = fmt.Errorf("line %d %s. Capture the configuration again with `%s`", n, why, ConfigCapture)
 	}
 	err := eachLine(config, func(n int, line string) {
 		if formErr != nil {
 			return
 		}
 		if !plainLine(line) {
-			refuse(n, "holds a character no set statement carries: a line or word separator other than a space "+
-				"or tab, a control or invisible formatting character, or invalid UTF-8")
+			refuse(n, "has a character a set-form line never has (a control character, an unusual space or line "+
+				"break, or bytes that aren't UTF-8), so check-config can't read it safely and might miss a service")
 			return
 		}
 		trimmed := strings.Trim(line, " \t")
@@ -248,13 +341,14 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 		}
 		words, ok := statementWords(trimmed)
 		if !ok {
-			refuse(n, "is not a statement the check can split into words: an unclosed quote, or a quote that "+
-				"opens or closes inside a word")
+			refuse(n, "has a quote that doesn't open or close where a word does, so check-config can't tell its "+
+				"words apart and might miss a service")
 			return
 		}
 		switch {
 		case words[0].value || words[0].text != "set" && words[0].text != "deactivate" && words[0].text != "protect":
-			refuse(n, "is not a set, deactivate or protect statement")
+			refuse(n, "isn't a set, deactivate or protect statement, so this isn't the set-form capture "+
+				"check-config reads, and it might miss a service")
 			return
 		case groupSign(trimmed):
 			refuse(n, notInheritedWhy)
@@ -271,26 +365,38 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 			path = path[2:]
 		}
 		entry := !NetconfForbidden(d)
-		offList := false
-		if len(path) >= 3 && path[0].keyword("system") && path[1].keyword("services") {
+		underServices := len(path) >= 3 && path[0].keyword("system") && path[1].keyword("services")
+		offList, badOption := false, false
+		if underServices {
 			if entry {
 				offList = path[2].value || !slices.Contains(entryServices, path[2].text)
 			} else {
 				options, ok := cliServices[path[2].text]
-				offList = path[2].value || !ok || len(path) >= 4 && (path[3].value || !slices.Contains(options, path[3].text))
+				offList = path[2].value || !ok
+				badOption = !offList && len(path) >= 4 && (path[3].value || !slices.Contains(options, path[3].text))
 			}
 		}
-		anywhere, says := rpcAnywhere, servicesSays
+		anywhere := rpcAnywhere
 		if entry {
-			anywhere, says = rpcPastEntryDeny, entrySays
+			anywhere = rpcPastEntryDeny
 		}
-		rpcWord := slices.ContainsFunc(words, func(w word) bool { return slices.ContainsFunc(anywhere, w.keyword) })
-		if entry && offList && !rpcWord {
-			says = unlistedSays
+		i := slices.IndexFunc(words, func(w word) bool { return slices.ContainsFunc(anywhere, w.keyword) })
+		var says string
+		switch {
+		case entry && i >= 0:
+			says = entrySays(words[i], underServices && path[2].keyword(words[i].text))
+		case entry && offList:
+			says = unlistedSays(path[2])
+		case offList:
+			says = servicesSays(path[2], true)
+		case badOption:
+			says = optionSays(path[2], path[3])
+		case i >= 0:
+			says = servicesSays(words[i], underServices && path[2].keyword(words[i].text))
+		default:
+			return
 		}
-		if offList || rpcWord {
-			findings = append(findings, ConfigFinding{Line: n, Text: joinWords(trimmed), Says: says})
-		}
+		findings = append(findings, ConfigFinding{Line: n, Text: joinWords(trimmed), Says: says})
 	})
 	if err != nil {
 		return nil, err
@@ -299,9 +405,9 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 		return nil, formErr
 	}
 	if !version {
-		return nil, errors.New("the configuration has no top-level set version line, which a whole display set " +
-			"prints: a capture of part of it leaves every service outside that part unread: capture it with `" +
-			ConfigCapture + "`")
+		return nil, errors.New("the capture has no top-level `set version` line, which every full display set " +
+			"has, so it looks like only part of the configuration, and a service in the missing part would go " +
+			"unchecked. Capture the whole configuration with `" + ConfigCapture + "`")
 	}
 	return findings, nil
 }
@@ -396,8 +502,3 @@ func statementWords(line string) ([]word, bool) {
 // joinWords is line with each run of whitespace read as one space, as a
 // finding quotes it.
 func joinWords(line string) string { return strings.Join(strings.Fields(line), " ") }
-
-const servicesSays = "a management service other than the CLI's is enabled, and a port49 deny does not bind the RPCs " +
-	"it serves (tests/lab/results/L12-netconf-juniper_*.md): a session walks around every deny port49 sends. On a " +
-	"projected Junos device only `system services ssh` and `telnet` may be on: disable this one, or pin a set that " +
-	"does not project Junos"
