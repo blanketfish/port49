@@ -40,7 +40,7 @@ var startWriters = map[string]struct {
 	"buildBrokerFrom": {13, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
 		"the admin touch and the roots file; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},
-	"runOnce": {34, "left out: what needs the store, a port, the open-file limit or the last run, and the settings " +
+	"runOnce": {35, "left out: what needs the store, a port, the open-file limit or the last run, and the settings " +
 		"said back; coverLines is shared"},
 	"runBroker": {40, "as runOnce"},
 }
