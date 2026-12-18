@@ -408,7 +408,7 @@ entries:
   # is why the files' order guard (TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder) tells you to rerun TestL98 and TestL98StopPass.
   # Rerun TestL98BackOut when a line of the file changes.
   - id: L98-iosxe
-    measured_minutes: 0.0 # GAP: final TestL98 wall time
+    measured_minutes: 20.2
     target: lab-l98
     run: '^TestL98$'
     platforms: iosxe
