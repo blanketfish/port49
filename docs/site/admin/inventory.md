@@ -56,6 +56,16 @@ How to limit the risk:
 | Use it for | a lab, a small fleet, CI, `port49 explain` against a device that does not exist | a fleet whose source of truth is a NetBox or a Nautobot |
 | A bad source | the previous inventory keeps serving | the service keeps publishing the last good bundle, and port49d keeps the one it holds |
 
+**Moving from the file to the service:** after the restart, port49d and port49-broker go on with the devices of your old
+file until the service answers. They compare its first inventory with them, under the limits on
+[removed devices](#a-deliberate-large-removal) and [changed keys and addresses](#changed-keys). Over a limit they keep
+the old devices and raise `port49_inventory_bundle_refused`. The log names the devices and says how to allow the change. On
+a first installation there is nothing to compare, and the service's inventory applies at once.
+
+The move is done when `port49_inventory_bundle_sequence` is above 0 on port49d and on the broker. Until then, a device that you
+remove in NetBox or Nautobot stays in port49. If you allow a change by its ID, set it in `port49d.yaml` and in `port49-broker.yaml`: both check the
+same list.
+
 port49d takes exactly one: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at
 start. Both need a policy: the bundle port49d serves is built from the inventory and the policy together.
 
@@ -103,15 +113,50 @@ the previous inventory serving and raises [port49_inventory_file_refused](../ref
 
 `port49-inventory` reads one or more sources, checks the result against the policy and publishes a bundle signed with an
 Ed25519 key. port49d polls it (`inventory.service.poll_interval`, 30 seconds by default), verifies every bundle against
-`inventory.service.verify_key_files` and applies one only when it is newer than the one in force. The service speaks
-mutual TLS. `readers` may fetch the bundle. `syncers` may also start a sync and
-[allow a held change of a key, transport or address](#held-changes), so check which automation accounts are in that list. Their names are exact: `user:<email>` in
-lower case, or a certificate's URI SAN such as `spiffe://...`. `*` is not a wildcard. It re-reads its configuration only
-at a restart; a SIGHUP starts a sync.
+`inventory.service.verify_key_files` and applies one only when it is newer than the one in force. It re-reads its configuration only at a restart; a SIGHUP starts a sync. After an edit and before the restart, check it:
+
+```sh
+sudo -u port49-inventory port49-inventory check-config
+```
+
+### Who may read and who may sync {#who-may-sync}
+
+| Who | Certificate | May |
+|---|---|---|
+| port49d and port49-broker | the one they have for etcd, from `client_ca_file` | read the inventory |
+| You, on the service's host | none | start a sync, [allow a held change](#held-changes) |
+| People and automation elsewhere | one from `syncer_ca_file`, with their name under `syncers` | the same as you |
+
+**On the service's host,** run `port49-inventory sync` as root:
+
+```sh
+sudo port49-inventory sync
+```
+
+With Helm, run `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`. Whoever may run `kubectl exec` in that pod can also allow held changes.
+
+The service's user can run it too, and nobody else. The log names the caller as `local`, with the number of the user. With `sudo`
+that is 0, and `sudo`'s own log has the person.
+
+**From another computer,** use `port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`. For that, set two keys in
+`port49-inventory.yaml` and restart the service:
+
+```yaml
+syncer_ca_file: /etc/port49-inventory/people-ca.pem
+syncers: ["user:alice@example.com"]
+```
+
+`syncer_ca_file` is the CA that issues people's certificates. Names are exact: `user:<email>` in lower case, or a certificate's URI
+SAN such as `spiffe://...`. `*` is not a wildcard. Whoever is in `syncers` can allow a held change, so check which automation accounts are there.
+
+!!! danger "Never issue a person's certificate from etcd's CA"
+    etcd takes every certificate of its CA as a client. One with the common name `root` could act as its root user. The
+    service refuses to start if both keys name the same CA, or if one CA signed the other.
 
 A source is synced at its `interval` (default `10m`, `1m` to `24h`, on the service or on one source), at the service's
 start (which refuses to serve with no snapshot at all), when NetBox or Nautobot sends a webhook for a source that names
-a `webhook_secret_ref`, and on demand with `port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`.
+a `webhook_secret_ref`, and on demand with [`port49-inventory sync`](#who-may-sync). When `policy_file` changes, the service publishes
+the devices it has with the new policy. It doesn't read NetBox or Nautobot for that, so it works while they are down.
 
 **Size `interval` to how long a change may wait.** No measured NetBox or Nautobot release sends a refused delivery again
 at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md),
@@ -128,7 +173,7 @@ a second list, with requests of its own.
 
 **If NetBox, Nautobot or a proxy limits requests,** it answers 429 or 503 and can say how long to wait (`Retry-After`).
 port49-inventory then leaves that source alone for that long, at most one hour. The log says until when the first time, and not for each further wait. A webhook waits too, and its
-change is read afterwards. `port49 inventory sync` reads the source at once.
+change is read afterwards. `port49-inventory sync` reads the source at once.
 
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
 others. Logins go on, and
@@ -149,7 +194,7 @@ Logins still go on. Get the source working again. If it is gone for good, take i
 its devices from port49, so it needs a [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent)
 of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.
 
-**`port49 inventory sync` goes on without a source that fails.** If you took a stolen device out of a file while NetBox is
+**`port49-inventory sync` goes on without a source that fails.** If you took a stolen device out of a file while NetBox is
 down, run it, and the removal is published. It names each source that it has no answer from and exits 3. If a device moved from the failing source
 to another one, the sync is refused, and the message says how to let the other changes through. `--dry-run` and
 `--allow-changes` need an answer from every source.
@@ -238,11 +283,11 @@ print safely, is left out of the inventory. A device without an address is kept,
 service's log has one line for each reason. It appears once after each restart, and again when the devices change:
 
 ```text
-source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 ```
 
 When devices are added to the list, the line names the new ones. To see every device, run
-`port49 inventory sync --show-left-out` with the same flags as above.
+`port49-inventory sync --show-left-out` on the service's host.
 
 A device whose name can't be printed is shown by its ID: a number in NetBox, such as `ID 1234`, and a longer one in
 Nautobot, such as `ID 2f1c7a3e-0000-4000-8000-00000000000a`. To find it, open `dcim/devices/<ID>/` under the source's
@@ -321,7 +366,7 @@ holds for virtual machines:
 **Check these first.** Each device needs a name without spaces, a platform and a primary IP.
 
 - A device without a usable name or platform is left out, and one without an address can't log in. The service's log
-  [says how many there are](#left-out-devices), and `port49 inventory sync --show-left-out` lists them.
+  [says how many there are](#left-out-devices), and `port49-inventory sync --show-left-out` lists them.
 - Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.
 
 To read only your network devices, tag them and set `filter.tags`. A device you forget to tag
@@ -382,7 +427,7 @@ instead:
 
 1. Add the new value under another name, such as `main_site: location_type.Site`, and **keep `site` as it is**. Restart
    port49-inventory.
-2. Run `port49 inventory sync` with [its flags](#the-inventory-service), and wait until every port49d uses the inventory it
+2. Run [`port49-inventory sync`](#who-may-sync), and wait until every port49d uses the inventory it
    names ([`port49_inventory_bundle_sequence`](../reference/metrics.md)). If the policy changes before that, its scopes
    match no device. Then save the inventory with
    `port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`.
@@ -546,8 +591,8 @@ one of its two servers declines it, and whether it tries the other, has not been
 2. Write `tls` in the device's field.
 3. Wait for the next sync, which can take up to
    [`interval`](../reference/config/port49-inventory.md#interval) (10 minutes by default), and then for port49d's next
-   poll (30 seconds by default). To start the sync at once, run `port49 inventory sync` with
-   [its flags](#the-inventory-service). From then on port49d declines the device on the old port, and the
+   poll (30 seconds by default). To start the sync at once, run
+   [`port49-inventory sync`](#who-may-sync). From then on port49d declines the device on the old port, and the
    [`transport_changed`](../reference/alerts.md#port49_inventory_transport_changed) alert opens a ticket for the move.
 4. Log in. The login's record in the decision log names the device and has `device.transport: tls`. Then remove the old
    server, and log in once more before you close the console.
@@ -597,29 +642,13 @@ Once the source's `transport` is `tls`, deleting the field, or removing `transpo
     A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
     `transport` is `tcp`.
 
-### Making the signing key
+### Setting it up
 
-Make the signing key once, on the service's host: `port49d key inventory --dir /etc/port49-inventory`. It writes
-`signing.key` (0600, the service's `signing_key_file`) and `signing.pub` (copy it to each port49d's
-`verify_key_files`), never over an old one, and prints the key's id.
+[First sync](../operate/first-sync.md) has the steps: the token, the certificate and the signing key, the configs, and the move from a file.
 
-### Pointing port49d at the service
-
-```yaml
-inventory:
-  service:
-    url: https://port49-inventory.example.com:8443
-    ca_file: /etc/port49/inventory-ca.pem
-    tls_cert_file: /etc/port49/port49d.pem
-    tls_key_file: /etc/port49/port49d-key.pem
-    verify_key_files: [/etc/port49/inventory-signing.pub]
-    state_dir: /var/lib/port49/inventory
-```
-
-`state_dir` holds the last bundle port49d applied, so a restart needs no service
-([the other keys](../reference/config/port49d.md)). A file `sequence_went_back` there means that the service
-[was restored or lost its state](#changed-keys). port49d removes it. List two `verify_key_files` while the service's signing key
-rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
+port49d and the broker save the last inventory they applied in [`state_dir`](../reference/config/port49d.md#inventory-service-state_dir), so a
+restart needs no service. A file `sequence_went_back` there means that the service
+[was restored or lost its state](#changed-keys). port49d removes it.
 
 If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
 [alerts](../reference/alerts.md#inventory) tell you the service is failing, its bundle is refused or its snapshot is
@@ -688,7 +717,7 @@ lets 3 devices through in an hour
 - All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change,
   however long that takes, and later changes are held with them.
 
-`port49 inventory sync --dry-run` lists the devices. The service's log counts them, and the ticket alert
+`port49-inventory sync --dry-run` lists the devices. The service's log counts them, and the ticket alert
 [port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
 !!! warning "A held device also keeps its old access"
@@ -705,10 +734,10 @@ lets 3 devices through in an hour
 
 **If it is planned:**
 
-1. Look at it. This publishes nothing, and takes [the same flags](#the-inventory-service) as a sync:
+1. Look at it, on the host of port49-inventory. This publishes nothing:
 
     ```sh
-    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
+    sudo port49-inventory sync --dry-run
     ```
 
 2. It prints one line for each held device. Compare them with what you planned. Moves from TLS to the
@@ -717,6 +746,8 @@ lets 3 devices through in an hour
    that someone made since stays held, with a new ID.
 4. Change the devices. **Their logins through port49 fail between step 3 and this step,** so keep the batch small and have the
    local login ready. For TLS, leave the old server on the device until the new one works.
+
+To do this from another computer, use `port49 inventory sync` with the same flags ([who may sync](#who-may-sync)).
 
 A script that changes a device before step 3 locks port49 out of it until then. With `--json`, the ID is in `allow_id`.
 
@@ -729,8 +760,8 @@ A script that changes a device before step 3 locks port49 out of it until then. 
 3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
 
     ```sh
-    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
-    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --allow-changes ID
+    sudo port49-inventory sync --dry-run
+    sudo port49-inventory sync --allow-changes ID
     port49 ssh leaf-01
     ```
 
@@ -773,7 +804,7 @@ that `map` uses, such as a router that has no tenant. Logins through port49 fail
 names them and the reason, and the alert `port49_inventory_devices_hidden` fires after 10 minutes. So before you start the
 service again, make sure that it can reach the REST API of NetBox or Nautobot.
 
-If more devices are missing than `inventory.max_removed_percent` allows, 10% by default, port49d refuses that inventory, and logins go
+<a id="missing-after-lost-state"></a>If more devices are missing than `inventory.max_removed_percent` allows, 10% by default, port49d refuses that inventory, and logins go
 on with the one it has. Its log offers to raise the limit. **Don't raise it here:** port49d would then take the inventory, and these logins
 would fail. Make the check work, and the next sync brings the devices back.
 
@@ -840,12 +871,14 @@ while port49d was down, port49d takes it as it is. It then logs the devices, and
 it is:
 
 - **The service's sequence went back.** It lost its state, or someone restored it from an old copy. Its new inventory can then
-  give devices **a key or an address they no longer have**. Run `port49 inventory sync --dry-run` there. If that shows
-  [held changes](#held-changes), let them through with `port49 inventory sync --allow-changes ID`. Only if it holds nothing, or
+  give devices **a key or an address they no longer have**. On its host, run `port49-inventory sync --dry-run`. If that shows
+  [held changes](#held-changes), let them through with `port49-inventory sync --allow-changes ID`. Only if it holds nothing, or
   you can't use the service, compare port49d's list with the devices. If the new values are right, use
   `inventory.allow_changes` as above.
 - **The service's sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back
   in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.
+- **It is the first inventory after an `inventory_file`.** The service had nothing to compare it with. If the new values are right, use
+  `inventory.allow_changes` as above. If not, correct them in the source of truth.
 - **port49d and the service have different policies.** Give both the same one. port49d then tries the inventory again.
 
 What isn't counted is [the same as in the service](#held-changes).

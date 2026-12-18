@@ -5057,9 +5057,10 @@ connection would make the syncer a hot-path dependency and rebuild the problem t
 exists to prevent.
 
 **The API is mutual TLS on every path** (plan 6b). The service verifies each client certificate
-against one trust anchor and names the caller by the leaf's one URI SAN, verbatim, a workload's
+against `client_ca_file` and `syncer_ca_file` (§13, decision 69) and names the caller by the leaf's one URI SAN, verbatim, a workload's
 identity (design document §7), or, where there is none, `user:` and its one email SAN,
-lower-cased; a certificate with several of either is refused, since ambiguity fails closed. Two
+lower-cased, or, with neither, `cn:` and its common name; a certificate with several of either is refused, since ambiguity fails closed. The
+CA decides what it may do at most: one of `client_ca_file` only reads. Two
 lists in the service's configuration decide what a caller may do: `readers` may read the bundle,
 its version, a diff and one device; `syncers` may do all of that and every `POST`, so a syncer may
 also allow a held change of a key or transport (below)
@@ -5068,7 +5069,7 @@ also allow a held change of a key or transport (below)
 
 **Four triggers are built in two plans.** The schedule (each source's `interval`, default the
 top-level `interval`, default 10 minutes; a sync of one source rebuilds the merged bundle from every
-source's latest fetch), startup, and `port49 inventory sync` are plan 6b's, with the file connector;
+source's latest fetch), startup, and a sync command are plan 6b's, with the file connector;
 the NetBox and Nautobot connectors and their webhooks are plan 6c's, written against the fixtures
 L27 and L30 recorded (§13, decision 31).
 
@@ -5800,14 +5801,15 @@ follow the same snapshot contract. A file connector is required regardless, as t
 equivalent of the in-memory store — containerlab runs, CI policy tests, and `port49 explain`
 against a hypothetical device all need an inventory that is not a live source of truth.
 
-Four triggers, not one (the webhook is plan 6c's, with the connectors):
+Five triggers, not one (the webhook is plan 6c's, with the connectors):
 
 - **Scheduled full sync, each source at its `interval` (default 10 minutes).** That is the window a newly-racked device sits
   un-admittable if a webhook is missed, which is about the tolerance before it becomes a
   ticket.
 - **Webhook-driven refresh.** Both products emit outbound webhooks on device create and
   update, giving seconds for the common case without polling harder.
-- **`port49 inventory sync`** on demand.
+- **An edit of `policy_file`**, once two looks 5 seconds apart agree on it. port49d takes the new policy as fast, and the bundle it has was made with the old one. The sync judges what each source last answered, and reads only a source not read since the start, so it works while a source is down.
+- **`port49-inventory sync`** on the service's host, and `port49 inventory sync` from elsewhere, on demand.
 - **Full sync at startup**, refusing to serve with no snapshot at all.
 
 Four requirements, as plan 6c builds them (§13, decision 31):
@@ -6090,13 +6092,14 @@ returns.
 ```yaml
 # port49-inventory.yaml
 listen: ":8443"
-metrics_listen: ":9050"
+metrics_listen: ":9051"
 webhook_listen: ":8444"           # plan 6c: needed when a source has webhook_secret_ref
 tls_cert_file: /etc/port49-inventory/server.pem
 tls_key_file: /etc/port49-inventory/server-key.pem
 # webhook_tls_cert_file, webhook_tls_key_file: the webhook's own; default the API's
-client_ca_file: /etc/port49-inventory/clients-ca.pem
-readers: ["spiffe://example.com/port49d"]
+client_ca_file: /etc/port49-inventory/clients-ca.pem   # the CA of port49d's and the broker's etcd certificates
+# readers: ["cn:port49d", "cn:port49-broker"]          # the default
+syncer_ca_file: /etc/port49-inventory/people-ca.pem     # optional: only for syncers on other computers
 syncers: ["user:alice@example.com", "spiffe://example.com/policy-ci"]
 signing_key_file: /etc/port49-inventory/signing.key
 policy_file: /etc/port49-inventory/policy.yaml
@@ -6228,6 +6231,11 @@ crash loop or a node replacement — precisely when capacity matters. Two mechan
    place needs nothing: port49d writes each document it applies to
    `inventory.service.state_dir/bundle.json`, atomically, mode 0600, and reads it at start behind
    the policy file's write fence.
+   `state_dir` defaults to `inventory` in the directory of `accounting.spool_path` for port49d, and
+   to `<broker.state_dir>-inventory` for the broker: beside the broker's own state, never in it.
+   `ca_file`, `tls_cert_file` and `tls_key_file` default to the session store's etcd CA and to the
+   certificate the process shows etcd; with the stores in memory they are required. `url` and
+   `verify_key_files` have no default: nothing else in the file says whom to trust for the inventory.
 2. **A shared object-store location** holds the most recent bundle, written by the inventory
    service and readable by daemons. A pod scheduled onto a fresh node reads that and serves. The
    location is a directory the deployment mounts (`mirror_dir` on both sides): port49 speaks no
@@ -6293,7 +6301,7 @@ may change so.
   keeps the one in force in `sequence_went_back`, beside its copy in `inventory.service.state_dir`, so a restart doesn't forget
   it. The file goes when a document is applied or the one in force is confirmed. One that can't be read counts as noticed.
   port49d starts and serves as ever where the file can't be read or written, and a line says so. Not noticed: a service restored while port49d is down, whose sequence is higher again by then, and a start without a persisted
-  copy, which has nothing to compare with. A start with an `inventory_file` refuses nothing (decision 65, below).
+  copy, which has nothing to compare with, except after an `inventory_file` (decision 68, below). A start with an `inventory_file` refuses nothing (decision 65, below).
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
@@ -6406,8 +6414,17 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - Whoever can write as port49d's own user could plant a policy for the next start there, also where the policy file itself is read-only, as a
   ConfigMap is. Accepted: the start says that it uses the copy, the refusal alert fires, and the real file is judged again within two reads.
   A signature would not help, since its key would belong to the same user.
-- `port49-broker` judges its start by the bundle last judged and keeps no such copy. The service's document isn't covered: `state_dir` has the
+- `port49-broker` judges its start by the bundle last judged, so it keeps no copy of the policy. The service's document isn't covered: `state_dir` has the
   persisted one.
+- **The first inventory from the service is compared with the `inventory_file` before it** (decision 68, #177). The service has nothing earlier to
+  compare it with. port49d keeps the file in force as above, and `port49-broker` keeps it too, with its record, in `broker.state_dir`. A start
+  with `inventory.service` whose last run used a file goes on with that file, whatever copies `state_dir` and `mirror_dir` hold, and doesn't wait for the service. The service's document then has to
+  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `allow_changes` fits both:
+  it uses no key, but it sends the address with the token, and `port49 ssh` connects there. Refused, the file stays in force, also over restarts,
+  `port49_inventory_bundle_refused` is 1, and the line names the reason, the missing devices and how to allow it. Once a document is in force, the
+  record of the file goes. Without a record and without a baseline, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
+  the policy, or there is a baseline but neither a record nor a copy in `state_dir`, the start takes the service's inventory, says that it was not compared, sets `port49_start_took_unchecked_inventory` to 1 until the next start (a ticket), and port49d counts changes of keys from its baseline in
+  `port49_connection_changes_unconfirmed`.
 - The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.
 
 **The inventory file is privilege-granting, and read as the policy file is.** Its attributes and
@@ -7511,7 +7528,8 @@ every such device. Held changes (§10) are printed with their ID. It exits 0 on 
 those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
 and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
-so, and it publishes nothing. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
+so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
+flags, output and exit codes, and without a certificate (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
 
@@ -12119,7 +12137,7 @@ shapes; Kubernetes is native and never required.
 
   | Field | Reader |
   |---|---|
-  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` | `broker.ReadAnchor` |
+  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` (two at most, through `readAnchors`) and `syncer_ca_file` | `broker.ReadAnchor` |
   | `identity` OIDC and Kubernetes verifiers' `ca_file` | `readLimited` (`fence.Read`) |
   | `attestation_roots_file` | `loadPerLoginMFA`, `reloadAttestationRoots` |
   | `stores.*.etcd.ca_file` | `caCerts` |
@@ -12819,6 +12837,29 @@ Ruling 6: the addresses that a device lost, by its removal or by an edit, are re
 `address_reused`, a record and a count. Otherwise renaming a device in two steps would be a way around the ticket and the page of decision 61. The same name at its old
 address is none. So replacing a switch under a new name at its old address opens one ticket.
 The price: nobody is told about a new name at any other address that someone adds without permission. The record remains, and a deployment can alert on `device_added` itself.
+
+**68. The first inventory from the service has to pass the limits** (#177, 2026-12-18). Moving from an `inventory_file` to the service could give every
+device another key, or drop most of them, with no word from anyone: the service had nothing to compare with, and port49d left the count to it. Ruling 1:
+port49d and the broker start on the file they used last, and judge the service's first inventory as a reload. So the move also needs no service that
+answers at once. Ruling 2: the limits are the ones that exist, and so are the ways to allow a change. Ruling 3: a first installation has no earlier
+inventory and goes straight through. Ruling 4: a copy from an earlier time with the service doesn't win over a file used since.
+One case stays open: if the record of the last run is lost too, such an old copy counts as the last inventory, because a lost record beside a copy is normal while the service is in use. Then missing devices go unnoticed, and in the broker changed addresses too.
+The price: until the first inventory passes, removals in the source of truth wait. The line and the alert say so.
+
+**69. What a caller of port49-inventory may do hangs on the CA of its certificate** (#177, 2026-12-18). Nobody has to issue certificates for port49d and
+the broker again: they read with the ones they have for etcd. etcd takes every certificate of its CA as a client, so that CA must never issue one for a
+person, and a host's certificate must never allow a held change. Ruling 1: a certificate of `client_ca_file` can only read, whatever the lists say. Its
+names are `cn:` and a URI SAN. `readers` is `cn:port49d` and `cn:port49-broker` by default. Ruling 2: a certificate of `syncer_ca_file` may do what the
+lists say. Its names are `user:` and a URI SAN. Every entry under `syncers`, and a `user:` entry under `readers`, needs `syncer_ca_file`, and `cn:` under
+`syncers` is refused, all at load. Ruling 3: the start refuses the two files if a CA of one has the key of a CA of the other, or signed it. A CA further
+away can still join them, if the caller sends it along. So each call looks at every chain the handshake found, and refuses a caller whose chains have
+keys of both files. Ruling 4: `client_ca_file` may hold two CAs, for a change of etcd's CA, and the start says that there are two. Ruling 5: a URI SAN of
+the scheme `cn` is refused, as `user` is, so that no two kinds of name can be equal. Ruling 6: on the service's host, `port49-inventory sync` needs no
+certificate. It asks over a socket in `state_dir`, with a handler of its own that has the three sync paths and no other. The service makes the socket only if `state_dir` has mode 0700 and is its
+own, and takes a connection only from root and its own user, by `SO_PEERCRED`. If it can't make the socket, it says so and goes on. Only if another port49-inventory answers there does the start end, because the two would overwrite each other's inventory. The command reads `state_dir` alone from the
+config, since root may not read a secret file of another user. Ruling 7: this gives nobody on the host a new right, because root and that user can read
+the signing key. On Kubernetes it does: the image has no shell, so whoever may run `kubectl exec` in this pod can now allow held changes. They can let
+through only what the source of truth has. The log has `local` and the user's number. The person's name is in the cluster's audit log, if that is on, or in `sudo`'s log on a host.
 
 ## 14. Required test assertions
 

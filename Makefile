@@ -473,7 +473,7 @@ image-check: image
 # Docker with Compose v2.24.4+; behind the `compose` tag so `go test ./...`
 # never needs Docker.
 compose-smoke:
-	go test -tags compose ./tests/compose/ -count=1 -v -timeout 20m
+	go test -tags compose ./tests/compose/ -count=1 -v -timeout 35m
 
 # The design 12 failure matrix on the compose stack (plan 12c, Task 9), CI only: it
 # refuses on a host with a security key attached (shapetest.RefuseOnKeyHost).
@@ -671,7 +671,7 @@ kind-smoke: smoke-keyhost image build bin/kind-v$(KIND_VERSION) bin/kubectl-$(KU
 	go build -o bin/oldroot ./tests/kind/cmd/oldroot
 	rc=0; KIND_BIN=$(CURDIR)/bin/kind-v$(KIND_VERSION) KUBECTL_BIN=$(CURDIR)/bin/kubectl-$(KUBECTL_VERSION) \
 	  HELM_BIN=$(CURDIR)/bin/helm-$(HELM_VERSION) OLDROOT_BIN=$(CURDIR)/bin/oldroot \
-	  go test -tags kind ./tests/kind/ -skip '^TestEnrollmentsExportRuns$$' -count=1 -v -timeout 40m || rc=$$?; \
+	  go test -tags kind ./tests/kind/ -skip '^TestEnrollmentsExportRuns$$' -count=1 -v -timeout 55m || rc=$$?; \
 	  $(CURDIR)/bin/kind-v$(KIND_VERSION) delete cluster --name port49smoke; exit $$rc
 
 # The chart's enrollments export CronJob, run (plan 12c, Task 17, ruling 13): the chart on a kind cluster

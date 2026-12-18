@@ -32,6 +32,8 @@ type distrust struct {
 	// unsplit is set where the service can be trusted, but the new policy doesn't load over the old inventory: nobody can tell
 	// which changes are the policy's, and the service didn't count those.
 	unsplit bool
+	// first is set for the first inventory from the service after an inventory_file: the service had nothing to compare it with.
+	first bool
 }
 
 // checkConnections refuses changes over l's limit, unless they are the list that l.AllowChanges names; for that list it
@@ -55,10 +57,13 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 			"Logins go on as before. The reason: " + tooMany + ". If nobody planned this, undo the edit. If it is planned, check " +
 			"the file with `port49 inventory diff`, then " + allow + ", and change the devices: their logins fail until they " +
 			"match. " + startsUnchecked)
+	case d.first:
+		return "", errors.New(tooMany + ". If the new values are wrong, correct them in your source of truth or in the policy. If they are right, " +
+			allow + ", and change the devices: their logins fail until they match")
 	case d.wentBack > 0:
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key or an address they no longer "+
-			"have. Run `port49 inventory sync --dry-run`. If that shows held changes, let them through with `port49 inventory "+
+			"have. On port49-inventory's host, run `port49-inventory sync --dry-run`. If that shows held changes, let them through with `port49-inventory "+
 			"sync --allow-changes` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
 			"with the devices. If the new values are right, %s. If they are old ones, that stops those logins", tooMany,
 			d.wentBack, allow)
@@ -101,7 +106,14 @@ type keyChangesTaken struct {
 // inventory_file.
 func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {
 	if r.procName() == "port49-broker" {
-		return keyChangesTaken{}, nil // it serves no device
+		// It serves no device, but it sends the address with the token, and `port49 ssh` connects there. Nobody has counted the first
+		// inventory after an inventory_file. The list is port49d's, so that one ID lets it through in both.
+		if doc == nil || !r.onFile {
+			return keyChangesTaken{}, nil
+		}
+		_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
+		allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, distrust{service: true, first: true})
+		return keyChangesTaken{allowed: allowed}, err
 	}
 	t, err := r.judgeConnections(old, base, pol, doc)
 	if base == pol { // the policy alone moves no address
@@ -154,7 +166,9 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 	if doc == nil {
 		t.kept = append(slices.Clone(byPolicy), byInventory...)
 		t.fileBack, byInventory = r.keysBefore.WaysBack(byInventory, pol, now)
-	} else if d = (distrust{service: true, wentBack: r.wentBack}); d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
+	} else if d = (distrust{service: true, wentBack: r.wentBack, first: r.onFile}); d.first {
+		// Nobody has counted these.
+	} else if d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
 		if d.unsplit = base == nil; !d.unsplit {
 			byInventory = nil // the service counted
 		}
@@ -260,7 +274,7 @@ func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMo
 	}
 	if d.wentBack > 0 {
 		except += ". port49-inventory was restored from an older copy, so its inventory may give devices a key or an address they no longer have. Run " +
-			"`port49 inventory sync --dry-run` before you let anything through"
+			"`port49-inventory sync --dry-run` there before you let anything through"
 	}
 	return bundle.Over("Logins go on with the previous policy. %s. Their logins would fail, so nothing of this policy applies here. %s. Other key changes, devices that it takes out of service, and "+
 		"redaction wait. If nobody planned the new keys, undo the edit of key_groups. If this edit is itself an undo, add the entry named here. %s%s", what, access,
@@ -270,6 +284,9 @@ func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMo
 // tookConnections remembers the keys that old gave the devices of t, now that pol is in force, and says what the policy changed.
 func (r *reloader) tookConnections(t keyChangesTaken, old, pol *policy.Policy, now time.Time) {
 	if r.procName() == "port49-broker" {
+		if t.allowed != "" {
+			r.sayf("%s\n", t.allowed)
+		}
 		return
 	}
 	r.keysBefore = r.keysBefore.After(t.kept, bundle.BeforeOf(old, r.cfg.InventoryService == nil), pol, now)
@@ -358,7 +375,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	var fileBack []bundle.ConnectionChange
 	if r.cfg.InventoryService != nil {
 		kept = byPolicy
-		if r.wentBack == 0 && r.docPolicy == pol.Source {
+		if r.wentBack == 0 && r.docPolicy == pol.Source && !r.fileUncompared {
 			byInventory = nil // the service counted
 		}
 	} else {

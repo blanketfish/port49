@@ -29,7 +29,8 @@ var binaries = []string{"port49d", "port49-broker", "port49", "port49-inventory"
 
 // state directories are the user's alone: broker.state_dir and the spool
 // refuse anything a group or another user can write.
-var stateDirs = []string{"var/lib/port49-broker", "var/spool/port49d", "run/port49"}
+var stateDirs = []string{"var/lib/port49-broker", "var/spool/port49d", "run/port49", "var/lib/port49-broker-inventory",
+	"var/lib/port49-inventory"}
 
 // layoutProblems reads an exported image filesystem and returns every path
 // whose owner or mode is wrong, each naming the path and its mode.
@@ -212,24 +213,24 @@ func TestTheLayoutCheckRefusesWhatItShould(t *testing.T) {
 		{"a state directory owned by root", func(e []ent) []ent { e[3].uid = 0; return e }, "/var/spool/port49d: a state directory"},
 		{"a state directory with the wrong group", func(e []ent) []ent { e[4].gid = 0; return e }, "/run/port49: a state directory"},
 		{"a missing state directory", func(e []ent) []ent { return append(e[:2], e[3:]...) }, "/var/lib/port49-broker: missing"},
-		{"a group-writable binary", func(e []ent) []ent { e[5].mode = 0o775; return e }, "/usr/local/bin/port49d: a binary"},
-		{"a setuid binary", func(e []ent) []ent { e[6].mode = 0o4755; return e }, "/usr/local/bin/port49-broker: a binary"},
-		{"a setgid binary", func(e []ent) []ent { e[7].mode = 0o2755; return e }, "/usr/local/bin/port49: a binary"},
-		{"a binary owned by the user", func(e []ent) []ent { e[8].uid = uid; return e }, "/usr/local/bin/port49-inventory: a binary"},
+		{"a group-writable binary", func(e []ent) []ent { e[7].mode = 0o775; return e }, "/usr/local/bin/port49d: a binary"},
+		{"a setuid binary", func(e []ent) []ent { e[8].mode = 0o4755; return e }, "/usr/local/bin/port49-broker: a binary"},
+		{"a setgid binary", func(e []ent) []ent { e[9].mode = 0o2755; return e }, "/usr/local/bin/port49: a binary"},
+		{"a binary owned by the user", func(e []ent) []ent { e[10].uid = uid; return e }, "/usr/local/bin/port49-inventory: a binary"},
 		{"a binary with a file capability", func(e []ent) []ent {
-			e[5].pax = map[string]string{capXattr: "x"}
+			e[7].pax = map[string]string{capXattr: "x"}
 			return e
 		}, "/usr/local/bin/port49d: a binary carries a file capability"},
-		{"a missing binary", func(e []ent) []ent { return append(e[:8], e[9:]...) }, "/usr/local/bin/port49-inventory: missing"},
-		{"missing Yubico roots", func(e []ent) []ent { return e[:13] }, "/" + yubicoRoots + ": missing"},
-		{"Yubico roots at 0664", func(e []ent) []ent { e[13].mode = 0o664; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
-		{"Yubico roots owned by the user", func(e []ent) []ent { e[13].uid = uid; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
-		{"Yubico roots directory owned by the user", func(e []ent) []ent { e[12].uid = uid; e[12].gid = uid; return e }, "/usr/share/port49: the Yubico roots directory must be"},
-		{"usr/share owned by the user", func(e []ent) []ent { e[11].uid = uid; return e }, "/usr/share: a directory above the Yubico roots"},
-		{"a group-writable file", func(e []ent) []ent { e[9].mode = 0o664; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
-		{"a world-writable file", func(e []ent) []ent { e[9].mode = 0o666; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
-		{"a setuid file", func(e []ent) []ent { e[9].mode = 0o4755; return e }, "/etc/ssl/certs/ca.pem: a setuid or setgid file"},
-		{"a setgid file", func(e []ent) []ent { e[9].mode = 0o2755; return e }, "/etc/ssl/certs/ca.pem: a setuid or setgid file"},
+		{"a missing binary", func(e []ent) []ent { return append(e[:10], e[11:]...) }, "/usr/local/bin/port49-inventory: missing"},
+		{"missing Yubico roots", func(e []ent) []ent { return e[:15] }, "/" + yubicoRoots + ": missing"},
+		{"Yubico roots at 0664", func(e []ent) []ent { e[15].mode = 0o664; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
+		{"Yubico roots owned by the user", func(e []ent) []ent { e[15].uid = uid; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
+		{"Yubico roots directory owned by the user", func(e []ent) []ent { e[14].uid = uid; e[14].gid = uid; return e }, "/usr/share/port49: the Yubico roots directory must be"},
+		{"usr/share owned by the user", func(e []ent) []ent { e[13].uid = uid; return e }, "/usr/share: a directory above the Yubico roots"},
+		{"a group-writable file", func(e []ent) []ent { e[11].mode = 0o664; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
+		{"a world-writable file", func(e []ent) []ent { e[11].mode = 0o666; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
+		{"a setuid file", func(e []ent) []ent { e[11].mode = 0o4755; return e }, "/etc/ssl/certs/ca.pem: a setuid or setgid file"},
+		{"a setgid file", func(e []ent) []ent { e[11].mode = 0o2755; return e }, "/etc/ssl/certs/ca.pem: a setuid or setgid file"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, err := layoutProblems(export(t, c.edit(good())))
@@ -259,7 +260,7 @@ func TestTheBuildContextLeavesSecretLookingFilesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Each file holds the word "fake" and nothing else.
-	planted := []string{"local.env", "deploy/compose/local/port49d.env", "etcd/root-key.pem", "broker.key", "a/b/server.key",
+	planted := []string{"local.env", "deploy/compose/local/port49d.env", "deploy/compose/local/port49-signing.tar", "deploy/compose/.env", "etcd/root-key.pem", "broker.key", "a/b/server.key",
 		"svc-port49.keytab", "deploy/secrets/encryption.key", "x/secrets.json", "tests/lab/oidc/keycloak/realm.json",
 		"tests/lab/logs/windows/anything.txt"}
 	kept := []string{"main.go", "deploy/compose/setup.sh", "internal/secretref/ref.go", "tests/lab/oidc/compose.yaml"}

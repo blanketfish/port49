@@ -143,14 +143,19 @@ func TestADocumentThatDoesNotVerifyAppliesOnceItsKeyIsAdded(t *testing.T) {
 	os.WriteFile(newFile, pubPEM, 0o644)
 	_, oldPEM, _ := edkey.EncodeEd25519(rig.key)
 	os.WriteFile(oldFile, oldPEM, 0o644)
+	sameFile := filepath.Join(safeDir(t), "same.pub")
+	os.WriteFile(sameFile, pubPEM, 0o644)
 	rig.r.cfgPath = filepath.Join(t.TempDir(), "port49d.yaml")
 	os.WriteFile(rig.r.cfgPath, []byte(fmt.Sprintf(`inventory:
   service: {url: "https://inv.test:8443", ca_file: /x, tls_cert_file: /x, tls_key_file: /x,
-            state_dir: /x, verify_key_files: [%s, %s]}
-`, oldFile, newFile)), 0o600)
+            state_dir: /x, verify_key_files: [%s, %s, %s]}
+`, oldFile, newFile, sameFile)), 0o600)
 	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
 	if len(rig.b.Policy.Load().Devices()) != 3 {
 		t.Fatalf("not applied after the key was added: %s", rig.out.String())
+	}
+	if want := "SIGHUP: 2 inventory verify key(s) in force: " + bundle.KeyIDOf(rig.pub) + ", " + bundle.KeyIDOf(newPub) + "\n"; !strings.Contains(rig.out.String(), want) {
+		t.Errorf("a key in two files counts once: no %q in %s", want, rig.out.String())
 	}
 }
 

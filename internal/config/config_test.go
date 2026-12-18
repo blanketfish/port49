@@ -1390,7 +1390,7 @@ func TestASecondYAMLDocumentIsRefused(t *testing.T) {
 		"InventoryLimitsOf":  func(b []byte) error { _, err := InventoryLimitsOf(b); return err },
 		"RevocationsFile":    func(b []byte) error { _, err := RevocationsFile(b); return err },
 		"KeySecretRefsOf":    func(b []byte) error { _, err := KeySecretRefsOf(b); return err },
-		"InventoryServiceOf": func(b []byte) error { _, err := InventoryServiceOf(b); return err },
+		"InventoryServiceOf": func(b []byte) error { _, err := InventoryServiceOf(b, RoleDaemon); return err },
 		"StoresBlocks":       func(b []byte) error { _, err := StoresBlocks(b); return err },
 	} {
 		if err := read([]byte(raw)); err == nil || !strings.Contains(err.Error(), "more than one YAML document") {

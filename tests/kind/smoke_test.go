@@ -63,6 +63,7 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "backups", s.cellBackups)
 	cell(t, "workload_cronjob", s.cellWorkload)
 	cell(t, "fsgroup_generations", s.cellFSGroup)
+	cell(t, "inventory", s.cellInventory)
 }
 
 // Cell 2: the login. The source is the kind network's gateway, which the inventory lists; refused

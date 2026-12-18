@@ -543,6 +543,9 @@ type Metrics struct {
 	// port49_start_took_refused_file: 1 where this start had to take a policy or inventory file that port49d had refused,
 	// since its copy of the one before can't be used (spec §10, decision 65).
 	StartTookRefusedFile prometheus.Gauge
+	// port49_start_took_unchecked_inventory: 1 where this start took an inventory from the service after a run whose own can't be
+	// told or used, so nothing compared the two (spec §10, decision 68).
+	StartTookUncheckedInventory prometheus.Gauge
 	// port49_inventory_snapshot_age_seconds: how long since the inventory
 	// snapshot in force was last confirmed or loaded (spec §10) — inventory_file
 	// read and found in force, or the service confirming its document; a start
@@ -1028,6 +1031,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes."}),
 		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
 			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
+		StartTookUncheckedInventory: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_unchecked_inventory",
+			Help: "1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
 			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes of a new or a removed device are records only."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
@@ -1152,6 +1157,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.UnconfirmedConnectionChanges,
 		m.HeldAddressesClaimed,
 		m.StartTookRefusedFile,
+		m.StartTookUncheckedInventory,
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,

@@ -258,7 +258,7 @@ ticket on each new device, add a rule of your own:
 ```
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
-`port49 inventory sync --dry-run` with the flags of a sync. It lists each address with both devices. For port49d, the line about the
+`port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
 devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
 
@@ -1138,7 +1138,7 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
+The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
 ```promql
 port49_inventory_devices_held > 0
@@ -1205,6 +1205,30 @@ port49_start_took_refused_file == 1
 ```
 
 **Why this threshold:** It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force.
+
+### port49_start_took_unchecked_inventory {#port49_start_took_unchecked_inventory}
+
+**Severity:** ticket. **For:** none.
+
+port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem.
+
+```promql
+port49_start_took_unchecked_inventory == 1
+```
+
+**Why this threshold:** The next start ends the alert and not the problem, so it fires at once. It is rare: the saved inventory of the last run must be missing or unusable. A first installation never raises it.
+
+### port49_inventory_server_cert_expiring {#port49_inventory_server_cert_expiring}
+
+**Severity:** ticket. **For:** 1h.
+
+The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
+
+```promql
+port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+**Why this threshold:** Thirty days leaves time to renew it. cert-manager renews a 90-day certificate at that moment, and the hour keeps that from opening a ticket. Nothing needs a restart.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
@@ -1282,7 +1306,7 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them.
+The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them.
 
 ```promql
 port49_inventory_devices_hidden > 0

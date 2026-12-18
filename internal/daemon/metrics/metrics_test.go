@@ -150,6 +150,7 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 		"port49_inventory_file_refused":                     false,
 		"port49_connection_changes_unconfirmed":             false,
 		"port49_start_took_refused_file":                    false,
+		"port49_start_took_unchecked_inventory":             false,
 		"port49_inventory_snapshot_age_seconds":             false,
 		"port49_inventory_bundle_sequence":                  false,
 		"port49_inventory_persist_failed":                   false,

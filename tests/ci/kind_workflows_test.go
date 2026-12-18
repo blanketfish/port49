@@ -183,8 +183,12 @@ func kindWorkflowProblems(lab, kind []byte, mk string) []string {
 	want := map[string]string{"make kind-smoke": "", "make kind-smoke-red": "", "make kind-enrollments": ""}
 	for id, j := range k.Jobs {
 		hosted("kind.yml", id, j.RunsOn, j.Env)
-		if j.TimeoutMinutes.Default != 45 || len(j.TimeoutMinutes.Cell) != 0 {
-			add("kind.yml job %s: timeout-minutes %d, want 45 for every cell", id, j.TimeoutMinutes.Min())
+		limit := 45
+		if id == "smoke" {
+			limit = 60 // its go test may take 55 minutes
+		}
+		if j.TimeoutMinutes.Default != limit || len(j.TimeoutMinutes.Cell) != 0 {
+			add("kind.yml job %s: timeout-minutes %d, want %d for every cell", id, j.TimeoutMinutes.Min(), limit)
 		}
 		if j.Permissions["contents"] != "read" || len(j.Permissions) != 1 {
 			add("kind.yml job %s: permissions %v, want contents: read alone", id, j.Permissions)

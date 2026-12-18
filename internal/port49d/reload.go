@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -192,6 +193,9 @@ type reloader struct {
 	// against, and mismatch the pair of hashes last said to differ, so a
 	// mismatch is said once per pair (sayPolicyMatch).
 	docPolicy, mismatch string
+	// onFile is set while the inventory in force is the inventory_file of the last run, although inventory.service is set: no
+	// inventory from the service has passed the limits yet. fileUncompared is set where that file couldn't be used.
+	onFile, fileUncompared bool
 	// wentBack is the sequence in force when a document with no higher one opened: the service lost its state, or got an
 	// older one back, so port49d counts changes of keys itself (connections). 0 is none; the next one applied ends it.
 	wentBack int64
@@ -819,6 +823,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.metrics.InventoryFileRefused.Set(0)
 	}
 	r.claimed(0)
+	r.tookService(false)
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
 	rep, base := r.swapDiff(old, pol, now)
@@ -1004,8 +1009,8 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	if !doc.PublishedAt.After(r.inForceAt) && !(doc.PublishedAt.Equal(r.inForceAt) && doc.Sequence > r.seq) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
-			"again. If it was restored, run `port49 inventory sync --dry-run`, and if that shows held changes, let them through "+
-			"with `port49 inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
+			"again. If it was restored, run `port49-inventory sync --dry-run` on its host, and if that shows held changes, let them through "+
+			"with `port49-inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
 	}
@@ -1068,6 +1073,10 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		r.metrics.InventoryBundleRefused.Set(1)
 		if d.etag != r.docRefused {
 			r.docRefused = d.etag
+			if r.onFile && opened {
+				r.sayf("%s\n", r.refusedFirst(old, pub.Inv, err))
+				return
+			}
 			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label,
 				old.Bundle, r.seq, oneLine(quotesCut{err}))
 		}
@@ -1085,6 +1094,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.persist(d.raw) // before the gauge, as in loadBoth
 	r.metrics.InventoryBundleSequence.Set(float64(r.seq))
 	r.setWentBack(0)
+	r.tookService(pol.Bundle == old.Bundle)
 	if pol.Bundle == old.Bundle {
 		// The same devices under a new sequence: nothing to swap.
 		r.metrics.InventoryReloads.WithLabelValues("unchanged").Inc()
@@ -1133,7 +1143,7 @@ func (r *reloader) rereadVerifyKeys() {
 	raw, err := config.ReadRegular(r.cfgPath, config.MaxConfigSize)
 	var svc *config.InventoryServiceConfig
 	if err == nil {
-		svc, err = config.InventoryServiceOf(raw)
+		svc, err = config.InventoryServiceOf(raw, r.cfg.Role)
 	}
 	if r.cfg.InventoryService == nil {
 		if err == nil && svc != nil {
@@ -1155,7 +1165,13 @@ func (r *reloader) rereadVerifyKeys() {
 			"start only; keeping the service and the keys in force\n", r.cfgPath)
 	default:
 		r.verifyKeys.Store(&keys)
-		r.sayf("SIGHUP: %d inventory verify key(s) in force\n", len(keys))
+		var ids []string
+		for _, k := range keys {
+			if id := bundle.KeyIDOf(k); !slices.Contains(ids, id) { // one key may be in two files
+				ids = append(ids, id)
+			}
+		}
+		r.sayf("SIGHUP: %d inventory verify key(s) in force: %s\n", len(ids), strings.Join(ids, ", "))
 		if cur := r.cfg.InventoryService; svc.URL != cur.URL || svc.CAFile != cur.CAFile ||
 			svc.TLSCertFile != cur.TLSCertFile || svc.TLSKeyFile != cur.TLSKeyFile || svc.StateDir != cur.StateDir ||
 			svc.MirrorDir != cur.MirrorDir || svc.PollInterval != cur.PollInterval {
@@ -1782,6 +1798,7 @@ func redactedLine(err error, pols []*policy.Policy) string {
 func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
+		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},
 	} {
 		line = strings.ReplaceAll(line, r[0], r[1])

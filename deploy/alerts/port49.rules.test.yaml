@@ -1488,7 +1488,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+              summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
       - {eval_time: 5m, alertname: port49_inventory_changes_held, exp_alerts: []}
   - interval: 1m
@@ -1583,6 +1583,41 @@ tests:
       - {series: "port49_start_took_refused_file{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_start_took_refused_file, exp_alerts: []}
+  # port49_start_took_unchecked_inventory
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_unchecked_inventory{instance=\"a\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: port49_start_took_unchecked_inventory
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_unchecked_inventory"
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_unchecked_inventory{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: port49_start_took_unchecked_inventory, exp_alerts: []}
+  # port49_inventory_server_cert_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_server_cert_expiry_timestamp_seconds{instance=\"a\",listener=\"api\"}", values: "864000+0x90"}
+    alert_rule_test:
+      - {eval_time: 55m, alertname: port49_inventory_server_cert_expiring, exp_alerts: []}
+      - eval_time: 65m
+        alertname: port49_inventory_server_cert_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", listener: "api", severity: "ticket"}
+            exp_annotations:
+              summary: "The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_server_cert_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_server_cert_expiry_timestamp_seconds{instance=\"a\",listener=\"api\"}", values: "7776000+0x90"}
+    alert_rule_test:
+      - {eval_time: 65m, alertname: port49_inventory_server_cert_expiring, exp_alerts: []}
   # port49_inventory_mirror_behind
   - interval: 1m
     input_series:
@@ -1943,7 +1978,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
+              summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
       - {eval_time: 25m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
   # port49_inventory_served_device_lost

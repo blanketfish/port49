@@ -144,3 +144,19 @@ func TestAHalfDescribedPreviousEncryptionKeyIsRefusedAtRenderOnRealHelm(t *testi
 		t.Errorf("a rotation was refused: %v\n%s", err, out)
 	}
 }
+
+func TestAHalfFilledInventoryServiceIsRefusedOnRealHelm(t *testing.T) {
+	for name, c := range inventoryRefusals(t) {
+		_, out, err := helmTemplate(t, baseValues(t, c.values)...)
+		checkRefused(t, name, c.want, strings.Join(strings.Fields(out), " "), err)
+	}
+}
+
+// The values of an older release have no inventoryService, and --reuse-values keeps them so.
+func TestValuesOfAnOlderChartStillRenderOnRealHelm(t *testing.T) {
+	_, pub := signingKey(t)
+	old := baseValues(t, "inventoryService: null\nconfig: {inventory: null}\n")
+	helmRender(t, old...)
+	docs := helmRender(t, append(old, baseValues(t, inventoryValues(t, map[string]any{"signingPublicKey": pub}))...)...)
+	one(t, docs, "StatefulSet", "t-inventory")
+}

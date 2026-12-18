@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -151,7 +152,10 @@ type Syncer struct {
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
-	Key                  ed25519.PrivateKey
+	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
+	policyRead atomic.Value
+	policyLook string
+	Key        ed25519.PrivateKey
 	// VerifyKeys are the further keys the service's own state and mirror
 	// are read against: through a signing-key rotation, the old key's
 	// (pre-flight M6). Its own key's public half is always among them.
@@ -234,6 +238,31 @@ const maxPolicy = 1 << 20
 // port49d reads its own (final review Minor 1): whoever can write it decides
 // what the service's bound refuses.
 func readPolicy(path string) ([]byte, error) { return fence.Read(path, maxPolicy, "policy file") }
+
+// CheckPolicy is the sync's refusals of the policy file itself, with inv as the devices.
+func CheckPolicy(path string, inv admission.Inventory) error {
+	raw, err := readPolicy(path)
+	if err != nil {
+		return err
+	}
+	_, err = bundle.Parse(raw, inv, policy.Env{})
+	return err
+}
+
+func policyHash(raw []byte) string { return fmt.Sprintf("%x", sha256.Sum256(raw)) }
+
+// PolicyChanged is whether the policy file holds another policy than the last sync read, and held it at the last look too: an
+// edit that is still being written doesn't count. A file that can't be read is the next sync's to say. One caller at a time.
+func (s *Syncer) PolicyChanged() bool {
+	raw, err := readPolicy(s.PolicyFile)
+	if err != nil {
+		s.policyLook = ""
+		return false
+	}
+	was := s.policyLook
+	s.policyLook = policyHash(raw)
+	return s.policyLook == was && s.policyLook != s.policyRead.Load()
+}
 
 // fetchGrace is how long a source has, once its sync's deadline passes, to
 // return before it is abandoned (spec §10: every Fetch returns within
@@ -527,6 +556,10 @@ func (s *Syncer) publish(p *Published) {
 	s.Metrics.Devices.Set(float64(len(p.Inv.Devices)))
 }
 
+// LastReads, as the one name in Sync's only, is no source's name: the sync judges every source's latest fetch again and reads
+// only a source not fetched since start.
+const LastReads = ""
+
 // Sync runs one sync for trigger, under Timeout, says what it did, and
 // returns it. It fetches the sources named in only — every source when only
 // is empty, and any source not fetched since start — and rebuilds the merged
@@ -614,6 +647,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	policyRaw, err := readPolicy(s.PolicyFile)
+	s.policyRead.Store(policyHash(policyRaw))
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "policy_file " + s.PolicyFile + ": " + oneLine(err)})
 	}
@@ -923,7 +957,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				mustEnd = true
 			case cached:
 				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
-					"The next sync reads "+name+" first, so run `port49 inventory sync` to have it read now"))
+					"The next sync reads "+name+" first, so run `port49-inventory sync` to have it read now"))
 			case s.unread[name] == nil:
 				s.unread[name] = &unread{why: "not asked, because " + why}
 			}
@@ -958,7 +992,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			}
 			s.notBefore[name] = s.read[name].Add(wait)
 			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339) +
-				". If it asks again then, port49-inventory waits again and doesn't log it. `port49 inventory sync` reads it sooner"
+				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
 		if !cached && !all && s.fills(name, prev) {
@@ -989,7 +1023,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 	if mustEnd || r.nothing && len(r.faults) > 0 {
 		r.failed, r.old = strings.Join(reasons, "; "), nil
 		if len(unasked) > 0 {
-			r.failed += ". Run `port49 inventory sync` again: it reads " + strings.Join(unasked, ", ") + " first"
+			r.failed += ". Run the sync again: it reads " + strings.Join(unasked, ", ") + " first"
 		}
 	}
 	return r
@@ -1244,7 +1278,7 @@ func (s *Syncer) Retry(ctx context.Context) {
 		}
 	}
 	if len(together)+len(alone) == 0 && s.unsourced && s.Now().Sub(s.tried) >= every {
-		together = []string{""} // no source has this name, so each one's last fetch is judged again
+		together = []string{LastReads}
 	}
 	s.mu.Unlock()
 	if len(together) > 0 {

@@ -1,9 +1,11 @@
 package sottest
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -79,6 +81,9 @@ type Server struct {
 	// IPv6 is device i's primary_ip6 over GraphQL and REST, with its prefix length; absent is none.
 	IPv6 map[int]string
 
+	// addrs is device i's primary address where it isn't Addr(i, 5) (SetAddr).
+	addrs sync.Map
+
 	product, list, gqlPath string
 	status                 map[string]any
 	gqlDev                 map[string]any
@@ -120,6 +125,24 @@ func identifiers(query string) []string {
 
 // New replays stack with n devices.
 func New(t testing.TB, stack string, n int) *Server {
+	t.Helper()
+	s := load(t, stack, n)
+	srv, ca := TLS(t, http.HandlerFunc(s.serve))
+	s.URL, s.CAFile = srv.URL, ca
+	return s
+}
+
+// NewOn is New on l with cert, for a service in a container or under systemd, which reaches it at another address than
+// 127.0.0.1. CAFile stays "": whoever issued cert has the CA.
+func NewOn(t testing.TB, stack string, n int, l net.Listener, cert tls.Certificate) *Server {
+	t.Helper()
+	s := load(t, stack, n)
+	s.URL = serveTLS(t, http.HandlerFunc(s.serve), l, cert).URL
+	return s
+}
+
+// load is stack with n devices, not served yet.
+func load(t testing.TB, stack string, n int) *Server {
 	t.Helper()
 	dir := filepath.Join(fixtures(), stack)
 	s := &Server{Stack: stack, product: strings.SplitN(stack, "-", 2)[0], n: n, top: n, recorded: map[string]bool{},
@@ -185,8 +208,6 @@ func New(t testing.TB, stack string, n int) *Server {
 	if p := filepath.Join(dir, "rest-device-depth1.json"); exists(p) {
 		s.restDev = firstResult(t, p)
 	}
-	srv, ca := TLS(t, http.HandlerFunc(s.serve))
-	s.URL, s.CAFile = srv.URL, ca
 	return s
 }
 
@@ -251,6 +272,9 @@ func (s *Server) SetDevices(n int) {
 	s.n, s.top = n, max(s.top, s.deleted+n)
 	s.mu.Unlock()
 }
+
+// SetAddr gives device i the primary address a, with its prefix length.
+func (s *Server) SetAddr(i int, a string) { s.addrs.Store(i, a) }
 
 func (s *Server) Requests() []Request {
 	s.mu.Lock()
@@ -756,6 +780,9 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 		return d // every related object is {id, object_type, url}
 	}
 	mgmt, lo := Addr(i, 5), Addr(i, 6)
+	if a, ok := s.addrs.Load(i); ok {
+		mgmt = a.(string)
+	}
 	if p != nil {
 		p["address"] = mgmt
 		if _, ok := p["host"]; ok {

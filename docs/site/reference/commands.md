@@ -417,7 +417,7 @@ port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-lef
   [--dry-run | --allow-changes ID [--device NAME]...]
 ```
 
-It waits up to 6 minutes. The service must list your certificate's name under syncers.
+It waits up to 6 minutes. The service must list your certificate's name under syncers. On the service's own host, use `port49-inventory sync`, which needs no certificate.
 
 If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
 
@@ -436,7 +436,7 @@ If many devices would get another shared key or address, or move between TCP and
 Example:
 
 ```sh
-port49 inventory sync --service https://port49-inventory.example.com:8443 \
+port49 inventory sync --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
@@ -466,7 +466,7 @@ The other commands can then use the file as --inventory. Nothing is written if t
 Example:
 
 ```sh
-port49 inventory export --service https://port49-inventory.example.com:8443 \
+port49 inventory export --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem \
   --verify-key signing.pub --out inventory.yaml
 ```
@@ -945,7 +945,7 @@ Example:
 sudo -u port49d port49d check-config
 ```
 
-Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
@@ -1146,7 +1146,7 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 Example:
 
 ```sh
-sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory
+sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 
 Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
@@ -1338,7 +1338,7 @@ Example:
 sudo -u port49-broker port49-broker check-config
 ```
 
-Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
@@ -1545,7 +1545,9 @@ The inventory service, an optional program that collects your devices from sever
 | Command | What it does |
 |---|---|
 | [`port49-inventory`](#port49-inventory) | The inventory service, which collects your devices and publishes one signed inventory. |
+| [`port49-inventory check-config`](#port49-inventory-check-config) | Check that the inventory service could start with this config. It starts nothing. |
 | [`port49-inventory healthcheck`](#port49-inventory-healthcheck) | Check that the inventory service is running, for a container's health check. |
+| [`port49-inventory sync`](#port49-inventory-sync) | Make the inventory service on this host read its sources now, or let a held change through. |
 
 ### Running port49-inventory {#port49-inventory-running}
 
@@ -1554,10 +1556,12 @@ The inventory service, which collects your devices and publishes one signed inve
 ```text
 port49-inventory [--config FILE]
 port49-inventory --version
+port49-inventory check-config [FLAGS]
 port49-inventory healthcheck [FLAGS]
+port49-inventory sync [FLAGS]
 ```
 
-It runs until you stop it. Make its signing key once with `port49d key inventory`. To make it read its sources now, use `port49 inventory sync`.
+It runs until you stop it. Make its signing key once with `port49d key inventory`. To make it read its sources now, use `port49-inventory sync`.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -1569,6 +1573,29 @@ Example:
 ```sh
 port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 ```
+
+### port49-inventory check-config {#port49-inventory-check-config}
+
+Check that the inventory service could start with this config. It starts nothing.
+
+```text
+port49-inventory check-config [--config FILE] [--as-root]
+```
+
+Run it after an edit and before a restart, as the user the service runs as, because it checks that this user may use each file. It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--as-root` | nothing | Allow this to run as root. Use it only if port49-inventory itself runs as root: root can open files that another user can't. |
+| `--config` | `FILE` | The config file to check. Default: /etc/port49-inventory/port49-inventory.yaml. |
+
+Example:
+
+```sh
+sudo -u port49-inventory port49-inventory check-config
+```
+
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 
@@ -1590,3 +1617,34 @@ port49-inventory healthcheck --ready
 ```
 
 Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+
+### port49-inventory sync {#port49-inventory-sync}
+
+Make the inventory service on this host read its sources now, or let a held change through.
+
+```text
+port49-inventory sync [--config FILE] [--show-left-out] [--json]
+port49-inventory sync --dry-run [--config FILE] [--json]
+port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json]
+```
+
+Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another computer, use `port49 inventory sync`. It waits up to 6 minutes.
+
+If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--allow-changes` | `ID` | The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match. |
+| `--config` | `FILE` | The service's config file. Only state_dir is read from it. Default: /etc/port49-inventory/port49-inventory.yaml. |
+| `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys, transports and addresses it would hold back. |
+| `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
+| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused. |
+
+Example:
+
+```sh
+port49-inventory sync --dry-run
+```
+
+Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.

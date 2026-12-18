@@ -42,6 +42,10 @@ func TestInventorySyncShowsAndAllowsHeldChanges(t *testing.T) {
 			t.Errorf("exit %d, want %q in:\n%s", code, want, out)
 		}
 	}
+	// The service names the command of its own host, which a person elsewhere doesn't have.
+	if !strings.HasSuffix(out, "Here, use `port49 inventory sync` with the same flags as before in place of `port49-inventory sync`.\n") {
+		t.Errorf("the last line doesn't say what to run here:\n%s", out)
+	}
 	if seq := svc.syncer.Current().Doc.Sequence; seq != 1 {
 		t.Errorf("a dry run published bundle %d", seq)
 	}
@@ -119,7 +123,7 @@ func TestInventorySyncToAnOlderServicePublishesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	published := 0
-	url := serveTLS(t, pki, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // today's API at these paths
+	url := serveAny(t, pki, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // today's API at these paths
 		if r.URL.Path == "/v1/sync" {
 			published++
 			w.Write([]byte(`{"outcome":"published","sequence":2}`))

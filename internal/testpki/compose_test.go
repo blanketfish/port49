@@ -23,7 +23,7 @@ func TestWriteComposeWritesTheStacksFiles(t *testing.T) {
 	}
 	for _, f := range []string{"etcd/ca.pem", "etcd/etcd-1.pem", "etcd/etcd-1-key.pem", "etcd/etcd-3.pem",
 		"etcd/root.pem", "etcd/root-key.pem", "etcd/port49d.pem", "etcd/port49d-key.pem",
-		"etcd/port49-broker.pem", "etcd/port49-broker-key.pem", "broker/" + LabCA, "broker/" + LabServerCert,
+		"etcd/port49-broker.pem", "etcd/port49-broker-key.pem", "etcd/port49-inventory.pem", "etcd/port49-inventory-key.pem", "broker/" + LabCA, "broker/" + LabServerCert,
 		"broker/" + LabServerKey, "broker/" + LabClientCert, "broker/" + LabClientKey, "broker/" + operatorKey(), "broker/" + operatorCert(),
 		"broker/" + bobCert(), "keys/tacacs_v1", "secrets/encryption.key", "secrets/broker-encryption.key"} {
 		fi, err := os.Stat(filepath.Join(dir, f))
