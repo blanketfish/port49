@@ -313,7 +313,7 @@ func TestALimitsSessionPutsEachPermissionBack(t *testing.T) {
 				}
 			}
 			files, _ := filepath.Glob(filepath.Join(r.out, "*.json"))
-			if len(files) != 3 {
+			if len(files) != 4 {
 				t.Errorf("files: %v", files)
 			}
 			for _, f := range files {

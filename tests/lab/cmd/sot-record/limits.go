@@ -93,6 +93,28 @@ func countFilters(kind string) []string {
 		"status=" + status, tag + "=port49", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1"}
 }
 
+// vmCounts are the same questions about virtual machines, whose site, role and cluster may be empty too,
+// and about Nautobot's clusters, which hold the place.
+func vmCounts(kind string) (paths []string) {
+	const vms, clusters = "/api/virtualization/virtual-machines/?limit=1&", "/api/virtualization/clusters/?limit=1&"
+	filters := []string{"platform", "tenant", "role", "cluster", "primary_ip4", "primary_ip6"}
+	if kind == "netbox" {
+		for _, f := range append(filters, "site") {
+			paths = append(paths, vms+f+"_id=null")
+		}
+		return append(paths, vms+"has_primary_ip=false", vms+"interfaces=false", vms+"tag=port49")
+	}
+	place, tag := "location", "tags"
+	if kind == "nautobot1" {
+		place, tag = "site", "tag"
+	}
+	for _, f := range append(filters, place) {
+		paths = append(paths, vms+f+"__isnull=true", vms+f+"_id=null", vms+f+"=null")
+	}
+	return append(paths, vms+"has_primary_ip=false", vms+"has_interfaces=false", vms+tag+"=port49",
+		clusters+place+"__isnull=true", clusters+place+"_id=null", clusters+place+"=null")
+}
+
 // limitsSeed is the fields session's objects and the ones the header names.
 func limitsSeed(kind string, base []step) []step {
 	platform := map[string]any{"name": "junos", "slug": "junos"}
@@ -182,7 +204,7 @@ func (r *recorder) wrongTokens() []string {
 	return out
 }
 
-// limits runs the session and writes seed.json, limits.json and wrong-token.json.
+// limits runs the session and writes seed.json, vm-counts.json, wrong-token.json and limits.json.
 func (r *recorder) limits(gqlPath string) (problems []string) {
 	kind := r.fieldsProduct()
 	var seeded []exchange
@@ -222,6 +244,13 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 		x, _ := r.callAs(rd.name, "GET", rd.path, nil, auth, nil)
 		return x
 	}
+
+	// As the superuser alone: whether a release takes the filter doesn't depend on the token.
+	var vmAnswers []exchange
+	for _, path := range vmCounts(kind) {
+		vmAnswers = append(vmAnswers, r.call(countRead+path, "GET", path, nil))
+	}
+	r.write("vm-counts.json", vmAnswers)
 
 	var wrong []exchange
 	for _, auth := range r.wrongTokens() {

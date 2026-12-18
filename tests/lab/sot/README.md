@@ -97,7 +97,8 @@ tests/lab/sot/run.sh nautobot-3 limits
 | file in `limits/<stack>/` | what |
 |---|---|
 | `limits.json` | the device list over GraphQL and REST, two devices by id, one interface and one address, and the count of devices with a field empty (`count <filter>`), read with a token that can't write. Each case changes its permissions one way: without interfaces or addresses, with a permission limited to some objects or to none, with devices alone, with two missing at once on NetBox, and with no permission. An answer that is the same as with every permission is marked so, without its body |
-| `wrong-token.json` | the same reads with a token the product doesn't know. NetBox 4 is asked with both kinds of token |
+| `vm-counts.json` | the count of virtual machines, and on Nautobot of clusters, with a field empty, as the superuser |
+| `wrong-token.json` | the reads of `limits.json`, without the counts, with a token the product doesn't know. NetBox 4 is asked with both kinds of token |
 | `seed.json` | the objects: those of the fields session without the 120 virtual machines, a second platform and tag on leaf-02, an IPv6 address on leaf-01, and on Nautobot leaf-03, whose platform has no `network_driver` |
 | `look-at.json` | as in the fields session |
 
