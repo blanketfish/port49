@@ -103,4 +103,5 @@ var labTitles = map[string]string{
 	"L93":  "IOS XR break-glass on an ERROR",
 	"L94":  "Out-of-order replies on one connection",
 	"L95":  "IOS XR after a TLS idle close",
+	"L96":  "Break-glass and enable with no local fallback",
 }
