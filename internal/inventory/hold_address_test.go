@@ -217,13 +217,15 @@ func TestTheClaimOfAHeldAddressOutlastsARestart(t *testing.T) {
 // that has the address of a device that isn't held, or that the held device still has, is nothing new.
 func TestADeviceThatCannotBeServedClaimsAHeldAddressToo(t *testing.T) {
 	rig := newHoldRig(t, 6)
+	rig.give("leaf-04", "10.0.0.4", "fd00::4")
+	rig.sync(t)
 	rig.fourAway()
-	rig.give("leaf-04", "10.0.0.4", "10.0.0.14")
-	rig.give("leaf-05", "10.9.0.5")
+	rig.give("leaf-04", "10.9.0.4", "fd00::4")
 	unserved := func(name, address string) {
 		rig.src.inv.Devices = append(rig.src.inv.Devices, admission.Device{Name: name, SourceID: "17", Addresses: []netip.Addr{netip.MustParseAddr(address)},
 			Transport: admission.TransportTCP})
 	}
+	unserved("panel-4", "fd00::4")
 	unserved("panel-6", "10.0.0.6")
 	if res := rig.sync(t); len(res.Held) != 4 || len(res.Claims) != 0 {
 		t.Fatalf("%+v", res)
