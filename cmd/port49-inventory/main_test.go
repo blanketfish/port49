@@ -14,6 +14,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -921,6 +922,10 @@ func TestLocalSync(t *testing.T) {
 	if said, code := runMain("sync", "--dry-run", "--config", f.cfg); code != 0 || !strings.Contains(said, "dry run, nothing was published") {
 		t.Fatalf("exit %d: %s", code, said)
 	}
+	// A second service on the same state_dir would overwrite this one's inventory. It ends before it opens a listener.
+	if err := run(context.Background(), f.cfg, nil); !errors.Is(err, inventory.ErrStateDirInUse) || strings.Count(out.String(), "metrics on ") != 2 {
+		t.Fatalf("%v: %s", err, &out)
+	}
 	// The config is being edited, and the token and the keys are out of reach: the command reads state_dir alone.
 	raw, err := os.ReadFile(f.cfg)
 	if err != nil {
@@ -965,7 +970,7 @@ func TestNoLocalSocket(t *testing.T) {
 	if code, _ := get(t, f.client(t, testpki.InvDaemonCert, testpki.InvDaemonKey), "https://"+api+"/v1/bundle/version"); code != 200 {
 		t.Fatal(code)
 	}
-	if said, code := runMain("sync", "--config", f.cfg); code != 1 || !strings.Contains(said, "stopped or still starting") {
+	if said, code := runMain("sync", "--config", f.cfg); code != 1 || !strings.Contains(said, "has mode 0770") {
 		t.Fatalf("exit %d: %s", code, said)
 	}
 }

@@ -212,6 +212,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return fmt.Errorf("state_dir %s: %w", cfg.StateDir, err)
 	}
+	if err := inventory.CheckNotInUse(cfg.StateDir); err != nil {
+		return err
+	}
 	reg := prometheus.NewRegistry()
 	m := inventory.NewMetrics(reg)
 	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
@@ -296,7 +299,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 
 	// The local socket is a convenience: without it the service goes on, and a listed syncer can still ask over the network.
 	var localDone chan struct{}
-	if lln, err := inventory.ListenLocal(cfg.StateDir, stderr); err != nil {
+	if lln, err := inventory.ListenLocal(cfg.StateDir, stderr); errors.Is(err, inventory.ErrStateDirInUse) {
+		// Both started at once, and the check at the start saw nothing yet.
+		srv.Close()
+		<-apiErr
+		stopMetrics()
+		return err
+	} else if err != nil {
 		fmt.Fprintf(stderr, prefix+"`port49-inventory sync` won't work until the next start, and everything else goes on. It has no "+
 			"local socket: %s\n", err)
 	} else {

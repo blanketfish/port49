@@ -12835,10 +12835,10 @@ away can still join them, if the caller sends it along. So each call looks at ev
 keys of both files. Ruling 4: `client_ca_file` may hold two CAs, for a change of etcd's CA, and the start says that there are two. Ruling 5: a URI SAN of
 the scheme `cn` is refused, as `user` is, so that no two kinds of name can be equal. Ruling 6: on the service's host, `port49-inventory sync` needs no
 certificate. It asks over a socket in `state_dir`, with a handler of its own that has the three sync paths and no other. The service makes the socket only if `state_dir` has mode 0700 and is its
-own, and takes a connection only from root and its own user, by `SO_PEERCRED`. If it can't make the socket, it says so and goes on. The command reads `state_dir` alone from the
+own, and takes a connection only from root and its own user, by `SO_PEERCRED`. If it can't make the socket, it says so and goes on. Only if another port49-inventory answers there does the start end, because the two would overwrite each other's inventory. The command reads `state_dir` alone from the
 config, since root may not read a secret file of another user. Ruling 7: this gives nobody on the host a new right, because root and that user can read
 the signing key. On Kubernetes it does: the image has no shell, so whoever may run `kubectl exec` in this pod can now allow held changes. They can let
-through only what the source of truth has. The log has `local` and the user's number, and the person's name is in the cluster's audit log, if that is on.
+through only what the source of truth has. The log has `local` and the user's number. The person's name is in the cluster's audit log, if that is on, or in `sudo`'s log on a host.
 
 ## 14. Required test assertions
 

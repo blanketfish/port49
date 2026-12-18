@@ -124,7 +124,8 @@ Ed25519 key. port49d polls it (`inventory.service.poll_interval`, 30 seconds by 
 sudo port49-inventory sync
 ```
 
-The service's user can run it too, and nobody else. The log names the caller as `local`, with the number of the user.
+The service's user can run it too, and nobody else. The log names the caller as `local`, with the number of the user. With `sudo`
+that is 0, and `sudo`'s own log has the person.
 
 **From another computer,** use `port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`. For that, set two keys in
 `port49-inventory.yaml` and restart the service:

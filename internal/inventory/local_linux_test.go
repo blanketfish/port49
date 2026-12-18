@@ -111,8 +111,8 @@ func TestTheLocalSocketNeedsAClosedDirectory(t *testing.T) {
 	if err := os.Symlink(dir, link); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ListenLocal(link, io.Discard); err == nil {
-		t.Error("a symbolic link was taken")
+	if _, err := ListenLocal(link, io.Discard); err == nil || !strings.Contains(err.Error(), "is a symbolic link") {
+		t.Errorf("a symbolic link: %v", err)
 	}
 	long := filepath.Join(dir, strings.Repeat("d", 100))
 	if err := os.Mkdir(long, 0o700); err != nil {
@@ -130,13 +130,19 @@ func TestASocketLeftFromACrashIsReplacedAndAUsedOneIsNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ListenLocal(dir, io.Discard); err == nil || !strings.Contains(err.Error(), "another port49-inventory") {
+	if _, err := ListenLocal(dir, io.Discard); !errors.Is(err, ErrStateDirInUse) {
+		t.Fatalf("a socket in use: %v", err)
+	}
+	if err := CheckNotInUse(dir); !errors.Is(err, ErrStateDirInUse) {
 		t.Fatalf("a socket in use: %v", err)
 	}
 	left.SetUnlinkOnClose(false)
 	left.Close()
 	if _, err := os.Lstat(path); err != nil {
 		t.Fatal("the test left no socket")
+	}
+	if err := CheckNotInUse(dir); err != nil {
+		t.Fatal(err)
 	}
 	l, err := ListenLocal(dir, io.Discard)
 	if err != nil {
@@ -152,7 +158,18 @@ func TestASocketLeftFromACrashIsReplacedAndAUsedOneIsNot(t *testing.T) {
 }
 
 func TestTheLocalCommandSaysThatTheServiceIsStopped(t *testing.T) {
-	_, err := NewLocalClient(shortDir(t)).Sync(context.Background())
+	dir := shortDir(t)
+	if err := os.Chmod(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_, err := NewLocalClient(dir).Sync(context.Background())
+	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "has mode 0750") || !strings.Contains(err.Error(), "`chmod 0700 "+dir+"`") {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewLocalClient(dir).Sync(context.Background())
 	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "stopped or still starting") || strings.Contains(err.Error(), "http://") {
 		t.Fatal(err)
 	}

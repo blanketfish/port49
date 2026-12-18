@@ -90,12 +90,33 @@ func (l *localListener) Accept() (net.Conn, error) {
 
 func mayCallLocally(uid uint32) bool { return uid == 0 || int64(uid) == int64(os.Geteuid()) }
 
+// ErrStateDirInUse is a second service on one state_dir.
+var ErrStateDirInUse = errors.New("another port49-inventory is running with this state_dir")
+
+func inUse(dir string) error {
+	return fmt.Errorf("state_dir %s: %w, and the two would overwrite each other's inventory. Stop the other one, or give this one a "+
+		"state_dir of its own", dir, ErrStateDirInUse)
+}
+
+// CheckNotInUse is ErrStateDirInUse if another service answers on the socket in dir, for a start to ask before it writes there.
+func CheckNotInUse(dir string) error {
+	c, err := net.DialTimeout("unix", filepath.Join(dir, socketName), time.Second)
+	if err != nil {
+		return nil
+	}
+	c.Close()
+	return inUse(dir)
+}
+
 // ListenLocal listens on the socket in dir, the state_dir. It is refused where dir is open to anyone but the service's own
 // user. A socket that nothing answers on is left from a crash, and replaced.
 func ListenLocal(dir string, log io.Writer) (net.Listener, error) {
 	fi, err := os.Lstat(dir)
 	if err != nil {
 		return nil, err
+	}
+	if fi.Mode().Type() == fs.ModeSymlink {
+		return nil, fmt.Errorf("%s is a symbolic link. Set state_dir to the directory itself", dir)
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); !fi.IsDir() || fi.Mode().Perm() != 0o700 || !ok || int64(st.Uid) != int64(os.Geteuid()) {
 		return nil, fmt.Errorf("%s must be a directory of the user port49-inventory runs as (%d), with mode 0700", dir, os.Geteuid())
@@ -114,7 +135,7 @@ func ListenLocal(dir string, log io.Writer) (net.Listener, error) {
 		c, err := net.DialTimeout("unix", path, time.Second)
 		if err == nil {
 			c.Close()
-			return nil, fmt.Errorf("another port49-inventory answers on %s. Two with one state_dir overwrite each other's inventory: stop one", path)
+			return nil, inUse(dir)
 		}
 		if !errors.Is(err, syscall.ECONNREFUSED) {
 			return nil, err
@@ -148,6 +169,9 @@ func NewLocalClient(stateDir string) *Client {
 			case errors.Is(err, fs.ErrPermission):
 				return nil, fmt.Errorf("%w: user %d may not open %s. Run the command as root, for example with sudo, or as the user "+
 					"port49-inventory runs as", ErrNoConnection, os.Geteuid(), path)
+			case errors.Is(err, fs.ErrNotExist) && openDir(stateDir) != 0:
+				return nil, fmt.Errorf("%w: there is no socket in state_dir %s. The directory has mode %04o, and port49-inventory makes the "+
+					"socket only if it is 0700. Run `chmod 0700 %s` and restart port49-inventory", ErrNoConnection, stateDir, openDir(stateDir), stateDir)
 			case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ECONNREFUSED):
 				return nil, fmt.Errorf("%w: nothing answers on %s. port49-inventory is stopped or still starting, or it couldn't make "+
 					"the socket. Its log says which", ErrNoConnection, path)
@@ -157,4 +181,12 @@ func NewLocalClient(stateDir string) *Client {
 			return c, nil
 		},
 		ResponseHeaderTimeout: 6 * time.Minute}}}
+}
+
+// openDir is the mode of dir if it is a directory with another one than 0700, and else 0.
+func openDir(dir string) os.FileMode {
+	if fi, err := os.Stat(dir); err == nil && fi.IsDir() && fi.Mode().Perm() != 0o700 {
+		return fi.Mode().Perm()
+	}
+	return 0
 }

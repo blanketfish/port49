@@ -3,6 +3,7 @@
 package synccmd
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,9 @@ import (
 // answer: longer than the sync_timeout default, 5m, which bounds the sync
 // itself (conflict scan F16). A variable for the test.
 var Wait = 6 * time.Minute
+
+// Local is the command on the service's own host. The service's messages name it.
+const Local = "port49-inventory sync"
 
 // Flags is the flags of both commands.
 type Flags struct {
@@ -109,7 +113,13 @@ func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.W
 		}
 		return Code(res)
 	}
-	return PrintResult(stdout, res, f.showLeftOut)
+	var said bytes.Buffer
+	code := PrintResult(&said, res, f.showLeftOut)
+	if name != Local && strings.Contains(said.String(), Local) { // whoever reads this may not have that program
+		fmt.Fprintf(&said, "Here, use `%s` with the same flags as before in place of `%s`.\n", name, Local)
+	}
+	stdout.Write(said.Bytes())
+	return code
 }
 
 // changeID is the shape of an ID of held changes.
