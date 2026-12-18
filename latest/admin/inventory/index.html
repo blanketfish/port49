@@ -2137,6 +2137,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#virtual-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual machines
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#own-field" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4070,6 +4081,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#virtual-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual machines
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#own-field" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4350,7 +4372,8 @@ a newly racked device cannot be admitted for up to one <code>interval</code>.</p
 <p>If a source fails, port49-inventory reads it again after 5 minutes, or at its <code>interval</code> if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
 because a device may have moved from one to another. If two sources have the same device name, it reads those two.
-With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests.</p>
+With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
+a second list, with requests of its own.</p>
 <p><strong>If one of several sources fails,</strong> port49 keeps the devices it last read from that source and goes on updating from the
 others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
 once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
@@ -4385,6 +4408,18 @@ on in both cases, and
 <td><code>extras.tag</code></td>
 <td><code>extras.tag</code></td>
 <td><code>extras.tag</code></td>
+</tr>
+<tr>
+<td><code>virtual_machines</code></td>
+<td><code>virtualization.virtualmachine</code></td>
+<td><code>virtualization.virtualmachine</code>, <code>virtualization.cluster</code></td>
+<td><code>virtualization.virtualmachine</code>, <code>virtualization.cluster</code></td>
+</tr>
+<tr>
+<td><code>virtual_machines</code> with interface addresses</td>
+<td><code>virtualization.vminterface</code></td>
+<td><code>virtualization.vminterface</code></td>
+<td><code>virtualization.vminterface</code></td>
 </tr>
 <tr>
 <td>The tenant in <code>map</code></td>
@@ -4436,7 +4471,8 @@ service's log has one line for each reason. It appears once after each restart, 
 <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --show-left-out</code></a> with the same flags as above.</p>
 <p>A device whose name can't be printed is shown by its ID: a number in NetBox, such as <code>ID 1234</code>, and a longer one in
 Nautobot, such as <code>ID 2f1c7a3e-0000-4000-8000-00000000000a</code>. To find it, open <code>dcim/devices/&lt;ID&gt;/</code> under the source's
-<code>url</code>. A device from a file source is shown by its place in the file, counted from 0, such as <code>#3</code>.</p>
+<code>url</code>. For <code>ID 7 (virtual machine)</code>, open <code>virtualization/virtual-machines/7/</code> instead. A device from a file source is
+shown by its place in the file, counted from 0, such as <code>#3</code>.</p>
 <p>When a device that port49 served loses its address or is left out, the log names it and the ticket alert
 <a href="../../reference/alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a> fires.</p>
 <h4 id="filter-devices">Keeping PDUs out of port49<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h4>
@@ -4479,7 +4515,8 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 <li>Your policy matches on something port49 can't read from a built-in field, such as <code>pci</code>, a rack, or NetBox's region.</li>
 <li>You move devices from a shared key to TLS one by one.</li>
 </ul>
-<p>The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none:</p>
+<p>The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none. The same
+holds for virtual machines:</p>
 <table>
 <thead>
 <tr>
@@ -4555,8 +4592,8 @@ name.</p>
 </ul>
 <p>To read only your network devices, tag them and set <code>filter.tags</code>. A device you forget to tag
 <a href="#filter-devices">loses its logins</a>.</p>
-<p><strong>Virtual machines aren't read.</strong> A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
-reaches port49 (<a href="https://github.com/blanketfish/port49/issues/144">#144</a>). List it in a second source of <code>type: file</code>.</p>
+<p><strong>Virtual firewalls and routers</strong> are often kept as virtual machines. port49 reads those only if you ask for them
+(<a href="#virtual-machines">how</a>).</p>
 <p><strong>Devices behind NAT</strong> work only if each one has its own fixed address that port49 sees. If your source doesn't hold that
 address, list the device in a <code>type: file</code> source with it. <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> connects to the same address, so the device must
 accept SSH there.</p>
@@ -4657,6 +4694,45 @@ replaces the built-in one, so name the others too:</p>
 </code></pre></div>
 <p>A device without a tenant is not in this scope. The token must be allowed to view tenants
 (<a href="#token-permissions">The token's permissions</a>).</p>
+<h5 id="virtual-machines">Virtual machines<a class="headerlink" href="#virtual-machines" title="Permanent link">&para;</a></h5>
+<p>To log in to a virtual firewall or router that NetBox or Nautobot holds as a virtual machine, tag it and add:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">virtual_machines</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">filter</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">port49</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>Before you restart port49-inventory, filter the list of virtual machines in NetBox or Nautobot by the same tag. It must
+show only the machines you log in to through port49.</p>
+<ul>
+<li><strong>The tags are required</strong>, because most virtual machines are servers that port49 has nothing to do with. <code>tags: []</code> reads
+  every one. <code>status</code> and <code>has_primary_ip</code> work as in the source's <code>filter</code>, which is for devices only.</li>
+<li><strong>Keep ordinary servers out.</strong> <code>max_removed_percent</code> is a share of everything the source gives. With 3,000 servers beside
+  100 network devices, a sync that loses all 100 devices isn't refused. Taking the servers out again is refused until you
+  <a href="#a-deliberate-large-removal">raise the limits</a>.</li>
+<li>In Nautobot, a tag is made for certain content types. Virtual machines need one that has them among its content types.
+  With another tag Nautobot gives no error, so port49 finds no machine. The log then says <code>virtual_machines.filter keeps no
+  virtual machine</code>. The sync goes on, so you can also tag the first machine later.</li>
+<li>The source's <code>map</code>, <code>addresses</code>, <code>platform_aliases</code> and transport settings apply to virtual machines too. Each one needs
+  a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.</li>
+<li><code>site</code> comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the
+  location of the cluster. A virtual machine in a cluster without one has no <code>site</code>.</li>
+<li>A custom field in <code>map</code> must be made for virtual machines as well as for devices.</li>
+<li>If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
+  Rename one, or take the tag off.</li>
+<li>If the list of virtual machines can't be read, the whole source fails, so that they don't look removed.</li>
+<li>If you listed virtual machines in a <code>type: file</code> source:<ol>
+<li>Compare each one's address, platform, <code>site</code>, <code>role</code> and transport in the file with what port49 will read. If a
+   value that <code>key_groups</code> matches on differs, the virtual machine would get another shared key and its logins would
+   fail. Name it in the policy's <code>key_groups:</code> with the key it has now, such as
+   <code>{match: {name: fw-01}, key_ref: dc1_key}</code>, for port49d and for port49-inventory.</li>
+<li>Turn <code>virtual_machines</code> on. The sync then stops, because each name is there twice, and logins go on.</li>
+<li>Take them out of the file. If you do this before step 2, they lose their logins in between.</li>
+</ol>
+</li>
+<li>The token needs more permissions (<a href="#token-permissions">The token's permissions</a>).</li>
+<li>For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.</li>
+<li>With <code>api: rest</code> on Nautobot 2 and 3, <code>site: location.name</code> can't be read for virtual machines. Use
+  <code>site: location_type.Site</code>, or leave <code>api</code> at its default.</li>
+</ul>
 <h5 id="own-field">A field of your own<a class="headerlink" href="#own-field" title="Permanent link">&para;</a></h5>
 <p>Make a custom field on devices in NetBox or Nautobot (text, number or
 true/false), then add its key to <code>map</code>. A <code>map</code> replaces the built-in one. It must have <code>platform</code>, and <code>site</code> and
@@ -4671,7 +4747,7 @@ true/false), then add its key to <code>map</code>. A <code>map</code> replaces t
 <li>
 <p>Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. If no device has a field with that
   key, the log says so once, and the attribute is never set:</p>
-<div class="highlight"><pre><span></span><code>no device has a custom field pcl, so the attribute pci is never set. Compare map.pci in port49-inventory.yaml with the
+<div class="highlight"><pre><span></span><code>no device has a custom field pcl, so the attribute pci is never set there. Compare map.pci in port49-inventory.yaml with the
 field's Key in Nautobot, which is not its label, and check that the field is for devices
 </code></pre></div>
 </li>

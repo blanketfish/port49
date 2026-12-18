@@ -3942,12 +3942,27 @@ a list.</p>
 <tr>
 <td><a id="sync-filter-tags"></a><code>sync.[].filter.tags</code></td>
 <td>list of string</td>
-<td>Only devices that have every one of these tags are kept. Write a tag's slug, or its name on Nautobot 2.x and 3.x.</td>
+<td>Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot 2.x and 3.x.</td>
 </tr>
 <tr>
 <td><a id="sync-filter-has_primary_ip"></a><code>sync.[].filter.has_primary_ip</code></td>
 <td>boolean</td>
 <td>Set <code>true</code> to keep only devices that have a primary IP.</td>
+</tr>
+<tr>
+<td><a id="sync-virtual_machines-filter-status"></a><code>sync.[].virtual_machines.filter.status</code></td>
+<td>string or list of string</td>
+<td>Statuses of virtual machines kept, a name or a list; an empty list is refused. Default <code>[active]</code>.</td>
+</tr>
+<tr>
+<td><a id="sync-virtual_machines-filter-tags"></a><code>sync.[].virtual_machines.filter.tags</code></td>
+<td>list of string</td>
+<td><code>netbox</code> and <code>nautobot</code> only: reads the source's virtual machines too, those that have every one of these tags. Required under <code>virtual_machines</code>; <code>[]</code> reads every virtual machine. Without <code>virtual_machines</code>, none is read. <a href="../../../admin/inventory/#virtual-machines">Virtual machines</a>.</td>
+</tr>
+<tr>
+<td><a id="sync-virtual_machines-filter-has_primary_ip"></a><code>sync.[].virtual_machines.filter.has_primary_ip</code></td>
+<td>boolean</td>
+<td>Set <code>true</code> to keep only virtual machines that have a primary IP.</td>
 </tr>
 <tr>
 <td><a id="sync-map"></a><code>sync.[].map</code></td>
