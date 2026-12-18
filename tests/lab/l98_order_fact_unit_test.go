@@ -23,6 +23,12 @@ func TestL98OrderFactSaysWhatCellBPastes(t *testing.T) {
 				t.Errorf("%s: no %q in %s", sel, want, got)
 			}
 		}
+		if sel == "eos" && (strings.Contains(got, "the enable line last") || !strings.Contains(got, "the enable line second") || !strings.Contains(got, "EOS has no console block")) {
+			t.Errorf("eos: the old order is described as IOS XE's: %s", got)
+		}
+		if sel != "eos" && !strings.Contains(got, "the enable line last") {
+			t.Errorf("%s: the old order's enable line is not described: %s", sel, got)
+		}
 		if strings.Contains(got, "in its own order") {
 			t.Errorf("%s: the old sentence is still there: %s", sel, got)
 		}
@@ -60,6 +66,28 @@ func TestL98FakeCellBStopsInTheOldOrderAndNotInTheShippedOne(t *testing.T) {
 					t.Errorf("refused lines: %v, with the %s order", got, name)
 				}
 			})
+		}
+	}
+}
+
+// A note says which Go test wrote it, not the register entry's name with "Test" in front.
+func TestL98NotesNameTheTestThatWroteThem(t *testing.T) {
+	rows, _, err := selectPlatforms("iosxe")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	for _, tc := range []struct{ id, test, want string }{
+		{"L98-stops", "L98StopPass", "by TestL98StopPass."},
+		{"L98-backout", "L98BackOut", "by TestL98BackOut."},
+		{"L98", "", "by TestL98."},
+	} {
+		n := &l88Note{id: tc.id, test: tc.test, p: rows[0], transport: "tcp"}
+		out, err := n.render()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("%s: %.200s", tc.id, out)
 		}
 	}
 }

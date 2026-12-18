@@ -2112,7 +2112,15 @@ func l98OrderFact(v *l98Env) string {
 	}[v.xe]
 	probe := " A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: " + newOrder + "."
 	if l98FileIsOrderD(v.lines, v.dLines) {
-		return fmt.Sprintf("The file has %d lines, and they are in the new order: the order was measured (cells D, F and the stop pass) before the files took it. Cells C and A (and A1 and A2 after A) paste the file as it is; %s the same lines. Cell B pastes the order the files had in commit f5c8f341 (the lines that turn command authorization on before accounting and the console block, the enable line last), which is not an order anyone shipped from main and is kept so that B still shows the lockout the files warn of; B1 then pastes the shipped file, in the new order, onto what B's broken-off paste left, which is an operator with half of the old file who pastes the new one.%s%s", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), probe)
+		return fmt.Sprintf("The file has %d lines, and they are in the new order: the order was measured (cells D, F and the stop pass) before the files took it. Cells C and A (and A1 and A2 after A) paste the file as it is; %s the same lines. Cell B pastes the order the files had in commit f5c8f341 (%s), which is kept so that B still shows the lockout the files warn of; B1 then pastes the shipped file, in the new order, onto what B's broken-off paste left, which is an operator with half of the old file who pastes the new one.%s%s", len(v.lines), l98NewOrderCells(v.sel), l98LegacyWords(v.xe), l98DstopNote(v.sel), probe)
 	}
 	return fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; %s the same lines in the new order.%s%s", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), probe)
+}
+
+// l98LegacyWords says what the order of commit f5c8f341 was like, for the platform: it differs between IOS XE and EOS.
+func l98LegacyWords(xe bool) string {
+	if xe {
+		return "the lines that turn command authorization on before accounting and the console block, and the enable line last"
+	}
+	return "the enable line second, right after the login list, and the line that turns command authorization on before accounting; EOS has no console block"
 }

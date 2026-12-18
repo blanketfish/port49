@@ -446,6 +446,7 @@ type l88Cell struct{ id, verdict, observation, evidence string }
 // still holds the password.
 type l88Note struct {
 	id        string // the register entry the note is for; empty is L88
+	test      string // the Go test that wrote it, without "Test"; empty is the id
 	p         platform
 	transport string
 	secrets   []string
@@ -553,7 +554,7 @@ func (n *l88Note) render() (string, error) {
 	id := cmp.Or(n.id, "L88")
 	fmt.Fprintf(&b, "# %s: the reference AAA configuration on %s\n\n", id, n.p.version)
 	fmt.Fprintf(&b, "Platform: %s. Image: %s. Transport: %s. Measured %s by Test%s.\n\n", n.p.name, n.p.version, n.transport,
-		time.Now().UTC().Format("2006-01-02"), id)
+		time.Now().UTC().Format("2006-01-02"), cmp.Or(n.test, id))
 	for _, f := range n.facts {
 		b.WriteString("- " + n.mask(f) + "\n")
 	}

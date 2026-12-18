@@ -198,6 +198,7 @@ func TestL98A2(t *testing.T) {
 	if r := os.Getenv("PORT49_L98_A2_RUN"); r != "" {
 		tag += "-" + r
 	}
+	e.n.test = "L98A2"
 	e.n.id, e.noteName = "L98-"+tag, strings.Replace(l98Notes[p.sel], "L98-", "L98-"+tag+"-", 1)
 	v.only = map[string]bool{"A": true, "A1": true, "A2": true}
 	v.n.facts = nil

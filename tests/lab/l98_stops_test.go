@@ -24,6 +24,7 @@ const l98ProbeLvl1 = "l98lvl1"
 func TestL98StopPass(t *testing.T) {
 	v, e, l := l98Start(t, "TestL98StopPass", func(p platform) bool { return strings.HasPrefix(p.sel, "iosxe") || p.sel == "eos" })
 	p := l.p
+	e.n.test = "L98StopPass"
 	e.n.id, e.noteName = "L98-stops", strings.Replace(l98Notes[p.sel], "L98-", "L98-stops-", 1)
 	labsMu.Lock()
 	labs[p.name] = l

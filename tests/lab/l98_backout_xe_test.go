@@ -301,6 +301,7 @@ func (v *l98Env) xbSYNCount() (int, error) {
 func TestL98BackOut(t *testing.T) {
 	v, e, l := l98Start(t, "TestL98BackOut", func(p platform) bool { return strings.HasPrefix(p.sel, "iosxe") })
 	p := l.p
+	e.n.test = "L98BackOut"
 	e.n.id, e.noteName = "L98-backout", strings.Replace(l98Notes[p.sel], "L98-", "L98-backout-", 1)
 	labsMu.Lock()
 	labs[p.name] = l
