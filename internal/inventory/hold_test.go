@@ -303,6 +303,11 @@ func TestTheHourSurvivesARestart(t *testing.T) {
 		if !strings.Contains(rig.out.String(), "port49 holds back every such change in the first hour without "+changesName) {
 			t.Errorf("%s: %s", name, rig.out)
 		}
+		// After that hour it is still held, though one device is under the limit.
+		rig.later(61 * time.Minute)
+		if res := rig.sync(t); len(res.Held) != 1 || !strings.Contains(res.HeldSummary, "holds back such a change until someone allows or undoes it") {
+			t.Errorf("%s: %q", name, res.HeldSummary)
+		}
 		// What comes after the hour isn't held, once the first is undone.
 		rig.set("room", "leaf-01")
 		rig.sync(t)

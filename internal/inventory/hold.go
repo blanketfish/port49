@@ -345,6 +345,8 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 		why = "port49 holds back every such change (safety.max_connection_changes: 0)"
 	case noCount:
 		why = "port49 holds back every such change in the first hour without " + changesName
+	case len(held) <= limit: // left of a longer list, or of that hour
+		why = "port49 holds back such a change until someone allows or undoes it"
 	}
 	n := countOf(len(held)) + " keep their old shared key and transport, and their logins go on. The source of truth now gives them others"
 	if len(held) == 1 {
