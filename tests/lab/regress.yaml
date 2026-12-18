@@ -405,7 +405,8 @@ entries:
     notes: [tests/lab/results/L97-arista_eos.md]
   # TestL98's cell B pastes the order of commit f5c8f341 so the lockout the files warn of stays measured now that the shipped
   # files are in order D (spec §15, L98). The stop pass and the back-out have no row of their own: they ride on L98, which
-  # is why the files' order guard (TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder) tells you to rerun them.
+  # is why the files' order guard (TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder) tells you to rerun TestL98 and TestL98StopPass.
+  # Rerun TestL98BackOut when a line of the file changes.
   - id: L98-iosxe
     measured_minutes: 0.0 # GAP: final TestL98 wall time
     target: lab-l98
