@@ -3878,6 +3878,7 @@ pip install './clients/python[netmiko]' # and Netmiko, for port49.netmiko
 </code></pre></div>
 <p>Pass <code>touch_key=</code> (a <code>pkcs11:</code> reference with a <code>pin-source</code>), <code>broker_crl=</code> and <code>deadline=</code>
 (seconds) to reach the CLI's flags of those names.</p>
+<p><code>purpose=</code> says what the tokens are for. It is written to the log, so don't put a secret in it.</p>
 <ul>
 <li>A scope that selects nothing returns empty <code>tokens</code> and <code>refused</code>. So does a run where every
   device was denied (the CLI exits 77 for that): the denies are in <code>refused</code>, and nothing raises.</li>

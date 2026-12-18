@@ -5572,7 +5572,7 @@ port49 login [--config FILE] [--broker URL] --delete-key
 <tr>
 <td><code>--purpose</code></td>
 <td><code>TEXT</code></td>
-<td>A few words on what the tokens are for. They are sent to the broker, which doesn't log them or act on them.</td>
+<td>A few words on what the tokens are for, such as "nightly backup". They are written to the decision log, so put no secret in them. They don't affect access.</td>
 </tr>
 <tr>
 <td><code>--scope</code></td>

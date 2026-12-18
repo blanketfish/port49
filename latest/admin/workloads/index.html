@@ -1906,6 +1906,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Say what the tokens are for
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#workload-certificates-and-step-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3714,6 +3725,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Say what the tokens are for
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#workload-certificates-and-step-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3831,6 +3853,11 @@ is on <a href="../roles-and-grants/#machine_group">Roles and grants</a>. The wor
 must be in unrelated hierarchies, so that nothing a workload CA signs can be read as a person.</p>
 <p>A static host with no workload certificate yet gets one from step-ca or SPIRE, with its SPIFFE ID as a URI SAN. It then
 signs in as the first row. port49 does not issue workload identities itself. It checks the ones you already have.</p>
+<h2 id="purpose">Say what the tokens are for<a class="headerlink" href="#purpose" title="Permanent link">&para;</a></h2>
+<p><a href="../../reference/commands/#port49-workload-token"><code>port49 workload token --purpose "nightly backup"</code></a> adds those words to the decision log, in <code>purpose</code> on each <code>mint</code>
+record. They help you tell one job's requests from another's, and they don't affect access. The purpose is written to
+the log, so don't put a secret in it. Anything after 200 bytes is cut. Write words with spaces: a long name in mixed
+case, such as <code>NightlyBackupCoreRouters</code>, looks like a token and is hidden.</p>
 <h2 id="workload-certificates-and-step-ca">Workload certificates and step-ca<a class="headerlink" href="#workload-certificates-and-step-ca" title="Permanent link">&para;</a></h2>
 <p>The host holds a certificate valid for a few hours, a renewal timer replaces it, and the broker verifies it against the
 CA you name in <code>broker.identity.machines</code> (<a href="../../reference/config/port49d/">port49d reference</a>). The

@@ -4055,7 +4055,10 @@ presented:</p>
 renamed, and its old records are still in the logs you passed. One marked <code>(set to TLS in the inventory)</code> needs no new
 key once every port49d has loaded that inventory, since port49d then refuses its shared key. The mark doesn't say that
 the device has connected over TLS. Before you retire the old key, check that it has, or give it the new key: if you have
-to set it back to <code>tcp</code>, it needs a key that is still accepted.</p>
+to set it back to <code>tcp</code>, it needs a key that is still accepted. When the log hides part of a name, the mark can be on
+two or more devices, such as <code>A or B (set to TLS in the inventory)</code>. Check each of them.</p>
+<p>The mark stays while you pass the old logs, because a login over TLS uses no key. To check a device, look in the decision
+log for a login on it with <code>device.transport: tls</code>. When each marked device has one, you can retire the key.</p>
 <p>If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.</p>
 <p>For a large fleet, add <code>--list</code>. It prints only the devices to log in to once, one name a line, for a script to read:
