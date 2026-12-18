@@ -239,7 +239,10 @@ the end of this page still works. Each admin needs a security key, so do this be
 1. The broker's side is already done. The server package carries Yubico's certificates at
    `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `port49-broker.yaml` names that file under
    `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`. They are how the broker checks that an
-   admin's key is a genuine YubiKey. From the tarball, unpack its `share/port49/` folder to `/usr/share/port49/`.
+   admin's key is a genuine YubiKey. From the tarball, run
+   `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`
+   from the unpacked folder. The file must be owned by root and not writable by anyone else, or the broker
+   refuses to read it. `sudo -u port49-broker port49-broker check-config` warns if the file is missing or unusable.
 2. Grant the `revoke_others` and `lift_revocations` rights to your admins in the policy.
 3. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
@@ -414,8 +417,8 @@ old, check it as in step 1, then stop the old one. Upgrade one host at a time wi
 | You see | Cause | Fix |
 |---|---|---|
 | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | add the root or intermediate to `attestation_roots_file`, then `sudo systemctl reload port49-broker` |
-| `port49 <cmd>: no attestation roots are configured ...; no admin call can run on this broker until its operator sets attestation_roots_file` | The roots file is missing or unreadable (a tarball install that skipped `share/port49/`, or a path you changed) | put the file where `attestation_roots_file` says, then `sudo systemctl reload port49-broker` |
+| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | copy `/usr/share/port49/yubico-piv-attestation-roots.pem` (a package upgrade replaces it) to `/etc/port49/broker/attestation-roots.pem`, add the missing root or intermediate to the copy, set `attestation_roots_file` to the copy, then `sudo systemctl reload port49-broker` |
+| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable (a tarball install that skipped `share/port49/`, or a path you changed) | put the file where `attestation_roots_file` says, then `sudo systemctl reload port49-broker` |
 | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
 | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
 | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the brokers are not |

@@ -30,7 +30,9 @@ needs to check the key itself.
     === "systemd"
 
         The shipped `port49-broker.yaml` already names `/usr/share/port49/yubico-piv-attestation-roots.pem`. If you
-        installed from the tarball, unpack its `share/port49/` folder to `/usr/share/port49/` first. To use your own
+        installed from the tarball, copy the file there first with
+        `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`;
+        it must be owned by root and not writable by anyone else. To use your own
         copy, change the line under `broker.identity`:
 
         ```yaml

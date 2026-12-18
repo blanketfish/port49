@@ -8,7 +8,7 @@ broker:
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
   # Who may sign in. trust_anchor_file is the CA that signs your people's client certificates.
-  # For OIDC sign-in, add an oidc entry under humans (the README shows one).
+  # For OIDC sign-in, add an oidc entry under humans (the OIDC sign-in page of the docs shows one).
   # hardware_key_touch is what admin calls (port49 revoke and the like) check: the person's key
   # must be a genuine YubiKey. The package ships Yubico's certificates for that at the path below.
   # To trust another maker's keys too, copy the file, add their certificates to the copy, and
