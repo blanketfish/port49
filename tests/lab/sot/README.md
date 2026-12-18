@@ -1,4 +1,4 @@
-# L27 and L30: NetBox and Nautobot fixtures
+# L27, L30 and L99: NetBox and Nautobot fixtures
 
 What NetBox's and Nautobot's APIs return for one device, recorded from real stacks (spec §15 L27,
 plan 6a Task 2), and how their device lists page, with Nautobot 3.x's answers to every L27 question
@@ -37,6 +37,8 @@ tests/lab/sot/run.sh nautobot-3 l30       # also every L27 file for Nautobot 3.x
 tests/lab/sot/run.sh netbox-4 l32         # L32: the connector as built through both TLS proxies; l32/netbox-4
 tests/lab/sot/run.sh netbox-4 l33         # L33: webhook deliveries to port49-inventory; l33/netbox-4
 tests/lab/sot/run.sh netbox-4 e2e         # a device admitted end to end from the stack (with the vEOS topology)
+tests/lab/sot/run.sh netbox-3.7 fields    # L99: see "The fields session"; fields/netbox-3.7
+tests/lab/sot/run.sh netbox-3.7 limits    # L99: see "The limits session"; limits/netbox-3.7
 make lab-unit                              # the notes still name every recorded version and directory
 ```
 
@@ -51,6 +53,60 @@ the recorder 10 minutes, and tears the stack down with `down -v` on every exit, 
 log is `tests/lab/logs/l27-<stack>.log` (`l30-<stack>.log` for an `l30` run), with the compose log beside it and every generated credential
 in it replaced by `<redacted>`.
 
+## The fields session
+
+L99 records what the connector needs before it can read tenants, the site above a room and virtual
+machines, and which permissions its token needs. One command for each release. Each leaves a whole
+recording and no container, so you can stop after any of them:
+
+```bash
+tests/lab/sot/run.sh netbox-3.7 fields
+tests/lab/sot/run.sh netbox-4 fields
+tests/lab/sot/run.sh nautobot-1.6 fields
+tests/lab/sot/run.sh nautobot-2 fields
+tests/lab/sot/run.sh nautobot-3 fields
+```
+
+The Nautobot 2 run took under 4 minutes on 2026-12-18. The recorder may take up to 30 minutes.
+
+| file in `fields/<stack>/` | what |
+|---|---|
+| `seed.json`, `seed-bulk.json` | the objects: tenant `blue` on leaf-01, devices without a tenant, an address or a platform, two clusters, virtual machines `fw-01`, `fw-02`, `leaf-01` (a device's name too) and 120 more; on Nautobot 2.x and 3.x Region > Site > Building > Room, with a `Room 1` under each of two sites |
+| `graphql.json`, `rest.json` | every answer as the superuser, in full. A query with a field or argument the release refuses is asked again without it, and both answers are kept |
+| `permissions.json` | the same reads with a token that can't write: with every view permission, without each in turn, with every one again, and with none. Each is recorded as what differs from the superuser's answer. `write` is a change that must be refused |
+| `webhooks.json` | a virtual machine changed, created and deleted |
+| `look-at.json` | what did not go as planned, such as a refused object. The run prints each as `LOOK AT`. An empty list is a clean run |
+
+The run exits 0 when it recorded, even with things to look at. On any other exit an older recording
+stays as it was. Exit 4 means that a credential of the run was found in the recording or its log, and
+both were deleted.
+
+## The limits session
+
+A shorter follow-up to the fields session, for the same five releases. It records how a forbidden
+object looks next to one that isn't there:
+
+```bash
+tests/lab/sot/run.sh netbox-3.7 limits
+tests/lab/sot/run.sh netbox-4 limits
+tests/lab/sot/run.sh nautobot-1.6 limits
+tests/lab/sot/run.sh nautobot-2 limits
+tests/lab/sot/run.sh nautobot-3 limits
+```
+
+| file in `limits/<stack>/` | what |
+|---|---|
+| `limits.json` | the device list over GraphQL and REST, one device by id, 2, 20 and 50 ids in one request and one that is gone, one interface and one address, and the count of devices with a field empty (`count <filter>`), read with a token that can't write. Each case changes its permissions one way: without interfaces or addresses, with a permission limited to some objects or to none, with devices alone, with two missing at once on NetBox, and with no permission. An answer that is the same as with every permission is marked so, without its body |
+| `vm-counts.json` | the count of virtual machines, and on Nautobot of clusters, with a field empty, as the superuser |
+| `wrong-token.json` | the reads of `limits.json`, without the counts, with a token the product doesn't know. NetBox 4 is asked with both kinds of token |
+| `seed.json` | the objects: those of the fields session without the 120 virtual machines, a second platform and tag on leaf-02, an IPv6 address on leaf-01, and on Nautobot leaf-03, whose platform has no `network_driver` |
+| `look-at.json` | as in the fields session |
+
+Nautobot may drop the request with 50 ids without an answer, because its URL is too long. That is recorded as
+status 0 and `no answer`. Any other request without an answer ends the run, and `run.sh` prints its step, method and path.
+
+The exit codes are the same too, and the recordings of the fields session are not touched.
+
 ## Credentials
 
 `run.sh` generates every value fresh per run into a 0600 env file outside the repository and never
@@ -63,6 +119,7 @@ prints one. No compose file holds a value: each reads `${L27_…:?}` and fails w
 | `L27_API_KEY`, `L27_API_TOKEN`, `L27_TOKEN_PEPPER` | NetBox 4 only (netbox-docker 5.1.1 provisions a v2 token, and only with a pepper) | 12, 40 and 60 random `[A-Za-z0-9]` |
 | `L27_TOKEN` (NetBox 4) | the recorder, with `-auth-scheme Bearer` | `nbt_<L27_API_KEY>.<L27_API_TOKEN>`, sent as `Authorization: Bearer <L27_TOKEN>` |
 | `L27_WEBHOOK_SECRET` | the recorder's webhook | `l27-lab-webhook-secret`: **public, lab only**, never use it anywhere else. It is fixed so 6b's verifier can be tested against the recorded `X-Hook-Signature`. |
+| `L99_VIEW_TOKEN` (Nautobot, `fields` and `limits` only) | the view-only user | 40 hex, handed to Nautobot's shell on standard input. On NetBox the recorder asks the API for this token and keeps it in memory alone, as it does the user's password |
 
 Set `L27_ENV_DIR=<dir>` to keep the env file after the run, for a count-only audit that no value
 reached a committed file:
@@ -86,3 +143,4 @@ or webhook delivery echoes (including a token the product issues during the run)
 | `… legacy` | `-prefer-legacy` |
 | `… l30` | `-devices 120 -page-limit 50 -proxy http://127.0.0.1:<port+1000>`, and `--profile l30` to compose; `nautobot-1.6 l30` adds `-prefer-legacy` |
 | `… l32`, `… l33`, `… e2e` | `-devices 120 -page-limit 50`, output to `tests/lab/logs/<mode>-<stack>-seed/`, and `--profile l32` to compose; `nautobot-1.6` adds `-prefer-legacy` |
+| `… fields` | `-fields` alone, output to `tests/lab/logs/fields-<stack>/` until the run succeeds; `nautobot-1.6` adds `-prefer-legacy` |

@@ -1,0 +1,6805 @@
+{
+  "calls": [
+    {
+      "step": "view_user",
+      "method": "GET",
+      "path": "/api/users/users/?username=port49-view",
+      "status": 200,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "468",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": "1906c8e6-6319-49ac-af7e-83da035defe2",
+            "object_type": "users.user",
+            "display": "port49-view",
+            "url": "http://127.0.0.1:18030/api/users/users/1906c8e6-6319-49ac-af7e-83da035defe2/",
+            "natural_slug": "port49-view_1906",
+            "last_login": null,
+            "is_superuser": false,
+            "username": "port49-view",
+            "first_name": "",
+            "last_name": "",
+            "email": "",
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2026-12-18T14:59:23.077571Z",
+            "config_data": {}
+          }
+        ]
+      }
+    },
+    {
+      "step": "grant dcim.device",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.device",
+        "object_types": [
+          "dcim.device"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "455",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/af9c2f3f-8f6c-455f-b206-845d0defdbab/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "af9c2f3f-8f6c-455f-b206-845d0defdbab",
+        "object_type": "users.objectpermission",
+        "display": "view dcim.device",
+        "url": "http://127.0.0.1:18030/api/users/permissions/af9c2f3f-8f6c-455f-b206-845d0defdbab/",
+        "natural_slug": "view-dcim-device_af9c",
+        "object_types": [
+          "dcim.device"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view dcim.device",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.771408Z",
+        "last_updated": "2026-12-18T14:59:36.771417Z"
+      }
+    },
+    {
+      "step": "grant dcim.platform",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.platform",
+        "object_types": [
+          "dcim.platform"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "463",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/6a1416dd-3001-4ec7-b2f8-c352af5c1451/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "6a1416dd-3001-4ec7-b2f8-c352af5c1451",
+        "object_type": "users.objectpermission",
+        "display": "view dcim.platform",
+        "url": "http://127.0.0.1:18030/api/users/permissions/6a1416dd-3001-4ec7-b2f8-c352af5c1451/",
+        "natural_slug": "view-dcim-platform_6a14",
+        "object_types": [
+          "dcim.platform"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view dcim.platform",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.806205Z",
+        "last_updated": "2026-12-18T14:59:36.806213Z"
+      }
+    },
+    {
+      "step": "grant dcim.interface",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.interface",
+        "object_types": [
+          "dcim.interface"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "467",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/36632f44-4188-4f39-9ac6-b78754e3c854/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "36632f44-4188-4f39-9ac6-b78754e3c854",
+        "object_type": "users.objectpermission",
+        "display": "view dcim.interface",
+        "url": "http://127.0.0.1:18030/api/users/permissions/36632f44-4188-4f39-9ac6-b78754e3c854/",
+        "natural_slug": "view-dcim-interface_3663",
+        "object_types": [
+          "dcim.interface"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view dcim.interface",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.836000Z",
+        "last_updated": "2026-12-18T14:59:36.836009Z"
+      }
+    },
+    {
+      "step": "grant ipam.ipaddress",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view ipam.ipaddress",
+        "object_types": [
+          "ipam.ipaddress"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "467",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/5a9573b8-0967-4cd1-a344-f6541039741a/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "5a9573b8-0967-4cd1-a344-f6541039741a",
+        "object_type": "users.objectpermission",
+        "display": "view ipam.ipaddress",
+        "url": "http://127.0.0.1:18030/api/users/permissions/5a9573b8-0967-4cd1-a344-f6541039741a/",
+        "natural_slug": "view-ipam-ipaddress_5a95",
+        "object_types": [
+          "ipam.ipaddress"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view ipam.ipaddress",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.869267Z",
+        "last_updated": "2026-12-18T14:59:36.869274Z"
+      }
+    },
+    {
+      "step": "grant extras.tag",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view extras.tag",
+        "object_types": [
+          "extras.tag"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "451",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/d2ef9599-b867-4bcf-82b8-0e0853764492/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "d2ef9599-b867-4bcf-82b8-0e0853764492",
+        "object_type": "users.objectpermission",
+        "display": "view extras.tag",
+        "url": "http://127.0.0.1:18030/api/users/permissions/d2ef9599-b867-4bcf-82b8-0e0853764492/",
+        "natural_slug": "view-extras-tag_d2ef",
+        "object_types": [
+          "extras.tag"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view extras.tag",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.899722Z",
+        "last_updated": "2026-12-18T14:59:36.899729Z"
+      }
+    },
+    {
+      "step": "grant tenancy.tenant",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view tenancy.tenant",
+        "object_types": [
+          "tenancy.tenant"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "467",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/8e1ab16c-2e82-4845-a0bd-369ad2b8f133/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "8e1ab16c-2e82-4845-a0bd-369ad2b8f133",
+        "object_type": "users.objectpermission",
+        "display": "view tenancy.tenant",
+        "url": "http://127.0.0.1:18030/api/users/permissions/8e1ab16c-2e82-4845-a0bd-369ad2b8f133/",
+        "natural_slug": "view-tenancy-tenant_8e1a",
+        "object_types": [
+          "tenancy.tenant"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view tenancy.tenant",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.928947Z",
+        "last_updated": "2026-12-18T14:59:36.928954Z"
+      }
+    },
+    {
+      "step": "grant virtualization.virtualmachine",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.virtualmachine",
+        "object_types": [
+          "virtualization.virtualmachine"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "527",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/f51d646b-bbb0-494e-8692-e9dac059456d/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "f51d646b-bbb0-494e-8692-e9dac059456d",
+        "object_type": "users.objectpermission",
+        "display": "view virtualization.virtualmachine",
+        "url": "http://127.0.0.1:18030/api/users/permissions/f51d646b-bbb0-494e-8692-e9dac059456d/",
+        "natural_slug": "view-virtualization-virtualmachine_f51d",
+        "object_types": [
+          "virtualization.virtualmachine"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view virtualization.virtualmachine",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.958765Z",
+        "last_updated": "2026-12-18T14:59:36.958771Z"
+      }
+    },
+    {
+      "step": "grant virtualization.vminterface",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.vminterface",
+        "object_types": [
+          "virtualization.vminterface"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "515",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/22cbe056-f48d-42ea-986b-a3afe47cb28d/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "22cbe056-f48d-42ea-986b-a3afe47cb28d",
+        "object_type": "users.objectpermission",
+        "display": "view virtualization.vminterface",
+        "url": "http://127.0.0.1:18030/api/users/permissions/22cbe056-f48d-42ea-986b-a3afe47cb28d/",
+        "natural_slug": "view-virtualization-vminterface_22cb",
+        "object_types": [
+          "virtualization.vminterface"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view virtualization.vminterface",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:36.986206Z",
+        "last_updated": "2026-12-18T14:59:36.986214Z"
+      }
+    },
+    {
+      "step": "grant virtualization.cluster",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.cluster",
+        "object_types": [
+          "virtualization.cluster"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "499",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/74472b2c-92cf-4cc7-811b-20501e4cee2e/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "74472b2c-92cf-4cc7-811b-20501e4cee2e",
+        "object_type": "users.objectpermission",
+        "display": "view virtualization.cluster",
+        "url": "http://127.0.0.1:18030/api/users/permissions/74472b2c-92cf-4cc7-811b-20501e4cee2e/",
+        "natural_slug": "view-virtualization-cluster_7447",
+        "object_types": [
+          "virtualization.cluster"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view virtualization.cluster",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:37.018121Z",
+        "last_updated": "2026-12-18T14:59:37.018128Z"
+      }
+    },
+    {
+      "step": "grant extras.role",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view extras.role",
+        "object_types": [
+          "extras.role"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "455",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/6aa8adc8-4e07-41d7-8dde-6d8edfbe42c6/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "6aa8adc8-4e07-41d7-8dde-6d8edfbe42c6",
+        "object_type": "users.objectpermission",
+        "display": "view extras.role",
+        "url": "http://127.0.0.1:18030/api/users/permissions/6aa8adc8-4e07-41d7-8dde-6d8edfbe42c6/",
+        "natural_slug": "view-extras-role_6aa8",
+        "object_types": [
+          "extras.role"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view extras.role",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:37.049642Z",
+        "last_updated": "2026-12-18T14:59:37.049649Z"
+      }
+    },
+    {
+      "step": "grant extras.status",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view extras.status",
+        "object_types": [
+          "extras.status"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "463",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/b8c314aa-905b-48d6-9bb8-d352420f2290/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "b8c314aa-905b-48d6-9bb8-d352420f2290",
+        "object_type": "users.objectpermission",
+        "display": "view extras.status",
+        "url": "http://127.0.0.1:18030/api/users/permissions/b8c314aa-905b-48d6-9bb8-d352420f2290/",
+        "natural_slug": "view-extras-status_b8c3",
+        "object_types": [
+          "extras.status"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view extras.status",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:37.079533Z",
+        "last_updated": "2026-12-18T14:59:37.079542Z"
+      }
+    },
+    {
+      "step": "grant dcim.location",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.location",
+        "object_types": [
+          "dcim.location"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "463",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/f05c2b89-4472-4530-8a35-d42940154f19/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "f05c2b89-4472-4530-8a35-d42940154f19",
+        "object_type": "users.objectpermission",
+        "display": "view dcim.location",
+        "url": "http://127.0.0.1:18030/api/users/permissions/f05c2b89-4472-4530-8a35-d42940154f19/",
+        "natural_slug": "view-dcim-location_f05c",
+        "object_types": [
+          "dcim.location"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view dcim.location",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:37.111679Z",
+        "last_updated": "2026-12-18T14:59:37.111686Z"
+      }
+    },
+    {
+      "step": "grant dcim.locationtype",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.locationtype",
+        "object_types": [
+          "dcim.locationtype"
+        ],
+        "users": [
+          "1906c8e6-6319-49ac-af7e-83da035defe2"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.2",
+        "Content-Length": "479",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18030/api/users/permissions/0f40c797-8acc-46a1-8061-25d1f978437c/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "0f40c797-8acc-46a1-8061-25d1f978437c",
+        "object_type": "users.objectpermission",
+        "display": "view dcim.locationtype",
+        "url": "http://127.0.0.1:18030/api/users/permissions/0f40c797-8acc-46a1-8061-25d1f978437c/",
+        "natural_slug": "view-dcim-locationtype_0f40",
+        "object_types": [
+          "dcim.locationtype"
+        ],
+        "actions": [
+          "view"
+        ],
+        "name": "view dcim.locationtype",
+        "description": "",
+        "enabled": true,
+        "constraints": null,
+        "created": "2026-12-18T14:59:37.143409Z",
+        "last_updated": "2026-12-18T14:59:37.143417Z"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "without": "nothing",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "dcim.device",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "dcim.platform",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].platform": {
+              "null": 5
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].platform": {
+              "null": 2
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].platform.created": {
+              "missing": 1
+            },
+            ".results[].platform.custom_fields": {
+              "missing": 1
+            },
+            ".results[].platform.description": {
+              "missing": 1
+            },
+            ".results[].platform.last_updated": {
+              "missing": 1
+            },
+            ".results[].platform.manufacturer": {
+              "missing": 1
+            },
+            ".results[].platform.name": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_args": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_driver": {
+              "missing": 1
+            },
+            ".results[].platform.natural_slug": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver_mappings": {
+              "missing": 1
+            },
+            ".results[].platform.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].platform.created": {
+              "missing": 5
+            },
+            ".results[].platform.custom_fields": {
+              "missing": 5
+            },
+            ".results[].platform.description": {
+              "missing": 5
+            },
+            ".results[].platform.last_updated": {
+              "missing": 5
+            },
+            ".results[].platform.manufacturer": {
+              "missing": 5
+            },
+            ".results[].platform.name": {
+              "missing": 5
+            },
+            ".results[].platform.napalm_args": {
+              "missing": 5
+            },
+            ".results[].platform.napalm_driver": {
+              "missing": 5
+            },
+            ".results[].platform.natural_slug": {
+              "missing": 5
+            },
+            ".results[].platform.network_driver": {
+              "missing": 5
+            },
+            ".results[].platform.network_driver_mappings": {
+              "missing": 5
+            },
+            ".results[].platform.notes_url": {
+              "missing": 5
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].platform.created": {
+              "missing": 2
+            },
+            ".results[].platform.custom_fields": {
+              "missing": 2
+            },
+            ".results[].platform.description": {
+              "missing": 2
+            },
+            ".results[].platform.last_updated": {
+              "missing": 2
+            },
+            ".results[].platform.manufacturer": {
+              "missing": 2
+            },
+            ".results[].platform.name": {
+              "missing": 2
+            },
+            ".results[].platform.napalm_args": {
+              "missing": 2
+            },
+            ".results[].platform.napalm_driver": {
+              "missing": 2
+            },
+            ".results[].platform.natural_slug": {
+              "missing": 2
+            },
+            ".results[].platform.network_driver": {
+              "missing": 2
+            },
+            ".results[].platform.network_driver_mappings": {
+              "missing": 2
+            },
+            ".results[].platform.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].platform.created": {
+              "missing": 1
+            },
+            ".results[].platform.custom_fields": {
+              "missing": 1
+            },
+            ".results[].platform.description": {
+              "missing": 1
+            },
+            ".results[].platform.last_updated": {
+              "missing": 1
+            },
+            ".results[].platform.manufacturer": {
+              "missing": 1
+            },
+            ".results[].platform.name": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_args": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_driver": {
+              "missing": 1
+            },
+            ".results[].platform.natural_slug": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver_mappings": {
+              "missing": 1
+            },
+            ".results[].platform.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].platform.created": {
+              "missing": 1
+            },
+            ".results[].platform.custom_fields": {
+              "missing": 1
+            },
+            ".results[].platform.description": {
+              "missing": 1
+            },
+            ".results[].platform.last_updated": {
+              "missing": 1
+            },
+            ".results[].platform.manufacturer": {
+              "missing": 1
+            },
+            ".results[].platform.name": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_args": {
+              "missing": 1
+            },
+            ".results[].platform.napalm_driver": {
+              "missing": 1
+            },
+            ".results[].platform.natural_slug": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver": {
+              "missing": 1
+            },
+            ".results[].platform.network_driver_mappings": {
+              "missing": 1
+            },
+            ".results[].platform.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "dcim.interface",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].interfaces": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "ipam.ipaddress",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].interfaces[].ip_addresses": {
+              "empty": 2
+            },
+            ".data.devices[].primary_ip4": {
+              "null": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].interfaces[].ip_addresses": {
+              "empty": 2
+            },
+            ".data.virtual_machines[].primary_ip4": {
+              "null": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.address": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.created": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.custom_fields": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.description": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.dns_name": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.host": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.ip_version": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.last_updated": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.mask_length": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.nat_inside": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.natural_slug": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.notes_url": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.parent": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.role": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.status": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.tenant": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.type": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].primary_ip4.address": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.created": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.custom_fields": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.description": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.dns_name": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.host": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.ip_version": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.last_updated": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.mask_length": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.nat_inside": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.natural_slug": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.notes_url": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.parent": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.role": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.status": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.tenant": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.type": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].primary_ip4.address": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.created": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.custom_fields": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.description": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.dns_name": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.host": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.ip_version": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.last_updated": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.mask_length": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.nat_inside": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.natural_slug": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.notes_url": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.parent": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.role": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.status": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.tenant": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.type": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].primary_ip4.address": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.created": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.custom_fields": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.description": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.dns_name": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.host": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.ip_version": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.last_updated": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.mask_length": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.nat_inside": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.natural_slug": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.notes_url": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.parent": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.role": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.status": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.tenant": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.type": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].primary_ip4.address": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.created": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.custom_fields": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.description": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.dns_name": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.host": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.ip_version": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.last_updated": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.mask_length": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.nat_inside": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.natural_slug": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.notes_url": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.parent": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.role": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.status": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.tenant": {
+              "missing": 1
+            },
+            ".results[].primary_ip4.type": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "extras.tag",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].tags": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].tags": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].tags[].color": {
+              "missing": 1
+            },
+            ".results[].tags[].created": {
+              "missing": 1
+            },
+            ".results[].tags[].custom_fields": {
+              "missing": 1
+            },
+            ".results[].tags[].description": {
+              "missing": 1
+            },
+            ".results[].tags[].last_updated": {
+              "missing": 1
+            },
+            ".results[].tags[].name": {
+              "missing": 1
+            },
+            ".results[].tags[].natural_slug": {
+              "missing": 1
+            },
+            ".results[].tags[].notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].tags[].color": {
+              "missing": 1
+            },
+            ".results[].tags[].created": {
+              "missing": 1
+            },
+            ".results[].tags[].custom_fields": {
+              "missing": 1
+            },
+            ".results[].tags[].description": {
+              "missing": 1
+            },
+            ".results[].tags[].last_updated": {
+              "missing": 1
+            },
+            ".results[].tags[].name": {
+              "missing": 1
+            },
+            ".results[].tags[].natural_slug": {
+              "missing": 1
+            },
+            ".results[].tags[].notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tags[].color": {
+              "missing": 1
+            },
+            ".results[].tags[].created": {
+              "missing": 1
+            },
+            ".results[].tags[].custom_fields": {
+              "missing": 1
+            },
+            ".results[].tags[].description": {
+              "missing": 1
+            },
+            ".results[].tags[].last_updated": {
+              "missing": 1
+            },
+            ".results[].tags[].name": {
+              "missing": 1
+            },
+            ".results[].tags[].natural_slug": {
+              "missing": 1
+            },
+            ".results[].tags[].notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tags[].color": {
+              "missing": 1
+            },
+            ".results[].tags[].created": {
+              "missing": 1
+            },
+            ".results[].tags[].custom_fields": {
+              "missing": 1
+            },
+            ".results[].tags[].description": {
+              "missing": 1
+            },
+            ".results[].tags[].last_updated": {
+              "missing": 1
+            },
+            ".results[].tags[].name": {
+              "missing": 1
+            },
+            ".results[].tags[].natural_slug": {
+              "missing": 1
+            },
+            ".results[].tags[].notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tags[].color": {
+              "missing": 1
+            },
+            ".results[].tags[].created": {
+              "missing": 1
+            },
+            ".results[].tags[].custom_fields": {
+              "missing": 1
+            },
+            ".results[].tags[].description": {
+              "missing": 1
+            },
+            ".results[].tags[].last_updated": {
+              "missing": 1
+            },
+            ".results[].tags[].name": {
+              "missing": 1
+            },
+            ".results[].tags[].natural_slug": {
+              "missing": 1
+            },
+            ".results[].tags[].notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "tenancy.tenant",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].tenant": {
+              "null": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].tenant": {
+              "null": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].tenant.comments": {
+              "missing": 1
+            },
+            ".results[].tenant.created": {
+              "missing": 1
+            },
+            ".results[].tenant.custom_fields": {
+              "missing": 1
+            },
+            ".results[].tenant.description": {
+              "missing": 1
+            },
+            ".results[].tenant.last_updated": {
+              "missing": 1
+            },
+            ".results[].tenant.name": {
+              "missing": 1
+            },
+            ".results[].tenant.natural_slug": {
+              "missing": 1
+            },
+            ".results[].tenant.notes_url": {
+              "missing": 1
+            },
+            ".results[].tenant.tenant_group": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].tenant.comments": {
+              "missing": 1
+            },
+            ".results[].tenant.created": {
+              "missing": 1
+            },
+            ".results[].tenant.custom_fields": {
+              "missing": 1
+            },
+            ".results[].tenant.description": {
+              "missing": 1
+            },
+            ".results[].tenant.last_updated": {
+              "missing": 1
+            },
+            ".results[].tenant.name": {
+              "missing": 1
+            },
+            ".results[].tenant.natural_slug": {
+              "missing": 1
+            },
+            ".results[].tenant.notes_url": {
+              "missing": 1
+            },
+            ".results[].tenant.tenant_group": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tenant.comments": {
+              "missing": 1
+            },
+            ".results[].tenant.created": {
+              "missing": 1
+            },
+            ".results[].tenant.custom_fields": {
+              "missing": 1
+            },
+            ".results[].tenant.description": {
+              "missing": 1
+            },
+            ".results[].tenant.last_updated": {
+              "missing": 1
+            },
+            ".results[].tenant.name": {
+              "missing": 1
+            },
+            ".results[].tenant.natural_slug": {
+              "missing": 1
+            },
+            ".results[].tenant.notes_url": {
+              "missing": 1
+            },
+            ".results[].tenant.tenant_group": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tenant.comments": {
+              "missing": 1
+            },
+            ".results[].tenant.created": {
+              "missing": 1
+            },
+            ".results[].tenant.custom_fields": {
+              "missing": 1
+            },
+            ".results[].tenant.description": {
+              "missing": 1
+            },
+            ".results[].tenant.last_updated": {
+              "missing": 1
+            },
+            ".results[].tenant.name": {
+              "missing": 1
+            },
+            ".results[].tenant.natural_slug": {
+              "missing": 1
+            },
+            ".results[].tenant.notes_url": {
+              "missing": 1
+            },
+            ".results[].tenant.tenant_group": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].tenant.comments": {
+              "missing": 1
+            },
+            ".results[].tenant.created": {
+              "missing": 1
+            },
+            ".results[].tenant.custom_fields": {
+              "missing": 1
+            },
+            ".results[].tenant.description": {
+              "missing": 1
+            },
+            ".results[].tenant.last_updated": {
+              "missing": 1
+            },
+            ".results[].tenant.name": {
+              "missing": 1
+            },
+            ".results[].tenant.natural_slug": {
+              "missing": 1
+            },
+            ".results[].tenant.notes_url": {
+              "missing": 1
+            },
+            ".results[].tenant.tenant_group": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "virtualization.virtualmachine",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "virtualization.vminterface",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].interfaces": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "virtualization.cluster",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].cluster": {
+              "null": 50
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster.cluster_group": {
+              "missing": 50
+            },
+            ".results[].cluster.cluster_type": {
+              "missing": 50
+            },
+            ".results[].cluster.comments": {
+              "missing": 50
+            },
+            ".results[].cluster.created": {
+              "missing": 50
+            },
+            ".results[].cluster.custom_fields": {
+              "missing": 50
+            },
+            ".results[].cluster.last_updated": {
+              "missing": 50
+            },
+            ".results[].cluster.location": {
+              "missing": 50
+            },
+            ".results[].cluster.name": {
+              "missing": 50
+            },
+            ".results[].cluster.natural_slug": {
+              "missing": 50
+            },
+            ".results[].cluster.notes_url": {
+              "missing": 50
+            },
+            ".results[].cluster.tenant": {
+              "missing": 50
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster.cluster_group": {
+              "missing": 1
+            },
+            ".results[].cluster.cluster_type": {
+              "missing": 1
+            },
+            ".results[].cluster.comments": {
+              "missing": 1
+            },
+            ".results[].cluster.created": {
+              "missing": 1
+            },
+            ".results[].cluster.custom_fields": {
+              "missing": 1
+            },
+            ".results[].cluster.last_updated": {
+              "missing": 1
+            },
+            ".results[].cluster.location": {
+              "missing": 1
+            },
+            ".results[].cluster.name": {
+              "missing": 1
+            },
+            ".results[].cluster.natural_slug": {
+              "missing": 1
+            },
+            ".results[].cluster.notes_url": {
+              "missing": 1
+            },
+            ".results[].cluster.tenant": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster.cluster_group": {
+              "missing": 1
+            },
+            ".results[].cluster.cluster_type": {
+              "missing": 1
+            },
+            ".results[].cluster.comments": {
+              "missing": 1
+            },
+            ".results[].cluster.created": {
+              "missing": 1
+            },
+            ".results[].cluster.custom_fields": {
+              "missing": 1
+            },
+            ".results[].cluster.last_updated": {
+              "missing": 1
+            },
+            ".results[].cluster.location": {
+              "missing": 1
+            },
+            ".results[].cluster.name": {
+              "missing": 1
+            },
+            ".results[].cluster.natural_slug": {
+              "missing": 1
+            },
+            ".results[].cluster.notes_url": {
+              "missing": 1
+            },
+            ".results[].cluster.tenant": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "extras.role",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].role": {
+              "null": 6
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].role": {
+              "null": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].role.color": {
+              "missing": 1
+            },
+            ".results[].role.created": {
+              "missing": 1
+            },
+            ".results[].role.custom_fields": {
+              "missing": 1
+            },
+            ".results[].role.description": {
+              "missing": 1
+            },
+            ".results[].role.last_updated": {
+              "missing": 1
+            },
+            ".results[].role.name": {
+              "missing": 1
+            },
+            ".results[].role.natural_slug": {
+              "missing": 1
+            },
+            ".results[].role.notes_url": {
+              "missing": 1
+            },
+            ".results[].role.weight": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].role.color": {
+              "missing": 6
+            },
+            ".results[].role.created": {
+              "missing": 6
+            },
+            ".results[].role.custom_fields": {
+              "missing": 6
+            },
+            ".results[].role.description": {
+              "missing": 6
+            },
+            ".results[].role.last_updated": {
+              "missing": 6
+            },
+            ".results[].role.name": {
+              "missing": 6
+            },
+            ".results[].role.natural_slug": {
+              "missing": 6
+            },
+            ".results[].role.notes_url": {
+              "missing": 6
+            },
+            ".results[].role.weight": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].role.color": {
+              "missing": 1
+            },
+            ".results[].role.created": {
+              "missing": 1
+            },
+            ".results[].role.custom_fields": {
+              "missing": 1
+            },
+            ".results[].role.description": {
+              "missing": 1
+            },
+            ".results[].role.last_updated": {
+              "missing": 1
+            },
+            ".results[].role.name": {
+              "missing": 1
+            },
+            ".results[].role.natural_slug": {
+              "missing": 1
+            },
+            ".results[].role.notes_url": {
+              "missing": 1
+            },
+            ".results[].role.weight": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].role.color": {
+              "missing": 1
+            },
+            ".results[].role.created": {
+              "missing": 1
+            },
+            ".results[].role.custom_fields": {
+              "missing": 1
+            },
+            ".results[].role.description": {
+              "missing": 1
+            },
+            ".results[].role.last_updated": {
+              "missing": 1
+            },
+            ".results[].role.name": {
+              "missing": 1
+            },
+            ".results[].role.natural_slug": {
+              "missing": 1
+            },
+            ".results[].role.notes_url": {
+              "missing": 1
+            },
+            ".results[].role.weight": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].role.color": {
+              "missing": 1
+            },
+            ".results[].role.created": {
+              "missing": 1
+            },
+            ".results[].role.custom_fields": {
+              "missing": 1
+            },
+            ".results[].role.description": {
+              "missing": 1
+            },
+            ".results[].role.last_updated": {
+              "missing": 1
+            },
+            ".results[].role.name": {
+              "missing": 1
+            },
+            ".results[].role.natural_slug": {
+              "missing": 1
+            },
+            ".results[].role.notes_url": {
+              "missing": 1
+            },
+            ".results[].role.weight": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "extras.status",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].status": {
+              "null": 6
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].status": {
+              "null": 50
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].status.color": {
+              "missing": 1
+            },
+            ".results[].status.created": {
+              "missing": 1
+            },
+            ".results[].status.custom_fields": {
+              "missing": 1
+            },
+            ".results[].status.description": {
+              "missing": 1
+            },
+            ".results[].status.last_updated": {
+              "missing": 1
+            },
+            ".results[].status.name": {
+              "missing": 1
+            },
+            ".results[].status.natural_slug": {
+              "missing": 1
+            },
+            ".results[].status.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].status.color": {
+              "missing": 6
+            },
+            ".results[].status.created": {
+              "missing": 6
+            },
+            ".results[].status.custom_fields": {
+              "missing": 6
+            },
+            ".results[].status.description": {
+              "missing": 6
+            },
+            ".results[].status.last_updated": {
+              "missing": 6
+            },
+            ".results[].status.name": {
+              "missing": 6
+            },
+            ".results[].status.natural_slug": {
+              "missing": 6
+            },
+            ".results[].status.notes_url": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].status.color": {
+              "missing": 50
+            },
+            ".results[].status.created": {
+              "missing": 50
+            },
+            ".results[].status.custom_fields": {
+              "missing": 50
+            },
+            ".results[].status.description": {
+              "missing": 50
+            },
+            ".results[].status.last_updated": {
+              "missing": 50
+            },
+            ".results[].status.name": {
+              "missing": 50
+            },
+            ".results[].status.natural_slug": {
+              "missing": 50
+            },
+            ".results[].status.notes_url": {
+              "missing": 50
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].status.color": {
+              "missing": 1
+            },
+            ".results[].status.created": {
+              "missing": 1
+            },
+            ".results[].status.custom_fields": {
+              "missing": 1
+            },
+            ".results[].status.description": {
+              "missing": 1
+            },
+            ".results[].status.last_updated": {
+              "missing": 1
+            },
+            ".results[].status.name": {
+              "missing": 1
+            },
+            ".results[].status.natural_slug": {
+              "missing": 1
+            },
+            ".results[].status.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].status.color": {
+              "missing": 1
+            },
+            ".results[].status.created": {
+              "missing": 1
+            },
+            ".results[].status.custom_fields": {
+              "missing": 1
+            },
+            ".results[].status.description": {
+              "missing": 1
+            },
+            ".results[].status.last_updated": {
+              "missing": 1
+            },
+            ".results[].status.name": {
+              "missing": 1
+            },
+            ".results[].status.natural_slug": {
+              "missing": 1
+            },
+            ".results[].status.notes_url": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].status.color": {
+              "missing": 7
+            },
+            ".results[].status.created": {
+              "missing": 7
+            },
+            ".results[].status.custom_fields": {
+              "missing": 7
+            },
+            ".results[].status.description": {
+              "missing": 7
+            },
+            ".results[].status.last_updated": {
+              "missing": 7
+            },
+            ".results[].status.name": {
+              "missing": 7
+            },
+            ".results[].status.natural_slug": {
+              "missing": 7
+            },
+            ".results[].status.notes_url": {
+              "missing": 7
+            }
+          }
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "dcim.location",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices[].location": {
+              "null": 6
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.locations": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines[].cluster.location": {
+              "null": 49
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            },
+            ".results[].location.asn": {
+              "missing": 1
+            },
+            ".results[].location.comments": {
+              "missing": 1
+            },
+            ".results[].location.contact_email": {
+              "missing": 1
+            },
+            ".results[].location.contact_name": {
+              "missing": 1
+            },
+            ".results[].location.contact_phone": {
+              "missing": 1
+            },
+            ".results[].location.created": {
+              "missing": 1
+            },
+            ".results[].location.custom_fields": {
+              "missing": 1
+            },
+            ".results[].location.description": {
+              "missing": 1
+            },
+            ".results[].location.facility": {
+              "missing": 1
+            },
+            ".results[].location.last_updated": {
+              "missing": 1
+            },
+            ".results[].location.latitude": {
+              "missing": 1
+            },
+            ".results[].location.location_type": {
+              "missing": 1
+            },
+            ".results[].location.longitude": {
+              "missing": 1
+            },
+            ".results[].location.name": {
+              "missing": 1
+            },
+            ".results[].location.natural_slug": {
+              "missing": 1
+            },
+            ".results[].location.notes_url": {
+              "missing": 1
+            },
+            ".results[].location.parent": {
+              "missing": 1
+            },
+            ".results[].location.physical_address": {
+              "missing": 1
+            },
+            ".results[].location.shipping_address": {
+              "missing": 1
+            },
+            ".results[].location.status": {
+              "missing": 1
+            },
+            ".results[].location.tenant": {
+              "missing": 1
+            },
+            ".results[].location.time_zone": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            },
+            ".results[].location.asn": {
+              "missing": 6
+            },
+            ".results[].location.comments": {
+              "missing": 6
+            },
+            ".results[].location.contact_email": {
+              "missing": 6
+            },
+            ".results[].location.contact_name": {
+              "missing": 6
+            },
+            ".results[].location.contact_phone": {
+              "missing": 6
+            },
+            ".results[].location.created": {
+              "missing": 6
+            },
+            ".results[].location.custom_fields": {
+              "missing": 6
+            },
+            ".results[].location.description": {
+              "missing": 6
+            },
+            ".results[].location.facility": {
+              "missing": 6
+            },
+            ".results[].location.last_updated": {
+              "missing": 6
+            },
+            ".results[].location.latitude": {
+              "missing": 6
+            },
+            ".results[].location.location_type": {
+              "missing": 6
+            },
+            ".results[].location.longitude": {
+              "missing": 6
+            },
+            ".results[].location.name": {
+              "missing": 6
+            },
+            ".results[].location.natural_slug": {
+              "missing": 6
+            },
+            ".results[].location.notes_url": {
+              "missing": 6
+            },
+            ".results[].location.parent": {
+              "missing": 6
+            },
+            ".results[].location.physical_address": {
+              "missing": 6
+            },
+            ".results[].location.shipping_address": {
+              "missing": 6
+            },
+            ".results[].location.status": {
+              "missing": 6
+            },
+            ".results[].location.tenant": {
+              "missing": 6
+            },
+            ".results[].location.time_zone": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            },
+            ".results[].location.asn": {
+              "missing": 1
+            },
+            ".results[].location.comments": {
+              "missing": 1
+            },
+            ".results[].location.contact_email": {
+              "missing": 1
+            },
+            ".results[].location.contact_name": {
+              "missing": 1
+            },
+            ".results[].location.contact_phone": {
+              "missing": 1
+            },
+            ".results[].location.created": {
+              "missing": 1
+            },
+            ".results[].location.custom_fields": {
+              "missing": 1
+            },
+            ".results[].location.description": {
+              "missing": 1
+            },
+            ".results[].location.facility": {
+              "missing": 1
+            },
+            ".results[].location.last_updated": {
+              "missing": 1
+            },
+            ".results[].location.latitude": {
+              "missing": 1
+            },
+            ".results[].location.location_type": {
+              "missing": 1
+            },
+            ".results[].location.longitude": {
+              "missing": 1
+            },
+            ".results[].location.name": {
+              "missing": 1
+            },
+            ".results[].location.natural_slug": {
+              "missing": 1
+            },
+            ".results[].location.notes_url": {
+              "missing": 1
+            },
+            ".results[].location.parent": {
+              "missing": 1
+            },
+            ".results[].location.physical_address": {
+              "missing": 1
+            },
+            ".results[].location.shipping_address": {
+              "missing": 1
+            },
+            ".results[].location.status": {
+              "missing": 1
+            },
+            ".results[].location.tenant": {
+              "missing": 1
+            },
+            ".results[].location.time_zone": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "dcim.locationtype",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.locations[].location_type": {
+              "null": 7
+            }
+          }
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.location_types": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].location_type.created": {
+              "missing": 7
+            },
+            ".results[].location_type.custom_fields": {
+              "missing": 7
+            },
+            ".results[].location_type.description": {
+              "missing": 7
+            },
+            ".results[].location_type.last_updated": {
+              "missing": 7
+            },
+            ".results[].location_type.name": {
+              "missing": 7
+            },
+            ".results[].location_type.natural_slug": {
+              "missing": 7
+            },
+            ".results[].location_type.nestable": {
+              "missing": 7
+            },
+            ".results[].location_type.notes_url": {
+              "missing": 7
+            },
+            ".results[].location_type.parent": {
+              "missing": 7
+            }
+          }
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "nothing, again",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_locations",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 1
+            },
+            ".results[].device_type.created": {
+              "missing": 1
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 1
+            },
+            ".results[].device_type.device_family": {
+              "missing": 1
+            },
+            ".results[].device_type.front_image": {
+              "missing": 1
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 1
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 1
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 1
+            },
+            ".results[].device_type.model": {
+              "missing": 1
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 1
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 1
+            },
+            ".results[].device_type.part_number": {
+              "missing": 1
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 1
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 1
+            },
+            ".results[].device_type.u_height": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 200,
+          "count": 6,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].device_type.comments": {
+              "missing": 6
+            },
+            ".results[].device_type.created": {
+              "missing": 6
+            },
+            ".results[].device_type.custom_fields": {
+              "missing": 6
+            },
+            ".results[].device_type.device_family": {
+              "missing": 6
+            },
+            ".results[].device_type.front_image": {
+              "missing": 6
+            },
+            ".results[].device_type.is_full_depth": {
+              "missing": 6
+            },
+            ".results[].device_type.last_updated": {
+              "missing": 6
+            },
+            ".results[].device_type.manufacturer": {
+              "missing": 6
+            },
+            ".results[].device_type.model": {
+              "missing": 6
+            },
+            ".results[].device_type.natural_slug": {
+              "missing": 6
+            },
+            ".results[].device_type.notes_url": {
+              "missing": 6
+            },
+            ".results[].device_type.part_number": {
+              "missing": 6
+            },
+            ".results[].device_type.rear_image": {
+              "missing": 6
+            },
+            ".results[].device_type.subdevice_role": {
+              "missing": 6
+            },
+            ".results[].device_type.u_height": {
+              "missing": 6
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": false,
+          "difference": {
+            ".results[].cluster_type.created": {
+              "missing": 2
+            },
+            ".results[].cluster_type.custom_fields": {
+              "missing": 2
+            },
+            ".results[].cluster_type.description": {
+              "missing": 2
+            },
+            ".results[].cluster_type.last_updated": {
+              "missing": 2
+            },
+            ".results[].cluster_type.name": {
+              "missing": 2
+            },
+            ".results[].cluster_type.natural_slug": {
+              "missing": 2
+            },
+            ".results[].cluster_type.notes_url": {
+              "missing": 2
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 200,
+          "count": 7,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 200,
+          "count": 4,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".celery-workers-running": {
+              "changed": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "without": "every permission",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "locations",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.locations": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "location_types",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.location_types": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_locations",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_location_types",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_locations_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_location_types_depth1",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    }
+  ],
+  "write": {
+    "step": "view_write",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/5d4dbb7e-7901-47a9-b336-afa0195b212e/",
+    "request": {
+      "comments": "written"
+    },
+    "status": 403,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "63",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "detail": "You do not have permission to perform this action."
+    }
+  }
+}

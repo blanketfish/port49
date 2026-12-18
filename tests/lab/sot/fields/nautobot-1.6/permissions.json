@@ -1,0 +1,2008 @@
+{
+  "calls": [
+    {
+      "step": "view_user",
+      "method": "GET",
+      "path": "/api/users/users/?username=port49-view",
+      "status": 200,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "363",
+        "Content-Type": "application/json",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view",
+            "first_name": "",
+            "last_name": "",
+            "email": "",
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2026-12-18T14:54:38.914991Z",
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "step": "grant dcim.device",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.device",
+        "object_types": [
+          "dcim.device"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "494",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/fbcf76cd-38ed-497d-9f1d-e88c7a29037d/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view dcim.device",
+        "id": "fbcf76cd-38ed-497d-9f1d-e88c7a29037d",
+        "url": "http://127.0.0.1:18016/api/users/permissions/fbcf76cd-38ed-497d-9f1d-e88c7a29037d/",
+        "name": "view dcim.device",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "dcim.device"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant dcim.platform",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.platform",
+        "object_types": [
+          "dcim.platform"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "500",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/4cc08f2e-50e5-4add-8acb-db054672ddd7/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view dcim.platform",
+        "id": "4cc08f2e-50e5-4add-8acb-db054672ddd7",
+        "url": "http://127.0.0.1:18016/api/users/permissions/4cc08f2e-50e5-4add-8acb-db054672ddd7/",
+        "name": "view dcim.platform",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "dcim.platform"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant dcim.interface",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.interface",
+        "object_types": [
+          "dcim.interface"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "503",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/8ad22508-d1eb-4773-a93b-74a1ce5b1354/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view dcim.interface",
+        "id": "8ad22508-d1eb-4773-a93b-74a1ce5b1354",
+        "url": "http://127.0.0.1:18016/api/users/permissions/8ad22508-d1eb-4773-a93b-74a1ce5b1354/",
+        "name": "view dcim.interface",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "dcim.interface"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant ipam.ipaddress",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view ipam.ipaddress",
+        "object_types": [
+          "ipam.ipaddress"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "503",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/096bc53f-8877-4927-b286-10b4998d4434/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view ipam.ipaddress",
+        "id": "096bc53f-8877-4927-b286-10b4998d4434",
+        "url": "http://127.0.0.1:18016/api/users/permissions/096bc53f-8877-4927-b286-10b4998d4434/",
+        "name": "view ipam.ipaddress",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "ipam.ipaddress"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant extras.tag",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view extras.tag",
+        "object_types": [
+          "extras.tag"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "491",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/9166397e-8ebb-46e8-a31d-187f019e817c/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view extras.tag",
+        "id": "9166397e-8ebb-46e8-a31d-187f019e817c",
+        "url": "http://127.0.0.1:18016/api/users/permissions/9166397e-8ebb-46e8-a31d-187f019e817c/",
+        "name": "view extras.tag",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "extras.tag"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant tenancy.tenant",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view tenancy.tenant",
+        "object_types": [
+          "tenancy.tenant"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "503",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/f14b7250-d4f2-4799-af4a-c7e70aa7361f/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view tenancy.tenant",
+        "id": "f14b7250-d4f2-4799-af4a-c7e70aa7361f",
+        "url": "http://127.0.0.1:18016/api/users/permissions/f14b7250-d4f2-4799-af4a-c7e70aa7361f/",
+        "name": "view tenancy.tenant",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "tenancy.tenant"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant virtualization.virtualmachine",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.virtualmachine",
+        "object_types": [
+          "virtualization.virtualmachine"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "548",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/b0611873-a376-4c01-9d66-f53844c3217c/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view virtualization.virtualmachine",
+        "id": "b0611873-a376-4c01-9d66-f53844c3217c",
+        "url": "http://127.0.0.1:18016/api/users/permissions/b0611873-a376-4c01-9d66-f53844c3217c/",
+        "name": "view virtualization.virtualmachine",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "virtualization.virtualmachine"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant virtualization.vminterface",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.vminterface",
+        "object_types": [
+          "virtualization.vminterface"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "539",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/ddcf67b3-8b43-4b11-905a-ccfb921ac86a/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view virtualization.vminterface",
+        "id": "ddcf67b3-8b43-4b11-905a-ccfb921ac86a",
+        "url": "http://127.0.0.1:18016/api/users/permissions/ddcf67b3-8b43-4b11-905a-ccfb921ac86a/",
+        "name": "view virtualization.vminterface",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "virtualization.vminterface"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant virtualization.cluster",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view virtualization.cluster",
+        "object_types": [
+          "virtualization.cluster"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "527",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/f8996dd2-bd30-4758-9866-5453c92761cb/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view virtualization.cluster",
+        "id": "f8996dd2-bd30-4758-9866-5453c92761cb",
+        "url": "http://127.0.0.1:18016/api/users/permissions/f8996dd2-bd30-4758-9866-5453c92761cb/",
+        "name": "view virtualization.cluster",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "virtualization.cluster"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant dcim.devicerole",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.devicerole",
+        "object_types": [
+          "dcim.devicerole"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "506",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/89d9bf89-16eb-4649-a009-7148a1844891/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view dcim.devicerole",
+        "id": "89d9bf89-16eb-4649-a009-7148a1844891",
+        "url": "http://127.0.0.1:18016/api/users/permissions/89d9bf89-16eb-4649-a009-7148a1844891/",
+        "name": "view dcim.devicerole",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "dcim.devicerole"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant extras.status",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view extras.status",
+        "object_types": [
+          "extras.status"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "500",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/5b0e8d76-2443-4ecb-ab74-22faeff82648/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view extras.status",
+        "id": "5b0e8d76-2443-4ecb-ab74-22faeff82648",
+        "url": "http://127.0.0.1:18016/api/users/permissions/5b0e8d76-2443-4ecb-ab74-22faeff82648/",
+        "name": "view extras.status",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "extras.status"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    },
+    {
+      "step": "grant dcim.site",
+      "method": "POST",
+      "path": "/api/users/permissions/",
+      "request": {
+        "actions": [
+          "view"
+        ],
+        "enabled": true,
+        "name": "view dcim.site",
+        "object_types": [
+          "dcim.site"
+        ],
+        "users": [
+          "d8576c36-5532-4d25-a0f8-41aa19ca478d"
+        ]
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "1.2",
+        "Content-Length": "488",
+        "Content-Type": "application/json",
+        "Location": "http://127.0.0.1:18016/api/users/permissions/edb8426b-ffa3-4bcb-9499-08b127d47ed0/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "display": "view dcim.site",
+        "id": "edb8426b-ffa3-4bcb-9499-08b127d47ed0",
+        "url": "http://127.0.0.1:18016/api/users/permissions/edb8426b-ffa3-4bcb-9499-08b127d47ed0/",
+        "name": "view dcim.site",
+        "description": "",
+        "enabled": true,
+        "object_types": [
+          "dcim.site"
+        ],
+        "groups": [],
+        "users": [
+          {
+            "display": "port49-view",
+            "id": "d8576c36-5532-4d25-a0f8-41aa19ca478d",
+            "url": "http://127.0.0.1:18016/api/users/users/d8576c36-5532-4d25-a0f8-41aa19ca478d/",
+            "username": "port49-view"
+          }
+        ],
+        "actions": [
+          "view"
+        ],
+        "constraints": null
+      }
+    }
+  ],
+  "runs": [
+    {
+      "without": "nothing",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "dcim.device",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "dcim.platform",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "dcim.interface",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "ipam.ipaddress",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "extras.tag",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "tenancy.tenant",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "virtualization.virtualmachine",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "virtualization.vminterface",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "virtualization.cluster",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "dcim.devicerole",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "extras.status",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "dcim.site",
+      "permission_change_statuses": [
+        200,
+        200
+      ],
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "nothing, again",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 50,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_device",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_devices",
+          "status": 200,
+          "count": 3,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vms",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 200,
+          "count": 123,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_vm",
+          "status": 200,
+          "count": 1,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_clusters",
+          "status": 200,
+          "count": 2,
+          "same_as_superuser": true
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    },
+    {
+      "without": "every permission",
+      "permission_change_statuses": null,
+      "reads": [
+        {
+          "read": "devices",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.devices": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "virtual_machines_2",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": false,
+          "difference": {
+            ".data.virtual_machines": {
+              "empty": 1
+            }
+          }
+        },
+        {
+          "read": "rest_device",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_devices",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vms",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm_count",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_vm",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_clusters",
+          "status": 403,
+          "count": 0,
+          "same_as_superuser": false,
+          "body": {
+            "detail": "You do not have permission to perform this action."
+          },
+          "difference": {
+            ".count": {
+              "missing": 1
+            },
+            ".detail": {
+              "extra": 1
+            },
+            ".next": {
+              "missing": 1
+            },
+            ".previous": {
+              "missing": 1
+            },
+            ".results": {
+              "missing": 1
+            }
+          }
+        },
+        {
+          "read": "rest_status",
+          "status": 200,
+          "count": 0,
+          "same_as_superuser": true
+        }
+      ]
+    }
+  ],
+  "write": {
+    "step": "view_write",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/5250faa9-925f-4949-98b1-dd5a9c41f61b/",
+    "request": {
+      "comments": "written"
+    },
+    "status": 403,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "1.2",
+      "Content-Length": "63",
+      "Content-Type": "application/json",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "detail": "You do not have permission to perform this action."
+    }
+  }
+}
