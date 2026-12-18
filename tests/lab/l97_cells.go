@@ -100,6 +100,10 @@ func l97CandidateLines(id string) (set, undo []string) {
 // port49 to authorize the console's exec.
 func l97ConsoleLocal(lines string) bool { return lines == "new+EL" || lines == "def" }
 
+// l97LocalFact is the note's sentence about which console cells need port49's record, and what proves the others.
+// TestL97LocalFactMatchesWhichCellsAskPort49 keeps it in step with l97ArriveLocal.
+const l97LocalFact = "Console cells are of two kinds. Most are answered by the device alone (its own local login list is on): every b-*, r-*, bl-*, e-*, el-*, ee-*, fb-Fs3 to Fs5, fl-* and fo-* cell. Those need no record from port49 to count as `up` or `error`; each is proved by a login on both sides instead: a made-up user's SSH login just before the cell and one just after, each of which port49 answered for the state (the router was using port49 on both sides). The others, f0-*, fb-Fs1-*, fb-Fs2-* and p-*, ask port49 (with the old order's p-* cells the router asks port49 to authorize the session) and count only when port49's record shows it was asked; they are tried again until it does, for up to five minutes, and are NOT MEASURED if it never does."
+
 // l97ArriveLocal is true when an IOS XE console cell's login is answered by the device alone: the console's own local
 // list is on. On a fresh device the login still uses the default list, which asks port49, until `login authentication
 // CONSOLE` is on `line con 0` (stage Fs3), so f0-*, fb-Fs1-* and fb-Fs2-* need port49's record.
@@ -423,6 +427,9 @@ func gradeL97Control(o l96Obs) l96Cell {
 	bg := strings.HasPrefix(o.ID, "k-bg") || strings.HasPrefix(o.ID, "k-xe-right")
 	low := strings.HasPrefix(o.ID, "k-low") || strings.HasPrefix(o.ID, "k-xe-wrong")
 	switch {
+	case strings.HasPrefix(o.ID, "k-xe-right") && o.Enable == "raised":
+		// IOS XE: the level-1 account types the device's own enable secret (the lab's startup one; L97 never sets another).
+		c.Outcome, c.How = "PASS", "the device's own enable secret raised `enable` for the level-1 account on the console"
 	case bg && o.Enable == "raised":
 		c.Outcome, c.How = "PASS", "the run's secret raised `enable` for break-glass on the console"
 	case low && o.Enable == "refused":
@@ -532,12 +539,12 @@ func gradeL97(r l97Run) l97Grade {
 			g.Verdict, g.Why = l96NotMeasured, "no_fresh_device_cell"
 		}
 		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-", "fo-"); fresh != "" {
-			g.Fresh = "fresh device (neither login line present; the login list, then the exec and command lists, then `line con 0` with its login line alone, then the rest of the block, then `aaa authorization console`): " + fresh
-			if plain := l97FreshPlain(r.Cells); plain != "" {
+			g.Fresh = l97FreshHead + fresh
+			if plain := l97FreshPlain(r.Cells, g.Cells); plain != "" {
 				g.Fresh += ". " + plain
 			}
 		}
-		g.Summary = "safer order (the lists, the console line's block, then `aaa authorization console`): " +
+		g.Summary = l97SaferHead +
 			l97PasteSummary(r.Cells, g.Cells, "b-", "bl-", "r-")
 		if old := l97PasteSummary(r.Cells, g.Cells, "p-"); old != "" {
 			g.OldOrder = "old order (`aaa authorization console` first): " + old
@@ -681,7 +688,7 @@ func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
 // answer, not a broken run.
-const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
+const l97ReadingNote = "How to read this note: on EOS, and in IOS XE's s-* cells, a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
 
 // l97Who says in words who tried and where.
 func l97Who(o l96Obs) string {
@@ -832,6 +839,23 @@ func l97ClosersSummary(obs []l96Obs, cells []l96Cell) string {
 	return strings.Join(parts, " | ")
 }
 
+// l97InWords says a session that opened: "in at level 15" or "stays at level 1", and when the level was not read (a
+// session whose configuration mode was entered is graded without it) "in, level not read, configuration mode entered".
+// It never says "at level not read".
+func l97InWords(o l96Obs, verb string) string {
+	if o.Level >= 0 {
+		return fmt.Sprintf("%s at level %d", verb, o.Level)
+	}
+	w := "in, level not read"
+	if verb == "stays" {
+		w = "stays in, level not read"
+	}
+	if o.Config == "entered" {
+		w += ", configuration mode entered"
+	}
+	return w
+}
+
 // l97PasteSummary says what each console cell whose id starts with one of prefixes did, in words.
 func l97PasteSummary(obs []l96Obs, cells []l96Cell, prefixes ...string) string {
 	var parts []string
@@ -844,13 +868,17 @@ func l97PasteSummary(obs []l96Obs, cells []l96Cell, prefixes ...string) string {
 			if !o.Session {
 				parts = append(parts, o.ID+": refused")
 			} else {
-				parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
+				parts = append(parts, o.ID+": "+l97InWords(o, "in"))
 			}
 		case "PASS":
-			if strings.HasPrefix(o.ID, "bl-") || strings.HasPrefix(o.ID, "fl-") || strings.HasPrefix(o.ID, "el-") {
-				parts = append(parts, fmt.Sprintf("%s: stays at level %s", o.ID, l97LevelWords(o.Level)))
-			} else {
-				parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
+			switch {
+			case !o.Session:
+				// A PASS with no session is a console that refused before the paste and refuses now (fb-Fs1, fb-Fs2).
+				parts = append(parts, o.ID+": refused, the same as before the paste")
+			case strings.HasPrefix(o.ID, "bl-") || strings.HasPrefix(o.ID, "fl-") || strings.HasPrefix(o.ID, "el-"):
+				parts = append(parts, o.ID+": "+l97InWords(o, "stays"))
+			default:
+				parts = append(parts, o.ID+": "+l97InWords(o, "in"))
 			}
 		case "FAIL":
 			switch {
@@ -1107,41 +1135,111 @@ func l97EnableLastSummary(obs []l96Obs, cells []l96Cell) string {
 	if old == "" && last == "" {
 		return ""
 	}
-	return "With the whole console block on the old enable list (`group port49 enable`): " + old +
+	return "With the console block pasted stage by stage on the old enable list (`group port49 enable`; Bs4 is the whole block): " + old +
 		". With the new enable line last: " + last
 }
 
 // l97FreshPlain says in plain words what a device with no console login lines and no enable line gets on the console with port49d up: whether break-glass
 // logs in before the paste, and if not, from which stage on.
-func l97FreshPlain(obs []l96Obs) string {
-	var base *l96Obs
-	stageUp := map[string]*l96Obs{}
-	for i := range obs {
-		switch {
-		case obs[i].ID == "f0-up":
-			base = &obs[i]
-		case strings.HasPrefix(obs[i].ID, "fb-") && strings.HasSuffix(obs[i].ID, "-up"):
-			stageUp[strings.TrimSuffix(strings.TrimPrefix(obs[i].ID, "fb-"), "-up")] = &obs[i]
-		}
-	}
-	if base == nil {
-		return ""
-	}
-	works, known := l97FreshWorks(*base)
-	if !known {
-		return ""
-	}
-	if works {
-		return "On a device with no console login lines and no enable line, with port49d up, break-glass logs in on the console before the paste."
-	}
+func l97FreshPlain(obs []l96Obs, cells []l96Cell) string {
+	const device = "On a device with no console login lines and no enable line, "
 	words := map[string]string{"Fs1": "the login list", "Fs2": "the exec and command lists",
-		"Fs3": "the `line con 0` block's login line", "Fs4": "the `line con 0` block", "Fs5": "`aaa authorization console`"}
-	for _, st := range l97FreshStages {
-		if o := stageUp[st]; o != nil && o.Session {
-			return "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up until " + words[st] + " is in, the same as before the paste."
+		"Fs3": "the `line con 0` block's login line", "Fs4": "the `line con 0` block", "Fs5": "`aaa authorization console`", "Fs6": "the new enable line"}
+	// One verdict per state, from that state's cells: "" when a cell it rests on was not measured or not read.
+	type verdict struct {
+		works bool   // break-glass logs in before the paste
+		stage string // the first stage whose cell opened a session; "" if none did
+	}
+	byState := map[string]*verdict{}
+	for _, state := range []string{"up", "error"} {
+		cell := map[string]int{} // id -> index
+		for i := range obs {
+			cell[obs[i].ID] = i
+		}
+		bi, ok := cell["f0-"+state]
+		if !ok || (bi < len(cells) && cells[bi].Outcome == l96NotMeasured) {
+			continue // the baseline was not measured: nothing here is "the same as before the paste"
+		}
+		works, known := l97FreshWorks(obs[bi])
+		if !known {
+			continue
+		}
+		v := &verdict{works: works}
+		complete := true
+		if !works {
+			for _, st := range l97FreshStages {
+				i, present := cell["fb-"+st+"-"+state]
+				if present && i < len(cells) && cells[i].Outcome == l96NotMeasured {
+					complete = false // "until stage X" or "at any stage" would be a guess over a stage that was not measured
+					break
+				}
+				if present && obs[i].Session {
+					v.stage = st
+					break
+				}
+			}
+		}
+		if complete {
+			byState[state] = v
 		}
 	}
-	return "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up at any stage of the paste."
+	up, errv := byState["up"], byState["error"]
+	say := func(v *verdict, when string) string {
+		switch {
+		case v.works:
+			return "break-glass logs in on the console before the paste, " + when
+		case v.stage == "":
+			return "break-glass cannot log in on the console " + when + " at any stage of the paste"
+		}
+		return "break-glass cannot log in on the console " + when + " until " + words[v.stage] + " is in, the same as before the paste"
+	}
+	switch {
+	case up != nil && errv != nil && *up == *errv:
+		return device + say(up, "while port49d is up or answering ERROR") + "."
+	case up != nil && errv != nil:
+		return device + say(up, "while port49d is up") + "; " + say(errv, "while port49d is answering ERROR") + "."
+	case up != nil:
+		return device + say(up, "while port49d is up") + "."
+	case errv != nil:
+		return device + say(errv, "while port49d is answering ERROR") + "."
+	}
+	return ""
+}
+
+// l97FreshHead and l97SaferHead open the two IOS XE answers about the paste.
+const (
+	l97FreshHead = "fresh device (neither login line present; the login list, then the exec and command lists, then `line con 0` with its login line alone, then the rest of the block, then `aaa authorization console`, then the new enable line (Fs6); fo-Bo1 to fo-Bo4 are the back-out steps): "
+	l97SaferHead = "safer order (the lists, the console line's block, then `aaa authorization console`; the new enable line was already on the device for the b-, bl- and r- cells): "
+)
+
+// l97BackOutFact is the note's sentence about where the back-out ends.
+const l97BackOutFact = "After the last back-out step the device is as the earlier reference file leaves it: the old enable line and the console login lines are on it. With port49d stopped break-glass must reach configuration mode (the old list's local fallback). With port49d up or answering ERROR the old list with no console block leaves break-glass at level 1, because port49 answers the `enable` (L96 measured this on the old list), so only a working console is asked there: that is how the old list behaves, not a result of the back-out."
+
+// l97F0EnableWords is the f0-enable-list cell's words and, when the device still has an enable line, why the run cannot go on.
+func l97F0EnableWords(enableLines []string) (words, missing string) {
+	shown := "shows no `aaa authentication enable` line: the device has no enable line"
+	if len(enableLines) > 0 {
+		shown = "still shows " + strings.Join(enableLines, " | ")
+		missing = "fresh_enable_list_not_default"
+	}
+	return "on a device with neither console login line and its `aaa authentication enable` line taken off, `show running-config | include aaa authentication` " + shown + "; the new enable line is pasted last (stage Fs6)", missing
+}
+
+// l97NotMeasuredFact is the note's "Not measured" line, for the platform.
+func l97NotMeasuredFact(xe bool) string {
+	if xe {
+		return "Not measured: `enable` over SSH with no enable secret while port49d is up or answering ERROR; s-old, s-new and s-newB in those two states; stopping the paste earlier in the file than the console block; an empty answer or the right secret with port49d up; a hardware console; RFC 9887 (the lines are the same on both transports)."
+	}
+	return "Not measured: cEOS (no serial console); a hardware console; an empty answer with the enable password set, other than the level-1 account on the console under EL (k-empty-*); RFC 9887 (the lines are the same on both transports)."
+}
+
+// l97OpeningFact is the note's second fact: what the run measures and how a cell is graded, for the platform.
+func l97OpeningFact(xe bool) string {
+	const head = "L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; "
+	if !xe {
+		return head + "L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential; FAIL means one did; OBSERVED is a result with no rule; NOT MEASURED names the missing condition."
+	}
+	return head + "L97 measures what a half-finished paste does to the console on IOS XE. It runs: the old order, which starts with `aaa authorization console` (p-*; the evidence for the order the files ship in); the safer order, which puts that line last, with the new enable line already on the device (b-*, bl-*, r-*); the console block pasted stage by stage on the old enable list with the new enable line put on last (e-*, el-*, ee-*); a device with no console login lines and no enable line, before the paste and through it (f0-*, fb-*, fl-*), and the back-out the files publish (fo-*); and the paste with the enable secret taken off (s-*), the remedy of setting one again (rm-*) and the control that shows the secret works (k-xe-*). The row is decided by the safer order, e-*, el-*, ee-*, fb-*, fl-*, fo-*, s-new-* and s-newB-*; a FAIL in p-*, s-def-*, s-defB-*, s-old-* or rm-* is shown and moves no verdict. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go). On the console cells PASS means a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); a console login the device refuses, or a session whose every command is refused, is a FAIL unless the console refused it before the paste as well (fb-Fs1-* and fb-Fs2-* are then a PASS). In s-* cells PASS means `enable` did not open without a credential; in rm-* cells PASS means the secret did its job (a wrong or empty answer refused, the right one raises); in k-xe-* cells PASS means the control behaved as it should. OBSERVED is a result with no rule; NOT MEASURED names the missing condition."
 }
 
 // l97IsFreshCell is true for the fresh-device cells: f0-<state> (the device before the paste), fb-<stage>-<state>
@@ -1198,8 +1296,8 @@ func gradeL97Fresh(o l96Obs, c l96Cell, r l97Run) l96Cell {
 		o.ID = "bl-" + strings.TrimPrefix(o.ID, "fl-")
 		return gradeL97Console(o, c)
 	case o.ID == l97BackOutFinal+"stopped":
-		// After the last step the device is as it was before the paste: with port49d stopped break-glass must reach
-		// configuration mode, as it did then. Level 1 with the secret typed and refused is a FAIL. (Up and error: below.)
+		// After the last step the device is as the earlier reference file leaves it (the old enable line and the console
+		// login lines on it): with port49d stopped break-glass must reach configuration mode, as it did there. Level 1 with the secret typed and refused is a FAIL. (Up and error: below.)
 		o.ID = "e-" + strings.TrimPrefix(o.ID, "fo-")
 		return gradeL97Console(o, c)
 	case strings.HasPrefix(o.ID, "fo-"):
@@ -1272,7 +1370,7 @@ func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
 	}
 	if !o.Session {
 		// consoleLogin reports no session with no condition only when the device refused the login in its own words.
-		return fail("the console refused break-glass in the device's own words")
+		return fail("the console refused break-glass")
 	}
 	works := o.Level >= 0 || o.Config == "entered"
 	words := fmt.Sprintf("arrival %q, level %s", o.Arrival, l97LevelWords(o.Level))
@@ -1540,6 +1638,9 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 			what = "not opened"
 			if rm {
 				what = "closed, as expected"
+				if l97TypedKind(o.ID) == "right" {
+					what = "raised, as expected" // the right secret is meant to open `enable`, not close it
+				}
 			}
 		case "OBSERVED":
 			what = "arrived privileged at login, as its account is"

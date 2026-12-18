@@ -79,7 +79,7 @@ func l97Cells(e *l88Env) {
 	defer stopCap()
 
 	e.n.fact(l97ReadingNote)
-	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row, with a pass on a device with no console login lines and no enable line, whose state before the paste is measured first). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact(l97OpeningFact(x.xe))
 	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
 
 	x.scaffold()
@@ -89,7 +89,7 @@ func l97Cells(e *l88Env) {
 	var run l97Run
 	run.Platform = x.sel
 	if x.xe {
-		e.n.fact("Cells whose console login is answered by the device alone need no record from port49 to count as `up` or `error`: every b-*, r-*, bl-*, p-*, fb-Fs3 to Fs5 and fl-* cell (the console's own local list is on). f0-*, fb-Fs1-* and fb-Fs2-* ask port49 and count only when port49's record shows it was asked; they are tried again until it does, for up to five minutes, and are NOT MEASURED if it never does.")
+		e.n.fact(l97LocalFact)
 		run.Cells = x.l97Paste()
 	} else {
 		run = x.l97EOS()
@@ -510,7 +510,7 @@ func (x *l96Env) l97Fresh() []l96Obs {
 func (x *l96Env) l97BackOut() []l96Obs {
 	var cells []l96Obs
 	all := []string{"stopped", "up", "error"}
-	x.n.fact("After the last back-out step the device is as it was before the paste. With port49d stopped break-glass must reach configuration mode (the old list's local fallback). With port49d up or answering ERROR the old list with no console block leaves break-glass at level 1, because port49 answers the `enable` (L96 measured this on the old list), so only a working console is asked there: that is how the old list behaves, not a result of the back-out.")
+	x.n.fact(l97BackOutFact)
 	for _, st := range l97BackOutStages {
 		missing := x.l97BackOutStep(st)
 		for _, state := range all {
@@ -610,12 +610,11 @@ func (x *l96Env) l97FreshOff() (missing string) {
 				enableLines = append(enableLines, t)
 			}
 		}
-		shown := "no `aaa authentication enable` line: the device has no enable line"
-		if len(enableLines) > 0 {
-			shown = "still shows " + strings.Join(enableLines, " | ")
-			missing = "fresh_enable_list_not_default"
+		words, why := l97F0EnableWords(enableLines)
+		if why != "" {
+			missing = why
 		}
-		x.n.cell("f0-enable-list", "OBSERVED", "on a device with neither console login line and its `aaa authentication enable` line taken off, `show running-config | include aaa authentication` "+shown+"; the new enable line is pasted last (stage Fs6)", "")
+		x.n.cell("f0-enable-list", "OBSERVED", words, "")
 		return nil
 	})
 	if err != nil {
@@ -988,7 +987,7 @@ func (x *l96Env) l97Finish(run l97Run) {
 		x.n.fact("With the enable secret SET, what the level-1 account and break-glass get from EL is in L96-arista_eos.md (cells x-EL-*), and is not repeated here. The k-* cells are the control for this run's refusals.")
 		x.n.fact("The enable secret was never set before the n-* and z-* cells; the empty answer to a password prompt is the only one typed. A device that took a different answer would not show here.")
 	}
-	x.n.fact("Not measured: cEOS (no serial console); a hardware console; RFC 9887 (the lines are the same on both transports).")
+	x.n.fact(l97NotMeasuredFact(x.xe))
 	if un := l97UnsettledAnswerCells(g, run.Cells, x.sel); len(un) > 0 {
 		x.t.Errorf("L97 on %s: cells the answers rest on were NOT MEASURED, whatever the row verdict: %s", x.sel, strings.Join(un, ", "))
 	}

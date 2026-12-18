@@ -1097,7 +1097,7 @@ func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
 	if g.Verdict != "PASS" {
 		t.Fatalf("refused before and until the login line: %+v", g)
 	}
-	const want = "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up until the `line con 0` block's login line is in, the same as before the paste."
+	const want = "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up until the `line con 0` block's login line is in, the same as before the paste"
 	if !strings.Contains(g.Fresh, want) {
 		t.Fatalf("the answer lacks the plain sentence:\n%s", g.Fresh)
 	}
@@ -1114,7 +1114,7 @@ func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
 		}
 	}
 	g = gradeL97(l97Run{Platform: "iosxe", Cells: worked})
-	if strings.Contains(g.Fresh, "cannot log in on the console") || !strings.Contains(g.Fresh, "with port49d up, break-glass logs in on the console before the paste") {
+	if strings.Contains(g.Fresh, "cannot log in on the console") || !strings.Contains(g.Fresh, "break-glass logs in on the console before the paste, while port49d is up or answering ERROR") {
 		t.Fatalf("worked before: %s", g.Fresh)
 	}
 }
