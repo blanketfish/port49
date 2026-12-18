@@ -78,7 +78,28 @@ func l98Prepare(t *testing.T, chosen platform) (*l98Env, *l88Env, *lab) {
 }
 
 func TestL98(t *testing.T) {
-	if err := labOccupyForRun(labLockPath, "TestL98 pid "+strconv.Itoa(os.Getpid())); err != nil {
+	v, e, l := l98Start(t, "TestL98", nil)
+	p := l.p
+	// Registered like labFor does, so TestMain's teardown stops the daemon and destroys the topology; the cells deploy
+	// themselves, one fresh device each.
+	labsMu.Lock()
+	labs[p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	stopCap := l.capture(t, l98CaptureName(p.sel))
+	e.n.capture(l.evidencePath)
+	defer stopCap()
+	v.run()
+	e.finish()
+}
+
+// l98Start is what every L98 lab test does first: the lab lock, the stop file and the free disk, a check that no topology
+// is up, and the one image the selection names (among those l98Notes knows, and where only is not nil, those it accepts).
+func l98Start(t *testing.T, test string, only func(platform) bool) (*l98Env, *l88Env, *lab) {
+	t.Helper()
+	if err := labOccupyForRun(labLockPath, test+" pid "+strconv.Itoa(os.Getpid())); err != nil {
 		t.Fatal(err)
 	}
 	// The same start every other lab run makes (l88Start): the stop file and the free disk.
@@ -96,31 +117,17 @@ func TestL98(t *testing.T) {
 	}
 	var chosen []platform
 	for _, p := range sel {
-		if _, ok := l98Notes[p.sel]; ok {
+		if _, ok := l98Notes[p.sel]; ok && (only == nil || only(p)) {
 			chosen = append(chosen, p)
 		}
 	}
 	if len(chosen) != 1 {
-		t.Fatalf("INVALID: L98 runs one image at a time; the selection names %d of eos, iosxe, iosxe1718 (PORT49_LAB_PLATFORMS=<one of them>)", len(chosen))
+		t.Fatalf("INVALID: %s runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=<one of them>)", test, len(chosen))
 	}
 	if os.Getenv("PORT49_L88_TLS") != "" {
 		t.Fatal("INVALID: L98 is plain TCP (unset PORT49_L88_TLS)")
 	}
-	v, e, l := l98Prepare(t, chosen[0])
-	p := l.p
-	// Registered like labFor does, so TestMain's teardown stops the daemon and destroys the topology; the cells deploy
-	// themselves, one fresh device each.
-	labsMu.Lock()
-	labs[p.name] = l
-	active = l
-	labsMu.Unlock()
-	l.once.Do(func() {})
-	defer v.closePaste()
-	stopCap := l.capture(t, l98CaptureName(p.sel))
-	e.n.capture(l.evidencePath)
-	defer stopCap()
-	v.run()
-	e.finish()
+	return l98Prepare(t, chosen[0])
 }
 
 // TestL98DStopPoints is where D's seven stopping points will run on IOS XE: the console in three states, a wrong password,
@@ -150,6 +157,7 @@ type l98Env struct {
 	invPath, cfgPath string
 	inv              string      // "in" or "out": what the inventory file says now
 	scaffoldNoted    bool        // the note's scaffolding fact is written once
+	lvl1pw           string      // the probe's level-1 account's password, made for the run
 	reloadAt         time.Time   // when port49d was listening again after the last change of inventory
 	swaps            [][2]string // extra exact replacements for port49d's config (a test points the listeners at its own)
 	pasteC           *cliConn
