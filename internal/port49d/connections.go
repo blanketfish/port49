@@ -35,11 +35,11 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 	tooMany := bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges)
 	allow := fmt.Sprintf("set inventory.allow_changes: %s in port49d.yaml and send SIGHUP", id)
 	const stuck = "nothing that you change in your source of truth reaches port49 now, so a stolen device that you remove there " +
-		"stays in port49. Logins go on as before. In full: "
+		"stays in port49. Logins go on as before. The reason: "
 	switch {
 	case !d.service:
 		return "", errors.New("nothing in this file applies now, so a stolen device that you remove from it stays in port49. " +
-			"Logins go on as before. In full: " + tooMany + ". If nobody planned this, undo the edit. If it is planned, check " +
+			"Logins go on as before. The reason: " + tooMany + ". If nobody planned this, undo the edit. If it is planned, check " +
 			"the file with `port49 inventory diff`, then " + allow + ", and change the devices: their logins fail until they " +
 			"match. A port49d that starts now takes the file without this check")
 	case d.wentBack > 0:
