@@ -5,10 +5,20 @@ description: Running TACACS+ over TLS (RFC 9887) on port 300, the certificates i
 
 # TLS
 
-RFC 9887 puts TACACS+ inside a TLS 1.3 connection with mutual authentication. A device proves who it is
-with its certificate, so there is no shared key to rotate on the fleet. port49 serves it on a
-second listener beside the RFC 8907 one, and each device speaks one or the other, as its inventory record
-says.
+With TACACS+ over TLS (RFC 9887), a device proves who it is with a certificate, so there is no shared key to
+rotate. port49 can listen on two ports: 49 for classic TACACS+ with a shared key, and 300 for TLS.
+
+Each device uses one of them. port49 expects classic TACACS+ unless the device's inventory entry says
+`transport: tls`:
+
+```yaml
+devices:
+  - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}                   # classic, port 49
+  - {name: edge1, platform: cisco_iosxe, addresses: [192.0.2.21], transport: tls}  # TLS, port 300
+```
+
+!!! note "Devices from NetBox or Nautobot"
+    A synced device can't use TLS yet. [#141](https://github.com/blanketfish/port49/issues/141) tracks it.
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|

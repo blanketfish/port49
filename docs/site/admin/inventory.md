@@ -113,9 +113,59 @@ a newly racked device cannot be admitted for up to one `interval`.
 
 ### A NetBox or Nautobot source
 
-A `sync:` entry of `type: netbox` or `nautobot` takes a `url`, a `ca_file`, a `token_secret_ref` and a `map`
-that names `platform`. The service honors `HTTPS_PROXY` and `NO_PROXY` for each source. Every key, the refusal
-lines and the releases the lab measured are in the [service reference](../reference/config/port49-inventory.md).
+Most fleets need no custom fields. This is enough to start:
+
+```yaml
+sync:
+  - name: nautobot
+    type: nautobot            # or netbox
+    url: https://nautobot.example.com
+    ca_file: /etc/port49-inventory/nautobot-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/nautobot-token
+```
+
+port49 reads only active devices unless you set `filter.status`. The service honors `HTTPS_PROXY` and `NO_PROXY`
+for each source. Every key is in the [service reference](../reference/config/port49-inventory.md).
+
+#### Do I need a custom field? {#custom-fields}
+
+| What port49 needs | Where it comes from | Custom field? |
+|---|---|---|
+| Name | The device's name | No |
+| Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
+| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. Use `platform_aliases` if your name differs from port49's. |
+| `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the location and role names. Nautobot 1.6: the site and role slugs. | No |
+| Anything else a policy scope matches, such as `tenant` or `pci` | A custom field you name in `map` | **Yes** |
+| Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
+| TLS instead of a shared key | Not possible yet for a synced device ([#141](https://github.com/blanketfish/port49/issues/141)) | No |
+
+**To match on something of your own,** make a custom field on devices in NetBox or Nautobot (text, number or
+true/false), then add it to `map`. A `map` replaces the built-in one, so list `platform`, `site` and `role` too if you
+use them:
+
+```yaml
+    map:
+      platform: platform.network_driver   # NetBox: platform.slug
+      site: location.name                 # NetBox: site.slug
+      role: role.name                     # NetBox: role.slug
+      pci: custom_fields.pci
+```
+
+A policy scope can then match `pci`. If the field is empty on a device, the attribute is unset there, and the scope's
+`on_missing:` decides ([Policy](policy.md)).
+
+**If your platform names differ,** translate them. For example, if your IOS XE devices have the platform `cisco_ios`,
+which port49 does not take for IOS XE:
+
+```yaml
+    platform_aliases:
+      cisco_ios: cisco_iosxe
+```
+
+Do this only if every device on that platform runs IOS XE.
+
+Custom fields decide access here, so limit who can edit them
+([Who may write the inventory](#who-may-write-the-inventory)).
 
 ### Making the signing key
 
