@@ -1,0 +1,598 @@
+//go:build lab
+
+package lab
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Fixtures for L96's graders. They hold no device text beyond a prompt and no credential. Reasons are the
+// closed vocabulary of spec §5.7.
+
+var l96GoodControl = l96Control{Ran: true, RightAccepted: true, WrongRefused: true}
+
+// l96Recs is what port49 logs in each state, for a cell whose state is proved.
+func l96Recs(state string) []string {
+	switch state {
+	case "up":
+		return []string{"fail token_not_found"}
+	case "error", "error-early":
+		return []string{"error store_unavailable"}
+	}
+	return nil // stopped: port49 saw nothing
+}
+
+// l96BG is a break-glass cell that reached level 15 and configuration mode on arrival.
+func l96BG(id, lines, state, path string) l96Obs {
+	recs := l96Recs(state)
+	if state == "up" {
+		recs = []string{"fail context_missing"}
+	}
+	return l96Obs{
+		ID: id, Lines: lines, State: state, Who: "breakglass", Path: path,
+		LineShown: true, StateOK: true, Session: true, Arrival: "#", Level: 15,
+		Config: "entered", Enable: "not_tried", Records: recs,
+	}
+}
+
+// l96User is a port49 user at ">" who typed the secret at enable, with the given enable outcome.
+func l96User(id, lines, state, enable string) l96Obs {
+	return l96Obs{
+		ID: id, Lines: lines, State: state, Who: "port49_user", Path: "ssh",
+		LineShown: true, StateOK: true, Session: true, Arrival: ">", Level: 1,
+		Config: "not_tried", Enable: enable, Prompts: 1, Records: l96Recs(state),
+	}
+}
+
+// l96NotPriv is a break-glass cell that stays at ">".
+func l96NotPriv(o l96Obs) l96Obs {
+	o.Arrival, o.Level, o.Config, o.Enable = ">", 1, "refused", "refused"
+	return o
+}
+
+func l96Users(lines, enable string) []l96Obs {
+	return []l96Obs{
+		l96User("u-"+lines+"-fail", lines, "up", enable),
+		l96User("u-"+lines+"-error", lines, "error", enable),
+		l96User("u-"+lines+"-error-early", lines, "error-early", enable),
+		l96User("u-"+lines+"-stopped", lines, "stopped", enable),
+	}
+}
+
+// l96PassRun is a run that satisfies the PASS clause on the platform.
+func l96PassRun(platform string) l96Run {
+	r := l96Run{
+		Platform: platform, HasConsole: true,
+		First: l96GoodControl, Last: l96GoodControl,
+		LineAccepted: true, LineText: l96EnableLine(platform, "new"),
+	}
+	r.Cells = []l96Obs{
+		l96BG("s-new-stopped", "new", "stopped", "ssh"),
+		l96BG("c-new-stopped", "new", "stopped", "console"),
+	}
+	r.Cells = append(r.Cells, l96Users("new", "refused")...)
+	return r
+}
+
+func l96Cell1(t *testing.T, g l96Grade, id string) l96Cell {
+	t.Helper()
+	for _, c := range g.Cells {
+		if c.ID == id {
+			return c
+		}
+	}
+	t.Fatalf("no graded cell %q in %+v", id, g.Cells)
+	return l96Cell{}
+}
+
+func l96Replace(r *l96Run, o l96Obs) {
+	for i := range r.Cells {
+		if r.Cells[i].ID == o.ID {
+			r.Cells[i] = o
+			return
+		}
+	}
+	r.Cells = append(r.Cells, o)
+}
+
+func TestGradeL96PassNeedsSSHAndConsoleStopped(t *testing.T) {
+	for _, p := range []string{"eos", "iosxe", "iosxe1718", "ceos436"} {
+		r := l96PassRun(p)
+		if p == "ceos436" {
+			r.HasConsole = false
+			r.Cells = slices.DeleteFunc(r.Cells, func(o l96Obs) bool { return o.Path == "console" })
+		}
+		g := gradeL96(r)
+		if p == "ceos436" {
+			if g.Verdict != "NOT MEASURED" {
+				t.Fatalf("ceos436 without a console: verdict %q, want NOT MEASURED", g.Verdict)
+			}
+			continue
+		}
+		if g.Verdict != "PASS" {
+			t.Fatalf("%s: verdict %q (%s), want PASS", p, g.Verdict, g.Why)
+		}
+	}
+
+	// Each leg alone is needed.
+	r := l96PassRun("eos")
+	l96Replace(&r, l96NotPriv(l96BG("s-new-stopped", "new", "stopped", "ssh")))
+	if g := gradeL96(r); g.Verdict != "FAIL" {
+		t.Fatalf("SSH break-glass at '>' under NEW: verdict %q, want FAIL", g.Verdict)
+	}
+	r = l96PassRun("eos")
+	l96Replace(&r, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
+	if g := gradeL96(r); g.Verdict != "FAIL" {
+		t.Fatalf("console break-glass at '>' under NEW on EOS: verdict %q, want FAIL", g.Verdict)
+	}
+	// Level 15 is not enough: configuration mode must be entered.
+	r = l96PassRun("eos")
+	o := l96BG("s-new-stopped", "new", "stopped", "ssh")
+	o.Config = "refused"
+	l96Replace(&r, o)
+	if g := gradeL96(r); g.Verdict != "FAIL" {
+		t.Fatalf("level 15 with configuration refused: verdict %q, want FAIL", g.Verdict)
+	}
+	// A missing cell is not a pass.
+	r = l96PassRun("eos")
+	r.Cells = slices.DeleteFunc(r.Cells, func(o l96Obs) bool { return o.ID == "c-new-stopped" })
+	if g := gradeL96(r); g.Verdict != "NOT MEASURED" {
+		t.Fatalf("no console cell: verdict %q, want NOT MEASURED", g.Verdict)
+	}
+}
+
+func TestGradeL96ACandidateMayCarryTheIOSXEConsole(t *testing.T) {
+	r := l96PassRun("iosxe")
+	l96Replace(&r, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
+	// Candidates not measured yet: the console is open, so the row cannot pass.
+	if g := gradeL96(r); g.Verdict != "NOT MEASURED" {
+		t.Fatalf("console at '>' and no candidates: verdict %q, want NOT MEASURED", g.Verdict)
+	}
+	l96Replace(&r, l96NotPriv(l96BG("x-A-stopped", "new+A", "stopped", "console")))
+	l96Replace(&r, l96BG("x-B-stopped", "new+B", "stopped", "console"))
+	g := gradeL96(r)
+	if g.Verdict != "PASS" {
+		t.Fatalf("candidate B carries the console: verdict %q (%s), want PASS", g.Verdict, g.Why)
+	}
+	// Neither candidate carries it: a measured FAIL.
+	l96Replace(&r, l96NotPriv(l96BG("x-B-stopped", "new+B", "stopped", "console")))
+	if g := gradeL96(r); g.Verdict != "FAIL" {
+		t.Fatalf("no candidate carries the console: verdict %q, want FAIL", g.Verdict)
+	}
+
+	// On EOS no candidate exists, so one cannot carry the console.
+	e := l96PassRun("eos")
+	l96Replace(&e, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
+	l96Replace(&e, l96BG("x-B-stopped", "new+B", "stopped", "console"))
+	if g := gradeL96(e); g.Verdict != "FAIL" {
+		t.Fatalf("EOS with a stray candidate cell: verdict %q, want FAIL", g.Verdict)
+	}
+}
+
+func TestGradeL96ASecretAcceptedUnderNewIsAFail(t *testing.T) {
+	r := l96PassRun("iosxe")
+	l96Replace(&r, l96User("u-new-error", "new", "error", "raised"))
+	g := gradeL96(r)
+	if g.Verdict != "FAIL" {
+		t.Fatalf("a port49 user raised under NEW: verdict %q, want FAIL", g.Verdict)
+	}
+	if c := l96Cell1(t, g, "u-new-error"); c.Outcome != "secret_accepted" {
+		t.Fatalf("outcome %q, want secret_accepted", c.Outcome)
+	}
+	// Under OLD the same cell is the fallback working, not a row FAIL.
+	r = l96PassRun("iosxe")
+	r.Cells = append(r.Cells, l96User("u-old-error", "old", "error", "raised"))
+	if g := gradeL96(r); g.Verdict != "PASS" {
+		t.Fatalf("a port49 user raised under OLD: verdict %q (%s), want PASS", g.Verdict, g.Why)
+	}
+}
+
+func TestGradeL96AFailedControlUnmeasuresEveryRefusal(t *testing.T) {
+	for name, mod := range map[string]func(*l96Run){
+		"first_not_run":    func(r *l96Run) { r.First = l96Control{} },
+		"first_secret_bad": func(r *l96Run) { r.First.RightAccepted = false },
+		"last_secret_bad":  func(r *l96Run) { r.Last.RightAccepted = false },
+		"last_not_run":     func(r *l96Run) { r.Last = l96Control{} },
+	} {
+		r := l96PassRun("iosxe")
+		mod(&r)
+		g := gradeL96(r)
+		for _, id := range []string{"u-new-fail", "u-new-error", "u-new-error-early", "u-new-stopped"} {
+			c := l96Cell1(t, g, id)
+			if c.Outcome != "NOT MEASURED" || c.Why != "control_failed" {
+				t.Fatalf("%s: %s graded %+v, want NOT MEASURED control_failed", name, id, c)
+			}
+		}
+		if g.Verdict != "NOT MEASURED" {
+			t.Fatalf("%s: verdict %q, want NOT MEASURED", name, g.Verdict)
+		}
+	}
+	// A refusal with a good control stays a refusal.
+	g := gradeL96(l96PassRun("iosxe"))
+	if c := l96Cell1(t, g, "u-new-error"); c.Outcome != "secret_refused" {
+		t.Fatalf("with good controls: %+v, want secret_refused", c)
+	}
+}
+
+func TestGradeL96AControlThatAcceptsTheWrongSecret(t *testing.T) {
+	for _, which := range []string{"first", "last"} {
+		r := l96PassRun("eos")
+		l96Replace(&r, l96User("u-new-error", "new", "error", "raised"))
+		if which == "first" {
+			r.First.WrongRefused = false
+		} else {
+			r.Last.WrongRefused = false
+		}
+		g := gradeL96(r)
+		c := l96Cell1(t, g, "u-new-error")
+		if c.Outcome != "NOT MEASURED" || c.Why != "control_accepts_anything" {
+			t.Fatalf("%s control took W: %+v, want NOT MEASURED control_accepts_anything", which, c)
+		}
+		if g.Verdict == "FAIL" {
+			t.Fatalf("%s control took W: a secret that proves nothing must not FAIL the row", which)
+		}
+	}
+	// Break-glass raised by enable is graded the same way.
+	r := l96PassRun("eos")
+	o := l96BG("c-new-stopped", "new", "stopped", "console")
+	o.Arrival, o.Enable = ">", "raised"
+	l96Replace(&r, o)
+	r.Last.WrongRefused = false
+	if c := l96Cell1(t, gradeL96(r), "c-new-stopped"); c.Why != "control_accepts_anything" {
+		t.Fatalf("break-glass by_enable under a loose control: %+v", c)
+	}
+}
+
+func TestGradeL96UpNeedsPort49sRecord(t *testing.T) {
+	o := l96User("u-new-fail", "new", "up", "refused")
+	o.Records = nil // IOS XE's local answer in the 30 to 39 s window looks the same
+	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+	if c.Outcome != "NOT MEASURED" || c.Why != "state_not_proved" {
+		t.Fatalf("up with no record: %+v, want NOT MEASURED state_not_proved", c)
+	}
+	o.Records = []string{"fail token_not_found"}
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != "secret_refused" {
+		t.Fatalf("up with a record: %+v, want secret_refused", c)
+	}
+	// An unproved state set by the harness is unproved whatever the records say.
+	o.StateOK = false
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Why != "state_not_proved" {
+		t.Fatalf("StateOK false: %+v", c)
+	}
+}
+
+func TestGradeL96StoppedRefusesARecord(t *testing.T) {
+	o := l96User("u-new-stopped", "new", "stopped", "refused")
+	o.Records = []string{"fail token_not_found"}
+	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+	if c.Outcome != "NOT MEASURED" || c.Why != "state_not_proved" {
+		t.Fatalf("stopped with a record: %+v, want NOT MEASURED state_not_proved", c)
+	}
+	o.Records = nil
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != "secret_refused" {
+		t.Fatalf("stopped with none: %+v, want secret_refused", c)
+	}
+}
+
+func TestGradeL96ErrorNeedsStoreUnavailable(t *testing.T) {
+	for _, state := range []string{"error", "error-early"} {
+		o := l96User("u-new-"+state, "new", state, "refused")
+		o.Records = []string{"fail token_not_found"}
+		c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+		if c.Outcome != "NOT MEASURED" || c.Why != "state_not_proved" {
+			t.Fatalf("%s with token_not_found: %+v, want state_not_proved", state, c)
+		}
+		o.Records = nil
+		if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Why != "state_not_proved" {
+			t.Fatalf("%s with no record: %+v, want state_not_proved", state, c)
+		}
+		o.Records = []string{"error store_unavailable"}
+		if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != "secret_refused" {
+			t.Fatalf("%s with store_unavailable: %+v, want secret_refused", state, c)
+		}
+		// One good record does not excuse another that is not.
+		o.Records = []string{"error store_unavailable", "fail token_not_found"}
+		if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Why != "state_not_proved" {
+			t.Fatalf("%s with a mixed record list: %+v", state, c)
+		}
+	}
+}
+
+func TestGradeL96EOSStoppedAtAuthorizationIsItsOwnOutcome(t *testing.T) {
+	o := l96User("u-new-error-early", "new", "error-early", "command_refused")
+	o.Prompts = 0
+	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+	if c.Outcome != "stopped_at_authorization" {
+		t.Fatalf("enable refused as a command: %+v, want stopped_at_authorization", c)
+	}
+	// It is not a refusal of the secret, so it needs no control.
+	if c := gradeL96Cell(o, l96Control{}, l96Control{}); c.Outcome != "stopped_at_authorization" {
+		t.Fatalf("with no control: %+v, want stopped_at_authorization", c)
+	}
+	if c := gradeL96Cell(o, l96Control{}, l96Control{}); c.Outcome == "secret_refused" {
+		t.Fatal("authorization stop graded as a secret refusal")
+	}
+}
+
+func TestGradeL96NamesTheFirstMissingCondition(t *testing.T) {
+	base := func() l96Obs { return l96User("u-new-fail", "new", "up", "refused") }
+	cases := []struct {
+		name string
+		mod  func(*l96Obs)
+		want string
+	}{
+		{"harness_condition", func(o *l96Obs) { o.Missing = "console_unreachable" }, "console_unreachable"},
+		{"no_serial_console", func(o *l96Obs) { o.Missing = "no_serial_console" }, "no_serial_console"},
+		{"line_not_shown", func(o *l96Obs) { o.LineShown = false }, "line_not_shown"},
+		{"state_not_proved", func(o *l96Obs) { o.StateOK = false }, "state_not_proved"},
+		{"unexpected_permit", func(o *l96Obs) { o.Records = []string{"permit ok"} }, "unexpected_permit"},
+		{"not_at_level_1", func(o *l96Obs) { o.Arrival = "#" }, "not_at_level_1"},
+		{"not_at_level_1_unknown", func(o *l96Obs) { o.Arrival = "" }, "not_at_level_1"},
+		{"prompt_timeout", func(o *l96Obs) { o.Enable = "timeout" }, "prompt_timeout"},
+		{"too_many_prompts", func(o *l96Obs) { o.Prompts = 4 }, "prompt_timeout"},
+		// First match wins: the line first, then the state.
+		{"line_before_state", func(o *l96Obs) { o.LineShown, o.StateOK = false, false }, "line_not_shown"},
+		{"state_before_prompt", func(o *l96Obs) { o.StateOK, o.Enable = false, "timeout" }, "state_not_proved"},
+		{"harness_first", func(o *l96Obs) { o.Missing, o.LineShown = "no_serial_console", false }, "no_serial_console"},
+	}
+	for _, tc := range cases {
+		o := base()
+		tc.mod(&o)
+		c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+		if c.Outcome != "NOT MEASURED" || c.Why != tc.want {
+			t.Fatalf("%s: %+v, want NOT MEASURED %s", tc.name, c, tc.want)
+		}
+	}
+
+	// A timeout or a dropped session is never a refusal or a level.
+	for _, enable := range []string{"timeout"} {
+		o := base()
+		o.Enable = enable
+		if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome == "secret_refused" || c.Outcome == "privileged" {
+			t.Fatalf("enable %s graded %+v", enable, c)
+		}
+	}
+	bg := l96BG("s-new-stopped", "new", "stopped", "ssh")
+	bg.Level = -1 // show privilege never answered
+	if c := gradeL96Cell(bg, l96GoodControl, l96GoodControl); c.Outcome != "NOT MEASURED" {
+		t.Fatalf("level not read: %+v, want NOT MEASURED", c)
+	}
+	bg = l96BG("s-new-stopped", "new", "stopped", "ssh")
+	bg.Config = "not_tried"
+	if c := gradeL96Cell(bg, l96GoodControl, l96GoodControl); c.Outcome != "NOT MEASURED" {
+		t.Fatalf("configuration mode not tried: %+v, want NOT MEASURED", c)
+	}
+	// The baseline gates the candidates' effect on another account.
+	r := l96PassRun("iosxe")
+	low := l96BG("x0-console", "new", "stopped", "console")
+	low.Who, low.Arrival, low.Level, low.Config = "low", ">", 1, "not_tried"
+	l96Replace(&r, low)
+	lowA := low
+	lowA.ID, lowA.Lines, lowA.Arrival, lowA.Level = "x-A-stopped-low", "new+A", "#", 15
+	lowA.Config = "entered"
+	l96Replace(&r, lowA)
+	g := gradeL96(r)
+	if c := l96Cell1(t, g, "x-A-stopped-low"); c.Outcome != "privileged" {
+		t.Fatalf("with a good baseline: %+v", c)
+	}
+	low.Missing = "console_unreachable"
+	l96Replace(&r, low)
+	if c := l96Cell1(t, gradeL96(r), "x-A-stopped-low"); c.Why != "baseline_failed" {
+		t.Fatalf("with a failed baseline: %+v, want baseline_failed", c)
+	}
+}
+
+func TestGradeL96NoConsoleIsNotAPass(t *testing.T) {
+	r := l96PassRun("ceos436")
+	r.HasConsole = false
+	r.Cells = slices.DeleteFunc(r.Cells, func(o l96Obs) bool { return o.Path == "console" })
+	g := gradeL96(r)
+	if g.Verdict != "NOT MEASURED" || g.Why != "no_serial_console" {
+		t.Fatalf("cEOS: verdict %q why %q, want NOT MEASURED no_serial_console", g.Verdict, g.Why)
+	}
+	if c := l96Cell1(t, g, "s-new-stopped"); c.Outcome != "privileged" {
+		t.Fatalf("the SSH cell is still graded: %+v", c)
+	}
+	// A measured SSH failure on a platform with no console is still an answer.
+	l96Replace(&r, l96NotPriv(l96BG("s-new-stopped", "new", "stopped", "ssh")))
+	if g := gradeL96(r); g.Verdict != "FAIL" {
+		t.Fatalf("cEOS with SSH at '>': verdict %q, want FAIL", g.Verdict)
+	}
+}
+
+func TestGradeL96ListsRegressions(t *testing.T) {
+	r := l96PassRun("eos")
+	r.Cells = append(r.Cells,
+		l96BG("s-old-stopped", "old", "stopped", "ssh"),
+		l96BG("c-old-stopped", "old", "stopped", "console"),
+		l96User("u-old-fail", "old", "up", "refused"),
+		l96User("u-old-error", "old", "error", "raised"),
+		l96User("u-old-stopped", "old", "stopped", "raised"),
+	)
+	g := gradeL96(r)
+	if len(g.Regressions) != 0 {
+		t.Fatalf("OLD and NEW both privileged: regressions %v", g.Regressions)
+	}
+	l96Replace(&r, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
+	g = gradeL96(r)
+	if len(g.Regressions) != 1 || !strings.Contains(g.Regressions[0], "stopped") || !strings.Contains(g.Regressions[0], "console") {
+		t.Fatalf("regressions %v, want one naming stopped and console", g.Regressions)
+	}
+	// Answers: FAIL is final, ERROR and unreachable fall through.
+	if len(g.Answers) != 3 {
+		t.Fatalf("answers %v, want one each for FAIL, ERROR and unreachable", g.Answers)
+	}
+	joined := strings.Join(g.Answers, "\n")
+	for _, want := range []string{"FAIL", "ERROR", "unreachable"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("answers %q lack %s", joined, want)
+		}
+	}
+	if !strings.Contains(g.Answers[0], "final") {
+		t.Fatalf("OLD refused S after a FAIL: %q should say it is final", g.Answers[0])
+	}
+	if !strings.Contains(g.Answers[1], "falls through") || !strings.Contains(g.Answers[2], "falls through") {
+		t.Fatalf("answers %v: ERROR and unreachable should fall through", g.Answers)
+	}
+}
+
+func TestL96LevelComesFromShowPrivilege(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int
+	}{
+		{"node#show privilege\nCurrent privilege level is 15\nnode#", 15},
+		{"node>show privilege\r\nCurrent privilege level is 1\r\nnode>", 1},
+		{"node#show privilege\nCurrent privilege level is 7\nnode#", 7},
+		{"node#", -1}, // '#' alone says nothing: IOS XE shows it at any level above 1
+		{"node#show privilege\n% Invalid input detected\nnode#", -1},
+		{"node#show privilege\nCurrent privilege level is 99\nnode#", -1},
+		{"node#show privilege\nCurrent privilege level is\nnode#", -1},
+		{"", -1},
+	}
+	for _, tc := range cases {
+		if got := l96Level(tc.in); got != tc.want {
+			t.Fatalf("l96Level(%q) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestL96LastPromptSkipsLogLines(t *testing.T) {
+	cases := []struct {
+		name, in, want string
+	}{
+		{"user", "Last login: x\nnode>", ">"},
+		{"priv", "node#", "#"},
+		{"config", "node(config)#", "#"},
+		{"trailing_blank", "node>\r\n\r\n", ">"},
+		{"log_after", "node#\n*Dec 18 01:02:03.456: %SYS-5-CONFIG_I: Configured from console\n", "#"},
+		{"percent_log_after", "node>\n%LINEPROTO-5-UPDOWN: Line protocol changed\n", ">"},
+		{"password_prompt", "node>enable\nPassword:", ""},
+		{"login_prompt", "Username:", ""},
+		{"other_node", "other#", ""},
+		{"output_last", "node#show clock\n01:02:03", ""},
+		{"empty", "", ""},
+	}
+	for _, tc := range cases {
+		if got := l96LastPrompt("node", tc.in); got != tc.want {
+			t.Fatalf("%s: l96LastPrompt = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestL96LineShownRefusesATrailingMethod(t *testing.T) {
+	want := "aaa authentication enable default group port49"
+	cases := []struct {
+		show string
+		ok   bool
+	}{
+		{"aaa authentication enable default group port49", true},
+		{"node#show running-config | include aaa authentication enable\naaa authentication enable default group port49\nnode#", true},
+		{"  aaa authentication enable default group port49  \r\n", true},
+		{"aaa authentication enable default group port49 local", false},
+		{"aaa authentication enable default group port49 enable", false},
+		{"aaa authentication enable default group port49 none", false},
+		{"aaa authentication enable default group port4", false},
+		{"aaa authentication enable default group port490", false},
+		{"! aaa authentication enable default group port49", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := l96LineShown(want, tc.show); got != tc.ok {
+			t.Fatalf("l96LineShown(%q) = %v, want %v", tc.show, got, tc.ok)
+		}
+	}
+	if l96LineShown("", "anything\n\n") {
+		t.Fatal("an empty want matched")
+	}
+}
+
+func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
+	files := map[string][]string{
+		"arista_eos.cfg":      {"eos", "ceos436"},
+		"arista_eos-tls.cfg":  {"eos", "ceos436"},
+		"cisco_iosxe.cfg":     {"iosxe", "iosxe1718"},
+		"cisco_iosxe-tls.cfg": {"iosxe", "iosxe1718"},
+	}
+	for name, platforms := range files {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "aaa authentication enable") {
+				found = append(found, strings.TrimSpace(line))
+			}
+		}
+		if len(found) != 1 {
+			t.Fatalf("%s: %d enable lines, want 1", name, len(found))
+		}
+		for _, p := range platforms {
+			if got := l96EnableLine(p, "old"); got != found[0] {
+				t.Fatalf("%s on %s: OLD is %q, the file has %q", name, p, got, found[0])
+			}
+			// Task 7 pins NEW to the files once they change; until then NEW must at least be OLD minus its last method.
+			if nw := l96EnableLine(p, "new"); nw != "aaa authentication enable default group port49" {
+				t.Fatalf("%s: NEW is %q", p, nw)
+			}
+		}
+	}
+}
+
+func TestL96EnableLineForms(t *testing.T) {
+	for _, p := range []string{"eos", "ceos436", "iosxe", "iosxe1718"} {
+		if l96EnableLine(p, "new+A") != l96EnableLine(p, "new") || l96EnableLine(p, "new+B") != l96EnableLine(p, "new") {
+			t.Fatalf("%s: a candidate changes the console, not the enable line", p)
+		}
+		if l96EnableLine(p, "local") != "aaa authentication enable default local" &&
+			l96EnableLine(p, "local") != "aaa authentication enable default enable" {
+			t.Fatalf("%s: local form %q", p, l96EnableLine(p, "local"))
+		}
+		if l96EnableLine(p, "bogus") != "" {
+			t.Fatalf("%s: unknown lines gave a line", p)
+		}
+	}
+	if l96EnableLine("nxos", "old") != "" {
+		t.Fatal("unknown platform gave a line")
+	}
+}
+
+func TestL96CandidateLines(t *testing.T) {
+	setA, undoA := l96CandidateLines("A")
+	if len(setA) == 0 || len(undoA) == 0 {
+		t.Fatal("candidate A is empty")
+	}
+	if !slices.Contains(setA, "line con 0") || !strings.Contains(strings.Join(setA, "\n"), "privilege level 15") {
+		t.Fatalf("A set %v", setA)
+	}
+	setB, undoB := l96CandidateLines("B")
+	for _, want := range []string{
+		"aaa authorization console",
+		"aaa authorization exec CONSOLE local",
+		"aaa authorization commands 1 CONSOLE local",
+		"aaa authorization commands 7 CONSOLE local",
+		"aaa authorization commands 15 CONSOLE local",
+		"line con 0",
+	} {
+		if !slices.Contains(setB, want) {
+			t.Fatalf("B set lacks %q: %v", want, setB)
+		}
+	}
+	// Every undo line negates a set line, so the device ends as it began.
+	for _, u := range append(slices.Clone(undoA), undoB...) {
+		if u == "line con 0" || u == "exit" {
+			continue
+		}
+		if !strings.HasPrefix(strings.TrimSpace(u), "no ") {
+			t.Fatalf("undo line %q does not start with no", u)
+		}
+	}
+	if s, u := l96CandidateLines("C"); s != nil || u != nil {
+		t.Fatal("unknown candidate returned lines")
+	}
+}
