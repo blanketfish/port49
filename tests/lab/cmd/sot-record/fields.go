@@ -355,7 +355,8 @@ func (r *recorder) follow(rd read, auth string) []exchange {
 }
 
 // difference is what a permission run's answer lacks beside the superuser's: each path (a list's
-// elements share one, "[]") with how many times it is missing, null, empty, changed or extra.
+// elements share one, "[]") with how many times it is missing, null, empty, changed or extra. A last_updated that moved
+// is left out: a background job may save an object between two reads.
 func difference(want, got json.RawMessage) map[string]map[string]int {
 	var w, g any
 	if json.Unmarshal(want, &w) != nil || json.Unmarshal(got, &g) != nil {
@@ -423,6 +424,7 @@ func difference(want, got json.RawMessage) map[string]map[string]int {
 			add(path, "null")
 		case g == "":
 			add(path, "empty")
+		case strings.HasSuffix(path, ".last_updated"):
 		default:
 			add(path, "changed")
 		}

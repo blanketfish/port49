@@ -89,6 +89,21 @@ func TestAQueryIsAskedAgainWithoutWhatWasRefused(t *testing.T) {
 	}
 }
 
+// A background job may save an object between two reads, as Nautobot 1.6 does after a custom field is made. Only the time
+// then differs, and no permission hid anything. A time that is missing still counts.
+func TestDifferenceLeavesOutATimeThatMoved(t *testing.T) {
+	want := json.RawMessage(`{"results":[{"id":1,"last_updated":"2026-12-18T16:10:07Z"}]}`)
+	for got, n := range map[string]int{
+		`{"results":[{"id":1,"last_updated":"2026-12-18T16:10:11Z"}]}`: 0,
+		`{"results":[{"id":1,"last_updated":null}]}`:                   1,
+		`{"results":[{"id":1}]}`:                                       1,
+	} {
+		if d := difference(want, json.RawMessage(got)); len(d) != n {
+			t.Errorf("%s: %v", got, d)
+		}
+	}
+}
+
 func TestDifferenceNamesWhatAPermissionHides(t *testing.T) {
 	want := `{"count":2,"results":[{"id":1,"name":"a","tenant":{"slug":"blue"},"tags":[{"id":7}]},{"id":2,"name":"b","tenant":null,"tags":[]}]}`
 	for _, c := range []struct {
