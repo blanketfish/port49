@@ -375,7 +375,7 @@ func TestL97OpeningFactsSayWhatTheRunCovers(t *testing.T) {
 	if strings.Contains(xe, "and decides the row, with a pass") {
 		t.Errorf("the safer order is not the only thing that decides the row: %q", xe)
 	}
-	if !strings.Contains(l97ReadingNote, "on EOS, and in IOS XE's s-* cells, a PASS means") {
+	if !strings.Contains(l97ReadingNote, "and in IOS XE's s-* cells, a PASS means") {
 		t.Errorf("the reading note says a PASS means not open on EOS only: %q", l97ReadingNote)
 	}
 	eos := l97OpeningFact(false)
@@ -616,5 +616,57 @@ func TestL97EOSOpeningFactNamesTheNewCells(t *testing.T) {
 		if !strings.Contains(eos, want) {
 			t.Errorf("the EOS opening fact lacks %q: %q", want, eos)
 		}
+	}
+}
+
+// Review of 1a0cb615, wording fixes.
+
+func TestL97EOSFinishingFactsAreTrue(t *testing.T) {
+	if strings.Contains(l97EOSSetFact, "is not repeated here") || !strings.Contains(l97EOSSetFact, "repeat part of it, as the control for this run's refusals") {
+		t.Errorf("k-* repeats EL with the password set: %q", l97EOSSetFact)
+	}
+	if !strings.Contains(l97EOSSetFact, "L96-arista_eos.md (cells x-EL-*) has the full measurement of EL with the enable password set") {
+		t.Errorf("%q", l97EOSSetFact)
+	}
+	if strings.Contains(l97EOSNeverSetFact, "is the only one typed") || !strings.Contains(l97EOSNeverSetFact, "In the cells run with no enable password set, the only answer typed at a password prompt is an empty one") {
+		t.Errorf("k-bg* and k-low* type a right and a wrong one: %q", l97EOSNeverSetFact)
+	}
+}
+
+func TestL97ReadingNoteNamesTheCellsWherePassMeansNotOpen(t *testing.T) {
+	for _, want := range []string{"on EOS's n-*, u-*, o-*, w-* and z-* cells, and in IOS XE's s-* cells, a PASS means", "The opening fact says what PASS means in the others."} {
+		if !strings.Contains(l97ReadingNote, want) {
+			t.Errorf("the reading note lacks %q", want)
+		}
+	}
+}
+
+func TestL97EOSOpeningFactListsEveryGroupOfCells(t *testing.T) {
+	eos := l97OpeningFact(false)
+	for _, want := range []string{
+		"the control, a right and a wrong password under EL (k-bg*, k-low*)", "an empty answer typed by the level-1 account on the console under EL, which must be refused (k-empty-*)",
+		"the login line alone (v1-*)", "then on EL and EC, the console in n-* and a port49 user over SSH in u-*; also both console lines off (w-*), the login line alone (v0-*) and, when a cell opened, the closers (z-*)",
+		"in k-bg*, that the right password raised `enable`; in k-low*, that a wrong one was refused;", "in k-empty-*, that the empty answer was refused;",
+	} {
+		if !strings.Contains(eos, want) {
+			t.Errorf("the EOS opening fact lacks %q", want)
+		}
+	}
+	if strings.Contains(eos, "two things under EL") || strings.Contains(eos, "enable secret") {
+		t.Errorf("EOS has an enable password, one word for one thing: %q", eos)
+	}
+}
+
+func TestL97NotMeasuredLineNamesTheIOSXECellsLeftOut(t *testing.T) {
+	got := l97NotMeasuredFact(true)
+	want := "s-old, s-new and s-newB in those two states; s-defB in those two states; s-def on the console with port49d answering ERROR; the remedy (rm-*) with port49d answering ERROR; the old order (p-*) with port49d answering ERROR;"
+	if !strings.Contains(got, want) {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestL97LocalFactPlacesEveryConsoleCell(t *testing.T) {
+	if !strings.Contains(l97LocalFact, "fb-Fs3 to Fs6, fl-*, fo-* and rm-* cell, and every s-* cell on the console") {
+		t.Errorf("%q", l97LocalFact)
 	}
 }
