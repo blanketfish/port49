@@ -75,7 +75,6 @@ func TestCheckServicesBypasses(t *testing.T) {
 		"set system services netconf ssh port 830",
 		"set system services netconf rfc-compliant",
 		"set system services ftp",
-		"set system services SSH",
 		"set system services \"netconf\"",
 		"set system services \"ssh telnet\"",
 		"set \"system\" services netconf ssh",
@@ -441,7 +440,6 @@ func TestCheckServicesAllowlistUnderTheEntryDeny(t *testing.T) {
 		"set system services dhcp-foo",
 		"set system services ftpx",
 		"set system services subscriber-management-helperx",
-		"set system services DNS",
 		`set system services "dns proxy"`,
 		"set logical-systems ls1 system services service-deployment",
 		"set tenants t1 system services service-deployment",
@@ -564,25 +562,26 @@ func TestCheckServicesFindingsArePlain(t *testing.T) {
 		line string
 		want []string
 	}{
-		{d11, "set system services netconf ssh", []string{"NETCONF is turned on.", "can get around", "Turn NETCONF off"}},
-		{d11, "set system services rest http", []string{"REST is turned on.", "might get around", "Turn REST off"}},
-		{d11, "set system services frobnicate", []string{"`frobnicate` is turned on.", "Turn `frobnicate` off"}},
-		{d11, "set services rest control", []string{"REST is configured on this line.", "Remove it."}},
+		{d11, "set system services netconf ssh", []string{"NETCONF is turned on. port49's command denies don't apply " +
+			"there, so a restricted user can run what a deny should have stopped, within their login class's " +
+			"permissions.", "manage the device over SSH, then turn NETCONF off by deleting it"}},
+		{d11, "set system services rest http", []string{"REST is turned on.", "might get around", "turn REST off"}},
+		{d11, "set system services frobnicate", []string{"`frobnicate` is turned on.", "turn `frobnicate` off"}},
 		{d11, "set system services ssh sftp-server", []string{"SSH option `sftp-server` is on.",
-			"Remove it from `system services ssh`"}},
+			"Delete that option and leave SSH on", "no login you need depends on it"}},
 		{d11, "set system services telnet frobnicate", []string{"Telnet option `frobnicate` is on.",
-			"Remove it from `system services telnet`"}},
+			"Delete that option and leave Telnet on"}},
+		{d11, `set system services ssh "a b"`, []string{"The SSH option on this line is on."}},
 		{d11, `set system services "dns proxy"`, []string{"The service on this line is turned on."}},
 		{d11, "set system services Hiddenéx", []string{"The service on this line is turned on."}},
-		{d12, "set system services web-management https", []string{"J-Web (`web-management`) is turned on.",
-			"port49 hasn't confirmed that its restrictions apply over J-Web", "a restricted user might get around them",
-			"Turn J-Web off."}},
+		{d12, "set system services web-management https", []string{"J-Web (`web-management`) is turned on. port49 " +
+			"hasn't confirmed that its restrictions apply over J-Web, so a restricted user might get around them " +
+			"there. Check that you can manage the device over SSH, then turn J-Web off by deleting it: a " +
+			"deactivated service still counts."}},
 		{d12, "set system services xnm-ssh", []string{"The XML API over SSH (`xnm-ssh`) is turned on.",
-			"Turn the XML API over SSH off."}},
-		{d12, "set system extension-service application file a.py", []string{
-			"JET (`extension-service`) is configured on this line.", "Remove it."}},
+			"turn the XML API over SSH off"}},
 		{d12, "set system services service-deployment", []string{"`service-deployment` is turned on",
-			"doesn't know whether", "Turn it off.", "add it to the allowed list"}},
+			"doesn't know whether", "turn it off", "add it to the allowed list"}},
 	} {
 		f, err := CheckServices(c.d, []byte(version+c.line+"\n"))
 		if err != nil || len(f) != 1 {
@@ -602,6 +601,119 @@ func TestCheckServicesFindingsArePlain(t *testing.T) {
 	}
 }
 
+// A line outside `system services` is matched only by a word in it, which may
+// be a name the operator chose: a firewall filter or a user named rest. The
+// finding says what it saw and gives the advice for each case, never that the
+// service is on or that the line must go (review I2).
+func TestCheckServicesSaysWhatAMatchedWordMightBe(t *testing.T) {
+	for set, word := range map[string][]string{
+		"1.1.0": {"rest", "web-management"},
+		"1.2.0": {"web-management"},
+		"1.3.0": {"web-management"},
+	} {
+		s, _ := Set(set)
+		for _, w := range word {
+			for _, line := range []string{
+				"set firewall family inet filter " + w + " term a then reject",
+				"set system login user " + w + " class p49-remote",
+				"set services " + w + " control",
+			} {
+				f, err := CheckServices(s["juniper_junos"], []byte("set version 1\n"+line+"\n"))
+				if err != nil || len(f) != 1 {
+					t.Errorf("%s %s: %+v %v", set, line, f, err)
+					continue
+				}
+				says := f[0].Says
+				if !strings.HasPrefix(says, "This line contains the word `"+w+"`, which can turn on ") ||
+					!strings.Contains(says, "If it is only a name you chose, rename it") {
+					t.Errorf("%s %s: %q", set, line, says)
+				}
+				for _, no := range []string{"Remove it", "is turned on", "is configured"} {
+					if strings.Contains(says, no) {
+						t.Errorf("%s %s: %q says %q", set, line, says, no)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A service or option the check allows, spelled with capitals Junos never
+// prints, still fails: the capture was edited. The finding says to capture
+// again, and never to turn the operator's own SSH off (review I3).
+func TestCheckServicesSaysACapitalizedServiceWasEdited(t *testing.T) {
+	for set, lines := range map[string][]string{
+		"1.1.0": {"SSH", "Telnet connection-limit 5", "ssh Root-Login deny"},
+		"1.2.0": {"SSH", "TELNET", "REST http", "Netconf ssh", "DNS"},
+		"1.3.0": {"SSH", "TELNET", "REST http"},
+	} {
+		s, _ := Set(set)
+		for _, l := range lines {
+			line := "set system services " + l
+			f, err := CheckServices(s["juniper_junos"], []byte("set version 1\n"+line+"\n"))
+			if err != nil || len(f) != 1 {
+				t.Errorf("%s %s: %+v %v", set, line, f, err)
+				continue
+			}
+			says := f[0].Says
+			if !strings.Contains(says, "so this capture was edited") || !strings.Contains(says, ConfigCapture) ||
+				strings.Contains(says, "off") || strings.Contains(strings.ToLower(says), "delet") {
+				t.Errorf("%s %s: %q", set, line, says)
+			}
+		}
+	}
+}
+
+// Under set 1.1.0 the five services a later set passes get a second remedy,
+// the move to it; no other service does, since the move would not pass it
+// (review I4).
+func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
+	s11, _ := Set("1.1.0")
+	s13, _ := Set("1.3.0")
+	for _, svc := range []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh", "xnm-ssh",
+		"web-management", "extension-service", "dhcp-local-server", "ftp", "service-deployment"} {
+		capture := []byte("set version 1\nset system services " + svc + "\n")
+		f, err := CheckServices(s11["juniper_junos"], capture)
+		if err != nil || len(f) != 1 {
+			t.Errorf("%s: %+v %v", svc, f, err)
+			continue
+		}
+		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to 1.3.0")
+		want := slices.Contains([]string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}, svc)
+		if offers != want {
+			t.Errorf("%s: offers the newer set %v, want %v: %q", svc, offers, want, f[0].Says)
+		}
+		if after, err := CheckServices(s13["juniper_junos"], capture); offers && (err != nil || len(after) != 0) {
+			t.Errorf("%s: offered set 1.3.0, which does not pass it: %+v %v", svc, after, err)
+		}
+	}
+}
+
+// The four pass in every form a capture may write them, under both sets that
+// send the deny, and none hides a group line (review M7).
+func TestCheckServicesPassesTheFourInEveryForm(t *testing.T) {
+	for _, set := range []string{"1.2.0", "1.3.0"} {
+		s, _ := Set(set)
+		d := s["juniper_junos"]
+		for _, line := range []string{
+			"set tenants t1 system services rest http",
+			`set system services "rest" http`,
+			"set SYSTEM SERVICES rest http",
+			"set  system\tservices   xnm-ssl",
+			"deactivate system services outbound-ssh",
+			"set system services rest http\ndeactivate system services rest",
+		} {
+			if f, err := CheckServices(d, []byte("set version 1\n"+line+"\n")); len(f) != 0 || err != nil {
+				t.Errorf("%s %q: %+v %v", set, line, f, err)
+			}
+		}
+		if _, err := CheckServices(d, []byte("set version 1\nset system services rest http\nset apply-groups g\n")); err == nil ||
+			!strings.HasPrefix(err.Error(), "line 3 ") {
+			t.Errorf("%s: a group line beside rest: %v", set, err)
+		}
+	}
+}
+
 // A refusal of the capture says why the line cannot be read and what to
 // capture instead, in the operator's words.
 func TestCheckServicesRefusalsArePlain(t *testing.T) {
@@ -611,7 +723,7 @@ func TestCheckServicesRefusalsArePlain(t *testing.T) {
 		"set system services telnet\vnetconf": "has a character a set-form line never has",
 		"set system services \"netconf":       "has a quote that doesn't open or close where a word does",
 		"netconf { ssh; }":                    "isn't a set, deactivate or protect statement",
-		"set apply-groups g":                  "defines or applies a configuration group",
+		"set apply-groups g":                  "looks like it defines or applies a configuration group",
 	} {
 		_, err := CheckServices(d, []byte(clean+bad+"\n"))
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "Capture the") {

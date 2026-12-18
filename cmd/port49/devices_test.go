@@ -29,8 +29,9 @@ func TestCheckConfigFindsACollisionAndAForbiddenLine(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
-		`COLLISION: ` + cfg + `:3: a device-local account "noc" has the same name port49 uses for subject noc on ` +
-			`leaf-01, so a login to that local account is authorized by port49 as if it were noc. Rename the local account`,
+		`COLLISION: ` + cfg + `:3: a device-local account "noc" has the same name port49 uses for the user or ` +
+			`service noc on leaf-01, so a login to that local account may get port49's access for that name. Rename the ` +
+			`local account. If it is your break-glass account, create the new one and test it before you delete the old one`,
 		`CONFIG: ` + cfg + `:4: aaa authorization commands all default group port49 none: the command authorization ` +
 			`list ends in none or if-authenticated, so when port49 can't answer, an operator session at level 15 can ` +
 			`run every command. End the list in local`,
@@ -422,9 +423,9 @@ func TestCheckConfigNamesSubjectsWhoseUsernameIsTheDirectorys(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
-		"note: subject oncall can log in to leaf-01, but its usernames come from its directory entries, so they " +
+		"note: the port49 group or service oncall can log in to leaf-01, but its usernames come from its directory entries, so they " +
 			"were not checked for collisions\n",
-		"note: subject oxidized can log in to leaf-01, but its usernames come from its directory entries, so they " +
+		"note: the port49 group or service oxidized can log in to leaf-01, but its usernames come from its directory entries, so they " +
 			"were not checked for collisions\n",
 		"2 usernames served on leaf-01 (arista_eos), 0 findings\n",
 	} {

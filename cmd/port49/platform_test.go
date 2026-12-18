@@ -900,6 +900,32 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		!strings.Contains(out.String(), "SERVICE: "+device+":") {
 		t.Fatalf("netconf: code %d\n%s%s", code, out.String(), errb.String())
 	}
+	// The finding's second remedy is the command it prints: run as written,
+	// with the files filled in and --write, it makes the same capture pass.
+	_, cmd, ok := strings.Cut(out.String(), "port49 platform upgrade ")
+	cmd, _, closed := strings.Cut(cmd, " shows what changes")
+	if !ok || !closed {
+		t.Fatalf("no upgrade command in:\n%s", out.String())
+	}
+	upgrade := []string{"platform", "upgrade"}
+	for _, w := range strings.Fields(strings.Replace(strings.Replace(cmd, "--policy FILE", "--policy "+pol, 1),
+		"--inventory FILE", "--inventory "+inv, 1)) {
+		upgrade = append(upgrade, w)
+	}
+	out.Reset()
+	if code := run(upgrade, &out, &errb); code != 0 {
+		t.Fatalf("%q: code %d\n%s%s", upgrade, code, out.String(), errb.String())
+	}
+	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 {
+		t.Fatalf("the upgrade without --write changed the policy: code %d", code)
+	}
+	if code := run(append(upgrade, "--write"), &out, &errb); code != 0 {
+		t.Fatalf("--write: code %d\n%s%s", code, out.String(), errb.String())
+	}
+	out.Reset()
+	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
+		t.Fatalf("netconf after the upgrade: code %d\n%s%s", code, out.String(), errb.String())
+	}
 }
 
 // Under set 1.2.0, NETCONF no longer fails check-config, because the reply

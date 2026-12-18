@@ -191,12 +191,13 @@ var uidLine = regexp.MustCompile(`^set system login user \S+ uid [0-9]+$`)
 // templateDriftSays is what a line under a template the reference does not
 // write means. The inherited capture cannot say which group brought a line,
 // so it points at the curly form, which does (L57; decision 44 ruling 7).
-const templateDriftSays = "port49's reference has no such line under this template login class or user. It " +
-	"changes what everyone on that template can run, or lets the template's account log in locally. If a " +
-	"configuration group adds it, `show configuration system login | display inheritance` names the group on " +
-	"each inherited line (## '...' was inherited from group '...'): remove the line from that group, or narrow " +
-	"the group's wildcard so it skips the p49- templates (loading the reference won't clear it). Otherwise load " +
-	"`port49 platform export --classes`, which replaces the template"
+const templateDriftSays = "this line changes a port49 template login class or user in a way port49's reference " +
+	"doesn't. It can change what everyone on that template can run, or let the template's account log in locally. " +
+	"If a configuration group adds it, `show configuration system login | display inheritance` names the group on " +
+	"each inherited line (## '...' was inherited from group '...'): narrow the group's wildcard so it skips the " +
+	"p49- templates. Remove the line from the group only if no other login, break-glass included, needs it. " +
+	"Loading the reference won't clear a group's line. Otherwise load `port49 platform export --classes`, which " +
+	"replaces the template"
 
 // TemplateDrift reads a projected platform's device configuration, as
 // ConfigCapture prints it, against ReferenceClasses: every reference set line

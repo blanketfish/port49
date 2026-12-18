@@ -183,18 +183,26 @@ func ShippedConfigCheck(c ConfigCheck) bool {
 var plainSays = map[string]string{
 	`^aaa authorization commands \d+ default .*\b(none|if-authenticated)\s*$`: "the command authorization list ends " +
 		"in none or if-authenticated, so when port49 answers with an error or can't be reached, the device allows " +
-		"every command at that level. End the list in local (tests/lab/results/L4-error-cisco_iosxe.md)",
+		"every command at that level. End the list in local, after checking that your break-glass account is a local " +
+		"account that may run the commands you need (tests/lab/results/L4-error-cisco_iosxe.md)",
 	`^aaa authorization commands \S+ default .*\b(none|if-authenticated)\s*$`: "the command authorization list ends " +
 		"in none or if-authenticated, so when port49 can't answer, an operator session at level 15 can run every " +
-		"command. End the list in local",
+		"command. End the list in local, after checking that your break-glass account is a local account that may " +
+		"run the commands you need",
 	`^aaa authorization (config-)?commands default .*\b(none|if-authenticated)\s*$`: "the command authorization list " +
 		"ends in none or if-authenticated, so when port49 can't answer, an operator session can run every " +
-		"command. End the list in local",
+		"command. End the list in local, after checking that your break-glass account is a local account that may " +
+		"run the commands you need",
 	`^aaa authentication enable default .*\b(local|enable)\s*$`: "the enable list falls back to a local enable " +
 		"secret, so someone who reaches enable that way gets the level port49 granted their username without " +
-		"port49 checking it. Take local and enable off the end of the list",
-	`authentication-order .*\bpassword\b`: "authentication-order includes password, so a user port49 denies can " +
-		"still log in with a local password. Set authentication-order to tacplus alone " +
+		"port49 checking it. Before you take local or enable off the end of the list, confirm that your break-glass " +
+		"account reaches privileged mode without `enable`, both over SSH and on the console: with port49 down, " +
+		"expect `enable` not to work",
+	`authentication-order .*\bpassword\b`: "this line lists password in an authentication-order. If it is `system " +
+		"authentication-order`, a user port49 denies can still log in with a local password. Check that your " +
+		"break-glass account has a password set, then run `delete system authentication-order` and then `set " +
+		"system authentication-order tacplus`, in one commit: `set` alone adds to the list and leaves password " +
+		"there. If it is another list, such as an access profile's, those commands don't change it " +
 		"(tests/lab/results/L4-juniper_*.md)",
 	`^set\s+system\s+login\s+class\s+p49-remote\s+permissions\b`: "the p49-remote login class has permissions. " +
 		"Every port49 session lands in that class and gets them, which port49 never granted " +

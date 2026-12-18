@@ -96,11 +96,12 @@ const ConfigCapture = `show configuration | display set | display inheritance`
 
 // notInheritedWhy is why a capture with a group line is refused, after the
 // line's number. It quotes nothing of the line.
-const notInheritedWhy = "defines or applies a configuration group. A capture taken with `display inheritance` " +
-	"never shows that, so this one was taken without it, and what each group adds was not expanded where it " +
-	"lands, so check-config can't check it. If you did use `display inheritance`, the device has a group " +
-	"application that is deactivated or protected: remove that application (if it's protected, unprotect it and " +
-	"remove it), then capture again. If a value on this line is spelled apply-groups, display set prints it bare " +
+const notInheritedWhy = "looks like it defines or applies a configuration group. A capture taken with `display " +
+	"inheritance` never shows that, so this one was probably taken without it, and what each group adds was not " +
+	"expanded where it lands, so check-config can't check it. If you did use `display inheritance`, the device " +
+	"has a group application that is deactivated or protected. Check that no login you need, break-glass " +
+	"included, comes from that group, then remove that application (if it's protected, unprotect it and remove " +
+	"it), then capture again. If a value on this line is spelled apply-groups, display set prints it bare " +
 	"and it reads the same way: rename it"
 
 // groupSign reports whether a statement shows its capture was taken without
@@ -146,8 +147,9 @@ func NetconfForbidden(d Dialect) bool { return RPCServicesChecked(d) && len(d.RP
 // have no cell, so they stay findings as unmeasured (decision 44 ruling 6).
 // L59 measured the entry deny closing rest, xnm-clear-text, xnm-ssl and
 // outbound-ssh on both images (tests/lab/results/L59-juniper_*.md), so those
-// four pass under `system services`, as NETCONF does (entryServices; ruling 6
-// as amended 2026-12-17).
+// four pass wherever they are written: under `system services`, as NETCONF
+// does (entryServices; ruling 6 as amended 2026-12-17), and elsewhere, since
+// their words are not on this list.
 var rpcPastEntryDeny = []string{"web-management", "extension-service", "xnm-ssh"}
 
 // entryServices are the only services under `system services` a checked
@@ -241,46 +243,80 @@ func upper(s string) string {
 	return string(unicode.ToUpper(r)) + s[n:]
 }
 
+// offSays is the remedy for a service that must go: the operator checks
+// their own way in first, since the service may be it. A deactivated
+// service's `set` line is printed too, and an activate turns it back on.
+func offSays(again string) string {
+	return " Check that you can manage the device over SSH, then turn " + again + " off by deleting it: a " +
+		"deactivated service still counts."
+}
+
+// closedByTheEntryDeny are the services a set that sends the entry deny
+// passes and set 1.1.0 does not: the lab measured the deny closing each
+// (entryServices).
+var closedByTheEntryDeny = []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}
+
 // servicesSays is a finding under a set that sends no entry deny (set 1.1.0):
-// only SSH and Telnet may be on. NETCONF's reach past a deny was measured
-// (tests/lab/results/L12-netconf-juniper_*.md); any other service's is
-// assumed.
-func servicesSays(svc word, enabled bool) string {
+// only SSH and Telnet may be on. L12 measured that a command deny does not
+// bind a NETCONF RPC, while the login class's permissions do
+// (tests/lab/results/L12-netconf-juniper_*.md); any other service's reach is
+// unmeasured.
+func servicesSays(svc word) string {
 	name, again := serviceName(svc)
 	why := "port49 hasn't confirmed that its restrictions apply there, so a restricted user might get around them."
 	if svc.keyword("netconf") {
-		why = "port49's restrictions don't apply there, so a restricted user can get around them."
+		why = "port49's command denies don't apply there, so a restricted user can run what a deny should have " +
+			"stopped, within their login class's permissions."
 	}
-	if !enabled {
-		return upper(name) + " is configured on this line. " + why + " Remove it."
+	says := upper(name) + " is turned on. " + why + offSays(again) + " With the platform set this policy uses, only " +
+		"SSH and Telnet may be on."
+	if slices.ContainsFunc(closedByTheEntryDeny, svc.keyword) {
+		// The command carries no backticks: the output redactor reads a
+		// quoted span's words and hides the version (RedactQuoted).
+		says += " To keep " + again + " on, move the policy to a newer platform set, where port49 closes it for " +
+			"users whose command denies it would get around. On a workstation with the policy, port49 platform " +
+			"upgrade --policy FILE --inventory FILE --to " + DefaultSet + " shows what changes, and --write makes the move. " +
+			"If a platforms: block sets rpc_entry_denies to [], take that out too."
 	}
-	return upper(name) + " is turned on. " + why + " Turn " + again + " off: with the platform set this policy " +
-		"uses, only SSH and Telnet may be on."
+	return says
 }
 
 // optionSays is a finding for a statement under SSH or Telnet that is not
-// one of its known options.
+// one of its known options. Only the option goes: the service may be the
+// operator's own way in.
 func optionSays(svc, option word) string {
 	name, _ := serviceName(svc)
-	opt := "an option"
+	opt := "the " + name + " option on this line"
 	if !option.value && plainWord.MatchString(option.text) {
-		opt = "option `" + option.text + "`"
+		opt = name + " option `" + option.text + "`"
 	}
-	return upper(name+" "+opt) + " is on. port49 allows only the " + name + " options it knows keep a session on " +
-		"the command line, and this isn't one, so a restricted user might get around port49's restrictions through " +
-		"it. Remove it from `system services " + strings.ToLower(svc.text) + "`."
+	return upper(opt) + " is on. port49 allows only the " + name + " options it knows keep a session on the command " +
+		"line, and this isn't one, so a restricted user might get around port49's restrictions through it. Delete " +
+		"that option and leave " + name + " on, after checking that no login you need depends on it."
 }
 
 // entrySays is a finding under a set that sends the entry deny for a service
 // no lab run measured it closing (rpcPastEntryDeny; decision 44 ruling 6).
-func entrySays(svc word, enabled bool) string {
+func entrySays(svc word) string {
 	name, again := serviceName(svc)
-	if !enabled {
-		return upper(name) + " is configured on this line. port49 hasn't confirmed that its restrictions apply " +
-			"over " + again + ", so a restricted user might get around them there. Remove it."
-	}
 	return upper(name) + " is turned on. port49 hasn't confirmed that its restrictions apply over " + again +
-		", so a restricted user might get around them there. Turn " + again + " off."
+		", so a restricted user might get around them there." + offSays(again)
+}
+
+// wordSays is a finding for a line outside `system services` that holds a
+// service's word. Only the word was matched, and it may be a name the
+// operator chose, a firewall filter's or a user's, so the finding says what
+// each case needs and claims neither.
+func wordSays(w word) string {
+	k := strings.ToLower(w.text)
+	name := serviceNames[k]
+	if s, ok := shortNames[k]; ok {
+		name = s
+	}
+	return "This line contains the word `" + k + "`, which can turn on " + name + ". port49 hasn't confirmed that " +
+		"its restrictions apply there, so a restricted user might get around them. If this line turns " + name +
+		" on, check that you can manage the device over SSH, then delete it. If it is only a name you chose, rename " +
+		"it everywhere the configuration uses it: check-config can't tell the two apart."
 }
 
 // unlistedSays is a finding under a set that sends the entry deny for a
@@ -288,8 +324,23 @@ func entrySays(svc word, enabled bool) string {
 func unlistedSays(svc word) string {
 	name, _ := serviceName(svc)
 	return upper(name) + " is turned on, and port49 doesn't know whether its restrictions apply over it, so a " +
-		"restricted user might get around them there. Turn it off. If it carries no logins or management " +
+		"restricted user might get around them there." + offSays("it") + " If it carries no logins or management " +
 		"sessions, open a port49 issue to add it to the allowed list."
+}
+
+// capitalized reports whether w is a word of allowed in capitals: the check
+// compares exactly, as Junos prints it, so it fails closed on one.
+func capitalized(w word, allowed []string) bool {
+	return !w.value && !slices.Contains(allowed, w.text) && slices.ContainsFunc(allowed, w.keyword)
+}
+
+// editedSays is a finding for an allowed word spelled in capitals, which
+// Junos never prints. The service itself is allowed, so the remedy is a new
+// capture.
+func editedSays(w word) string {
+	return "This line spells `" + strings.ToLower(w.text) + "` as `" + w.text + "`. Junos never prints it with " +
+		"capitals, so this capture was edited, and check-config can't rely on it. Leave the service as it is and " +
+		"capture the configuration again with `" + ConfigCapture + "`."
 }
 
 // CheckServices reads a device's configuration, as ConfigCapture prints it,
@@ -367,13 +418,23 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 		entry := !NetconfForbidden(d)
 		underServices := len(path) >= 3 && path[0].keyword("system") && path[1].keyword("services")
 		offList, badOption := false, false
+		// edited is the allowed word the line spells in capitals, if any.
+		var edited *word
 		if underServices {
 			if entry {
 				offList = path[2].value || !slices.Contains(entryServices, path[2].text)
+				if capitalized(path[2], entryServices) {
+					edited = &path[2]
+				}
 			} else {
 				options, ok := cliServices[path[2].text]
 				offList = path[2].value || !ok
 				badOption = !offList && len(path) >= 4 && (path[3].value || !slices.Contains(options, path[3].text))
+				if capitalized(path[2], []string{"ssh", "telnet"}) {
+					edited = &path[2]
+				} else if badOption && capitalized(path[3], options) {
+					edited = &path[3]
+				}
 			}
 		}
 		anywhere := rpcAnywhere
@@ -383,16 +444,18 @@ func CheckServices(d Dialect, config []byte) ([]ConfigFinding, error) {
 		i := slices.IndexFunc(words, func(w word) bool { return slices.ContainsFunc(anywhere, w.keyword) })
 		var says string
 		switch {
-		case entry && i >= 0:
-			says = entrySays(words[i], underServices && path[2].keyword(words[i].text))
+		case edited != nil:
+			says = editedSays(*edited)
+		case entry && underServices && slices.ContainsFunc(anywhere, path[2].keyword):
+			says = entrySays(path[2])
 		case entry && offList:
 			says = unlistedSays(path[2])
 		case offList:
-			says = servicesSays(path[2], true)
+			says = servicesSays(path[2])
 		case badOption:
 			says = optionSays(path[2], path[3])
 		case i >= 0:
-			says = servicesSays(words[i], underServices && path[2].keyword(words[i].text))
+			says = wordSays(words[i])
 		default:
 			return
 		}

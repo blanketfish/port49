@@ -281,8 +281,9 @@ func (c checkRun) one(device, file string) int {
 		if subject, ok := served[username.Canonical(strings.Trim(a.Name, `"`))]; ok {
 			failed++
 			fmt.Fprintf(stdout, "COLLISION: %s:%d: a device-local account %q has the same name port49 uses for "+
-				"subject %s on %s, so a login to that local account is authorized by port49 as if it were %s. Rename "+
-				"the local account\n", file, a.Line, a.Name, subject, device, subject)
+				"the user or service %s on %s, so a login to that local account may get port49's access for that name. "+
+				"Rename the local account. If it is your break-glass account, create the new one and test it before "+
+				"you delete the old one\n", file, a.Line, a.Name, subject, device)
 		}
 	}
 	for _, f := range findings {
@@ -326,7 +327,7 @@ func (c checkRun) one(device, file string) int {
 			"(no device_config or config_checks)\n", d.Platform)
 	}
 	for _, g := range groups {
-		fmt.Fprintf(stdout, "note: subject %s can log in to %s, but its usernames come from its directory entries, "+
+		fmt.Fprintf(stdout, "note: the port49 group or service %s can log in to %s, but its usernames come from its directory entries, "+
 			"so they were not checked for collisions\n", g, device)
 	}
 	fmt.Fprintf(stdout, "%d local accounts, %d usernames served on %s (%s), %d findings\n", len(accounts), len(served),
