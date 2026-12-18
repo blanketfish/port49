@@ -241,13 +241,19 @@ for its signing key, find out who replaced the key. If nobody did, someone else 
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
-Nothing tells you about a new device that someone added without permission, also at an address that a removed device had.
-The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
+Replacing a switch under a new name at its old address opens one ticket, with `change.kind: address_reused`. It may as well be the old
+switch under a new name: if it shares its key with others, the people with a grant on the new name's scope can now log in to it. `change.from` is
+the device that had the address. After 30 days without a device, an address counts as new.
+
+Nothing tells you about any other new device that someone added without permission. The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
 ticket on each new device, add a rule of your own:
 
 ```yaml
 - alert: inventory_device_added
-  expr: increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
+  expr: >-
+    increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
+    or (port49_inventory_changes_total{kind="device_added"} > 0
+    and on(instance, job) (time() - process_start_time_seconds) < 3600)
   labels: {severity: ticket}
 ```
 
@@ -259,7 +265,7 @@ devices. If not, undo it. Do this before other held changes ([Held changes](http
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
 `change.from` the device that held it and `change.to` the device that holds it now. Two separate edits, one that
-removes the address and a later one that adds it elsewhere, do not raise this alert. If both
+removes the address and a later one that adds it elsewhere, open the ticket `port49_inventory_privilege_changes` instead. If both
 devices use the same key (from a key group, with `transport: tcp`), the hardware at that address now gets the
 new name's access. Ask who edited the source of truth. Replacing a device or giving it a new address raises
 the alert too. For your most important devices, use `transport: tls` or give each one its own key by name: the
@@ -1252,13 +1258,13 @@ port49_inventory_policy_mismatch == 1
 
 **Severity:** ticket. **For:** none.
 
-An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
+An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
 
 ```promql
-increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
-**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
@@ -1270,7 +1276,7 @@ An inventory change moved an IP address from one device to another. If the two s
 increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)
 ```
 
-**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_devices_hidden {#port49_inventory_devices_hidden}
 

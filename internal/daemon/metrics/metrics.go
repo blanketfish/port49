@@ -557,9 +557,10 @@ type Metrics struct {
 	// swap made (spec §10) — "address_added" (an address on a device already
 	// in inventory, which a mint hands to an SSH client), "address_moved"
 	// (an address that left one device and landed on another in one swap;
-	// decision 61), "scope_joined" and
+	// decision 61), "address_reused" (a new device at an address that another
+	// one had in the last 30 days; decision 67), "scope_joined" and
 	// "scope_left" (a scope with security_log: true, or a join of one that
-	// gives access; a new device's are not counted), "key_ref_changed" (a
+	// gives access; a new or removed device's are not counted), "key_ref_changed" (a
 	// device moved onto another key), "transport_changed" (a device moved
 	// between tcp and tls), "platform_changed" (a device moved to another
 	// platform, which can lift a platform-keyed deny; decision 56 ruling 6),
@@ -1028,7 +1029,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
 			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
-			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes that a new device joins are records only."}, []string{"kind"}),
+			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes of a new or a removed device are records only."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
 			Help: "The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file."}),
 		InventoryPersistFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_persist_failed",
@@ -1130,7 +1131,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	// a counter's first event needs the series at 0 before it: every security
 	// kind of inventory_change (bundle.Report.Security) and the
 	// unadmitted_source diagnosis.
-	for _, k := range []string{"device_added", "admission_changed", "address_added", "address_moved", "key_ref_changed",
+	for _, k := range []string{"device_added", "admission_changed", "address_added", "address_moved", "address_reused", "key_ref_changed",
 		"transport_changed", "platform_changed", "scope_joined", "scope_left"} {
 		m.InventoryChanges.WithLabelValues(k)
 	}

@@ -2549,7 +2549,8 @@ device already in inventory becoming admitted, `device_added` with `"to": "admit
 addresses are new capture targets, and `address_moved` with `"address"`, `"from"` (the device
 that held it) and `"to"` (the device that holds it now) for an address that left one device and
 landed on another, or on a new name, in the same swap (decision 61; the same swap still writes the
-`address_added` of the device that gained it, or the `device_added` of a new name). Its `device` block names the device. It is what makes a
+`address_added` of the device that gained it, or the `device_added` of a new name), and `address_reused` with the same
+fields for a new name at an address that no device had in the swap before and another one had in the last 30 days (decision 67). Its `device` block names the device. It is what makes a
 source-of-truth edit that moves privilege visible in the log it moved (§10), and
 `port49_inventory_changes_total{kind}` is its alarm.
 
@@ -3112,7 +3113,7 @@ address now is one it may be from, whatever that device is called. Where the add
 or is no device's now, the sender may also have been renamed and renumbered. `keys status` then counts the version as
 in use, unless it is the current one, while a device is left that could be the sender: one never seen in the log under
 its present name, or one with no login since and an `inventory_change` after the record of kind `device_added`,
-`address_added`, `address_moved` or `platform_changed`. The other kinds don't say that a name or an address is another
+`address_added`, `address_moved`, `address_reused` or `platform_changed`. The other kinds don't say that a name or an address is another
 device's, and a rotation gives the whole fleet a new `key_ref`. A device seen under its present name by then, and not
 changed so since, was another device all along, so a quiet fleet holds nothing. The case this misses: hardware given a
 name that another device had earlier in the log, where no change of those kinds was logged and nobody has logged in to
@@ -6446,7 +6447,7 @@ Mitigations, designed in rather than documented afterward:
   record of its own, and the page alert `port49_inventory_address_moved` (decision 61). On an
   RFC 8907 device whose key comes from a CIDR or attribute key group, port49d names a
   connection by its source address alone, so the move lets the new name's grants be used from
-  hardware that held another's. A move across two swaps is not seen. A start is compared with the
+  hardware that held another's. A move across two swaps to a new name is an `address_reused` and a ticket (decision 67). A start is compared with the
   bundle the process last had in force, so a move a restart applies, a Helm upgrade that rolls the
   pods included, is seen; a process's first start has nothing to compare with and sees none
   (decision 61 ruling 7).
@@ -12692,8 +12693,8 @@ adds a record and a count, it replaces none.
 (3) `port49_inventory_changes_total{kind="address_moved"}` counts it. (4) The page alert
 `port49_inventory_address_moved` fires on any increase over 15m. Onboarding (a new device on a
 fresh address) and an address added to a device nobody held write no `address_moved`, so the page
-does not fire on routine growth. (5) Out of scope: a move across two swaps, removed in one and
-added in the next. A move a restart applies was out of scope too until ruling 7. (6) No mint hold or quarantine, and no binding of a token to an address: an
+does not fire on routine growth. (5) A move across two swaps, removed in one and
+added in the next, doesn't page. To a new name it is an `address_reused` (decision 67 ruling 6), to a known one an `address_added`, and both open the ticket. A move a restart applies was out of scope too until ruling 7. (6) No mint hold or quarantine, and no binding of a token to an address: an
 edit made before the mint defeats the binding, and a hold delays a legitimate RMA. Crown-jewel
 devices should use `transport: tls` or a name pin to a per-device key. (7) A start is diffed too
 (issue #86, accepted 2026-12-06; `docs/design/2026-12-06-inventory-diff-at-start-proposal.md`).
@@ -12808,14 +12809,16 @@ that pages at once, and the line names both. Three devices or fewer go straight 
 
 **67. The ticket for inventory changes is about devices that port49 knows** (#179, 2026-12-18). It opened for every new device, which is normal work, and
 stayed silent when an edit of `site` put a known device in a scope that a grant uses. Ruling 1: `port49_inventory_privilege_changes` no longer reads
-`device_added`, and the scopes that a new device joins are records and not counts. Ruling 2: a device already in inventory that joins a scope that gives
+`device_added`, and the scopes of a new or a removed device are records and not counts: nobody can log in to a device that is gone. Ruling 2: a device already in inventory that joins a scope that gives
 access is a `scope_joined` record and a count, whatever `security_log` says. A scope gives access if a grant that has not expired uses it, or if it
 attaches a role with a permit, a privilege or attributes. Ruling 3: the old and the new record are compared under the same policy, the new one, so an edit
 of the policy alone adds nothing. `port49 policy diff` covers that. Ruling 4: each process remembers a removed device for 30 days, in its baseline file. If the
 name comes back, it is a `device_added`, and what changed since its old record is recorded and counted too. Otherwise removing a device and adding it again
 would be a way around the ticket. At most 20 000 are kept, the latest. Ruling 5: the rule is the same with `inventory_file` and the service.
-The price: nobody is told about a new name that someone adds without permission, also where a removed device had the address, unless both happen in one swap
-(`address_moved`). The record remains, and a deployment can alert on `device_added` itself.
+Ruling 6: the addresses that a device lost, by its removal or by an edit, are remembered for the same 30 days, at most 40 000. A new name at one of them is an
+`address_reused`, a record and a count. Otherwise renaming a device in two steps would be a way around the ticket and the page of decision 61. The same name at its old
+address is none. So replacing a switch under a new name at its old address opens one ticket.
+The price: nobody is told about a new name at any other address that someone adds without permission. The record remains, and a deployment can alert on `device_added` itself.
 
 ## 14. Required test assertions
 

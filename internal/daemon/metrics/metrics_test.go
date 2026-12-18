@@ -589,13 +589,13 @@ func TestDirectoryPasswordConfiguredStartsAtZero(t *testing.T) {
 func TestTheAlarmedSeriesExistAtZeroFromTheFirstScrape(t *testing.T) {
 	m := New(prometheus.NewRegistry())
 	// Counted before any WithLabelValues, which would create the series.
-	if n := testutil.CollectAndCount(m.InventoryChanges); n != 9 {
+	if n := testutil.CollectAndCount(m.InventoryChanges); n != 10 {
 		t.Fatalf("%d inventory_changes series; every security kind from the first scrape", n)
 	}
 	if n := testutil.CollectAndCount(m.Unvalidated); n != 1 {
 		t.Fatalf("%d unvalidated series; unadmitted_source from the first scrape", n)
 	}
-	for _, k := range []string{"address_moved", "address_added", "device_added", "admission_changed", "key_ref_changed",
+	for _, k := range []string{"address_moved", "address_reused", "address_added", "device_added", "admission_changed", "key_ref_changed",
 		"transport_changed", "platform_changed", "scope_joined", "scope_left"} {
 		if v := testutil.ToFloat64(m.InventoryChanges.WithLabelValues(k)); v != 0 {
 			t.Errorf("%s: %v", k, v)

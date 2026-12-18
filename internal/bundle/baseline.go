@@ -35,6 +35,9 @@ type Baseline struct {
 	// Removed is the devices removed in the last removedFor, so that one which comes back is compared with its old record.
 	// BaselineOf leaves it empty; RemovedAfter makes it.
 	Removed []RemovedDevice `json:"removed_devices,omitempty"`
+	// Freed is the addresses that devices lost in the last removedFor, removed ones included, so that a new name at one of them is
+	// noticed. BaselineOf leaves it empty; FreedAfter makes it.
+	Freed []FreedAddress `json:"freed_addresses,omitempty"`
 	// scopes is the policy's scopes, to ask what a device's old record would have matched. Only BaselineOf sets it, so a
 	// baseline read from a file has none.
 	scopes []*policy.Scope
@@ -47,8 +50,15 @@ type RemovedDevice struct {
 	At time.Time `json:"removed_at"`
 }
 
-// removedFor is how long a removed device is remembered. Without it, removing a device and adding it again with another
-// site would give people access to it without a ticket.
+// FreedAddress is an address that no device has now, and the last one that had it.
+type FreedAddress struct {
+	Address netip.Addr `json:"address"`
+	Device  string     `json:"device"`
+	At      time.Time  `json:"freed_at"`
+}
+
+// removedFor is how long a removed device and a freed address are remembered. Without it, removing a device and adding it
+// again with another site, or under another name, would give people access to it without a ticket.
 const removedFor = 30 * 24 * time.Hour
 
 // maxRemoved is how many removed devices are kept, the latest first. A baseline larger than its reader's limit would be
@@ -72,6 +82,35 @@ func (b Baseline) RemovedAfter(new Baseline, now time.Time) []RemovedDevice {
 	}
 	slices.SortStableFunc(out, func(x, y RemovedDevice) int { return y.At.Compare(x.At) })
 	return out[:min(len(out), maxRemoved)]
+}
+
+// maxFreed is maxRemoved for addresses: a device may have several.
+const maxFreed = 2 * maxRemoved
+
+// FreedAfter is the Freed of new, the baseline that follows b: b's own, without the addresses in use again and those freed too
+// long ago, and the addresses that no device of new has any more.
+func (b Baseline) FreedAfter(new Baseline, now time.Time) []FreedAddress {
+	used := map[netip.Addr]bool{}
+	for _, d := range new.Devices {
+		for _, a := range d.Addresses {
+			used[a] = true
+		}
+	}
+	var out []FreedAddress
+	for _, d := range b.Devices {
+		for _, a := range d.Addresses {
+			if !used[a] {
+				out = append(out, FreedAddress{Address: a, Device: d.Name, At: now})
+			}
+		}
+	}
+	for _, f := range b.Freed {
+		if !used[f.Address] && now.Before(f.At.Add(removedFor)) {
+			out = append(out, f)
+		}
+	}
+	slices.SortStableFunc(out, func(x, y FreedAddress) int { return y.At.Compare(x.At) })
+	return out[:min(len(out), maxFreed)]
 }
 
 // sameRecord is whether the inventory has the same record for d as it had for o.

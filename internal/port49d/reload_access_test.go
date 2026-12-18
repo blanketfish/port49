@@ -34,6 +34,11 @@ func TestADeviceRemovedAndAddedWithAnotherSiteCountsAcrossARestart(t *testing.T)
 	const others = "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [10.0.0.1], key_ref: lab_key}\n"
 	const line = "  - {name: leaf9, platform: arista_eos, addresses: [10.0.0.9], key_ref: lab_key, attributes: {site: "
 
+	// The site "renamed" is leaf9 under another name, in dc1.
+	renamed := func(text string) string {
+		return strings.NewReplacer("name: leaf9", "name: leaf9b", "site: renamed", "site: dc1").Replace(text)
+	}
+
 	type side struct {
 		*reloadRig
 		give func(site string) // "" is the inventory without leaf9
@@ -45,7 +50,11 @@ func TestADeviceRemovedAndAddedWithAnotherSiteCountsAcrossARestart(t *testing.T)
 			return side{rig, func(site string) {
 				body := others
 				if site != "" {
-					body += line + site + "}}\n"
+					entry := line + site + "}}\n"
+					if site == "renamed" {
+						entry = renamed(entry)
+					}
+					body += entry
 				}
 				rig.writeInventory(t, body)
 				rig.pollTwice()
@@ -57,7 +66,11 @@ func TestADeviceRemovedAndAddedWithAnotherSiteCountsAcrossARestart(t *testing.T)
 			return side{rig.reloadRig, func(site string) {
 				var extra []admission.Device
 				if site != "" {
-					extra = append(extra, leaf9(site))
+					d := leaf9(site)
+					if site == "renamed" {
+						d.Name, d.Attributes["site"] = "leaf9b", "dc1"
+					}
+					extra = append(extra, d)
 				}
 				seq++
 				rig.receive(rig.doc(t, seq, body, 1, extra...))
@@ -109,6 +122,23 @@ func TestADeviceRemovedAndAddedWithAnotherSiteCountsAcrossARestart(t *testing.T)
 			next.give("dc1")
 			if n := joined(next); n != 2 {
 				t.Errorf("counted %v after another edit, want 2", n)
+			}
+
+			// Removed, then a restart, then the same address under a new name.
+			next.give("")
+			last := run(func(s side) {
+				s.give("")
+				s.now = next.now.Add(time.Hour)
+				s.r.baseline = path
+				s.diffAtStart()
+			})
+			mark = len(log.String())
+			last.give("renamed")
+			if n := testutil.ToFloat64(last.m.InventoryChanges.WithLabelValues("address_reused")); n != 1 || joined(last) != 0 {
+				t.Errorf("address_reused counted %v and scope_joined %v, want 1 and 0: %s", n, joined(last), log.String()[mark:])
+			}
+			if want := `"address":"10.0.0.9","from":"leaf9","to":"leaf9b"`; !strings.Contains(log.String()[mark:], want) {
+				t.Errorf("no record with %s: %s", want, log.String()[mark:])
 			}
 		})
 	}

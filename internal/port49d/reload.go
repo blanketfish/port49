@@ -141,6 +141,7 @@ type reloader struct {
 	keysBefore bundle.KeysBefore
 	// removed is the devices removed in the last 30 days, kept with the baseline.
 	removed []bundle.RemovedDevice
+	freed   []bundle.FreedAddress // and the addresses that no device has any more
 	// addressesClaimed is port49_inventory_held_addresses_claimed.
 	addressesClaimed int
 	// undone is the same for changes that were undone.
@@ -1493,7 +1494,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 	pol := r.live.Load()
 	base := bundle.BaselineOf(pol, now)
 	old, ok, err := readBaseline(r.baseline)
-	r.removed = old.RemovedAfter(base, now)
+	r.removed, r.freed = old.RemovedAfter(base, now), old.FreedAfter(base, now)
 	switch {
 	case err != nil:
 		r.sayf("inventory at start: the earlier bundle at %s is passed over: %s; this start is not compared with "+
@@ -1519,11 +1520,11 @@ func (r *reloader) diffAtStart(now time.Time) {
 
 // swapDiff is bundle.Diff(old, pol, now) and the baseline of pol it built,
 // which the swap's after keeps instead of building it a second time.
-// It compares a device that is here again with its record from before it was removed.
+// It compares a device that is here again with its record from before it was removed, and a new one with who had its addresses.
 func (r *reloader) swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
 	was, base := bundle.BaselineOf(old, now), bundle.BaselineOf(pol, now)
-	was.Removed = r.removed
-	r.removed = was.RemovedAfter(base, now)
+	was.Removed, was.Freed = r.removed, r.freed
+	r.removed, r.freed = was.RemovedAfter(base, now), was.FreedAfter(base, now)
 	return bundle.DiffBaselines(was, base, now), base
 }
 
@@ -1536,7 +1537,7 @@ func (r *reloader) keepBaseline(base bundle.Baseline) {
 	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
-	base.KeysBefore, base.AtStart, base.Undone, base.Removed = r.keysBefore, r.atStart, r.undone, r.removed
+	base.KeysBefore, base.AtStart, base.Undone, base.Removed, base.Freed = r.keysBefore, r.atStart, r.undone, r.removed, r.freed
 	err := writeBaseline(r.cfg, r.baseline, base)
 	if err == nil {
 		r.baselineUnkept = ""

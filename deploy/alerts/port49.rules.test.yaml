@@ -1759,7 +1759,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "key_ref_changed", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
   - interval: 1m
     input_series:
@@ -1770,7 +1770,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "platform_changed", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
   # An edited site: a known device joined a scope that a grant uses. New devices beside it add no alert of their own.
   - interval: 1m
@@ -1783,7 +1783,19 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "scope_joined", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
+  # A new name at an address that another device had: a rename in two steps.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"a\",kind=\"address_reused\"}", values: "0 0 0 1+0x80"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_inventory_privilege_changes
+        exp_alerts:
+          - exp_labels: {instance: "a", kind: "address_reused", severity: "ticket"}
+            exp_annotations:
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
   # New devices are normal work: no ticket, at a sync or at a start.
   - interval: 1m
@@ -1915,7 +1927,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "b", kind: "scope_joined", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
       - eval_time: 70m
         alertname: port49_inventory_privilege_changes

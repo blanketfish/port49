@@ -3,6 +3,7 @@ package bundle
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -87,6 +88,7 @@ func TestWhichInventoryEditsOpenATicket(t *testing.T) {
 		{"joins a scope whose only grant has expired", at("10.0.1.1"), at("10.0.1.1", "site", "old"), nil, nil},
 		{"joins a deny's scope", at("10.0.1.1"), at("10.0.1.1", "os", "old"), []string{"scope_joined unpatched"}, nil},
 		{"leaves a deny's scope", at("10.0.1.1", "os", "old"), at("10.0.1.1", "os", "new"), []string{"scope_left unpatched"}, nil},
+		{"is removed from a deny's scope", at("10.0.1.1", "os", "old"), none, nil, []string{"scope_left unpatched"}},
 		{"gets another key", at("10.0.1.1", "site", "dc1"), pinned, []string{"key_ref_changed"}, nil},
 		{"gets another platform", at("10.0.1.1", "site", "dc1"), moved, []string{"platform_changed"}, nil},
 		{"gets one more address", at("10.0.1.1"), at("10.0.1.1 10.0.1.2"), []string{"address_added"}, nil},
@@ -159,6 +161,69 @@ func TestADeviceThatComesBackIsComparedWithItsOldRecord(t *testing.T) {
 	}
 }
 
+// Renaming a device gives the same hardware the access of another site. In one step that is a page. In two steps it is a ticket, for
+// 30 days and also after a start, however the address got free.
+func TestANewNameAtAnAddressThatAnotherDeviceHad(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	sw := func(name, addrs, site string) admission.Device {
+		return dev(name, addrs, map[string]string{"site": site})
+	}
+	type step []admission.Device
+	const day = 24 * time.Hour
+	for _, c := range []struct {
+		name   string
+		steps  []step
+		apart  time.Duration
+		ticket []string // of the last step
+	}{
+		{"renamed in one step", []step{{sw("sw1", "10.0.1.1", "dc2")}, {sw("sw1b", "10.0.1.1", "dc1")}}, time.Hour, []string{"address_moved"}},
+		{"renamed in two steps", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.1", "dc1")}}, time.Hour, []string{"address_reused"}},
+		{"one of two addresses", []step{{sw("sw1", "10.0.1.1 10.0.1.2", "dc2")}, {sw("sw1", "10.0.1.1", "dc2")},
+			{sw("sw1", "10.0.1.1", "dc2"), sw("sw1b", "10.0.1.2", "dc1")}}, time.Hour, []string{"address_reused"}},
+		// sw1 comes back at another address, and the list of removed devices forgets it.
+		{"the old name is back elsewhere", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1", "10.0.1.5", "dc2")},
+			{sw("sw1", "10.0.1.5", "dc2"), sw("sw1b", "10.0.1.1", "dc1")}}, time.Hour, []string{"address_reused"}},
+		{"to a device already known", []step{{sw("sw1", "10.0.1.1", "dc2"), sw("sw2", "10.0.1.2", "dc1")}, {sw("sw2", "10.0.1.2", "dc1")},
+			{sw("sw2", "10.0.1.1 10.0.1.2", "dc1")}}, time.Hour, []string{"address_added"}},
+		{"the same name again", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1", "10.0.1.1", "dc2")}}, time.Hour, nil},
+		{"an address nobody had", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.7", "dc1")}}, time.Hour, nil},
+		{"just before 30 days", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.1", "dc1")}}, 30*day - time.Second,
+			[]string{"address_reused"}},
+		{"after 30 days", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.1", "dc1")}}, 30 * day, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			at := now
+			kept := BaselineOf(accessBundle(t, accessPolicy, c.steps[0]...), at)
+			var rep Report
+			for i, devices := range c.steps[1:] {
+				if i > 0 {
+					at = at.Add(c.apart)
+				}
+				next := BaselineOf(accessBundle(t, accessPolicy, devices...), at)
+				rep = DiffBaselines(kept, next, at)
+				next.Removed, next.Freed = kept.RemovedAfter(next, at), kept.FreedAfter(next, at)
+				raw, err := json.Marshal(next)
+				if err != nil {
+					t.Fatal(err)
+				}
+				kept = Baseline{} // as a start reads it
+				if err := json.Unmarshal(raw, &kept); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ticket, _ := counted(rep)
+			if !slices.Equal(ticket, c.ticket) {
+				t.Errorf("ticket %q, want %q", ticket, c.ticket)
+			}
+			for _, ch := range rep.Changes {
+				if ch.Kind == AddressReused && (ch.Device != "sw1b" || ch.From != "sw1" || ch.To != "sw1b" || !strings.Contains(ch.Line(""), "of sw1 now belongs to the new device sw1b")) {
+					t.Errorf("%+v: %s", ch, ch.Line(""))
+				}
+			}
+		})
+	}
+}
+
 // An edit of the policy alone opens no ticket for access: `port49 policy diff` covers it. An edit of a device in the same step,
 // as a start can see both, is judged under the new policy, whatever the old one says.
 func TestAccessIsJudgedUnderTheNewPolicy(t *testing.T) {
@@ -203,8 +268,14 @@ func TestRemovedDevicesAreCapped(t *testing.T) {
 	for i := range maxRemoved {
 		b.Removed = append(b.Removed, RemovedDevice{BaselineDevice: BaselineDevice{Name: fmt.Sprint("old", i)}, At: now.Add(-time.Hour)})
 	}
-	b.Devices = []BaselineDevice{{Name: "latest"}}
+	for i := range maxFreed {
+		b.Freed = append(b.Freed, FreedAddress{Address: netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), At: now.Add(-time.Hour)})
+	}
+	b.Devices = []BaselineDevice{{Name: "latest", Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.1")}}}
 	if got := b.RemovedAfter(Baseline{}, now); len(got) != maxRemoved || got[0].Name != "latest" {
 		t.Errorf("%d kept, first %q", len(got), got[0].Name)
+	}
+	if got := b.FreedAfter(Baseline{}, now); len(got) != maxFreed || got[0].Device != "latest" {
+		t.Errorf("%d addresses kept, first of %q", len(got), got[0].Device)
 	}
 }

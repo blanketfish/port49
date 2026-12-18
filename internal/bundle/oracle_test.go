@@ -113,7 +113,8 @@ func oracleDiff(old, new *policy.Policy, now time.Time) Report {
 				}
 				add(c)
 			case was && !is:
-				add(Change{Kind: ScopeLeft, Device: name, Platform: platform, Scope: s.Name, Security: security})
+				_, known := after[name]
+				add(Change{Kind: ScopeLeft, Device: name, Platform: platform, Scope: s.Name, Security: security, NotCounted: security && !known})
 			}
 		}
 	}

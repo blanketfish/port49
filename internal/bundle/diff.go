@@ -25,6 +25,7 @@ const (
 	AddressAdded      = "address_added"
 	AddressRemoved    = "address_removed"
 	AddressMoved      = "address_moved"
+	AddressReused     = "address_reused"
 	KeyRefChanged     = "key_ref_changed"
 	TransportChanged  = "transport_changed"
 	AdmissionChanged  = "admission_changed"
@@ -48,13 +49,14 @@ type Change struct {
 	// a device joining or leaving a scope with security_log: true (spec §5.5,
 	// §10) or one that delivers a deny, a device already in inventory joining
 	// a scope that gives access, a platform change, a device's key_ref
-	// changing, a device becoming admitted, and an address moving from one
-	// device to another in the one swap (decision 61).
+	// changing, a device becoming admitted, an address moving from one
+	// device to another in the one swap (decision 61), and a new device at an
+	// address that another one had a short time ago (decision 67).
 	Security bool `json:"security"`
 	// GivesAccess is why a scope without security_log has Security: a grant uses it, or its attached roles add access.
 	GivesAccess bool `json:"gives_access,omitempty"`
 	// NotCounted is a security change that is a record and not in port49_inventory_changes_total: the scopes of a new
-	// device, which is normal work and has its own device_added.
+	// device and of a removed one. Both are normal work, and nobody can log in to a device that is gone.
 	NotCounted bool `json:"-"`
 }
 
@@ -81,6 +83,8 @@ func (c Change) Line(addresses string) string {
 		return fmt.Sprintf("%s address removed %s: %s", mark, c.Device, c.Address)
 	case AddressMoved:
 		return fmt.Sprintf("%s address moved %s: %s → %s", mark, c.Address, c.From, c.To)
+	case AddressReused:
+		return fmt.Sprintf("%s address %s of %s now belongs to the new device %s", mark, c.Address, c.From, c.To)
 	case ScopeJoined, ScopeLeft:
 		verb, tag := "joined", ""
 		if c.Kind == ScopeLeft {
@@ -166,6 +170,12 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			holder[a] = d.Name
 		}
 	}
+	freed := map[netip.Addr]string{}
+	for _, f := range old.Freed {
+		if now.Before(f.At.Add(removedFor)) {
+			freed[f.Address] = f.Device
+		}
+	}
 	for _, name := range names {
 		n, inNew := after[name]
 		if !inNew {
@@ -174,6 +184,10 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 		for _, a := range slices.SortedFunc(slices.Values(n.Addresses), func(x, y netip.Addr) int { return x.Compare(y) }) {
 			if from, held := holder[a]; held && from != name {
 				add(Change{Kind: AddressMoved, Device: name, Platform: n.Platform, Address: a.String(), From: from,
+					To: name, Security: true})
+			} else if from, was := freed[a]; !held && was && from != name && before[name] == nil {
+				// The same in two steps. On a device already known, the address_added says it.
+				add(Change{Kind: AddressReused, Device: name, Platform: n.Platform, Address: a.String(), From: from,
 					To: name, Security: true})
 			}
 		}
@@ -184,7 +198,7 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 		if e, ok := edited[key]; ok {
 			c.Security, c.GivesAccess = true, e.GivesAccess && !c.Security
 			delete(edited, key)
-		} else if before[c.Device] == nil {
+		} else if before[c.Device] == nil || after[c.Device] == nil {
 			c.NotCounted = c.Security
 		}
 		add(c)

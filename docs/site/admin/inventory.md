@@ -33,7 +33,9 @@ How to limit the risk:
   permissions](#token-permissions) lists them. A webhook's secret lets its holder trigger a sync and nothing else.
 - An edit that gives a known device another key, platform or address, or puts it in a scope that gives access, opens a
   ticket: [port49_inventory_privilege_changes](../reference/alerts.md#port49_inventory_privilege_changes). A new device
-  opens none. If a device is removed and added again within 30 days, port49 compares it with its old record.
+  opens none, unless another device had its address in the last 30 days. Replacing a switch under a new name at its old
+  address therefore opens one: it may as well be the old switch, renamed to give other people access. If a device is
+  removed and added again within 30 days, port49 compares it with its old record.
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
