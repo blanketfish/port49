@@ -15,7 +15,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_accounting_attributions_total` | counter | `attribution` | Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 did not authenticate, under a username it knows. | [port49_accounting_foreign](alerts.md#port49_accounting_foreign) |
+| `port49_accounting_attributions_total` | counter | `attribution` | Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 never saw start, on a device where it did see other sessions of the same user start. | [port49_accounting_foreign](alerts.md#port49_accounting_foreign) |
 | `port49_accounting_spool_depth` | gauge |  | Accounting records saved to disk and waiting to be written to the decision log. |  |
 | `port49_accounting_spool_drops_total` | counter | `stage` | Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the record is in a file beside the spool whose name ends in .unencodable. | [port49_accounting_spool_drops](alerts.md#port49_accounting_spool_drops) |
 | `port49_accounting_spool_quarantines_total` | counter |  | Accounting spool files port49d could not read and renamed, so that you can look at them. The records are still in the file. |  |
@@ -129,7 +129,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_devices_admission_refused` | gauge |  | Devices in the inventory that port49d does not serve, because no key group matches them, two match equally, or port49d has no key for their key_ref. |  |
+| `port49_devices_admission_refused` | gauge |  | Devices in the inventory that port49d does not serve, for example because no key group matches them, two match equally, or port49d has no key for their key_ref. |  |
 | `port49_devices_by_transport` | gauge | `transport` | Devices port49d serves, by transport (tcp or tls). |  |
 | `port49_devices_generic_platform` | gauge |  | Devices served with port49's generic platform settings, because port49 does not know their platform. | [port49_devices_generic_platform](alerts.md#port49_devices_generic_platform) |
 | `port49_devices_quarantined` | gauge |  | Devices the policy quarantines now. port49d does not answer them. |  |

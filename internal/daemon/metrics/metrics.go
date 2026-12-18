@@ -852,7 +852,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		StoreLogoutsPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_logouts_pending",
 			Help: "Logouts sent by the identity provider that this region accepted while the directory store did not answer, and has not yet passed on to it."}),
 		Attributions: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_accounting_attributions_total",
-			Help: "Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 did not authenticate, under a username it knows."}, []string{"attribution"}),
+			Help: "Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 never saw start, on a device where it did see other sessions of the same user start."}, []string{"attribution"}),
 		BrokerItemErrors: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_item_errors_total",
 			Help: "Token requests for one device that the broker could not decide, by API error code."}, []string{"error"}),
 		BrokerIdempotency: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_broker_idempotency_refusals_total",
@@ -1046,7 +1046,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		return 0
 	})
 	m.DevicesAdmissionRefused = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_devices_admission_refused",
-		Help: "Devices in the inventory that port49d does not serve, because no key group matches them, two match equally, or port49d has no key for their key_ref."}, func() float64 {
+		Help: "Devices in the inventory that port49d does not serve, for example because no key group matches them, two match equally, or port49d has no key for their key_ref."}, func() float64 {
 		if count := m.admissionRefused.Load(); count != nil {
 			return float64((*count)())
 		}

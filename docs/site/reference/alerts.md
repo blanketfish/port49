@@ -1078,7 +1078,7 @@ A device reported a session that port49 never saw start, under the username of s
 increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 ```
 
-**Why this threshold:** A page, because someone is on a device without having logged in through port49. One record is enough.
+**Why this threshold:** A page, because someone may be on a device without having logged in through port49. One record is enough.
 
 ### port49_inventory_sync_failing {#port49_inventory_sync_failing}
 
