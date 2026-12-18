@@ -496,7 +496,7 @@ func answersGetUser(d *Decode, fd Field) bool {
 	found := 0
 	for _, p := range d.Packets {
 		if p.Header.Type != wire.TypeAuthen || p.Header.SessionID != cont.Header.SessionID ||
-			p.Header.SeqNo+1 != cont.Header.SeqNo || p.FromDevice {
+			p.Header.SeqNo+1 != cont.Header.SeqNo || p.FromDevice || p.ConnID != cont.ConnID {
 			continue
 		}
 		r, err := wire.DecodeAuthenReply(p.Body)

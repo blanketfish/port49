@@ -672,7 +672,7 @@ func (x *l96Env) l97ProveNoSecret(when string) (absent bool, why string) {
 		return false, "admin_path_lost"
 	}
 	absent, why = l97SecretAbsent(raw)
-	x.n.fact(fmt.Sprintf("n0: the running config was read for an enable secret %s, and the answer was not kept: no enable secret or password line and a hostname line present: %v%s.", when, absent, orWhy(why)))
+	x.n.fact(fmt.Sprintf("n0: the running config was read for an enable password %s, and the answer was not kept: no enable password line and a hostname line present: %v%s.", when, absent, orWhy(why)))
 	return absent, why
 }
 
@@ -999,8 +999,8 @@ func (x *l96Env) l97Finish(run l97Run) {
 		x.n.fact("Answer, the back-out of the two console lines with the enable password set (the file's order: the enable line off, then the login line): " + g.EOSBackOut)
 	}
 	if !x.xe {
-		x.n.fact("With the enable secret SET, what the level-1 account and break-glass get from EL is in L96-arista_eos.md (cells x-EL-*), and is not repeated here. The k-* cells are the control for this run's refusals.")
-		x.n.fact("The enable secret was never set before the n-* and z-* cells; the empty answer to a password prompt is the only one typed. A device that took a different answer would not show here.")
+		x.n.fact(l97EOSSetFact)
+		x.n.fact(l97EOSNeverSetFact)
 	}
 	x.n.fact(l97NotMeasuredFact(x.xe))
 	if un := l97UnsettledAnswerCells(g, run.Cells, x.sel); len(un) > 0 {
@@ -1061,11 +1061,11 @@ func (x *l96Env) l97ReadBack() {
 		ok, rwhy = l97EOSRestored(raw, users, l96EnableLine(x.sel, "old"), l88DenyUser)
 	}
 	if !absent || !ok {
-		x.n.fact(fmt.Sprintf("teardown read-back: the device is NOT restored (enable secret absent: %v%s; enable list, console lines and level-1 account as shipped: %v%s); redeploy it.", absent, orWhy(why), ok, orWhy(rwhy)))
+		x.n.fact(fmt.Sprintf("teardown read-back: the device is NOT restored (enable password absent: %v%s; enable list, console lines and level-1 account as shipped: %v%s); redeploy it.", absent, orWhy(why), ok, orWhy(rwhy)))
 		x.t.Errorf("INVALID: L97 teardown read-back: the device is not restored; redeploy it")
 		return
 	}
-	x.n.fact("teardown read-back: no enable secret or password line is on the device, the enable list is the shipped one, none of the console candidates' lines is and the level-1 account is gone: the device is restored.")
+	x.n.fact("teardown read-back: no enable password line is on the device, the enable list is the shipped one, none of the console candidates' lines is and the level-1 account is gone: the device is restored.")
 }
 
 // l97ReadDevice reads the AAA lines (candidateReadback) and the usernames, in one admin session. The answers may hold a
