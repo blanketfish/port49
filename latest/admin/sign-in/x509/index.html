@@ -3778,13 +3778,14 @@
 <h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p>Name the CA. A broker that only takes client certificates sets <a href="../../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a>. A broker that also takes
-   OIDC names the CA in an <code>identity:</code> block, which replaces <a href="../../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>:</p>
+<p>Name the CA. The shipped configs do it in the <code>identity:</code> block, and the same block takes OIDC too:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">x509</span><span class="p p-Indicator">,</span><span class="nt"> trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
 </code></pre></div>
+<p>A config with no <code>identity:</code> block can set <a href="../../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a> instead. It means the same, takes no OIDC, and
+cannot be used together with <code>identity:</code>.</p>
 </li>
 <li>
 <p>Say how revocation is checked. <code>certificate_status</code> is required wherever a client certificate

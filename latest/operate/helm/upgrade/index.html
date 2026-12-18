@@ -3767,7 +3767,10 @@ the release changes the roles, the values or the sealing key.</p>
 <h2 id="1-upgrade-the-release">1. Upgrade the release<a class="headerlink" href="#1-upgrade-the-release" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values
 </code></pre></div>
-<p>Pass the same <code>-f</code> and <code>--set</code> flags as the install if you do not use <code>--reuse-values</code>. To check, run:</p>
+<p>Pass the same <code>-f</code> and <code>--set</code> flags as the install if you do not use <code>--reuse-values</code>. If your values set
+<code>config.broker.broker.client_ca_file</code>, the upgrade stops at once with a message: the chart now names the client CA
+under <code>identity</code>, and the broker refuses both. Remove that key, or set <code>config.broker.broker.identity.humans</code>
+to your own list. To check, run:</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
 </code></pre></div>

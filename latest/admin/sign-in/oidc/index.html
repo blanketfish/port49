@@ -3829,7 +3829,9 @@ short-lived certificate. <a href="../../../concepts/identities/">Identities</a> 
 </li>
 <li>
 <p>In the broker config, add the <a href="../../../concepts/#glossary">verifier</a> (the configured way to check this credential) and
-   turn on issuance:</p>
+   turn on issuance. Add these to the <code>identity:</code> block the shipped config already has. Keep its x509 entry under
+   <code>humans:</code> and its <code>per_login_mfa:</code> lines, which hold the CA that signs client certificates and the roots admin
+   calls need:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>

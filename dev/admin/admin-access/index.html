@@ -3741,20 +3741,30 @@
 and never on the server host. Each one needs two things: the right in the policy, and a press of your security key,
 once per operation. An exposed certificate or token alone authorizes nothing admin-level.</p>
 <div class="admonition warning">
-<p class="admonition-title">Do this soon after install</p>
-<p>Until the broker has the attestation roots (step 1), it refuses every admin call. Only the
+<p class="admonition-title">Grant the right before you rely on it</p>
+<p>Until a subject in the policy has an admin right (step 2), the broker refuses every admin call. Only the
 <a href="../revocation/#break-glass">break-glass revoke</a> still works.</p>
 </div>
 <h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
-<p>You need the attestation roots on the broker, the right in the policy, and a session key on each admin's security key.</p>
+<p>You need the right in the policy and a session key on each admin's security key. The broker already holds what it
+needs to check the key itself.</p>
 <ol>
 <li>
-<p>Give the broker Yubico's PIV attestation roots as a PEM file. It checks each admin's key against them. There is
-   nothing to enroll per key.</p>
+<p>Nothing to do for a YubiKey. The broker checks each admin's key against Yubico's attestation certificates, which
+   come with the server package and the container image. They prove the key was made inside a genuine YubiKey. There
+   is nothing to enroll per key. The file lists the certificates for firmware before 5.7.4 and for 5.7.4 and later.
+   Only keys on the earlier firmware have been tried so far.</p>
+<p>Do the rest of this step only to trust another maker's keys too. Copy the shipped file, add that maker's
+certificates to the copy, and point <code>attestation_roots_file</code> at the copy. Edit a copy, because a package upgrade
+replaces the shipped file.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>On the broker host, name the file from the <code>identity:</code> block, which replaces <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a>:</p>
+<p>The shipped <code>port49-broker.yaml</code> already names <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>. If you
+installed from the tarball, copy the file there first with
+<code>sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem</code>;
+it must be owned by root and not writable by anyone else. To use your own
+copy, change the line under <code>broker.identity</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
@@ -3762,25 +3772,28 @@ once per operation. An exposed certificate or token alone authorizes nothing adm
 <span class="w">    </span><span class="nt">per_login_mfa</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">hardware_key_touch</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">attestation_roots_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/attestation-roots.pem</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p>After you change the roots file, run <code>sudo systemctl reload port49-broker</code>.</p>
+<p>After you change that line, run <code>sudo systemctl restart port49-broker</code>: a reload reads only the path the
+broker started with. After you change the contents of the file at that path, or put the file there when it
+was missing, <code>sudo systemctl reload port49-broker</code> is enough.</p>
 </div>
 <div class="tabbed-block">
-<p>Put the PEM roots in <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code>. <code>setup</code> copies it to
-<code>/etc/port49/broker/attestation-roots.pem</code>, the path the broker config's
-<a href="../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></a> should name. The shipped
-<code>config/port49-broker.yaml</code> does not: replace <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> with its commented-out <code>identity:</code> block
-and add <code>per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}</code>
-to it, then restart the broker. After you change the roots file later, run this where you run
+<p>The image holds the file, and the shipped <code>config/port49-broker.yaml</code> already names it. To use your own copy,
+put it at <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code> (<code>setup</code> copies it to
+<code>/etc/port49/broker/attestation-roots.pem</code>) and change <code>attestation_roots_file</code> in that config to the same
+path, then restart the broker. After you change the roots file later, run this where you run
 <code>docker compose</code>:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>HUP<span class="w"> </span>port49-broker
 </code></pre></div>
-<p>The broker re-reads the roots file at SIGHUP. A file it cannot use keeps the old roots in force and logs one
-line saying so.</p>
+<p>The broker re-reads the roots file at SIGHUP, at the path it started with. A file it cannot use keeps the old
+roots in force and logs one line saying so.</p>
 </div>
 <div class="tabbed-block">
-<p>Put <code>attestation-roots.pem</code> in a ConfigMap and name it with <code>broker.attestationRootsConfigMap</code>. Without it, every
-admin call is refused 503.</p>
+<p>The image holds the file and the chart names it. To use your own copy, put it in a ConfigMap as
+<code>attestation-roots.pem</code> and name the ConfigMap with <code>broker.attestationRootsConfigMap</code>. It replaces the
+image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
+<code>helm upgrade</code> restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
+<code>kubectl -n &lt;namespace&gt; rollout restart statefulset/&lt;release&gt;-broker</code>.</p>
 </div>
 </div>
 </div>

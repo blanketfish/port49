@@ -3958,8 +3958,8 @@ example sets <code>certificate_status.disabled</code>, which a deployment must n
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">OIDC</label><label for="__tabbed_1_2">Client certificate (x509)</label><label for="__tabbed_1_3">Directory password</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>In <code>config/port49-broker.yaml</code>, replace <code>broker.client_ca_file</code> with the <code>broker.identity</code> block shown
-commented there. The broker must reach the provider's discovery and JWKS URLs; behind a proxy, set
+<p>In <code>config/port49-broker.yaml</code>, remove the <code>#</code> from the <code>oidc</code> entry and from <code>issuance:</code> in the
+<code>broker.identity</code> block, and fill them in. The broker must reach the provider's discovery and JWKS URLs; behind a proxy, set
 <code>HTTPS_PROXY</code> in the service's <code>environment:</code>. The rest is on
 <a href="https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/">OIDC sign-in</a>.</p>
 </div>
@@ -4027,18 +4027,16 @@ fingerprint on every broker.</p>
 <p>Success prints <code>created the enrollment store; password sign-in is on</code>. A broker that is already running
 finds the store within 30 seconds, and until then its sign-ins answer <code>enrollment_store_lost</code>.</p>
 <h2 id="7-set-up-admin-access">7. Set up admin access<a class="headerlink" href="#7-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused: the broker says no admin
-call can run on it until its operator sets <code>attestation_roots_file</code>. Each admin needs a security key.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Each admin needs a
+security key.</p>
 <ol>
-<li>Put Yubico's PIV attestation roots, as one PEM file, at <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code>.
-   <code>setup</code> copies it to <code>/etc/port49/broker/attestation-roots.pem</code>.</li>
-<li>In <code>config/port49-broker.yaml</code>, replace <code>client_ca_file</code> with the <code>identity:</code> block that is commented out
-   there (uncomment <code>identity:</code>, keep its <code>humans:</code> entry for your client CA) and add
-   <code>per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}</code>
-   under it. The shipped file does not name a roots file.</li>
+<li>The broker's side is already done. The image carries Yubico's certificates at
+   <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>, and the shipped <code>config/port49-broker.yaml</code> names that
+   file under <code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code>. They are how the broker
+   checks that an admin's key is a genuine YubiKey.</li>
 <li>Grant the <code>revoke_others</code> and <code>lift_revocations</code> rights to your admins in <code>config/policy.yaml</code>.</li>
-<li>Run <code>docker compose up -d</code> and <code>docker compose restart port49-broker</code>. A running broker reads the identity
-   block only at start.</li>
+<li>Run <code>docker compose up -d</code> and <code>docker compose restart port49-broker</code>, so the broker reads the changed
+   files.</li>
 <li>
 <p>On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer <code>no such revocation is in force</code>:</p>

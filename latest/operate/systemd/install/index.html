@@ -4067,12 +4067,12 @@ are in <code>examples/stores/single-site/</code> and <code>multi-region/</code>.
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">OIDC</label><label for="__tabbed_1_2">Client certificate (x509)</label><label for="__tabbed_1_3">Directory password</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>In <code>port49-broker.yaml</code>, replace <code>client_ca_file</code> with an <code>identity:</code> block that has an <code>oidc</code> human
-verifier and <code>issuance:</code>. Register port49 at the provider first.
+<p>In <code>port49-broker.yaml</code>, add an <code>oidc</code> entry under <code>identity.humans</code> (keep the x509 entry and the
+<code>per_login_mfa</code> lines) and add <code>issuance:</code>. Register port49 at the provider first.
 <a href="https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/">OIDC sign-in</a> has the block.</p>
 </div>
 <div class="tabbed-block">
-<p>The shipped <code>client_ca_file</code> trusts your client CA. If the CA has no OCSP responder (AD CS and step-ca
+<p>The shipped x509 entry under <code>identity.humans</code> trusts your client CA. If the CA has no OCSP responder (AD CS and step-ca
 often have none), set <code>certificate_status</code> to <code>crls:</code> before the first sign-in: the shipped setting
 refuses every certificate whose CA names no responder. Never set <code>disabled: true</code> outside a trial.
 <a href="https://blanketfish.github.io/port49/latest/admin/sign-in/x509/">Client certificates</a> has the block.</p>
@@ -4142,14 +4142,16 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="
 <p>Both healthchecks exit 0. The port49d line names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
 If a unit does not start, see <a href="https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/">Troubleshoot systemd</a>.</p>
 <h2 id="9-set-up-admin-access">9. Set up admin access<a class="headerlink" href="#9-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused: the broker says no admin
-call can run on it until its operator sets <code>attestation_roots_file</code>. Only the offline revoke at the end of this
-page still works. Each admin needs a security key, so do this before you need it.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Only the offline revoke at
+the end of this page still works. Each admin needs a security key, so do this before you need it.</p>
 <ol>
-<li>Put Yubico's PIV attestation roots, as one PEM file, at <code>/etc/port49/broker/attestation-roots.pem</code>. In
-   <code>port49-broker.yaml</code>, replace <code>client_ca_file</code> with the <code>identity:</code> block from
-   <a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a>, which names that file under
-   <code>per_login_mfa.hardware_key_touch.attestation_roots_file</code>. Then run <code>sudo systemctl restart port49-broker</code>.</li>
+<li>The broker's side is already done. The server package carries Yubico's certificates at
+   <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>, and the shipped <code>port49-broker.yaml</code> names that file under
+   <code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code>. They are how the broker checks that an
+   admin's key is a genuine YubiKey. From the tarball, run
+   <code>sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem</code>
+   from the unpacked folder. The file must be owned by root and not writable by anyone else, or the broker
+   refuses to read it. <code>sudo -u port49-broker port49-broker check-config</code> warns if the file is missing or unusable.</li>
 <li>Grant the <code>revoke_others</code> and <code>lift_revocations</code> rights to your admins in the policy.</li>
 <li>
 <p>On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
@@ -4159,8 +4161,8 @@ port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w
 </code></pre></div>
 </li>
 </ol>
-<p><a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a> has the config block and the
-policy lines.</p>
+<p><a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a> has the policy lines, and how to
+add other makers' certificates.</p>
 <h2 id="10-enable-the-backups">10. Enable the backups<a class="headerlink" href="#10-enable-the-backups" title="Permanent link">&para;</a></h2>
 <p>Run this on each host of the kind named. The unit files are in
 <code>/usr/share/doc/port49-server/examples/systemd/</code>.</p>

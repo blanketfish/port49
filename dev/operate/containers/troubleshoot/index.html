@@ -3839,12 +3839,12 @@ own when etcd does.</p>
 <tr>
 <td><code>port49 &lt;cmd&gt;: the broker refused the touch: the touch slot's attestation does not verify: ...</code></td>
 <td>The attestation does not chain</td>
-<td>add the root or intermediate to <code>attestation-roots.pem</code>, then <code>docker compose up -d</code> and <code>docker compose kill -s HUP port49-broker</code></td>
+<td>the key may be a maker the image's Yubico file does not cover. Copy that file to <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code>, add the missing certificate, set <code>attestation_roots_file</code> in <code>config/port49-broker.yaml</code> to <code>/etc/port49/broker/attestation-roots.pem</code>, then <code>docker compose up -d</code> and <code>docker compose restart port49-broker</code></td>
 </tr>
 <tr>
-<td><code>port49 &lt;cmd&gt;: no attestation roots are configured ...; no admin call can run on this broker until its operator sets attestation_roots_file</code></td>
-<td>No attestation roots</td>
-<td>put the file at <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code> and run the same two commands</td>
+<td><code>port49 &lt;cmd&gt;: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...</code></td>
+<td>The roots file the config names is missing or unreadable</td>
+<td>the shipped config names the image's file, so check you did not change the path; if you use your own, put it at <code>PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem</code> and run <code>docker compose up -d</code> and <code>docker compose restart port49-broker</code></td>
 </tr>
 <tr>
 <td><code>hwkey: no touch within 15s; touch the key when it blinks and try again</code></td>

@@ -4010,12 +4010,13 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <p>The Job completes. A broker that is already running finds the new store within 30 seconds, and until then
 its sign-ins answer <code>enrollment_store_lost</code>.</p>
 <h2 id="7-set-up-admin-access">7. Set up admin access<a class="headerlink" href="#7-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused with a 503: the broker
-says no admin call can run on it until its operator sets <code>attestation_roots_file</code>. Each admin needs a security
-key.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused with a 503. Each admin
+needs a security key.</p>
 <ol>
-<li>Put Yubico's PIV attestation roots, as <code>attestation-roots.pem</code>, in a ConfigMap and name it with
-   <code>broker.attestationRootsConfigMap</code>. Run <code>helm upgrade</code> with the new value.</li>
+<li>The broker's side is already done. The image carries Yubico's certificates, and the chart names them as
+   the broker's <code>attestation_roots_file</code>. They are how the broker checks that an admin's key is a genuine
+   YubiKey. To trust other makers' keys too, put a file of Yubico's certificates plus theirs in a ConfigMap as
+   <code>attestation-roots.pem</code>, name it with <code>broker.attestationRootsConfigMap</code>, and run <code>helm upgrade</code>.</li>
 <li>Grant the <code>revoke_others</code> and <code>lift_revocations</code> rights to your admins in the policy.</li>
 <li>
 <p>On an admin's workstation, log in with the security key and run the harmless check below. It asks for a

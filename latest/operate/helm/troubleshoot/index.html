@@ -3763,7 +3763,7 @@ field or reference that is wrong, never a value.</p>
 <tr>
 <td>Admin call 503</td>
 <td>the broker log</td>
-<td>No attestation roots configured: set <code>broker.attestationRootsConfigMap</code>.</td>
+<td>The roots file is missing or unreadable. With <code>broker.attestationRootsConfigMap</code> set, check the ConfigMap holds <code>attestation-roots.pem</code>; unset, the image's file is used, so check the image is the release's. After you edit only the ConfigMap's contents, restart the brokers (<code>kubectl rollout restart statefulset/&lt;release&gt;-broker</code>); naming a different ConfigMap changes the config, so <code>helm upgrade</code> restarts them.</td>
 </tr>
 <tr>
 <td>No pod is ever created; the StatefulSet's events say <code>violates PodSecurity</code></td>

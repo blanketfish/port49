@@ -3844,12 +3844,12 @@ restart.</p>
 <tr>
 <td><code>port49 &lt;cmd&gt;: the broker refused the touch: the touch slot's attestation does not verify: ...</code></td>
 <td>The attestation does not chain</td>
-<td>add the root or intermediate to <code>attestation_roots_file</code>, then <code>sudo systemctl reload port49-broker</code></td>
+<td>copy <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code> (a package upgrade replaces it) to <code>/etc/port49/broker/attestation-roots.pem</code>, add the missing root or intermediate to the copy, set <code>attestation_roots_file</code> to the copy, then <code>sudo systemctl restart port49-broker</code> (a reload reads only the path the broker started with; once the copy is the configured path, <code>reload</code> picks up later edits to it)</td>
 </tr>
 <tr>
-<td><code>port49 &lt;cmd&gt;: no attestation roots are configured ...; no admin call can run on this broker until its operator sets attestation_roots_file</code></td>
-<td>No attestation roots</td>
-<td>set <code>attestation_roots_file</code> and reload</td>
+<td><code>port49 &lt;cmd&gt;: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...</code></td>
+<td>The roots file is missing or unreadable (a tarball install that skipped <code>share/port49/</code>, or a path you changed)</td>
+<td>put the file where <code>attestation_roots_file</code> says, then <code>sudo systemctl reload port49-broker</code>; if you changed that setting, <code>sudo systemctl restart port49-broker</code> instead</td>
 </tr>
 <tr>
 <td><code>hwkey: no touch within 15s; touch the key when it blinks and try again</code></td>
