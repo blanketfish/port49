@@ -21,11 +21,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -36,25 +36,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -84,11 +84,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -99,25 +99,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -147,11 +147,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -162,25 +162,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -210,11 +210,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -225,25 +225,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -273,11 +273,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -288,25 +288,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -336,11 +336,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -351,25 +351,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -399,11 +399,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -414,25 +414,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -484,11 +484,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -499,25 +499,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -745,11 +745,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -760,25 +760,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -830,11 +830,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -845,25 +845,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -893,11 +893,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -908,25 +908,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -956,11 +956,11 @@
       "previous": null,
       "results": [
         {
-          "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+          "id": "fac84935-27f9-4269-b505-4c42ecade89c",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-02",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-          "natural_slug": "cluster-nowhere__fw-02_0197",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+          "natural_slug": "cluster-nowhere__fw-02_fac8",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-02",
@@ -971,25 +971,25 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+            "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
           },
           "tenant": null,
           "platform": null,
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": null,
           "primary_ip4": null,
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.272949Z",
-          "last_updated": "2026-12-18T16:14:42.272959Z",
+          "created": "2026-12-18T17:50:26.178649Z",
+          "last_updated": "2026-12-18T17:50:26.178658Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
           "custom_fields": {
             "os_version": null
           }
@@ -1019,11 +1019,11 @@
       "previous": null,
       "results": [
         {
-          "id": "157a605c-39fc-4a92-aa92-a7bad7a3ba03",
+          "id": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63",
           "object_type": "virtualization.virtualmachine",
           "display": "fw-01",
-          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/",
-          "natural_slug": "cluster-dc1_blue_fw-01_157a",
+          "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/",
+          "natural_slug": "cluster-dc1_blue_fw-01_3987",
           "local_config_context_data": null,
           "local_config_context_data_owner_object_id": null,
           "name": "fw-01",
@@ -1034,51 +1034,96 @@
           "local_config_context_schema": null,
           "local_config_context_data_owner_content_type": null,
           "cluster": {
-            "id": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+            "id": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
             "object_type": "virtualization.cluster",
-            "url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/"
+            "url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/"
           },
           "tenant": {
-            "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+            "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
             "object_type": "tenancy.tenant",
-            "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/"
+            "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/"
           },
           "platform": {
-            "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+            "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
             "object_type": "dcim.platform",
-            "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+            "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
           },
           "status": {
-            "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+            "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
             "object_type": "extras.status",
-            "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+            "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
           },
           "role": {
-            "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+            "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
             "object_type": "extras.role",
-            "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+            "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
           },
           "primary_ip4": {
-            "id": "d3783196-de4e-45f4-bb97-4c84e2f9061c",
+            "id": "40551f85-24e1-42d4-a43d-ca9364db7f64",
             "object_type": "ipam.ipaddress",
-            "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/"
+            "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/"
           },
           "primary_ip6": null,
           "software_version": null,
-          "created": "2026-12-18T16:14:42.196171Z",
-          "last_updated": "2026-12-18T16:14:42.768546Z",
+          "created": "2026-12-18T17:50:26.115371Z",
+          "last_updated": "2026-12-18T17:50:26.602166Z",
           "tags": [
             {
-              "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+              "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
               "object_type": "extras.tag",
-              "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+              "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
             }
           ],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/notes/",
           "custom_fields": {
             "os_version": "10.2"
           }
         }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tags=edge",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tags=edge",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "52",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 0,
+      "next": null,
+      "previous": null,
+      "results": []
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tags=port49_no_such_tag",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tags=port49_no_such_tag",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "91",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "tags": [
+        "Select a valid choice. port49_no_such_tag is not one of the available choices."
       ]
     }
   },
@@ -1104,27 +1149,27 @@
       "previous": null,
       "results": [
         {
-          "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+          "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
           "object_type": "virtualization.cluster",
           "display": "cluster-nowhere",
-          "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/",
-          "natural_slug": "cluster-nowhere_8cc1",
+          "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/",
+          "natural_slug": "cluster-nowhere_6d6b",
           "device_count": 0,
           "virtualmachine_count": 1,
           "name": "cluster-nowhere",
           "comments": "",
           "cluster_type": {
-            "id": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+            "id": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
             "object_type": "virtualization.clustertype",
-            "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/"
+            "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/"
           },
           "cluster_group": null,
           "tenant": null,
           "location": null,
-          "created": "2026-12-18T16:14:42.155281Z",
-          "last_updated": "2026-12-18T16:14:42.155290Z",
+          "created": "2026-12-18T17:50:26.080167Z",
+          "last_updated": "2026-12-18T17:50:26.080175Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/notes/",
           "custom_fields": {}
         }
       ]
@@ -1174,27 +1219,27 @@
       "previous": null,
       "results": [
         {
-          "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+          "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
           "object_type": "virtualization.cluster",
           "display": "cluster-nowhere",
-          "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/",
-          "natural_slug": "cluster-nowhere_8cc1",
+          "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/",
+          "natural_slug": "cluster-nowhere_6d6b",
           "device_count": 0,
           "virtualmachine_count": 1,
           "name": "cluster-nowhere",
           "comments": "",
           "cluster_type": {
-            "id": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+            "id": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
             "object_type": "virtualization.clustertype",
-            "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/"
+            "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/"
           },
           "cluster_group": null,
           "tenant": null,
           "location": null,
-          "created": "2026-12-18T16:14:42.155281Z",
-          "last_updated": "2026-12-18T16:14:42.155290Z",
+          "created": "2026-12-18T17:50:26.080167Z",
+          "last_updated": "2026-12-18T17:50:26.080175Z",
           "tags": [],
-          "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/notes/",
+          "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/notes/",
           "custom_fields": {}
         }
       ]

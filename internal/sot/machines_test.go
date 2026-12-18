@@ -194,13 +194,60 @@ func TestWhatAMachineIsCalled(t *testing.T) {
 	f.vms, f.restVMs, f.vmsDepth1 = drop(f.vms, "fw-01"), drop(f.restVMs, "fw-01"), drop(f.vmsDepth1, "fw-01")
 	src, _ := f.source(t, "graphql", 50, vmMap("nautobot-2"))
 	_, err := fetch(src)
-	want(t, "tag", err, `virtual_machines.filter.tags has "port49", and Nautobot has no such tag, or doesn't allow it for virtual machines`)
+	want(t, "tag", err, `virtual_machines.filter.tags has "port49", and Nautobot has no such tag, so nothing could be kept: `+
+		"correct the tag in port49-inventory.yaml and restart port49-inventory, or create it in Nautobot")
 	p := profiles[NetBox4]
 	raw := map[string]any{"id": "7", "name": "pdu rack 4", "status": "active"}
 	d, _, _ := (Mapping{}).device(p, "graphql", raw)
 	vm, _, _ := (Mapping{}).device(p.virtualMachines(), "graphql", raw)
 	if d.SourceID != "7" || vm.SourceID != "7 (virtual machine)" {
 		t.Errorf("%q and %q", d.SourceID, vm.SourceID)
+	}
+}
+
+// A tag made for devices alone gives no machine and no error (limits/nautobot-2), so port49 says that it found none. It's no
+// failure, and it is said again only after there was one.
+func TestAFilterThatKeepsNoMachineIsSaid(t *testing.T) {
+	for _, stack := range allStacks {
+		for _, api := range []string{"graphql", "rest"} {
+			m := vmMap(stack)
+			if api == "rest" && strings.HasSuffix(m.Map["site"], "location.name") {
+				m.Map["site"] = "location_type.Site"
+			}
+			f := readFields(t, stack)
+			f.only = tagged49()
+			vms, rest, depth1 := f.vms, f.restVMs, f.vmsDepth1
+			none := func() { f.vms, f.restVMs, f.vmsDepth1 = drop(vms, "fw-01"), drop(rest, "fw-01"), drop(depth1, "fw-01") }
+			src, out := f.source(t, api, 50, m)
+			said := func() int {
+				return strings.Count(out.String(), `virtual_machines.filter keeps no virtual machine (tags "port49")`)
+			}
+			for i, step := range []struct {
+				tagged bool
+				want   int
+			}{{true, 0}, {false, 1}, {false, 1}, {true, 1}, {false, 2}} {
+				if f.vms, f.restVMs, f.vmsDepth1 = vms, rest, depth1; !step.tagged {
+					none()
+				}
+				src.ConfirmAgainst(nil)
+				if n, err := fetch(src); err != nil || n < len(f.graphql) || said() != step.want {
+					t.Fatalf("%s %s, read %d: %d, %v, said %d times: %s", stack, api, i, n, err, said(), out)
+				}
+			}
+			if types := strings.Contains(out.String(), "content types"); types != strings.HasPrefix(stack, "nautobot") {
+				t.Errorf("%s: %s", stack, out)
+			}
+		}
+	}
+}
+
+// With tags: [] there is no tag to look at.
+func TestNoMachineAtAllIsSaidWithoutATag(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	f.only, f.vms, f.restVMs, f.vmsDepth1 = &Filter{Tags: []string{}}, nil, nil, nil
+	src, out := f.source(t, "graphql", 50, vmMap("nautobot-2"))
+	if _, err := fetch(src); err != nil || !strings.Contains(out.String(), "keeps no virtual machine. ") || strings.Contains(out.String(), "tag") {
+		t.Errorf("%v: %s", err, out)
 	}
 }
 
