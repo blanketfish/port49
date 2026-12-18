@@ -5911,19 +5911,31 @@ or put the new address in the source of truth.</p>
 (<a href="https://blanketfish.github.io/port49/latest/operate/monitoring/#shedding">monitoring</a>).</p>
 <h4 id="keys-and-the-issuing-ca">Keys and the issuing CA<a class="headerlink" href="#keys-and-the-issuing-ca" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> for a retirement, read the decision log for the devices still on the key and move them to the
-current one before <code>retire_after</code>. For a missing CA, copy it from a broker that holds it
-(<a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/">key rotation</a>).</p>
+current one before <code>retire_after</code>. For a missing CA, read the <code>issuance:</code> lines in the broker's log, then:</p>
+<ul>
+<li><strong>Files missing:</strong> copy <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from another broker, or from your backup if
+  you run only one, into <a href="../config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>, and restart the broker.</li>
+<li><strong>CA expired:</strong> run <a href="../commands/#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a> twice, restarting every broker after each run
+  (<a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer">key rotation</a>).</li>
+<li><strong>CA not valid yet:</strong> check the broker's clock.</li>
+<li><strong>Every broker lost the CA and no copy exists:</strong> this is the one case for <code>forget-issuer</code>
+  (<a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca">key rotation</a>).</li>
+</ul>
 <p><strong>Don't:</strong> run <code>init-issuer</code> on a second broker (it makes a different CA), and don't run <code>forget-issuer</code>
-(every certificate the old CA issued stops working). Don't take a <code>port49_key_version_devices</code> gauge that
+while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a <code>port49_key_version_devices</code> gauge that
 fell after a restart as proof the devices moved: a restart blanks it. Don't restart to "apply" a changed key
 file until it holds the key you intend.</p>
 <h4 id="policy-mint-and-admin-calls">Policy, mint and admin calls<a class="headerlink" href="#policy-mint-and-admin-calls" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> for <code>port49_admin_touch_refused</code> (a stolen token or a broken key) and
-<code>port49_per_login_mfa_refused</code> (a run of MFA proofs did not verify), read the <code>admin_touch</code> or
+<p><strong>Do this:</strong> for <code>port49_admin_touch_refused</code> (an admin command failed its security-key check) and
+<code>port49_per_login_mfa_refused</code> (several MFA checks failed), read the <code>admin_touch</code> or
 <code>per_login_mfa</code> records for the principal and ask the person; revoke if it was not them. For a policy ticket,
-<a href="../commands/#port49-policy-test"><code>port49 policy test</code></a> names the users whose sessions are limited this way, and a refused policy file means an older policy
-is still serving: fix the file or its directory's mode.</p>
-<p><strong>Don't:</strong> write off a touch refusal as a flaky key. Don't read <code>port49_policy_file_refused</code> as "the change
+<a href="../commands/#port49-policy-test"><code>port49 policy test</code></a> names the users whose sessions are limited this way. With a refused policy file, a process that was
+already running keeps the previous policy, and a broker that has just started issues no tokens: fix the file or its
+directory's mode.</p>
+<p><strong>Don't:</strong> restart port49d or a broker while <code>port49_policy_file_refused</code> is firing. port49d does not start on a file it
+cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
+at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
+and issues no tokens, but it can load a file rejected for its <code>per_login_mfa</code> settings. Don't write off a touch refusal as a flaky key. Don't read <code>port49_policy_file_refused</code> as "the change
 took effect".</p>
 <h4 id="stores">Stores<a class="headerlink" href="#stores" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a>, then follow <a href="https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am">a cut region at 3am</a>.
@@ -5943,12 +5955,26 @@ listener declines it.</p>
 <h4 id="identity-providers-and-restores">Identity providers and restores<a class="headerlink" href="#identity-providers-and-restores" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> for <code>port49_redemption_restore_unjudged</code>, fix the store or the daemon role's read of
 <code>meta/witness</code>; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once. For a detected restore, follow <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>.</p>
+at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>.</p>
 <p><strong>Don't:</strong> expect a restart to clear the unjudged page: it clears when a read of <code>meta/witness</code> answers.
 Don't skip re-issuing the revocations a restore lost.</p>
 <h4 id="directory-and-password-sign-in">Directory and password sign-in<a class="headerlink" href="#directory-and-password-sign-in" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> for the refresh page, restore the directory servers before <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached: then every live
-session is denied <code>context_stale</code>. For a lost enrollment store, restore the file or run
+<p><strong>Do this:</strong> for the refresh page, restore the directory servers before <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached: then every
+session port49 could not check is denied <code>context_stale</code>. If you cannot restore them in time, there are two ways to
+keep people working, and each has a cost:</p>
+<ul>
+<li><strong>Stop port49d,</strong> so devices use their local accounts. First check that you have a working local login for them. No
+  port49 login works until you start it again.</li>
+<li><strong>Set <code>session.staleness_ceiling: 0s</code> and restart port49d, one replica at a time.</strong> Someone removed from the directory
+  can then keep access, so undo it afterwards. With the memory store, a restart ends every session.</li>
+</ul>
+<p>Do not use <code>0s</code> while <code>port49_store_directory_unreachable</code> is firing. If the directory store is a separate etcd, a
+port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
+with <code>0s</code>. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
+etcd is down, and restarting it does not help. Do not restart port49d while <code>port49_policy_file_refused</code> or
+<code>port49_inventory_persist_failed</code> is firing either: it may not start, or may start with the wrong policy or an older
+device list.</p>
+<p>For a lost enrollment store, restore the file or run
 <a href="../commands/#port49-directory-import"><code>port49 directory import</code></a> from the export (<a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">backup and restore</a>). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left <code>/var/lib/port49/enrollments.json</code> owned by uid 1000, it reads
@@ -5957,8 +5983,9 @@ left <code>/var/lib/port49/enrollments.json</code> owned by uid 1000, it reads
 <p>A burst of slow mints with <code>port49_directory_server_up</code> still 1 is a directory server that stopped answering
 (<a href="https://blanketfish.github.io/port49/latest/admin/directory/#a-server-that-stops-answering">The directory</a>).</p>
 <p><strong>Don't:</strong> run <code>init-enrollments</code> to fix a lost store on an install that had enrolled people: it makes an
-empty store, and everyone enrolls again. Restore the export instead. Don't use the escapes in the alert
-(<code>session.staleness_ceiling: 0s</code>, or stopping port49d) as a routine fix; each gives up a bound.</p>
+empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a
+routine fix. Don't expect <a href="../commands/#port49-directory-unlock"><code>port49 directory unlock</code></a> to clear a blocked address: it clears one person's count,
+and the block on an address ends by itself.</p>
 <h4 id="accounting-and-the-decision-log">Accounting and the decision log<a class="headerlink" href="#accounting-and-the-decision-log" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> for write failures, fix the sink (a full disk, a mode): decisions are not being recorded until
 you do. The <code>stage</code> label of the spool alert says where records were discarded. For <code>foreign</code>, look for
@@ -5968,11 +5995,16 @@ treat <code>foreign</code> as a port49 bug before you check the device's local a
 (<a href="https://blanketfish.github.io/port49/latest/operate/monitoring/#accounting-is-delivered-at-least-once">monitoring</a>).</p>
 <h4 id="inventory">Inventory<a class="headerlink" href="#inventory" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> read the inventory service's log. The fleet keeps authenticating on the snapshot in force, and
-no login is refused because of it. For <code>port49_inventory_privilege_changes</code>, the <code>inventory_change</code> record names the
+no login is refused because of it. The exception is a process that has no snapshot yet
+(<code>port49_inventory_snapshot_age_seconds</code> is NaN): port49d does not serve devices, and a broker issues no tokens, until it
+gets one. port49-broker raises these alerts too, so check the <code>job</code> label before you pick a log. When a bundle is refused
+for its signing key, find out who replaced the key. If nobody did, someone else may have signed that device list: do
+not add the key to <a href="../config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>. For <code>port49_inventory_privilege_changes</code>, the <code>inventory_change</code> record names the
 device: review it.</p>
 <p>For the page <code>port49_inventory_address_moved</code>, an address left one device and landed on another in a single
 swap or restart. Find the <code>inventory_change</code> record with <code>change.kind: address_moved</code>: <code>change.address</code> is the address,
-<code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now. On an RFC 8907
+<code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now. Two separate edits, one that
+removes the address and a later one that adds it elsewhere, do not raise this alert. On an RFC 8907
 (<code>transport: tcp</code>) device whose key comes from a CIDR or attribute key group, the shared key admits the whole
 range, so the move lets the new name's grants be used from hardware that held another's. Ask who edited the
 source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use <code>transport: tls</code> or give the device its own
@@ -5989,560 +6021,560 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <h2 id="the-rules">The rules<a class="headerlink" href="#the-rules" title="Permanent link">&para;</a></h2>
 <h3 id="port49_target_down">port49_target_down<a class="headerlink" href="#port49_target_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 2m.</p>
-<p>A port49d or broker target is not answering its scrape: up is 0 for it.</p>
+<p>Prometheus cannot reach a port49d or port49-broker (the job label says which). If port49d is down, its devices try their next TACACS+ server, then their local accounts. If the broker is down, it issues no new tokens. Check that the process is running, then that Prometheus can reach its metrics port.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">up</span><span class="p">{</span><span class="nl">job</span><span class="o">=~</span><span class="p">"</span><span class="s">port49d|port49-broker</span><span class="p">"}</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A port49d or broker that is down raises no alarm of its own, because every other rule reads series it no longer exports</p>
 <p><strong>Why this threshold:</strong> <code>up == 0</code> for a scrape target of either job; two minutes outlasts a restart's missed scrapes.</p>
 <h3 id="port49_target_absent">port49_target_absent<a class="headerlink" href="#port49_target_absent" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 5m.</p>
-<p>Prometheus has no up series for port49d: no port49d target exists at all, so every device has lost port49 and falls to local authentication, and no other port49d rule can fire.</p>
+<p>Prometheus is not watching any port49d. Either no port49d is running and devices are using another TACACS+ server or their local accounts, or the scrape job is missing or is not named port49d. First check that port49d is running. Then check the scrape job, because other port49d alerts cannot fire for a port49d that Prometheus does not watch.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">absent</span><span class="o">(</span><span class="nv">up</span><span class="p">{</span><span class="nl">job</span><span class="o">=</span><span class="p">"</span><span class="s">port49d</span><span class="p">"}</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> A port49d target Prometheus is not scraping at all has no <code>up</code> series, so <code>== 0</code> never matches</p>
 <p><strong>Why this threshold:</strong> <code>absent()</code> of port49d's <code>up</code>. Prometheus's pod discovery keeps a target only while its pod exists, so a StatefulSet with every pod Pending or deleted leaves no series for <code>== 0</code> to match, and every device has lost port49: a page. Five minutes outlasts a rollout. A mislabelled scrape config shows here too.</p>
 <h3 id="port49_broker_target_absent">port49_broker_target_absent<a class="headerlink" href="#port49_broker_target_absent" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>Prometheus has no up series for the broker: no broker target exists at all, so no token can be minted and no other broker rule can fire.</p>
+<p>Prometheus is not watching any port49-broker. Either no broker is running and nobody can get a new token, or the scrape job is missing or is not named port49-broker. Check that a broker is running, then check the scrape job. If your broker runs inside port49d (the memory-store trial), silence this alert.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">absent</span><span class="o">(</span><span class="nv">up</span><span class="p">{</span><span class="nl">job</span><span class="o">=</span><span class="p">"</span><span class="s">port49-broker</span><span class="p">"}</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> The same for the broker: no <code>up</code> series for <code>port49-broker</code> at all</p>
 <p><strong>Why this threshold:</strong> <code>absent()</code> of the broker's <code>up</code>: no token can be minted, but held tokens still log in. On the memory-store trial, which runs no separate broker, the broker rule fires; drop it there or silence it.</p>
 <h3 id="port49_global_cap_shedding">port49_global_cap_shedding<a class="headerlink" href="#port49_global_cap_shedding" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>port49d reset TACACS+ connections at accept because the global connection cap was full; devices fall to local authentication.</p>
+<p>port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (<code>ss -tn</code> on the port49d host). Then add a replica, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, which needs a restart that drops open connections.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_connections_shed_total</span><span class="p">{</span><span class="nl">reason</span><span class="o">=</span><span class="p">"</span><span class="s">global_cap</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Connections reset at accept because the global connection cap is full: <code>port49_connections_shed_total{reason="global_cap"}</code> increasing</p>
 <p><strong>Why this threshold:</strong> Any shed connection is a device refused, so any increase pages; five minutes smooths one scrape.</p>
 <h3 id="port49_connections_near_cap">port49_connections_near_cap<a class="headerlink" href="#port49_connections_near_cap" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>A port49d is holding more than 80% of limits.max_connections open; raise the cap or add replicas before it sheds.</p>
+<p>A port49d has used more than 80% of its connection limit for 10 minutes. At the limit it turns devices away. Before that happens, add a replica, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, which needs a restart that drops open connections.</p>
 <div class="highlight"><pre><span></span><code><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_connections</span><span class="p">{</span><span class="nl">state</span><span class="o">=</span><span class="p">"</span><span class="s">open</span><span class="p">"}</span><span class="o">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_connections_max</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.8</span>
 </code></pre></div>
 <p><strong>Source:</strong> A warning before shedding starts: <code>port49_connections</code> near the cap</p>
 <p><strong>Why this threshold:</strong> Ten minutes at 80% is a trend, not a burst; the page above covers the cap itself.</p>
 <h3 id="port49_unadmitted_source">port49_unadmitted_source<a class="headerlink" href="#port49_unadmitted_source" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A connection came from a source address that is not in the inventory; a device whose source address changed looks like this: an unpinned source-interface, an uplink failover, a renumbered loopback or the wrong VRF. The log record's unvalidated.source field names the address.</p>
+<p>port49d refused a connection from an address that is not in the inventory. If it is one of your devices, port49 logins on it fail. Find the address in the decision log (<code>unvalidated.source</code>). If one of your devices now uses it, correct the device's source interface or update the inventory. If you do not recognize it, find out what is connecting.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_unvalidated_packets_total</span><span class="p">{</span><span class="nl">diagnosis</span><span class="o">=</span><span class="p">"</span><span class="s">unadmitted_source</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Connections from a source address not in the inventory: <code>increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) &gt; 0</code></p>
 <p><strong>Why this threshold:</strong> A device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this: its token logins fail and break-glass works. The <code>unvalidated</code> records carry the address in <code>unvalidated.source</code>.</p>
 <h3 id="port49_token_clock_skew">port49_token_clock_skew<a class="headerlink" href="#port49_token_clock_skew" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A port49d read a token minted more than a second ahead of its own clock, so a broker's clock runs ahead of this host's. Put every broker and port49d host on NTP. A broker clock behind by a token_ttl mints tokens that are already expired.</p>
+<p>A broker's clock is more than a second ahead of this port49d's clock, so tokens from that broker last longer here than they should. Check NTP on every broker and port49d host, for example with <code>chronyc tracking</code>. This alert cannot see a broker whose clock is behind: if it is behind by a whole token lifetime (<code>token_ttl</code>), its tokens have already expired and every login with one fails.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_token_minted_ahead_total</span><span class="p">[</span><span class="s">15m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker's clock runs ahead of a port49d's: <code>port49_token_minted_ahead_total</code> increasing</p>
 <p><strong>Why this threshold:</strong> Expiry on etcd is the record's, read against port49d's clock, so a skewed pair shifts every token's life by the skew. A token minted more than a second in port49d's future is read directly from the record. A broker behind by a token_ttl cannot be seen this way (its tokens are already expired when minted); the fix is the same, NTP on every broker and port49d host.</p>
 <h3 id="port49_key_secret_files_changed">port49_key_secret_files_changed<a class="headerlink" href="#port49_key_secret_files_changed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>A key version's secret file changed or cannot be read; the held secret stays in force until the next start.</p>
+<p>A device key file that port49d uses was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back. To change a key, add a new file and a new key version in the policy.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_key_secret_files_changed</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A key version's secret file that changed or cannot be read: <code>port49_key_secret_files_changed &gt; 0</code> for 10m</p>
 <p><strong>Why this threshold:</strong> A rotated file is expected for minutes while the rollout restarts; ten minutes is a forgotten restart.</p>
 <h3 id="port49_issuing_ca_missing">port49_issuing_ca_missing<a class="headerlink" href="#port49_issuing_ca_missing" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 5m.</p>
-<p>A broker is configured to issue certificates and has no usable issuing CA, so every OIDC sign-in is refused issuance_unavailable; run port49d init-issuer or restore the CA.</p>
+<p>A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why and what to do: look for <code>issuance:</code>. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run <a href="../commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a> only on a new install, because it makes a different CA.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_issuing_ca_not_after_timestamp_seconds</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_issuing_ca_configured</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker set to issue certificates that has no usable issuing CA: <code>port49_issuing_ca_not_after_timestamp_seconds == 0</code> while <code>broker.identity.issuance</code> is configured</p>
-<p><strong>Why this threshold:</strong> A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it.</p>
+<p><strong>Why this threshold:</strong> A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it. What to do for a missing or expired CA is under <a href="https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca">Keys and the issuing CA</a>.</p>
 <h3 id="port49_issuing_ca_expiring">port49_issuing_ca_expiring<a class="headerlink" href="#port49_issuing_ca_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>The issuing CA expires within 90 days; make its successor and distribute the new bundle before sign-ins stop.</p>
+<p>The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with <a href="../commands/#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a>. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nv">port49_issuing_ca_not_after_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">90</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_issuing_ca_not_after_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_issuing_ca_configured</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> The issuing CA expires within 90 days</p>
 <p><strong>Why this threshold:</strong> Ninety days is a CA rollover's lead time; a CA already at 0 is the page above, not this ticket.</p>
 <h3 id="port49_key_retirement_within_7d">port49_key_retirement_within_7d<a class="headerlink" href="#port49_key_retirement_within_7d" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A key version with devices still on it passes its retire_after within 7 days; move the devices (the decision log names them) before it does.</p>
+<p>An old device key stops working within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run <a href="../commands/#port49-keys-status"><code>port49 keys status</code></a> with your policy, inventory and port49d log to list them, then put the current key on each one.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nv">port49_key_version_devices</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">key_ref</span><span class="p">,</span><span class="w"> </span><span class="nv">version</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_key_retirement_seconds</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">7</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> A key version that devices still present nears its <code>retire_after</code>: the first step of an alarm whose severity rises as the date approaches</p>
 <p><strong>Why this threshold:</strong> A week is a change window; the series carry no device identity, the log names the devices.</p>
 <h3 id="port49_key_retirement_within_1d">port49_key_retirement_within_1d<a class="headerlink" href="#port49_key_retirement_within_1d" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>A key version with devices still on it passes its retire_after within a day, or already has; those devices fail authentication once it does.</p>
+<p>An old device key stops working within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run <a href="../commands/#port49-keys-status"><code>port49 keys status</code></a> with your policy, inventory and port49d log to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later <code>retire_after</code> for it in the policy.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nv">port49_key_version_devices</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">key_ref</span><span class="p">,</span><span class="w"> </span><span class="nv">version</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_key_retirement_seconds</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">86400</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> The same key version within a day of its <code>retire_after</code>, or past it: the alarm's last step</p>
 <p><strong>Why this threshold:</strong> A day is the last working shift; a version past retire_after with devices on it is refusing them now.</p>
 <h3 id="port49_admin_touch_refused">port49_admin_touch_refused<a class="headerlink" href="#port49_admin_touch_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>An admin call was refused its hardware-key touch proof: a stolen token or a broken key.</p>
+<p>port49 refused an admin command because its security-key check failed. Someone may be using a stolen login. It can also be harmless, such as a prompt that expired or a command sent with a bearer token. Find the <code>admin_touch</code> record in the decision log: it names the person, and <code>admin.why</code> gives the reason. Ask them about it. If it was not them, run <a href="../commands/#port49-revoke"><code>port49 revoke</code></a> for that person.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_admin_touch_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">refused</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> An admin call refused its hardware-key touch proof: <code>port49_admin_touch_total{outcome="refused"}</code></p>
-<p><strong>Why this threshold:</strong> Someone holds an admin credential without the touch; no benign cause repeats.</p>
+<p><strong>Why this threshold:</strong> Someone may hold an admin credential without the security key, so one is enough to ask about. A prompt that expired or a call made with a bearer token counts too; <code>admin.why</code> in the <code>admin_touch</code> record says which.</p>
 <h3 id="port49_policy_fail_closed_compositions">port49_policy_fail_closed_compositions<a class="headerlink" href="#port49_policy_fail_closed_compositions" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>The policy in force has users whose grants port49 cannot express exactly on a device platform. Their sessions there may run only the commands port49 could express, and every other command is denied. Run port49 policy test to name them.</p>
+<p>Some users have permissions that port49 cannot translate exactly for one of your device platforms. On those devices they can run only the commands port49 could translate, and every other command is denied. Run <a href="../commands/#port49-policy-test"><code>port49 policy test</code></a> to see who is affected, then change their rules.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_fail_closed_compositions</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A policy in force with users whose grants port49 cannot express exactly on a device platform, so their sessions there may run only the commands port49 could express: <code>port49_policy_fail_closed_compositions</code> &gt; 0</p>
 <p><strong>Why this threshold:</strong> A standing condition of the policy, not an incident; a ticket the author sees.</p>
 <h3 id="port49_policy_file_refused">port49_policy_file_refused<a class="headerlink" href="#port49_policy_file_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The policy file on disk was refused or will not settle; an older policy is serving.</p>
+<p>port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with <a href="../commands/#port49-policy-test"><code>port49 policy test</code></a>.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_file_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A policy file on disk that is refused or will not settle: <code>port49_policy_file_refused == 1</code></p>
 <p><strong>Why this threshold:</strong> An edit in progress is refused for seconds; five minutes is a file that stayed wrong.</p>
 <h3 id="port49_policy_refresh_pending">port49_policy_refresh_pending<a class="headerlink" href="#port49_policy_refresh_pending" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 2m.</p>
-<p>A policy change has not yet reached every live login context.</p>
+<p>A policy change, or the end of a temporary grant, has not reached every open session. Until it does, someone may keep access they should have lost. port49 tries again every 30 seconds. If this continues, check the store with <a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> and look for policy refresh in the log. To end someone's access now, use <a href="../commands/#port49-revoke"><code>port49 revoke</code></a>.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_refresh_pending</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A policy swap or grant expiry that has not yet reached every live login context: 1 from the change until its settle pass</p>
 <p><strong>Why this threshold:</strong> A pass takes seconds; two minutes is a stuck settle pass.</p>
 <h3 id="port49_policy_bundle_mismatch">port49_policy_bundle_mismatch<a class="headerlink" href="#port49_policy_bundle_mismatch" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>A broker or port49d serves a policy bundle other than the one the broker running the store's upkeep holds; its tokens or admissions carry another policy until it reloads.</p>
+<p>This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (<a href="../config/port49d/#policy-file"><code>policy.file</code></a>) and every broker (<a href="../config/port49d/#broker-policy_file"><code>broker.policy_file</code></a>). Each one loads the new file without a restart.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_policy_bundle_matches_runner</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker serving a policy bundle other than the one the broker running the store's upkeep holds: <code>port49_policy_bundle_matches_runner</code> 0 for longer than twice <a href="../config/port49d/#broker-policy_watch_interval"><code>broker.policy_watch_interval</code></a></p>
 <p><strong>Why this threshold:</strong> Five minutes outlasts twice the watch interval and the settle delay at their defaults; raise it if the intervals are raised.</p>
 <h3 id="port49_broker_mint_gate_closed">port49_broker_mint_gate_closed<a class="headerlink" href="#port49_broker_mint_gate_closed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>A broker has issued no tokens for over a minute because its mint gate is closed. The store does not answer, or no broker running the store's upkeep has checked the policy bundle this broker serves.</p>
+<p>A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run <a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on that broker, then read its log for the reason.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_broker_mint_gate_closed</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A broker that mints nothing: <code>port49_broker_mint_gate_closed</code> at 1 for a minute</p>
 <p><strong>Why this threshold:</strong> The gate is closed from a start until a takeover of the store's upkeep is done for the bundle it serves (its own or another broker's), so a minute is where a restart ends and a fault begins; a ticket, since other replicas keep minting.</p>
 <h3 id="port49_devices_generic_platform">port49_devices_generic_platform<a class="headerlink" href="#port49_devices_generic_platform" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>Admitted devices are served by the generic adapter: their platform has no adapter, and their commands are judged without its knowledge.</p>
+<p>Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends only a privilege level, and some platforms then refuse logins or commands. The <code>generic_platform</code> records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under <code>platforms:</code> in the policy.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_devices_generic_platform</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Admitted devices served by the generic adapter: <code>port49_devices_generic_platform</code>, naming no device</p>
 <p><strong>Why this threshold:</strong> A standing condition of the inventory, not an incident; the start line names the platforms and counts.</p>
 <h3 id="port49_context_refreshes_failed">port49_context_refreshes_failed<a class="headerlink" href="#port49_context_refreshes_failed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A policy refresh could not carry a login context onto the policy in force: a context revoked for a compile fault, or one that would not open.</p>
+<p>port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, set that key as <code>encryption.previous</code> and restart.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_context_refreshes_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">failed</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A login context a policy refresh could not carry onto the policy in force: counted <code>failed</code> in <code>port49_context_refreshes_total</code></p>
 <p><strong>Why this threshold:</strong> Each failure is one context left on an older policy or revoked.</p>
 <h3 id="port49_per_login_mfa_refused">port49_per_login_mfa_refused<a class="headerlink" href="#port49_per_login_mfa_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>A run of per-login MFA proofs did not verify: someone is trying another token or another person's sign-in.</p>
+<p>Several per-login MFA checks failed in the last 10 minutes. Someone may be trying another person's security key or sign-in, or one person may be having trouble with theirs. Find the <code>per_login_mfa</code> records in the decision log and ask the people they name. If it was not them, run <a href="../commands/#port49-revoke"><code>port49 revoke</code></a> for that person.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_per_login_mfa_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">refused</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span>
 </code></pre></div>
 <p><strong>Source:</strong> A run of per-login MFA proofs that did not verify: <code>per_login_mfa_refused</code>, alerted on its own, because a run of them is someone trying another token or another person's sign-in</p>
 <p><strong>Why this threshold:</strong> More than two in ten minutes is a run; a mistyped touch is one.</p>
 <h3 id="port49_store_directory_unreachable">port49_store_directory_unreachable<a class="headerlink" href="#port49_store_directory_unreachable" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
-<p>This process cannot read the directory store: revocations and password sign-ins from other regions do not arrive.</p>
+<p>A port49d or broker cannot reach the directory store, the etcd that holds revocations. Someone revoked in another region may still have access here. On a broker, password sign-ins and <a href="../commands/#port49-revoke"><code>port49 revoke</code></a> fail. With a single etcd, port49 logins fail too. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on a broker) and restore the connection. Do not restart port49: it may then not serve at all.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_directory_reachable</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A process that cannot read the directory store: <code>port49_store_directory_reachable == 0</code> for 1m</p>
 <p><strong>Why this threshold:</strong> A region that cannot reach the directory keeps logging devices in on stale marks, so one minute is a real partition.</p>
 <h3 id="port49_store_directory_stale">port49_store_directory_stale<a class="headerlink" href="#port49_store_directory_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>This process last confirmed its copy of the directory store over a minute ago, whatever the reason; its revocation marks may be stale.</p>
+<p>A port49d or broker has not confirmed its copy of the directory store (the etcd that holds revocations) for over a minute. A recent revocation may not be in force here yet. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on a broker) to see how old the copy is and whether the store answers.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">port49_store_directory_confirmed_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">60</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_store_directory_confirmed_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A process whose copy of the directory store is unconfirmed for over a minute: <code>time() - port49_store_directory_confirmed_timestamp_seconds &gt; 60</code></p>
 <p><strong>Why this threshold:</strong> The series exists only under etcd, at 0 until the first confirmation, so a 0 is skipped here: port49_store_directory_unreachable and port49_store_feed_down cover a process that never confirmed.</p>
 <h3 id="port49_store_logouts_pending">port49_store_logouts_pending<a class="headerlink" href="#port49_store_logouts_pending" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>Back-channel logouts were accepted while the directory store did not answer and have not reached it.</p>
+<p>People signed out at your identity provider, but port49 has not been able to tell the other regions for 5 minutes, so their sessions there may still be open. port49 sends the sign-outs when the directory store answers. Run <a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> and restore the connection. To end someone's access before then, run <a href="../commands/#port49-revoke"><code>port49 revoke</code></a> from a region that reaches the directory store.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_logouts_pending</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Back-channel logouts accepted but not yet in the directory store: <code>port49_store_logouts_pending &gt; 0</code> for 5m</p>
 <p><strong>Why this threshold:</strong> A region that cannot reach the directory holds logouts the others have not seen; five minutes is longer than a blip.</p>
 <h3 id="port49_store_marks_feed_down">port49_store_marks_feed_down<a class="headerlink" href="#port49_store_marks_feed_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
-<p>The watch on revocation marks has stopped: marks written elsewhere do not reach this process.</p>
+<p>A port49d or broker has stopped receiving new revocations from the store, so someone revoked elsewhere may still have access here. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on a broker) to see whether the store answers, and restore the connection. port49 reconnects by itself.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_up</span><span class="p">{</span><span class="nl">feed</span><span class="o">=</span><span class="p">"</span><span class="s">marks</span><span class="p">"}</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> The marks feed down, so revocation marks written elsewhere do not arrive: <code>port49_store_feed_up{feed="marks"} == 0</code></p>
 <p><strong>Why this threshold:</strong> Revocation rides this feed; a minute is four times the 15s <code>hold_ttl</code> default and the longest <code>hold_ttl</code> allows (10s to 1m), so at any setting the feed has been down for a full hold.</p>
 <h3 id="port49_store_feed_down">port49_store_feed_down<a class="headerlink" href="#port49_store_feed_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>A watch on the store, other than the one on revocation marks, has stopped (contexts, or a split broker's directory entries or logouts): this process misses other replicas' writes, and its directory copy is not confirmed.</p>
+<p>A port49d or broker has stopped receiving one kind of update from the store (see the feed label). Without <code>contexts</code>, port49d can close its listeners, and devices try their next TACACS+ server, then their local accounts. Without <code>pins</code> or <code>logouts</code>, a broker misses directory resets or sign-outs from other regions. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on a broker) and restore the connection.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_up</span><span class="p">{</span><span class="nl">feed</span><span class="o">!=</span><span class="p">"</span><span class="s">marks</span><span class="p">"}</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A store feed other than marks down: <code>port49_store_feed_up{feed}</code> 0 for longer than <code>hold_ttl</code></p>
 <p><strong>Why this threshold:</strong> A minute is four times the 15s <code>hold_ttl</code> default and the longest <code>hold_ttl</code> allows (10s to 1m). Every feed but marks, which pages, so a feed added later is covered.</p>
 <h3 id="port49_store_feed_legs_colocated">port49_store_feed_legs_colocated<a class="headerlink" href="#port49_store_feed_legs_colocated" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>Both watch connections for the {{ $labels.feed }} records are on one etcd member, so port49 reaches only one member for them. Check why the other members are not used; if that member stops answering, the watch stalls.</p>
+<p>port49 keeps two connections for {{ $labels.feed }} updates so that it can lose one etcd member, but both now go to the same member. If that member stops answering, those updates stall. Check that the other etcd members are running and that this host can reach them.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_feed_legs_colocated</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> Both watch connections for one set of records on one etcd member: <code>port49_store_feed_legs_colocated</code> at 1 for 10m</p>
 <p><strong>Why this threshold:</strong> Two watch connections on one member give no protection if that member stops answering; port49 tries to move one apart, from 2 s doubling to 30 s, so ten minutes is a cluster where no other member is reachable for these records. A client with one etcd endpoint never moves a connection and holds the gauge at 0 (colocation is not a fault there); port49d logs once at start that the watches share one member.</p>
 <h3 id="port49_store_circuit_open">port49_store_circuit_open<a class="headerlink" href="#port49_store_circuit_open" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>port49 has stopped sending one kind of request to the store for a short while (the pool label says which: token, context or bulk): those calls fail at once until a probe succeeds.</p>
+<p>port49 has paused one kind of request to the store because those requests kept failing (see the pool label). On port49d, token or context means logins or commands fail and it closes its listeners; bulk does not affect logins. On a broker, new tokens, refreshes, revocations or password sign-ins fail. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> on a broker) and fix the store. port49 tries again by itself.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_circuit_open</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> port49 has stopped sending one kind of request to the store for a short while, so those calls fail at once</p>
 <p><strong>Why this threshold:</strong> The rule fires for every <code>{component, pool}</code> series, and what the stop costs depends on which. On port49d (<code>component="daemon"</code>), a <code>token</code> or <code>context</code> pool open for <code>hold_ttl</code> (the 15s <code>hold_ttl</code> default) closes the listeners, so a minute is four times that and this ticket follows the close; it does not warn before it. A <code>bulk</code> pool never closes them: logins and commands are unaffected and the scans (the refresh, a revocation by principal, a start's purge) fail until a probe succeeds. On port49-broker (<code>component="broker"</code>) a stopped pool closes nothing, because its guards never stop; mints, refreshes and revocations through that pool fail. The component <code>broker_enrollments</code> refuses password sign-in and second-factor enrollment through its stopped pool, and closes nothing.</p>
 <h3 id="port49_contexts_reindexed">port49_contexts_reindexed<a class="headerlink" href="#port49_contexts_reindexed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>Live login contexts were found missing from the index: an index record was deleted in the store.</p>
+<p>port49 found open sessions whose lookup records in the store were missing or altered, and repaired or ended them. Until then, a revocation could have missed those sessions. port49 does not do this to its own records, so something else changed the store. The log names each session. Check who and what can write to port49's etcd.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_contexts_reindexed_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Live login contexts found missing from the index: any increase of <code>port49_contexts_reindexed_total</code></p>
 <p><strong>Why this threshold:</strong> No benign path deletes an index record.</p>
 <h3 id="port49_contexts_reindex_failures">port49_contexts_reindex_failures<a class="headerlink" href="#port49_contexts_reindex_failures" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A login context could not be re-indexed or judged; one sealed under a key port49d does not hold is denied, never revoked (check PORT49_ENC_V1).</p>
+<p>port49 found an open session in the store that it could not repair or check, and will try again. A common cause is an encryption key port49 does not have: that session is refused, but not ended. The log names the device and the user. Check that <code>encryption.current</code> and <code>encryption.previous</code> hold the keys the store was written with (check <code>PORT49_ENC_V1</code> if a key comes from there).</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_contexts_reindex_failures_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A login context that could not be re-indexed or judged: any increase of <code>port49_contexts_reindex_failures_total</code></p>
 <p><strong>Why this threshold:</strong> Each failure leaves a context for the next pass; a mis-set key repeats it.</p>
 <h3 id="port49_store_calls_refused">port49_store_calls_refused<a class="headerlink" href="#port49_store_calls_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>etcd's roles are refusing port49's store calls; port49d answers store_unavailable.</p>
+<p>etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what <a href="../commands/#port49d-store-roles"><code>port49d store-roles</code></a> prints, and check that the process uses the right client certificate.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_store_calls_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">refused</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> etcd's roles refusing port49's store calls: any increase of <code>port49_store_calls_total{outcome="refused"}</code></p>
 <p><strong>Why this threshold:</strong> A refused call is a role or credential fault that retries cannot fix.</p>
 <h3 id="port49_store_keyspace_unheld">port49_store_keyspace_unheld<a class="headerlink" href="#port49_store_keyspace_unheld" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 2m.</p>
-<p>No port49-broker replica is running the store's upkeep: nothing is checking policy bundles, purging or refreshing contexts.</p>
+<p>No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (<a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>) are refused. Check that at least one broker is running and can reach the store (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a>).</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="k">sum</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="o">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="k">count</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="ow">unless</span><span class="w"> </span><span class="k">count</span><span class="o">(</span><span class="nv">port49_store_keyspace_held</span><span class="o">))</span>
 </code></pre></div>
 <p><strong>Source:</strong> No broker replica running the store's upkeep: the sum of <code>port49_store_keyspace_held</code> over port49-broker's replicas 0 for twice <code>hold_ttl</code></p>
 <p><strong>Why this threshold:</strong> Two minutes is eight times the 15s <code>hold_ttl</code> default, and exactly twice the longest <code>hold_ttl</code> allows (1m), so it holds at any setting. The series exists only on a process that runs the store's upkeep, so the memory backend, which has none, raises nothing. The second arm covers every broker gone (a crashed fleet exports no 0): series seen in the last day and none now, so it fires for a day after the brokers vanish, then stops.</p>
 <h3 id="port49_store_client_cert_expiring">port49_store_client_cert_expiring<a class="headerlink" href="#port49_store_client_cert_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A component's etcd client certificate expires within 30 days.</p>
+<p>The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Renew it, then restart that process, one replica at a time.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_client_cert_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
 </code></pre></div>
 <p><strong>Source:</strong> A store client certificate within 30 days of expiry</p>
 <p><strong>Why this threshold:</strong> Thirty days is the stated lead time.</p>
 <h3 id="port49_crypt_store_key_unknown">port49_crypt_store_key_unknown<a class="headerlink" href="#port49_crypt_store_key_unknown" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>port49d started on a store last written under a current key its encryption window does not hold (a mis-set PORT49_ENC_V1).</p>
+<p>port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as <code>encryption.previous</code> and restart, or correct <code>PORT49_ENC_V1</code> if the key comes from there. Never give a new key an old key's id.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_crypt_store_key_unknown</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> port49d started on a store written under a key its encryption window does not hold: <code>port49_crypt_store_key_unknown</code> at 1</p>
 <p><strong>Why this threshold:</strong> Records written under the missing key cannot open; fix the key and start again.</p>
 <h3 id="port49_crypt_token_open_failures">port49_crypt_token_open_failures<a class="headerlink" href="#port49_crypt_token_open_failures" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A stored token would not decrypt: a rotation may have retired a key while tokens it sealed were live.</p>
+<p>port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with <a href="../commands/#port49-token"><code>port49 token</code></a>. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as <code>encryption.previous</code> again and restart, one replica at a time.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_crypt_open_failures_total</span><span class="p">{</span><span class="nl">record</span><span class="o">=</span><span class="p">"</span><span class="s">token</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A stored token that would not decrypt: any increase of <code>port49_crypt_open_failures_total{record="token"}</code></p>
 <p><strong>Why this threshold:</strong> The counter is the only witness; the token is dropped from its candidates with no error.</p>
 <h3 id="port49_directory_pins_unopenable">port49_directory_pins_unopenable<a class="headerlink" href="#port49_directory_pins_unopenable" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>port49's record tying a principal to its directory entry opens under neither encryption key: that principal cannot be matched to the entry, mint or refresh.</p>
+<p>port49 cannot decrypt its record of which directory entry belongs to one or more people or workloads. They cannot sign in, get tokens or refresh a session. The broker's log names them and says which fix applies. Either set the missing key as <code>encryption.previous</code> and restart the broker, or confirm who the person is and run <a href="../commands/#port49-directory-forget"><code>port49 directory forget</code></a> for them.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_pins_unopenable</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_store_keyspace_held</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A record tying a principal to its directory entry that opens under neither encryption key: <code>port49_directory_pins_unopenable</code> above 0 on the replica running the store's upkeep</p>
 <p><strong>Why this threshold:</strong> One principal is locked out until the key that sealed the record is back as <code>encryption.previous</code> or the record is forgotten; the pass never deletes it. Gated on <code>port49_store_keyspace_held == 1</code>, since a replica that handed over keeps its last value.</p>
 <h3 id="port49_store_feed_rescans">port49_store_feed_rescans<a class="headerlink" href="#port49_store_feed_rescans" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A watch on the store was compacted and port49 rescanned the store; that watch lagged.</p>
+<p>port49 fell so far behind on updates from the store that it had to read everything again (the feed label says which kind). Updates such as revocations may have reached it late. Once is harmless. If it repeats, check the load on this host and etcd, the network between them, and how often etcd is compacted.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_store_feed_rescans_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A feed whose watch was compacted and rescanned the store: any increase of <code>port49_store_feed_rescans_total</code></p>
 <p><strong>Why this threshold:</strong> A rescan means a watch fell behind compaction; repeated, the feed is too slow.</p>
 <h3 id="port49_ledger_pending">port49_ledger_pending<a class="headerlink" href="#port49_ledger_pending" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>The ledger record kept by the broker running the store's upkeep is behind: a context put back at one would be taken after a restart.</p>
+<p>The broker cannot save its latest list of session versions to the store. No login is refused for this. port49 uses the list to reject an old copy of a session that is put back into the store. Until the list is saved, a restarted port49 could accept one. Run <a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> and fix the store before you restart port49.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_ledger_pending</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> The ledger record kept by the broker running the store's upkeep is behind: <code>port49_ledger_pending</code> above 0 for a minute</p>
 <p><strong>Why this threshold:</strong> A write takes a round trip; a minute is a record that cannot be written.</p>
 <h3 id="port49_ledger_behind">port49_ledger_behind<a class="headerlink" href="#port49_ledger_behind" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m.</p>
-<p>The ledger keeper in the broker running the store's upkeep runs with its watch on contexts stopped; the record does not follow other processes' logins.</p>
+<p>The broker has stopped seeing session changes made by other port49 processes, so the list of session versions it saves is out of date. port49 uses the list to reject an old copy of a session that is put back into the store, and a restarted port49 could accept one. Run <a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> and fix the store before you restart port49.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_ledger_behind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> The ledger keeper in the broker running the store's upkeep, running with its watch on contexts stopped: <code>port49_ledger_behind</code> at 1</p>
 <p><strong>Why this threshold:</strong> One minute rides out a watch reconnect.</p>
 <h3 id="port49_store_health_failures_close">port49_store_health_failures_close<a class="headerlink" href="#port49_store_health_failures_close" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>port49d closed its TACACS+ listeners: its store health checks failed close_after times in a row. Break-glass logins use local passwords until it reopens.</p>
+<p>port49d has closed its TACACS+ listeners because its session store, or the updates from it, stopped answering. Devices try their next TACACS+ server, then their local accounts. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> and bring etcd back. port49d opens its listeners again by itself, so a restart does not help.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_store_health_failures</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">5</span>
 </code></pre></div>
 <p><strong>Source:</strong> port49d closing its TACACS+ listeners after its store health checks fail: <code>port49_store_health_failures &gt;= &lt;close_after&gt;</code></p>
 <p><strong>Why this threshold:</strong> 5 is close_after at its default; set it to yours. The gauge is held through the outage, so the page stays up and resolves when the listeners reopen. Not above 0: a defragmenting member fails an occasional check. close_after x interval is shorter than any scrape, so nothing warns first.</p>
 <h3 id="port49_store_health_check_failing">port49_store_health_check_failing<a class="headerlink" href="#port49_store_health_check_failing" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>port49d's store health checks are failing often, short of closing the listeners.</p>
+<p>Many of port49d's checks of its session store are failing. After 5 failures in a row (<code>etcd.health.close_after</code>) port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a>, then check etcd's members, disks and network. Defragmenting an etcd member can also cause this while it runs.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_store_health_checks_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">fail</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">60</span>
 </code></pre></div>
 <p><strong>Source:</strong> Store health checks failing often, short of closing the listeners: <code>increase(port49_store_health_checks_total{outcome="fail"}[10m])</code> above a threshold the operator picks</p>
 <p><strong>Why this threshold:</strong> At the default 1s interval 60 is a tenth of the checks in ten minutes; a defragmenting member measured 4 to 7 of 18. Set your own.</p>
 <h3 id="port49_context_cache_stale">port49_context_cache_stale<a class="headerlink" href="#port49_context_cache_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A replica is answering commands from login contexts the store did not confirm; revocation does not reach them until the store answers or the listeners close.</p>
+<p>port49d allowed or denied commands from its saved copy of open sessions because the session store did not answer. Someone whose session was just ended may still be able to run commands, until the store answers or port49d closes its listeners. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a> and bring etcd back.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_context_cache_lookups_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">stale</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Commands answered from login contexts the store did not confirm: any increase of <code>port49_context_cache_lookups_total{outcome="stale"}</code></p>
 <p><strong>Why this threshold:</strong> Every stale read is a command authorized on unconfirmed state.</p>
 <h3 id="port49_tls_handshake_failures">port49_tls_handshake_failures<a class="headerlink" href="#port49_tls_handshake_failures" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>RFC 9887 listener handshakes are failing; the outcome label says why.</p>
+<p>port49d is refusing TLS connections from one or more devices, so port49 logins on them fail. The outcome label says why, for example certificate_expired, unknown_ca or identity_mismatch. Find the <code>tls_refused</code> records in the decision log to see which devices. If every device fails with handshake_failed, check port49d's own certificate first.</p>
 <div class="highlight"><pre><span></span><code><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">outcome</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">port49_tls_handshakes_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">!~</span><span class="p">"</span><span class="s">ok|resumed</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> TLS listener handshakes failing, by outcome: <code>rate(port49_tls_handshakes_total{outcome!~"ok\|resumed"}[5m])</code></p>
 <p><strong>Why this threshold:</strong> Scanners cause the odd failure; five minutes of them is a device or a certificate.</p>
 <h3 id="port49_tls_device_certificate_renewal_late">port49_tls_device_certificate_renewal_late<a class="headerlink" href="#port49_tls_device_certificate_renewal_late" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A device certificate is past two thirds of its own lifetime: its renewal is late. The ratio is the least over certificates verified in the last 24h, so it clears up to a day after the device renews.</p>
+<p>A device's TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, port49 logins on that device fail. port49d's log names the device: fix its certificate renewal. This alert can take up to a day to clear after the device renews.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_tls_device_certificate_lifetime_left_ratio</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.33</span>
 </code></pre></div>
 <p><strong>Source:</strong> A device certificate whose renewal is late: <code>port49_tls_device_certificate_lifetime_left_ratio &lt; 0.33</code></p>
 <p><strong>Why this threshold:</strong> 0.33 is the default expiry_warning_fraction; a ratio holds for any lifetime, a fixed number of days would fire forever on short-lived certificates.</p>
 <h3 id="port49_tls_server_certificate_renewal_late">port49_tls_server_certificate_renewal_late<a class="headerlink" href="#port49_tls_server_certificate_renewal_late" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>The RFC 9887 listener's certificate is past two thirds of its own lifetime: its renewal is late.</p>
+<p>port49d's own TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, devices that use TLS cannot connect to port49d. Replace the files named in <a href="../config/port49d/#tls_listener-cert_file"><code>tls_listener.cert_file</code></a> and <a href="../config/port49d/#tls_listener-key_file"><code>tls_listener.key_file</code></a>. port49d loads them within a minute (<a href="../config/port49d/#tls_listener-reload_interval"><code>tls_listener.reload_interval</code></a>), without a restart.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_tls_server_certificate_lifetime_left_ratio</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.33</span>
 </code></pre></div>
 <p><strong>Source:</strong> The TLS listener's certificate, its renewal late: <code>port49_tls_server_certificate_lifetime_left_ratio &lt; 0.33</code></p>
 <p><strong>Why this threshold:</strong> As for the device certificates.</p>
 <h3 id="port49_tls_server_certificate_expired">port49_tls_server_certificate_expired<a class="headerlink" href="#port49_tls_server_certificate_expired" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>The RFC 9887 listener's certificate has expired; TLS devices cannot connect.</p>
+<p>port49d's own TLS certificate has expired, so devices that use TLS fail to connect to this port49d. They try their next TACACS+ server, then their local accounts. Replace the files named in <a href="../config/port49d/#tls_listener-cert_file"><code>tls_listener.cert_file</code></a> and <a href="../config/port49d/#tls_listener-key_file"><code>tls_listener.key_file</code></a>. port49d loads them within a minute (<a href="../config/port49d/#tls_listener-reload_interval"><code>tls_listener.reload_interval</code></a>), without a restart.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_tls_server_certificate_lifetime_left_ratio</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> The TLS listener's certificate expired: <code>port49_tls_server_certificate_lifetime_left_ratio &lt; 0</code> pages</p>
 <p><strong>Why this threshold:</strong> Below 0 is expired.</p>
 <h3 id="port49_tls_cert_status_unavailable">port49_tls_cert_status_unavailable<a class="headerlink" href="#port49_tls_cert_status_unavailable" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>The TLS listener could not establish a certificate's revocation status; with on_unavailable: refuse its devices are refused.</p>
+<p>port49d could not check whether a device's certificate has been revoked. By default it refuses that device. With <code>on_unavailable: allow</code> it lets the device in unchecked. Check that port49d can reach the CRL or OCSP server named in <code>tls_listener.certificate_status</code>. Its log says which check failed.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_cert_status_unavailable_total</span><span class="p">{</span><span class="nl">component</span><span class="o">=</span><span class="p">"</span><span class="s">tls_listener</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> The TLS listener unable to establish a certificate's revocation status: <code>increase(port49_cert_status_unavailable_total{component="tls_listener"}[10m]) &gt; 0</code> while TLS devices are admitted</p>
 <p><strong>Why this threshold:</strong> The series carries only the component; with no TLS devices admitted it does not move.</p>
 <h3 id="port49_crl_next_update_passed">port49_crl_next_update_passed<a class="headerlink" href="#port49_crl_next_update_passed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A CRL the TLS listener relies on passes its next update within an hour, or has.</p>
+<p>A certificate revocation list (CRL) that port49d uses for device certificates expires within an hour, or has already expired (the crl label says which). Once it expires, port49d cannot use it to check certificates, and by default it refuses devices it cannot check. Make sure the CA has published a new list and that port49d can download or read it.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">port49_crl_next_update_timestamp_seconds</span><span class="p">{</span><span class="nl">component</span><span class="o">=</span><span class="p">"</span><span class="s">tls_listener</span><span class="p">"}</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">-3600</span>
 </code></pre></div>
 <p><strong>Source:</strong> A CRL the TLS listener relies on within an hour of its next update, or past it: <code>time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} &gt; -3600</code></p>
 <p><strong>Why this threshold:</strong> An hour is time to fix a failed fetch before the list stops serving.</p>
 <h3 id="port49_inventory_transport_changed">port49_inventory_transport_changed<a class="headerlink" href="#port49_inventory_transport_changed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A sync changed a device's transport, which may be a downgrade from tls to tcp; port49 records it and does not block it.</p>
+<p>An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the <code>inventory_change</code> record with kind transport_changed in the decision log: it names the device. If the change was a mistake, undo it in your source of truth.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">transport_changed</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A sync that changed a device's transport: <code>increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) &gt; 0</code></p>
 <p><strong>Why this threshold:</strong> A downgrade is silent otherwise.</p>
 <h3 id="port49_oidc_keys_stale">port49_oidc_keys_stale<a class="headerlink" href="#port49_oidc_keys_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>An OIDC issuer's keys have not been fetched since this process started, or were last fetched over 12h ago (half of jwks_max_age, 24h by default); tokens are refused once the keys are 24h old.</p>
+<p>The broker has not fetched an identity provider's signing keys for over 12 hours, or has none at all since it started (the issuer label says which provider). Sign-ins through that provider are refused once the keys are 24 hours old (<code>jwks_max_age</code>), or already if there are none. Check that the broker can reach the provider. Its log gives the error.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">port49_oidc_keys_last_success_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">12</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span>
 </code></pre></div>
 <p><strong>Source:</strong> An OIDC provider outage that keeps its keys from being fetched: <code>time() - port49_oidc_keys_last_success_timestamp_seconds &gt; jwks_max_age / 2 or absent(...)</code>, with a <code>for:</code> of a few minutes</p>
 <p><strong>Why this threshold:</strong> Half of jwks_max_age (24h by default): one more failed cycle and every token for that issuer is refused. Set it to yours. Not <code>or absent()</code>: the series exists only for configured issuers, so on a deployment with no OIDC it would fire forever.</p>
 <h3 id="port49_oidc_logouts_failing">port49_oidc_logouts_failing<a class="headerlink" href="#port49_oidc_logouts_failing" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>OIDC back-channel logouts were not fully applied (store_error or partial); sessions may outlive their sign-out.</p>
+<p>Someone signed out at your identity provider, but port49 could not finish ending their sessions because its store did not answer. Those sessions may still be open. Fix the store first (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a>). The provider may try again by itself. If it does not, the broker's log gives the exact commands to end the sessions by hand.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_oidc_logouts_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=~</span><span class="p">"</span><span class="s">store_error|partial</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> OIDC back-channel logouts not fully applied: logouts <code>store_error\|partial</code></p>
 <p><strong>Why this threshold:</strong> Each is a logout the store did not take whole.</p>
 <h3 id="port49_oidc_tokens_unavailable">port49_oidc_tokens_unavailable<a class="headerlink" href="#port49_oidc_tokens_unavailable" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>Bearer tokens are refused because their issuer's keys are unavailable.</p>
+<p>The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_oidc_tokens_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">unavailable</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Bearer tokens refused because their issuer's keys are unavailable: tokens <code>unavailable</code></p>
 <p><strong>Why this threshold:</strong> The identity provider is unreachable and the held keys have expired.</p>
 <h3 id="port49_workload_certificates_renewal_late">port49_workload_certificates_renewal_late<a class="headerlink" href="#port49_workload_certificates_renewal_late" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>Workload certificates are being presented with under a quarter of their validity left: their renewal is late.</p>
+<p>A workload (a script or service) is using a certificate with less than a quarter of its lifetime left, so its renewal may be broken. Once the certificate expires, the workload cannot get device tokens with it. The broker's log names the workload. Fix its certificate renewal.</p>
 <div class="highlight"><pre><span></span><code><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_workload_certificates_renewal_late_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Workload certificates presented with their renewal late: <code>increase(port49_workload_certificates_renewal_late_total[1h]) &gt; 0</code>, summed over replicas</p>
 <p><strong>Why this threshold:</strong> Each replica counts a certificate once per 24h, so any increase of the sum is a late renewer.</p>
 <h3 id="port49_redemption_restore_unjudged">port49_redemption_restore_unjudged<a class="headerlink" href="#port49_redemption_restore_unjudged" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 2m.</p>
-<p>port49d cannot read meta/witness (its record of the store's last state), so it cannot tell whether its store was restored. It refuses every token login (store_unavailable) until it can. Check the store and the daemon role's read of meta/witness. Stopping port49d lets devices use their local login.</p>
+<p>port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (<code>meta/witness</code>). Some devices, such as IOS XE, refuse local accounts too. Run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a>, then fix etcd or port49d's permission to read that record. Stopping port49d lets devices use local accounts, but first check that you have a working local login.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_redemption_restore_unjudged</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> A port49d that cannot tell whether its store was restored: <code>port49_redemption_restore_unjudged</code> at 1</p>
 <p><strong>Why this threshold:</strong> The one refusal state the restore floor keeps: port49d cannot read <code>meta/witness</code>, so it refuses every token login with an <code>ERROR</code>, which IOS XE and Junos under <code>tacplus</code> alone treat as final. A failed read clears in seconds; two minutes is a store or a role that stayed wrong.</p>
 <h3 id="port49_store_restore_detected">port49_store_restore_detected<a class="headerlink" href="#port49_store_restore_detected" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>port49d found its session store restored from a snapshot: tokens minted before the restore are refused token_spent once (users mint again); revocations and marks made after the snapshot are lost: follow the restore runbook, Restoring etcd from a snapshot</p>
+<p>port49d found that its session store was restored from a backup, or could not rule that out. Tokens issued before then are refused, and people need a new one (<a href="../commands/#port49-token"><code>port49 token</code></a>). Revocations made after the backup may be lost, so someone you revoked may have access again. Follow Restoring etcd from a snapshot in the backup and restore guide, and check the revocations first.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nv">port49_store_restore_detected_timestamp_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">port49_store_restore_detected_timestamp_seconds</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">86400</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> A session store restored from a snapshot: <code>port49_store_restore_detected_timestamp_seconds</code> above 0</p>
 <p><strong>Why this threshold:</strong> Fires for a day after port49d finds its store restored (the gauge holds the time); the restore runbook on the backup and restore page is the work, and revocations made after the snapshot are lost until it is followed. The 0 of a port49d that never found one is skipped.</p>
 <h3 id="port49_directory_refresh_stale">port49_directory_refresh_stale<a class="headerlink" href="#port49_directory_refresh_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 15m.</p>
-<p>No scheduled directory refresh has verified every principal for over three refresh intervals; contexts keep their last verification and are denied with context_stale once session.staleness_ceiling is reached.</p>
+<p>port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (<a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (<a href="../commands/#port49-broker-store-status"><code>port49-broker store-status</code></a>).</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">300</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">()</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">process_start_time_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">300</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> No scheduled directory refresh completed for three intervals: <code>time() - port49_directory_refresh_last_complete_timestamp_seconds &gt; 3 × refresh_interval</code></p>
 <p><strong>Why this threshold:</strong> 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a broker that stopped running the store's upkeep does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new upkeep broker's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone.</p>
 <h3 id="port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling<a class="headerlink" href="#port49_directory_refresh_half_ceiling" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 15m.</p>
-<p>No directory refresh has verified every principal for half of session.staleness_ceiling (4h by default). When session.staleness_ceiling is reached, every live session is denied with context_stale. To avoid that, set session.staleness_ceiling: 0s and restart port49d, or stop port49d so devices use their local login.</p>
+<p>port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (<a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d.</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">()</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">max</span><span class="o">(</span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">process_start_time_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">last_over_time</span><span class="o">(</span><span class="nv">port49_directory_refresh_last_complete_timestamp_seconds</span><span class="p">[</span><span class="s">1d</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> No directory refresh completed for half the staleness ceiling: <code>time() - port49_directory_refresh_last_complete_timestamp_seconds &gt; session.staleness_ceiling / 2</code></p>
-<p><strong>Why this threshold:</strong> 7200 is half the default <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>; set half yours. Same form and 15m <code>for:</code> as port49_directory_refresh_stale. A page: once <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached, sessions are denied.</p>
+<p><strong>Why this threshold:</strong> 7200 is half the default <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>; set half yours. Same form and 15m <code>for:</code> as port49_directory_refresh_stale. A page: once <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is reached, sessions are denied. If you cannot fix it in time, read <a href="https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in">Directory and password sign-in</a> before you stop or restart port49d.</p>
 <h3 id="port49_directory_lookups_ambiguous">port49_directory_lookups_ambiguous<a class="headerlink" href="#port49_directory_lookups_ambiguous" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A directory lookup matched more than one principal and was refused identity_ambiguous.</p>
+<p>port49 could not tell which directory entry belongs to a person or workload, usually because two entries hold the same value, so it refused them. This can be a mistake, or someone trying to pass as another person. Look for identity_ambiguous in the decision log, then correct the duplicate in the directory.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_directory_lookups_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">ambiguous</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Directory lookups that match more than one principal: <code>port49_directory_lookups_total{outcome="ambiguous"}</code> increasing</p>
 <p><strong>Why this threshold:</strong> Each is a user refused; the directory holds two entries for one name.</p>
 <h3 id="port49_directory_server_down">port49_directory_server_down<a class="headerlink" href="#port49_directory_server_down" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>port49 has stopped querying a directory server after repeated failures; queries go to another server, or fail if there is none.</p>
+<p>port49 has stopped using a directory server because it kept failing (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (<a href="../config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a>). Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_server_up</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A directory server down: <code>port49_directory_server_up == 0</code> for a while</p>
 <p><strong>Why this threshold:</strong> Ten minutes: one server down is a degraded pool, not an outage.</p>
 <h3 id="port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous<a class="headerlink" href="#port49_directory_group_names_ambiguous" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>Group names match no one because two groups under groups_base_dn share them.</p>
+<p>Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_group_names_ambiguous</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Group names that two directory groups share: <code>port49_directory_group_names_ambiguous &gt; 0</code></p>
 <p><strong>Why this threshold:</strong> A gauge over the last hour; the grants naming those groups are not given.</p>
 <h3 id="port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost<a class="headerlink" href="#port49_directory_enrollment_store_lost" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 2m.</p>
-<p>The broker's password enrollment store is lost, not initialised, or was never reached; password sign-in is refused.</p>
+<p>A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with <a href="../commands/#port49-directory-import"><code>port49 directory import</code></a>. Run <a href="../commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> only on a new install: everyone has to enroll again.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_directory_enrollment_store_ok</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_directory_password_configured</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="ow">unless</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="nv">port49_directory_enrollment_store_ok</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> The broker's password enrollment store lost or never reached: <code>port49_directory_enrollment_store_ok == 0 or absent()</code></p>
 <p><strong>Why this threshold:</strong> The gauge is absent until the store first answers, and a broker that has never reached it is the case to catch. <code>port49_directory_password_configured</code> is 1 only on a broker with the verifier, so a broker without one never matches the absent arm.</p>
 <h3 id="port49_sign_ins_throttled">port49_sign_ins_throttled<a class="headerlink" href="#port49_sign_ins_throttled" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>Directory-password sign-ins are being throttled: failed attempts passed failures_per_principal or failures_per_source.</p>
+<p>port49 is blocking password sign-ins for a person or an address after too many failed attempts. Someone may be guessing passwords, or a script may have an old one. Look for sign_in_throttled in the decision log. The block ends by itself. If a real person is locked out, an admin can clear it with <a href="../commands/#port49-directory-unlock"><code>port49 directory unlock</code></a>. That does not clear a blocked address.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_sign_ins_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">throttled</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Password sign-ins being throttled: a rise of <code>throttled</code></p>
 <p><strong>Why this threshold:</strong> A throttle needs failures_per_* failed attempts: a guessing run, or one user's stale password on a script.</p>
 <h3 id="port49_sign_ins_enrollment_store_lost">port49_sign_ins_enrollment_store_lost<a class="headerlink" href="#port49_sign_ins_enrollment_store_lost" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>A password sign-in was refused because the enrollment store is lost.</p>
+<p>A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with <a href="../commands/#port49-directory-import"><code>port49 directory import</code></a>. Run <a href="../commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> only on a new install: everyone has to enroll again.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_sign_ins_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">enrollment_store_lost</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Password sign-ins refused because the enrollment store is lost: any <code>enrollment_store_lost</code></p>
 <p><strong>Why this threshold:</strong> Any one is an operator or user refused; the gauge alert above covers a store that is lost with no sign-in in flight.</p>
 <h3 id="port49_accounting_spool_drops">port49_accounting_spool_drops<a class="headerlink" href="#port49_accounting_spool_drops" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>The accounting spool discarded records; the stage label says where.</p>
+<p>port49d could not keep an accounting record (the stage label says where). With offer_refused, the device was told and may send it again: check free space and permissions on <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a>. With drain_unparseable or drain_set_aside, the device was told it was saved, but it is missing from the decision log. Keep any file ending in .unencodable beside the spool.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_accounting_spool_drops_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> An accounting spool dropping records</p>
-<p><strong>Why this threshold:</strong> Accounting records are an audit trail; no drop is acceptable.</p>
+<p><strong>Why this threshold:</strong> Accounting records are an audit trail; no drop is acceptable. The <code>stage</code> label says what it cost: <code>offer_refused</code> was answered <code>ERROR</code>, so the device may send the record again; <code>drain_unparseable</code> and <code>drain_set_aside</code> were answered <code>SUCCESS</code> and are missing from the log.</p>
 <h3 id="port49_accounting_spool_disk_slow">port49_accounting_spool_disk_slow<a class="headerlink" href="#port49_accounting_spool_disk_slow" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>port49d's accounting spool disk cannot keep up; every accounting record waits on its fsync, so devices see slow or failed accounting. Move the spool directory to a disk with sustained fsync p99 under 10 ms.</p>
+<p>The disk port49d saves accounting records on is too slow. Devices wait until each record is saved, so accounting on them can be slow or fail. Check what else is using that disk. If nothing is, move <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a> to a disk that keeps 99% of its syncs (fsync) under 10 ms.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">histogram_quantile</span><span class="o">(</span><span class="mf">0.99</span><span class="p">,</span><span class="w"> </span><span class="kr">rate</span><span class="o">(</span><span class="nv">port49_accounting_spool_sync_seconds_bucket</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.010</span>
 </code></pre></div>
 <p><strong>Source:</strong> An accounting spool disk too slow, by port49's own threshold: p99 of <code>port49_accounting_spool_sync_seconds</code> over 10 ms for 10m</p>
 <p><strong>Why this threshold:</strong> Every accounting ack waits on the spool's fsync; with the session etcd and the spool on a CT1000P3PSSD8 drive, account p99 was 152 ms at 170/s (tests/lab/results/load-beehive.md, cell c, <code>step_1_account_p99_ms</code>); with both in RAM the spool's capacity was 1291/s (tests/lab/results/load-beehive-ram.md, cell c), and on a GCE pd-ssd (operator-declared) 2905/s with account p99 3.67 ms at 170/s (tests/lab/results/load-p49-gce-n2s16.us-central1-a.c.port49.internal.md, cell c).</p>
 <h3 id="port49_decision_log_write_failures">port49_decision_log_write_failures<a class="headerlink" href="#port49_decision_log_write_failures" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>The decision log sink refused writes; decisions are not being recorded.</p>
+<p>port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_decision_log_write_failures_total</span><span class="p">[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Decision log writes refused: the log must be complete, never sampled</p>
 <p><strong>Why this threshold:</strong> The log is the audit trail; a refused write counts per attempt.</p>
 <h3 id="port49_accounting_foreign">port49_accounting_foreign<a class="headerlink" href="#port49_accounting_foreign" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>Accounting records arrived for a session port49 never saw begin: a local fallback or console login on a device, or a device bypassing port49.</p>
+<p>A device reported a session that port49 never saw start, under the username of someone who has a port49 session on that device. It can be a local account with the same name or a console login. Expect it if people used local accounts during an outage. Find the records with attribution foreign in the decision log, then ask that person and check the local accounts on that device.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_accounting_attributions_total</span><span class="p">{</span><span class="nl">attribution</span><span class="o">=</span><span class="p">"</span><span class="s">foreign</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> Accounting for sessions port49 never saw begin: the <code>foreign</code> series, not rate-limited, because a burst of <code>foreign</code> is itself the signal</p>
 <p><strong>Why this threshold:</strong> Any foreign record is the detection the spec names for a local login the policy did not see; it pages.</p>
 <h3 id="port49_inventory_sync_failing">port49_inventory_sync_failing<a class="headerlink" href="#port49_inventory_sync_failing" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>The last inventory sync failed: a source, the policy file or the state directory did not answer.</p>
+<p>The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new or changed devices are not picked up. The inventory service's log names what failed.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_sync_failing</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> An inventory sync that failed: the service retains the previous bundle and alarms</p>
 <p><strong>Why this threshold:</strong> Syncs repeat; ten minutes is several failed ones.</p>
 <h3 id="port49_inventory_sync_refused">port49_inventory_sync_refused<a class="headerlink" href="#port49_inventory_sync_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The last inventory sync was refused and an older bundle is published.</p>
+<p>The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_sync_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> An inventory sync that was refused: the service keeps the last good snapshot and alarms</p>
 <p><strong>Why this threshold:</strong> A refused sync is a bad source document; five minutes is not a race with its fix.</p>
 <h3 id="port49_inventory_bundle_refused">port49_inventory_bundle_refused<a class="headerlink" href="#port49_inventory_bundle_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>port49d was given an inventory document it refused; the bundle in force keeps serving.</p>
+<p>A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to <a href="../config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_bundle_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> An inventory document port49d refused: the fleet keeps the last good snapshot and alarms</p>
 <p><strong>Why this threshold:</strong> The old bundle serves, so a ticket; five minutes outlasts a rollout.</p>
 <h3 id="port49_inventory_mirror_behind">port49_inventory_mirror_behind<a class="headerlink" href="#port49_inventory_mirror_behind" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>The inventory mirror's copy differs from the bundle published.</p>
+<p>The spare copy of the inventory (<a href="../config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>) is out of date, or the inventory service cannot read or write it. Logins are not affected. If the inventory service is down when a new port49d starts, that port49d could start with an old device list, or none. Check that <a href="../config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a> is mounted, writable and has free space.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_mirror_behind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> The inventory mirror behind the published bundle</p>
 <p><strong>Why this threshold:</strong> A write is quick; ten minutes behind is a mirror that fails.</p>
 <h3 id="port49_inventory_persist_failed">port49_inventory_persist_failed<a class="headerlink" href="#port49_inventory_persist_failed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The inventory document in force could not be written to inventory.service.state_dir; a restart would start without it.</p>
+<p>A port49d or broker (the job label says which) cannot save the current inventory to its own disk. Logins are not affected now. If it restarts while the inventory service is down, it starts with an older device list or waits without serving. Check free space and permissions on <a href="../config/port49d/#inventory-service-state_dir"><code>inventory.service.state_dir</code></a> before you restart it.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_persist_failed</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> The inventory document in force not written to the state directory</p>
 <p><strong>Why this threshold:</strong> The state directory is full or unwritable.</p>
 <h3 id="port49_inventory_snapshot_stale">port49_inventory_snapshot_stale<a class="headerlink" href="#port49_inventory_snapshot_stale" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The inventory snapshot in force was last confirmed over a day ago, or there is none; the fleet still authenticates on it, and no login is refused because of it.</p>
+<p>A port49d or broker (the job label says which) has not confirmed its device list for over a day, or has none yet. With an old list, logins continue without recent device changes. With none (the value is NaN), port49d serves no devices and a broker issues no tokens. Check that the inventory service is running and that this host can reach it. The log says what it is waiting for.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_snapshot_age_seconds</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">86400</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nv">port49_inventory_snapshot_age_seconds</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nv">port49_inventory_snapshot_age_seconds</span>
 </code></pre></div>
 <p><strong>Source:</strong> A stale inventory snapshot: <code>port49_inventory_snapshot_age_seconds</code> raises an alarm and never refuses a login</p>
 <p><strong>Why this threshold:</strong> 86400 is a day; set your sync cadence times a few. The NaN arm (no snapshot yet) is the spec's own expression. Not gated: a process that never watches the inventory reads 0, and one that waits for its first snapshot reads NaN from before its listener opens, which is the case the NaN arm is for.</p>
 <h3 id="port49_inventory_policy_mismatch">port49_inventory_policy_mismatch<a class="headerlink" href="#port49_inventory_policy_mismatch" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m.</p>
-<p>The inventory service built the bundle in force against a policy other than port49d's own; port49d applies the inventory against its own policy.</p>
+<p>The inventory service has a different policy file from a port49d or broker (the job label says which). Each process uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem. Put the same policy file on all of them.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_inventory_policy_mismatch</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <p><strong>Source:</strong> An inventory bundle built against a policy other than port49d's: the hash mismatch is logged and alarmed</p>
 <p><strong>Why this threshold:</strong> Five minutes outlasts a policy rollout reaching both.</p>
 <h3 id="port49_inventory_privilege_changes">port49_inventory_privilege_changes<a class="headerlink" href="#port49_inventory_privilege_changes" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>A source-of-truth edit moved privilege: a device changed key or platform, was admitted or added, gained an address, or entered or left a security_log scope; the inventory_change record names the device.</p>
+<p>An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked <code>security_log</code>. Adding a device on purpose raises this too. Read the <code>inventory_change</code> records in the decision log, which name the device, and check that someone meant to make the change.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=~</span><span class="p">"</span><span class="s">key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=~</span><span class="p">"</span><span class="s">key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added</span><span class="p">"}</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="p">,</span><span class="w"> </span><span class="nv">job</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">process_start_time_seconds</span><span class="o">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> Source-of-truth edits that move privilege: <code>increase(port49_inventory_changes_total{kind}[1h]) &gt; 0 or (port49_inventory_changes_total{kind} &gt; 0 and on(instance, job) (time() - process_start_time_seconds) &lt; 3600)</code>, over the same kinds</p>
 <p><strong>Why this threshold:</strong> Every kind but transport_changed, which has its own alert. A device_added during onboarding raises it too: expected, and it is the only place a new capture target shows. A restart onto a changed inventory is seen by every process that kept its earlier bundle (<a href="https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory">Inventory</a>); a first start is not.</p>
 <h3 id="port49_inventory_address_moved">port49_inventory_address_moved<a class="headerlink" href="#port49_inventory_address_moved" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>An address moved from one device to another in a source-of-truth edit, by a swap or by a restart onto the changed inventory. On an RFC 8907 device with a shared CIDR or attribute key, that lets the new name's grants be used from hardware that held another's; the inventory_change record names both devices. A move across two swaps is not seen, nor is one a process meets on its first start.</p>
+<p>An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The <code>inventory_change</code> record with kind address_moved in the decision log names both. Undo the change if nobody meant it.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">address_moved</span><span class="p">"}[</span><span class="s">15m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">address_moved</span><span class="p">"}</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="p">,</span><span class="w"> </span><span class="nv">job</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">process_start_time_seconds</span><span class="o">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">900</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Source:</strong> An address moved from one device to another in one swap or one restart: <code>increase(port49_inventory_changes_total{kind="address_moved"}[15m]) &gt; 0 or (port49_inventory_changes_total{kind="address_moved"} &gt; 0 and on(instance, job) (time() - process_start_time_seconds) &lt; 900)</code></p>
 <p><strong>Why this threshold:</strong> On an RFC 8907 device with a shared CIDR or attribute key, the move lets the new name's grants be used from hardware that held another's. Onboarding never raises it (a new device on a fresh address is <code>device_added</code>). The same swap also raises <code>port49_inventory_privilege_changes</code> through the <code>address_added</code> it writes, or the <code>device_added</code> for a new name (no ticket if that device is refused or quarantined, since that <code>device_added</code> is not a security change). A move across two swaps, removed in one and added in the next, is not seen. A restart onto a changed inventory is seen by every process that kept its earlier bundle (<a href="https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory">Inventory</a>); a first start is not.</p>
 <h3 id="etcd_no_leader">etcd_no_leader<a class="headerlink" href="#etcd_no_leader" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
-<p>An etcd member has no leader; a member that stops answering costs up to 12 s, and a lost quorum stops the store.</p>
+<p>An etcd member has no leader: it lost contact with the others, or too many members are down. If most still work, port49 uses them, with pauses of up to 12 seconds. If not, that store has stopped. If it is the session store, devices try their next TACACS+ server, then their local accounts. Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">etcd_server_has_leader</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> An etcd member with no leader: <code>etcd_server_has_leader == 0</code></p>
 <p><strong>Why this threshold:</strong> A minute rides out an election.</p>
 <h3 id="etcd_db_nearly_full">etcd_db_nearly_full<a class="headerlink" href="#etcd_db_nearly_full" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>An etcd member's database is over 80% of its quota; at the quota etcd refuses writes.</p>
+<p>An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it one member at a time, as etcd's documentation describes.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">etcd_mvcc_db_total_size_in_bytes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nv">etcd_server_quota_backend_bytes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.8</span>
 </code></pre></div>
 <p><strong>Source:</strong> An etcd database nearly at its quota: <code>etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes &gt; 0.8</code></p>
 <p><strong>Why this threshold:</strong> Defragment or compact before the quota: ten minutes is not a spike.</p>
 <h3 id="etcd_disk_slow">etcd_disk_slow<a class="headerlink" href="#etcd_disk_slow" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m.</p>
-<p>etcd's disk cannot keep up; port49 store calls will time out in bursts. Move etcd to a disk with sustained fsync p99 under 10 ms (datacenter NVMe or a cloud SSD volume).</p>
+<p>etcd's disk is too slow, so port49's requests to the store can time out, and logins can be slow or fail. Check what else is using that disk. If nothing is, move etcd, one member at a time, to a disk that keeps 99% of its syncs (fsync) under 10 ms, such as a datacenter NVMe drive or a cloud SSD volume.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">histogram_quantile</span><span class="o">(</span><span class="mf">0.99</span><span class="p">,</span><span class="w"> </span><span class="kr">rate</span><span class="o">(</span><span class="nv">etcd_disk_wal_fsync_duration_seconds_bucket</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.010</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="kr">histogram_quantile</span><span class="o">(</span><span class="mf">0.99</span><span class="p">,</span><span class="w"> </span><span class="kr">rate</span><span class="o">(</span><span class="nv">etcd_disk_backend_commit_duration_seconds_bucket</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.025</span>
 </code></pre></div>
 <p><strong>Source:</strong> An etcd disk too slow, by port49's own threshold: p99 of <code>etcd_disk_wal_fsync_duration_seconds</code> over 10 ms, or of <code>etcd_disk_backend_commit_duration_seconds</code> over 25 ms</p>
 <p><strong>Why this threshold:</strong> etcd's own guidance is a WAL fsync p99 under 10 ms; a drive that stalls can push store calls past the 500 ms call timeout in bursts: on a CT1000P3PSSD8 drive the session etcd logged 7974 to 9244 slow applies in cells d and e (tests/lab/results/load-beehive.md), against 1 and 0 in RAM (tests/lab/results/load-beehive-ram.md) and at most 74 on a GCE pd-ssd (operator-declared; a 44, c 74, d 1, e 0) with a WAL fsync mean of 0.72 to 0.86 ms (tests/lab/results/load-p49-gce-n2s16.us-central1-a.c.port49.internal.md). Ten minutes over a 5m rate is a drive, not a compaction.</p>
 <h3 id="etcd_leader_changes">etcd_leader_changes<a class="headerlink" href="#etcd_leader_changes" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>etcd changed leader more than 3 times in an hour: a flapping network or a slow disk.</p>
+<p>etcd changed its leader more than 3 times in the last hour. Each change briefly holds up port49's requests to the store. The usual causes are an unstable network between the members or a slow disk. Check both, and check whether someone was restarting etcd members.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">etcd_server_leader_changes_seen_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span>
 </code></pre></div>
 <p><strong>Source:</strong> etcd changing leader too often: <code>increase(etcd_server_leader_changes_seen_total[1h]) &gt; 3</code></p>
