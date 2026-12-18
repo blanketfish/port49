@@ -25,6 +25,9 @@ type Finder struct {
 	hidden map[string][]string      // a name as the log writes it → the devices that read so
 	at     map[netip.Addr][]string  // an address → the devices the inventory gives it
 	moved  map[netip.Addr]time.Time // an address → its latest inventory_change
+	// changed is a device's name as the log writes it → its latest
+	// inventory_change of any kind.
+	changed map[string]time.Time
 }
 
 // New is a Finder over devices. log is every record at hand, whatever window
@@ -32,7 +35,7 @@ type Finder struct {
 // not say whose the record is.
 func New(devices []Device, log []decision.Record) *Finder {
 	f := &Finder{names: map[string]bool{}, hidden: map[string][]string{}, at: map[netip.Addr][]string{},
-		moved: map[netip.Addr]time.Time{}}
+		moved: map[netip.Addr]time.Time{}, changed: map[string]time.Time{}}
 	for _, d := range devices {
 		f.names[d.Name] = true
 		h := platform.HideSecrets(d.Name)
@@ -44,6 +47,11 @@ func New(devices []Device, log []decision.Record) *Finder {
 	for _, r := range log {
 		if r.Event != decision.EventInventoryChange || r.Change == nil {
 			continue
+		}
+		if r.Device != nil {
+			if h := platform.HideSecrets(r.Device.Name); r.TS.After(f.changed[h]) {
+				f.changed[h] = r.TS
+			}
 		}
 		if a, err := netip.ParseAddr(r.Change.Address); err == nil {
 			f.change(a, r.TS)
@@ -61,6 +69,12 @@ func New(devices []Device, log []decision.Record) *Finder {
 		}
 	}
 	return f
+}
+
+// ChangedAfter reports whether the log shows the inventory changing the
+// device name after at. One whose name reads the same there counts too.
+func (f *Finder) ChangedAfter(name string, at time.Time) bool {
+	return f.changed[platform.HideSecrets(name)].After(at)
 }
 
 func (f *Finder) change(a netip.Addr, at time.Time) {

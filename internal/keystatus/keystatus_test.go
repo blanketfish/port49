@@ -2,6 +2,7 @@ package keystatus
 
 import (
 	"bytes"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -98,7 +99,7 @@ func TestTwoDevicesThatHideAlikeNeverFreeAKey(t *testing.T) {
 		r.Device.NAS = nas
 		return r
 	}
-	const unclear = "cannot be told apart in the log: Key West 1, Key West 2"
+	const unclear = "cannot be told apart in the log: Key West 1 or Key West 2"
 	for _, c := range []struct {
 		what     string
 		recs     []decision.Record
@@ -204,10 +205,10 @@ func TestARenamedDeviceKeepsItsOldKeyInUse(t *testing.T) {
 	}{
 		{"another device still has a name like it, and moved on", []Device{leaf7, west2},
 			[]decision.Record{old, at(time.Minute, hidden, "10.0.0.2", 2)}, "Key West 2 or leaf-7", "",
-			"cannot be told apart in the log: Key West 2, leaf-7"},
+			"cannot be told apart in the log: Key West 2 or leaf-7"},
 		{"the rename is in the log", []Device{leaf7, west2},
 			[]decision.Record{old, renamed, at(time.Minute, hidden, "10.0.0.2", 2)}, "Key West 2 or leaf-7", "",
-			"cannot be told apart in the log: Key West 2, leaf-7"},
+			"cannot be told apart in the log: Key West 2 or leaf-7"},
 		{"both were renamed, and the other moved on", []Device{leaf7, leaf8},
 			[]decision.Record{old, at(time.Minute, hidden, "10.0.0.2", 2)}, "leaf-7", "",
 			"logged from its address under another name: leaf-7"},
@@ -218,18 +219,18 @@ func TestARenamedDeviceKeepsItsOldKeyInUse(t *testing.T) {
 		// Renamed and renumbered: nothing in the record is any device's.
 		{"no device has the name or the address", []Device{dev("leaf-7", "10.1.0.1"), leaf8},
 			[]decision.Record{old, at(time.Minute, hidden, "10.9.9.9", 2), at(time.Second, "leaf-8", "10.0.0.2", 2)},
-			hidden + " at 10.0.0.1", "leaf-7", "renamed or renumbered since: " + hidden + " at 10.0.0.1"},
+			hidden + " at 10.0.0.1", "leaf-7", "removed, or renamed and given a new address: " + hidden + " at 10.0.0.1"},
 		{"another device still has a name like it, and no device the address", []Device{dev("leaf-7", "10.1.0.1"), west2},
 			[]decision.Record{old, at(time.Minute, hidden, "10.0.0.2", 2)},
-			hidden + " at 10.0.0.1", "leaf-7", "renamed or renumbered since: " + hidden + " at 10.0.0.1"},
+			hidden + " at 10.0.0.1", "leaf-7", "removed, or renamed and given a new address: " + hidden + " at 10.0.0.1"},
 		{"another device has its address now, and moved on", []Device{dev("leaf-7", "10.1.0.1"), dev("leaf-8", "10.0.0.1")},
 			[]decision.Record{old, {TS: renamed.TS, Event: renamed.Event, Change: &decision.Change{Kind: "address_moved",
 				Address: "10.0.0.1"}}, at(time.Minute, "leaf-8", "10.0.0.1", 2)},
-			hidden + " at 10.0.0.1", "leaf-7", "renamed or renumbered since: " + hidden + " at 10.0.0.1"},
+			hidden + " at 10.0.0.1", "leaf-7", "removed, or renamed and given a new address: " + hidden + " at 10.0.0.1"},
 		{"no device has it, and every device has used a key since", []Device{dev("leaf-7", "10.1.0.1"), leaf8},
 			[]decision.Record{old, at(time.Minute, "leaf-7", "10.1.0.1", 2), at(time.Second, "leaf-8", "10.0.0.2", 2)}, "", "", ""},
 		{"an empty inventory settles nothing", nil, []decision.Record{old}, hidden + " at 10.0.0.1", "",
-			"renamed or renumbered since: " + hidden + " at 10.0.0.1"},
+			"removed, or renamed and given a new address: " + hidden + " at 10.0.0.1"},
 	} {
 		for _, recs := range [][]decision.Record{c.recs, reversed(c.recs)} {
 			rep := Infer(recs, c.devices, keys, Options{Now: t0})
@@ -256,6 +257,97 @@ func TestARenamedDeviceKeepsItsOldKeyInUse(t *testing.T) {
 	}
 }
 
+// A removed device whose name the log hides a part of holds its old key only while a device could be it under a new
+// name: one never seen under its own, or one the inventory changed after the record and that has not logged in since.
+// A device that is merely quiet is not one (#129).
+func TestAQuietFleetDoesNotHoldARemovedDevicesKey(t *testing.T) {
+	removed := validated(t0.Add(-time.Hour), platform.HideSecrets("Key West 1"), 1)
+	removed.Device.NAS = "10.9.9.9"
+	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
+	var devices []Device
+	var before, since []decision.Record
+	for i := range 2000 {
+		name := fmt.Sprintf("sw-%04d", i)
+		devices = append(devices, Device{Name: name, KeyRef: "prod_key",
+			Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 1, byte(i >> 8), byte(i)})}})
+		before = append(before, validated(t0.Add(-2*time.Hour), name, 2))
+		since = append(since, validated(t0.Add(-time.Minute), name, 2))
+	}
+	change := func(ago time.Duration, name string) decision.Record {
+		return decision.Record{TS: t0.Add(-ago), Event: decision.EventInventoryChange, Device: &decision.Device{Name: name},
+			Change: &decision.Change{Kind: "address_added", Address: "10.1.0.5"}}
+	}
+	for _, c := range []struct {
+		what  string
+		recs  []decision.Record
+		login string // the devices to log in to; "" where the version is free
+	}{
+		{"every device logged in since", since, ""},
+		{"one has not", append(slices.Clone(since[1:]), before[0]), ""},
+		{"none has", before, ""},
+		{"two were never seen", before[2:], "sw-0000, sw-0001"},
+		{"one changed after the record, and is quiet since", append(slices.Clone(before), change(time.Minute, "sw-0005")), "sw-0005"},
+		{"one changed after the record, and logged in since", append(slices.Clone(since), change(30*time.Minute, "sw-0005")), ""},
+		{"one changed before the record", append(slices.Clone(before), change(90*time.Minute, "sw-0005")), ""},
+		{"one changed and one was never seen", append(slices.Clone(before[1:]), change(time.Minute, "sw-0005")), "sw-0005, sw-0000"},
+	} {
+		rep := Infer(append(slices.Clone(c.recs), removed), devices, keys, Options{Now: t0})
+		if held := len(rep.Rows[1].Devices) != 0; held != (c.login != "") {
+			t.Errorf("%s: version 1 is held by %q", c.what, rep.Rows[1].Devices)
+		}
+		var out bytes.Buffer
+		rep.Write(&out, t0)
+		if says := strings.Contains(out.String(), "log in once to each of these: "+c.login+". Then"); says != (c.login != "") {
+			t.Errorf("%s: want %q in\n%.2000s", c.what, c.login, out.String())
+		}
+	}
+}
+
+// Many records of one reason are one entry with one instruction, and a long list is cut. The devices never seen are
+// named in full, since somebody has to go to each.
+func TestUnclearRecordsAreGroupedAndCut(t *testing.T) {
+	hidden := platform.HideSecrets("Key West 1")
+	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
+	var recs []decision.Record
+	for i := range 50 {
+		r := validated(t0.Add(-time.Hour), hidden, 1)
+		r.Device.NAS = fmt.Sprintf("10.9.9.%d", i)
+		recs = append(recs, r)
+	}
+	var devices []Device
+	for i := range 12 {
+		devices = append(devices, Device{Name: fmt.Sprintf("sw-%02d", i), KeyRef: "prod_key"})
+	}
+	rep := Infer(recs, devices, keys, Options{Now: t0})
+	if len(rep.Unclear) != 1 || len(rep.Unclear[0].Records) != 50 || len(rep.Unclear[0].Devices) != 12 || len(rep.Rows[1].Devices) != 50 {
+		t.Fatalf("%+v", rep)
+	}
+	var out bytes.Buffer
+	rep.Write(&out, t0)
+	for text, n := range map[string]int{hidden + " at ": 20, " and 40 more": 2, "log in once to each of these: sw-00, ": 1,
+		"sw-09 and 2 more. Then": 1, "never seen in the log: sw-00, ": 1, "sw-10, sw-11\n": 1} {
+		if got := strings.Count(out.String(), text); got != n {
+			t.Errorf("%q is there %d times, want %d", text, got, n)
+		}
+	}
+	if len(out.String()) > 3000 || t.Failed() {
+		t.Errorf("%d bytes:\n%s", out.Len(), out.String())
+	}
+}
+
+// A record that fits a listed device and may be another's asks for both logins at once.
+func TestAnUnclearRecordAsksForEveryLoginAtOnce(t *testing.T) {
+	r := validated(t0.Add(-time.Hour), platform.HideSecrets("Key West 1"), 1)
+	r.Device.NAS = "10.9.9.9"
+	devices := []Device{{Name: "Key West 2", KeyRef: "prod_key"}, {Name: "leaf-7", KeyRef: "prod_key"}}
+	var out bytes.Buffer
+	Infer([]decision.Record{r}, devices, []Key{{Ref: "prod_key", Versions: []Version{{Number: 1, State: "accept"}}}},
+		Options{Now: t0}).Write(&out, t0)
+	if !strings.Contains(out.String(), "log in once to each of these: Key West 2, leaf-7. Then") {
+		t.Errorf("%s", out.String())
+	}
+}
+
 // The report says which logs to pass while an old version is there to retire, and how to settle a record it cannot place.
 func TestTheReportSaysWhichLogsToPassAndHowToSettleAnUnclearRecord(t *testing.T) {
 	const logs = "Pass every port49d's log, rotated files too, from before the rotation began."
@@ -276,7 +368,7 @@ func TestTheReportSaysWhichLogsToPassAndHowToSettleAnUnclearRecord(t *testing.T)
 		if got := strings.Contains(out.String(), logs); got != c.logs {
 			t.Errorf("which logs to pass: said %v, want %v\n%s", got, c.logs, out.String())
 		}
-		if got := strings.Contains(out.String(), "log in to each of them once"); got != c.once {
+		if got := strings.Contains(out.String(), "log in once to each of these: Key West 1, Key West 2. Then"); got != c.once {
 			t.Errorf("how to settle it: said %v, want %v\n%s", got, c.once, out.String())
 		}
 	}

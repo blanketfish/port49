@@ -72,24 +72,27 @@ type Report struct {
 	Unseen  []Device
 	Sources []Source
 	// Unclear is what the log does not say of the records it hides a part of
-	// the name in. Every key version such a record used counts as in use until
-	// each device it may be from is known to have used a key since.
+	// the name in, one for each reason. Every key version such a record used
+	// counts as in use until each device it may be from is known to have used
+	// a key since.
 	Unclear []Unclear
 }
 
-// Unclear is one set of devices a record may be from, by name, and why the
-// log does not settle it. Under identified, Among is the record's own name
-// and address, and it may be from any inventory device.
+// Unclear is the records the log does not settle for one reason.
 type Unclear struct {
-	Why   string
-	Among []string
+	Why string
+	// Records is the devices each may be from, "A or B"; under identified, the
+	// record's own name and address.
+	Records []string
+	// Devices is each device that settles them by using a key again.
+	Devices []string
 }
 
 const (
 	alike      = "cannot be told apart in the log"
 	elsewhere  = "logged from an address that is not theirs in the inventory"
 	otherName  = "logged from its address under another name"
-	identified = "logged by a device the inventory does not show, gone, or renamed or renumbered since"
+	identified = "logged by a device that was since removed, or renamed and given a new address"
 )
 
 type latest struct {
@@ -209,6 +212,11 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rep.Rows = append(rep.Rows, Row{KeyRef: k.Ref, Version: v.Number, State: v.State, RetireAt: v.RetireAt})
 		}
 	}
+	type rowName struct {
+		row  int
+		name string
+	}
+	listed := map[rowName]bool{} // two records under one name are one line's
 	use := func(name string, l latest) {
 		i, ok := rows[verKey{l.ref, l.version}]
 		if !ok {
@@ -217,7 +225,8 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rows[verKey{l.ref, l.version}] = i
 			rep.Rows = append(rep.Rows, Row{KeyRef: l.ref, Version: l.version, State: "undeclared"})
 		}
-		if !slices.Contains(rep.Rows[i].Devices, name) {
+		if n := (rowName{i, name}); !listed[n] {
+			listed[n] = true
 			rep.Rows[i].Devices = append(rep.Rows[i].Devices, name)
 		}
 		if l.at.After(rep.Rows[i].Last) {
@@ -228,29 +237,57 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		use(name, last[name])
 	}
 	maybe := map[string]bool{}
-	say := func(why string, among []string) {
-		if !slices.ContainsFunc(rep.Unclear, func(u Unclear) bool { return u.Why == why && slices.Equal(u.Among, among) }) {
-			rep.Unclear = append(rep.Unclear, Unclear{why, among})
+	records, logins := map[string]*names{}, map[string]*names{} // by reason
+	say := func(why, record string, login []string) {
+		if records[why] == nil {
+			records[why], logins[why] = &names{}, &names{}
 		}
+		records[why].add(record)
+		logins[why].add(login...)
+	}
+	// renamed is each device that may have sent a record of at under a name it
+	// has no more: one the inventory changed after it and that has used no key
+	// since, then one never seen under its own name. A device seen under its
+	// own name by then, and not changed since, was another one all along.
+	renamed := func(at time.Time) []string {
+		var changed, never []string
+		for _, d := range devices {
+			l, seen := last[d.Name]
+			switch {
+			case !seen:
+				never = append(never, d.Name)
+			case !l.at.After(at) && finder.ChangedAfter(d.Name, at):
+				changed = append(changed, d.Name)
+			}
+		}
+		return append(changed, never...)
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(unclear), func(a, b unclearKey) int {
 		return cmp.Or(cmp.Compare(a.among, b.among), cmp.Compare(a.ref, b.ref), cmp.Compare(a.version, b.version),
 			cmp.Compare(a.logged, b.logged))
 	}) {
 		u := unclear[k]
-		notSince := func(n string) bool { return !last[n].at.After(u.at) }
-		if !slices.ContainsFunc(u.among, notSince) {
-			// Each of them has used a key since. Where another device may have
-			// sent it, every device must have: the one that did is unknown. It
-			// holds back no version that is current.
-			i, declared := rows[verKey{k.ref, k.version}]
-			if k.logged == "" || declared && rep.Rows[i].State == "current" ||
-				len(devices) > 0 && !slices.ContainsFunc(devices, func(d Device) bool { return notSince(d.Name) }) {
-				continue
+		login := &names{}
+		for _, n := range u.among {
+			if !last[n].at.After(u.at) {
+				login.add(n)
 			}
-			use(k.logged, latest{k.ref, k.version, u.at})
-			say(identified, []string{k.logged})
-			continue
+		}
+		fits := len(login.list) > 0
+		// Where another device may have sent it, each that may have been
+		// renamed since counts too. An unknown sender holds back no version
+		// that is current.
+		i, declared := rows[verKey{k.ref, k.version}]
+		unknown := k.logged != "" && !(declared && rep.Rows[i].State == "current")
+		if unknown {
+			login.add(renamed(u.at)...)
+		}
+		if !fits {
+			if len(login.list) > 0 || unknown && len(devices) == 0 {
+				use(k.logged, latest{k.ref, k.version, u.at})
+				say(identified, k.logged, login.list)
+			}
+			continue // each device it may be from has used a key since
 		}
 		for _, n := range u.among {
 			maybe[n] = true
@@ -260,7 +297,12 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		if len(u.among) > 1 || !seen || l.ref != k.ref || l.version != k.version {
 			use(strings.Join(u.among, " or "), latest{k.ref, k.version, u.at})
 		}
-		say(u.why, u.among)
+		say(u.why, strings.Join(u.among, " or "), login.list)
+	}
+	for _, why := range []string{alike, otherName, elsewhere, identified} {
+		if records[why] != nil {
+			rep.Unclear = append(rep.Unclear, Unclear{why, records[why].list, logins[why].list})
+		}
 	}
 	for _, d := range devices {
 		if _, ok := last[d.Name]; !ok && !maybe[d.Name] {
@@ -280,6 +322,33 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 	return rep
 }
 
+// names is a list of names, each once.
+type names struct {
+	list []string
+	seen map[string]bool
+}
+
+func (l *names) add(ns ...string) {
+	if l.seen == nil {
+		l.seen = map[string]bool{}
+	}
+	for _, n := range ns {
+		if !l.seen[n] {
+			l.seen[n] = true
+			l.list = append(l.list, n)
+		}
+	}
+}
+
+// list is names on a line: the first ten, and how many more there are.
+func list(names []string) string {
+	const most = 10
+	if len(names) <= most {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:most], ", "), len(names)-most)
+}
+
 // Write prints the report as spec §10 shows it.
 func (r Report) Write(w io.Writer, now time.Time) {
 	fmt.Fprintf(w, "%-12s %7s  %-10s %7s  %s\n", "KEY_REF", "VERSION", "STATE", "DEVICES", "LAST OLD-KEY USE")
@@ -297,7 +366,20 @@ func (r Report) Write(w io.Writer, now time.Time) {
 		}
 		line := fmt.Sprintf("%-12s %7d  %-10s %7d  %s", ref, row.Version, row.State, len(row.Devices), lastUse)
 		if stalled {
-			line += "   ⚠ rotation not finished: " + strings.Join(row.Devices, ", ")
+			// Every device is named, since somebody has to go to it. A record
+			// whose device is unknown sends nobody anywhere, so those are cut.
+			var named, unknown []string
+			for _, n := range row.Devices {
+				if strings.Contains(n, platform.Redacted) {
+					unknown = append(unknown, n)
+				} else {
+					named = append(named, n)
+				}
+			}
+			if len(unknown) > 0 {
+				named = append(named, list(unknown))
+			}
+			line += "   ⚠ rotation not finished: " + strings.Join(named, ", ")
 			if !row.RetireAt.IsZero() {
 				line += fmt.Sprintf(" (retire_after %s)", row.RetireAt.AddDate(0, 0, -1).Format("2006-01-02"))
 			}
@@ -312,13 +394,13 @@ func (r Report) Write(w io.Writer, now time.Time) {
 		fmt.Fprintf(w, "never seen in the log: %s\n", strings.Join(names, ", "))
 	}
 	for _, u := range r.Unclear {
-		which := "each of them"
-		if u.Why == identified {
-			which = "each device in the inventory that has not logged in since"
+		fmt.Fprintf(w, "%s: %s\n  The log hides a part of the name there, so the key version used counts as in use.", u.Why,
+			list(u.Records))
+		if len(u.Devices) > 0 {
+			fmt.Fprintf(w, " To settle it, log in once to each of these: %s. Then run this again with the new log added.",
+				list(u.Devices))
 		}
-		fmt.Fprintf(w, "%s: %s; a part of the name is hidden there, so the key version it used counts as in use. To "+
-			"settle it, log in to %s once, then run this again with the new log added\n", u.Why,
-			strings.Join(u.Among, ", "), which)
+		fmt.Fprintln(w)
 	}
 	if slices.ContainsFunc(r.Rows, func(row Row) bool { return row.State != "current" }) {
 		fmt.Fprintln(w, "This is only what the logs you passed show. Pass every port49d's log, rotated files too, from "+
