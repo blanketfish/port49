@@ -480,7 +480,7 @@ var l88Long = regexp.MustCompile(`[A-Za-z0-9_+/=.-]{24,}`)
 
 // l88Hashed is a device-hashed secret ($aes1$ on SR Linux, $6$ and $9$ on Junos and others): the
 // salt prefix alone is not shown either.
-var l88Hashed = regexp.MustCompile(`\$(?:aes1|6|9)\$\S*`)
+var l88Hashed = regexp.MustCompile(`\$(?:aes1|14|1|5|6|8|9)\$\S*`)
 
 // l88DropKeyLines is s without the lines whose first word is `key`: an SR Linux TLS profile's
 // private key, which the harness never writes whatever its form.

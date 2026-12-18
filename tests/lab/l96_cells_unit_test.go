@@ -68,7 +68,7 @@ func l96PassRun(platform string) l96Run {
 	r := l96Run{
 		Platform: platform, HasConsole: true,
 		First: l96GoodControl, Last: l96GoodControl,
-		LineAccepted: true, LineText: l96EnableLine(platform, "new"),
+		LineAccepted: true, LineShown: true, LineText: l96EnableLine(platform, "new"),
 	}
 	r.Cells = []l96Obs{
 		l96BG("s-new-stopped", "new", "stopped", "ssh"),
@@ -357,7 +357,7 @@ func TestGradeL96NamesTheFirstMissingCondition(t *testing.T) {
 		}
 	}
 	bg := l96BG("s-new-stopped", "new", "stopped", "ssh")
-	bg.Level = -1 // show privilege never answered
+	bg.Level, bg.Config = -1, "refused" // show privilege never answered, and no configuration mode to fall back on
 	if c := gradeL96Cell(bg, l96GoodControl, l96GoodControl); c.Outcome != "NOT MEASURED" {
 		t.Fatalf("level not read: %+v, want NOT MEASURED", c)
 	}
@@ -383,6 +383,29 @@ func TestGradeL96NamesTheFirstMissingCondition(t *testing.T) {
 	l96Replace(&r, low)
 	if c := l96Cell1(t, gradeL96(r), "x-A-stopped-low"); c.Why != "baseline_failed" {
 		t.Fatalf("with a failed baseline: %+v, want baseline_failed", c)
+	}
+}
+
+// M1: configuration mode entered is the answer the PASS clause asks for; an unread level must not hide it.
+func TestGradeL96ConfigEnteredSurvivesAnUnreadLevel(t *testing.T) {
+	o := l96BG("s-new-stopped", "new", "stopped", "ssh")
+	o.Level = -1
+	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+	if c.Outcome != "privileged" || !strings.Contains(c.How, "level not read") {
+		t.Fatalf("config entered, level unread: %+v, want privileged with 'level not read'", c)
+	}
+	o.Config = "refused"
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Why != "level_not_read" {
+		t.Fatalf("config refused, level unread: %+v, want NOT MEASURED level_not_read", c)
+	}
+}
+
+// M4: an "up" cell whose only record is store_unavailable was answered ERROR, not served.
+func TestGradeL96UpRefusesAStoreUnavailableRecord(t *testing.T) {
+	o := l96User("u-new-fail", "new", "up", "refused")
+	o.Records = []string{"deny store_unavailable"}
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Why != "state_not_proved" {
+		t.Fatalf("up with store_unavailable: %+v, want state_not_proved", c)
 	}
 }
 

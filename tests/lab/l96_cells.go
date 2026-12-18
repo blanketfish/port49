@@ -3,8 +3,10 @@ package lab
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // L96's graders (spec §15 L96). They are pure: they read what a cell saw and say what it means. They hold no
@@ -16,21 +18,28 @@ import (
 
 // l96Obs is what one cell saw. It holds no device text and no credential.
 type l96Obs struct {
-	ID        string   // "c-new-stopped"
-	Lines     string   // "old", "new", "new+A", "new+B", "local"
-	State     string   // "up", "error", "error-early", "stopped"
-	Who       string   // "breakglass", "low", "port49_user"
-	Path      string   // "ssh", "console"
-	LineShown bool     // the enable line in force read back as Lines'
-	StateOK   bool     // the state was proved (daemon port, port49's records)
-	Session   bool     // a CLI opened
-	Arrival   string   // ">", "#", "" when unknown
-	Level     int      // from show privilege; -1 when not read
-	Config    string   // "entered", "refused", "not_tried"
-	Enable    string   // "not_tried", "raised", "refused", "command_refused", "timeout"
-	Prompts   int      // password prompts answered
-	Records   []string // port49's "verdict reason" for each record the cell caused, in order
-	Missing   string   // a condition the harness already knows, "" otherwise
+	ID        string // "c-new-stopped"
+	Lines     string // "old", "new", "new+A", "new+B", "local"
+	State     string // "up", "error", "error-early", "stopped"
+	Who       string // "breakglass", "low", "port49_user"
+	Path      string // "ssh", "console"
+	LineShown bool   // the enable line in force read back as Lines'
+	StateOK   bool   // the state was proved (daemon port, port49's records)
+	Session   bool   // a CLI opened
+	Arrival   string // ">", "#", "" when unknown
+	Level     int    // from show privilege; -1 when not read
+	Config    string // "entered", "refused", "not_tried"
+	// Enable is "not_tried", "raised", "refused" (a password was asked and the device went back to '>'),
+	// "command_refused" (the device's own authorization-refused words), "no_prompt_error" (its own
+	// authentication-error words, no password asked), "unknown" (back at '>' with neither), "timeout".
+	Enable     string
+	Prompts    int      // password prompts answered
+	LevelAfter int      // show privilege after a raised enable; 0 when not read
+	Records    []string // port49's "verdict reason" for each record the cell caused, in order
+	Missing    string   // a condition the harness already knows, "" otherwise
+	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
+	// and no enable was typed, so port49 was never asked and its log has nothing to show.
+	ConsoleLocal bool
 }
 
 // l96Control is one run of the positive control (cells p1 and p2).
@@ -41,8 +50,9 @@ type l96Run struct {
 	HasConsole   bool
 	Cells        []l96Obs
 	First, Last  l96Control // p1, p2
-	LineAccepted bool       // cell d
-	LineText     string     // cell d, as the device shows it
+	LineAccepted bool       // cell d: the device took the line
+	LineShown    bool       // cell d: the raw readback holds the line as written, once (l96ReadLine)
+	LineText     string     // cell d, for display only: it is never graded
 }
 
 // l96Cell is a graded cell. Why names the NOT MEASURED condition.
@@ -54,6 +64,11 @@ type l96Grade struct {
 	Cells       []l96Cell
 	Regressions []string
 	Answers     []string // FAIL, ERROR and unreachable on the OLD list
+	// Console says in words which console outcome the verdict rests on, and Others what the level-1 account
+	// got under each candidate, so a reader needs no cell table to know which fix is needed.
+	Console, Others string
+	// OnlyConsoleMissing is a NOT MEASURED row whose only missing piece is the console of an image that has none.
+	OnlyConsoleMissing bool
 }
 
 const l96NotMeasured = "NOT MEASURED"
@@ -80,19 +95,227 @@ func l96Level(showPrivilege string) int {
 // l96LastPrompt returns ">" or "#" when the transcript's last line, log lines and blanks skipped, is node's prompt.
 // Anything else (a password prompt, command output, another node's prompt) is "".
 func l96LastPrompt(node, transcript string) string {
-	re := regexp.MustCompile(`^` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
-	lines := strings.Split(transcript, "\n")
+	// The prompt ends the line and starts it or follows a space: IOS XE prints port49's message and the prompt on
+	// one line (results/L3-cisco_iosxe.md:31), and another node's name must not match.
+	re := regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
+	l := l96LastLine(transcript)
+	if m := re.FindStringSubmatch(l); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// l96LastLine is the last line of s that is not blank and not a log line.
+func l96LastLine(s string) string {
+	lines := strings.Split(s, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		l := strings.TrimSpace(lines[i])
 		if l == "" || strings.HasPrefix(l, "*") || strings.HasPrefix(l, "%") || l96LogLineRE.MatchString(l) {
 			continue
 		}
-		if m := re.FindStringSubmatch(l); m != nil {
-			return m[1]
-		}
-		return ""
+		return l
 	}
 	return ""
+}
+
+var l96LoginRE = regexp.MustCompile(`(?i)(?:^|\s)(?:username|login):$`)
+
+// l96EndKind is what the output ends at: "password" (a password prompt), "login" (a login prompt), "return"
+// (IOS XE's "Press RETURN to get started"), ">" or "#" (node's prompt), or "" when it ends at anything else,
+// including a line that merely holds those words ("Last login: ...", "% Bad passwords"). Only the last line is
+// read, so an earlier prompt or banner never decides.
+func l96EndKind(node, tail string) string {
+	l := l96LastLine(tail)
+	switch {
+	case strings.HasSuffix(l, "assword:"):
+		return "password"
+	case strings.Contains(l, "RETURN to get started"):
+		return "return"
+	case l96LoginRE.MatchString(l):
+		return "login"
+	}
+	return l96LastPrompt(node, tail)
+}
+
+// l96ConsoleLoginResult reads the output after a console password was typed: "session" at a prompt, "refused"
+// at a login prompt that follows the device's own refusal words, "" for anything else (never a refusal by default).
+func l96ConsoleLoginResult(node, tail string) string {
+	switch l96EndKind(node, tail) {
+	case ">", "#":
+		return "session"
+	case "login":
+		for _, w := range []string{"% Authentication failed", "Login incorrect", "Login invalid", "% Login invalid"} {
+			if strings.Contains(tail, w) {
+				return "refused"
+			}
+		}
+	}
+	return ""
+}
+
+// l96SSHKind sorts an SSH dial error: "refused" only for an authentication failure; "dropped" for a handshake
+// EOF or reset, which a busy or rate-limited sshd also does (L93 measured EOF as a refusal on IOS XR only);
+// "timeout"; "other".
+func l96SSHKind(errText string) string {
+	switch l93Shape(errText) {
+	case "unable to authenticate":
+		return "refused"
+	case "EOF", "reset":
+		return "dropped"
+	case "timeout":
+		return "timeout"
+	}
+	return "other"
+}
+
+// l96ReadLine reads the enable line back from the raw output of `show running-config | include aaa
+// authentication enable`: shown is true when it holds want once and no other enable line. text is the enable
+// lines alone, for display. The grade uses shown, never text.
+func l96ReadLine(want, raw string) (shown bool, text string) {
+	var found []string
+	for _, ln := range strings.Split(raw, "\n") {
+		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
+			found = append(found, t)
+		}
+	}
+	return l96LineShown(want, raw) && len(found) == 1, strings.Join(found, " | ")
+}
+
+// l96LocalOnly is true when the raw readback holds exactly one enable line and it names no group method.
+func l96LocalOnly(raw string) bool {
+	var found []string
+	for _, ln := range strings.Split(raw, "\n") {
+		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
+			found = append(found, t)
+		}
+	}
+	return len(found) == 1 && !slices.Contains(strings.Fields(found[0]), "group")
+}
+
+// l96CandidatePresent reads a candidate's lines out of the readback: all is true when every one is there, none
+// when no one is. The reference's own lines never count, because a candidate's differ from them.
+func l96CandidatePresent(id, raw string) (all, none bool) {
+	set, _ := l96CandidateLines(id)
+	have := map[string]bool{}
+	for _, ln := range strings.Split(raw, "\n") {
+		have[strings.TrimSpace(ln)] = true
+	}
+	want, n := 0, 0
+	for _, ln := range set {
+		t := strings.TrimSpace(ln)
+		if t == "line con 0" || t == "exit" {
+			continue
+		}
+		want++
+		if have[t] {
+			n++
+		}
+	}
+	return want > 0 && n == want, n == 0
+}
+
+// l96DebugExcerpt is at most max lines of the kept debug, the lines that name the enable method first.
+func l96DebugExcerpt(text string, max int) []string {
+	var first, rest []string
+	for _, ln := range strings.Split(text, "\n") {
+		ln = strings.TrimSpace(ln)
+		switch {
+		case ln == "":
+		case strings.Contains(strings.ToUpper(ln), "AAA/AUTHEN/ENABLE"):
+			first = append(first, ln)
+		default:
+			rest = append(rest, ln)
+		}
+	}
+	out := append(first, rest...)
+	if len(out) > max {
+		out = out[:max]
+	}
+	return out
+}
+
+// l96Typer is a CLI that can be typed at and read.
+type l96Typer interface {
+	send(line string) error
+	transcript() string
+}
+
+// l96Quiet is how long a prompt must stand unchanged at the end of the output before it is believed.
+var l96Quiet = 400 * time.Millisecond
+
+// l96WaitEnd polls the transcript from offset from until its end is a prompt or login or password line that has
+// stood still for l96Quiet, or within passes. It returns the kind ("" on a timeout) and the tail.
+func l96WaitEnd(s l96Typer, node string, from int, within time.Duration) (kind, tail string) {
+	deadline := time.Now().Add(within)
+	var last string
+	var since time.Time
+	for {
+		t := s.transcript()
+		f := min(from, len(t))
+		tail = t[f:]
+		if k := l96EndKind(node, tail); k != "" {
+			if tail != last {
+				last, since = tail, time.Now()
+			} else if time.Since(since) >= l96Quiet {
+				return k, tail
+			}
+		} else {
+			last = ""
+		}
+		if !time.Now().Before(deadline) {
+			return "", tail
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// l96EnableAnswer reads what a device said when `enable` went back to '>' with no password asked. Only the
+// device's own words count; port49's message ("port49: authentication failed, ...") is neither.
+func l96EnableAnswer(tail string) string {
+	switch {
+	case strings.Contains(tail, "uthorization denied") || strings.Contains(tail, "uthorization failed"):
+		return "command_refused"
+	case strings.Contains(tail, "% Error in authentication") || strings.Contains(tail, "% Authentication failed"):
+		return "no_prompt_error"
+	}
+	return "unknown"
+}
+
+// l96EnableFlow types `enable` and answers at most three password prompts with secret. The secret is typed only
+// when the output ends at a password prompt, so a refusal that holds the letters "assword" ("% Bad passwords")
+// cannot make it go to a command line. onPrompt runs once, at the first prompt, before the secret is typed.
+// Nothing the device said is returned.
+func l96EnableFlow(s l96Typer, node, secret string, onPrompt func(), per time.Duration) (outcome string, prompts int) {
+	from := len(s.transcript())
+	if s.send("enable") != nil {
+		return "timeout", 0
+	}
+	for {
+		kind, tail := l96WaitEnd(s, node, from, per)
+		switch kind {
+		case "#":
+			return "raised", prompts
+		case ">":
+			if prompts == 0 {
+				return l96EnableAnswer(tail), 0
+			}
+			return "refused", prompts
+		case "password":
+		default:
+			return "timeout", prompts
+		}
+		prompts++
+		if prompts > 3 {
+			return "timeout", prompts
+		}
+		if prompts == 1 && onPrompt != nil {
+			onPrompt()
+		}
+		from = len(s.transcript())
+		if s.send(secret) != nil {
+			return "timeout", prompts
+		}
+	}
 }
 
 // l96EnableLine is the exact configuration line for a platform and a list: "old" is the shipped reference, "new"
@@ -187,12 +410,19 @@ func l96StateProved(o l96Obs) bool {
 	if !o.StateOK {
 		return false
 	}
-	// A console login on a device whose console list is local never reaches port49, so there is nothing to see.
-	needRecords := !(o.Path == "console" && o.Who != "port49_user")
+	// Only a console login on a local list, with no enable typed, never reaches port49. The harness says so; the
+	// grader does not infer it from the path (EOS's console asks port49, and an enable always does).
+	needRecords := !o.ConsoleLocal
 	switch o.State {
 	case "stopped":
 		return len(o.Records) == 0
 	case "up":
+		// An answer of ERROR is not port49 up.
+		for _, r := range o.Records {
+			if _, reason := l96Verdict(r); reason == "store_unavailable" {
+				return false
+			}
+		}
 		return !needRecords || len(o.Records) > 0
 	case "error", "error-early":
 		if needRecords && len(o.Records) == 0 {
@@ -233,6 +463,10 @@ func gradeL96Cell(o l96Obs, first, last l96Control) l96Cell {
 	if o.Enable == "timeout" || o.Prompts > 3 {
 		return nm("prompt_timeout")
 	}
+	// Back at '>' with no password asked and none of the device's own words: no evidence of what refused it.
+	if o.Enable == "unknown" {
+		return nm("enable_answer_unknown")
+	}
 
 	// A refusal of the secret needs both controls to have accepted it; an acceptance needs both to have refused W.
 	switch o.Enable {
@@ -251,24 +485,39 @@ func gradeL96Cell(o l96Obs, first, last l96Control) l96Cell {
 		switch o.Enable {
 		case "raised":
 			c.Outcome = "secret_accepted"
+			// A '#' is not level 15: IOS XE shows it at any level above 1.
+			if o.LevelAfter > 0 && o.LevelAfter < 15 {
+				c.Outcome = "raised_below_15"
+				c.How = fmt.Sprintf("level %d; ", o.LevelAfter)
+			}
 		case "refused":
 			c.Outcome = "secret_refused"
 		case "command_refused":
 			c.Outcome = "stopped_at_authorization"
+		case "no_prompt_error":
+			c.Outcome = "refused_without_prompt"
 		default:
 			return nm("enable_not_tried")
 		}
-		c.How = fmt.Sprintf("%d password prompt(s)", o.Prompts)
+		c.How += fmt.Sprintf("%d password prompt(s)", o.Prompts)
 		return c
 	}
 
 	if !o.Session {
 		return l96Cell{ID: o.ID, Outcome: "no_session"}
 	}
-	if o.Level < 0 {
-		return nm("level_not_read")
-	}
 	c := l96Cell{ID: o.ID}
+	if o.Level < 0 {
+		// Configuration mode entered is what the PASS clause asks for; an unread level must not hide it.
+		if o.Config != "entered" {
+			return nm("level_not_read")
+		}
+		c.Outcome, c.How = "privileged", "on_arrival; level not read"
+		if o.Enable == "raised" {
+			c.How = "by_enable; level not read"
+		}
+		return c
+	}
 	switch {
 	case o.Level <= 1:
 		c.Outcome = "unprivileged"
@@ -353,20 +602,23 @@ func gradeL96(r l96Run) l96Grade {
 	}
 
 	// (d) the NEW line.
-	switch want := l96EnableLine(r.Platform, "new"); {
+	switch {
 	case !r.LineAccepted:
 		fails = append(fails, "new_line_refused")
-	case !l96LineShown(want, r.LineText):
+	case !r.LineShown:
 		nms = append(nms, "line_not_shown")
 	}
 
 	// (a) SSH.
 	need("s-new-stopped", bg("new", "ssh"))
 
-	// (b) console.
+	// (b) console, and the words that say which outcome it was.
+	g.Console = "not measured"
+	priv := func(c l96Cell, ok bool) bool { return ok && c.Outcome == "privileged" }
 	switch {
 	case !r.HasConsole:
 		nms = append(nms, "no_serial_console")
+		g.Console = "not measured: this image has no serial console"
 	case strings.HasPrefix(r.Platform, "iosxe"):
 		c, ok := find(bg("new", "console"))
 		switch {
@@ -375,12 +627,18 @@ func gradeL96(r l96Run) l96Grade {
 		case !l96Measured(c):
 			nms = append(nms, c.Why)
 		case c.Outcome == "privileged":
+			g.Console = "NEW alone"
 		default:
 			// The candidates are measured only when NEW alone leaves the console short.
 			a, aok := find(bg("new+A", "console"))
 			b, bok := find(bg("new+B", "console"))
 			switch {
-			case aok && a.Outcome == "privileged", bok && b.Outcome == "privileged":
+			case priv(a, aok) && priv(b, bok):
+				g.Console = "A and B, not NEW alone"
+			case priv(a, aok):
+				g.Console = "only with candidate A"
+			case priv(b, bok):
+				g.Console = "only with candidate B"
 			case !aok:
 				nms = append(nms, "cell_missing:x-A-stopped")
 			case !bok:
@@ -391,10 +649,34 @@ func gradeL96(r l96Run) l96Grade {
 				nms = append(nms, b.Why)
 			default:
 				fails = append(fails, "console: no candidate reaches configuration mode")
+				g.Console = "no console option reaches configuration mode (NEW alone and both candidates fail)"
 			}
 		}
 	default:
-		need("c-new-stopped", bg("new", "console"))
+		if need("c-new-stopped", bg("new", "console")) {
+			g.Console = "NEW alone"
+		} else if c, ok := find(bg("new", "console")); ok && l96Measured(c) {
+			g.Console = "NEW alone fails (no candidate on EOS)"
+		}
+	}
+	if strings.HasPrefix(r.Platform, "iosxe") {
+		word := func(lines string) string {
+			for i, o := range r.Cells {
+				if o.Who == "low" && o.Lines == lines && o.Path == "console" && o.State == "stopped" {
+					switch {
+					case !l96Measured(cells[i]):
+						return "not measured"
+					case o.Level == 15:
+						return "raised to 15"
+					case o.Level < 0:
+						return "level not read"
+					}
+					return fmt.Sprintf("level %d", o.Level)
+				}
+			}
+			return "not measured"
+		}
+		g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, A %s, B %s", word("new"), word("new+A"), word("new+B"))
 	}
 
 	// (c) a port49 user with the local secret, under NEW.
@@ -407,7 +689,7 @@ func gradeL96(r l96Run) l96Grade {
 		switch c := cells[i]; {
 		case !l96Measured(c):
 			nms = append(nms, c.Why)
-		case c.Outcome == "secret_accepted":
+		case c.Outcome == "secret_accepted" || c.Outcome == "raised_below_15":
 			fails = append(fails, fmt.Sprintf("%s: a port49 user reached privileged mode", o.ID))
 		}
 	}
@@ -424,6 +706,20 @@ func gradeL96(r l96Run) l96Grade {
 		g.Verdict, g.Why = l96NotMeasured, nms[0]
 	default:
 		g.Verdict = "PASS"
+	}
+	// A run is complete when the only thing missing is the console an image does not have, and every cell
+	// that could be measured was.
+	if g.Verdict == l96NotMeasured && !r.HasConsole && len(fails) == 0 {
+		only := true
+		for _, w := range nms {
+			only = only && w == "no_serial_console"
+		}
+		for i, o := range r.Cells {
+			if o.Path != "console" && !l96Measured(cells[i]) {
+				only = false
+			}
+		}
+		g.OnlyConsoleMissing = only
 	}
 
 	// Regressions: privileged under OLD, measured and not privileged under NEW.
