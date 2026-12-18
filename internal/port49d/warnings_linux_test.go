@@ -5,6 +5,8 @@ package port49d
 import (
 	"bytes"
 	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -138,6 +140,82 @@ func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
 	d.setPolicy(t, func(s string) string { return s + "\ndefaults: {per_login_mfa: {accept: [idp_mfa]}}\n" })
 	if start, check := warned(t, d); strings.Contains(start, "asks nobody") || strings.Contains(check, "warning") {
 		t.Errorf("a policy that asks for a second factor is warned about:\n%s\n%s", start, check)
+	}
+}
+
+func (d *driftTree) setInventory(t *testing.T, body string) string {
+	t.Helper()
+	raw, err := os.ReadFile(d.cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := regexp.MustCompile(`(?m)^inventory_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
+	overwrite(t, path, body)
+	return path
+}
+
+// warnedNoPolicy is warned for a port49d.yaml with no policy and no broker.
+func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) {
+	t.Helper()
+	t.Setenv("T_RUN_SECRET", "run-test-secret")
+	dir := safeDir(t)
+	path = filepath.Join(dir, "inventory.yaml")
+	overwrite(t, path, inventory)
+	enc := filepath.Join(dir, "enc")
+	overwrite(t, enc, "0123456789abcdef0123456789abcdef\n")
+	cfgPath := filepath.Join(dir, "port49d.yaml")
+	overwrite(t, cfgPath, "listen: \"127.0.0.1:0\"\nmetrics_listen: \"127.0.0.1:0\"\ninventory_file: "+path+"\n"+
+		"encryption:\n  current: {id: v1, secret_ref: file:"+enc+"}\naccounting: {spool_path: "+
+		filepath.Join(dir, "acct.jsonl")+"}\n"+runDaemonKeys)
+	var chk bytes.Buffer
+	if n := checkConfig(cfgPath, config.RoleDaemon, &chk); n != 0 {
+		t.Fatalf("%d refusals:\n%s", n, chk.String())
+	}
+	var out syncBuffer
+	e, o := stderr, stdout
+	t.Cleanup(func() { stderr, stdout = e, o })
+	stderr, stdout = &out, io.Discard
+	_, stop := runSplitDaemon(t, cfgPath, &out, 1)
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	return path, out.String(), chk.String()
+}
+
+func TestAnUnknownPlatformIsAWarning(t *testing.T) {
+	const known = "arista_eos, cisco_iosxe, cisco_nxos, juniper_junos"
+	const inventory = "devices:\n  - {name: leaf1, platform: arista, addresses: [127.0.0.1]}\n" +
+		"  - {name: leaf2, platform: arista, addresses: [127.0.0.2]}\n" +
+		"  - {name: srl1, platform: nokia_srlinux, addresses: [127.0.0.3]}\n" +
+		"  - {name: ok1, platform: arista_eos, addresses: [127.0.0.4]}\n" +
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n"
+	hint := "platform arista is not one port49 knows, so logins to its 2 device(s) may be refused. Did you mean arista_eos? " +
+		"Correct the platform in the inventory"
+
+	_, start, check := warnedNoPolicy(t, inventory)
+	for _, line := range []string{hint, "platform nokia_srlinux is not one port49 knows, so logins to its 1 device(s) may be " +
+		"refused. Correct the platform in the inventory. The platforms port49 knows are " + known} {
+		if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "port49d check-config: warning: "+line+"\n") {
+			t.Errorf("with no policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
+		}
+		if words := plainwords.Find(line); len(words) > 0 {
+			t.Errorf("%s\nsays %q", line, words)
+		}
+	}
+
+	d := newDriftTree(t)
+	d.setInventory(t, inventory)
+	start, check = warned(t, d)
+	for _, line := range []string{hint, "platform nokia_srlinux is not one port49 knows, so logins to its 1 device(s) may be " +
+		"refused. Correct the platform in the inventory, or define it under platforms: in the policy. The platforms port49 " +
+		"knows are " + known} {
+		// The running port49d adds where its record is.
+		if strings.Count(start, "port49d: "+line+" (") != 1 || !strings.Contains(check, "check-config: warning: "+line+"\n") {
+			t.Errorf("with a policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
+		}
+	}
+	if strings.Contains(start+check, "ok1") || strings.Contains(check, "leaf1") {
+		t.Errorf("a device is named:\n%s\n%s", start, check)
 	}
 }
 

@@ -63,8 +63,8 @@ func (g *genericRecorder) record(pol *policy.Policy, now time.Time) int {
 	}
 	sort.Strings(platforms)
 	for _, p := range platforms {
-		line := fmt.Sprintf("%s: policy: platform %s has no adapter: %d device(s) served by the generic adapter "+
-			"(priv-lvl only, supports [session]), each written as a platform_unknown record (spec §8)", g.proc, p, owed[p])
+		line := fmt.Sprintf("%s: %s (each device has a platform_unknown record in the decision log)", g.proc,
+			unknownPlatform(p, owed[p], pol))
 		fmt.Fprintln(stderr, platform.RedactQuoted(redact, line))
 	}
 	return n

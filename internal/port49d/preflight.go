@@ -11,6 +11,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/keyset"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -129,7 +130,15 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 		}
 	}
 	if !check {
-		for _, w := range configWarnings(cfg, in.pol) {
+		warnings := configWarnings(cfg, in.pol, inventoryFrom)
+		if in.pol == nil || cfg.Role == config.RoleBroker {
+			// With a policy port49d says these as it writes their records (genericRecorder).
+			warnings = append(warnings, platformWarnings(cfg, in.pol)...)
+		}
+		for _, w := range warnings {
+			if in.pol != nil {
+				w = platform.RedactQuoted(in.pol.Redactions(), w)
+			}
 			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 		}
 	}

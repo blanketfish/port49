@@ -3,10 +3,13 @@ package port49d
 import (
 	"crypto/x509"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
@@ -15,8 +18,9 @@ import (
 // check-config prints the same words as a warning (spec §12, "Warnings at a start").
 
 // configWarnings is what port49d.yaml or port49-broker.yaml, the policy and the inventory say together that the
-// operator can't have meant. pol is nil with no policy.
-func configWarnings(cfg config.Config, pol *policy.Policy) []string {
+// operator can't have meant. pol is nil with no policy; inventoryFrom names where cfg.Inventory came from, ""
+// for one not read yet.
+func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string) []string {
 	var out []string
 	if b := cfg.Broker; b != nil && b.Identity != nil && b.Identity.PerLoginMFA != nil && b.Identity.PerLoginMFA.IdPMFA &&
 		pol != nil && !pol.AsksMFA() {
@@ -24,6 +28,46 @@ func configWarnings(cfg config.Config, pol *policy.Policy) []string {
 			"at login. Add per_login_mfa to the policy's defaults, a role or a scope to ask for one")
 	}
 	return out
+}
+
+// platformWarnings is one line per platform in the inventory that port49 has no adapter for, with its count of
+// devices and no device's name.
+func platformWarnings(cfg config.Config, pol *policy.Policy) []string {
+	count := map[string]int{}
+	if pol != nil {
+		for _, d := range pol.GenericDevices() {
+			count[d.Platform]++
+		}
+	} else {
+		for _, d := range cfg.Inventory.Devices {
+			if d.Platform != "" && !platform.Known(d.Platform) {
+				count[d.Platform]++
+			}
+		}
+	}
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(count)) {
+		out = append(out, unknownPlatform(name, count[name], pol))
+	}
+	return out
+}
+
+// unknownPlatform is the line about one such platform, for check-config, the start and a reload.
+func unknownPlatform(name string, devices int, pol *policy.Policy) string {
+	known := platform.Names()
+	if pol != nil {
+		known = pol.AdaptedPlatforms()
+	}
+	w := fmt.Sprintf("platform %s is not one port49 knows, so logins to its %d device(s) may be refused. ",
+		printsafe.Line(name, 100), devices)
+	if near := platform.Nearest(name, known); near != "" {
+		return w + "Did you mean " + near + "? Correct the platform in the inventory"
+	}
+	w += "Correct the platform in the inventory"
+	if pol != nil {
+		w += ", or define it under platforms: in the policy"
+	}
+	return w + ". The platforms port49 knows are " + strings.Join(known, ", ")
 }
 
 // serverCertWarning is the broker's server certificate outside its validity, or "".
