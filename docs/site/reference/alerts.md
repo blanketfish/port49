@@ -396,15 +396,15 @@ port49_key_secret_files_changed > 0
 
 **Severity:** page. **For:** 5m.
 
-A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why and what to do: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
+A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its start-up log says why, unless the CA expired while it was running: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
 
 ```promql
-port49_issuing_ca_not_after_timestamp_seconds == 0 and on(instance) port49_issuing_ca_configured == 1
+port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1
 ```
 
-**Source:** A broker set to issue certificates that has no usable issuing CA: `port49_issuing_ca_not_after_timestamp_seconds == 0` while `broker.identity.issuance` is configured
+**Source:** A broker set to issue certificates that has no usable issuing CA, or whose CA has expired: `port49_issuing_ca_not_after_timestamp_seconds <= time()` while `broker.identity.issuance` is configured
 
-**Why this threshold:** A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it. What to do for a missing or expired CA is under [Keys and the issuing CA](https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca).
+**Why this threshold:** A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it. The gauge is 0 with no CA loaded and the CA's end time otherwise, so one comparison covers both, including a CA that expires while the broker runs. What to do for a missing or expired CA is under [Keys and the issuing CA](https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca).
 
 ### port49_issuing_ca_expiring {#port49_issuing_ca_expiring}
 
