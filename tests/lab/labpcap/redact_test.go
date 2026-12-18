@@ -487,3 +487,154 @@ func TestVerifyRerunsTheTLSOpenCheck(t *testing.T) {
 		t.Error("Verify accepted an output with non-TLS data on port 300")
 	}
 }
+
+// A console login names its user in a CONTINUE (the START carries none). That
+// name is in a credential field, and the same name then appears in the
+// authorization and accounting user fields: Verify must not read that as a
+// credential that leaked.
+func TestVerifyAcceptsAUsernameThatAnswersGetUser(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	authorization(s, 50002, 0x22222222, labcreds.BreakglassUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(s.buf, out, opt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The allowance is the pair "answers a GETUSER" and "is a listed lab name". A
+// random secret typed at the username prompt, and carried into a user field,
+// is still a leak.
+func TestVerifyStillRefusesASecretInAGetUserAnswer(t *testing.T) {
+	s := newSynth()
+	secret := "rnd-" + strings.Repeat("q7", 6)
+	getUserLogin(s, 50001, 0x11111111, secret, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, secret, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a non-listed value in a GETUSER answer was accepted: %v", err)
+	}
+}
+
+// A listed name typed at a PASSWORD prompt is a password, whatever it looks
+// like, and stays in the carried set.
+func TestVerifyStillRefusesAListedNameTypedAtAPasswordPrompt(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetPass, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a listed name after a GETPASS was accepted: %v", err)
+	}
+}
+
+// A registered secret is never exempt, even if it equals a name on the list.
+func TestVerifyNeverExemptsARegisteredSecret(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	opt.Secrets = append(opt.Secrets, labcreds.BreakglassUser)
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil {
+		t.Fatal("a registered secret that equals a lab name was accepted")
+	}
+}
+
+// The name answers a GETUSER in one session and is typed at a password prompt in another: the second use is a
+// credential, the same bytes are then carried everywhere, and the file does not verify.
+func TestVerifyRefusesAListedNameTypedAtBothPrompts(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	getUserLogin(s, 50002, 0x22222222, "someone-else", labcreds.BreakglassUser, wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a name typed at a password prompt in another session was accepted: %v", err)
+	}
+}
+
+// With no GETUSER reply in the capture there is nothing to show the value was a name: no allowance.
+func TestVerifyGivesNoAllowanceWithoutTheGetUserReply(t *testing.T) {
+	s := newSynth()
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	s.exchange(50001, [][]byte{
+		tacacs(0x11111111, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(0x11111111, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode()),
+	}, []bool{true, true}, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a name with no GETUSER reply in the capture was accepted: %v", err)
+	}
+}
+
+// Two replies claim the same session and sequence: which one the CONTINUE answers is not
+// known, so there is no allowance.
+func TestVerifyGivesNoAllowanceWhenTheReplyIsAmbiguous(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	getUserLogin(s, 50002, 0x11111111, "someone-else", "wrong-run-secret-2", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("an ambiguous reply was accepted: %v", err)
+	}
+}
+
+// Every use of the allowance is counted, so a log shows it; the count is in the evidence line and holds no value.
+func TestVerifyCountsTheUsernameAnswersItAllows(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	getUserLogin(s, 50002, 0x22222222, labcreds.BreakglassUser, "wrong-run-secret-2", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, st, err := Redact(s.buf, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := VerifyCounted(s.buf, out, opt)
+	if err != nil || n != 2 {
+		t.Fatalf("allowed %d, err %v; want 2 and none", n, err)
+	}
+	st.UsernameAnswersAllowed = n
+	line := st.String()
+	if !strings.Contains(line, "2 username answers allowed") || strings.Contains(line, labcreds.BreakglassUser) {
+		t.Fatalf("evidence line: %q", line)
+	}
+	st.UsernameAnswersAllowed = 0
+	if strings.Contains(st.String(), "username answers") {
+		t.Fatalf("an unused allowance is not printed: %q", st.String())
+	}
+}

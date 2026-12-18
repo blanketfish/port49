@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
 
@@ -66,6 +67,10 @@ type Stats struct {
 	// it in — and which are therefore left exactly as they were found.
 	ChecksumsRecomputed int
 	ChecksumsLeftStale  int
+
+	// UsernameAnswersAllowed counts the lab usernames that answered a GETUSER and that Verify left out of its search
+	// (never a value). It is set by the caller from VerifyCounted and printed only when it is not zero.
+	UsernameAnswersAllowed int
 }
 
 func (s Stats) String() string {
@@ -78,10 +83,14 @@ func (s Stats) String() string {
 	if len(drops) > 0 {
 		d = strings.Join(drops, " ")
 	}
-	return fmt.Sprintf("%d/%d records kept (dropped: %s), %d streams, %d TACACS+ packets, "+
+	out := fmt.Sprintf("%d/%d records kept (dropped: %s), %d streams, %d TACACS+ packets, "+
 		"%d credential fields (%d bytes) overwritten across %d records, %d unframed stream-tail bytes filled, %d checksums recomputed, %d left stale",
 		s.RecordsKept, s.RecordsIn, d, s.Streams, s.Packets,
 		s.FieldsRedacted, s.BytesRedacted, s.RecordsPatched, s.TailBytes, s.ChecksumsRecomputed, s.ChecksumsLeftStale)
+	if s.UsernameAnswersAllowed > 0 {
+		out += fmt.Sprintf(", %d username answers allowed", s.UsernameAnswersAllowed)
+	}
+	return out
 }
 
 // patch is one byte of one record, rewritten.
@@ -304,6 +313,18 @@ func checksumOK(src, dst net.IP, tcp []byte) bool {
 //     numbers, and byte-identical packets apart from the credential bytes and,
 //     where it was recomputed, the two-byte TCP checksum.
 func Verify(raw, out []byte, opt Options) error {
+	_, err := VerifyCounted(raw, out, opt)
+	return err
+}
+
+// VerifyCounted is Verify, and says how many username answers the check left out of its search (see Verify).
+func VerifyCounted(raw, out []byte, opt Options) (int, error) {
+	var allowed int
+	err := verify(raw, out, opt, &allowed)
+	return allowed, err
+}
+
+func verify(raw, out []byte, opt Options, allowedOut *int) error {
 	inF, err := Parse(raw)
 	if err != nil {
 		return fmt.Errorf("input: %w", err)
@@ -366,14 +387,20 @@ func Verify(raw, out []byte, opt Options) error {
 	// already all Fill is skipped: it is what redaction writes, so it cannot
 	// leak anything, and searching for it would fail every file in which an
 	// operator typed such a password (a lab run's deliberate wrong one).
-	var carried []string
-	for _, fd := range inFields {
-		if fd.Credential && fd.Len >= minCarriedLen {
-			if v := fd.Bytes(inD.Packets[fd.Packet].Body); !labcreds.Redacted(v) {
-				carried = append(carried, string(v))
-			}
-		}
-	}
+	//
+	// One kind of value is left out: a lab account name that answers a GETUSER
+	// reply. A device that starts a login with no user sends the typed name in
+	// a CONTINUE's user_msg, which is a credential field, and the same name
+	// then appears in every authorization and accounting user field. It is a
+	// name, not a secret, when ALL of these hold: it equals a name on
+	// labcreds.Usernames exactly; one GETUSER reply of the same session and
+	// the sequence before it is in the capture and no other reply claims that
+	// place; it is not, or does not contain, a registered secret; and the same
+	// bytes are in no other credential field of the capture (a name typed at a
+	// password prompt anywhere puts it back in the search set, everywhere).
+	// Each value left out is counted.
+	carried, allowed := carriedValues(inD, inFields, opt)
+	*allowedOut = allowed
 
 	for i, fd := range outFields {
 		if inFields[i].Name != fd.Name || inFields[i].Packet != fd.Packet ||
@@ -418,6 +445,67 @@ func Verify(raw, out []byte, opt Options) error {
 	}
 
 	return verifyBytes(inF, outF, inD, opt)
+}
+
+// carriedValues returns every credential value of the input that the output must not hold, and how many username
+// answers were left out of it (see Verify).
+func carriedValues(d *Decode, fields []Field, opt Options) (carried []string, allowed int) {
+	type occurrence struct {
+		v        string
+		username bool // eligible to be left out
+	}
+	var occs []occurrence
+	for _, fd := range fields {
+		if !fd.Credential || fd.Len < minCarriedLen {
+			continue
+		}
+		v := fd.Bytes(d.Packets[fd.Packet].Body)
+		if labcreds.Redacted(v) {
+			continue
+		}
+		eligible := labcreds.IsUsername(v) && len(labcreds.Contains(v, opt.Secrets)) == 0 && answersGetUser(d, fd)
+		occs = append(occs, occurrence{string(v), eligible})
+	}
+	elsewhere := map[string]bool{} // values some credential field holds that is not an eligible answer
+	for _, o := range occs {
+		if !o.username {
+			elsewhere[o.v] = true
+		}
+	}
+	for _, o := range occs {
+		if o.username && !elsewhere[o.v] {
+			allowed++
+			continue
+		}
+		carried = append(carried, o.v)
+	}
+	return carried, allowed
+}
+
+// answersGetUser reports whether fd is the user_msg of a CONTINUE sent by the device that answers a GETUSER reply: the
+// one reply of the same session, from the server, one sequence number earlier. A missing reply, a reply that does not
+// decode, a reply of another status, or a second reply claiming the same place is no.
+func answersGetUser(d *Decode, fd Field) bool {
+	if fd.Name != "authen_continue.user_msg" {
+		return false
+	}
+	cont := d.Packets[fd.Packet]
+	if !cont.FromDevice {
+		return false
+	}
+	found := 0
+	for _, p := range d.Packets {
+		if p.Header.Type != wire.TypeAuthen || p.Header.SessionID != cont.Header.SessionID ||
+			p.Header.SeqNo+1 != cont.Header.SeqNo || p.FromDevice {
+			continue
+		}
+		r, err := wire.DecodeAuthenReply(p.Body)
+		if err != nil || r.Status != wire.AuthenStatusGetUser {
+			return false
+		}
+		found++
+	}
+	return found == 1
 }
 
 // minCarriedLen is the shortest credential value worth searching the output
