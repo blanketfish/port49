@@ -5219,7 +5219,7 @@ port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-roles"></a><code>stores.directory.etcd.roles</code></td>
 <td>string</td>
-<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role.</td>
+<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-call_timeout"></a><code>stores.directory.etcd.call_timeout</code></td>
@@ -5349,7 +5349,7 @@ port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-roles"></a><code>stores.session.etcd.roles</code></td>
 <td>string</td>
-<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role.</td>
+<td><code>enforced</code> (default) or <code>unenforced</code>: whether port49d refuses to start when its etcd identity can do more than its role. With <code>unenforced</code>, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-call_timeout"></a><code>stores.session.etcd.call_timeout</code></td>
@@ -5529,7 +5529,7 @@ port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each ref
 </tr>
 <tr>
 <td><code>broker.revocations_file</code></td>
-<td>on etcd the store keeps the marks (decision 36); remove it</td>
+<td>on etcd the store keeps the revocations</td>
 </tr>
 <tr>
 <td><code>stores.directory.etcd.daemon</code></td>

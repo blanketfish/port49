@@ -3766,9 +3766,9 @@ restart.</p>
 <tbody>
 <tr>
 <td>A secret file missing or unreadable</td>
-<td><code>config: encryption.current.secret_ref (id "e1") file:/etc/port49/secrets/encryption.key: open ...</code> naming the file; a key file: <code>config: keys.k version 1 secret_ref file:...: ...</code></td>
+<td><code>config: encryption.current.secret_ref (id "e1") file:/etc/port49/secrets/encryption.key: lstat ...</code> (missing) or <code>open ...</code> (unreadable); a key file: <code>config: keys.k version 1 secret_ref file:...: ...</code></td>
 <td><code>journalctl -u port49d -b</code></td>
-<td>create it, owned and moded as the table in the install steps</td>
+<td>restore it from backup, owned and moded as the table in the install steps. For <code>encryption.key</code>, a copy from another port49 host on the same store works too, and every such host needs the same key. Make a new one only for a new installation: it cannot read what port49 has already stored</td>
 </tr>
 <tr>
 <td>port49d refuses a key file because a directory above it is writable by a group or others</td>
