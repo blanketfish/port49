@@ -811,7 +811,11 @@ func (x *l96Env) l97EOS() l97Run {
 	// account types a wrong one and must be refused.
 	if x.undoBad == "" && x.halt == "" {
 		if x.setSecret(); x.halt == "" {
-			if m := x.l97Apply("EL"); m == "" {
+			// The device as it is before the paste, the enable password set: what the back-out must return to.
+			cells = append(cells, x.l97EOSBackOutBase()...)
+			if m := x.l97Apply("EL"); m != "" {
+				cells = append(cells, x.l97EOSBackOutMissing(m)...)
+			} else {
 				cells = append(cells,
 					x.cellConsole("k-bg", "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
 					x.cellConsole("k-low", "new+EL", "stopped", l88DenyUser, x.pw, "low"))
@@ -822,9 +826,17 @@ func (x *l96Env) l97EOS() l97Run {
 						x.cellConsole("k-bg-"+st, "new+EL", st, breakglassUser, breakglassPassword, "breakglass"),
 						x.cellConsole("k-low-"+st, "new+EL", st, l88DenyUser, x.pw, "low"))
 				}
+				// An empty answer, typed by the level-1 account with the enable password set, must be refused in every state.
+				for _, st := range []string{"stopped", "up", "error"} {
+					cells = append(cells, x.cellConsole("k-empty-"+st, "new+EL", st, l88DenyUser, x.pw, "low"))
+				}
 				x.l97SanitizedFact()
+				// The file's back-out, from EL complete: the enable line off, then the login line.
+				cells = append(cells, x.l97EOSBackOutCells()...)
 			}
-			x.l97Revert("EL")
+			if x.candidate != "" {
+				x.l97Revert(x.candidate) // what is left on the device: EL when the apply or a step failed, EV after one step, nothing after both
+			}
 			if x.undoBad == "" && x.halt == "" {
 				// The login line alone with the enable password set.
 				cells = append(cells, x.l97LoginFirst(true)...)
@@ -982,6 +994,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	}
 	if g.Closers != "" {
 		x.n.fact("Closers: " + g.Closers)
+	}
+	if g.EOSBackOut != "" {
+		x.n.fact("Answer, the back-out of the two console lines with the enable password set (the file's order: the enable line off, then the login line): " + g.EOSBackOut)
 	}
 	if !x.xe {
 		x.n.fact("With the enable secret SET, what the level-1 account and break-glass get from EL is in L96-arista_eos.md (cells x-EL-*), and is not repeated here. The k-* cells are the control for this run's refusals.")
@@ -1202,4 +1217,115 @@ func (x *l96Env) l97RoutedNow(id, state, side string) bool {
 		x.routedState = ""
 	}
 	return ok
+}
+
+// ---------------------------------------------------------------------------
+// EOS: the back-out of the two console lines, in the file's order
+// ---------------------------------------------------------------------------
+
+// l97EOSBackOutBase is break-glass on the console in the three states with the enable password set and EL's lines off:
+// the device as it is before the paste, which the back-out must return to (bo0-*).
+func (x *l96Env) l97EOSBackOutBase() []l96Obs {
+	var cells []l96Obs
+	for _, st := range []string{"stopped", "up", "error"} {
+		cells = append(cells, x.cellConsole("bo0-"+st, "new", st, breakglassUser, breakglassPassword, "breakglass"))
+	}
+	return cells
+}
+
+// l97EOSBackOutMissing is the cells EL's apply would have led to (the empty answer and the back-out), NOT MEASURED because
+// EL could not be put on the device.
+func (x *l96Env) l97EOSBackOutMissing(why string) []l96Obs {
+	var out []l96Obs
+	for _, id := range []string{"k-empty-stopped", "k-empty-up", "k-empty-error"} {
+		o := x.newObs(id, "new+EL", strings.TrimPrefix(id, "k-empty-"), "low", "console")
+		o.Missing = why
+		out = append(out, o)
+	}
+	for _, s := range l97EOSBackOutSteps {
+		for _, st := range []string{"stopped", "up", "error"} {
+			o := x.newObs(s.id+"-"+st, "new", st, "breakglass", "console")
+			o.Missing = why
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// l97EOSBackOutCells runs the file's back-out from EL complete: `no aaa authentication enable console local`, then
+// `no aaa authentication login console local`, with break-glass on the console in the three states after each step. A step
+// that cannot be pushed or read back makes its cells and the later ones NOT MEASURED.
+func (x *l96Env) l97EOSBackOutCells() []l96Obs {
+	var cells []l96Obs
+	why := ""
+	for i, s := range l97EOSBackOutSteps {
+		left, lines := "", "new" // after the last step both lines are gone
+		if i < len(l97EOSBackOutSteps)-1 {
+			left, lines = "EV", "new+EV" // the login line alone is what is left after the enable line is off
+		}
+		if why == "" {
+			why = x.l97EOSBackOutPush(s.line, left)
+		}
+		for _, st := range []string{"stopped", "up", "error"} {
+			if why != "" {
+				o := x.newObs(s.id+"-"+st, lines, st, "breakglass", "console")
+				o.Missing = why
+				cells = append(cells, o)
+				continue
+			}
+			cells = append(cells, x.cellConsole(s.id+"-"+st, lines, st, breakglassUser, breakglassPassword, "breakglass"))
+		}
+	}
+	return cells
+}
+
+// l97EOSBackOutPush pushes one line of the back-out and reads the device back: what is left of EL is exactly `left` ("EV"
+// is the login line alone, "" nothing). It sets x.candidate to what is left, so teardown and the caller undo the rest.
+func (x *l96Env) l97EOSBackOutPush(line, left string) (missing string) {
+	if x.halt != "" {
+		return x.halt
+	}
+	if x.undoBad != "" {
+		return x.undoBad
+	}
+	x.toBase()
+	err := x.admin(func(c *cliConn) error {
+		from := len(c.transcript())
+		pushErr := x.push(c, line)
+		x.warnings("back-out: "+line, c.transcript(), from)
+		if pushErr != nil {
+			if strings.Contains(pushErr.Error(), "was refused") {
+				missing = "step_refused"
+				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
+				return nil
+			}
+			return pushErr
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if left == "" {
+			if _, none := l96CandidatePresent("EL", raw); !none {
+				missing = "step_not_removed"
+			}
+			return nil
+		}
+		if _, none := l96CandidatePresent("EC", raw); !none {
+			missing = "step_not_removed"
+		}
+		if all, _ := l96CandidatePresent(left, raw); !all {
+			missing = "stage_below_not_whole"
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return x.halt
+	}
+	x.n.fact(fmt.Sprintf("back-out step `%s`: what is left of EL read back as expected: %v (%s)", line, missing == "", orWhy(missing)))
+	if missing == "" {
+		x.candidate = left
+	}
+	return missing
 }

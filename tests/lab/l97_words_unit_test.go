@@ -473,3 +473,148 @@ func TestL97PasteRefusedWordsDoNotClaimTheDevicesOwn(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// EOS: an empty answer with the enable password set, and the file's back-out of the two console lines.
+
+func kEmpty(state string, enable string, prompts, level int) l96Obs {
+	o := l96Obs{ID: "k-empty-" + state, State: state, StateOK: true, Who: "low", Path: "console", Lines: "new+EL", Session: true,
+		Arrival: ">", Level: level, Config: "refused", Enable: enable, Prompts: prompts, ConsoleLocal: true}
+	if state != "stopped" {
+		o.RoutedBefore, o.RoutedAfter = true, true
+	}
+	return o
+}
+
+func TestL97TypedKindForTheEmptyControl(t *testing.T) {
+	if l97TypedKind("k-empty-up") != "empty" || l97TypedKind("k-low-up") != "wrong" || l97TypedKind("k-xe-right-stopped") != "right" {
+		t.Fatal("k-empty-* types the empty answer")
+	}
+}
+
+func TestGradeL97KEmpty(t *testing.T) {
+	for _, st := range []string{"stopped", "up", "error"} {
+		if c := gradeL97Control(kEmpty(st, "refused", 1, 1)); c.Outcome != "PASS" || !strings.Contains(c.How, "empty answer was refused for the level-1 account") {
+			t.Errorf("%s refused: %+v", st, c)
+		}
+	}
+	// Taken, with or without a prompt, is a FAIL that says which.
+	if c := gradeL97Control(kEmpty("stopped", "raised", 1, 15)); c.Outcome != "FAIL" || !strings.Contains(c.How, "took an empty answer") {
+		t.Errorf("took it: %+v", c)
+	}
+	if c := gradeL97Control(kEmpty("stopped", "raised", 0, 15)); c.Outcome != "FAIL" || !strings.Contains(c.How, "asked for no password") {
+		t.Errorf("never asked: %+v", c)
+	}
+	// An unclear outcome is NOT MEASURED, as with rm-*.
+	for _, en := range []string{"timeout", "unknown", "refused_silently", "not_tried"} {
+		if c := gradeL97Control(kEmpty("stopped", en, 1, 1)); c.Outcome != l96NotMeasured || c.Why != "enable_outcome_unclear" {
+			t.Errorf("%s: %+v", en, c)
+		}
+	}
+	// up and error need the router shown using port49 on both sides.
+	up := kEmpty("up", "refused", 1, 1)
+	up.RoutedAfter = false
+	if c := gradeL97Control(up); c.Outcome != l96NotMeasured || c.Why != "router_not_proved_using_port49" {
+		t.Errorf("one side proved: %+v", c)
+	}
+}
+
+func boObs(id string, session bool, level int, config string) l96Obs {
+	parts := strings.Split(id, "-")
+	o := l96Obs{ID: id, State: parts[1], StateOK: true, Who: "breakglass", Path: "console", Session: session, Arrival: ">", Level: level, Config: config}
+	if !session {
+		o.Arrival, o.Config = "", "not_tried"
+	}
+	switch o.State {
+	case "up":
+		o.Records = []string{"deny token_not_found"}
+	case "error":
+		o.Records = []string{"error store_unavailable"}
+	}
+	return o
+}
+
+func gradeBO(cells ...l96Obs) []l96Cell {
+	r := l97Run{Platform: "eos", Cells: cells}
+	var out []l96Cell
+	for _, o := range cells {
+		out = append(out, gradeL97Cell(o, r))
+	}
+	return out
+}
+
+func TestGradeL97EOSBackOut(t *testing.T) {
+	// Before the paste: in at level 1 with port49d stopped, refused with it up. The steps may be better off (level 15
+	// while EL is on) but never worse; the last step must be what the device had.
+	base := []l96Obs{boObs("bo0-stopped", true, 1, "refused"), boObs("bo0-up", false, -1, "not_tried")}
+	got := gradeBO(append(slices.Clone(base),
+		boObs("bo1-stopped", true, 15, "entered"), boObs("bo1-up", false, -1, "not_tried"),
+		boObs("bo2-stopped", true, 1, "refused"), boObs("bo2-up", false, -1, "not_tried"))...)
+	for i, want := range []string{"OBSERVED", "OBSERVED", "PASS", "PASS", "PASS", "PASS"} {
+		if got[i].Outcome != want {
+			t.Errorf("cell %d: %+v, want %s", i, got[i], want)
+		}
+	}
+	// A step that leaves break-glass worse off is a FAIL that names the step.
+	worse := gradeBO(append(slices.Clone(base), boObs("bo1-stopped", false, -1, "not_tried"))...)
+	if c := worse[2]; c.Outcome != "FAIL" || !strings.Contains(c.How, "no aaa authentication enable console local") {
+		t.Errorf("refused after step 1: %+v", c)
+	}
+	lower := gradeBO(append(slices.Clone(base), boObs("bo1-stopped", true, 0, "refused"))...)
+	if c := lower[2]; c.Outcome != "FAIL" {
+		t.Errorf("a lower level than before the paste: %+v", c)
+	}
+	// The last step must match what the device had, in both directions.
+	for name, o := range map[string]l96Obs{"better": boObs("bo2-stopped", true, 15, "entered"), "refused": boObs("bo2-stopped", false, -1, "not_tried")} {
+		c := gradeBO(append(slices.Clone(base), o)...)[2]
+		if c.Outcome != "FAIL" || !strings.Contains(c.How, "no aaa authentication login console local") || !strings.Contains(c.How, "before the paste") {
+			t.Errorf("last step %s: %+v", name, c)
+		}
+	}
+	// Refused before and refused after: the same, so a PASS even in the last step.
+	same := gradeBO(boObs("bo0-up", false, -1, "not_tried"), boObs("bo2-up", false, -1, "not_tried"))
+	if same[1].Outcome != "PASS" {
+		t.Errorf("%+v", same[1])
+	}
+	// No baseline, or a step with no proof of its state: NOT MEASURED.
+	if c := gradeBO(boObs("bo1-stopped", true, 1, "refused"))[0]; c.Outcome != l96NotMeasured || c.Why != "baseline_not_measured" {
+		t.Errorf("no baseline: %+v", c)
+	}
+	unproved := boObs("bo1-up", false, -1, "not_tried")
+	unproved.Records = nil
+	if c := gradeBO(boObs("bo0-up", false, -1, "not_tried"), unproved)[1]; c.Outcome != l96NotMeasured {
+		t.Errorf("state not proved: %+v", c)
+	}
+	// A FAIL there moves the EOS row.
+	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Control: l97Control{true, true}, Cells: append(slices.Clone(base), boObs("bo1-stopped", false, -1, "not_tried"))})
+	if g.Verdict != "FAIL" || !strings.Contains(g.Why, "bo1-stopped") {
+		t.Errorf("verdict: %+v", g)
+	}
+	if !strings.Contains(g.EOSBackOut, "bo1-stopped") || !strings.Contains(g.EOSBackOut, "WORSE") {
+		t.Errorf("answer: %q", g.EOSBackOut)
+	}
+}
+
+func TestL97EOSBackOutWordsSayWhatTheDeviceHad(t *testing.T) {
+	cells := []l96Obs{boObs("bo0-stopped", true, 1, "refused"), boObs("bo0-up", false, -1, "not_tried"),
+		boObs("bo1-stopped", true, 15, "entered"), boObs("bo2-stopped", true, 1, "refused")}
+	got := l97EOSBackOutSummary(cells, gradeBO(cells...))
+	for _, want := range []string{
+		"before the paste (EL's lines off, the enable password set): bo0-stopped: in at level 1; bo0-up: refused",
+		"After `no aaa authentication enable console local`: bo1-stopped: in at level 15",
+		"After `no aaa authentication login console local`: bo2-stopped: in at level 1, the same as before the paste",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q in %q", want, got)
+		}
+	}
+}
+
+func TestL97EOSOpeningFactNamesTheNewCells(t *testing.T) {
+	eos := l97OpeningFact(false)
+	for _, want := range []string{"k-empty-*", "bo0-*", "bo1-*", "bo2-*"} {
+		if !strings.Contains(eos, want) {
+			t.Errorf("the EOS opening fact lacks %q: %q", want, eos)
+		}
+	}
+}

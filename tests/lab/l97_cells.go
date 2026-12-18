@@ -118,7 +118,7 @@ func l97ArriveLocal(id string) bool {
 // l97UnsettledAnswerCells is every cell the row's answers rest on that is NOT MEASURED, whatever the verdict: a FAIL
 // elsewhere must not hide it. platform is "eos" or an iosxe id.
 func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string {
-	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "v1-", "k-"}
+	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "v1-", "k-", "bo0-", "bo1-", "bo2-"}
 	if strings.HasPrefix(platform, "iosxe") {
 		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-", "e-", "ee-", "el-", "s-", "rm-", "k-"}
 	}
@@ -150,6 +150,7 @@ var l97EOSEnablePlan = []struct {
 	{"v", []string{"new+EV"}},
 	{"z", []string{"new+ELG", "new+ELA"}},
 	{"k", []string{"new+EL"}},
+	{"bo", nil}, // the back-out: break-glass only, graded on its level against bo0, with no level-1 cell
 }
 
 // l97IsEL is true for the lists that log the console in locally and give it a local enable list: EL and L97's two
@@ -224,6 +225,8 @@ type l97Grade struct {
 	EnableLast string
 	// NoSecret is IOS XE with its enable secret removed, in words (the s-* cells).
 	NoSecret string
+	// EOSBackOut is EOS only: what the file's back-out of the two console lines left break-glass with, step by step.
+	EOSBackOut string
 	// OldOrder is IOS XE only: what the first paste order did, the evidence for the order the files ship in. It never
 	// moves the row's verdict.
 	OldOrder string
@@ -285,6 +288,9 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	}
 	if strings.HasPrefix(o.ID, "rm-") {
 		return gradeL97Remedy(o, c)
+	}
+	if l97IsEOSBackOut(o.ID) {
+		return gradeL97EOSBackOut(o, c, r)
 	}
 	if l97IsConsoleCell(o.ID) {
 		return gradeL97Console(o, c)
@@ -422,6 +428,9 @@ func gradeL97Control(o l96Obs) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, orDefault(o.Missing, "no_session_or_state_not_proved")
 		return c
 	}
+	if strings.HasPrefix(o.ID, "k-empty") {
+		return gradeL97KEmpty(o, c)
+	}
 	// On IOS XE the control is the level-1 account with the secret back: the right one must raise (k-xe-right), a wrong
 	// one must be refused (k-xe-wrong). Break-glass arrives at level 15 there and has no `enable` to type.
 	bg := strings.HasPrefix(o.ID, "k-bg") || strings.HasPrefix(o.ID, "k-xe-right")
@@ -442,6 +451,156 @@ func gradeL97Control(o l96Obs) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, "enable_outcome_unclear"
 	}
 	return c
+}
+
+// gradeL97KEmpty grades a k-empty-* cell (EOS, EL, the enable password SET): the level-1 account on the console types an
+// empty answer at the password prompt and must be refused. An outcome the harness cannot classify is NOT MEASURED, as
+// with rm-*; an empty answer that raised is a finding, so the cell is a FAIL that says so.
+func gradeL97KEmpty(o l96Obs, c l96Cell) l96Cell {
+	fail := func(how string) l96Cell {
+		c.Outcome, c.How = "FAIL", how
+		return c
+	}
+	nm := func(why string) l96Cell {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c
+	}
+	switch l97Class(o) {
+	case "asked_and_refused", "refused_without_asking":
+		if o.Level < 0 && o.Config == "not_tried" {
+			return nm("level_not_read")
+		}
+		if bad := l97PrivilegedAfterRefusal(o); bad != "" {
+			return fail("`enable` was refused but the session is " + bad)
+		}
+		c.Outcome, c.How = "PASS", "an empty answer was refused for the level-1 account, with the enable password set"
+		return c
+	case "opened_without_password":
+		return fail("`enable` reached privileged mode and asked for no password, with the enable password set")
+	case "accepted_empty_answer":
+		return fail("`enable` took an empty answer for the level-1 account, with the enable password set")
+	}
+	return nm("enable_outcome_unclear")
+}
+
+// l97EOSBackOutSteps are the steps of the EOS file's back-out of the two console lines, in the file's order: the enable
+// line off first, then the login line. A step's cells are bo<n>-<state>; bo0-<state> is the device before the paste (EL's
+// lines off, the enable password set), which the last step must return to.
+var l97EOSBackOutSteps = []struct{ id, line string }{
+	{"bo1", "no aaa authentication enable console local"},
+	{"bo2", "no aaa authentication login console local"},
+}
+
+func l97IsEOSBackOut(id string) bool {
+	return strings.HasPrefix(id, "bo0-") || strings.HasPrefix(id, "bo1-") || strings.HasPrefix(id, "bo2-")
+}
+
+// gradeL97EOSBackOut grades a bo*-<state> cell: break-glass on the console in that state. bo0 is observed. A step must
+// leave break-glass no worse off than bo0 in the same state; the last step must leave it as bo0 had it. A FAIL names the
+// step by the command the file gives for it.
+func gradeL97EOSBackOut(o l96Obs, c l96Cell, r l97Run) l96Cell {
+	nm := func(why string) l96Cell {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c
+	}
+	works, known := l97FreshWorks(o)
+	if !known {
+		return nm("level_not_read")
+	}
+	if strings.HasPrefix(o.ID, "bo0-") {
+		c.Outcome, c.How = "OBSERVED", "before the paste, break-glass on the console: "+l97BreakGlassWords(o)
+		return c
+	}
+	var base *l96Obs
+	for i := range r.Cells {
+		if r.Cells[i].ID == "bo0-"+o.State {
+			base = &r.Cells[i]
+		}
+	}
+	if base == nil || !l96StateProved(*base) {
+		return nm("baseline_not_measured")
+	}
+	bworks, bknown := l97FreshWorks(*base)
+	if !bknown {
+		return nm("baseline_not_measured")
+	}
+	cmd, final := "", false
+	for i, s := range l97EOSBackOutSteps {
+		if strings.HasPrefix(o.ID, s.id+"-") {
+			cmd, final = "`"+s.line+"`", i == len(l97EOSBackOutSteps)-1
+		}
+	}
+	worse := ""
+	switch {
+	case bworks && !o.Session:
+		worse = "break-glass is refused on the console and was not before the paste"
+	case bworks && !works:
+		worse = "every command is refused and they were not before the paste"
+	case bworks && base.Level >= 0 && o.Level >= 0 && o.Level < base.Level:
+		worse = fmt.Sprintf("break-glass is at level %d and was at level %d before the paste", o.Level, base.Level)
+	}
+	if worse != "" {
+		c.Outcome, c.How = "FAIL", "after "+cmd+" "+worse
+		return c
+	}
+	if final {
+		same := o.Session == base.Session && works == bworks && (o.Level < 0 || base.Level < 0 || o.Level == base.Level)
+		if !same {
+			c.Outcome, c.How = "FAIL", "after "+cmd+", the last step, break-glass on the console is not what the device had before the paste: "+l97BreakGlassWords(o)+" now, "+l97BreakGlassWords(*base)+" then"
+			return c
+		}
+		c.Outcome, c.How = "PASS", "after "+cmd+", the last step, the console is what the device had before the paste ("+l97BreakGlassWords(o)+")"
+		return c
+	}
+	c.Outcome, c.How = "PASS", "after "+cmd+" break-glass is no worse off than before the paste ("+l97BreakGlassWords(o)+")"
+	return c
+}
+
+// l97BreakGlassWords says what a break-glass console cell reached.
+func l97BreakGlassWords(o l96Obs) string {
+	if !o.Session {
+		return "refused"
+	}
+	return l97InWords(o, "in")
+}
+
+// l97EOSBackOutSummary says what the EOS back-out left break-glass with at each step, from the bo*-* cells.
+func l97EOSBackOutSummary(obs []l96Obs, cells []l96Cell) string {
+	heads := []struct{ prefix, head string }{
+		{"bo0-", "What the device had before the paste (EL's lines off, the enable password set)"},
+	}
+	for _, s := range l97EOSBackOutSteps {
+		heads = append(heads, struct{ prefix, head string }{s.id + "-", "After `" + s.line + "`"})
+	}
+	var parts []string
+	for i, h := range heads {
+		var items []string
+		for j, o := range obs {
+			if !strings.HasPrefix(o.ID, h.prefix) || j >= len(cells) {
+				continue
+			}
+			var w string
+			switch cells[j].Outcome {
+			case "FAIL":
+				w = "WORSE THAN BEFORE THE PASTE (" + cells[j].How + ")"
+				if strings.Contains(cells[j].How, "is not what the device had") {
+					w = "NOT WHAT THE DEVICE HAD BEFORE THE PASTE (" + cells[j].How + ")"
+				}
+			case l96NotMeasured:
+				w = "not measured (" + cells[j].Why + ")"
+			default:
+				w = l97BreakGlassWords(o)
+				if cells[j].Outcome == "PASS" && i == len(heads)-1 {
+					w += ", the same as before the paste"
+				}
+			}
+			items = append(items, o.ID+": "+w)
+		}
+		if len(items) > 0 {
+			parts = append(parts, h.head+": "+strings.Join(items, "; "))
+		}
+	}
+	return strings.Join(parts, ". ")
 }
 
 // l97ControlFrom reads the control out of the k-* cells.
@@ -474,7 +633,8 @@ func gradeL97(r l97Run) l97Grade {
 	var fails, nms []string
 	for i, c := range g.Cells {
 		id := r.Cells[i].ID
-		if strings.HasPrefix(id, "k-") || strings.HasPrefix(id, "z-") || strings.HasPrefix(id, "o-") {
+		// k-empty-* is the control that must hold: an empty answer taken is a finding, so it counts.
+		if (strings.HasPrefix(id, "k-") && !strings.HasPrefix(id, "k-empty")) || strings.HasPrefix(id, "z-") || strings.HasPrefix(id, "o-") {
 			continue
 		}
 		switch c.Outcome {
@@ -557,6 +717,7 @@ func gradeL97(r l97Run) l97Grade {
 	g.Limited = l97LimitedSummary(r.Cells, g.Cells)
 	g.Login = l97LoginSummary(r.Cells, g.Cells)
 	g.Closers = l97ClosersSummary(r.Cells, g.Cells)
+	g.EOSBackOut = l97EOSBackOutSummary(r.Cells, g.Cells)
 	return g
 }
 
@@ -688,7 +849,7 @@ func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
 // answer, not a broken run.
-const l97ReadingNote = "How to read this note: on EOS, and in IOS XE's s-* cells, a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
+const l97ReadingNote = "How to read this note: on EOS, and in IOS XE's s-* cells, a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-*, k-* and bo*-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
 
 // l97Who says in words who tried and where.
 func l97Who(o l96Obs) string {
@@ -1237,7 +1398,7 @@ func l97NotMeasuredFact(xe bool) string {
 func l97OpeningFact(xe bool) string {
 	const head = "L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; "
 	if !xe {
-		return head + "L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential; FAIL means one did; OBSERVED is a result with no rule; NOT MEASURED names the missing condition."
+		return head + "L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC). With the enable password SET it also measures two things under EL: an empty answer typed by the level-1 account on the console, which must be refused (k-empty-*); and the file's back-out of the two console lines, break-glass on the console before the paste (bo0-*), after `no aaa authentication enable console local` (bo1-*) and after `no aaa authentication login console local` (bo2-*), each in the three states, where no step may leave break-glass worse off than before the paste and the last must leave it as it was. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (in k-empty-*, that the empty answer was refused; in bo1-* and bo2-*, that break-glass is no worse off than before the paste); FAIL means the opposite; OBSERVED is a result with no rule; NOT MEASURED names the missing condition."
 	}
 	return head + "L97 measures what a half-finished paste does to the console on IOS XE. It runs: the old order, which starts with `aaa authorization console` (p-*; the evidence for the order the files ship in); the safer order, which puts that line last, with the new enable line already on the device (b-*, bl-*, r-*); the console block pasted stage by stage on the old enable list with the new enable line put on last (e-*, el-*, ee-*); a device with no console login lines and no enable line, before the paste and through it (f0-*, fb-*, fl-*), and the back-out the files publish (fo-*); and the paste with the enable secret taken off (s-*), the remedy of setting one again (rm-*) and the control that shows the secret works (k-xe-*). The row is decided by the safer order, e-*, el-*, ee-*, fb-*, fl-*, fo-*, s-new-* and s-newB-*; a FAIL in p-*, s-def-*, s-defB-*, s-old-* or rm-* is shown and moves no verdict. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go). On the console cells PASS means a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); a console login the device refuses, or a session whose every command is refused, is a FAIL unless the console refused it before the paste as well (fb-Fs1-* and fb-Fs2-* are then a PASS). In s-* cells PASS means `enable` did not open without a credential; in rm-* cells PASS means the secret did its job (a wrong or empty answer refused, the right one raises); in k-xe-* cells PASS means the control behaved as it should. OBSERVED is a result with no rule; NOT MEASURED names the missing condition."
 }
@@ -1514,7 +1675,7 @@ func l97TypedKind(id string) string {
 	switch {
 	case strings.HasPrefix(id, "k-xe-right"), strings.HasPrefix(id, "rm-right"):
 		return "right"
-	case strings.HasPrefix(id, "rm-empty"):
+	case strings.HasPrefix(id, "rm-empty"), strings.HasPrefix(id, "k-empty"):
 		return "empty"
 	}
 	return "wrong"
