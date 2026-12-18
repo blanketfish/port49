@@ -96,6 +96,11 @@ func writeStack(dir, email string, now time.Time, members []member, brokerDNS []
 			return err
 		}
 	}
+	// port49-inventory's server certificate, of the CA that port49d and the broker trust for it by default.
+	if err := issue("port49-inventory", Leaf{CommonName: "port49-inventory",
+		DNSNames: append([]string{"port49-inventory", "localhost"}, brokerDNS...), IPs: Loopback()}); err != nil {
+		return err
+	}
 	tacacs, err := secret(32)
 	if err != nil {
 		return err

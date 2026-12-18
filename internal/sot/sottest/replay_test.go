@@ -79,6 +79,18 @@ func TestTheReplayServesWhereItIsTold(t *testing.T) {
 	if code := get(t, c, s.URL+"/api/status/", nil); code != http.StatusOK {
 		t.Fatalf("status %d", code)
 	}
+	s.SetAddr(1, "192.0.2.7/32")
+	var r struct {
+		Data struct {
+			L []struct {
+				IP struct{ Address string } `json:"primary_ip4"`
+			} `json:"device_list"`
+		}
+	}
+	post(t, c, s.URL+"/graphql/", `{ device_list { name primary_ip4 { address } } }`, &r)
+	if len(r.Data.L) != 2 || r.Data.L[0].IP.Address != "192.0.2.7/32" || r.Data.L[1].IP.Address != Addr(2, 5) {
+		t.Fatalf("%+v", r.Data)
+	}
 }
 
 // The replay serves each stack as L30 recorded it: its release, a REST list
