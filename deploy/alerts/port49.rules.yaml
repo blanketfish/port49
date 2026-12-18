@@ -490,8 +490,15 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`."
+          summary: "While this lasts, port49 gets no change from your source of truth, so a stolen device that you remove there stays in port49. A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_bundle_refused"
+      - alert: port49_inventory_file_refused
+        expr: "port49_inventory_file_refused == 1"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_file_refused"
       - alert: port49_inventory_mirror_behind
         expr: "port49_inventory_mirror_behind == 1"
         for: 10m

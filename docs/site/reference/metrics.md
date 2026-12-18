@@ -168,7 +168,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on. |  |
 | `port49_inventory_devices_without_address` | gauge |  | Devices in the last sync that have no address, so port49 can't serve them. |  |
 | `port49_inventory_fetches_total` | counter | `outcome` | Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, refused (the service still offers one port49d refused), invalid (it could not be verified) or failed (no answer). |  |
-| `port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. |  |
+| `port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. | [port49_inventory_file_refused](alerts.md#port49_inventory_file_refused) |
 | `port49_inventory_generic_platform_devices` | gauge |  | Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings. |  |
 | `port49_inventory_last_good_sync_timestamp_seconds` | gauge |  | The Unix time of the last sync that worked, whether or not it found a change. |  |
 | `port49_inventory_mirror_behind` | gauge |  | 1 while the copy in the mirror directory differs from the published inventory. | [port49_inventory_mirror_behind](alerts.md#port49_inventory_mirror_behind) |

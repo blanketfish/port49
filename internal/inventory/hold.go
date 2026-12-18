@@ -1,10 +1,8 @@
 package inventory
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -23,7 +20,6 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/fence"
-	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/sot"
 )
@@ -48,14 +44,8 @@ var (
 	ErrNotOnList = errors.New("a device named is not on the list of this ID")
 )
 
-// HeldChange is one device's change of key or transport: each side is "tls", or "key" and the key_ref's name.
-type HeldChange struct {
-	Device string `json:"device"`
-	From   string `json:"from"`
-	To     string `json:"to"`
-}
-
-const onTLSNow = "tls"
+// HeldChange is one device's change of key or transport.
+type HeldChange = bundle.ConnectionChange
 
 type countedChange struct {
 	Device string    `json:"device"`
@@ -167,69 +157,6 @@ func (s *Syncer) saveChanges(st changeState) error {
 	return nil
 }
 
-// connectionOf is how port49d speaks to r's device.
-func connectionOf(r admission.Resolved) string {
-	if r.Device.EffectiveTransport() == admission.TransportTLS {
-		return onTLSNow
-	}
-	return "key " + r.KeyRef
-}
-
-// sameConnection is whether a device that logs in with the connection a logs in with b too: the same one, or a key set that
-// admits every key a admits, by the same reference. The service has no secret to compare.
-func sameConnection(sets map[string]keyset.Set, a, b string, now time.Time) bool {
-	if a == b {
-		return true
-	}
-	from, ok := sets[strings.TrimPrefix(a, "key ")]
-	to, ok2 := sets[strings.TrimPrefix(b, "key ")]
-	if a == onTLSNow || b == onTLSNow || !ok || !ok2 {
-		return false
-	}
-	has := admits(to, now)
-	for ref := range admits(from, now) {
-		if !has[ref] {
-			return false
-		}
-	}
-	return true
-}
-
-func admits(s keyset.Set, now time.Time) map[string]bool {
-	refs := map[string]bool{s.Current.SecretRef: true}
-	for _, v := range s.Accept {
-		if v.RetireAt.IsZero() || now.Before(v.RetireAt) {
-			refs[v.SecretRef] = true
-		}
-	}
-	return refs
-}
-
-// connectionChanges is each device both policies admit whose key or transport is another in next, by name.
-func connectionChanges(prev, next *policy.Policy, now time.Time) []HeldChange {
-	sets := next.KeySets()
-	var out []HeldChange
-	for _, d := range next.Devices() {
-		was, ok := prev.Admitted(d.Name)
-		is, _ := next.Admitted(d.Name)
-		if !ok || was.Refused != "" || is.Refused != "" {
-			continue
-		}
-		if a, b := connectionOf(was), connectionOf(is); !sameConnection(sets, a, b, now) {
-			out = append(out, HeldChange{Device: d.Name, From: a, To: b})
-		}
-	}
-	slices.SortFunc(out, func(a, b HeldChange) int { return cmp.Compare(a.Device, b.Device) })
-	return out
-}
-
-// changeID names a list of changes, which is sorted.
-func changeID(changes []HeldChange) string {
-	raw, _ := json.Marshal(changes)
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:4])
-}
-
 // allowance is an operator's leave for the changes of one list that was shown, or of those only the devices named.
 type allowance struct {
 	caller, id string
@@ -259,7 +186,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	var rest []HeldChange
 	stays := false // something held before is held still
-	for _, c := range connectionChanges(prevPol, next, now) {
+	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
 		if allow != nil && allow.changes[c] {
 			v.allowed = append(v.allowed, c)
 			continue
@@ -297,7 +224,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	slices.Sort(v.released)
 	if len(v.held) > 0 {
-		id := changeID(v.held)
+		id := bundle.ChangeID(v.held)
 		if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
 			v.state = v.state.showing(id, v.held, now)
 		}
@@ -325,7 +252,6 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	}
 	oldAddresses := map[string]bool{}
 	source := v.inv
-	sets := v.next.KeySets()
 	release := func(name, why string) {
 		delete(held, name)
 		v.released = append(v.released, releasedLine(name, why))
@@ -366,9 +292,13 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 		if err != nil {
 			return err
 		}
+		other := map[string]bool{} // held, and still with another key or transport than before
+		for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
+			other[c.Device] = true
+		}
 		for _, name := range slices.Sorted(maps.Keys(held)) {
 			is, _ := next.Admitted(name)
-			if is.Refused == "" && sameConnection(sets, held[name].From, connectionOf(is), now) {
+			if is.Refused == "" && !other[name] {
 				continue
 			}
 			again = true
@@ -395,29 +325,6 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	return nil
 }
 
-// ChangesText is changes by kind, the moves off TLS first, since they weaken security.
-func ChangesText(changes []HeldChange) string {
-	names := map[string][]string{}
-	for _, c := range changes {
-		kind := "key " + strings.TrimPrefix(c.From, "key ") + " → " + strings.TrimPrefix(c.To, "key ")
-		switch {
-		case c.From == onTLSNow:
-			kind = "from TLS to the shared key, which is less secure"
-		case c.To == onTLSNow:
-			kind = "from the shared key to TLS"
-		}
-		names[kind] = append(names[kind], c.Device)
-	}
-	rank := func(kind string) int {
-		return slices.IndexFunc([]string{"from TLS", "key ", "from the shared"}, func(p string) bool { return strings.HasPrefix(kind, p) })
-	}
-	kinds := slices.SortedFunc(maps.Keys(names), func(a, b string) int { return cmp.Or(rank(a)-rank(b), cmp.Compare(a, b)) })
-	for i, kind := range kinds {
-		kinds[i] = fmt.Sprintf("%s: %s (%s)", kind, countOf(len(names[kind])), firstOf(names[kind]))
-	}
-	return strings.Join(kinds, "; ")
-}
-
 func countOf(n int) string {
 	if n == 1 {
 		return "1 device"
@@ -430,7 +337,7 @@ func heldLine(held []HeldChange, limit int) string {
 	if len(held) == 0 {
 		return ""
 	}
-	id, they := changeID(held), "they keep their shared key, their transport, their old attributes and who may log in to them, and their logins go on"
+	id, they := bundle.ChangeID(held), "they keep their shared key, their transport, their old attributes and who may log in to them, and their logins go on"
 	if len(held) == 1 {
 		they = "it keeps its shared key, its transport, its old attributes and who may log in to it, and its logins go on"
 	}
@@ -438,7 +345,7 @@ func heldLine(held []HeldChange, limit int) string {
 		"planned this, undo the edit in your source of truth. If it is planned, look at it with `port49 inventory sync --dry-run`, "+
 		"let it through with `port49 inventory sync --allow-changes %s`, and then change the devices. Until then keep the key groups "+
 		"for the old values. A device whose own key, transport or address was already changed can't log in until then. At most %d may "+
-		"change in an hour (safety.max_connection_changes), and what is held stays held", countOf(len(held)), they, ChangesText(held),
+		"change in an hour (safety.max_connection_changes), and what is held stays held", countOf(len(held)), they, bundle.ChangesText(held),
 		id, limit)
 }
 
@@ -446,7 +353,7 @@ func heldLine(held []HeldChange, limit int) string {
 func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	if allow != nil && len(res.Allowed) > 0 {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s allowed change %s: %s. Their logins fail until the devices match\n",
-			res.Sequence, allow.caller, allow.id, ChangesText(res.Allowed))
+			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed))
 	}
 	for _, l := range res.Released {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)

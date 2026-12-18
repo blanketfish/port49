@@ -688,7 +688,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	withHeld := func(r Result) Result {
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges)
 		if len(v.held) > 0 {
-			r.HeldID = changeID(v.held)
+			r.HeldID = bundle.ChangeID(v.held)
 		}
 		return withLists(r)
 	}

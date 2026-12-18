@@ -67,7 +67,8 @@ const usage = `usage:
   port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
   port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
   port49 policy diff --old FILE --new FILE --inventory FILE
-  port49 inventory diff --policy FILE [--new-policy FILE] [--max-removed-percent N | --config PORT49D_YAML]
+  port49 inventory diff --policy FILE [--new-policy FILE]
+                        [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
   port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]

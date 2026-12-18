@@ -95,8 +95,8 @@ func TestABoundThatDoesNotReadKeepsTheBoundInForce(t *testing.T) {
 	}
 	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
 	if rig.r.cfg.MaxRemovedPercent != 10 ||
-		!strings.Contains(rig.out.String(), "inventory.max_removed_percent not re-read from "+rig.r.cfgPath) ||
-		!strings.Contains(rig.out.String(), "keeping 10%") {
+		!strings.Contains(rig.out.String(), "the inventory limits are not re-read from "+rig.r.cfgPath) ||
+		!strings.Contains(rig.out.String(), "keeping max_removed_percent 10%, max_connection_changes 3") {
 		t.Fatalf("bound %d: %s", rig.r.cfg.MaxRemovedPercent, rig.out.String())
 	}
 }
@@ -690,8 +690,8 @@ func TestABoundReadFromANamedPipeKeepsTheBoundAndDoesNotHang(t *testing.T) {
 		t.Fatal("SIGHUP blocked on a named pipe at port49d.yaml's path")
 	}
 	out := rig.out.String()
-	if rig.r.cfg.MaxRemovedPercent != 10 || strings.Count(out, "inventory.max_removed_percent not re-read") != 1 ||
-		!strings.Contains(out, "is not a regular file") || !strings.Contains(out, "keeping 10%") {
+	if rig.r.cfg.MaxRemovedPercent != 10 || strings.Count(out, "the inventory limits are not re-read") != 1 ||
+		!strings.Contains(out, "is not a regular file") || !strings.Contains(out, "keeping max_removed_percent 10%, max_connection_changes 3") {
 		t.Fatalf("bound %d: %s", rig.r.cfg.MaxRemovedPercent, out)
 	}
 }

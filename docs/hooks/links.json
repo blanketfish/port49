@@ -195,6 +195,8 @@
     "grants.[].roles": "reference/config/policy.md#grants-roles",
     "grants.[].scope": "reference/config/policy.md#grants-scope",
     "grants.[].subject": "reference/config/policy.md#grants-subject",
+    "inventory.allow_changes": "reference/config/port49d.md#inventory-allow_changes",
+    "inventory.max_connection_changes": "reference/config/port49d.md#inventory-max_connection_changes",
     "inventory.max_removed_percent": "reference/config/port49d.md#inventory-max_removed_percent",
     "inventory.service.ca_file": "reference/config/port49d.md#inventory-service-ca_file",
     "inventory.service.mirror_dir": "reference/config/port49d.md#inventory-service-mirror_dir",

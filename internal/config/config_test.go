@@ -926,15 +926,27 @@ func TestInventoryMaxRemovedPercent(t *testing.T) {
 
 // SIGHUP re-reads the one key (plan 6a, I1): as strictly as Load, so a typo
 // is an error rather than the default, and an explicit 0 is not the default.
-func TestInventoryBound(t *testing.T) {
-	for body, want := range map[string]int{"": 10, "inventory: {max_removed_percent: 0}\n": 0,
-		"inventory: {max_removed_percent: 35}\n": 35} {
-		if got, err := InventoryBound([]byte(body)); err != nil || got != want {
-			t.Fatalf("%q: %d, %v", body, got, err)
+func TestInventoryLimitsOf(t *testing.T) {
+	for body, want := range map[string]InventoryLimits{"": {10, 3, ""},
+		"inventory: {max_removed_percent: 0}\n":     {0, 3, ""},
+		"inventory: {max_removed_percent: 35}\n":    {35, 3, ""},
+		"inventory: {max_connection_changes: 0}\n":  {10, 0, ""},
+		"inventory: {max_connection_changes: 50}\n": {10, 50, ""},
+		"inventory: {allow_changes: 7f3a91c2}\n":    {10, 3, "7f3a91c2"},
+		// Written without quotes, YAML reads these as numbers.
+		"inventory: {allow_changes: 00000012}\n": {10, 3, "00000012"},
+		"inventory: {allow_changes: 12345678}\n": {10, 3, "12345678"},
+		"inventory: {allow_changes: 1234e567}\n": {10, 3, "1234e567"},
+		"inventory: {allow_changes: }\n":         {10, 3, ""},
+	} {
+		if got, err := InventoryLimitsOf([]byte(body)); err != nil || got != want {
+			t.Fatalf("%q: %+v, %v", body, got, err)
 		}
 	}
-	for _, body := range []string{"inventory: {max_removed_percnt: 35}\n", "inventory: {max_removed_percent: -1}\n"} {
-		if _, err := InventoryBound([]byte(body)); err == nil {
+	for _, body := range []string{"inventory: {max_removed_percnt: 35}\n", "inventory: {max_removed_percent: -1}\n",
+		"inventory: {max_connection_changes: -1}\n", "inventory: {allow_changes: yes}\n",
+		"inventory: {allow_changes: 7F3A91C2}\n", "inventory: {allow_changes: [7f3a91c2]}\n"} {
+		if _, err := InventoryLimitsOf([]byte(body)); err == nil {
 			t.Fatalf("%q read", body)
 		}
 	}
@@ -1030,9 +1042,9 @@ func TestADecodeErrorQuotesNothingFromTheDocument(t *testing.T) {
 			_, loadErr := Load(p)
 			_, setsErr := KeySecretRefsOf([]byte(sh.body))
 			_, ageErr := MaxSessionAge([]byte(sh.body))
-			_, boundErr := InventoryBound([]byte(sh.body))
+			_, boundErr := InventoryLimitsOf([]byte(sh.body))
 			for name, err := range map[string]error{"Load": loadErr, "KeySecretRefsOf": setsErr, "MaxSessionAge": ageErr,
-				"InventoryBound": boundErr} {
+				"InventoryLimitsOf": boundErr} {
 				if err == nil {
 					continue // the shape is one only the key checks see
 				}
@@ -1375,7 +1387,7 @@ func TestASecondYAMLDocumentIsRefused(t *testing.T) {
 	}
 	for name, read := range map[string]func([]byte) error{
 		"MaxSessionAge":      func(b []byte) error { _, err := MaxSessionAge(b); return err },
-		"InventoryBound":     func(b []byte) error { _, err := InventoryBound(b); return err },
+		"InventoryLimitsOf":  func(b []byte) error { _, err := InventoryLimitsOf(b); return err },
 		"RevocationsFile":    func(b []byte) error { _, err := RevocationsFile(b); return err },
 		"KeySecretRefsOf":    func(b []byte) error { _, err := KeySecretRefsOf(b); return err },
 		"InventoryServiceOf": func(b []byte) error { _, err := InventoryServiceOf(b); return err },

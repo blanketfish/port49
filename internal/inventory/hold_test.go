@@ -170,7 +170,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	}
 	out := rig.out.String()
 	for _, part := range []string{"49 devices would get another shared key or move between TCP and TLS", "key room → core: 49 devices (leaf-01, " +
-		"leaf-02, leaf-03 and 46 more)", "who may log in to them", "--allow-changes " + res.HeldID, "keep the key groups for the old values",
+		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "who may log in to them", "--allow-changes " + res.HeldID, "keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
 			t.Errorf("want %q in:\n%s", part, out)
@@ -625,5 +625,114 @@ func TestAnOlderPort49dReadsAHeldRecord(t *testing.T) {
 		if d.KeyRef != "" || d.Attributes["site"] != "room" || d.Name == "leaf-01" {
 			t.Errorf("%+v", d)
 		}
+	}
+}
+
+// The old record and the held one are compared under the policy the service has now. An edit of the old key group gives both
+// the new key, so it releases nobody.
+func TestAnEditOfTheOldKeyGroupReleasesNobody(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	rig.src.inv = at("core", 10)
+	rig.sync(t)
+	rig.out.Reset()
+	body := strings.Replace(holdPolicy, "{site: room}}, key_ref: room}", "{site: room}}, key_ref: net20}", 1)
+	if err := os.WriteFile(filepath.Join(rig.dir, "policy.yaml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res := rig.sync(t)
+	if len(res.Held) != 10 || res.Held[0].From != "key net20" || len(res.Released) != 0 || strings.Contains(rig.sites(), "core") {
+		t.Fatalf("held %+v, released %q, %s", res.Held, res.Released, rig.sites())
+	}
+}
+
+// Two held devices want one address: the one held on it as its old address is released, the other isn't, and the released one
+// counts for the hour.
+func TestOnlyTheDeviceHeldOnItsOldAddressIsReleasedAndItCounts(t *testing.T) {
+	rig := newHoldRig(t, 1)
+	fleet := func(first string, site string) admission.Inventory {
+		inv := renumbered(0, 8)
+		for i := 1; i < 8; i++ {
+			inv.Devices[i].Attributes = map[string]string{"site": "room"}
+		}
+		inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr(first)}
+		inv.Devices[1].Attributes = map[string]string{"site": site}
+		return inv
+	}
+	rig.src.inv = fleet("10.0.0.1", "room")
+	rig.sync(t)
+	rig.later(2 * time.Hour)
+	moved := fleet("10.20.0.1", "core")
+	moved.Devices[1].Addresses = []netip.Addr{netip.MustParseAddr("10.0.0.1")}
+	for i := 2; i < 4; i++ {
+		moved.Devices[i].Attributes = map[string]string{"site": "core"}
+	}
+	rig.src.inv = moved
+	res := rig.sync(t)
+	if len(res.Held) != 3 || len(res.Released) != 1 || rig.device(t, "leaf-01").Addresses[0].String() != "10.20.0.1" ||
+		rig.device(t, "leaf-02").Attributes["site"] != "room" || rig.device(t, "leaf-02").Addresses[0].String() != "10.0.0.1" {
+		t.Fatalf("held %+v, released %q", res.Held, res.Released)
+	}
+	// The held ones are undone. Three more and the released one are four in the hour.
+	undone := fleet("10.20.0.1", "room")
+	rig.src.inv = undone
+	if res := rig.sync(t); len(res.Held) != 0 {
+		t.Fatalf("%+v", res.Held)
+	}
+	rig.set("core", "leaf-05", "leaf-06", "leaf-07")
+	if res := rig.sync(t); len(res.Held) != 3 {
+		t.Fatalf("the released device was not counted: %+v", res.Held)
+	}
+}
+
+// Fifty devices got another key, with leave, and were changed. Then state_dir comes back from a backup made before that. The
+// service holds them on the key of that day, which port49d refuses, and says so. Nothing gets out of it until someone allows
+// the list, and then they have the new key.
+func TestABackupFromBeforeAnAllowedChangeHoldsTheOldKeyUntilItIsAllowed(t *testing.T) {
+	rig := newHoldRig(t, 50)
+	rig.s.State.MirrorDir = "" // a newer copy there would be used, and nothing would be held
+	backup := t.TempDir()
+	if err := os.CopyFS(backup, os.DirFS(rig.s.State.Dir)); err != nil {
+		t.Fatal(err)
+	}
+	old := rig.s.Current().Doc
+	rig.src.inv = at("core", 50)
+	rig.allow(t, rig.sync(t).HeldID)
+	if strings.Contains(rig.sites(), "room") {
+		t.Fatal(rig.sites())
+	}
+	served := rig.s.Current().Doc
+
+	if err := os.RemoveAll(rig.s.State.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(rig.s.State.Dir, os.DirFS(backup)); err != nil {
+		t.Fatal(err)
+	}
+	rig.later(time.Hour)
+	last := rig.s
+	rig.s = rig.syncer(last.Key)
+	rig.s.Now, rig.s.MaxConnectionChanges, rig.s.State.MirrorDir = last.Now, last.MaxConnectionChanges, ""
+	if err := rig.s.Restore(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rig.out.Reset()
+	res := rig.sync(t)
+	if len(res.Held) != 50 || !strings.Contains(rig.out.String(), "--allow-changes "+res.HeldID) {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+	if now := rig.s.Current().Doc; now.Sequence != old.Sequence || !now.PublishedAt.Equal(old.PublishedAt) ||
+		!now.PublishedAt.Before(served.PublishedAt) {
+		t.Errorf("port49d tells the restored inventory by its older date: %d %s", now.Sequence, now.PublishedAt)
+	}
+	// With one more edit it does publish, and the sequence is not higher than the one port49d has.
+	rig.src.inv.Devices = append(slices.Clone(rig.src.inv.Devices), admission.Device{Name: "new-01", Platform: "arista_eos",
+		Addresses: []netip.Addr{netip.MustParseAddr("10.0.9.9")}, Transport: admission.TransportTCP})
+	res = rig.sync(t)
+	if now := rig.s.Current().Doc; len(res.Held) != 50 || now.Sequence > served.Sequence {
+		t.Fatalf("held %d, sequence %d after %d", len(res.Held), now.Sequence, served.Sequence)
+	}
+	rig.allow(t, rig.s.Preview(context.Background()).HeldID)
+	if strings.Contains(rig.sites(), "room") {
+		t.Fatalf("%s", rig.sites())
 	}
 }

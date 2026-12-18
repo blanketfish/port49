@@ -532,11 +532,25 @@ type fileConfig struct {
 }
 
 // inventoryYAML is how port49d bounds an inventory reload (spec §10). The
-// pointer tells an absent key (the default) from an explicit 0, which refuses
-// every removal.
+// pointers tell an absent key (the default) from an explicit 0, which refuses
+// every removal, or every change of a key or transport.
 type inventoryYAML struct {
-	MaxRemovedPercent *int                    `yaml:"max_removed_percent"`
-	Service           *InventoryServiceConfig `yaml:"service"`
+	MaxRemovedPercent    *int                    `yaml:"max_removed_percent"`
+	MaxConnectionChanges *int                    `yaml:"max_connection_changes"`
+	AllowChanges         *string                 `yaml:"allow_changes"`
+	Service              *InventoryServiceConfig `yaml:"service"`
+}
+
+// InventoryLimits are what one inventory reload may change (spec §10), read at start and again at every SIGHUP
+// (InventoryLimitsOf), so a deliberate change needs no restart.
+type InventoryLimits struct {
+	// MaxRemovedPercent is the largest share of the devices in force that a reload may take out of service: removed, or
+	// kept and newly refused admission. Default 10; 100 turns it off. An empty inventory is refused whatever it says.
+	MaxRemovedPercent int
+	// MaxConnectionChanges is how many devices a reload may give another shared key or transport. Default 3.
+	MaxConnectionChanges int
+	// AllowChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
+	AllowChanges string
 }
 
 // InventoryServiceConfig is where port49d takes its inventory from when the
@@ -605,13 +619,7 @@ type Config struct {
 	// directory store and the session store, one store when Shared.
 	Stores StoresConfig
 
-	// MaxRemovedPercent refuses an inventory reload that takes more than this
-	// share of the devices in force out of service — removed, or kept and
-	// newly refused admission (spec §10, bounded change): default 10, 100
-	// turns the bound off. An empty inventory is refused whatever it says.
-	// It is read at start and re-read at every SIGHUP (InventoryBound), so a
-	// deliberate large removal is: raise it, send SIGHUP, lower it again.
-	MaxRemovedPercent int
+	InventoryLimits
 
 	// SessionServices is the resolved authorization-`service` table: every
 	// built-in platform, with any operator override already applied. It is
@@ -700,26 +708,40 @@ func MaxSessionAge(raw []byte) (time.Duration, error) {
 	return d, nil
 }
 
-// InventoryBound reads inventory.max_removed_percent from a port49d.yaml's
-// bytes, with Load's default and range: what port49d re-reads at SIGHUP. It
-// resolves no secret and decodes as strictly as Load, so a typo is an error,
-// never the default.
-func InventoryBound(raw []byte) (int, error) {
+// InventoryLimitsOf reads the inventory limits from a port49d.yaml's bytes, with Load's defaults and ranges: what port49d
+// re-reads at SIGHUP. It resolves no secret and decodes as strictly as Load, so a typo is an error, never the default.
+func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
 	var f fileConfig
 	if err := decodeFile(raw, &f); err != nil {
-		return 0, fmt.Errorf("config: %w", err)
+		return InventoryLimits{}, fmt.Errorf("config: %w", err)
 	}
-	return inventoryBound(f.InventoryOpts)
+	return inventoryLimits(f.InventoryOpts)
 }
 
-func inventoryBound(o inventoryYAML) (int, error) {
-	if o.MaxRemovedPercent == nil {
-		return 10, nil
+var changeID = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
+	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: 3}
+	if p := o.MaxRemovedPercent; p != nil {
+		if *p < 0 || *p > 100 {
+			return InventoryLimits{}, fmt.Errorf("config: inventory.max_removed_percent must be between 0 and 100; got %d", *p)
+		}
+		l.MaxRemovedPercent = *p
 	}
-	if p := *o.MaxRemovedPercent; p < 0 || p > 100 {
-		return 0, fmt.Errorf("config: inventory.max_removed_percent must be between 0 and 100; got %d", p)
+	if n := o.MaxConnectionChanges; n != nil {
+		if *n < 0 {
+			return InventoryLimits{}, fmt.Errorf("config: inventory.max_connection_changes must be 0 or more; got %d", *n)
+		}
+		l.MaxConnectionChanges = *n
 	}
-	return *o.MaxRemovedPercent, nil
+	if id := o.AllowChanges; id != nil {
+		if *id != "" && !changeID.MatchString(*id) {
+			return InventoryLimits{}, errors.New("config: inventory.allow_changes must be the ID that port49d or " +
+				"`port49 inventory diff` printed for the change: 8 characters, 0-9 and a-f")
+		}
+		l.AllowChanges = *id
+	}
+	return l, nil
 }
 
 // RevocationsFile reads broker.revocations_file from a port49d.yaml's bytes,
@@ -879,12 +901,27 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			return Config{}, err
 		}
 	}
-	if c.MaxRemovedPercent, err = inventoryBound(f.InventoryOpts); err != nil {
+	if c.InventoryLimits, err = inventoryLimits(f.InventoryOpts); err != nil {
 		return Config{}, err
 	}
-	if role == RoleDaemon && !hasPolicy && f.InventoryOpts.MaxRemovedPercent != nil {
-		c.Notices = append(c.Notices, "inventory.max_removed_percent does nothing in this config: it limits a reload of "+
-			"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
+	for _, k := range []struct {
+		key    string
+		set    bool
+		broker bool // port49-broker reads it
+	}{
+		{"inventory.max_removed_percent", f.InventoryOpts.MaxRemovedPercent != nil, true},
+		{"inventory.max_connection_changes", f.InventoryOpts.MaxConnectionChanges != nil, false},
+		{"inventory.allow_changes", f.InventoryOpts.AllowChanges != nil, false},
+	} {
+		switch {
+		case !k.set:
+		case role == RoleDaemon && !hasPolicy:
+			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+
+				"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
+		case role != RoleDaemon && !k.broker:
+			c.Notices = append(c.Notices, k.key+" does nothing in port49-broker.yaml: only port49d checks a change of a "+
+				"device's key or transport; set it in port49d.yaml")
+		}
 	}
 	if f.Session.CeilingWarning != nil {
 		c.Session.CeilingWarning = *f.Session.CeilingWarning
@@ -1556,7 +1593,7 @@ func (c Config) Keyring() map[string]keyring.Set {
 }
 
 // KeySecretRefsOf reads key_secret_refs from a port49d.yaml's bytes, with
-// Load's defaults and checks and no secret read, as InventoryBound reads its
+// Load's defaults and checks and no secret read, as InventoryLimitsOf reads its
 // bound: what `port49 policy test --config` holds a policy's key references
 // to. A typo is an error, never the default.
 func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {

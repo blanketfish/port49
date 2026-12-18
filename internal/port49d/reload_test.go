@@ -55,7 +55,7 @@ func newReloadRig(t *testing.T, policyBody string) *reloadRig {
 	rig.cfg = brokerConfig(t, policyBody)
 	rig.cfg.Broker.PolicyWatchInterval = time.Second
 	rig.cfg.Policy.WatchInterval = time.Second
-	rig.cfg.MaxRemovedPercent = 10 // config.Load's default
+	rig.cfg.MaxRemovedPercent, rig.cfg.MaxConnectionChanges = 10, 3 // config.Load's defaults
 	// safeDir: the inventory is read behind the policy file's fence.
 	rig.cfg.InventoryFile = filepath.Join(safeDir(t), "inventory.yaml")
 	if err := os.WriteFile(rig.cfg.InventoryFile, []byte("devices: []\n"), 0o600); err != nil {
@@ -747,7 +747,7 @@ func TestRunDrainsAfterSIGHUPWithANamedPipeAsItsConfig(t *testing.T) {
 	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, &out, "inventory.max_removed_percent not re-read from "+cfgPath)
+	waitFor(t, &out, "the inventory limits are not re-read from "+cfgPath)
 	waitFor(t, &out, "port49d: policy reload (SIGHUP)")
 	cancel() // what SIGTERM does to run's context
 	select {
