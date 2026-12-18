@@ -155,7 +155,7 @@ func (v *l98Env) eraseStartup(rc *cliConn) {
 		words := v.n.mask(rc.transcript()[from:])
 		took := err == nil && l98EraseTook(words)
 		// The switch's words, once per command and answer: which command it takes is a finding, not an assumption.
-		if note := fmt.Sprintf("save check, `%s` was not refused: %v (no refusal wording seen; it does not show the erase happened); the device's words: %s", cmd, took, oneLineWords(words)); !v.eraseNoted[note] {
+		if note := fmt.Sprintf("save check, `%s` %s; the device's words: %s", cmd, l98EraseOutcome(err != nil, !l98EraseTook(words)), oneLineWords(words)); !v.eraseNoted[note] {
 			if v.eraseNoted == nil {
 				v.eraseNoted = map[string]bool{}
 			}

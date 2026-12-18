@@ -431,9 +431,6 @@ func TestL98PromptOfReadsAPromptBehindTerminalCodes(t *testing.T) {
 	}
 }
 
-// EOS run 2 (Dstop): the console never asks port49d, so with port49d answering ERROR its step has no store_unavailable record
-// of its own; the SSH login in the same state has. The state is shown by the records of the state's steps together.
-//
 // The shipped EOS file leaves its two `console local` lines out, so its console does ask port49d (L96, c-new-error recorded
 // store_unavailable). A console step with no record at all under ERROR is therefore unexplained, not proof: it is graded
 // only when port49d is listening and the SSH step just before proved ERROR, and the note says port49 recorded nothing for it.

@@ -176,6 +176,24 @@ func TestL98EraseCommands(t *testing.T) {
 	}
 }
 
+// The erase note says one of three true things: no prompt came back, the command was refused, or no refusal wording was seen
+// (which does not show the erase happened).
+func TestL98EraseOutcomeWords(t *testing.T) {
+	for _, tc := range []struct {
+		noPrompt, refused bool
+		want              string
+	}{
+		{true, false, "no prompt came back"},
+		{true, true, "no prompt came back"},
+		{false, true, "was refused"},
+		{false, false, "no refusal wording seen; this does not show the erase happened"},
+	} {
+		if got := l98EraseOutcome(tc.noPrompt, tc.refused); got != tc.want {
+			t.Errorf("%+v: %q", tc, got)
+		}
+	}
+}
+
 // The lab part is read from its source: where the check runs, in which order, and that it erases first when lines are held.
 func TestL98SaveCheckHarnessKeepsItsRules(t *testing.T) {
 	read := func(name string) string {

@@ -49,6 +49,18 @@ func l98EraseTook(words string) bool {
 	return true
 }
 
+// l98EraseOutcome is what the note may say about one erase command: no prompt came back (the read failed or timed out), the
+// command was refused, or no refusal wording was seen, which does not show the erase happened.
+func l98EraseOutcome(noPrompt, refused bool) string {
+	switch {
+	case noPrompt:
+		return "no prompt came back"
+	case refused:
+		return "was refused"
+	}
+	return "no refusal wording seen; this does not show the erase happened"
+}
+
 // l98AAALines are the file's AAA commands: the lines that decide who gets in, which the check looks for in startup-config.
 func l98AAALines(file []string) []string {
 	var out []string
