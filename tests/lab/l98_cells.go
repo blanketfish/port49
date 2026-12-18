@@ -656,6 +656,27 @@ func gradeL98Steps(o l98Obs, c l96Cell) l96Cell {
 	return c
 }
 
+// l98ConsoleShape reads what a console shows after it was woken, from the text alone: "question" (a username or password
+// prompt: the console asks), "open_user" or "open_priv" (the node's `>` or `#` prompt with no question asked: the console
+// is open without a check), "return" (IOS XE's "Press RETURN": wake it again), "silent" (nothing readable), or
+// "unreadable" (something, ending at no prompt). Only the last line decides, so an old banner never does.
+func l98ConsoleShape(node, text string) string {
+	switch l96EndKind(node, text) {
+	case "login", "password":
+		return "question"
+	case ">":
+		return "open_user"
+	case "#":
+		return "open_priv"
+	case "return":
+		return "return"
+	}
+	if strings.TrimSpace(l96Clean(text)) == "" {
+		return "silent"
+	}
+	return "unreadable"
+}
+
 func l98StepWords(s l98Step) string {
 	if s.Result != "in" {
 		return s.Result

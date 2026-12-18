@@ -170,7 +170,7 @@ func newL98Env(e *l88Env) *l98Env {
 	v.x = newL96Env(e)
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
-		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness, and a firewall rule keeps port 49 closed on every other interface). The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
+		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
 		map[bool]string{true: ", G and F", false: " and Dstop"}[v.xe] + ", and the config is never saved.")
 	e.n.fact("Taking a router out of the inventory is tried first with port49d's default `inventory.max_removed_percent` (10): port49d refuses a reload that removes more than that share of the devices, and the lab has seven. When it refuses, the harness raises the limit to 100 in port49d's config and sends SIGHUP again, which is what a small site has to do; each refusal and each reload line is in the note. A site whose only device is the router cannot take it out at all (port49d never loads an inventory with no device), and has to stop port49d instead.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. Order D is the alternative order: %s.", len(v.lines), "servers and group; console block; enable line; login and exec lists; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
@@ -314,28 +314,6 @@ func (v *l98Env) halt(why string, err error) {
 	}
 }
 
-// firewall keeps port 49 closed on every interface but the bridge while port49d listens on every address.
-func (v *l98Env) firewall(on bool) error {
-	dev, err := bridgeDevice()
-	if err != nil {
-		return err
-	}
-	drop := []string{"-p", "tcp", "--dport", "49", "!", "-i", dev, "-j", "DROP"}
-	local := []string{"-p", "tcp", "--dport", "49", "-i", "lo", "-j", "ACCEPT"} // the harness's own checks come in on lo
-	for _, r := range [][]string{drop, local} {
-		_ = exec.Command("sudo", append([]string{"-n", "iptables", "-D", "INPUT"}, r...)...).Run()
-	}
-	if !on {
-		return nil
-	}
-	for _, r := range [][]string{drop, local} { // the second goes in at position 1, ahead of the drop
-		if out, err := exec.Command("sudo", append([]string{"-n", "iptables", "-I", "INPUT", "1"}, r...)...).CombinedOutput(); err != nil {
-			return fmt.Errorf("iptables: %v: %s", err, out)
-		}
-	}
-	return nil
-}
-
 // fresh deploys a new router and starts port49d with the router in the inventory or out of it.
 func (v *l98Env) fresh(in bool) bool {
 	if v.halted != "" {
@@ -361,11 +339,6 @@ func (v *l98Env) fresh(in bool) bool {
 		return false
 	}
 	v.addSecondAddress()
-	if err := v.firewall(true); err != nil {
-		v.halt("port_49_not_closed_on_other_interfaces", err)
-		return false
-	}
-	v.t.Cleanup(func() { _ = v.firewall(false) })
 	return true
 }
 
@@ -988,20 +961,90 @@ func (v *l98Env) cellA2() {
 // consoleStep is one console login at a stopping point: the user, the password typed, and what the console did.
 func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	s := l98Step{Label: label, Result: "unknown"}
-	con, _, session, missing := v.x.consoleLogin(user, pw, nil)
-	switch {
-	case missing != "":
-		return s
-	case !session:
-		s.Result = "refused"
+	raw, err := v.l.consoleCLI()
+	if err != nil {
+		v.n.fact(label + ": the console could not be opened: " + v.x.say(err.Error()))
 		return s
 	}
-	var lo l96Obs
-	lo.Level, lo.Config = -1, "not_tried"
-	v.x.look(con, &lo)
-	v.x.logout(con)
-	s.Result, s.Level = "in", lo.Level
+	con := l96Console{cliConn: raw, nl: "\n"}
+	con.prompt = v.node + "#"
+	defer con.Close()
+	// Wake it and read what it shows. "Press RETURN" and a first silence are woken again, with each line ending.
+	shape, tail := "", ""
+	for try := 0; try < 4; try++ {
+		from := len(con.transcript())
+		if try > 0 {
+			if try == 2 {
+				con.nl = "\r"
+			}
+			if con.send("") != nil {
+				break
+			}
+		}
+		_, tail = l96WaitEnd(con, v.node, from, 15*time.Second)
+		if shape = l98ConsoleShape(v.node, tail); shape != "silent" && shape != "return" {
+			break
+		}
+	}
+	switch shape {
+	case "open_user", "open_priv":
+		// A prompt with no question asked: the console is open. Its level is read, and it is logged out so the next step
+		// starts from a login prompt (a leftover session must not look open).
+		lvl, _ := v.x.readLevel(con)
+		v.x.logout(con)
+		s.Result, s.Level = "in", lvl
+		return s
+	case "question":
+	default:
+		v.x.words(label+": the console showed neither a question nor a prompt ("+shape+")", con.transcript())
+		return s
+	}
+	// A question: answer it with the user and the wrong password, as an operator who typed it wrong would.
+	for q := 0; q < 3; q++ {
+		kind := l96EndKind(v.node, tail)
+		from := len(con.transcript())
+		switch kind {
+		case "login":
+			if con.send(user) != nil {
+				return s
+			}
+		case "password":
+			if con.send(pw) != nil {
+				return s
+			}
+		default:
+			v.x.words(label+": a prompt that is neither login nor password", tail)
+			return s
+		}
+		var k string
+		k, tail = l96WaitEnd(con, v.node, from, 60*time.Second)
+		if kind == "password" || k == ">" || k == "#" || k == "" {
+			switch l96ConsoleLoginResult(v.node, tail) {
+			case "session":
+				lvl, _ := v.x.readLevel(con)
+				v.x.logout(con)
+				s.Result, s.Level = "in", lvl
+			case "refused":
+				s.Result = "refused"
+			default:
+				v.x.words(label+": after the password", tail)
+			}
+			return s
+		}
+	}
 	return s
+}
+
+// consoleAtLoginProof shows, before a cell changes the router, that its console stands at a fresh login prompt or banner:
+// any session the harness left logged in is ended first, so one left over cannot later look like an open console.
+func (v *l98Env) consoleAtLoginProof() bool {
+	c, err := v.x.consoleAtLogin()
+	if err != nil {
+		v.n.fact("the console was not at a login prompt before the cell began (" + v.x.say(err.Error()) + ")")
+		return false
+	}
+	c.Close()
+	return true
 }
 
 // cellG (IOS XE): on a router with no AAA, `aaa new-model` alone, and a console login with a wrong password and with a
@@ -1025,9 +1068,14 @@ func (v *l98Env) cellG() {
 		v.add(o)
 		return
 	}
-	var lines []string
-	lines = append(lines, "aaa new-model")
-	v.paste(c, lines, &o)
+	// The console is proved to stand at a fresh login prompt before `aaa new-model` goes in.
+	if !v.consoleAtLoginProof() {
+		c.Close()
+		o.Missing = "console_not_at_a_login_prompt_before_aaa_new_model"
+		v.add(o)
+		return
+	}
+	v.paste(c, []string{"aaa new-model"}, &o)
 	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
 		c.Close()
 		o.Missing = "aaa_new_model_not_accepted"

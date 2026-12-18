@@ -315,6 +315,31 @@ func TestGradeL98GapIsObservedAndSaysWhichLineCloses(t *testing.T) {
 	}
 }
 
+// Each shape a console can show after it is woken, from made-up text: an open console is never read as a timeout.
+func TestL98ConsoleShape(t *testing.T) {
+	for _, tc := range []struct{ name, text, want string }{
+		{"a login prompt", "\r\n\r\nUser Access Verification\r\n\r\nUsername: ", "question"},
+		{"a password prompt", "\r\nPassword: ", "question"},
+		{"open at >", "\r\nxe1>", "open_user"},
+		{"open at #", "\r\n\r\nxe1#", "open_priv"},
+		{"open at a config prompt", "xe1(config)#", "open_priv"},
+		{"open after a banner that says login", "Last login: Tue Dec 18 from 172.100.100.1\r\nxe1#", "open_priv"},
+		{"press return", "\r\n\r\nxe1 con0 is now available\r\n\r\nPress RETURN to get started.\r\n", "return"},
+		{"nothing", "", "silent"},
+		{"only blank lines", "\r\n\r\n  \r\n", "silent"},
+		{"log lines only", "*Dec 18 11:00:00.000: %SYS-5-CONFIG_I: Configured from console\r\n", "unreadable"},
+		{"another router's prompt", "leaf1#", "unreadable"},
+		{"garbage", "###@@@ ??", "unreadable"},
+		{"a banner with no prompt", "Welcome to the router\r\nauthorized use only", "unreadable"},
+		{"an old prompt above a question", "xe1#\r\nexit\r\nUsername: ", "question"},
+		{"a question above an open prompt", "Username: \r\nbreakglass\r\nxe1#", "open_priv"},
+	} {
+		if got := l98ConsoleShape("xe1", tc.text); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestGradeL98EOSStopIsObserved(t *testing.T) {
 	r := l98Run{Platform: "eos", Cells: []l98Obs{linesObs("C", []string{"x"}, "in")}}
 	s := l98Obs{ID: "Dstop", Platform: "eos", StateOK: true, Steps: []l98Step{
