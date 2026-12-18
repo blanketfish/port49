@@ -39,17 +39,20 @@ func TestComposeBrokerRefusesARootOwnedStateVolume(t *testing.T) {
 	logs = shapetest.Filtered("../..", logs)
 	for _, want := range []string{
 		"broker.state_dir " + dir + " cannot be written by this process (uid 65532)",
-		"chown 65532 " + dir,
-		"chmod 0700",
+		"as root, run chown 65532:65532 " + dir + " and chmod 0700 " + dir,
 	} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("the broker's log lacks %q:\n%s", want, logs)
 		}
 	}
-	if id := strings.TrimSpace(s.run("ps", "-q", "port49-broker")); id != "" {
-		out, _ := exec.Command("docker", "inspect", "-f", "{{.State.Health.Status}}", id).CombinedOutput()
-		if strings.TrimSpace(string(out)) == "healthy" {
-			t.Errorf("the broker reports healthy on an unwritable state_dir")
+	// The broker exits 1 (compose restarts it, so a poll sees the exit code
+	// of the last run while it waits to start again).
+	shapetest.WaitFor(t, "the broker's exit code is 1", time.Minute, func() bool {
+		id := strings.TrimSpace(s.run("ps", "-aq", "port49-broker"))
+		if id == "" {
+			return false
 		}
-	}
+		out, err := exec.Command("docker", "inspect", "-f", "{{.State.ExitCode}}", id).CombinedOutput()
+		return err == nil && strings.TrimSpace(string(out)) == "1"
+	})
 }
