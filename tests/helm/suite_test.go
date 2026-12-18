@@ -353,10 +353,11 @@ func checkSeparation(t *testing.T, r renderer) {
 // explicit chmod and repairs the tree below it. Nothing fenced lives under a PVC. UNVERIFIED against
 // a real kubelet until Task 11's two-generation kind cell.
 func checkPVCRootAndRepair(t *testing.T, r renderer) {
-	docs := render(t, r, "")
+	docs := render(t, r, inventoryOn(t))
 	for name, v := range map[string][2]string{
-		"t-port49d": {"/var/spool/port49d", "/var/spool/port49d/data"},
-		"t-broker":  {"/var/lib/port49-broker", "/var/lib/port49-broker/state"},
+		"t-port49d":   {"/var/spool/port49d", "/var/spool/port49d/data"},
+		"t-broker":    {"/var/lib/port49-broker", "/var/lib/port49-broker/state"},
+		"t-inventory": {"/var/lib/port49-inventory", "/var/lib/port49-inventory/state"},
 	} {
 		mount, dir := v[0], v[1]
 		p := pod(one(t, docs, "StatefulSet", name))
@@ -472,7 +473,7 @@ func strs(v any) []string {
 // default seccomp profile and a read-only root filesystem; the main containers add nothing and are
 // non-root with a read-only root filesystem. `extra` values render the enrollments CronJob too.
 func checkContainerSecurity(t *testing.T, r renderer) {
-	docs := render(t, r, enrollmentsOn)
+	docs := render(t, r, enrollmentsOn+inventoryOn(t))
 	var pods []struct {
 		name string
 		spec any
@@ -491,8 +492,8 @@ func checkContainerSecurity(t *testing.T, r renderer) {
 			}{nameOf(d), at(d, "spec", "jobTemplate", "spec", "template", "spec")})
 		}
 	}
-	if len(pods) != 3 {
-		t.Fatalf("%d pod specs rendered, want both StatefulSets and the enrollments CronJob", len(pods))
+	if len(pods) != 4 {
+		t.Fatalf("%d pod specs rendered, want the three StatefulSets and the enrollments CronJob", len(pods))
 	}
 	wantAdd := []string{"CHOWN", "FOWNER", "FSETID"}
 	for _, p := range pods {
@@ -560,8 +561,8 @@ func checkEtcdIdentities(t *testing.T, r renderer) {
 }
 
 func checkProbes(t *testing.T, r renderer) {
-	docs := render(t, r, "")
-	metrics := map[string]string{"t-port49d": "9049", "t-broker": "9050"}
+	docs := render(t, r, inventoryOn(t))
+	metrics := map[string]string{"t-port49d": "9049", "t-broker": "9050", "t-inventory": "9051"}
 	for name, port := range metrics {
 		p := pod(one(t, docs, "StatefulSet", name))
 		for _, c := range list(at(p, "containers")) {
@@ -670,7 +671,7 @@ type tree struct {
 	dir string
 }
 
-var podRoots = []string{"/etc/port49", "/run/port49/keys", "/var/spool/port49d", "/var/lib/port49-broker", "/usr/share/port49"}
+var podRoots = []string{"/etc/port49", "/run/port49/keys", "/var/spool/port49d", "/var/lib/port49-broker", "/var/lib/port49-inventory", "/usr/share/port49"}
 
 // yubicoRoots is where the image carries Yubico's attestation roots, which the broker's config names
 // unless broker.attestationRootsConfigMap is set.
@@ -712,6 +713,7 @@ func newTree(t *testing.T) *tree {
 		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755},
 		{"/run/port49/keys", 0o750}, {"/var/spool/port49d", 0o700}, {"/var/spool/port49d/data", 0o700},
 		{"/var/lib/port49-broker", 0o700}, {"/var/lib/port49-broker/state", 0o700},
+		{"/etc/port49-inventory", 0o755}, {"/etc/port49/inventory", 0o755}, {"/etc/port49/inventory-tls", 0o755}, {"/var/lib/port49-inventory/state", 0o700},
 	} {
 		p := filepath.Join(dir, d.path)
 		if err := os.MkdirAll(p, d.mode); err != nil {
@@ -745,6 +747,11 @@ func (tr *tree) load(docs []doc) (d, b config.Config) {
 		tr.write("/etc/port49/config/"+k, tr.move(str(v)), 0o644)
 	}
 	dp := filepath.Join(tr.dir, "/etc/port49/config/port49d.yaml")
+	for _, k := range []string{"inventory-signing.pub", "inventory-signing-old.pub"} {
+		if bd[k] != dd[k] {
+			tr.t.Errorf("port49d and the broker have another %s", k)
+		}
+	}
 	tr.write("/etc/port49/config/port49-broker.yaml", tr.move(str(bd["port49-broker.yaml"])), 0o644)
 	bp := filepath.Join(tr.dir, "/etc/port49/config/port49-broker.yaml")
 	d, err := config.Load(dp)
@@ -966,4 +973,8 @@ var checks = []struct {
 	{"TestAnycastIsOptInAndAsMeasured", checkAnycast},
 	{"TestEncryptionRotationNeedsThePreviousKey", checkEncryptionRotation},
 	{"TestRenderedConfigsLoad", checkConfigsLoad},
+	{"TestTheInventoryServiceIsOneSwitch", checkInventoryService},
+	{"TestTheInventoryServiceCanStartAlone", checkInventoryStartOnly},
+	{"TestOnlyTheInventoryServiceHasItsSecrets", checkInventorySecrets},
+	{"TestReplacingTheSigningKey", checkInventoryKeyChange},
 }

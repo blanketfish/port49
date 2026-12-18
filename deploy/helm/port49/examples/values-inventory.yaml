@@ -1,0 +1,13 @@
+# Devices from NetBox or Nautobot: add -f examples/values-inventory.yaml and
+# --set-file inventoryService.signingPublicKey=signing.pub to the install or the upgrade.
+inventoryService:
+  # signing.key, netbox-token and netbox-ca.pem
+  existingSecret: port49-inventory
+  # the service's certificate, from the CA in etcd.caSecret
+  tls: {existingSecret: port49-inventory-tls}
+  sync:
+    - name: netbox
+      type: netbox                 # or nautobot
+      url: https://netbox.example.com
+      ca_file: /etc/port49/inventory/netbox-ca.pem
+      token_secret_ref: file:/etc/port49/inventory/netbox-token

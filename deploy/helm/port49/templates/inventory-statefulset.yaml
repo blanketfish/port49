@@ -1,0 +1,107 @@
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{- if $s.sync }}
+{{- $c := dict "root" . "component" "inventory" -}}
+{{- $data := dict "root" . "dirs" (list "/var/lib/port49-inventory/state") "mount" "/var/lib/port49-inventory" -}}
+# One replica: two would each sign inventories of their own. port49d and the brokers go on without it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-inventory
+  labels:
+    {{- include "port49.labels" $c | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-inventory
+  replicas: 1
+  # Otherwise Kubernetes waits for a pod that a wrong setting keeps from being ready, and never starts the corrected one.
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      {{- include "port49.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "port49.labels" $c | nindent 8 }}
+      annotations:
+        # port49-inventory.yaml and the old public keys. The service reads the policy again by itself.
+        checksum/config: {{ printf "%s%s%s" (include "port49.inventoryYaml" .) $s.previousSigningPublicKey $s.backupSigningPublicKey | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-inventory
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        # as for the broker: the Secret files get group 65532, and the volume is left alone
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - {{- include "port49.dataInit" $data | nindent 10 }}
+        - {{- include "port49.dataInitOwner" $data | nindent 10 }}
+      containers:
+        - name: port49-inventory
+          image: {{ include "port49.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/local/bin/port49-inventory]
+          args: [--config, /etc/port49-inventory/port49-inventory.yaml]
+          ports:
+            - {name: api, containerPort: 8443}
+            - {name: metrics, containerPort: 9051}
+          {{- include "port49.probes" . | nindent 10 }}
+          securityContext:
+            {{- include "port49.containerSecurity" . | nindent 12 }}
+          {{- with $s.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            # where `port49-inventory sync` looks for it, so that kubectl exec needs no --config
+            - {name: config, mountPath: /etc/port49-inventory, readOnly: true}
+            - {name: sources, mountPath: /etc/port49/inventory, readOnly: true}
+            - {name: tls, mountPath: /etc/port49/inventory-tls, readOnly: true}
+            - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
+            - {name: data, mountPath: /var/lib/port49-inventory}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Release.Name }}-inventory}
+        - name: sources
+          secret: {secretName: {{ $s.existingSecret }}, defaultMode: 0440}
+        - name: tls
+          secret: {secretName: {{ $s.tls.existingSecret }}, defaultMode: 0440}
+        - name: etcd-ca
+          secret: {secretName: {{ .Values.etcd.caSecret }}, defaultMode: 0440}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $s.state.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $s.state.size }}
+---
+# For port49d and the brokers. A pod that isn't ready answers too: it says that there is no inventory yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-inventory
+  labels:
+    {{- include "port49.labels" $c | nindent 4 }}
+spec:
+  type: ClusterIP
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "port49.selector" $c | nindent 4 }}
+  ports:
+    - {name: api, port: 8443, targetPort: api, protocol: TCP}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-inventory
+  labels:
+    {{- include "port49.labels" $c | nindent 4 }}
+automountServiceAccountToken: false
+{{- end }}
