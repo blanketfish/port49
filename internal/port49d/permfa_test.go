@@ -35,6 +35,13 @@ func TestAnUnusableAttestationRootsFileNeverRefusesTheStart(t *testing.T) {
 		if v == nil || v.Anchors != nil || len(said) != 1 || !strings.Contains(said[0], path) {
 			t.Fatalf("%s: verifiers %+v, said %q: want touch unavailable and one line naming the file", name, v, said)
 		}
+		// In plain words: what is wrong, what it costs, and where to copy the file from.
+		for _, w := range []string{"cannot be used", "admin operations", "copy Yubico's roots there",
+			"/usr/share/port49/yubico-piv-attestation-roots.pem", "mode 0644", "systemctl reload port49-broker"} {
+			if !strings.Contains(said[0], w) {
+				t.Errorf("%s: the line lacks %q: %s", name, w, said[0])
+			}
+		}
 	}
 
 	root, err := testpki.NewCA("roots", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))

@@ -116,8 +116,8 @@ func TestAttestationRootsFileIsReadThroughTheFence(t *testing.T) {
 					t.Errorf("the roots of an unsafe file are in force: %+v", v)
 				}
 			})
-			if len(said) != 1 || !strings.Contains(said[0], "unavailable") {
-				t.Errorf("said %q, want one line saying hardware_key_touch is unavailable", said)
+			if len(said) != 1 || !strings.Contains(said[0], "cannot be used") || !strings.Contains(said[0], "admin operations") {
+				t.Errorf("said %q, want one line saying the roots file cannot be used and admin operations are refused", said)
 			}
 		})
 	}

@@ -168,3 +168,42 @@ func TestCheckConfigLeavesTheRevocationsFileAlone(t *testing.T) {
 		t.Fatalf("the check wrote the marker: %v", err)
 	}
 }
+
+// check-config reads the attestation roots file as the start does. A file that is missing or unusable is
+// not a refusal (the start goes on without it), but the operator is told in plain words, once, because a
+// tarball install that skipped the file would otherwise be told the checks pass.
+func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
+	withRoots := func(roots string) string {
+		b := brokerConfig(t, minimalPolicy).Broker
+		cfgPath := writeRunConfig(t, b)
+		raw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clientCA := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`)
+		identity := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + b.ClientCAFile + "}\n" +
+			"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: " + roots + "}\n"
+		if !clientCA.Match(raw) {
+			t.Fatal("the run config has no client_ca_file to replace")
+		}
+		if err := os.WriteFile(cfgPath, clientCA.ReplaceAllLiteral(raw, []byte(identity)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return cfgPath
+	}
+	missing := filepath.Join(safeDir(t), "yubico-piv-attestation-roots.pem")
+	var out bytes.Buffer
+	if n := checkConfig(withRoots(missing), config.RoleDaemon, &out); n != 0 {
+		t.Fatalf("a missing roots file is a refusal (%d):\n%s", n, out.String())
+	}
+	for _, want := range []string{"check-config: warning: the attestation roots file " + missing, "copy Yubico's roots there",
+		"/usr/share/port49/yubico-piv-attestation-roots.pem", "does not stop the broker starting"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if n := checkConfig(withRoots(shippedRootsCopy(t)), config.RoleDaemon, &out); n != 0 || strings.Contains(out.String(), "warning") {
+		t.Errorf("the shipped roots drew a warning or a refusal (%d):\n%s", n, out.String())
+	}
+}

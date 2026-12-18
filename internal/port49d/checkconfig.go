@@ -61,6 +61,10 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	var not []string
 	if err == nil {
 		not = notChecked(cfg, noCopy)
+		// Not a refusal: a start goes on without the roots, but says admin calls are refused.
+		if w := attestationRootsWarning(cfg); w != "" {
+			fmt.Fprintf(out, "%s check-config: warning: %s; this does not stop the broker starting\n", bin, w)
+		}
 	}
 	for _, l := range not {
 		fmt.Fprintf(out, "%s check-config: not checked (%s\n", bin, l)

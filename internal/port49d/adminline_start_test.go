@@ -13,9 +13,9 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 )
 
-const adminLine = "no attestation roots are configured " +
-	"(broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file): every admin operation will be " +
-	"refused until they are"
+const adminLine = "no attestation roots are loaded, so every admin operation will be refused until they are. " +
+	"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file, " +
+	"or fix the file it names (a line before this one says what is wrong with it)"
 
 // adminPolicy gives alice an admin-level right; plainPolicy gives her none.
 var (

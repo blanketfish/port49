@@ -1,9 +1,11 @@
 package port49d
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/pivattest"
@@ -41,9 +43,38 @@ func loadPerLoginMFA(cfg *oidc.PerLoginMFA, say func(string, ...any)) *broker.MF
 			return v
 		}
 	}
-	say("broker: per_login_mfa.hardware_key_touch.attestation_roots_file %s: %v; hardware_key_touch is "+
-		"unavailable until it is fixed and the broker restarts", cfg.AttestationRootsFile, err)
+	say("broker: %s", attestationRootsFault(cfg.AttestationRootsFile, err))
 	return v
+}
+
+// attestationRootsFault says, in an operator's words, that the roots file cannot be used, what that
+// costs and where a missing file comes from: a tarball install that skipped share/port49/ is the usual
+// cause. It is the start's line and check-config's warning.
+func attestationRootsFault(path string, err error) string {
+	return fmt.Sprintf("the attestation roots file %s cannot be used (%v). Until it can, admin operations and "+
+		"hardware-key touches are refused. If the file is missing, copy Yubico's roots there from the server "+
+		"package (/usr/share/port49/yubico-piv-attestation-roots.pem) or from the tarball "+
+		"(share/port49/yubico-piv-attestation-roots.pem), owned by root with mode 0644, then run "+
+		"systemctl reload port49-broker (or send the broker SIGHUP). The setting that names the file is "+
+		"broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file", path, err)
+}
+
+// attestationRootsWarning is attestationRootsFault for the roots file cfg names, read as the start reads it,
+// or "" when none is named or it loads. check-config prints it as a warning, never a refusal.
+func attestationRootsWarning(cfg config.Config) string {
+	if cfg.Broker == nil || cfg.Broker.Identity == nil || cfg.Broker.Identity.PerLoginMFA == nil ||
+		cfg.Broker.Identity.PerLoginMFA.AttestationRootsFile == "" {
+		return ""
+	}
+	path := cfg.Broker.Identity.PerLoginMFA.AttestationRootsFile
+	raw, err := readLimited(path, maxAttestationRootsBytes, "attestation roots file")
+	if err == nil {
+		_, err = pivattest.ParseAnchors(raw)
+	}
+	if err == nil {
+		return ""
+	}
+	return attestationRootsFault(path, err)
 }
 
 // reloadAttestationRoots re-reads attestation_roots_file at a SIGHUP and puts the roots in

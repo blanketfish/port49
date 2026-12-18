@@ -1295,9 +1295,7 @@ func TestASwapPutsTheKeysBeforeThePolicyAndDropsTheOldAfter(t *testing.T) {
 // each swap that puts such a policy in force, and never where no subject
 // holds one (spec §12; decision 54 ruling 15). Neither refuses.
 func TestTheAdminTouchLineIsSaidWhereASubjectHoldsAnAdminRight(t *testing.T) {
-	const line = "no attestation roots are configured " +
-		"(broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file): every admin operation will be " +
-		"refused until they are"
+	const line = adminLine
 	rig := newReloadRig(t, policyWithGroups)
 	rig.r.adminTouch = rig.b.AdminTouchLine
 	rig.writeInventory(t, withoutGroups)

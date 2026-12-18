@@ -149,9 +149,9 @@ func (b *Broker) AdminTouchUnavailable() string {
 	if b.mfaTouch() {
 		return ""
 	}
-	return "no attestation roots are configured " +
-		"(broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file): every admin operation " +
-		"will be refused until they are"
+	return "no attestation roots are loaded, so every admin operation will be refused until they are. " +
+		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file, " +
+		"or fix the file it names (a line before this one says what is wrong with it)"
 }
 
 // AdminTouchLine is AdminTouchUnavailable's line for pol, or "" when roots are
@@ -196,8 +196,9 @@ func (b *Broker) adminGate(w http.ResponseWriter, r *http.Request, c caller, bod
 		b.Metrics.AdminTouch.WithLabelValues("unavailable").Inc()
 		emit(decision.VerdictDeny, decision.AdminTouchUnavailable, "", "no_roots")
 		writeError(w, http.StatusServiceUnavailable, string(decision.AdminTouchUnavailable),
-			"no attestation roots are configured "+
-				"(broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file); admin operations need them")
+			"no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file "+
+				"is not set, or the file it names is missing or unusable; the broker's operator must fix that before "+
+				"admin operations can run")
 		return false
 	}
 	// A bearer is an assertion with no sign-in: a certificate this broker
