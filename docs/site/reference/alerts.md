@@ -149,7 +149,7 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
   you run only one, into `broker.state_dir`, and restart the broker.
 - **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
   ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer)).
-- **CA not valid yet:** check the broker's clock.
+- **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
   ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)).
 
@@ -396,7 +396,7 @@ port49_key_secret_files_changed > 0
 
 **Severity:** page. **For:** 5m.
 
-A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its start-up log says why, unless the CA expired while it was running: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
+A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
 
 ```promql
 port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1

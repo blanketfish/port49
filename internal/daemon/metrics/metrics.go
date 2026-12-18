@@ -365,7 +365,7 @@ type Metrics struct {
 	AdminTouch *prometheus.CounterVec
 	// port49_issuing_ca_not_after_timestamp_seconds: the Unix time the
 	// issuing CA in use expires; 0 when none is loaded. Where issuance is
-	// configured, alert on 0, and on it within 90 days.
+	// configured, alert once it is at or before now, and within 90 days of it.
 	IssuingCANotAfter prometheus.Gauge
 	// port49_issuing_ca_configured: 1 on a broker whose
 	// broker.identity.issuance is set, 0 otherwise, so the alert on the CA

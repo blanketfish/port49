@@ -226,7 +226,7 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
   you run only one, into `broker.state_dir`, and restart the broker.
 - **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
   ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer)).
-- **CA not valid yet:** check the broker's clock.
+- **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
   ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)).
 
