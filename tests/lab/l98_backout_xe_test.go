@@ -236,7 +236,6 @@ func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
 	synBefore, errBefore := v.xbSYNCount()
 	mark := v.l.mark()
 	time.Sleep(l98XBEndWait)
-	synMid, errMid := v.xbSYNCount() // the minute ends here: the logins below are not part of it
 	where := "at the end, port49d up"
 	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, nil)
 	// A port49 user with a token never used: the router, asking port49, would let it in.
@@ -259,11 +258,15 @@ func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with a wrong secret", v.x.wrong, true))
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with the right secret", breakglassPassword, false))
 	}
+	// The count and the records cover the 60 s wait and the logins after it: a router that asks port49 only when someone logs in
+	// shows itself there.
 	time.Sleep(l98Settle) // port49d's last records are on disk
 	recs := v.records(mark)
-	known := errBefore == nil && errMid == nil
-	o.XBEnd = l98XBNoLongerAsks(configRead, configClean, userResult, len(recs), synMid-synBefore, known)
-	v.n.fact(fmt.Sprintf("Cell XB, at the end: port49 recorded %d decisions for the router in the %s after port49d was back: %s", len(recs), l98XBEndWait, strings.Join(recs, ", ")))
+	synAfter, errAfter := v.xbSYNCount()
+	known := errBefore == nil && errAfter == nil
+	o.XBEnd = l98XBNoLongerAsks(configRead, configClean, userResult, len(recs), synAfter-synBefore, known)
+	o.XBStill, _ = l98XBEndFindings(configRead, configClean, userResult, len(recs), synAfter-synBefore, known)
+	v.n.fact(fmt.Sprintf("Cell XB, at the end: port49 recorded %d decisions for the router in the %s wait and the logins after port49d was back: %s", len(recs), l98XBEndWait, strings.Join(recs, ", ")))
 }
 
 // xbSYNCount counts the router's connection attempts to port 49 in the capture so far, from its headers only.

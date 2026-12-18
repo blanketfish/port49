@@ -89,3 +89,37 @@ func TestL98CellLogLineSaysWhatTheCellDid(t *testing.T) {
 		t.Errorf("%s", got)
 	}
 }
+
+// A list written over several lines, or a `group port49` anywhere, is still the router naming port49.
+func TestL98XBNamesPort49OnAnyLine(t *testing.T) {
+	for _, raw := range []string{
+		"aaa new-model\naaa authentication login default local\n aaa accounting exec default start-stop group port49\n",
+		"line vty 0 4\n authorization exec default group port49 local\n",
+		"tacacs server port49\n",
+	} {
+		if !l98XBNamesPort49(raw) {
+			t.Errorf("not caught: %q", raw)
+		}
+	}
+	if l98XBNamesPort49("aaa new-model\naaa authentication login default local\nline vty 0 4\n login authentication default\n") {
+		t.Error("a clean config was flagged")
+	}
+}
+
+// Findings on the end check come first and fail the test, and "In short" has each once.
+func TestL98XBStillAsksPort49IsAFindingAndTheShortLineIsShort(t *testing.T) {
+	still, unshown := l98XBEndFindings(true, false, "refused", 2, 0, false)
+	if len(still) != 2 || len(unshown) != 1 {
+		t.Fatalf("%q %q", still, unshown)
+	}
+	o := l98Obs{ID: "XB", Want: 28, XBRead: true, XBStill: still,
+		Lines: []l98Line{{N: 1, Verdict: "accepted"}, {N: 2, Text: "no x", Verdict: "refused"}}}
+	p := l98XBProblems(o, nil)
+	if len(p) != 1 || !strings.HasPrefix(p[0], "STILL ASKS PORT49: ") {
+		t.Fatalf("%q", p)
+	}
+	short := l98XBShort(o, "OBSERVED", "", nil)
+	if strings.Count(short, "STILL ASKS PORT49") != 1 || !strings.Contains(short, "1 of 28 lines were accepted; the router refused line 2 (`no x`).") || len(short) > 700 {
+		t.Errorf("%d: %s", len(short), short)
+	}
+}

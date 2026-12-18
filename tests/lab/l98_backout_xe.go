@@ -210,7 +210,7 @@ func l98XBLeft(raw string, base []string) []string {
 func l98XBNamesPort49(raw string) bool {
 	for _, ln := range strings.Split(raw, "\n") {
 		t := strings.TrimSpace(strings.TrimRight(ln, "\r"))
-		if strings.HasPrefix(t, "tacacs server ") || strings.HasPrefix(t, "aaa group server tacacs+ ") || (strings.HasPrefix(t, "aaa ") && strings.Contains(t, " group port49")) {
+		if strings.HasPrefix(t, "tacacs server ") || strings.HasPrefix(t, "aaa group server tacacs+ ") || strings.Contains(t, "group port49") {
 			return true
 		}
 	}

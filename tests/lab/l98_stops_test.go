@@ -782,7 +782,7 @@ func (v *l98Env) finishStops() {
 				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 			}
 			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n")+"\n"+l98XBLineTable(o))
-			xbShort = outcome + ": " + orDefault(how, orWhy(why))
+			xbShort = l98XBShort(o, outcome, why, v.xbStops)
 			if bad := l98XBProblems(o, v.xbStops); len(bad) > 0 {
 				short.Unexpected = append(short.Unexpected, "XB, the whole IOS XE back-out: "+strings.Join(bad, " "))
 				v.t.Errorf("XB: %s", strings.Join(bad, " "))
@@ -831,9 +831,6 @@ func (v *l98Env) finishStops() {
 		line := "In short: cell XB, the whole IOS XE back-out, did not run."
 		if xbShort != "" {
 			line = "In short: cell XB, the whole IOS XE back-out, a proposal and not part of L98. " + xbShort
-		}
-		if len(short.Unexpected) > 0 {
-			line += " " + strings.Join(short.Unexpected, " ")
 		}
 		v.n.facts = append([]string{line}, v.n.facts...)
 		return

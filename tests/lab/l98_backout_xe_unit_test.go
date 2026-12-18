@@ -196,10 +196,17 @@ func TestL98XBNoLongerAsks(t *testing.T) {
 	for name, got := range map[string]string{
 		"config":  l98XBNoLongerAsks(true, false, "refused", 0, 0, true),
 		"user in": l98XBNoLongerAsks(true, true, "in", 0, 0, true),
-		"user ?":  l98XBNoLongerAsks(true, true, "unknown", 0, 0, true),
 		"records": l98XBNoLongerAsks(true, true, "refused", 2, 0, true),
 		"syns":    l98XBNoLongerAsks(true, true, "refused", 0, 3, true),
-		"no syns": l98XBNoLongerAsks(true, true, "refused", 0, 0, false),
+	} {
+		if !strings.HasPrefix(got, "The router still asks port49:") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	for name, got := range map[string]string{
+		"user ?":   l98XBNoLongerAsks(true, true, "unknown", 0, 0, true),
+		"no syns":  l98XBNoLongerAsks(true, true, "refused", 0, 0, false),
+		"not read": l98XBNoLongerAsks(false, false, "refused", 0, 0, true),
 	} {
 		if !strings.HasPrefix(got, "It is not shown that the router no longer asks port49:") {
 			t.Errorf("%s: %q", name, got)

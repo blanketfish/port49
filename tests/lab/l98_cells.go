@@ -728,6 +728,9 @@ type l98Obs struct {
 	// still asks port49.
 	XBOut []string
 	XBEnd string
+	// XBStill are the end check's findings that the router still asks port49 (the config names it, port49 recorded decisions, the
+	// capture shows connections): they come first in the row and fail the test.
+	XBStill []string
 
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt

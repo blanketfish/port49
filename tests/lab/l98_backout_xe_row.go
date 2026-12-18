@@ -132,6 +132,9 @@ func l98XBProblems(o l98Obs, stops []l98Stop) []string {
 			out = append(out, fmt.Sprintf("NO PASSWORD NEEDED: %s: it gave a session at level %d%s.", s.Label, s.Level, asked))
 		}
 	}
+	if len(o.XBStill) > 0 {
+		out = append(out, "STILL ASKS PORT49: after the back-out "+strings.Join(o.XBStill, "; ")+".")
+	}
 	for i, st := range stops {
 		_, locked, noControl, notShown := l98XBStopWords(o.Steps, st.Label, l98XBStates(i))
 		if len(locked) > 0 {
@@ -213,34 +216,75 @@ func l98XBRow(o l98Obs, stops []l98Stop) (outcome, how, why string) {
 	return "OBSERVED", strings.Join(parts, " "), ""
 }
 
-// l98XBNoLongerAsks is the end check's verdict on whether the router no longer asks port49: all four things held, or the ones
-// that did not, in words. The port49 user's refusal and the records are in steps and counts; the config and the wait too.
-func l98XBNoLongerAsks(configRead, configClean bool, userRefused string, records int, syns int, synsKnown bool) string {
-	var bad []string
+// l98XBEndFindings splits the end check into what shows the router still asks port49 (still) and what could not be measured
+// (unshown). A port49 user who got in is a finding of its own, from its step (l98XBProblems).
+func l98XBEndFindings(configRead, configClean bool, userRefused string, records int, syns int, synsKnown bool) (still, unshown []string) {
 	switch {
 	case !configRead:
-		bad = append(bad, "the config could not be read back, so what it names is not known")
+		unshown = append(unshown, "the config could not be read back, so what it names is not known")
 	case !configClean:
-		bad = append(bad, "the config still names port49 (a server, the group or a list)")
+		still = append(still, "the config still names port49 (a server, the group or a list)")
 	}
 	switch userRefused {
 	case "refused":
 	case "in":
-		bad = append(bad, "a port49 user with an unused token got in over SSH, so the router still asks port49")
+		still = append(still, "a port49 user with an unused token got in over SSH, so the router still asks port49")
 	default:
-		bad = append(bad, "the port49 user's login was not measured")
+		unshown = append(unshown, "the port49 user's login was not measured")
 	}
 	if records > 0 {
-		bad = append(bad, fmt.Sprintf("port49 recorded %d decisions for the router", records))
+		still = append(still, fmt.Sprintf("port49 recorded %d decisions for the router", records))
 	}
 	switch {
 	case !synsKnown:
-		bad = append(bad, "the router's connection attempts to port 49 could not be counted from the capture")
+		unshown = append(unshown, "the router's connection attempts to port 49 could not be counted from the capture")
 	case syns > 0:
-		bad = append(bad, fmt.Sprintf("the router tried to connect to port 49 %d times", syns))
+		still = append(still, fmt.Sprintf("the router tried to connect to port 49 %d times", syns))
 	}
-	if len(bad) == 0 {
-		return "The router no longer asks port49: the config names no server, group or list for it, after 60 s a port49 user with an unused token was refused over SSH, port49 recorded nothing for the router (in that minute and during the logins after it), and the capture shows no connection attempt from it to port 49 in that minute."
+	return still, unshown
+}
+
+// l98XBShort is the note's first line for the back-out test: the findings once, the lines accepted, the refused lines and the end
+// verdict. The row has the rest.
+func l98XBShort(o l98Obs, outcome, why string, stops []l98Stop) string {
+	var parts []string
+	parts = append(parts, l98XBProblems(o, stops)...)
+	if o.Missing != "" {
+		parts = append(parts, fmt.Sprintf("The cell stopped early (%s).", o.Missing))
 	}
-	return "It is not shown that the router no longer asks port49: " + strings.Join(bad, "; ") + "."
+	accepted := 0
+	var refused []string
+	for _, l := range o.Lines {
+		switch l.Verdict {
+		case "accepted":
+			accepted++
+		case "refused":
+			refused = append(refused, fmt.Sprintf("line %d (`%s`)", l.N, strings.TrimSpace(l.Text)))
+		}
+	}
+	line := fmt.Sprintf("%d of %d lines were accepted", accepted, o.Want)
+	if len(refused) > 0 {
+		line += "; the router refused " + strings.Join(refused, ", ")
+	}
+	parts = append(parts, line+".")
+	if o.XBEnd != "" {
+		parts = append(parts, o.XBEnd)
+	}
+	if outcome != "OBSERVED" && o.Missing == "" {
+		parts = append(parts, outcome+" ("+why+").")
+	}
+	return strings.Join(parts, " ")
+}
+
+// l98XBNoLongerAsks is the end check's verdict on whether the router no longer asks port49: all four things held, or the ones
+// that did not, in words. The port49 user's refusal and the records are in steps and counts; the config and the wait too.
+func l98XBNoLongerAsks(configRead, configClean bool, userRefused string, records int, syns int, synsKnown bool) string {
+	still, unshown := l98XBEndFindings(configRead, configClean, userRefused, records, syns, synsKnown)
+	if len(still) == 0 && len(unshown) == 0 {
+		return "The router no longer asks port49: the config names no server, group or list for it, after 60 s a port49 user with an unused token was refused over SSH, port49 recorded nothing for the router, and the capture shows no connection attempt from it to port 49, in the 60 s wait and the logins after it."
+	}
+	if len(still) > 0 {
+		return "The router still asks port49: " + strings.Join(append(still, unshown...), "; ") + "."
+	}
+	return "It is not shown that the router no longer asks port49: " + strings.Join(unshown, "; ") + "."
 }

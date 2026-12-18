@@ -158,7 +158,7 @@ func TestL98FakeXBFindsTheConsoleOpeningByItselfAfterTheConsoleBlock(t *testing.
 func TestL98FakeBackOutAloneWritesItsOwnNote(t *testing.T) {
 	v, _ := fakeStopEnvBeforeTheNote(t, "iosxe")
 	v.runBackOut()
-	if len(v.n.facts) == 0 || !strings.HasPrefix(v.n.facts[0], "In short: cell XB, the whole IOS XE back-out, a proposal and not part of L98. OBSERVED") {
+	if len(v.n.facts) == 0 || !strings.HasPrefix(v.n.facts[0], "In short: cell XB, the whole IOS XE back-out, a proposal and not part of L98. 28 of 28 lines were accepted.") || len(v.n.facts[0]) > 700 {
 		t.Fatalf("In short: %v", v.n.facts)
 	}
 	for _, id := range []string{"S", "O", "R1"} {
@@ -186,5 +186,47 @@ func TestL98StopPassDoesNotRunCellXB(t *testing.T) {
 	j := strings.Index(string(src), "// l98ResumeAt")
 	if i < 0 || j < i || strings.Contains(string(src)[i:j], "cellXB") {
 		t.Error("runStopPass still runs cell XB")
+	}
+}
+
+// A router that connects to port 49 only when someone logs in: nobody logs in during the 60 s wait, so only a count that ends after
+// the logins sees it. The row must say the router still asks port49, as a finding, first.
+func TestL98FakeXBSeesAConnectionThatOnlyComesAtALogin(t *testing.T) {
+	v, r := fakeStopEnv(t, "iosxe1718")
+	base := -1
+	v.xbSYNs = func() (int, error) { // the first call is the end check's start: what rises after it is the wait and the logins
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if base < 0 {
+			base = r.sshOpens
+		}
+		return r.sshOpens - base, nil
+	}
+	v.cellXB()
+	o := v.cell("XB")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("XB did not finish: %+v", o)
+	}
+	p := l98XBProblems(*o, v.xbStops)
+	if len(p) == 0 || !strings.HasPrefix(p[0], "STILL ASKS PORT49: ") || !strings.Contains(p[0], "tried to connect to port 49") {
+		t.Errorf("%q", p)
+	}
+	if !strings.HasPrefix(o.XBEnd, "The router still asks port49:") {
+		t.Errorf("%s", o.XBEnd)
+	}
+}
+
+// Leftover accounting that names port49 is a finding, not a note at the end of the row.
+func TestL98FakeXBLeftoverAccountingIsAFinding(t *testing.T) {
+	v, r := fakeStopEnv(t, "iosxe1718")
+	r.refuseLines = []string{"no aaa accounting exec default start-stop group port49"}
+	v.cellXB()
+	o := v.cell("XB")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("XB did not finish: %+v", o)
+	}
+	p := l98XBProblems(*o, v.xbStops)
+	if len(p) == 0 || !strings.HasPrefix(p[0], "STILL ASKS PORT49: ") || !strings.Contains(p[0], "still names port49") {
+		t.Errorf("%q\n%v", p, o.XBLeft)
 	}
 }
