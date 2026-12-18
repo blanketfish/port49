@@ -28,6 +28,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -870,12 +871,11 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 	bin := fs.String("ssh", "ssh", "The ssh program to run. It must be OpenSSH 8.5 or later.")
 	sshConfig := fs.String("ssh-config", "", "An ssh config file to use instead of ~/.ssh/config.")
 	verbose := fs.Bool("v", false, "Show each step of the connection, as ssh -v does.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() == 0 {
-		fs.Usage()
-		return 2
+		return cmdhelp.Wrong(fs, "name the device to connect to")
 	}
 	device, command := fs.Arg(0), fs.Args()[1:]
 	if len(command) > 0 && command[0] == "--" {

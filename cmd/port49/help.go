@@ -6,13 +6,36 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
-// setHelp makes fs print its errors and the command's help on stderr. The flag package prints the help
-// for --help and after a flag it refuses; a command calls fs.Usage for arguments of its own it refuses.
+// needsFiles refuses a command line without --policy, --inventory or either.
+func needsFiles(fs *flag.FlagSet) int {
+	return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "policy", "inventory"))
+}
+
+// needsLog refuses a command line without the two files or a decision log, or with a --since below 0, and
+// is 0 for any other.
+func needsLog(fs *flag.FlagSet, files *policyFiles, since time.Duration) int {
+	switch {
+	case files.missing():
+		return needsFiles(fs)
+	case since < 0:
+		return cmdhelp.Wrong(fs, "--since can't be less than 0")
+	case fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the decision log to read, or - for standard input")
+	}
+	return 0
+}
+
+// noWords refuses the words after the flags of a command that takes none.
+func noWords(fs *flag.FlagSet) int { return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0)) }
+
+// setHelp makes fs print on stderr: the command's help for --help, and what is wrong with a command line
+// (cmdhelp.Parse, cmdhelp.Wrong).
 func setHelp(fs *flag.FlagSet, stderr io.Writer) {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { helpFor(strings.TrimPrefix(fs.Name(), "port49 ")).Print(stderr, fs) }

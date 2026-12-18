@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/keystatus"
 )
@@ -61,12 +62,11 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		"Default: all of it.")
 	list := fs.Bool("list", false, "Print only the names of the devices whose key version the log doesn't show, one a "+
 		"line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() == 0 || *since < 0 {
-		fs.Usage()
-		return 2
+	if code := needsLog(fs, &files, *since); code != 0 {
+		return code
 	}
 	p, err := files.load()
 	if err != nil {
@@ -161,12 +161,16 @@ func keysShow(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() != 1 {
-		fs.Usage()
-		return 2
+	switch {
+	case files.missing():
+		return needsFiles(fs)
+	case fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the device")
+	case fs.NArg() > 1:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	p, err := files.load()
 	if err != nil {

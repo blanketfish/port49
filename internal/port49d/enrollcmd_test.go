@@ -79,7 +79,7 @@ func TestExportEnrollmentsRefusesATerminal(t *testing.T) {
 	stdoutIsTerminal = func(io.Writer) bool { return false }
 	say.Reset()
 	if code := enrollmentsCmd("port49-broker", "init-enrollments", []string{"extra"}, &out, &say); code != 2 ||
-		!strings.Contains(say.String(), "usage: port49-broker init-enrollments [--config FILE]") {
+		!strings.Contains(say.String(), `port49-broker init-enrollments: unexpected word "extra"`) {
 		t.Fatalf("a stray argument: exit %d: %s", code, say.String())
 	}
 	say.Reset()

@@ -129,7 +129,9 @@ func TestRevokeFlagsOutOfPlace(t *testing.T) {
 		{[]string{"revoke", "--list", "--yes"}, "--yes"},
 		{[]string{"revoke", "--list", "--principal", "user:bob@example.com"}, "--list"},
 		{[]string{"revoke", "--mine", "--principal", "user:bob@example.com"}, "--mine"},
-		{[]string{"revoke"}, "name a principal"},
+		{[]string{"revoke"}, "say what to revoke: --principal"},
+		{[]string{"revoke", "--lift"}, "which revocation to lift"},
+		{[]string{"revoke", "--principal", "user:bob@example.com", "--cert-issuer", "CN=x", "--cert-serial", "1"}, "one thing at a time"},
 	} {
 		var out, errb bytes.Buffer
 		if code := run(tc.args, &out, &errb); code != 2 || !strings.Contains(errb.String(), tc.want) {

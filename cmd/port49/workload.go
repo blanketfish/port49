@@ -17,6 +17,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/clientkey"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/mfatouch"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -167,7 +168,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		"device gets a token, the old file stays. Default: standard output.")
 	scope := fs.String("scope", "", "Instead of naming devices, get a token for every device in this scope of the policy "+
 		"that the job may use.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	devices := fs.Args()
@@ -179,9 +180,15 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		}
 		devices = append(devices, more...)
 	}
-	if (len(devices) == 0) == (*scope == "") || (*format != "tsv" && *format != "json") {
-		fs.Usage()
-		return 2
+	switch {
+	case *format != "tsv" && *format != "json":
+		return cmdhelp.Wrong(fs, "--format can't be %q: write tsv or json", printsafe.Line(*format, 80))
+	case len(devices) == 0 && *scope == "" && *devicesFile != "":
+		return cmdhelp.Wrong(fs, "--devices-file names no device")
+	case len(devices) == 0 && *scope == "":
+		return cmdhelp.Wrong(fs, "name the devices, or a scope with --scope")
+	case len(devices) != 0 && *scope != "":
+		return cmdhelp.Wrong(fs, "name devices or a --scope, not both")
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {
@@ -481,12 +488,11 @@ func workloadIdentity(args []string, stdout, stderr io.Writer) int {
 	var wf workloadFlags
 	wf.register(fs)
 	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+		return noWords(fs)
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {

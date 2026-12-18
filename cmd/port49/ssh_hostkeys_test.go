@@ -340,7 +340,7 @@ func TestSSHSaysNothingOfAPinsFile(t *testing.T) {
 func TestKnownHostsIsAnUnknownFlag(t *testing.T) {
 	var out, errb lockedBuffer
 	code := run([]string{"ssh", "--known-hosts", "/k", "leaf1"}, &out, &errb)
-	if code != 2 || !strings.Contains(errb.String(), "flag provided but not defined") ||
+	if code != 2 || !strings.Contains(errb.String(), "there is no flag --known-hosts") ||
 		strings.Contains(errb.String(), "plan 9d") {
 		t.Fatalf("code %d stderr %q", code, errb.String())
 	}

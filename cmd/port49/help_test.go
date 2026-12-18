@@ -113,7 +113,7 @@ func TestEachExampleIsAccepted(t *testing.T) {
 			var out, errb bytes.Buffer
 			code := run(exampleArgs(t, line), &out, &errb)
 			t.Logf("%s\n  exit %d: %s", line, code, strings.TrimSpace(errb.String()))
-			for _, bad := range []string{"Usage:", "usage:", "flag provided but not defined", "invalid value"} {
+			for _, bad := range []string{"Usage:", "usage:", "for the flags."} {
 				if strings.Contains(errb.String(), bad) {
 					t.Errorf("%s: refused on its arguments: %s", line, errb.String())
 					break

@@ -226,14 +226,10 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config, error), args []string,
 	stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet(proc+" "+op, flag.ContinueOnError)
-	setHelp(flags, proc+" "+op, stderr)
+	setHelp(flags, stderr)
 	cfgPath := flags.String("config", defaultConfig, "The config file "+proc+" starts with. The CA goes in its "+
 		"broker.state_dir.")
-	if err := flags.Parse(args); err != nil {
-		return 2
-	}
-	if flags.NArg() != 0 {
-		fmt.Fprintf(stderr, "usage: %s %s [--config FILE]\n", proc, op)
+	if !parseAll(flags, args) {
 		return 2
 	}
 	cfg, err := load(*cfgPath)

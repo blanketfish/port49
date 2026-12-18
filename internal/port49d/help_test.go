@@ -116,7 +116,7 @@ func TestEachExampleIsAccepted(t *testing.T) {
 		}
 		out, code := runAs(t, f)
 		t.Logf("%s\n  exit %d: %s", strings.Join(f, " "), code, strings.TrimSpace(out))
-		if code != 1 || strings.Contains(strings.ToLower(out), "usage:") || strings.Contains(out, "flag provided but not defined") {
+		if code != 1 || strings.Contains(strings.ToLower(out), "usage:") || strings.Contains(out, "for the flags.") {
 			t.Errorf("%s: exit %d, want it to get past its flags and stop at the missing files: %s", example, code, out)
 		}
 	}

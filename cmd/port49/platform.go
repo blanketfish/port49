@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
@@ -60,6 +61,11 @@ func (a *adapters) conflicting() bool {
 	return a.set != "" && (a.files.policy != "" || a.files.inventory != "")
 }
 
+// setOrFiles refuses a conflicting command line.
+func setOrFiles(fs *flag.FlagSet) int {
+	return cmdhelp.Wrong(fs, "use --set, or --policy and --inventory, not both")
+}
+
 // load returns the policy, nil without --policy, and a lookup for the
 // adapters in force.
 func (a *adapters) load() (*policy.Policy, map[string]platform.Dialect, error) {
@@ -96,12 +102,14 @@ func platformList(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var a adapters
 	a.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 0 || a.conflicting() {
-		fs.Usage()
-		return 2
+	if a.conflicting() {
+		return setOrFiles(fs)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	p, set, err := a.load()
 	if err != nil {
@@ -145,14 +153,30 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 		"for a platform that needs them, such as Junos.")
 	cfgPath := fs.String("config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
 		"classes. No secret is read.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	switch {
-	case *all && (!export || *dir == "" || fs.NArg() != 0), !*all && (*dir != "" || fs.NArg() != 1),
-		a.conflicting(), *classes && (!export || *all || *cfgPath == ""), !*classes && *cfgPath != "":
-		fs.Usage()
-		return 2
+	case !export && (*all || *classes || *dir != "" || *cfgPath != ""):
+		return cmdhelp.Wrong(fs, "--all, --dir, --classes and --config are for port49 platform export")
+	case a.conflicting():
+		return setOrFiles(fs)
+	case *all && *classes:
+		return cmdhelp.Wrong(fs, "use --all or --classes, not both")
+	case *all && *dir == "":
+		return cmdhelp.Wrong(fs, "--all needs --dir")
+	case !*all && *dir != "":
+		return cmdhelp.Wrong(fs, "--dir needs --all")
+	case *classes && *cfgPath == "":
+		return cmdhelp.Wrong(fs, "--classes needs --config")
+	case !*classes && *cfgPath != "":
+		return cmdhelp.Wrong(fs, "--config needs --classes")
+	case *all && fs.NArg() != 0:
+		return noWords(fs)
+	case !*all && fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the platform")
+	case !*all && fs.NArg() > 1:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	p, set, err := a.load()
 	if err != nil {
@@ -265,12 +289,14 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	to := fs.String("to", "", "The version of the platform set to compare with, such as 1.3.0.")
 	write := fs.Bool("write", false, "Also change platform_set in the policy file to that version. It writes even when the "+
 		"report lists problems, and port49d uses the new version when it next loads the policy.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || *to == "" || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "to"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// The report goes to CI logs as policy diff's does: every quoted value is
 	// redacted, by the policy's patterns once it loads (spec §5.8; final

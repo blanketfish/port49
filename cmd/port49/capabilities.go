@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/capability"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/platform"
 )
@@ -35,12 +36,11 @@ func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	files.register(fs)
 	since := fs.Duration("since", 0, "Read only this much of the log, counted back from its newest record, such as 24h. "+
 		"Default: all of it.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() == 0 || *since < 0 {
-		fs.Usage()
-		return 2
+	if code := needsLog(fs, &files, *since); code != 0 {
+		return code
 	}
 	out, errOut, flush := redactOutput(stdout, stderr)
 	defer flush()

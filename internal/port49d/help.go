@@ -1,7 +1,6 @@
 package port49d
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -27,10 +26,24 @@ func helpFor(name string) cmdhelp.Command {
 	return c
 }
 
-// setHelp makes fs print its errors, and the help of the command name, on w.
-func setHelp(fs *flag.FlagSet, name string, w io.Writer) {
+// setHelp makes fs, named as its command is typed, print on w: the command's help for --help, and what is
+// wrong with a command line (cmdhelp.Parse, cmdhelp.Wrong).
+func setHelp(fs *flag.FlagSet, w io.Writer) {
 	fs.SetOutput(w)
-	fs.Usage = func() { helpFor(name).Print(w, fs) }
+	fs.Usage = func() { helpFor(fs.Name()).Print(w, fs) }
+}
+
+// parseAll parses args on fs for a command that takes flags alone. It is false, with what is wrong said,
+// for a command line that is not to run: exit 2.
+func parseAll(fs *flag.FlagSet, args []string) bool {
+	if cmdhelp.Parse(fs, args) != nil {
+		return false
+	}
+	if fs.NArg() != 0 {
+		cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0))
+		return false
+	}
+	return true
 }
 
 // unexpectedWord refuses a word where bin takes none, and is exit 2. A command after a flag is the
@@ -42,16 +55,4 @@ func unexpectedWord(bin, word string, commands []string, w io.Writer) int {
 		fmt.Fprintf(w, "%s: there is no command %q. Run %s --help to see the commands\n", bin, printsafe.Line(word, 80), bin)
 	}
 	return 2
-}
-
-// parse parses args on fs for a command that answers a wrong flag with its one usage line alone: it
-// prints nothing but the help, when that is what was asked for.
-func parse(fs *flag.FlagSet, name string, args []string, w io.Writer) (helped bool, err error) {
-	fs.SetOutput(io.Discard)
-	fs.Usage = func() {}
-	if err = fs.Parse(args); errors.Is(err, flag.ErrHelp) {
-		helpFor(name).Print(w, fs)
-		return true, err
-	}
-	return false, err
 }

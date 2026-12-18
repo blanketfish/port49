@@ -47,7 +47,8 @@ func TestHelp(t *testing.T) {
 			t.Errorf("%s: exit %d: %s", commandExamples[name], code, out)
 		}
 	}
-	if out, code := run("--no-such-flag"); code != 2 || !strings.Contains(out, "flag provided but not defined") {
+	if out, code := run("--no-such-flag"); code != 2 ||
+		out != "port49-inventory: there is no flag --no-such-flag\nRun \"port49-inventory --help\" for the flags.\n" {
 		t.Errorf("a wrong flag: exit %d: %s", code, out)
 	}
 }

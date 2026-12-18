@@ -36,6 +36,7 @@ import (
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/brokercrl"
 	"github.com/blanketfish/port49/internal/clientkey"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
@@ -519,7 +520,7 @@ func login(args []string, stdout, stderr io.Writer) int {
 	deleteKey := fs.Bool("delete-key", false, "Instead of signing in, delete this Mac's Secure Enclave keys for the "+
 		"broker and their certificate. At a terminal it asks first. Your next login makes a new key. Only with "+
 		"issued_key_store: secure_enclave.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	set := map[string]bool{}
@@ -532,18 +533,15 @@ func login(args []string, stdout, stderr io.Writer) int {
 		return deleteSecureEnclaveKey(&sf, stdout, stderr)
 	}
 	if sf.oidc && sf.directory {
-		fmt.Fprintln(stderr, "port49 login: --directory and --oidc are two logins; name one")
-		return 2
+		return cmdhelp.Wrong(fs, "--directory and --oidc are two logins; name one")
 	}
 	if sf.oidc && (set["cert"] || set["key"]) {
-		fmt.Fprintln(stderr, "port49 login: --cert and --key are a certificate login's; --oidc signs in at your "+
-			"identity provider instead")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert and --key are a certificate login's; --oidc signs in at your identity "+
+			"provider instead")
 	}
 	if sf.directory && (set["cert"] || set["key"]) {
-		fmt.Fprintln(stderr, "port49 login: --cert and --key are a certificate login's; --directory signs in with "+
-			"your directory password instead")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert and --key are a certificate login's; --directory signs in with your "+
+			"directory password instead")
 	}
 	if err := sf.fill(fs); err != nil {
 		fmt.Fprintln(stderr, "port49 login:", err)
@@ -556,21 +554,18 @@ func login(args []string, stdout, stderr io.Writer) int {
 	if sf.directory {
 		for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser"} {
 			if set[name] {
-				fmt.Fprintf(stderr, "port49 login: --%s is --oidc's, not --directory's\n", name)
-				return 2
+				return cmdhelp.Wrong(fs, "--%s is --oidc's, not --directory's", name)
 			}
 		}
 	} else if set["name"] {
-		fmt.Fprintf(stderr, "port49 login: --name is --directory's (or method: directory in %s)\n", sf.configFile)
-		return 2
+		return cmdhelp.Wrong(fs, "--name is --directory's (or method: directory in %s)", sf.configFile)
 	}
 	if sf.oidc || sf.directory {
 		return loginIssued(&sf, stdout, stderr)
 	}
 	for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser", "sign-in"} {
 		if set[name] {
-			fmt.Fprintf(stderr, "port49 login: --%s is --oidc's (or method: oidc in %s)\n", name, sf.configFile)
-			return 2
+			return cmdhelp.Wrong(fs, "--%s is --oidc's (or method: oidc in %s)", name, sf.configFile)
 		}
 	}
 	ctx := context.Background()
@@ -940,12 +935,14 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "Print the broker's whole answer as JSON: the tokens, the address, your user name and "+
 		"when the token expires.")
 	socket := agent.SocketPath()
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
-		fs.Usage()
-		return 2
+	if fs.NArg() == 0 {
+		return cmdhelp.Wrong(fs, "name the device to get a token for")
+	}
+	if fs.NArg() > 1 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	device := fs.Arg(0)
 	item, err := mintRetrying(func() (api.MintItem, error) {

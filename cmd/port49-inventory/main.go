@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/fence"
@@ -48,7 +50,12 @@ func main() {
 	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The config file.")
 	showVersion := flag.Bool("version", false, "Print the version and exit.")
 	flag.Usage = func() { helpFor("port49-inventory").Print(os.Stderr, flag.CommandLine) }
-	flag.Parse()
+	flag.CommandLine.Init("port49-inventory", flag.ContinueOnError)
+	if err := cmdhelp.Parse(flag.CommandLine, args); errors.Is(err, flag.ErrHelp) {
+		os.Exit(0)
+	} else if err != nil {
+		os.Exit(2)
+	}
 	if *showVersion {
 		fmt.Println(version.Line("port49-inventory"))
 		return

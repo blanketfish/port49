@@ -16,6 +16,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/inventory"
@@ -55,29 +56,42 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	cfgPath := fs.String("config", "", "Read that percent from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if svc.url != "" {
-		if flagSet(fs, "policy") || flagSet(fs, "new-policy") || flagSet(fs, "max-removed-percent") ||
-			flagSet(fs, "config") || fs.NArg() != 0 || !svc.complete() || *from < 1 {
-			fs.Usage()
-			return 2
+		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "config"} {
+			if flagSet(fs, name) {
+				return cmdhelp.Wrong(fs, "--%s doesn't go with --service", name)
+			}
+		}
+		switch {
+		case !svc.complete():
+			return needsService(fs)
+		case fs.NArg() != 0:
+			return noWords(fs)
+		case *from < 1:
+			return cmdhelp.Wrong(fs, "--from must be 1 or more: the number of the older published inventory")
 		}
 		return serviceDiff(svc, *from, stdout, stderr)
 	}
-	if svc.any() || flagSet(fs, "from") {
-		fs.Usage()
-		return 2
+	for _, name := range []string{"ca", "cert", "key", "from"} {
+		if fs.Lookup(name).Value.String() != "" && flagSet(fs, name) {
+			return cmdhelp.Wrong(fs, "--%s needs --service", name)
+		}
 	}
-	if *polPath == "" || fs.NArg() != 2 || *maxRemoved < 0 || *maxRemoved > 100 {
-		fs.Usage()
-		return 2
+	switch {
+	case *polPath == "":
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "policy"))
+	case fs.NArg() < 2:
+		return cmdhelp.Wrong(fs, "name two inventory files, the old one and then the new one")
+	case fs.NArg() > 2:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 2))
+	case *maxRemoved < 0 || *maxRemoved > 100:
+		return cmdhelp.Wrong(fs, "--max-removed-percent must be between 0 and 100")
 	}
 	if *cfgPath != "" && flagSet(fs, "max-removed-percent") {
-		fmt.Fprintln(stderr, "port49 inventory diff: --config sets the bound from inventory.max_removed_percent; "+
-			"give one or the other")
-		return 2
+		return cmdhelp.Wrong(fs, "--config sets the bound from inventory.max_removed_percent; give one or the other")
 	}
 	if *newPol == "" {
 		*newPol = *polPath
@@ -306,7 +320,11 @@ func serviceFlags(fs *flag.FlagSet) *service {
 }
 
 func (s *service) complete() bool { return s.url != "" && s.ca != "" && s.cert != "" && s.key != "" }
-func (s *service) any() bool      { return s.url != "" || s.ca != "" || s.cert != "" || s.key != "" }
+
+// needsService refuses a command line without every flag the service needs.
+func needsService(fs *flag.FlagSet) int {
+	return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "service", "ca", "cert", "key"))
+}
 
 // syncWait is how long `port49 inventory sync` waits for the service's
 // answer: longer than the sync_timeout default, 5m, which bounds the sync
@@ -320,12 +338,14 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	svc := serviceFlags(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if !svc.complete() || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if !svc.complete() {
+		return needsService(fs)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	c, err := inventory.NewClient(svc.url, svc.ca, svc.cert, svc.key)
 	if err != nil {
@@ -440,14 +460,20 @@ func inventoryExport(args []string, stdout, stderr io.Writer) int {
 	from := fs.Int64("from", 0, "The number of an older published inventory to save, 1 or more. Default: the current one.")
 	outPath := fs.String("out", "", "The file to write. It must not exist yet, and only you can read it. Default: "+
 		"standard output.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	// An explicit --from is a sequence, 1 or more: --from 0 is not "the
 	// published bundle" by accident.
-	if !svc.complete() || len(verify) == 0 || fs.NArg() != 0 || (flagSet(fs, "from") && *from < 1) {
-		fs.Usage()
-		return 2
+	switch {
+	case !svc.complete():
+		return needsService(fs)
+	case len(verify) == 0:
+		return cmdhelp.Wrong(fs, "it needs --verify-key")
+	case flagSet(fs, "from") && *from < 1:
+		return cmdhelp.Wrong(fs, "--from must be 1 or more: the number of an older published inventory")
+	case fs.NArg() != 0:
+		return noWords(fs)
 	}
 	var keys []ed25519.PublicKey
 	for _, p := range verify {

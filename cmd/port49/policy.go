@@ -19,6 +19,7 @@ import (
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/engine"
@@ -78,7 +79,7 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 		"part of the policy each value comes from. Without --command you see that anyway. It needs --policy and "+
 		"--inventory.")
 	socket := agent.SocketPath()
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	// With neither file it asks the broker, through the agent, from the policy
@@ -87,15 +88,14 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 	if files.policy == "" && files.inventory == "" {
 		switch {
 		case *subject != "":
-			fmt.Fprintln(stderr, "port49 explain: --subject needs --policy and --inventory; over the broker name a "+
-				"--principal, or nobody for yourself")
-			return 2
+			return cmdhelp.Wrong(fs, "--subject needs --policy and --inventory; over the broker name a --principal, or "+
+				"nobody for yourself")
 		case *attrs:
-			fmt.Fprintln(stderr, "port49 explain: --show-attributes needs --policy and --inventory")
-			return 2
-		case *device == "" || fs.NArg() != 0:
-			fs.Usage()
-			return 2
+			return cmdhelp.Wrong(fs, "--show-attributes needs --policy and --inventory")
+		case *device == "":
+			return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "device"))
+		case fs.NArg() != 0:
+			return noWords(fs)
 		}
 		e, err := agent.NewClient(socket).Explain(context.Background(),
 			api.ExplainRequest{Device: *device, Command: *command, Principal: *principal})
@@ -115,9 +115,16 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, e.Text)
 		return 0
 	}
-	if (*subject == "") == (*principal == "") || *device == "" || files.missing() || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "device"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	switch {
+	case *subject == "" && *principal == "":
+		return cmdhelp.Wrong(fs, "say who to ask about with --subject or --principal")
+	case *subject != "" && *principal != "":
+		return cmdhelp.Wrong(fs, "use --subject or --principal, not both")
+	case fs.NArg() != 0:
+		return noWords(fs)
 	}
 	// What explain prints may be kept: every rule and command it names is
 	// redacted as the daemon's records are (spec §5.8).
@@ -174,12 +181,14 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	files.register(fs)
 	cfgPath := fs.String("config", "", "Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may "+
 		"live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if files.missing() {
+		return needsFiles(fs)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// CI keeps what this prints: every rule and command it quotes is
 	// redacted as the daemon's records are (spec §5.8).
@@ -487,12 +496,14 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newPath := fs.String("new", "", "The policy file after the change.")
 	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
 		"one with `port49 inventory export`.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *oldPath == "" || *newPath == "" || *inventory == "" || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if why := cmdhelp.Missing(fs, "old", "new", "inventory"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// CI keeps what this prints: every rule and command it quotes is
 	// redacted as the daemon's records are (spec §5.8).
@@ -850,18 +861,19 @@ func policyReplay(args []string, stdout, stderr io.Writer) int {
 		"every record.")
 	var files policyFiles
 	files.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
-		fs.Usage()
-		return 2
+	if fs.NArg() == 0 {
+		return cmdhelp.Wrong(fs, "name the decision log to check, or - for standard input")
+	}
+	if fs.NArg() > 1 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	var src replay.Source
 	if files.policy != "" || files.inventory != "" {
 		if files.missing() {
-			fs.Usage()
-			return 2
+			return cmdhelp.Wrong(fs, "--policy and --inventory go together: give both, or neither")
 		}
 		// The files carry what a redacted blob event hid: every line is
 		// redacted as explain's and policy test's are, beside replay never
@@ -994,12 +1006,14 @@ func accessReview(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	subject := fs.String("subject", "", "The subject to list, by its name in the policy.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *subject == "" || files.missing() || fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "subject"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	p, err := files.load()
 	if err != nil {
@@ -1078,12 +1092,17 @@ func grantsRemove(args []string, stdout, stderr io.Writer) int {
 		"as they are. It needs git and the gh command.")
 	remote := fs.String("remote", "origin", "With --pr: the git remote to push the branch to.")
 	base := fs.String("base", "main", "With --pr: the branch to merge into.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *subject == "" || files.missing() || fs.NArg() != 0 || (*write && *pr) {
-		fs.Usage()
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "subject"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if *write && *pr {
+		return cmdhelp.Wrong(fs, "use --write or --pr, not both")
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	raw, err := os.ReadFile(files.policy)
 	if err != nil {

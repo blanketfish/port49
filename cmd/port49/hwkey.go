@@ -19,6 +19,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/hwkey/pkcs11"
 	"github.com/blanketfish/port49/internal/hwkey/serialmask"
@@ -71,12 +72,14 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
 		"broker in your config file.")
 	asJSON := fs.Bool("json", false, "Print the result as JSON.")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := cmdhelp.Parse(fs, args[1:]); err != nil {
 		return 2
 	}
-	if fs.NArg() != 0 || (setup && *asJSON) {
-		fs.Usage()
-		return 2
+	if fs.NArg() != 0 {
+		return noWords(fs)
+	}
+	if setup && *asJSON {
+		return cmdhelp.Wrong(fs, "--json is for port49 hwkey status")
 	}
 	if _, ok := hwkeysetup.SlotIDs[*sessionSlot]; !ok || *sessionSlot == "9c" {
 		fmt.Fprintf(stderr, "port49: --session-slot %q: use 9a, or 9e where a site keeps the session key\n", *sessionSlot)

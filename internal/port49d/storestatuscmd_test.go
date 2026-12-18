@@ -108,7 +108,7 @@ func TestStoreStatusUsageNamesItsBinary(t *testing.T) {
 	for _, bin := range []string{"port49d", "port49-broker"} {
 		var out, errb bytes.Buffer
 		code := storeStatusCmd(bin, "127.0.0.1:1", []string{"extra"}, &out, &errb)
-		want := "usage: " + bin + " store-status [--metrics ADDR]\n"
+		want := wrongLines(bin+" store-status", `unexpected word "extra"`)
 		if code != 2 || errb.String() != want || out.Len() != 0 {
 			t.Errorf("%s: exit %d, out %q, err %q, want 2 and %q", bin, code, out.String(), errb.String(), want)
 		}
