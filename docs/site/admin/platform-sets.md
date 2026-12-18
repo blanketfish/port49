@@ -102,7 +102,7 @@ add `--write`, which rewrites the pin and nothing else. Then:
   yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
   with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working
   local account. The [container trial](../operate/containers/trial.md) has its own broker and store. It listens only on
-  its own host: set `PORT49_TACACS_PUBLISH` to an address the device can reach.
+  its own host: set `PORT49_TACACS_PUBLISH` to an address the device can reach, with the port, such as `192.0.2.10:49`.
 
 ### A reply over 255 bytes {#junos-reply-size}
 
