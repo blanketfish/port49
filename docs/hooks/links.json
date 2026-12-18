@@ -41,6 +41,7 @@
     "port49-broker revoke": "reference/commands.md#port49-broker-revoke",
     "port49-broker rotate-issuer": "reference/commands.md#port49-broker-rotate-issuer",
     "port49-broker store-status": "reference/commands.md#port49-broker-store-status",
+    "port49-inventory check-config": "reference/commands.md#port49-inventory-check-config",
     "port49-inventory healthcheck": "reference/commands.md#port49-inventory-healthcheck",
     "port49-inventory sync": "reference/commands.md#port49-inventory-sync",
     "port49d check-config": "reference/commands.md#port49d-check-config",

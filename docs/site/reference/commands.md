@@ -1545,6 +1545,7 @@ The inventory service, an optional program that collects your devices from sever
 | Command | What it does |
 |---|---|
 | [`port49-inventory`](#port49-inventory) | The inventory service, which collects your devices and publishes one signed inventory. |
+| [`port49-inventory check-config`](#port49-inventory-check-config) | Check that the inventory service could start with this config. It starts nothing. |
 | [`port49-inventory healthcheck`](#port49-inventory-healthcheck) | Check that the inventory service is running, for a container's health check. |
 | [`port49-inventory sync`](#port49-inventory-sync) | Make the inventory service on this host read its sources now, or let a held change through. |
 
@@ -1555,6 +1556,7 @@ The inventory service, which collects your devices and publishes one signed inve
 ```text
 port49-inventory [--config FILE]
 port49-inventory --version
+port49-inventory check-config [FLAGS]
 port49-inventory healthcheck [FLAGS]
 port49-inventory sync [FLAGS]
 ```
@@ -1571,6 +1573,29 @@ Example:
 ```sh
 port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 ```
+
+### port49-inventory check-config {#port49-inventory-check-config}
+
+Check that the inventory service could start with this config. It starts nothing.
+
+```text
+port49-inventory check-config [--config FILE] [--as-root]
+```
+
+Run it after an edit and before a restart, as the user the service runs as, because it checks that this user may use each file. It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--as-root` | nothing | Allow this to run as root. Use it only if port49-inventory itself runs as root: root can open files that another user can't. |
+| `--config` | `FILE` | The config file to check. Default: /etc/port49-inventory/port49-inventory.yaml. |
+
+Example:
+
+```sh
+sudo -u port49-inventory port49-inventory check-config
+```
+
+Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 

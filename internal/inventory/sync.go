@@ -239,6 +239,16 @@ const maxPolicy = 1 << 20
 // what the service's bound refuses.
 func readPolicy(path string) ([]byte, error) { return fence.Read(path, maxPolicy, "policy file") }
 
+// CheckPolicy is the sync's refusals of the policy file itself, with inv as the devices.
+func CheckPolicy(path string, inv admission.Inventory) error {
+	raw, err := readPolicy(path)
+	if err != nil {
+		return err
+	}
+	_, err = bundle.Parse(raw, inv, policy.Env{})
+	return err
+}
+
 func policyHash(raw []byte) string { return fmt.Sprintf("%x", sha256.Sum256(raw)) }
 
 // PolicyChanged is whether the policy file holds another policy than the last sync read, and held it at the last look too: an

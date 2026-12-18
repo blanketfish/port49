@@ -108,7 +108,11 @@ the previous inventory serving and raises [port49_inventory_file_refused](../ref
 
 `port49-inventory` reads one or more sources, checks the result against the policy and publishes a bundle signed with an
 Ed25519 key. port49d polls it (`inventory.service.poll_interval`, 30 seconds by default), verifies every bundle against
-`inventory.service.verify_key_files` and applies one only when it is newer than the one in force. It re-reads its configuration only at a restart; a SIGHUP starts a sync.
+`inventory.service.verify_key_files` and applies one only when it is newer than the one in force. It re-reads its configuration only at a restart; a SIGHUP starts a sync. After an edit and before the restart, check it:
+
+```sh
+sudo -u port49-inventory port49-inventory check-config
+```
 
 ### Who may read and who may sync {#who-may-sync}
 

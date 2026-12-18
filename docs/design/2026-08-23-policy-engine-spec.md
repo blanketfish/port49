@@ -7521,7 +7521,7 @@ those two when a source gave no answer (§10), and 1 otherwise; `--json` prints 
 and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
 so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
-flags, output and exit codes, and without a certificate (§13, decision 69). **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
+flags, output and exit codes, and without a certificate (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
 

@@ -49,7 +49,8 @@ var subcommands = map[string]func(args []string) int{
 	"healthcheck": func(args []string) int {
 		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", inventory.DefaultMetricsListen, args, os.Stderr)
 	},
-	"sync": syncCommand,
+	"check-config": checkConfigCommand,
+	"sync":         syncCommand,
 }
 
 // syncCommand is `port49-inventory sync`: the service that runs on this host syncs now. It asks over the local socket, so it

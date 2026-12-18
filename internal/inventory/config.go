@@ -231,7 +231,17 @@ func decodeFile(raw []byte, path string) (fileConfig, error) {
 // Load reads port49-inventory.yaml as port49d reads its own: a regular file,
 // bounded, strictly decoded, a decode error printed as its line and a
 // category only.
-func Load(path string) (Config, error) {
+func Load(path string) (Config, error) { return load(path, secretref.New()) }
+
+// LoadChecking is Load for `check-config`: it makes Load's refusals without reading a secret. unread is the keys that hold an
+// env: reference, which only the service's own environment has.
+func LoadChecking(path string) (c Config, unread []string, err error) {
+	res := secretref.NewChecking()
+	c, err = load(path, res)
+	return c, res.Unchecked(), err
+}
+
+func load(path string, res *secretref.Resolver) (Config, error) {
 	raw, err := config.ReadConfigFile(path)
 	if err != nil {
 		return Config{}, err
@@ -354,7 +364,6 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("port49-inventory: sync must name at least one sync source")
 	}
 	seen := map[string]bool{}
-	res := secretref.New()
 	for i, s := range f.Sync {
 		if !admission.KeyRefShape.MatchString(s.Name) || seen[s.Name] {
 			return Config{}, fmt.Errorf("port49-inventory: sync[%d].name must be unique, lowercase letters, digits "+
@@ -478,6 +487,17 @@ func secretFrom(res *secretref.Resolver, key, text string, min, max int) (sot.Se
 	if text == "" {
 		// Pre-flight M12: absent, not malformed.
 		return sot.Secret{}, fmt.Errorf("port49-inventory: %s is required", key)
+	}
+	if res.Checking() {
+		ref, n, err := res.CheckText(key, text)
+		if err != nil {
+			return sot.Secret{}, fmt.Errorf("port49-inventory: %w", err)
+		}
+		if n >= 0 && (n < int64(min) || n > int64(max)+1) { // a file may end in a newline
+			return sot.Secret{}, fmt.Errorf("port49-inventory: %s names a secret that is not %d to %d printable "+
+				"characters without a space%s", key, min, max, newlineHint(ref))
+		}
+		return sot.NewSecret("not-read-by-check-config"), nil
 	}
 	ref, s, err := res.ResolveText(key, text)
 	if err != nil {

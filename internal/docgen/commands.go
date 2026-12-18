@@ -79,7 +79,7 @@ func binaries() []binary {
 		{Name: "port49-inventory", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck", "internal/synccmd"},
 			PackageFlags: true,
 			Names: func(string) ([]string, error) {
-				return []string{"port49-inventory", "port49-inventory healthcheck", "port49-inventory sync"}, nil
+				return []string{"port49-inventory", "port49-inventory check-config", "port49-inventory healthcheck", "port49-inventory sync"}, nil
 			},
 			Intro: "The inventory service, an optional program that collects your devices from several sources for every port49d. " +
 				"With no command it runs the service."},
