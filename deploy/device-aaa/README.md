@@ -53,8 +53,12 @@ While port49 serves the device, it refuses break-glass's commands. On IOS XE tha
 `aaa authorization commands` lines are in, and the paste can't finish. EOS probably does the same; that
 was not measured.
 
-Only if port49d can't reach its store, stop port49d on every server the device uses instead of steps 1
-and 2. port49 works for no device then anyway.
+In two cases only, stop port49d on every server the device uses instead, do step 3, and start port49d
+again:
+
+- port49d can't reach its store. port49 works for no device then anyway.
+- The device is the only device in the inventory. port49d refuses an empty inventory, and no other
+  device loses anything.
 
 The IOS XE back-out needs the same login.
 

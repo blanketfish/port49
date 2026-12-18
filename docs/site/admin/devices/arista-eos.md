@@ -45,7 +45,10 @@ If you have no such login, use break-glass:
 
 While port49 serves this switch, it refuses break-glass's commands, so the lines after `aaa authorization commands all` probably won't go in. That was not measured on EOS.
 
-Only if port49d can't reach its store, stop port49d on every server this switch uses instead of steps 1 and 2. port49 works for no device then anyway.
+In two cases only, stop port49d on every server this switch uses instead, do step 3, and start port49d again:
+
+- port49d can't reach its store. port49 works for no device then anyway.
+- This switch is the only device in the inventory. port49d refuses an empty inventory, and no other device loses anything.
 
 ## What the lab measured
 

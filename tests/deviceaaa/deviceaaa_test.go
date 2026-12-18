@@ -591,13 +591,14 @@ func TestTheReferencesSayWhichLoginPastes(t *testing.T) {
 }
 
 // breakGlassSteps checks the steps for break-glass: take the one device out of the inventory. Stopping port49d takes port49
-// away from every other device too, so the text says it once, for a port49d that can't reach its store.
+// away from every other device too, so the text says it once, for the two cases where no other device loses anything.
 func breakGlassSteps(t *testing.T, where, text, device string) {
 	t.Helper()
 	at := -1
 	for _, want := range []string{"aste with a port49 login that may configure " + device, "Take " + device + " out of the inventory on every port49d it uses",
 		"Check that each port49d has loaded the change", "Log in with break-glass", "back in the inventory, ",
-		"Only if port49d can't reach its store, stop port49d on every server " + device + " uses"} {
+		"In two cases only, stop port49d on every server " + device + " uses instead", "start port49d again",
+		"port49d can't reach its store", "is the only device in the inventory. port49d refuses an empty inventory"} {
 		i := strings.Index(text, want)
 		if i <= at {
 			t.Errorf("%s lacks %q, or has it out of order", where, want)
