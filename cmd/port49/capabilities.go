@@ -6,7 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -51,10 +51,17 @@ func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(p)
 	errOut.learn(p)
-	recs, unread, err := readLogs(fs.Args())
+	recs, gaps, err := readLogs(fs.Args())
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 devices capabilities:", err)
 		return 1
+	}
+	unread := 0
+	for _, g := range gaps {
+		unread += g.unread
+		if g.noRecords {
+			sayNoRecords(stderr, fs.Name(), g.name)
+		}
 	}
 	// Examples echoed from the log are redacted as port49d redacts a record:
 	// the platform's built-in patterns and the policy's own (spec §5.8).
@@ -170,27 +177,28 @@ func streamHealth(rep capability.Report, unread int) string {
 // readLogs reads decision-log files, `-` for stdin, one JSON record a line.
 // A line that does not read as a record is counted, never quoted, and so is
 // one past maxLogLine: a huge line is not a reason to fail the report with
-// the exit code that pages on a finding.
-func readLogs(names []string) (recs []decision.Record, unread int, err error) {
+// the exit code that pages on a finding. A compressed log is an error
+// (openLog). gaps is each log that was not read whole, for the caller to say.
+func readLogs(names []string) (recs []decision.Record, gaps []logGap, err error) {
 	for _, name := range names {
-		if err := readLog(name, &recs, &unread); err != nil {
-			return nil, 0, err
+		before, gap := len(recs), logGap{name: name}
+		if err := readLog(name, &recs, &gap.unread); err != nil {
+			return nil, nil, err
+		}
+		gap.noRecords = !slices.ContainsFunc(recs[before:], func(r decision.Record) bool { return r.Event != "" })
+		if gap.noRecords || gap.unread > 0 {
+			gaps = append(gaps, gap)
 		}
 	}
-	return recs, unread, nil
+	return recs, gaps, nil
 }
 
 func readLog(name string, recs *[]decision.Record, unread *int) error {
-	in := io.Reader(os.Stdin)
-	if name != "-" {
-		f, err := os.Open(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		in = f
+	rd, closeLog, err := openLog(name)
+	if err != nil {
+		return err
 	}
-	rd := bufio.NewReaderSize(in, 64*1024)
+	defer closeLog()
 	for {
 		line, long, err := nextLine(rd, maxLogLine)
 		if long {

@@ -3094,12 +3094,32 @@ since, and names them: when the log does not say, no version is shown as free to
 whose hidden name fits a record from an address not its own is unclear too. `policy replay` takes no device where
 two fit.
 
+A renamed device is in the log under its old name (#129). So where a record is unclear, the device that has its
+address now is one it may be from, whatever that device is called. Where the address changed hands after the record,
+or is no device's now, the sender may also have been renamed and renumbered. `keys status` then counts the version as
+in use, unless it is the current one, while a device is left that could be the sender: one never seen in the log under
+its present name, or one with no login since and an `inventory_change` after the record of kind `device_added`,
+`address_added`, `address_moved` or `platform_changed`. The other kinds don't say that a name or an address is another
+device's, and a rotation gives the whole fleet a new `key_ref`. A device seen under its present name by then, and not
+changed so since, was another device all along, so a quiet fleet holds nothing. The case this misses: hardware given a
+name that another device had earlier in the log, where no change of those kinds was logged and nobody has logged in to
+it since. The report groups these records by reason, names the devices to log in to once (ten, and
+how many more; `--list` prints every one), and says which logs to pass.
+
+Every command that reads a log refuses a compressed one, known by its first bytes (gzip, zstd, xz, bzip2,
+lz4, zip), with exit 1: without its records an old key would look free. A line that is no record is no failure, since a
+live log is often read in the middle of a write. `keys status` names the file in the report itself and says that an old
+key can look free, and the same for a file that holds no record; with `--list` both go to stderr.
+
 A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
 hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's
-`k X` is hidden. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
+`k X` is hidden. A name has keywords of its own, which are no device's command and count whole alone: `passwd`,
+`pwd`, `psk`, `apikey`, `api_key`, `api-key`, `auth-key` and `bearer` (#128). `pw` is not one, since `PW 100 to
+core2` is a pseudowire. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
 or a name, not even after a keyword. The cost: an ordinary name with such a keyword before its last word loses
-every word after it. Those are whole `key`, `password`, `secret` or `token`, and `pass` or `sec`: `Key Services
-Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, and a SPIFFE ID or a service account
+every word after it. Those are whole `key`, `password`, `secret`, `token` and the words above, and `pass` or `sec`:
+`Key Services Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, `PWD Garage 3`,
+the circuit `E1 bearer 7 to Leeds`, and a SPIFFE ID or a service account
 in a namespace named `key` or `password`. Two such names can read the same. What is not hidden: a secret pasted
 alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
 is itself written as an IP address.
@@ -6718,12 +6738,14 @@ It is the same evaluator the daemon runs. Beyond answering an auditor, a capture
 replayed against a candidate build turns "did this release change anyone's access" into a
 diff — which is the only form of that question a reviewer can actually check.
 
-**`port49 keys status --policy <file> --inventory <file> [--since D]
+**`port49 keys status --policy <file> --inventory <file> [--since D] [--list]
 <log>...`** reads the decision log (§5.7, `device.key_ref`, `device.key_version`, and the
 `unvalidated` records) and counts devices per key version, names those whose latest validated
 exchange used a version other than `current`, with when, lists inventory devices never seen, and
 lists sources whose packets validated against nothing — separating a retired version, unknown
 material, an unadmitted source, a refused device, and traffic that is not TACACS+ at all (§10).
+A device on an old version that the inventory no longer holds is marked so. `--list` prints only the
+devices whose version the log does not settle, one name a line, for a script that logs in to each once.
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53
 ruling 3); a port49d with no policy has no `keys status`. It is the instrument a
 rotation is driven by, and its output belongs in the pull request that retires a version.

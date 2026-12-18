@@ -159,7 +159,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 	unclear := map[string]map[string]int{} // a device → the devices a record may be from, itself included → such records
 	// authorized is looked up by the name as the log writes it: a device that
 	// reads the same has its own ctx_id, and an authorization is never missed.
-	logged := platform.HideSecrets
+	logged := finder.Logged
 	authorized := map[ctxKey][]string{} // context → each authorized command, as text
 	for _, r := range records {
 		if r.Event == decision.EventAccountGap && r.Gap != nil {
@@ -190,8 +190,8 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		if r.Device == nil {
 			continue
 		}
-		name, among := finder.Find(r)
-		if len(among) == 1 {
+		name, among, _ := finder.Find(r)
+		if len(among) == 1 && logged(among[0]) == r.Device.Name {
 			name, among = among[0], nil // the one device of the name, from another address
 		}
 		if name != "" {

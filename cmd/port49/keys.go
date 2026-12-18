@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -58,6 +59,8 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
+	list := fs.Bool("list", false, "print only the names of the devices to log in to once, one a line: each one whose "+
+		"key version the log does not settle; an empty list does not mean the rotation is done")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -75,7 +78,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 			"its keys in port49d.yaml, and keys status reads only a policy's")
 		return 1
 	}
-	recs, unread, err := readLogs(fs.Args())
+	recs, gaps, err := readLogs(fs.Args())
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 keys status:", err)
 		return 1
@@ -93,14 +96,42 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
+			opt.NoKey = append(opt.NoKey, d.Name)
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
 		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses})
 	}
-	keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt).Write(stdout, opt.Now)
-	if unread > 0 {
-		fmt.Fprintf(stderr, "port49 keys status: %d line(s) could not be read as records and were skipped\n", unread)
+	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
+	for _, g := range gaps {
+		rep.Warnings = append(rep.Warnings, g.keyWarning())
+	}
+	if !*list {
+		rep.Write(stdout, opt.Now)
+		return 0
+	}
+	logIn := rep.LogIn()
+	for _, name := range logIn {
+		fmt.Fprintln(stdout, name)
+	}
+	for _, warning := range rep.Warnings {
+		fmt.Fprintln(stderr, "port49 keys status:", warning) // stdout is a script's input
+	}
+	// An empty list reads as a finished rotation, and is not one while a
+	// device it leaves out is on an old version.
+	old := 0
+	for _, name := range rep.Old {
+		if !slices.Contains(logIn, name) {
+			old++
+		}
+	}
+	switch {
+	case old == 1:
+		fmt.Fprintln(stderr, "port49 keys status: 1 device is still on an old key version and is not in this list, "+
+			"because it needs the new key first. Run this without --list to see it.")
+	case old > 1:
+		fmt.Fprintf(stderr, "port49 keys status: %d devices are still on an old key version and are not in this list, "+
+			"because they need the new key first. Run this without --list to see them.\n", old)
 	}
 	return 0
 }

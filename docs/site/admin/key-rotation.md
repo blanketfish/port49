@@ -128,17 +128,39 @@ A policy edit that removes a version or moves it to `retired` resets connections
 strike. `port49 policy test` reports an `accept` version with no `retire_after` as indefinitely accepted, which is what
 rotation exists to prevent.
 
-To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
-each device and the version it last presented:
+To see who is still on the old version, run this wherever you have the policy, the inventory and the logs. Pass every
+port49d's log, rotated files too, from before the rotation began. A log left out can hide a device that is still on the
+old version. The command stops at a compressed file, so unpack those first. Look for each device and the version it last
+presented:
 
 ```sh
-port49 keys status --policy policy.yaml --inventory inventory.yaml /var/log/port49/port49d.log
+port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
 ```
 
-It infers the version from each device's latest validated login. If the log hides part of two devices' names and they read
-the same, it uses the device's address. If that doesn't settle it, the report lists devices that "cannot be told apart in
-the log" and keeps the older version counted as in use. Check each of those devices yourself before you retire the
-version.
+It infers the version from each device's latest validated login. A device marked `(not in the inventory)` was removed or
+renamed, and its old records are still in the logs you passed.
+
+If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
+the old one. A live log's last line is often half written, so run the report again first.
+
+For a large fleet, add `--list`. It prints only the devices to log in to once, one name a line, for a script to read:
+those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
+old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.
+
+??? info "When the report can't tell which device a record is from"
+    The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
+    is in the log under its old name. The report then uses the device's address. Where that doesn't settle it, the
+    version the record used counts as in use, and the report says why:
+
+    - `cannot be told apart in the log`: any of the devices it lists may have sent it.
+    - `logged from its address under another name`: the device was probably renamed.
+    - `logged from an address that is not theirs in the inventory`: the device was probably renumbered.
+    - `logged by a device that was since removed, or renamed and given a new address`: it could be any device the log
+      never shows under its present name, or one that was added, given an address or moved to another platform after the
+      record.
+
+    Under each reason the report names the devices to log in to. Log in to each one once, then run the report again with
+    the new log added. The report names ten at most; `--list` prints every one.
 
 The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts

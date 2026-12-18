@@ -77,15 +77,20 @@ func Replay(r io.Reader, only int) ([]Result, error) {
 	return ReplayWith(r, only, nil)
 }
 
+// ErrNoRecords is a log that holds no decision record at all: the wrong
+// file, or an empty one.
+var ErrNoRecords = errors.New("the log holds no decision records")
+
 // ReplayWith is Replay, and a record naming a blob whose event was redacted
 // is replayed against the blob src gives for it, where src is set and that
-// blob hashes to the name the record carries.
+// blob hashes to the name the record carries. With ErrNoRecords the results
+// are whole: each line that is not a record.
 func ReplayWith(r io.Reader, only int, src Source) ([]Result, error) {
 	rp := replayer{only: only, programs: map[string]*program{}, pending: map[string][]numbered{},
 		source: src, verbatim: map[string]*program{}}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 16<<20)
-	n := 1
+	n, none := 1, true
 	for ; sc.Scan(); n++ {
 		if len(sc.Bytes()) == 0 {
 			continue
@@ -103,6 +108,7 @@ func ReplayWith(r io.Reader, only int, src Source) ([]Result, error) {
 			}
 			continue
 		}
+		none = none && rec.Event == ""
 		rp.read(n, rec)
 		if only != 0 && n >= only && len(rp.pending) == 0 {
 			break
@@ -117,6 +123,9 @@ func ReplayWith(r io.Reader, only int, src Source) ([]Result, error) {
 		}
 	}
 	slices.SortStableFunc(rp.out, func(a, b Result) int { return a.Line - b.Line })
+	if none && only == 0 {
+		return rp.out, ErrNoRecords
+	}
 	return rp.out, nil
 }
 

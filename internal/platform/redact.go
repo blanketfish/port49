@@ -30,6 +30,8 @@ type Redaction struct {
 	Match []string `yaml:"match" json:"match"`
 	After string   `yaml:"after,omitempty" json:"after,omitempty"`
 	From  *int     `yaml:"from,omitempty" json:"from,omitempty"`
+	// whole is After with no abbreviation of it taken for it (shortForms).
+	whole bool
 }
 
 // check refuses a pattern that could not do what it says, or could remove the
@@ -270,8 +272,12 @@ func redact(m matcher, rules []Redaction, elements []string, seps string) ([]str
 			// keyword is the command, `key-string X` in a key chain or
 			// `pre-shared-key local X` in an IKEv2 keyring. The command
 			// word is still never removed.
+			keyword := m.keyword
+			if r.whole {
+				keyword = strings.EqualFold
+			}
 			for k := 0; k < len(matched); k++ {
-				if m.keyword(r.After, matched[k]) && (!split[k].part || keywordPart(r.After, matched[k])) && (k > command || keywordShaped(r.After, matched, k)) {
+				if keyword(r.After, matched[k]) && (!split[k].part || keywordPart(r.After, matched[k])) && (k > command || keywordShaped(r.After, matched, k)) {
 					start = k + 1
 					break
 				}
