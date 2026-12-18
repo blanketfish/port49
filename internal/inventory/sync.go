@@ -87,8 +87,8 @@ func (g GenericPlatform) Line() string {
 		define = "define a platform of its own under platforms: in the policy, named with lowercase letters, digits and _, " +
 			"and translate it to that name"
 	}
-	return platform.Unknown(g.Platform, g.Devices) + "If it is another name for a platform port49 has, translate it under " +
-		"platform_aliases in port49-inventory.yaml and restart port49-inventory, or correct it in a source of type file. " +
+	return platform.Unknown(g.Platform, g.Devices) + "If it is another name for a platform port49 has (`port49 platform list` " +
+		"shows them), translate it under platform_aliases in port49-inventory.yaml and restart port49-inventory, or correct it in a source of type file. " +
 		"If not, " + define
 }
 

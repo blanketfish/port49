@@ -250,7 +250,7 @@ func TestTheSiteAboveARoom(t *testing.T) {
 					t.Errorf("%s: location.name beside it: %q", stack, room)
 				}
 				if typeName == "Site" && !strings.Contains(out.String(), "1 device (region-a) has no location of the type "+
-					`"Site" above it`) {
+					`"Site" above it, so site is not set there, and a policy scope's on_missing decides about it`+"\n") {
 					t.Errorf("%s %s: said %q", stack, api, out)
 				}
 				if typeName == "Region" && strings.Contains(out.String(), "has no location") {
