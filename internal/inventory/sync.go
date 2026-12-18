@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
@@ -74,6 +75,8 @@ type Result struct {
 	// the sync failed because of its sources.
 	faults  []fault
 	sourced bool
+	// same is the Reason without what may come and go while it is the same refusal, "" if that is all of it.
+	same string
 	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
 	refusedBy []string
 }
@@ -643,8 +646,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	for _, k := range kept {
 		if o, dup := owner[k.d.Name]; dup {
-			return held(Result{Outcome: OutcomeRefused, Reason: fmt.Sprintf("device %s is in both source %s and source %s; "+
-				"a device name is one device%s", k.d.Name, o, k.src, s.movedFrom(read.faults, k.d.Name, o, k.src)), refusedBy: []string{o, k.src}})
+			same := fmt.Sprintf("device %s is in both source %s and source %s; a device name is one device", k.d.Name, o, k.src)
+			return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, k.d.Name, o, k.src), same: same,
+				refusedBy: []string{o, k.src}})
 		}
 		owner[k.d.Name] = k.src
 		inv.Devices = append(inv.Devices, k.d)
@@ -805,9 +809,9 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 		s.unasked = map[string]bool{}
 	}
 	var r reads
-	var reasons []string
+	var reasons, unasked []string
 	worked, asked, mustEnd, last := 0, 0, false, ""
-	for _, src := range s.failedLast() {
+	for _, src := range s.inOrder() {
 		name := src.Name()
 		_, cached := s.fetched[name]
 		if (cached || s.unread[name] != nil) && len(only) > 0 && !slices.Contains(only, name) {
@@ -815,7 +819,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 		}
 		if last != "" && ctx.Err() != nil && caller.Err() == nil {
 			why := fmt.Sprintf("%s used up sync_timeout (%s)", last, s.timeout())
-			s.unasked[name] = true
+			s.unasked[name], unasked = true, append(unasked, name)
 			switch {
 			case all || !cached && s.unread[name] == nil && !s.fills(name, prev):
 				mustEnd = true
@@ -872,22 +876,30 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 	r.nothing = asked > 0 && worked == 0
 	if mustEnd || r.nothing && len(r.faults) > 0 {
 		r.failed, r.old = strings.Join(reasons, "; "), nil
+		if len(unasked) > 0 {
+			r.failed += ". Run `port49 inventory sync` again: it reads " + strings.Join(unasked, ", ") + " first"
+		}
 	}
 	return r
 }
 
-// failedLast is the sources in the order to read them: the ones whose last read failed come last, since one that hangs takes
-// the time of the ones after it. Called under mu.
-func (s *Syncer) failedLast() []Source {
-	var works, failed []Source
+// inOrder is the sources in the order to read them. The ones that a sync didn't ask come first, since the one that used up the time
+// may do so again without failing: an answer just over it still counts. The ones whose last read failed come last, since one that
+// hangs takes the time of the ones after it. Called under mu.
+func (s *Syncer) inOrder() []Source {
+	var unasked, works, failed []Source
 	for _, src := range s.Sources {
-		if _, bad := s.failing[src.Name()]; bad {
+		_, bad := s.failing[src.Name()]
+		switch {
+		case s.unasked[src.Name()]:
+			unasked = append(unasked, src)
+		case bad:
 			failed = append(failed, src)
-		} else {
+		default:
 			works = append(works, src)
 		}
 	}
-	return append(works, failed...)
+	return slices.Concat(unasked, works, failed)
 }
 
 // oldAnswer is what port49 goes on with for source name, which what says the fault of, and until when. Called under mu.
@@ -1194,7 +1206,7 @@ func (s *Syncer) say(trigger string, res Result) {
 		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	default:
-		key := res.Outcome + "\x00" + res.Reason
+		key := res.Outcome + "\x00" + cmp.Or(res.same, res.Reason)
 		if res.sourced || key != s.said { // a source's failure is compared in syncLocked
 			if !res.sourced {
 				s.said = key
