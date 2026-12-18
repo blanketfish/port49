@@ -262,7 +262,8 @@ func TestARotatedKeySignsTheSameFleetAtTheFirstSync(t *testing.T) {
 		t.Fatalf("%v, serving %d", err, rotated.Current().Doc.Sequence)
 	}
 	if want := "bundle 1 is signed by another key than the signing key " + bundle.KeyIDOf(newPub[0]); !strings.Contains(rig.out.String(), want) ||
-		!strings.Contains(rig.out.String(), "keep the old key in every verify_key_files") {
+		!strings.Contains(rig.out.String(), "keep the old key in every verify_key_files") ||
+		!strings.Contains(rig.out.String(), "don't add the old key to port49d again") {
 		t.Fatalf("not said: %s", rig.out)
 	}
 	res := rotated.Sync(context.Background(), "startup")
@@ -275,7 +276,8 @@ func TestARotatedKeySignsTheSameFleetAtTheFirstSync(t *testing.T) {
 			t.Fatalf("%s does not hold bundle 2 under the new key alone: %v %v", what, p, err)
 		}
 	}
-	if !strings.Contains(rig.out.String(), "bundle 2 is the first one signed with the signing key "+bundle.KeyIDOf(newPub[0])) {
+	if !strings.Contains(rig.out.String(), "bundle 2 is the first one signed with the signing key "+bundle.KeyIDOf(newPub[0])+". Before you "+
+		"remove the old key from verify_key_files, check that every port49d and broker has taken this bundle") {
 		t.Fatalf("not said: %s", rig.out)
 	}
 	if res := rotated.Sync(context.Background(), "schedule"); res.Outcome != OutcomeUnchanged || res.Sequence != 2 {

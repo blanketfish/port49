@@ -410,8 +410,17 @@ order:
    read.
 3. Wait for `bundle N is the first one signed with the signing key` in its log. It comes after the first sync that works. If a source can't be
    read or the sync is refused, the old key stays in use until that is solved.
-4. Wait until [`port49_inventory_bundle_sequence`](../reference/metrics.md) is N or more everywhere, and
-   `port49_inventory_persist_failed` is 0. Then remove the old key. A port49d that loses the old key too early can't open its saved inventory.
+4. Wait until every port49d and broker shows the same [`port49_inventory_bundle_sequence`](../reference/metrics.md) as the service's
+   `port49_inventory_published_sequence`, with `port49_inventory_bundle_refused` and `port49_inventory_persist_failed` at 0. If you use a
+   mirror, `port49_inventory_mirror_behind` on the service must be 0 too. Then remove the old key everywhere. A port49d that loses the old key
+   too early can't open its saved inventory.
+
+**If the old key leaked,** don't wait: after step 1, remove it from every port49d and broker at once and send SIGHUP. They go on with the
+inventory they have, and `port49_inventory_bundle_refused` is 1 until the service signs with the new key. Don't restart them before that:
+without the old key they can't open their saved inventory, and port49d serves no logins until it gets one it can open.
+
+**If you restored the service from a backup** made before the key change, don't add the old key to port49d again. port49d goes on with its own
+inventory until the service signs with the new key.
 
 A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list
 carry the same id (one key listed under two paths), the last one listed is what a document is checked against, so list
