@@ -151,11 +151,13 @@ In NetBox, give the token's user view permission on dcim.platform.
   status. The next sync then goes on, and removals work again.
 - If you don't need an attribute such as `role`, you can leave it out of `map` and don't need its permission.
 
-port49 can't notice two things, so check them after the first sync:
+port49 can't notice these, so check them after the first sync:
 
 - **Devices that the token may not see at all**, for example because its permission is limited to one site. Compare the
   number of devices in port49 with the number in NetBox or Nautobot.
 - **Interfaces that are hidden on some devices only.** If no device has any, the log says so.
+- **On Nautobot, a new device's IPv6 address that is hidden while its IPv4 address is visible**, or the other way round.
+  This needs a permission that is limited to some addresses.
 
 ### Devices port49 can't serve {#left-out-devices}
 

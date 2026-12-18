@@ -77,7 +77,13 @@ type related struct {
 	label, permission string
 	// empty is REST's filter for the devices that have none, "" where every device must have one.
 	empty string
+	// lostOnly is a field REST can't count, that a device need not have: it is looked at only on a device that the
+	// last inventory published gives a value.
+	lostOnly bool
 }
+
+// eitherAddress is the key of a device's primary addresses taken together: empty is a device with neither.
+const eitherAddress = "primary_ip"
 
 var netboxFields = map[string]field{
 	"site.slug":     both("site", "slug"),
@@ -100,8 +106,11 @@ var nautobotHides = []related{
 	{key: "role", value: "name", label: "role", permission: "extras.role"},
 	{key: "location", value: "name", label: "location", permission: "dcim.location"},
 	{key: "status", value: "name", label: "status", permission: "extras.status"},
-	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", empty: "primary_ip4__isnull=true"},
-	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", empty: "primary_ip6__isnull=true"},
+	// Nautobot has no filter for a device without an IPv4 or without an IPv6 address, only for one with neither
+	// (limits/nautobot-2).
+	{key: eitherAddress, value: "address", label: "primary address", permission: "ipam.ipaddress", empty: "has_primary_ip=false"},
+	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", lostOnly: true},
+	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", lostOnly: true},
 }
 
 var profiles = map[string]Profile{

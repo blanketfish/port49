@@ -67,8 +67,10 @@ func TestAMissingPermissionFailsTheSync(t *testing.T) {
 		m                       Mapping
 	}{
 		{"netbox nautobot", "platform", "the platform of 3 devices (leaf-002, leaf-003, leaf-01)", "dcim.platform", activeOnly},
-		{"netbox nautobot", "primary_ip4", "the primary IPv4 address of 3 devices", "ipam.ipaddress", activeOnly},
-		{"netbox nautobot", "primary_ip4", "the primary IPv4 address of 3 devices", "ipam.ipaddress", withIP},
+		{"netbox", "primary_ip4", "the primary IPv4 address of 3 devices", "ipam.ipaddress", activeOnly},
+		{"netbox", "primary_ip4", "the primary IPv4 address of 3 devices", "ipam.ipaddress", withIP},
+		{"nautobot", "primary_ip4", "the primary address of 3 devices", "ipam.ipaddress", activeOnly},
+		{"nautobot", "primary_ip4", "the primary address of 3 devices", "ipam.ipaddress", withIP},
 		{"netbox nautobot", "tags", `the tag "port49" of 3 devices`, "extras.tag", tagged},
 		{"netbox", "role", "the role of leaf-01 and maybe others", "dcim.devicerole", activeOnly},
 		{"netbox", "site", "the site of leaf-01 and maybe others", "dcim.site", activeOnly},
@@ -162,8 +164,12 @@ func TestAReallyEmptyFieldPublishes(t *testing.T) {
 			t.Fatalf("%s: %d, %v", stack, n, err)
 		}
 		// Nothing is null without the empty ones, so nothing is asked then.
-		if more := len(s.Requests()) - len(ps.Requests()); more != 2 {
-			t.Errorf("%s: %d more requests, want one for the platform and one for IPv4", stack, more)
+		wantMore := 2
+		if strings.HasPrefix(stack, "nautobot") {
+			wantMore = 1 // every device has an IPv6 address, and Nautobot counts those with neither
+		}
+		if more := len(s.Requests()) - len(ps.Requests()); more != wantMore {
+			t.Errorf("%s: %d more requests, want %d", stack, more, wantMore)
 		}
 	}
 }
@@ -197,6 +203,30 @@ func TestEachAddressFamilyIsItsOwnField(t *testing.T) {
 	s.View.Hidden = map[string]func(int) bool{"primary_ip6": sottest.Everywhere}
 	_, err := fetch(src)
 	want(t, "IPv6", err, "the primary IPv6 address of 1 device (leaf-002)", "ipam.ipaddress")
+}
+
+// Nautobot counts the devices with neither address, and has no filter for one family (limits/nautobot-2). So there one
+// hidden family is noticed on a device that had it, and a fleet without IPv6 costs one request and no more.
+func TestOneAddressFamilyOnNautobot(t *testing.T) {
+	src, s, _ := source(t, "nautobot-2", 60, "graphql", activeOnly)
+	s.View.None = map[int][]string{60: {"primary_ip4"}}
+	if n, err := fetch(src); n != 60 || err != nil || asked(s, 0, "has_primary_ip=false") != 1 || asked(s, 0, "id=0") != 0 {
+		t.Fatalf("no IPv6 anywhere: %d, %v", n, err)
+	}
+	s.IPv6 = with(nil, 2)
+	s.View.Hidden = map[string]func(int) bool{"primary_ip6": sottest.Everywhere}
+	src.LastPublished([]admission.Device{{Name: "leaf-002", Addresses: []netip.Addr{netip.MustParseAddr("10.5.0.3"),
+		netip.MustParseAddr("2001:db8::2")}}})
+	from := len(s.Requests())
+	_, err := fetch(src)
+	want(t, "hidden", err, "the primary IPv6 address of 1 device (leaf-002)", "ipam.ipaddress")
+	if n := asked(s, from, "id=0"); n != 1 {
+		t.Errorf("%d requests by id", n)
+	}
+	s.IPv6, s.View.Hidden = nil, nil
+	if n, err := fetch(src); n != 60 || err != nil {
+		t.Errorf("really removed: %d, %v", n, err)
+	}
 }
 
 // The counts are of the devices the filter keeps, so a hidden platform on another never matters: not at any sync.
@@ -441,10 +471,11 @@ func TestAHiddenObjectOverREST(t *testing.T) {
 func TestARefusalSaysWhichOfTheTwoItIs(t *testing.T) {
 	u := &url.URL{Scheme: "https", Host: "netbox", Path: "/api/dcim/devices/"}
 	for body, c := range map[string]struct{ has, not string }{
-		`{"detail": "Invalid v1 token"}`: {"the token is wrong or has expired", "lacks"},
-		`"Invalid v2 token"`:             {"the token is wrong or has expired", "lacks"},
+		`{"detail": "Invalid v1 token"}`:                                   {"the token is wrong or has expired", "lacks"},
+		`{"detail": "Invalid token"}`:                                      {"the token is wrong or has expired", "lacks"},
+		`"Invalid v2 token"`:                                               {"the token is wrong or has expired", "lacks"},
 		`{"detail": "You do not have permission to perform this action."}`: {"its user lacks view permission on dcim.device", "expired"},
-		`<html>Forbidden</html>`: {"Or its user lacks view permission on dcim.device", "html"},
+		`<html>Forbidden</html>`:                                           {"Or its user lacks view permission on dcim.device", "html"},
 	} {
 		err := refusal(http.MethodGet, u, answer{403, []byte(body)})
 		if !strings.Contains(err.Error(), c.has) || strings.Contains(err.Error(), c.not) {

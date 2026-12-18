@@ -287,10 +287,10 @@ type statusErr struct {
 
 func (e *statusErr) Error() string { return e.text }
 
-// The texts limits/ recorded in a 403: NetBox answers one both for a token it doesn't know and for a permission that is
+// The texts limits/ recorded in a 403: NetBox and Nautobot answer one both for a token they don't know and for a permission that is
 // missing.
 var (
-	wrongToken = []string{"Invalid v1 token", "Invalid v2 token"}
+	wrongToken = []string{"Invalid v1 token", "Invalid v2 token", "Invalid token"}
 	notAllowed = "You do not have permission to perform this action."
 )
 

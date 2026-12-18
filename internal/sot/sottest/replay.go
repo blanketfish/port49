@@ -749,6 +749,9 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 			p["url"] = fmt.Sprintf("%s/api/ipam/ip-addresses/%v/", s.URL, ipID)
 		}
 	}
+	if a := s.IPv6[i]; a != "" && shallow {
+		d["primary_ip6"] = map[string]any{"id": ipID, "object_type": "ipam.ipaddress"}
+	}
 	if shallow {
 		return d // every related object is {id, object_type, url}
 	}

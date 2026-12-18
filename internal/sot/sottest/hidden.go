@@ -115,7 +115,7 @@ func nameless(m map[string]any) map[string]any {
 }
 
 // filtered is the devices in devs that q asks for. Every filter is judged on what the device really has, whatever the
-// token may see (L99). A tag no device has is 400.
+// token may see (L99). A tag no device has is 400, and so is a filter Nautobot doesn't know.
 func (s *Server) filtered(devs []dev, q url.Values) ([]dev, bool) {
 	var out []dev
 	for _, v := range devs {
@@ -160,6 +160,9 @@ func (s *Server) filtered(devs []dev, q url.Values) ([]dev, bool) {
 				name, null := strings.CutSuffix(k, "_id")
 				if !null {
 					name, null = strings.CutSuffix(k, "__isnull")
+				}
+				if s.product == "nautobot" && k != "platform__isnull" {
+					return nil, false // Nautobot answers 400 to a filter it doesn't know, primary_ip4__isnull among them
 				}
 				if !null {
 					continue // NetBox ignores a filter it doesn't know

@@ -77,14 +77,24 @@ func (w wanted) none(p Profile, raw map[string]any) bool {
 	if w.tag != "" {
 		return !carriesTag(p, raw, w.tag)
 	}
-	return raw[w.key] == nil
+	return !w.gives(raw)
+}
+
+// gives is whether raw names the object of w, seen or not.
+func (w wanted) gives(raw map[string]any) bool {
+	if w.key == eitherAddress {
+		return raw["primary_ip4"] != nil || raw["primary_ip6"] != nil
+	}
+	return raw[w.key] != nil
 }
 
 // had is whether the published device d had a value from w.
 func (w wanted) had(d admission.Device) bool {
 	switch {
-	case w.byFilter:
+	case w.byFilter && !w.lostOnly:
 		return true
+	case w.key == eitherAddress:
+		return len(d.Addresses) > 0
 	case w.key == "primary_ip4" || w.key == "primary_ip6":
 		return slices.ContainsFunc(d.Addresses, func(a netip.Addr) bool { return a.Is4() == (w.key == "primary_ip4") })
 	}
@@ -291,6 +301,13 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 	f.wanted = w
 	in := s.within(p, w, raws)
 	nulls := without(p, w, in)
+	if w.lostOnly {
+		nulls = slices.DeleteFunc(nulls, func(raw map[string]any) bool {
+			d, was := s.wasPublished(raw)
+			a, b := primary(raw)
+			return !was || !w.had(d) || a == "" && b == "" // with neither it is eitherAddress's
+		})
+	}
 	if len(nulls) == 0 {
 		return f, false, nil
 	}
@@ -338,7 +355,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 			return f, false, err
 		}
 		for _, d := range devs {
-			if d[w.key] != nil {
+			if w.gives(d) {
 				f.devices = append(f.devices, d)
 			}
 		}
@@ -544,7 +561,7 @@ func (s *Source) stillStuck(ctx context.Context, p Profile) error {
 	if at.w.tag != "" {
 		q.Set(p.tagFilter, at.w.tag)
 	}
-	if _, devs, err := s.c.restList(ctx, q); err != nil || len(devs) != 1 || devs[0][at.w.key] == nil {
+	if _, devs, err := s.c.restList(ctx, q); err != nil || len(devs) != 1 || !at.w.gives(devs[0]) {
 		return nil
 	}
 	s.mu.Lock()
