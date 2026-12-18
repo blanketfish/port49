@@ -202,6 +202,9 @@ type Request struct {
 	// Sweep is the sweep this device was minted by, copied onto the permit
 	// record; nil for a mint by name (spec §13 decision 42 ruling 4).
 	Sweep *decision.Sweep
+	// Purpose is what the caller said the tokens are for, already cleaned for
+	// the log (the broker's loggedPurpose); copied onto the permit record.
+	Purpose string
 	// PerLoginMFA is the per-login requirement this mint was made under and
 	// the proof that covered it (the broker judged it); copied onto the
 	// permit record. Nil for a device with no requirement (decision 45
@@ -592,6 +595,7 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 		Mint:        &decision.Mint{TokenSHA256: hashes, TTLSeconds: int(ttl.Seconds()), BlobHash: r.BlobHash},
 		Policy:      r.Policy,
 		Sweep:       r.Sweep,
+		Purpose:     r.Purpose,
 		PerLoginMFA: r.PerLoginMFA,
 		IndexError:  idemErr})
 	return out, nil

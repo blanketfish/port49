@@ -97,7 +97,8 @@ func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 	const devices = "  - {name: a, platform: arista_eos, addresses: [10.20.0.1]}\n" +
 		"  - {name: b, platform: arista_eos, addresses: [10.20.0.2]}\n" +
 		"  - {name: tls-7, platform: arista_eos, addresses: [10.20.0.70], transport: tls}\n" +
-		"  - {name: tls-8, platform: arista_eos, addresses: [10.20.0.80], transport: tls}\n"
+		"  - {name: tls-8, platform: arista_eos, addresses: [10.20.0.80], transport: tls}\n" +
+		"  - {name: Key West 1, platform: arista_eos, addresses: [10.20.0.90], transport: tls}\n"
 	hidden := platform.HideSecrets("Key West 1")
 	for _, c := range []struct {
 		what       string
@@ -119,6 +120,13 @@ func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 			"inventory. Check that they connect over TLS before you retire the key.\n"},
 		{"one moved to TLS from the current version", []decision.Record{keyUse(at, "a", "", 3), keyUse(at, "b", "", 3),
 			keyUse(at, "tls-7", "", 3)}, "", ""},
+		{"one moved to TLS, its name hidden", []decision.Record{keyUse(at, "a", "", 3), keyUse(at, "b", "", 3),
+			keyUse(at, hidden, "10.20.0.90", 2)}, "", "port49 keys status: 1 device on an old key version is set to TLS in the " +
+			"inventory. Check that it connects over TLS before you retire the key.\n"},
+		{"no device now fits, and one on TLS may have been renamed", []decision.Record{keyUse(at, "a", "", 3),
+			keyUse(at, "b", "", 3), keyUse(at, "Key West 1", "", 3), keyUse(at.Add(-time.Hour), hidden, "10.20.9.9", 2)}, "",
+			"port49 keys status: an old key version counts as in use by a device this list can't name. Run this without " +
+				"--list to see it.\n"},
 		{"one is, and one moved to TLS", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
 			keyUse(at, "tls-7", "", 2)}, "", oneOld + "port49 keys status: 1 more is set to TLS in the inventory. Check that it " +
 			"connects over TLS before you retire the key.\n"},
