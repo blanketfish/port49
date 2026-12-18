@@ -33,7 +33,7 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 		// M3: YAML keys.
 		{"an unknown field", "roles:\n  - {name: r, \"snmp-server community Hunter2\": x}\n" + subjOK,
 			"line 2: an unknown field"},
-		{"a duplicate key", "roles:\n  - {name: r, Hunter2: x, Hunter2: y}\n" + subjOK, "line 2: a mapping key"},
+		{"a duplicate key", "roles:\n  - {name: r, Hunter2: x, Hunter2: y}\n" + subjOK, "line 2: this key is already set at line 2"},
 		// Task 11 re-review m5, m6: a tagged scalar and an alias quote the
 		// value too.
 		{"a tagged scalar", "roles:\n  - {name: r, deny: [!!int \"snmp-server community Hunter2\"]}\n" + subjOK,
@@ -50,7 +50,7 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 		{"a custom tag in keys", roleOK + subjOK + "keys:\n  k:\n    current: !Hunter2 x\n",
 			"cannot decode a value with a custom tag"},
 		{"a backtick in keys", roleOK + subjOK + "keys:\n  k:\n    current: Hunt`er2-pasted-here\n",
-			"cannot unmarshal a !!str value"},
+			"found text where a different kind of value belongs"},
 		{"a subject's enable", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, " +
 			"enable: Hunter2, token_ttl: 60s}\n", `subject "s": enable must be none, auto or token`},
 		{"a subject's api right", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, " +

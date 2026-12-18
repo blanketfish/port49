@@ -157,8 +157,9 @@ func checkTLSListener(y *tlsListenerYAML, listen string) (*TLSListenerConfig, er
 		return nil, fmt.Errorf("config: %s.reload_interval must be between 10s and 1h; got %s", key, t.ReloadInterval)
 	}
 	if t.CertificateStatus == nil {
-		return nil, fmt.Errorf("config: %s.certificate_status is required (RFC 9887 §3.4 requires revocation "+
-			"checking): name crls or an ocsp block, or set disabled: true", key)
+		return nil, fmt.Errorf("config: %s.certificate_status is required: set crls or ocsp, which say whether a "+
+			"device's certificate was revoked (RFC 9887 §3.4 requires the check). disabled: true checks neither, so a "+
+			"device whose certificate was revoked can still connect; use it only for a trial", key)
 	}
 	if len(t.CertificateStatus.CRLs) > 0 {
 		if t.StateDir == "" {

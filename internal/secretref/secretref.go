@@ -27,6 +27,11 @@ const (
 	SchemeFile = "file"
 )
 
+// envFix recommends a file first: `systemctl show` gives a unit's Environment= to any local user.
+// It says the same secret, because a new encryption key cannot read what is stored.
+const envFix = "use file:/absolute/path, naming a file that holds the same secret and that only the service can read, or " +
+	"set the variable for the service. Any local user can read an Environment= line in a systemd unit"
+
 // Ref is a parsed secret_ref. Name is the variable for env:, the absolute
 // path for file:.
 type Ref struct{ Scheme, Name string }
@@ -49,8 +54,8 @@ var (
 	// An env: error names no variable: a secret pasted where a name goes
 	// parses as one, and the operator has the name in their own file, at the
 	// key the caller puts first (plan 6a Task 15).
-	errEnvUnset = errors.New("the environment variable it names is not set")
-	errEnvEmpty = errors.New("the environment variable it names is empty")
+	errEnvUnset = errors.New("names an environment variable that is not set for this process; " + envFix)
+	errEnvEmpty = errors.New("names an environment variable that is empty; " + envFix)
 	errShape    = errors.New("is not a secret reference: write env:NAME or file:/absolute/path")
 	maxRefLen   = 1024
 )

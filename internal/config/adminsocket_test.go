@@ -9,8 +9,8 @@ import (
 )
 
 // adminSocketRefusal is spec §12's line for the removed key.
-const adminSocketRefusal = "admin_socket was removed: admin operations go over the broker API with a security " +
-	"key press (spec §5.1.6); delete the key"
+const adminSocketRefusal = "admin_socket was removed: admin commands such as `port49 revoke` now go to the broker " +
+	"and need a security key press; delete the line"
 
 // admin_socket is refused by name in both files, with one line and no
 // alias: before beta a removed key is an error, never a warning.

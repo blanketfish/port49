@@ -105,7 +105,7 @@ func Check(sets map[string]Set, raw []byte) (map[string]Set, error) {
 		}
 		if ks.Current.RetireAfter != "" {
 			return nil, fmt.Errorf("key %s: current version %d has retire_after; current is what devices "+
-				"are provisioned with, so retire it by making another version current (spec §10)", ref, ks.Current.Version)
+				"are provisioned with, so retire it by making another version current", ref, ks.Current.Version)
 		}
 		for _, v := range ks.Retired {
 			if v.RetireAfter != "" {

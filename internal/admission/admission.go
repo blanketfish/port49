@@ -175,7 +175,8 @@ func Validate(devices []Device) error {
 			return fmt.Errorf("admission: a device with addresses %v has no name; give every device a unique name", d.Addresses)
 		}
 		if named[d.Name] {
-			return fmt.Errorf("admission: two devices are both named %q; device names are token namespaces and must be unique", d.Name)
+			return fmt.Errorf("admission: two devices are both named %q; a login token is issued for a device by "+
+				"its name, so a token for one would work on the other: rename one of them", d.Name)
 		}
 		named[d.Name] = true
 	}
@@ -288,8 +289,8 @@ func pinRefusal(d Device) string {
 		return ""
 	}
 	return "pins a key_ref that is not a valid key_ref name (" + KeyRefShapeRule + ") or is the reserved name " +
-		ReservedKeyRef + ", so it fails closed; " +
-		"the pin is not shown, since it may be a secret pasted there (spec §10)"
+		ReservedKeyRef + ", so port49d refuses its connections; " +
+		"the pin is not shown, since it may be a secret pasted there"
 }
 
 // Resolve is one device's admission from its record and the key groups: its
@@ -317,7 +318,7 @@ func Resolve(d Device, groups []KeyGroup) Resolved {
 	case err != nil:
 		r.Refused, r.Refusal = strings.TrimPrefix(err.Error(), "admission: "), RefusedTie
 	case as.KeyRef == "":
-		r.Refused, r.Refusal = "matches no key group, so no key admits it (spec §10)", RefusedNoGroup
+		r.Refused, r.Refusal = "matches no key group, so port49d has no shared key for it", RefusedNoGroup
 	default:
 		r.KeyRef = as.KeyRef
 	}
@@ -489,8 +490,7 @@ func decodeFile(raw []byte, at string) (fileInventory, error) {
 	if err := dec.Decode(&f); err != nil && err != io.EOF {
 		// A line and a category, never the file's text: a record's key_ref
 		// pin is where a secret gets pasted (yamlfault).
-		return f, fmt.Errorf("admission: %s%w; check the key spelling against the inventory schema", at,
-			yamlfault.Of(err))
+		return f, fmt.Errorf("admission: %s%w; %s", at, yamlfault.Of(err), yamlfault.Fix(err))
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return f, fmt.Errorf("admission: %s%w; the inventory is one document", at, err)

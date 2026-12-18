@@ -33,6 +33,7 @@ import (
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/version"
 )
 
@@ -127,7 +128,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	cert, anchor, err := broker.LoadTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile)
 	if err != nil {
 		// LoadTLS's errors name the file at fault; its prefix is the broker's.
-		return fmt.Errorf("TLS: %s", strings.TrimPrefix(err.Error(), "broker: "))
+		return fmt.Errorf("TLS files (tls_cert_file %s, tls_key_file %s, client_ca_file %s): %s", cfg.TLSCertFile,
+			cfg.TLSKeyFile, cfg.ClientCAFile, strings.TrimPrefix(err.Error(), "broker: "))
 	}
 	// The webhook's certificate: the API's, or its own (decision 31), read
 	// before any listener opens.
@@ -187,7 +189,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	// (final review I3). Its address is said at once for the same reason.
 	mln, err := net.Listen("tcp", cfg.MetricsListen)
 	if err != nil {
-		return fmt.Errorf("metrics_listen %s: %w", cfg.MetricsListen, err)
+		return listenfault.Refused("port49-inventory", "metrics_listen", cfg.MetricsListen, err)
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
@@ -228,7 +230,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		stopMetrics()
-		return fmt.Errorf("listen %s: %w", cfg.Listen, err)
+		return listenfault.Refused("port49-inventory", "listen", cfg.Listen, err)
 	}
 	apiErr := make(chan error, 1)
 	go func() { apiErr <- srv.ServeTLS(broker.Limit(ln, maxConns), "", "") }()
@@ -247,7 +249,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			srv.Close()
 			<-apiErr
 			stopMetrics()
-			return fmt.Errorf("webhook_listen %s: %w", cfg.WebhookListen, err)
+			return listenfault.Refused("port49-inventory", "webhook_listen", cfg.WebhookListen, err)
 		}
 		deb := inventory.NewDebouncer(cfg.WebhookSources(), webhookSettle, webhookGap,
 			func(_ context.Context, name string) { syncNow("webhook", name) })

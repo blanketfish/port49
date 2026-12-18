@@ -152,7 +152,7 @@ func TestLoadRefusesByName(t *testing.T) {
 	for _, tt := range []struct{ name, yaml, want string }{
 		{"a platform set this binary does not ship", "platform_set: 1.4.0\n" + roleOK + subjOK, "it ships 1.0.0"},
 		{"a null max_session_age", "roles:\n  - {name: r, max_session_age: null}\n" + subjOK, `role "r": max_session_age is null`},
-		{"an unknown key", scopeOK + roleOK + subjOK + "gratns: []\n", "line 7: an unknown field in type policy.file"},
+		{"an unknown key", scopeOK + roleOK + subjOK + "gratns: []\n", "line 7: an unknown field; check the key's spelling and indentation"},
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
 			"acknowledge: [{role: r, rule: x, platform: arista_eos, field: supports, reason: y}]\n", "one of the two"},
 		{"an acknowledgment of no adapter key", scopeOK + roleOK + subjOK +
@@ -165,7 +165,7 @@ func TestLoadRefusesByName(t *testing.T) {
 			strings.Repeat("0", 64) + ", reason: y}]\n", "one of the two"},
 		{"a second document", scopeOK + roleOK + subjOK + grantOK + "---\nscopes: []\n", "one YAML document"},
 		{"an empty file", "", "declares no subjects"},
-		{"a duration with no unit", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60}\n", "need a unit"},
+		{"a duration with no unit", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60}\n", "found a number where a duration with its unit, such as 60s, belongs"},
 		{"a level missing a reserved name", "privilege_levels: [{name: readonly}, {name: admin}]\n" + subjOK, "must list operator"},
 		{"a reserved level with a parent", "privilege_levels: [{name: readonly, parent: admin}, {name: operator}, {name: admin}]\n" + subjOK, "reserved"},
 		{"an undeclared parent", "privilege_levels: [{name: readonly}, {name: x, parent: y}, {name: operator}, {name: admin}]\n" + subjOK, "parent \"y\""},
@@ -546,8 +546,8 @@ func TestALoadErrorQuotesNoRuleText(t *testing.T) {
 		{"a non-trailing **", `permit: ["crypto psk ** Hunter2"]`, `role "r": permit #1: term 3: `},
 		{"a pipe permit", `pipe: {permit: ["include /^Hunter2$/"]}`,
 			`role "r": pipe #1: term 2 is a regex that is one word`},
-		{"a string where a list goes", `deny: "snmp-server community Hunter2"`, "cannot unmarshal"},
-		{"a short string where a list goes", `deny: Hunter2`, "cannot unmarshal"},
+		{"a string where a list goes", `deny: "snmp-server community Hunter2"`, "found text where a list belongs"},
+		{"a short string where a list goes", `deny: Hunter2`, "found text where a list belongs"},
 	} {
 		_, err := Parse([]byte("roles:\n  - {name: r, "+tt.yaml+"}\n"+subjOK), env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(strings.ToLower(err.Error()), "hunt") {

@@ -484,7 +484,8 @@ func TestARefusalIsOneLine(t *testing.T) {
 	rig.write(t, strings.Replace(minimalPolicy, "token_ttl: 60s", "token_ttl: nope", 1))
 	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
 	out := strings.TrimSuffix(rig.out.String(), "\n")
-	if strings.Contains(out, "\n") || !strings.Contains(out, "refused;") || !strings.Contains(out, "cannot unmarshal") {
+	if strings.Contains(out, "\n") || !strings.Contains(out, "refused;") ||
+		!strings.Contains(out, "found text where a duration with its unit, such as 60s, belongs") {
 		t.Fatalf("stderr: %q", rig.out.String())
 	}
 }
