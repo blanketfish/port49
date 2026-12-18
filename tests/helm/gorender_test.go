@@ -165,11 +165,12 @@ func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 			}
 			return v, nil
 		},
-		"contains": func(sub, s string) bool { return strings.Contains(s, sub) },
-		"printf":   fmt.Sprintf,
-		"add":      func(a, b int) int { return a + b },
-		"fail":     func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
-		"list":     func(v ...any) []any { return v },
+		"contains":  func(sub, s string) bool { return strings.Contains(s, sub) },
+		"hasPrefix": func(prefix, s string) bool { return strings.HasPrefix(s, prefix) },
+		"printf":    fmt.Sprintf,
+		"add":       func(a, b int) int { return a + b },
+		"fail":      func(msg string) (string, error) { return "", fmt.Errorf("%s", msg) },
+		"list":      func(v ...any) []any { return v },
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
