@@ -678,9 +678,10 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The default enable list only: a console list (`aaa authentication enable console local`) is its own line.
 		var found []string
 		for _, line := range strings.Split(string(b), "\n") {
-			if strings.HasPrefix(line, "aaa authentication enable") {
+			if strings.HasPrefix(line, "aaa authentication enable default") {
 				found = append(found, strings.TrimSpace(line))
 			}
 		}
@@ -688,12 +689,12 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 			t.Fatalf("%s: %d enable lines, want 1", name, len(found))
 		}
 		for _, p := range platforms {
-			if got := l96EnableLine(p, "old"); got != found[0] {
-				t.Fatalf("%s on %s: OLD is %q, the file has %q", name, p, got, found[0])
+			// The files now ship NEW; OLD is the harness's own measured contrast, no longer a shipped line.
+			if got := l96EnableLine(p, "new"); got != found[0] {
+				t.Fatalf("%s on %s: NEW is %q, the file has %q", name, p, got, found[0])
 			}
-			// Task 7 pins NEW to the files once they change; until then NEW must at least be OLD minus its last method.
-			if nw := l96EnableLine(p, "new"); nw != "aaa authentication enable default group port49" {
-				t.Fatalf("%s: NEW is %q", p, nw)
+			if old := l96EnableLine(p, "old"); !strings.HasPrefix(old, found[0]+" ") {
+				t.Fatalf("%s on %s: OLD %q is not NEW plus a local method", name, p, old)
 			}
 		}
 	}

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 const labKey = "lab-only-key-0123456789"
@@ -381,6 +383,59 @@ func TestTheXRTLSReferenceKeepsTheRootOnItsOwnTrustpoint(t *testing.T) {
 	all := joined(t, "cisco_iosxr", "tls", ".cfg")
 	if !strings.Contains(all, "crypto ca trustpoint port49-root") {
 		t.Error("no separate root trustpoint (L73 authenticated the root apart from the intermediate)")
+	}
+}
+
+// The enable list ends at `group port49` (spec §5.6, L96): a local method after it lets a port49 user who knows
+// the device's enable secret reach privileged mode, without port49's checks, while port49d answers ERROR.
+func TestNoReferenceFallsBackOnEnable(t *testing.T) {
+	const want = "aaa authentication enable default group port49"
+	each(t, func(t *testing.T, name, transport, ext string) {
+		n := 0
+		for _, l := range commands(t, name, transport, ext) {
+			if l = strings.TrimSpace(l); strings.HasPrefix(l, "aaa authentication enable default") {
+				n++
+				if l != want {
+					t.Errorf("the enable list is %q, want %q", l, want)
+				}
+			}
+		}
+		if (name == "arista_eos" || name == "cisco_iosxe") && n != 1 {
+			t.Errorf("%d default enable lines, want 1", n)
+		}
+	})
+}
+
+// A reference file is what an operator pastes, so port49's own configuration check must find nothing in it.
+// The check reads a running configuration, which has no comments: the rendered commands are fed to it.
+func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
+	sets := platform.Sets()
+	set, ok := platform.Set(sets[len(sets)-1])
+	if !ok {
+		t.Fatal("no newest platform set")
+	}
+	checked := 0
+	each(t, func(t *testing.T, name, transport, ext string) {
+		d, ok := set[name]
+		if !ok {
+			t.Skipf("%s has no adapter in set %s", name, sets[len(sets)-1])
+		}
+		lines, err := Render(name, transport, labValues(), labKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg := []byte(strings.Join(lines, "\n") + "\n")
+		_, findings, err := d.ReadConfig(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range findings {
+			t.Errorf("line %d %q: %s", f.Line, f.Text, f.Says)
+		}
+		checked++
+	})
+	if checked < 4 {
+		t.Errorf("only %d reference files were checked", checked)
 	}
 }
 
