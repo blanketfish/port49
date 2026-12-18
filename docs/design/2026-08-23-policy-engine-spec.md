@@ -12293,6 +12293,25 @@ right and no roots says so at start (ruling 15 of decision 54, now pinned by a s
 later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
 verify, until L60 cell (c) closes (decision 45 ruling 12 stays provisional on L60).
 
+**64. The reference enable list ends at `group port49`; the console lines are AWAITING RYAN'S RULING** (L96, closed
+2026-12-18). Ruling 1, made on the measurements and not awaiting anything: the IOS XE and EOS references (plain TCP and
+TLS) carry `aaa authentication enable default group port49` with no local method, as §5.6 already said. Break-glass
+reaches level 15 over SSH without a local enable method, so the method only gave a port49 user who knew the device's
+enable secret a way to privileged mode without port49's checks when port49d was stopped (IOS XE) or answering ERROR
+(EOS). A test (`TestNoReferenceFallsBackOnEnable`) holds every reference to the line, and another
+(`TestReferencesPassTheirOwnConfigChecks`) feeds each reference to its adapter's own `check-config` and expects no
+finding.
+
+Ruling 2, **awaiting Ryan**: with that list, break-glass on the console stays unprivileged (level 1) whatever port49d
+is doing (L96). The branch ships, in a commit of its own so another ruling is a small change, the console lines L96
+measured: IOS XE candidate B (the console's own `aaa authorization` exec and commands lists from the local database,
+so each local account keeps its own level) and EOS candidate EL (`aaa authentication enable console local` and
+`aaa authentication login console local`, which needs the switch's own enable secret, set by hand and never shipped).
+Not measured: what EOS `enable` does on the console with no enable secret set (the lab always set one), and the
+paste order on a live console session. Alternatives measured and not shipped: IOS XE candidate A (`privilege level 15`
+on the console line, which gives every local account level 15, a level-1 account too); EOS candidates ES
+(`aaa authorization serial-console`, which fails during ERROR) and EC (which fails with port49d up).
+
 ---
 
 ## 14. Required test assertions
