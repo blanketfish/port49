@@ -4028,6 +4028,16 @@ devices is therefore the usual one-address-on-two-devices refusal, and a key gro
 at load.</p>
 <p><code>attributes:</code> are the free keys that policy scopes match on, such as <code>site</code> and <code>role</code>. A scope that matches an
 attribute the device lacks is decided by the scope's <code>on_missing:</code> (<a href="../policy/">Policy</a>).</p>
+<details class="info">
+<summary>When port49 hides part of a device's name</summary>
+<p>A word such as <code>key</code>, <code>psk</code> or <code>bearer</code> inside a name often comes before a secret, so port49 prints what follows it
+as <code>«redacted»</code>: <code>PSK modem rack 1</code> reads <code>PSK «redacted» «redacted» «redacted»</code>. The device works as before.
+<code>check-config</code> and a start name each such device or platform and its line, ten at most. With <code>port49-inventory</code> there
+is no line, so they give the device's address. A reload names only the new ones. The policy's scopes, roles, subjects
+and privilege levels get the same notice.</p>
+<p>If the name holds no secret, do nothing. If it does, change that secret first, then rename the device: the log can
+still hold the whole name.</p>
+</details>
 <p>port49d re-reads the file at SIGHUP and on the policy watch ticker (<a href="../../reference/config/port49d/#broker-policy_watch_interval"><code>broker.policy_watch_interval</code></a>, or
 <a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> with no <code>broker:</code> block; 5s by default). A change loads once two reads in a row agree, so an
 edit takes effect within two intervals. Write the file to a new name, then rename it. A file that does not load, or is
