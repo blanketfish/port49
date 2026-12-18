@@ -45,7 +45,7 @@ view gets with every permission the connector needs, without each in turn, and w
 With every permission in the table, each read without `?depth=1` equals the superuser's, before and after the single
 removals, but for the count of running workers in `/api/status/` on 2.4.43 and 3.2.6. With `?depth=1` the token gets less
 of the device type and the cluster type, whose permissions it was never given. A `PATCH` of a device is refused with 403.
-Each removal and each grant was answered 200.
+Making each permission was answered 201, and turning it off and on again 200.
 
 Without one permission, over GraphQL. The HTTP status is 200 and there is no error in every row:
 
@@ -66,8 +66,8 @@ Without one permission, over GraphQL. The HTTP status is 200 and there is no err
 
 Over REST without `?depth=1`, the lists of devices, virtual machines, clusters, locations and location types answer 403
 without their own permission. **No other permission changes them:** a device without `dcim.platform` still gives the
-platform's id. With `?depth=1` on 2.4.43 and 3.2.6, an object the token may not view arrives as `{id, object_type, url}`,
-without its name.
+platform's id. With `?depth=1` on 2.4.43 and 3.2.6, an object the token may not view arrives as
+`{id, object_type, url, display}`: `name` (or `address`) is missing, but `display` still shows it.
 
 With no permission at all, every GraphQL list is empty without an error, and every REST list answers 403.
 

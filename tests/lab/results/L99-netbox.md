@@ -38,7 +38,7 @@ permission the connector needs, without each in turn, and with none (spec §15, 
 ## Observation: the view-only token
 
 With every permission in the table, each read equals the superuser's, before and after the single removals. A `PATCH` of a
-device is refused with 403. Each removal and each grant was answered 200.
+device is refused with 403. Making each permission was answered 201, and turning it off and on again 200.
 
 Without one permission, over GraphQL. The HTTP status is 200 in every row:
 
