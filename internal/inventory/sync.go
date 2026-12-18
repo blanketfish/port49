@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -121,7 +122,7 @@ type Syncer struct {
 	current atomic.Pointer[Published]
 	// said is the last refusal, or failure that is no source's, said, so each is said once.
 	said string
-	// failing is each source whose last fetch failed, and why, as last said: another source that works must not
+	// failing is each source whose last fetch failed, and why, as last said but for localAddr: another source that works must not
 	// clear the gauge or hide the line.
 	failing map[string]string
 	// refusedBy is the sources to read again for a refusal in force, and unsourced is a failure or a refusal in force that no
@@ -889,6 +890,10 @@ func (s *Syncer) worked(name string) {
 	fmt.Fprintf(s.Log, "port49-inventory: source %s can be read again\n", name)
 }
 
+// localAddr is this host's end of a connection in a network error, as in "read tcp 10.0.0.5:40001->10.0.0.9:443". Its
+// port differs at every try, which makes no failure a new one.
+var localAddr = regexp.MustCompile(`(\[[0-9A-Fa-f:.%\w-]+\]|[0-9.]+):\d+->`)
+
 // say writes what a sync did: a publication in full, a refusal or failure
 // once per distinct reason, and an unchanged sync only when it ends one.
 func (s *Syncer) say(trigger string, res Result) {
@@ -929,7 +934,7 @@ func (s *Syncer) say(trigger string, res Result) {
 	default:
 		key, last := res.Outcome+"\x00"+res.Reason, s.said
 		if res.source != "" {
-			key, last = res.Reason, s.failing[res.source]
+			key, last = localAddr.ReplaceAllString(res.Reason, ""), s.failing[res.source]
 		}
 		if key != last {
 			if res.source == "" {

@@ -432,6 +432,35 @@ func TestASourceThatWorksDoesNotHideOneThatFails(t *testing.T) {
 	}
 }
 
+// Each reset connection has a local port of its own in its error, and one outage is still one line. Another cause, or
+// another server, is said.
+func TestAnErrorWithAnotherLocalPortIsTheSameFailure(t *testing.T) {
+	rig, _, syncOne, _ := twoSources(t)
+	rig.sync(t)
+	for _, c := range []struct {
+		err  string
+		said bool
+	}{
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40001->10.0.0.9:443: read: connection reset by peer", true},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40002->10.0.0.9:443: read: connection reset by peer", false},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40003->10.0.0.9:443: i/o timeout", true},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40004->10.0.0.8:443: i/o timeout", true},
+		{"read tcp [2001:db8::5]:40005->[2001:db8::9]:443: i/o timeout", true},
+		{"read tcp [2001:db8::5]:40006->[2001:db8::9]:443: i/o timeout", false},
+		{"read tcp [fe80::5%eth0]:40007->[fe80::9%eth0]:443: i/o timeout", true},
+		{"read tcp [fe80::5%eth0]:40008->[fe80::9%eth0]:443: i/o timeout", false},
+		{"lookup netbox on 127.0.0.53:53: read udp 127.0.0.1:40009->127.0.0.53:53: i/o timeout", true},
+		{"lookup netbox on 127.0.0.53:53: read udp 127.0.0.1:40010->127.0.0.53:53: i/o timeout", false},
+	} {
+		rig.out.Reset()
+		rig.src.err = errors.New(c.err)
+		syncOne("a")
+		if said := strings.Contains(rig.out.String(), "source a: "+c.err); said != c.said || !c.said && rig.out.Len() > 0 {
+			t.Errorf("%s\nsaid %q, want it said: %v", c.err, rig.out, c.said)
+		}
+	}
+}
+
 // The source that recovers is named whatever the sync does next, and an old refusal isn't said a second time.
 func TestASourceThatRecoversIsAlwaysNamed(t *testing.T) {
 	for name, change := range map[string]func(rig *syncRig, b *memSource){

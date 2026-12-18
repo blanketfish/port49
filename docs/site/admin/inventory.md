@@ -118,6 +118,7 @@ a newly racked device cannot be admitted for up to one `interval`.
 If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
 because a device may have moved from one to another. If two sources have the same device name, it reads those two.
+With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests.
 
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
 others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
