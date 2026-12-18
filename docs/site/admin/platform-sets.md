@@ -8,7 +8,7 @@ description: Pin a platform set in the policy and move the pin to a newer set as
 The shipped adapters say what each platform's reply looks like, which commands it sends and how its privilege is
 rendered. They come in numbered platform sets, and your policy pins one with `platform_set:`. A policy that pins none
 renders with `1.0.0` on every later binary, so upgrading port49 never changes what a policy renders. `port49 platform list`
-and `show` print the newest set unless you pass `--set` or the policy. Only `juniper_junos` differs between the sets.
+and `show` print the newest set unless you pass `--set` or the policy. Sets 1.1.0 to 1.3.0 change only `juniper_junos`; set 1.4.0 changes what `port49 devices check-config` reports for `arista_eos` and `cisco_iosxe`.
 
 | Set | What it adds |
 |---|---|
@@ -16,6 +16,7 @@ and `show` print the newest set unless you pass `--set` or the policy. Only `jun
 | `1.1.0` | Junos renders your command rules into the session reply (`command_projection: junos_regex`): permission bits with their reach, carve-outs and the smallest bits a grant needs. |
 | `1.2.0` | `rpc_entry_denies: ["junoscript **", "op **"]` on Junos: where a deny is the only guard beneath a sent bit, the reply adds them, closing the CLI's `xml-mode` and `op url` routes into a native RPC and that session's NETCONF. |
 | `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos: a reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
+| `1.4.0` | `check-config` on `arista_eos` and `cisco_iosxe` reports an enable list that ends in any method that is not port49's (`local`, `enable`, `line` or `none`), where 1.3.0 read only `local` and `enable`. On `arista_eos` it also reports a console enable list ending in `local` when the configuration sets no `enable password` or `enable secret`: with none, anyone who can log in on the console gets full access and is never asked for a password. |
 
 The [Junos page](devices/juniper-junos.md) lists the two images these were measured on and links each note.
 

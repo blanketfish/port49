@@ -18,8 +18,8 @@ func TestTheAdaptersReadTheLabConfigs(t *testing.T) {
 		checks         []int
 		says           string
 	}{
-		{"arista_eos", "eos-startup.cfg", []LocalAccount{{"breakglass", 16}}, []int{24}, "enable falls back to a local secret"},
-		{"cisco_iosxe", "iosxe-startup.cfg", []LocalAccount{{"breakglass", 50}}, []int{91}, "enable falls back to a local secret"},
+		{"arista_eos", "eos-startup.cfg", []LocalAccount{{"breakglass", 16}}, []int{24}, "the enable list ends in a method that is not port49's"},
+		{"cisco_iosxe", "iosxe-startup.cfg", []LocalAccount{{"breakglass", 50}}, []int{91}, "the enable list ends in a method that is not port49's"},
 		{"cisco_nxos", "nxos-startup.cfg", []LocalAccount{{"breakglass", 34}}, nil, ""},
 		{"juniper_junos", "vjunos-startup.conf", []LocalAccount{{"remote", 52}, {"breakglass", 56}}, []int{32},
 			"falls through to the local password"},
@@ -158,7 +158,7 @@ func TestTheSetsConfigIsTheFloor(t *testing.T) {
 	if !reflect.DeepEqual(got.LocalAccounts, []string{`^username\s+(\S+)`, `^user (\S+)`}) {
 		t.Errorf("local_accounts %q", got.LocalAccounts)
 	}
-	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped["arista_eos"]) {
+	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped140["arista_eos"]) {
 		t.Fatal("the floor under the set's own adapter is that adapter, and it shares nothing")
 	}
 }

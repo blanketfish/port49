@@ -24,6 +24,11 @@ type ConfigFinding struct {
 	Text  string
 	Says  string
 	Check int
+	// Absent is set where the check's finding stands on a line the
+	// configuration lacks (UnlessPresent): a capture that left that line out,
+	// `| section aaa` for one, would report a problem that is not there, so
+	// the caller says so instead of failing the device.
+	Absent bool
 }
 
 // ReadConfig reads a device's configuration text, as `show running-config`
@@ -43,9 +48,18 @@ func (d Dialect) ReadConfig(config []byte) ([]LocalAccount, []ConfigFinding, err
 		}
 	}
 	checks := make(map[*regexp.Regexp]int)
+	// unless[i] is the pattern of check i's UnlessPresent, and seen[i] whether
+	// any line matched it. Only the fact is kept: the line may be a password's.
+	unless := map[int]*regexp.Regexp{}
+	seen := map[int]bool{}
 	for i, c := range d.ConfigChecks {
 		if re, err := regexp.Compile(c.Match); err == nil {
 			checkRes, checks[re] = append(checkRes, re), i
+			if c.UnlessPresent != "" {
+				if ure, err := regexp.Compile(c.UnlessPresent); err == nil {
+					unless[i] = ure
+				}
+			}
 		}
 	}
 	err := eachLine(config, func(n int, line string) {
@@ -54,16 +68,24 @@ func (d Dialect) ReadConfig(config []byte) ([]LocalAccount, []ConfigFinding, err
 				accounts = append(accounts, LocalAccount{Name: m[1], Line: n})
 			}
 		}
+		for i, ure := range unless {
+			if !seen[i] && ure.MatchString(line) {
+				seen[i] = true
+			}
+		}
 		for _, re := range checkRes {
 			if re.MatchString(line) {
 				i := checks[re]
-				findings = append(findings, ConfigFinding{Line: n, Text: line, Says: d.ConfigChecks[i].Says, Check: i})
+				findings = append(findings, ConfigFinding{Line: n, Text: line, Says: d.ConfigChecks[i].Says, Check: i,
+					Absent: unless[i] != nil})
 			}
 		}
 	})
 	if err != nil {
 		return nil, nil, err
 	}
+	// A finding that stands on an absence stands only if the line never came.
+	findings = slices.DeleteFunc(findings, func(f ConfigFinding) bool { return f.Absent && seen[f.Check] })
 	return accounts, findings, nil
 }
 
@@ -198,6 +220,20 @@ var plainSays = map[string]string{
 		"port49 checking it. Before you take local or enable off the end of the list, confirm that your break-glass " +
 		"account reaches privileged mode without `enable`, both over SSH and on the console: with port49 down, " +
 		"expect `enable` not to work",
+	// Set 1.4.0's enable list check: every method word that is not port49's, with any number of groups before it.
+	`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: "the enable list ends " +
+		"in a method that doesn't go to port49 (local, enable, line or none), so someone who reaches enable that way " +
+		"gets the level port49 granted their username without port49 checking it, and with none, with no password " +
+		"at all. End the list at `group port49`, with no method after it. Before you take " +
+		"that method off the end of the list, confirm that your break-glass account reaches privileged mode without " +
+		"`enable`, both over SSH and on the console: with port49 down, expect `enable` not to work, and on the " +
+		"console it works only with the reference file's console lines in place",
+	// Set 1.4.0's console check, which needs the enable password line to be absent (UnlessPresent).
+	`^aaa authentication enable console .*\blocal\s*$`: "the console's enable list ends in local and the " +
+		"configuration sets no enable password, so anyone who can log in on the console gets full access and is " +
+		"never asked for a password. Set the switch's own enable password now, with a value only you know, and keep " +
+		"a session open while you do. If this is still reported after you set it, the capture left the line out: " +
+		"check the whole `show running-config`",
 	`authentication-order .*\bpassword\b`: "this line lists password in an authentication-order. If it is `system " +
 		"authentication-order`, a user port49 denies can still log in with a local password. Check that your " +
 		"break-glass account has a password set, then run `delete system authentication-order` and then `set " +
@@ -275,9 +311,15 @@ func RedactConfigCheck(rules []Redaction, c ConfigCheck) ConfigCheck {
 	if ShippedConfigCheck(c) {
 		return c
 	}
-	out := ConfigCheck{Match: c.Match, Says: RedactProse(rules, c.Says)}
+	out := ConfigCheck{Match: c.Match, Says: RedactProse(rules, c.Says), UnlessPresent: c.UnlessPresent}
 	if !ShippedConfigMatch(c.Match) {
 		out.Match = RedactProse(rules, c.Match)
+	}
+	// A block's unless_present names a line that may be a password's.
+	if c.UnlessPresent != "" && !shippedBy(func(d Dialect) bool {
+		return slices.ContainsFunc(d.ConfigChecks, func(s ConfigCheck) bool { return s.UnlessPresent == c.UnlessPresent })
+	}) {
+		out.UnlessPresent = RedactProse(rules, c.UnlessPresent)
 	}
 	return out
 }
@@ -303,7 +345,7 @@ func shippedBy(has func(Dialect) bool) bool {
 func ShippedText(text string) bool {
 	return shippedBy(func(d Dialect) bool {
 		if slices.Contains(d.DeviceConfig, text) || slices.ContainsFunc(d.ConfigChecks, func(c ConfigCheck) bool {
-			return c.Match == text || c.Says == text
+			return c.Match == text || c.Says == text || c.UnlessPresent != "" && c.UnlessPresent == text
 		}) {
 			return true
 		}

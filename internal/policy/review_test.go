@@ -59,7 +59,9 @@ func TestServedUsernamesAreTheOnesAGrantReaches(t *testing.T) {
 // the checks takes none of them away, nor does a variant based_on the
 // platform; a platform no set ships has no floor.
 func TestConfigDialectKeepsTheSetsLines(t *testing.T) {
-	set, _ := platform.DialectFor("arista_eos")
+	// These policies pin no set, so they render with the unpinned one.
+	unpinned, _ := platform.Set(platform.UnpinnedSet)
+	set := unpinned["arista_eos"]
 	unsafe := "    device_config: [\"aaa authorization commands all default group port49 none\"]\n" +
 		"    config_checks: []\n    local_accounts: []\n"
 	for name, block := range map[string]string{
