@@ -201,7 +201,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why and what to do: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA."
+              summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_missing"
   - interval: 1m
     input_series:
@@ -211,6 +211,22 @@ tests:
       - eval_time: 10m
         alertname: port49_issuing_ca_missing
         exp_alerts: []
+  # The CA expires (at 20m) while the broker runs: the gauge is set at start and keeps the end time.
+  - interval: 1m
+    input_series:
+      - {series: "port49_issuing_ca_not_after_timestamp_seconds{instance=\"a\"}", values: "1200+0x40"}
+      - {series: "port49_issuing_ca_configured{instance=\"a\"}", values: "1+0x40"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: port49_issuing_ca_missing
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: port49_issuing_ca_missing
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "page"}
+            exp_annotations:
+              summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_missing"
   # port49_issuing_ca_expiring
   - interval: 1m
     input_series:
