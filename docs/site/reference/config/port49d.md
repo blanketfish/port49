@@ -36,10 +36,10 @@ It makes the start's own offline checks: the config, the inventory, the policy, 
 
 ```text
 port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
-port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")
-port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle
-port49d check-config: not checked (needs a bind): metrics_listen :9049, listen :49
-port49d check-config: 1 refusal, 3 not checked; a start would fail
+port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
+port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
+port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
+port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each refusal above
 ```
 
 A clean tree ends `0 refusals, N not checked; the offline checks pass`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.

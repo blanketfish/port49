@@ -37,7 +37,7 @@ func TestCheckServices(t *testing.T) {
 		"set system services extension-service request-response grpc", "set system services outbound-ssh client c",
 		"set system services frobnicate", "set services rest control", "set system services dhcp-local-server group g"} {
 		f, err := CheckServices(d, []byte(clean+line+"\n"))
-		if err != nil || len(f) != 1 || f[0].Text != line || !strings.Contains(f[0].Says, "only `system services ssh`") {
+		if err != nil || len(f) != 1 || f[0].Text != line || !strings.Contains(f[0].Says, "restricted user") {
 			t.Errorf("%s: %+v %v", line, f, err)
 		}
 	}
@@ -75,7 +75,6 @@ func TestCheckServicesBypasses(t *testing.T) {
 		"set system services netconf ssh port 830",
 		"set system services netconf rfc-compliant",
 		"set system services ftp",
-		"set system services SSH",
 		"set system services \"netconf\"",
 		"set system services \"ssh telnet\"",
 		"set \"system\" services netconf ssh",
@@ -101,7 +100,7 @@ func TestCheckServicesBypasses(t *testing.T) {
 		"  set system services netconf ssh",
 	} {
 		f, err := CheckServices(d, []byte(clean+line+"\n"))
-		if err != nil || len(f) != 1 || !strings.Contains(f[0].Says, "only `system services ssh`") {
+		if err != nil || len(f) != 1 || !strings.Contains(f[0].Says, "restricted user") {
 			t.Errorf("%q: %+v %v", line, f, err)
 		}
 	}
@@ -201,7 +200,7 @@ func TestCheckServicesBypasses(t *testing.T) {
 		"set logical-systems ls1 system services ssh sftp-server",
 	} {
 		f, err := CheckServices(d, []byte(clean+line+"\n"))
-		if err != nil || len(f) != 1 || !strings.Contains(f[0].Says, "only `system services ssh`") {
+		if err != nil || len(f) != 1 || !strings.Contains(f[0].Says, "restricted user") {
 			t.Errorf("%q: %+v %v", line, f, err)
 		}
 	}
@@ -241,11 +240,68 @@ func TestCheckServicesBypasses(t *testing.T) {
 	}
 }
 
+// Under set 1.2.0's entry deny the four services L59 measured the deny
+// closing pass, as NETCONF does: rest, xnm-clear-text, xnm-ssl and
+// outbound-ssh (tests/lab/results/L59-juniper_*.md; decision 44 ruling 6 as
+// amended 2026-12-17). Under set 1.1.0, which sends no entry deny, each still
+// fails.
+func TestCheckServicesPassesTheFourL59MeasuredUnderTheEntryDeny(t *testing.T) {
+	d := junosProjected(BitDeliveryUserPermissions)
+	d.RPCEntryDenies = []string{"junoscript **", "op **"}
+	const version = "set version 23.4R2-S2.1\n"
+	measured := []string{
+		"set system services rest http port 3000",
+		"set system services rest https server-certificate c",
+		"set services rest control",
+		"set system services xnm-clear-text",
+		"set system services xnm-ssl local-certificate c",
+		"set system services outbound-ssh client c",
+		"set logical-systems ls1 system services rest http",
+		"set routing-instances ri1 system services xnm-ssl",
+	}
+	for _, line := range measured {
+		if f, err := CheckServices(d, []byte(version+line+"\n")); len(f) != 0 || err != nil {
+			t.Errorf("1.2.0 %s: %+v %v", line, f, err)
+		}
+	}
+	set12, _ := Set("1.2.0")
+	if f, err := CheckServices(set12["juniper_junos"], []byte(version+measured[0]+"\n")); len(f) != 0 || err != nil {
+		t.Errorf("the shipped set 1.2.0: %+v %v", f, err)
+	}
+	set11, _ := Set("1.1.0")
+	for _, line := range measured {
+		if f, err := CheckServices(set11["juniper_junos"], []byte(version+line+"\n")); err != nil || len(f) != 1 {
+			t.Errorf("1.1.0 %s: %+v %v", line, f, err)
+		}
+	}
+}
+
+// Under set 1.2.0's entry deny the three services no lab cell measured,
+// xnm-ssh, web-management and extension-service, still fail wherever they
+// are written (decision 44 ruling 6).
+func TestCheckServicesStillFailsTheThreeUnmeasuredUnderTheEntryDeny(t *testing.T) {
+	d := junosProjected(BitDeliveryUserPermissions)
+	d.RPCEntryDenies = []string{"junoscript **", "op **"}
+	const version = "set version 23.4R2-S2.1\n"
+	for _, line := range []string{
+		"set system services xnm-ssh",
+		"set system services web-management https interface fxp0",
+		"set system services extension-service request-response grpc",
+		"set system extension-service application file a.py",
+		"set logical-systems ls1 system services Web-Management http",
+		"set routing-instances ri1 system services xnm-ssh",
+	} {
+		if f, err := CheckServices(d, []byte(version+line+"\n")); err != nil || len(f) != 1 || f[0].Text != line {
+			t.Errorf("%s: %+v %v", line, f, err)
+		}
+	}
+}
+
 // Under set 1.2.0's entry deny NETCONF, the non-RPC services entryServices
-// names and every ssh option pass; REST, J-Web, JET/gRPC, the XML API and
-// outbound-ssh, which no lab cell measured the deny closing, still fail
-// wherever they are written (decision 44 ruling 6). A group line is refused
-// as under set 1.1.0. Set 1.1.0 forbids NETCONF, set 1.2.0 does not.
+// names and every ssh option pass; J-Web, JET/gRPC and xnm-ssh, which no lab
+// cell measured the deny closing, still fail wherever they are written
+// (decision 44 ruling 6). A group line is refused as under set 1.1.0. Set
+// 1.1.0 forbids NETCONF, set 1.2.0 does not.
 func TestCheckServicesUnderTheEntryDeny(t *testing.T) {
 	for v, forbidden := range map[string]bool{"1.1.0": true, "1.2.0": false} {
 		set, ok := Set(v)
@@ -262,19 +318,14 @@ func TestCheckServicesUnderTheEntryDeny(t *testing.T) {
 		t.Fatalf("clean: %+v %v", f, err)
 	}
 	for _, line := range []string{
-		"set system services rest http port 3000",
-		"set services rest control",
 		"set system services web-management https interface fxp0",
 		"set system services extension-service request-response grpc",
 		"set system extension-service application file a.py",
 		"set system services xnm-ssh",
-		"set system services xnm-ssl",
-		"set system services xnm-clear-text",
-		"set system services outbound-ssh client c",
 		"set logical-systems ls1 system services Web-Management http",
 	} {
 		f, err := CheckServices(d, []byte(clean+line+"\n"))
-		if err != nil || len(f) != 1 || f[0].Line != 9 || f[0].Text != line || !strings.Contains(f[0].Says, "junoscript") {
+		if err != nil || len(f) != 1 || f[0].Line != 9 || f[0].Text != line || !strings.Contains(f[0].Says, "hasn't confirmed") {
 			t.Errorf("%s: %+v %v", line, f, err)
 		}
 	}
@@ -389,20 +440,19 @@ func TestCheckServicesAllowlistUnderTheEntryDeny(t *testing.T) {
 		"set system services dhcp-foo",
 		"set system services ftpx",
 		"set system services subscriber-management-helperx",
-		"set system services DNS",
 		`set system services "dns proxy"`,
 		"set logical-systems ls1 system services service-deployment",
 		"set tenants t1 system services service-deployment",
 	} {
 		f, err := CheckServices(d, []byte(version+line+"\n"))
-		if err != nil || len(f) != 1 || f[0].Line != 2 || f[0].Text != line || !strings.Contains(f[0].Says, "set 1.2.0") ||
-			strings.Contains(f[0].Says, "junoscript") {
+		if err != nil || len(f) != 1 || f[0].Line != 2 || f[0].Text != line || !strings.Contains(f[0].Says, "doesn't know whether") ||
+			strings.Contains(f[0].Says, "hasn't confirmed") {
 			t.Errorf("%s: %+v %v", line, f, err)
 		}
 	}
-	for _, line := range []string{"set system services rest http", "set services rest control"} {
+	for _, line := range []string{"set system services web-management http", "set services web-management control"} {
 		f, err := CheckServices(d, []byte(version+line+"\n"))
-		if err != nil || len(f) != 1 || f[0].Text != line || !strings.Contains(f[0].Says, "junoscript") {
+		if err != nil || len(f) != 1 || f[0].Text != line || !strings.Contains(f[0].Says, "hasn't confirmed") {
 			t.Errorf("%s: %+v %v", line, f, err)
 		}
 	}
@@ -469,7 +519,7 @@ func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 		"set logical-systems ls1 routing-instances ri1 system services service-deployment",
 		"set routing-instances ri1 logical-systems ls1 system services service-deployment",
 		"set tenants t1 routing-instances ri1 logical-systems ls1 system services service-deployment",
-		"set routing-instances ri1 system services rest http",
+		"set routing-instances ri1 system services web-management http",
 	} {
 		f, err := CheckServices(d12["juniper_junos"], []byte(version+line+"\n"))
 		if err != nil || len(f) != 1 || f[0].Line != 2 || f[0].Text != line {
@@ -489,5 +539,203 @@ func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 	capture := []byte(version + "set routing-instances ri1 system services ssh root-login deny\n")
 	if f, err := CheckServices(d11["juniper_junos"], capture); len(f) != 0 || err != nil {
 		t.Errorf("1.1.0 ssh under a routing instance: %+v %v", f, err)
+	}
+}
+
+// specJargon is wording an operator reading a finding cannot act on: the
+// spec's and the lab's own vocabulary (Ryan, 2026-12-18).
+var specJargon = []string{"lab cell", "project", "entry deny", "RPC", "decision ", "set 1.", "pin a set", "bind",
+	"subject at", "—"}
+
+// Each services finding says, in the operator's words, which service is on,
+// why it matters and what to do, naming the service it found (Ryan,
+// 2026-12-18): "REST is turned on. port49 hasn't confirmed that its
+// restrictions apply over REST, so a restricted user might get around them
+// there. Turn REST off."
+func TestCheckServicesFindingsArePlain(t *testing.T) {
+	const version = "set version 23.4R2-S2.1\n"
+	d11 := junosProjected(BitDeliveryLocalUserName)
+	d12 := junosProjected(BitDeliveryUserPermissions)
+	d12.RPCEntryDenies = []string{"junoscript **", "op **"}
+	for _, c := range []struct {
+		d    Dialect
+		line string
+		want []string
+	}{
+		{d11, "set system services netconf ssh", []string{"NETCONF is turned on. port49's command denies don't apply " +
+			"there, so a restricted user can run what a deny should have stopped, within their login class's " +
+			"permissions.", "manage the device over SSH, then turn NETCONF off by deleting it"}},
+		{d11, "set system services rest http", []string{"REST is turned on.", "might get around", "turn REST off"}},
+		{d11, "set system services frobnicate", []string{"`frobnicate` is turned on.", "turn `frobnicate` off"}},
+		{d11, "set system services ssh sftp-server", []string{"SSH option `sftp-server` is on.",
+			"Delete that option and leave SSH on", "no login you need depends on it"}},
+		{d11, "set system services telnet frobnicate", []string{"Telnet option `frobnicate` is on.",
+			"Delete that option and leave Telnet on"}},
+		{d11, `set system services ssh "a b"`, []string{"The SSH option on this line is on."}},
+		{d11, `set system services "dns proxy"`, []string{"The service on this line is turned on."}},
+		{d11, "set system services Hiddenéx", []string{"The service on this line is turned on."}},
+		{d12, "set system services web-management https", []string{"J-Web (`web-management`) is turned on. port49 " +
+			"hasn't confirmed that its restrictions apply over J-Web, so a restricted user might get around them " +
+			"there. Check that you can manage the device over SSH, then turn J-Web off by deleting it: a " +
+			"deactivated service still counts."}},
+		{d12, "set system services xnm-ssh", []string{"The XML API over SSH (`xnm-ssh`) is turned on.",
+			"turn the XML API over SSH off"}},
+		{d12, "set system services service-deployment", []string{"`service-deployment` is turned on",
+			"doesn't know whether", "turn it off", "add it to the allowed list"}},
+	} {
+		f, err := CheckServices(c.d, []byte(version+c.line+"\n"))
+		if err != nil || len(f) != 1 {
+			t.Errorf("%s: %+v %v", c.line, f, err)
+			continue
+		}
+		for _, w := range c.want {
+			if !strings.Contains(f[0].Says, w) {
+				t.Errorf("%s: %q lacks %q", c.line, f[0].Says, w)
+			}
+		}
+		for _, j := range specJargon {
+			if strings.Contains(f[0].Says, j) {
+				t.Errorf("%s: %q says %q", c.line, f[0].Says, j)
+			}
+		}
+	}
+}
+
+// A line outside `system services` is matched only by a word in it, which may
+// be a name the operator chose: a firewall filter or a user named rest. The
+// finding says what it saw and gives the advice for each case, never that the
+// service is on or that the line must go (review I2).
+func TestCheckServicesSaysWhatAMatchedWordMightBe(t *testing.T) {
+	for set, word := range map[string][]string{
+		"1.1.0": {"rest", "web-management"},
+		"1.2.0": {"web-management"},
+		"1.3.0": {"web-management"},
+	} {
+		s, _ := Set(set)
+		for _, w := range word {
+			for _, line := range []string{
+				"set firewall family inet filter " + w + " term a then reject",
+				"set system login user " + w + " class p49-remote",
+				"set services " + w + " control",
+			} {
+				f, err := CheckServices(s["juniper_junos"], []byte("set version 1\n"+line+"\n"))
+				if err != nil || len(f) != 1 {
+					t.Errorf("%s %s: %+v %v", set, line, f, err)
+					continue
+				}
+				says := f[0].Says
+				if !strings.HasPrefix(says, "This line contains the word `"+w+"`, which can turn on ") ||
+					!strings.Contains(says, "If it is only a name you chose, rename it") {
+					t.Errorf("%s %s: %q", set, line, says)
+				}
+				for _, no := range []string{"Remove it", "is turned on", "is configured"} {
+					if strings.Contains(says, no) {
+						t.Errorf("%s %s: %q says %q", set, line, says, no)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A service or option the check allows, spelled with capitals Junos never
+// prints, still fails: the capture was edited. The finding says to capture
+// again, and never to turn the operator's own SSH off (review I3).
+func TestCheckServicesSaysACapitalizedServiceWasEdited(t *testing.T) {
+	for set, lines := range map[string][]string{
+		"1.1.0": {"SSH", "Telnet connection-limit 5", "ssh Root-Login deny"},
+		"1.2.0": {"SSH", "TELNET", "REST http", "Netconf ssh", "DNS"},
+		"1.3.0": {"SSH", "TELNET", "REST http"},
+	} {
+		s, _ := Set(set)
+		for _, l := range lines {
+			line := "set system services " + l
+			f, err := CheckServices(s["juniper_junos"], []byte("set version 1\n"+line+"\n"))
+			if err != nil || len(f) != 1 {
+				t.Errorf("%s %s: %+v %v", set, line, f, err)
+				continue
+			}
+			says := f[0].Says
+			if !strings.Contains(says, "so this capture was edited") || !strings.Contains(says, ConfigCapture) ||
+				strings.Contains(says, "off") || strings.Contains(strings.ToLower(says), "delet") {
+				t.Errorf("%s %s: %q", set, line, says)
+			}
+		}
+	}
+}
+
+// Under set 1.1.0 the five services a later set passes get a second remedy,
+// the move to it; no other service does, since the move would not pass it
+// (review I4).
+func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
+	s11, _ := Set("1.1.0")
+	s13, _ := Set("1.3.0")
+	for _, svc := range []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh", "xnm-ssh",
+		"web-management", "extension-service", "dhcp-local-server", "ftp", "service-deployment"} {
+		capture := []byte("set version 1\nset system services " + svc + "\n")
+		f, err := CheckServices(s11["juniper_junos"], capture)
+		if err != nil || len(f) != 1 {
+			t.Errorf("%s: %+v %v", svc, f, err)
+			continue
+		}
+		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to 1.3.0")
+		want := slices.Contains([]string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}, svc)
+		if offers && !strings.Contains(f[0].Says, "--write changes only the policy file: review and deploy the "+
+			"policy, because the device is covered only after that") {
+			t.Errorf("%s: does not say the policy must be deployed: %q", svc, f[0].Says)
+		}
+		if offers != want {
+			t.Errorf("%s: offers the newer set %v, want %v: %q", svc, offers, want, f[0].Says)
+		}
+		if after, err := CheckServices(s13["juniper_junos"], capture); offers && (err != nil || len(after) != 0) {
+			t.Errorf("%s: offered set 1.3.0, which does not pass it: %+v %v", svc, after, err)
+		}
+	}
+}
+
+// The four pass in every form a capture may write them, under both sets that
+// send the deny, and none hides a group line (review M7).
+func TestCheckServicesPassesTheFourInEveryForm(t *testing.T) {
+	for _, set := range []string{"1.2.0", "1.3.0"} {
+		s, _ := Set(set)
+		d := s["juniper_junos"]
+		for _, line := range []string{
+			"set tenants t1 system services rest http",
+			`set system services "rest" http`,
+			"set SYSTEM SERVICES rest http",
+			"set  system\tservices   xnm-ssl",
+			"deactivate system services outbound-ssh",
+			"set system services rest http\ndeactivate system services rest",
+		} {
+			if f, err := CheckServices(d, []byte("set version 1\n"+line+"\n")); len(f) != 0 || err != nil {
+				t.Errorf("%s %q: %+v %v", set, line, f, err)
+			}
+		}
+		if _, err := CheckServices(d, []byte("set version 1\nset system services rest http\nset apply-groups g\n")); err == nil ||
+			!strings.HasPrefix(err.Error(), "line 3 ") {
+			t.Errorf("%s: a group line beside rest: %v", set, err)
+		}
+	}
+}
+
+// A refusal of the capture says why the line cannot be read and what to
+// capture instead, in the operator's words.
+func TestCheckServicesRefusalsArePlain(t *testing.T) {
+	d := junosProjected(BitDeliveryLocalUserName)
+	const clean = "set version 23.4R2-S2.1\n"
+	for bad, want := range map[string]string{
+		"set system services telnet\vnetconf": "has a character a set-form line never has",
+		"set system services \"netconf":       "has a quote that doesn't open or close where a word does",
+		"netconf { ssh; }":                    "isn't a set, deactivate or protect statement",
+		"set apply-groups g":                  "looks like it defines or applies a configuration group",
+	} {
+		_, err := CheckServices(d, []byte(clean+bad+"\n"))
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "Capture the") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if _, err := CheckServices(d, []byte("set system services ssh\n")); err == nil ||
+		!strings.Contains(err.Error(), "looks like only part of the configuration") {
+		t.Errorf("no version line: %v", err)
 	}
 }

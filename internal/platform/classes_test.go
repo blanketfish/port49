@@ -185,6 +185,42 @@ func TestTemplateDriftFailsEveryWayToCarryMore(t *testing.T) {
 			t.Errorf("%s: %q %+v %v", c.name, missing, extra, err)
 		}
 	}
+	// A deactivated or protected line gets its own remedy (re-review N3):
+	// activate what the reference writes, but never an extra statement, which
+	// activating would put in force; unprotect a protected one. The capture
+	// after the remedy, the line gone, is clean.
+	for _, c := range []struct {
+		line, want string
+		not        []string
+	}{
+		{"deactivate system login class p49-admin idle-timeout", "`activate` in place of `deactivate`", nil},
+		{"deactivate system login class p49-readonly", "`activate` in place of `deactivate`", nil},
+		{"deactivate system login", "`activate` in place of `deactivate`", nil},
+		{"deactivate system", "`activate` in place of `deactivate`", nil},
+		{"deactivate system login class p49-readonly allow-commands", "Delete the statement", []string{"`activate`"}},
+		{"protect system login class p49-readonly", "`unprotect` in place of `protect`", []string{"activate"}},
+		{"protect system login", "`unprotect` in place of `protect`", []string{"activate"}},
+	} {
+		clean := cleanCapture(t, d)
+		_, extra, err := TemplateDrift([]byte(strings.Join(append(clean, c.line), "\n")), d, ClassAges{Default: time.Hour})
+		if err != nil || len(extra) != 1 || !strings.Contains(extra[0].Says, c.want) ||
+			strings.Contains(extra[0].Says, "export --classes") && strings.HasPrefix(c.line, "deactivate") {
+			t.Errorf("%s: %+v %v", c.line, extra, err)
+			continue
+		}
+		for _, w := range append(c.not, specJargon...) {
+			if strings.Contains(extra[0].Says, w) {
+				t.Errorf("%s: %q says %q", c.line, extra[0].Says, w)
+			}
+		}
+		if got := RedactQuoted(AllRedactions(), extra[0].Says); got != extra[0].Says {
+			t.Errorf("%s prints as %q", c.line, got)
+		}
+		if missing, extra, err := TemplateDrift([]byte(strings.Join(clean, "\n")), d, ClassAges{Default: time.Hour}); err != nil ||
+			len(missing)+len(extra) != 0 {
+			t.Errorf("%s: after the remedy: %q %+v %v", c.line, missing, extra, err)
+		}
+	}
 	// A group line is a capture taken without `display inheritance`, its
 	// groups unexpanded: refused at that line (decision 44 ruling 7; L57).
 	for _, line := range []string{"set system login class p49-readonly apply-groups wide",

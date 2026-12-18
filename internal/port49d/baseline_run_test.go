@@ -168,13 +168,17 @@ func TestABrokerRestartOntoAMovedAddressSaysItAtStart(t *testing.T) {
 	f := splitFleet(t)
 	writePolicyFile(t, f.inventory, runBefore)
 	f.judged(t)
+	// The broker compares its inventory after it says it is listening, so each
+	// start is waited on by the comparison's own line.
 	_, stop := startBroker(t, f.broker, &out, 1)
+	waitCountWithin(t, &out, "port49-broker: inventory at start: no earlier bundle at ", 1, 20*time.Second)
 	if err := stop(); err != nil {
 		t.Fatal(err)
 	}
 	writePolicyFile(t, f.inventory, runMoved)
 	f.judged(t)
 	startBroker(t, f.broker, &out, 2)
+	waitCountWithin(t, &out, "port49-broker: inventory at start: bundle ", 1, 20*time.Second)
 	s := out.String()
 	if !strings.Contains(s, "port49-broker: inventory at start: bundle ") || !strings.Contains(s, "3 security change(s)") {
 		t.Fatalf("stderr: %s", s)
