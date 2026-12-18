@@ -567,7 +567,9 @@ func (n *l88Note) render() (string, error) {
 	}
 	b.WriteString("\n| Cell | Verdict | Observation |\n|---|---|---|\n")
 	for _, c := range n.cells {
-		fmt.Fprintf(&b, "| %s | %s | %s |\n", c.id, c.verdict, strings.ReplaceAll(n.mask(c.observation), "\n", " "))
+		// A pipe in the text would split the row (the verdict column is read by position): escape each, once.
+		obs := strings.ReplaceAll(strings.ReplaceAll(n.mask(c.observation), "\n", " "), `\|`, "|")
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", c.id, c.verdict, strings.ReplaceAll(obs, "|", `\|`))
 	}
 	for _, c := range n.cells {
 		if c.evidence != "" {

@@ -44,6 +44,30 @@ func TestL88NoteHoldsNoControlCharacters(t *testing.T) {
 	}
 }
 
+// A pipe in a cell's text splits the table row in two (lab-regress reads the verdict column by position). The writer
+// escapes it; the L96 `d` cell names `show running-config | include ...`.
+func TestL88NoteEscapesAPipeInACell(t *testing.T) {
+	n := newL88Note(platform{name: "arista_eos", version: "x"}, "tcp")
+	n.id = "L96"
+	n.cell("d", "OBSERVED", "shows: `show running-config | include aaa` and already \\| escaped", "")
+	out, err := n.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row string
+	for _, ln := range strings.Split(out, "\n") {
+		if strings.HasPrefix(ln, "| d |") {
+			row = ln
+		}
+	}
+	if !strings.Contains(row, "`show running-config \\| include aaa`") || !strings.Contains(row, "already \\| escaped") || strings.Contains(row, "\\\\|") {
+		t.Fatalf("row %q: every pipe in the text must be escaped once", row)
+	}
+	if strings.Count(strings.ReplaceAll(row, "\\|", ""), "|") != 4 {
+		t.Fatalf("row %q: want exactly the table's own four pipes outside the text", row)
+	}
+}
+
 // A help question that was read is reported as read. The line is cleared with Ctrl-U, which redraws no prompt, so
 // the clearing is not waited for.
 func TestL96AskHelpReadsAndClears(t *testing.T) {
