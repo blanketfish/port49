@@ -29,6 +29,8 @@ type Baseline struct {
 	KeySets    map[string]KeyRefs      `json:"key_sets,omitempty"`
 	KeyAcks    []policy.Acknowledgment `json:"key_acknowledgments,omitempty"`
 	KeysBefore KeysBefore              `json:"keys_before,omitempty"`
+	AtStart    StartChanges            `json:"start_changes,omitzero"`
+	Policy     string                  `json:"policy,omitempty"` // the policy file's sha256
 }
 
 // sameRecord is whether the inventory has the same record for d as it had for o.
@@ -73,7 +75,7 @@ type BaselineScope struct {
 func BaselineOf(p *policy.Policy, now time.Time) Baseline {
 	devices := p.Devices()
 	b := Baseline{Version: BaselineVersion, Bundle: p.Bundle, Assessed: p.AdmissionAssessed(),
-		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p)}
+		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p), Policy: p.Source}
 	spans := map[string][]QuarantineSpan{}
 	for _, q := range p.Quarantines(now) {
 		for _, e := range q.Entries {

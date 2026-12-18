@@ -79,6 +79,19 @@ func readLastRun(cfg config.Config) (lastRun, error) {
 	return l, nil
 }
 
+// readLastPolicy is the policy of the last run, or nil if its copy is missing or isn't the one the record names.
+func readLastPolicy(cfg config.Config) []byte {
+	last, err := readLastRun(cfg)
+	if err != nil {
+		return nil
+	}
+	raw, err := readKept(lastPolicyPath(cfg))
+	if err != nil || engine.HashOf(raw) != last.Policy.InForce {
+		return nil
+	}
+	return raw
+}
+
 // startFiles is what a start loads. A nil policy or inventory is the file on disk.
 type startFiles struct {
 	policy, inventory     []byte

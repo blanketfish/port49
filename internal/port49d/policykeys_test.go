@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/config"
 )
 
 const roomOnK = "{match: {attributes: {site: room}}, key_ref: k}"
@@ -52,7 +55,7 @@ func (rig *reloadRig) startAgain(t *testing.T, policyBody, inventory string) *re
 	next.pollTwice()
 	next.r.cfg.MaxRemovedPercent, next.r.cfg.MaxConnectionChanges = 10, 3
 	next.r.keysBefore, next.out = nil, &syncBuffer{}
-	next.r.baseline = rig.r.baseline
+	next.r.baseline, next.r.lastPolicy = rig.r.baseline, rig.b.Policy.Load().Raw()
 	next.diffAtStart()
 	return next
 }
@@ -174,8 +177,8 @@ func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 	if rig.keyOf("sw1") != "core" || startGauge(rig) != 20 {
 		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "keys: since the last run, 20 devices have another shared key or transport: key k → core: 20 devices",
-		"undo the edit: for 24 hours port49d takes the old keys back without asking", "inventory.allow_changes: ", "send SIGHUP")
+	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key or transport: key k → core: 20 devices",
+		"undo the edit: for 24 hours after it, port49d takes the old keys back without asking", "inventory.allow_changes: ", "send SIGHUP")
 	rig.write(t, sitePolicy)
 	rig.pollTwice()
 	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 {
@@ -202,7 +205,7 @@ func TestAStartsAlertEndsOnceSomeoneAllowsTheChange(t *testing.T) {
 func TestAnEntryLeftBehindDoesNotSilenceALaterStart(t *testing.T) {
 	room, entry := siteFile(atSite("room", 1, 20)...), moveEntry(20, "planned")
 	if rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(entry), room); startGauge(rig) != 0 ||
-		strings.Contains(rig.out.String(), "keys: since the last run") {
+		strings.Contains(rig.out.String(), "keys: at a start of port49d") {
 		t.Errorf("a planned change was said: gauge %v: %s", startGauge(rig), rig.out.String())
 	}
 	old := sitePolicy + "acknowledge: [" + entry + "]\n"
@@ -271,11 +274,11 @@ func TestThePolicysAndTheInventorysChangesAreOneCount(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || rig.keyOf("sw3") != "core" {
 		t.Fatalf("four changes went through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "refused together", "gives 2 devices another shared key", "gives 2 devices more another shared key or transport",
-		"set inventory.allow_changes: ")
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t)+", max_removed_percent: 100")
-	if rig.keyOf("sw1") != "core" || rig.keyOf("sw3") != "k" {
-		t.Fatalf("the ID did not let the inventory's part through: %s", rig.out.String())
+	inOrder(t, rig.out.String(), "refused together", "the new policy and the new inventory together give 4 devices another shared key or transport, "+
+		"more than inventory.max_connection_changes (3). The policy: k → core (sw1, sw2). The inventory: key core → k: 2 devices",
+		"add {key_from: k, key_to: core, devices: 2,")
+	if strings.Contains(rig.out.String(), "allow_changes") {
+		t.Fatalf("the policy's entry is enough: %s", rig.out.String())
 	}
 }
 
@@ -310,7 +313,139 @@ func TestAStartThatUndoesAChangeSaysNothing(t *testing.T) {
 	rig.pollTwice()
 	rig.now = rig.now.Add(time.Hour)
 	rig = rig.startAgain(t, sitePolicy, siteFile(atSite("room", 1, 20)...))
-	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 || strings.Contains(rig.out.String(), "keys: since the last run") {
+	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 || strings.Contains(rig.out.String(), "keys: at a start of port49d") {
 		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+	}
+}
+
+// A policy edit waits together with the inventory of a restored service, which gives 50 devices a key they no longer have. The
+// reader must hear of the restore first, and nothing may offer the ID before the service's own list.
+func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
+	groups := func(tmp string) string {
+		return strings.Replace(sitePolicy, "key_groups: [", "key_groups: [{match: {attributes: {site: tmp}}, key_ref: "+tmp+"}, ", 1)
+	}
+	for name, c := range map[string]struct {
+		tmp, old int // devices that the policy moves, and that the inventory gives the old key
+		says     []string
+	}{
+		"the inventory alone is over": {1, 50, []string{"gives 50 devices another shared key", "restored from an older copy", "`port49 inventory sync --dry-run`",
+			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, gives 1 device another shared key too"}},
+		"the policy alone is over": {4, 2, []string{"the new policy gives 4 devices another shared key", "restored from an older copy",
+			"`port49 inventory sync --dry-run` before"}},
+		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49 inventory sync --dry-run` before"}},
+	} {
+		rig := newServiceRig(t, groups("k"))
+		rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+		rig.receive(rig.doc(t, 41, groups("k"), 0, append(atSite("core", 1, 50), atSite("tmp", 60, 59+c.tmp)...)...))
+		rig.now = rig.now.Add(time.Minute)
+		inv := append(append(atSite("room", 1, c.old), atSite("core", c.old+1, 50)...), atSite("tmp", 60, 59+c.tmp)...)
+		doc := rig.doc(t, 41, groups("k"), 0, inv...)
+		var out string
+		if c.old > 3 {
+			rig.write(t, groups("core"))
+			rig.receive(doc)
+			mark := len(rig.out.String())
+			rig.with(func() { rig.r.reload(t.Context(), "SIGHUP") })
+			if out = rig.out.String()[mark:]; rig.keyOf("sw1") != "core" || rig.keyOf("sw60") != "k" || !strings.Contains(out, "refused together") {
+				t.Fatalf("%s: %s", name, out)
+			}
+		} else { // such an inventory alone is taken, so the two are judged here
+			old := rig.b.Policy.Load()
+			base, err := parseBundle(rig.r.cfg, []byte(groups("core")), old.Inventory())
+			if err != nil {
+				t.Fatal(err)
+			}
+			pol, err := parseBundle(rig.r.cfg, []byte(groups("core")), doc.pub.Inv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rig.r.wentBack = 41
+			if _, err = rig.r.connections(old, base, pol, doc.pub); err == nil {
+				t.Fatalf("%s: went through", name)
+			}
+			out = err.Error()
+		}
+		inOrder(t, out, c.says...)
+		if c.old <= 3 && strings.Contains(out, "inventory.allow_changes") {
+			t.Errorf("%s: offers the ID: %s", name, out)
+		}
+	}
+}
+
+// Without the new policy over the old inventory nobody can tell whose a change is, and the service counted only its own.
+func TestChangesThatNobodyCanAssignAreCounted(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 50)...))
+	old := rig.b.Policy.Load()
+	pol, err := parseBundle(rig.r.cfg, []byte(roomToCore()), old.Inventory())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := rig.doc(t, 42, roomToCore(), 0, atSite("room", 1, 50)...).pub
+	if _, err := rig.r.connections(old, nil, pol, doc); err == nil || !strings.Contains(err.Error(), "50 devices") ||
+		!strings.Contains(err.Error(), "can't tell which of the two") || strings.Contains(err.Error(), "different policies") {
+		t.Fatalf("%v", err)
+	}
+	if _, err := rig.r.connections(old, pol, pol, doc); err == nil || !strings.Contains(err.Error(), "the new policy gives 50 devices") {
+		t.Fatalf("with the old inventory: %v", err)
+	}
+}
+
+// While port49d is down, every device gets a new attribute in the source of truth, and someone merges a wrong key_groups edit.
+func TestAStartKnowsThePolicysChangeWhateverTheInventoryChanged(t *testing.T) {
+	racked := atSite("room", 1, 20)
+	for i := range racked {
+		racked[i].Attributes["rack"] = "r1"
+	}
+	var file strings.Builder
+	file.WriteString("devices:\n")
+	for _, d := range racked {
+		fmt.Fprintf(&file, "  - {name: %s, platform: arista_eos, addresses: [%s], attributes: {site: room, rack: r1}}\n", d.Name, d.Addresses[0])
+	}
+	for name, c := range map[string]struct {
+		policy, inventory string
+		copy              bool
+		want              float64 // with a service that counted its own
+	}{
+		"the policy, and rack":               {roomToCore(), file.String(), true, 20},
+		"the policy, and rack, with no copy": {roomToCore(), file.String(), false, 0},
+		"the inventory alone":                {sitePolicy, siteFile(atSite("core", 1, 20)...), true, 0},
+	} {
+		rig := splitRig(t, sitePolicy, 20)
+		next := rig.startAgain(t, c.policy, c.inventory)
+		next.r.cfg.InventoryService, next.r.docPolicy = &config.InventoryServiceConfig{}, next.b.Policy.Load().Source
+		if !c.copy {
+			next.r.lastPolicy = nil
+		}
+		rig.with(func() { rig.r.keepBaseline(bundle.BaselineOf(rig.b.Policy.Load(), rig.now)) }) // as the last run left it
+		next.diffAtStart()
+		if got := startGauge(next); got != c.want {
+			t.Errorf("%s: gauge %v, want %v: %s", name, got, c.want, next.out.String())
+		}
+		if back := len(next.r.keysBefore["sw1"]) > 0; back != (c.want > 0) {
+			t.Errorf("%s: the way back is remembered: %t", name, back)
+		}
+	}
+}
+
+// Another restart repairs nothing, so the alert stays until someone undoes or allows the change.
+func TestAnotherRestartDoesNotEndTheAlert(t *testing.T) {
+	room := siteFile(atSite("room", 1, 20)...)
+	rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
+	for range 2 {
+		rig = rig.startAgain(t, roomToCore(), room)
+		if startGauge(rig) != 20 || !strings.Contains(rig.out.String(), "keys: at a start of port49d, 20 devices") {
+			t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+		}
+	}
+	// An entry merged while port49d is down allows it.
+	if next := rig.startAgain(t, roomToCore(moveEntry(20, "planned")), room); startGauge(next) != 0 {
+		t.Fatalf("gauge %v after an entry: %s", startGauge(next), next.out.String())
+	}
+	rig = splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if next := rig.startAgain(t, roomToCore(), room); startGauge(next) != 0 {
+		t.Fatalf("gauge %v, though it was allowed before the restart: %s", startGauge(next), next.out.String())
 	}
 }

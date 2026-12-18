@@ -13,6 +13,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/policy"
@@ -27,6 +28,9 @@ type distrust struct {
 	// wentBack is the sequence in force that the service's fell back to or below: it lost its state, or got an older one
 	// back. 0 is none, and then the service counted under another policy.
 	wentBack int64
+	// unsplit is set where the service can be trusted, but the new policy doesn't load over the old inventory: nobody can tell
+	// which changes are the policy's, and the service didn't count those.
+	unsplit bool
 }
 
 // checkConnections refuses changes over l's limit, unless they are the list that l.AllowChanges names; for that list it
@@ -57,6 +61,11 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 			"sync --allow-changes` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
 			"with the devices. If the new keys are right, %s. If they are old keys, that stops those logins", tooMany,
 			d.wentBack, allow)
+	}
+	if d.unsplit {
+		return "", errors.New(stuck + tooMany + ". The new policy came with it and doesn't load with the old inventory, so port49d can't " +
+			"tell which of the two makes these changes, and counts them all. If nobody planned them, undo the edit of key_groups. If the new " +
+			"keys are right, " + allow + ". If they are wrong, that stops those logins")
 	}
 	return "", errors.New(stuck + tooMany + ". port49d and port49-inventory have different policies, so port49d checks this " +
 		"itself. Give both the same policy. If you can't use the service and the new keys are right, " + allow +
@@ -100,7 +109,9 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 		t.kept = append(slices.Clone(byPolicy), byInventory...)
 		_, byInventory = r.keysBefore.WaysBack(byInventory, pol, now)
 	} else if d = (distrust{service: true, wentBack: r.wentBack}); d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
-		byInventory = nil // the service counted
+		if d.unsplit = base == nil; !d.unsplit {
+			byInventory = nil // the service counted
+		}
 	} else if err := unreadAfterRestore(doc, d); err != nil {
 		return t, err
 	}
@@ -108,27 +119,37 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 	moves := bundle.KeyMoves(t.moved, pol, old.Acknowledgments())
 	over := bundle.Uncovered(moves)
 	l := r.cfg.InventoryLimits
-	if len(over)+len(byInventory) <= l.MaxConnectionChanges {
+	limit := l.MaxConnectionChanges
+	if len(over)+len(byInventory) <= limit {
 		return t, nil
 	}
-	if len(over) == 0 {
-		var err error
-		t.allowed, err = checkConnections(l, byInventory, d)
-		return t, err
-	}
-	id := bundle.ChangeID(byInventory)
-	if len(over) <= l.MaxConnectionChanges && l.AllowChanges == id {
-		l.MaxConnectionChanges = 0
+	if len(byInventory) > 0 && l.AllowChanges == bundle.ChangeID(byInventory) {
+		l.MaxConnectionChanges = 0 // for the line
 		t.allowed, _ = checkConnections(l, byInventory, d)
-		return t, nil
+		if byInventory = nil; len(over) <= limit {
+			return t, nil
+		}
 	}
-	err := r.policyMovesKeys(old, pol, moves, over)
-	if len(byInventory) > 0 && l.AllowChanges != id {
-		err = fmt.Errorf("%w. The new inventory, which was tried with it, gives %s more another shared key or transport: %s. If "+
-			"that is right too, compare this list with the devices, set inventory.allow_changes: %s in port49d.yaml and send SIGHUP",
-			err, countOf(len(byInventory), "device"), bundle.ChangesText(byInventory), id)
+	switch what := changesOfPolicy(moves); {
+	case len(byInventory) > limit:
+		// The inventory's own refusal first: it knows a restored service, where leave would lock the devices out.
+		_, err := checkConnections(l, byInventory, d)
+		if len(over) > 0 {
+			err = fmt.Errorf("%w. The new policy, which was tried with this inventory, gives %s another shared key too: %s", err,
+				countOf(len(over), "device"), what)
+		}
+		if len(over) > limit {
+			err = fmt.Errorf("%w. %s", err, remediesOf(moves))
+		}
+		return t, err
+	case len(over) > limit:
+		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("the new policy gives %s another shared key, more than "+
+			"inventory.max_connection_changes (%d): %s", countOf(len(over), "device"), limit, what), d)
+	default:
+		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("the new policy and the new inventory together give %s another shared "+
+			"key or transport, more than inventory.max_connection_changes (%d). The policy: %s. The inventory: %s",
+			countOf(len(over)+len(byInventory), "device"), limit, what, bundle.ChangesText(byInventory)), d)
 	}
-	return t, err
 }
 
 func countOf(n int, what string) string {
@@ -141,24 +162,36 @@ func countOf(n int, what string) string {
 // maxMovesSaid is how many pairs of keys the refusal of a policy names.
 const maxMovesSaid = 3
 
-// policyMovesKeys refuses pol, whose changes over, of moves, are more than the limit.
-func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMove, over []bundle.ConnectionChange) error {
-	var what, remedies []string
+// changesOfPolicy is the moves that no entry lets through, by pair of keys.
+func changesOfPolicy(moves []bundle.KeyMove) string {
+	return firstMoves(moves, "; ", bundle.KeyMove.Text, func(more int) string { return fmt.Sprintf("and %s of keys more", countOf(more, "pair")) })
+}
+
+// remediesOf is how each of them gets through.
+func remediesOf(moves []bundle.KeyMove) string {
+	return firstMoves(moves, ". ", bundle.KeyMove.Remedy, func(int) string { return "`port49 policy diff` prints the entries for the others" })
+}
+
+func firstMoves(moves []bundle.KeyMove, sep string, text func(bundle.KeyMove) string, others func(more int) string) string {
+	var out []string
 	more := 0
 	for _, m := range moves {
-		if m.Covers() {
-			continue
-		}
-		if len(what) == maxMovesSaid {
+		switch {
+		case m.Covers():
+		case len(out) == maxMovesSaid:
 			more++
-			continue
+		default:
+			out = append(out, text(m))
 		}
-		what, remedies = append(what, m.Text()), append(remedies, m.Remedy())
 	}
 	if more > 0 {
-		what = append(what, fmt.Sprintf("and %s of keys more", countOf(more, "pair")))
-		remedies = append(remedies, "`port49 policy diff` prints the entries for the others")
+		out = append(out, others(more))
 	}
+	return strings.Join(out, sep)
+}
+
+// policyMovesKeys refuses pol for moves; what says how many devices they are. d is how far the inventory tried with it is trusted.
+func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMove, what string, d distrust) error {
 	quarantined := bundle.NewlyQuarantined(old, pol, r.now())
 	access, except := "Access that this policy takes away ends anyway once port49-broker has loaded it", ""
 	if len(quarantined) > 0 {
@@ -173,10 +206,13 @@ func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMo
 	if r.cfg.Broker != nil {
 		access, except = "Access that this policy takes away waits too. If that is urgent, use `port49 revoke --principal`", ""
 	}
-	return bundle.Over("the new policy gives %s another shared key, more than inventory.max_connection_changes (%d): %s. Their "+
-		"logins would fail, so nothing of this policy applies here. %s. Other key changes, devices that it takes out of service, and "+
-		"redaction wait. If nobody planned the new keys, undo the edit of key_groups. %s%s", countOf(len(over), "device"),
-		r.cfg.MaxConnectionChanges, strings.Join(what, "; "), access, strings.Join(remedies, ". "), except)
+	if d.wentBack > 0 {
+		except += ". port49-inventory was restored from an older copy, so its inventory may give devices a key they no longer have. Run " +
+			"`port49 inventory sync --dry-run` before you let anything through"
+	}
+	return bundle.Over("%s. Their logins would fail, so nothing of this policy applies here. %s. Other key changes, devices that it takes out of service, and "+
+		"redaction wait. If nobody planned the new keys, undo the edit of key_groups. %s%s", what, access,
+		remediesOf(moves), except)
 }
 
 // tookConnections remembers the keys that old gave the devices of t, now that pol is in force, and says what the policy changed.
@@ -207,20 +243,15 @@ func haveOf(devices int) string {
 
 func haveAnotherKey(devices int) string { return haveOf(devices) + " another shared key now" }
 
-// startChanges is the changes of keys and transports that this start brought and nobody has allowed yet.
-type startChanges struct {
-	changes []bundle.ConnectionChange
-	acks    []policy.Acknowledgment // the policy's at the start
-}
-
 // connectionsAtStart judges the bundle that this start took against the one from before, old, as a reload would, and refuses
-// nothing: it says the changes over the limit and raises port49_start_connection_changes.
+// nothing: it says the changes over the limit and raises port49_start_connection_changes. Changes of an earlier start that still
+// stand count with them, so another restart doesn't end the alert.
 func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	if r.procName() == "port49-broker" {
 		return
 	}
 	pol := r.live.Load()
-	byPolicy, byInventory := bundle.ChangesSince(old, pol, now)
+	byPolicy, byInventory := bundle.ChangesSince(old, r.lastPolicyOver(old, pol), pol, now)
 	kept := append(slices.Clone(byPolicy), byInventory...)
 	if r.cfg.InventoryService != nil {
 		kept = byPolicy
@@ -233,38 +264,51 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	_, moved := old.KeysBefore.WaysBack(byPolicy, pol, now)
 	r.keysBefore = old.KeysBefore.After(kept, old.KeySets, pol, now)
 	changes := append(bundle.Uncovered(bundle.KeyMoves(moved, pol, old.KeyAcks)), byInventory...)
+	for _, c := range old.AtStart.Left(pol) {
+		if !slices.ContainsFunc(changes, func(n bundle.ConnectionChange) bool { return n.Device == c.Device }) {
+			changes = append(changes, c)
+		}
+	}
 	slices.SortFunc(changes, func(a, b bundle.ConnectionChange) int { return strings.Compare(a.Device, b.Device) })
-	r.atStart = startChanges{changes: changes, acks: bundle.KeyAcks(pol)}
+	r.atStart = bundle.StartChanges{Changes: changes, Acks: bundle.KeyAcks(pol)}
 	if r.judgeStartChanges() == 0 {
 		return
 	}
 	undo := ". If nobody planned this, undo the edit"
 	if r.cfg.InventoryService == nil || len(byInventory) == 0 {
-		undo += ": for 24 hours port49d takes the old keys back without asking"
+		undo += ": for 24 hours after it, port49d takes the old keys back without asking"
 	}
-	r.sayf("keys: since the last run, %s another shared key or transport: %s. Their logins fail until the devices match. port49d "+
+	r.sayf("keys: at a start of port49d, %s another shared key or transport: %s. Their logins fail until the devices match. port49d "+
 		"checks no limit at a start%s. If it is planned, change the devices. The alert port49_start_connection_changes ends once you "+
-		"set inventory.allow_changes: %s in port49d.yaml and send SIGHUP\n", haveOf(len(changes)), bundle.ChangesText(changes), undo,
+		"set inventory.allow_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
 		bundle.ChangeID(changes))
 }
 
-// judgeStartChanges sets port49_start_connection_changes: the changes of this start that are still in force and that nobody has
-// allowed since, or 0 once they are no more than the limit.
-func (r *reloader) judgeStartChanges() int {
-	var left []bundle.ConnectionChange
-	if l := r.cfg.InventoryLimits; len(r.atStart.changes) > 0 && l.AllowChanges != bundle.ChangeID(r.atStart.changes) {
-		pol := r.live.Load()
-		for _, c := range r.atStart.changes {
-			if bundle.HasConnection(pol, c.Device, c.To) {
-				left = append(left, c)
-			}
-		}
-		if left = bundle.Uncovered(bundle.KeyMoves(left, pol, r.atStart.acks)); len(left) <= l.MaxConnectionChanges {
-			left = nil
-		}
+func gotOf(devices int) string { return countOf(devices, "device") + " got" }
+
+// lastPolicyOver is the policy of the last run over pol's inventory, to tell what the policy changed. It is nil without a copy that
+// belongs to old, or where it doesn't load.
+func (r *reloader) lastPolicyOver(old bundle.Baseline, pol *policy.Policy) *policy.Policy {
+	if r.lastPolicy == nil || old.Policy != engine.HashOf(r.lastPolicy) {
+		return nil
 	}
-	r.metrics.StartConnectionChanges.Set(float64(len(left)))
-	return len(left)
+	last, err := parseBundle(r.cfg, r.lastPolicy, pol.Inventory())
+	if err != nil {
+		return nil
+	}
+	return last
+}
+
+// judgeStartChanges sets port49_start_connection_changes: the changes of this start that are still in force and that nobody has
+// allowed since. Once they are no more than the limit they are settled for good.
+func (r *reloader) judgeStartChanges() int {
+	l := r.cfg.InventoryLimits
+	left := len(r.atStart.Left(r.live.Load()))
+	if left <= l.MaxConnectionChanges || l.AllowChanges == bundle.ChangeID(r.atStart.Changes) {
+		left, r.atStart = 0, bundle.StartChanges{}
+	}
+	r.metrics.StartConnectionChanges.Set(float64(left))
+	return left
 }
 
 // mirrorConnections is checkConnections for the mirror's copy at a start, against the persisted one.

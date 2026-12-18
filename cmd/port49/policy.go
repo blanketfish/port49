@@ -820,7 +820,7 @@ func printKeyMoves(w io.Writer, moves []bundle.KeyMove, acks []policy.Acknowledg
 			fmt.Fprintf(w, "keys: %s\n", what)
 		default:
 			fmt.Fprintf(w, "KEYS: %s. port49d refuses the policy if more than %d get one (inventory.max_connection_changes). %s. If this "+
-				"undoes an edit of the last 24 hours, port49d takes it without an entry\n", what, limit, m.Remedy())
+				"undoes an edit of the last 24 hours, port49d takes it without an entry. If the devices already have the new key, their logins fail\n", what, limit, m.Remedy())
 		}
 	}
 	for _, a := range acks {

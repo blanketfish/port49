@@ -1635,7 +1635,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// The bundle in force is compared with the one this process last had
 		// in force (#86), before the fetcher or any swap can move it.
 		r.startDocument(startDoc, startFrom)
-		r.baseline = baselinePath(cfg)
+		r.baseline, r.lastPolicy = baselinePath(cfg), readLastPolicy(cfg)
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {

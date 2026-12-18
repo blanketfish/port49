@@ -110,9 +110,34 @@ func (b KeysBefore) After(changes []ConnectionChange, was map[string]KeyRefs, ne
 	return out
 }
 
-// ChangesSince is the changes between a kept baseline and new, split by what made them: the policy, for a device whose record
-// in the inventory is the same, or the inventory.
-func ChangesSince(old Baseline, new *policy.Policy, now time.Time) (byPolicy, byInventory []ConnectionChange) {
+// StartChanges is the changes of keys and transports that a start brought and nobody has allowed yet. Acks is the policy's entries
+// at that start: only a later one lets them through.
+type StartChanges struct {
+	Changes []ConnectionChange      `json:"changes"`
+	Acks    []policy.Acknowledgment `json:"key_acknowledgments,omitempty"`
+}
+
+// Left is the changes of s that are still in force under pol and that no later entry lets through.
+func (s StartChanges) Left(pol *policy.Policy) []ConnectionChange {
+	var left []ConnectionChange
+	for _, c := range s.Changes {
+		if hasConnection(pol, c.Device, c.To) {
+			left = append(left, c)
+		}
+	}
+	return Uncovered(KeyMoves(left, pol, s.Acks))
+}
+
+// ChangesSince is the changes between a kept baseline and new, split by what made them. last is the policy of the baseline over
+// new's inventory: where it gives a device the same key as new, the policy changed nothing. Without it, nil, a change is the
+// policy's for a device whose record in the inventory is the same.
+func ChangesSince(old Baseline, last, new *policy.Policy, now time.Time) (byPolicy, byInventory []ConnectionChange) {
+	policys := map[string]bool{}
+	if last != nil {
+		for _, c := range ConnectionChanges(last, new, now) {
+			policys[c.Device] = true
+		}
+	}
 	was := map[string]BaselineDevice{}
 	for _, d := range old.Devices {
 		was[d.Name] = d
@@ -132,7 +157,11 @@ func ChangesSince(old Baseline, new *policy.Policy, now time.Time) (byPolicy, by
 			continue
 		}
 		c := ConnectionChange{Device: d.Name, From: from, To: to}
-		if from != onTLS && to != onTLS && d.KeyRef == "" && o.sameRecord(d) {
+		made := policys[d.Name]
+		if last == nil {
+			made = d.KeyRef == "" && o.sameRecord(d)
+		}
+		if from != onTLS && to != onTLS && made {
 			byPolicy = append(byPolicy, c)
 		} else {
 			byInventory = append(byInventory, c)

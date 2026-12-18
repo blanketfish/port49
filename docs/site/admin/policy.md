@@ -125,7 +125,8 @@ While port49d refuses the policy:
 - **In a trial, where port49d runs its own broker, everything waits.** If it's urgent, use `port49 revoke --principal`.
 
 **Undoing a change is free for 24 hours.** If the new keys were wrong, put the old policy back. port49d takes it without an entry, also after a
-restart. The same goes for an `inventory_file`.
+restart. The same goes for an `inventory_file`. So don't undo a planned change by mistake: if the devices already have the new key, their
+logins fail.
 
 **After a restart,** port49d goes on with the previous policy if the file on disk is still exactly the one it refused. It logs which policy it uses and
 why. Any change to the file makes it a new one.

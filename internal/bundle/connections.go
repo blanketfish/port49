@@ -44,8 +44,8 @@ func sameConnection(was, is map[string]KeyRefs, from, to string, now time.Time) 
 	return from != onTLS && to != onTLS && ok && ok2 && new.covers(old, now)
 }
 
-// HasConnection is whether p admits device with the connection to, as a ConnectionChange writes it.
-func HasConnection(p *policy.Policy, device, to string) bool {
+// hasConnection is whether p admits device with the connection to, as a ConnectionChange writes it.
+func hasConnection(p *policy.Policy, device, to string) bool {
 	r, ok := p.Admitted(device)
 	return ok && r.Refused == "" && connectionOf(r) == to
 }

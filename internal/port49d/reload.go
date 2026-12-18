@@ -139,7 +139,9 @@ type reloader struct {
 	// keysBefore is the keys that devices had in the last 24 hours and may get back without leave, kept with the baseline;
 	// atStart is the changes of this start that port49_start_connection_changes counts (connections.go).
 	keysBefore bundle.KeysBefore
-	atStart    startChanges
+	atStart    bundle.StartChanges
+	// lastPolicy is the policy file of the last run, which a start compares with; nil without one (readLastPolicy).
+	lastPolicy []byte
 	// lastRun keeps what is in force and what was refused, for the next start (lastrun.go). Nil keeps nothing.
 	lastRun *lastRunKeeper
 	// cfgPath is port49d.yaml, whose inventory limits SIGHUP
@@ -851,7 +853,9 @@ func (r *reloader) rereadLimits() {
 		r.sayf("SIGHUP: inventory.allow_changes is now %s (was %s)\n", idOrNotSet(l.AllowChanges), idOrNotSet(was.AllowChanges))
 	}
 	r.cfg.InventoryLimits = l
-	r.judgeStartChanges()
+	if len(r.atStart.Changes) > 0 && r.judgeStartChanges() == 0 {
+		r.keepBaseline(bundle.BaselineOf(r.live.Load(), r.now())) // settled, also for the next start
+	}
 }
 
 func idOrNotSet(id string) string {
@@ -1476,7 +1480,10 @@ func (r *reloader) diffAtStart(now time.Time) {
 		r.sayf("inventory at start: no earlier bundle at %s; this start is not compared with one, and the next "+
 			"start is compared with this one\n", r.baseline)
 	case old.Bundle == pol.Bundle:
-		r.keysBefore = old.KeysBefore
+		r.connectionsAtStart(old, now)
+		if len(old.AtStart.Changes) > 0 && len(r.atStart.Changes) == 0 {
+			r.keepBaseline(base) // settled while port49d was down
+		}
 		return
 	default:
 		rep := bundle.DiffBaselines(old, base, now)
@@ -1504,7 +1511,7 @@ func (r *reloader) keepBaseline(base bundle.Baseline) {
 	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
-	base.KeysBefore = r.keysBefore
+	base.KeysBefore, base.AtStart = r.keysBefore, r.atStart
 	err := writeBaseline(r.cfg, r.baseline, base)
 	if err == nil {
 		r.baselineUnkept = ""
