@@ -5296,9 +5296,11 @@ that silently falls to its local method (the close is a quarantine's, measured o
 `tests/lab/results/quarantine-*.md`). One case refuses the start rather than a device: a bundle that
 admits none of a non-empty inventory — key groups declared in neither file, say — which no device
 caused. The same bundle at a reload, of either file, is refused whatever
-`inventory.max_removed_percent` says (below). port49d with no `broker:` block has no policy and
-keeps plan 1's behaviour: the inventory file's key groups, read at start, and a start refused by
-either fault.
+`inventory.max_removed_percent` says (below). port49d with no `broker:` and no `policy:` block has no
+policy and keeps plan 1's behaviour: the inventory file's key groups, read only at start, and a
+start refused by either fault. It never reloads the inventory or the device keys: SIGHUP says so and
+re-reads the `tls_listener` files alone, and `inventory.max_removed_percent` does nothing. Only the
+lab's seeded tokens log in there (§12, "Warnings at a start").
 
 RFC 9887 replaces the shared key with mutual TLS, so a device record MUST be able to express
 both: `transport: tcp` (the default, RFC 8907 under a shared key, served on `listen`) or
@@ -7082,7 +7084,8 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
-inventory file, a name with a part hidden (§5.8)) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
+inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent` set where no reload reads it) is
+`<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
 
@@ -7094,6 +7097,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CA certificate in `tls_listener.client_ca_file` is valid now: all expired, all not valid yet, or some of each | every device's certificate is refused; an old or a new CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 | the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
+| port49d has no broker in it, its sessions are in memory, and `lab.seed_tokens` is not set | nobody can log in through it: nothing issues a token it can accept. With `lab.seed_tokens` the `lab:` row below is said alone |
 | the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
 | `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
 | a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |

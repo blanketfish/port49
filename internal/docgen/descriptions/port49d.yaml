@@ -11,7 +11,9 @@ _intro: |
   - `inventory.max_removed_percent` and `inventory.service.verify_key_files`, at SIGHUP
   - the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
 
-  **port49d reads a device key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
+  A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
+
+  **port49d reads a device key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. Without a `broker:` or `policy:` block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
   port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.
 
@@ -54,7 +56,7 @@ _intro: |
 
 listen: "Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart."
 metrics_listen: "Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart."
-inventory_file: "Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a policy the file is read once, at start. With a policy, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
+inventory_file: "Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
 
 tls_listener.listen: "Address of the TACACS+ over TLS 1.3 listener (RFC 9887). Default `:300`. It may not bind the same address as `listen`. Needs a restart."
 tls_listener.cert_file: "Server certificate chain, PEM, leaf first. Required, and it must be readable. Re-read every `reload_interval` and at SIGHUP."
@@ -242,7 +244,7 @@ lab.seed_tokens.[].enable: "Test lab only. `true` also mints an enable token bes
 lab.deny_message_length: "Test lab only. Pads the lab's deny `server_msg` to this many bytes with a counting pattern. `0` leaves it; otherwise `16` to `4096`. Not accepted in `port49-broker.yaml`. Needs a restart."
 lab.deny_session: "Test lab only. Fails every session authorization of a seeded context with the padded deny message. Not accepted in `port49-broker.yaml`. Needs a restart."
 
-inventory.max_removed_percent: "The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again."
+inventory.max_removed_percent: "The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing."
 inventory.service.url: "The URL of the inventory service port49d gets its inventory from, in place of `inventory_file`: `https://host[:port]` with no user information, path, query or fragment. Needs a policy. Needs a restart."
 inventory.service.ca_file: "Absolute path of the PEM CA that verifies the service's certificate. Required; without it any public CA could vouch for the service. Needs a restart."
 inventory.service.tls_cert_file: "Absolute path of port49d's client certificate for the service, presented over mutual TLS. Required. Needs a restart."

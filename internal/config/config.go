@@ -882,6 +882,10 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	if c.MaxRemovedPercent, err = inventoryBound(f.InventoryOpts); err != nil {
 		return Config{}, err
 	}
+	if role == RoleDaemon && !hasPolicy && f.InventoryOpts.MaxRemovedPercent != nil {
+		c.Notices = append(c.Notices, "inventory.max_removed_percent does nothing in this config: it limits a reload of "+
+			"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
+	}
 	if f.Session.CeilingWarning != nil {
 		c.Session.CeilingWarning = *f.Session.CeilingWarning
 	}
@@ -958,13 +962,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	case f.Policy != nil:
 		p := PolicyConfig{File: f.Policy.File, WatchInterval: orD(f.Policy.WatchInterval, 5*time.Second)}
 		if p.File == "" {
-			// On etcd policy: is required, so removing it is no fix there.
-			fix := ""
-			if f.Stores.sessionBackend() == BackendMemory {
-				fix = ", or remove the block to run port49d on inventory_file's key groups"
-			}
-			return Config{}, fmt.Errorf("config: policy.file is required when policy: is present: name the policy "+
-				"file port49d admits from%s", fix)
+			return Config{}, errors.New("config: policy.file is required when policy: is present: name the policy " +
+				"file port49d admits from")
 		}
 		if p.WatchInterval < time.Second || p.WatchInterval > 5*time.Minute {
 			return Config{}, fmt.Errorf("config: policy.watch_interval must be between 1s and 5m; got %s",
@@ -1281,7 +1280,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 		{"broker.listen", b.Listen}, {"broker.tls_cert_file", b.TLSCertFile}, {"broker.tls_key_file", b.TLSKeyFile},
 		{"broker.policy_file", b.PolicyFile},
 	}
-	fix := "is required when broker: is present; remove the block to run port49d without a broker"
+	fix := "is required when broker: is present"
 	if role == RoleBroker {
 		required = append(required, struct{ key, v string }{"broker.state_dir", b.StateDir})
 		fix = "is required in port49-broker.yaml"
