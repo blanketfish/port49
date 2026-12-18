@@ -78,6 +78,31 @@ func l98StagedHash(staged []byte) string {
 	return ""
 }
 
+// l98ArrivalAction reads where a new SSH session stands: whether `enable` must be typed (the user prompt), and an error when
+// it stands at neither the privileged nor the user prompt.
+func l98ArrivalAction(node, transcript string) (needEnable bool, err error) {
+	switch l96LastPrompt(node, transcript) {
+	case "#":
+		return false, nil
+	case ">":
+		return true, nil
+	}
+	return false, fmt.Errorf("the session arrived at neither %s# nor %s>", node, node)
+}
+
+// l98ArrivalFact is the note's sentence about where break-glass arrived over SSH: a switch with no `aaa authorization exec`
+// line may give the user prompt, and `enable` (with the startup file's password) then raises it. outcome is the enable flow's
+// ("" when `enable` was not typed).
+func l98ArrivalFact(arrival, outcome string) string {
+	switch {
+	case arrival == "#":
+		return "Break-glass over SSH arrived at the privileged prompt; `enable` was not needed."
+	case outcome == "raised":
+		return "Break-glass over SSH arrived at the user prompt; `enable` was needed and raised it, with the startup file's enable password."
+	}
+	return fmt.Sprintf("Break-glass over SSH arrived at the user prompt; `enable` did not raise it (%s).", outcome)
+}
+
 // l98TearDown puts a lab down and only then removes its staged files: the destroy reads the staged topology, so removing
 // it first would leave the switch up and the next run refusing to start.
 // down reports whether the destroy worked; when it did not, the files stay so the switch can still be destroyed by hand.

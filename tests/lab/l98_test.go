@@ -80,6 +80,10 @@ func TestL98(t *testing.T) {
 	if err := labOccupyForRun(labLockPath, "TestL98 pid "+strconv.Itoa(os.Getpid())); err != nil {
 		t.Fatal(err)
 	}
+	// The same start every other lab run makes (l88Start): the stop file and the free disk.
+	if err := labGuardAt(l66StopSentinel, "/", l66DiskFloorMB); err != nil {
+		t.Fatalf("%v", err)
+	}
 	if out, err := exec.Command("docker", "ps", "--filter", "label=containerlab", "--format", "{{.Names}}").Output(); err != nil {
 		t.Fatalf("INVALID: docker ps: %v", err)
 	} else if s := strings.TrimSpace(string(out)); s != "" {
@@ -150,13 +154,16 @@ type l98Env struct {
 	resetOK          bool        // the held console was reset (and proved so) since the last change; the next check uses it
 	cells            []l98Obs
 	halted           string
-	refusedB         bool // B had a refused line
-	portLogins       int  // port49 users used since the router was deployed; each login takes a new one
-	exitShown        bool // EOS: the console's words after the first `exit` are in the note
+	refusedB         bool         // B had a refused line
+	portLogins       int          // port49 users used since the router was deployed; each login takes a new one
+	exitShown        bool         // EOS: the console's words after the first `exit` are in the note
+	arrivalShown     bool         // the note says where break-glass arrived over SSH, once
+	guard            func() error // the lab's stop file and free-disk rule, taken before each cell
 }
 
 func newL98Env(e *l88Env) *l98Env {
-	v := &l98Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, addr: e.l.p.addr}
+	v := &l98Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, addr: e.l.p.addr,
+		guard: func() error { return labGuardAt(l66StopSentinel, "/", l66DiskFloorMB) }}
 	v.xe = strings.HasPrefix(v.sel, "iosxe")
 	ref := l88Refs[e.l.p.name]
 	var err error
@@ -387,6 +394,11 @@ func (v *l98Env) fresh(in bool) bool {
 	if v.halted != "" {
 		return false
 	}
+	// The rule every other lab run takes before a cell: the stop file and the free disk. A halt, so the note is written.
+	if err := v.guard(); err != nil {
+		v.halt("lab_guard", err)
+		return false
+	}
 	v.closePaste()
 	v.closeHeld()
 	v.portLogins = 0 // the daemon starts again with new tokens
@@ -436,6 +448,26 @@ func (v *l98Env) open() (*cliConn, error) {
 	if _, err := c.expect(60*time.Second, v.node+"#", v.node+">"); err != nil {
 		c.Close()
 		return nil, err
+	}
+	// A switch with no `aaa authorization exec` line may give the user prompt: `enable` with the startup file's password
+	// raises it, and the session must stand at `#` before anything is typed, or the cell cannot read the config.
+	needEnable, aerr := l98ArrivalAction(v.node, c.transcript())
+	if aerr != nil {
+		c.Close()
+		return nil, aerr
+	}
+	arrival, outcome := "#", ""
+	if needEnable {
+		arrival = ">"
+		outcome, _ = l96EnableFlow(c, v.node, breakglassPassword, nil, 30*time.Second)
+	}
+	if !v.arrivalShown {
+		v.arrivalShown = true
+		v.n.fact(l98ArrivalFact(arrival, outcome))
+	}
+	if needEnable && outcome != "raised" {
+		c.Close()
+		return nil, fmt.Errorf("the session arrived at the user prompt and `enable` did not raise it (%s)", outcome)
 	}
 	_, _ = c.sendExpect("terminal length 0", 30*time.Second, v.node+"#")
 	return c, nil

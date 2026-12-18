@@ -35,6 +35,43 @@ func l98DryRoot(t *testing.T) string {
 	return tmp
 }
 
+// The guard every other lab run takes (the stop file, free disk) is taken before each cell: a halt, not a crash, so the note
+// is still written, and no deploy follows it.
+func TestL98GuardHaltsBeforeADeploy(t *testing.T) {
+	tmp := l98DryRoot(t)
+	t.Setenv("TMPDIR", t.TempDir())
+	oldRoot, oldYAML, oldInit := root, labYAML, l98GlobalInit
+	root, labYAML = "", ""
+	t.Cleanup(func() { root, labYAML, l98GlobalInit = oldRoot, oldYAML, oldInit })
+	l98GlobalInit = func() error {
+		root = tmp
+		raw, err := os.ReadFile(filepath.Join(root, "tests", "lab", "port49d-lab.yaml"))
+		labYAML = string(raw)
+		return err
+	}
+	rows, _, err := selectPlatforms("iosxe")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	v, _, l := l98Prepare(t, rows[0])
+	// A clear lab passes the guard.
+	if err := labGuardAt(filepath.Join(tmp, "no-such-sentinel"), tmp, 1); err != nil {
+		t.Errorf("a clear lab: %v", err)
+	}
+	// With the stop file there, the next cell does not start: fresh halts and deploys nothing.
+	sentinel := filepath.Join(tmp, "stop")
+	if err := os.WriteFile(sentinel, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v.guard = func() error { return labGuardAt(sentinel, tmp, 1) }
+	if v.fresh(true) {
+		t.Fatal("fresh went on with the stop file there")
+	}
+	if v.halted != "lab_guard" || l.deployed {
+		t.Errorf("halted %q, deployed %v", v.halted, l.deployed)
+	}
+}
+
 // A dry run of everything TestL98 does before its first deploy, for each platform, starting as a real run starts: with
 // `root` and `labYAML` empty, because initGlobal sets them. No docker, no sudo and no setcap; the private directory is the
 // test's. This is the test that would have caught `open deploy/device-aaa/...: no such file` in a unit test that set root
