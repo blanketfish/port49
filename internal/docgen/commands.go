@@ -9,15 +9,19 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 // The command reference is written from the code of the four binaries: the commands each one dispatches,
-// the flags each command's flag set registers, and, kept next to the code, a one-line purpose, a usage and
-// the exit codes the source states (the commandPurposes, commandUsage and commandExits tables). A command
-// without a purpose, or a purpose for no command, fails the build of the page.
+// the flags each command's flag set registers, and, kept next to the code, the words its --help prints: a
+// one-line purpose, a usage, notes, an example and the exit codes (the commandPurposes, commandUsage,
+// commandNotes, commandExamples and commandExits tables). A command without a purpose, a purpose for no
+// command, or a flag its usage does not name fails the build of the page.
 
 const (
 	commandsPage = "docs/site/reference/commands.md"
@@ -31,8 +35,8 @@ type CommandFlag struct{ Name, Type, Default, Usage string }
 
 // Command is one command of one binary.
 type Command struct {
-	Binary, Name, Purpose, Usage, Notes, Exit string
-	Flags                                     []CommandFlag
+	Binary, Name, Purpose, Usage, Notes, Example, Exit string
+	Flags                                              []CommandFlag
 }
 
 // Anchor is the id of the command's entry on the command reference.
@@ -41,7 +45,7 @@ func (c Command) Anchor() string { return strings.ReplaceAll(c.Name, " ", "-") }
 // binary says where one binary's commands and flags are read from.
 type binary struct {
 	Name, Intro string
-	// Docs is the file that holds the commandPurposes, commandUsage and commandExits tables.
+	// Docs is the file that holds the binary's tables (commandPurposes and the rest).
 	Docs string
 	// FlagDirs are the packages whose flag sets belong to the binary's commands.
 	FlagDirs []string
@@ -59,7 +63,12 @@ func binaries() []binary {
 				"A server's own commands are port49d's and port49-broker's."},
 		{Name: "port49d", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
-				return tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
+				names, err := tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
+				// key is a word before three commands, each with its own flags.
+				if i := slices.Index(names, "port49d key"); i >= 0 {
+					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory")
+				}
+				return names, err
 			},
 			Intro: "The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.yaml` and starts nothing."},
 		{Name: "port49-broker", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
@@ -88,8 +97,9 @@ var flagFuncs = map[string]string{
 	"port49-broker init-issuer": "issuerCmd", "port49-broker rotate-issuer": "issuerCmd",
 }
 
-// flagSetNames lists the flag sets a command that is two forms in one takes its flags from.
-var flagSetNames = map[string][]string{"port49d key": {"key sealing", "key device", "key inventory"}}
+// unusedFlags is a flag a command accepts and has no use for, so neither its usage nor the page names it:
+// workload identity takes workload token's flags, and nothing it asks needs a touch.
+var unusedFlags = map[string]string{"port49 workload identity": "touch-key"}
 
 // clientCommandsAnchors is where docs/site/reference/client-commands.md says more about a command: the
 // exit codes and the output a script reads.
@@ -121,20 +131,27 @@ func binaryCommands(root string, b binary) ([]Command, error) {
 	if err != nil {
 		return nil, err
 	}
-	usages, exits := map[string]string{}, map[string]string{}
-	if b.Name != "port49" {
-		if usages, err = stringMap(root, b.Docs, "commandUsage"); err != nil {
-			return nil, err
-		}
-	}
-	if exits, err = stringMap(root, b.Docs, "commandExits"); err != nil {
+	notes, err := stringMap(root, b.Docs, "commandNotes")
+	if err != nil {
 		return nil, err
 	}
-	var portUsage map[string][2]string
+	examples, err := stringMap(root, b.Docs, "commandExamples")
+	if err != nil {
+		return nil, err
+	}
+	exits, err := stringMap(root, b.Docs, "commandExits")
+	if err != nil {
+		return nil, err
+	}
+	var usages map[string]string
 	if b.Name == "port49" {
-		if portUsage, err = portUsageByCommand(root); err != nil {
+		text, err := portUsageText(root)
+		if err != nil {
 			return nil, err
 		}
+		_, usages = cmdhelp.ByCommand(cmdhelp.Forms("port49", text))
+	} else if usages, err = stringMap(root, b.Docs, "commandUsage"); err != nil {
+		return nil, err
 	}
 	// A purpose for a command the code does not dispatch, or none for one it does, is the drift this reads for.
 	want := map[string]bool{}
@@ -161,16 +178,20 @@ func binaryCommands(root string, b binary) ([]Command, error) {
 		if b.Name == "port49" {
 			key = strings.TrimPrefix(n, "port49 ")
 		}
-		c := Command{Binary: b.Name, Name: n, Purpose: purposes[key], Exit: exits[key]}
+		c := Command{Binary: b.Name, Name: n, Purpose: purposes[key], Usage: usages[key], Notes: notes[key],
+			Example: examples[key], Exit: exits[key]}
 		if c.Purpose == "" {
 			problems = append(problems, "no purpose for "+n)
 		}
-		if b.Name == "port49" {
-			c.Usage, c.Notes = portUsage[key][0], portUsage[key][1]
-		} else if c.Usage = usages[key]; c.Usage == "" {
+		if c.Usage == "" {
 			problems = append(problems, "no usage for "+n)
 		}
-		c.Flags = flagsFor(n, c.Usage, sets)
+		var unnamed []string
+		c.Flags, unnamed = flagsFor(n, c.Usage, sets)
+		for _, f := range unnamed {
+			// The help leaves out a flag the usage does not name, so it would be documented nowhere.
+			problems = append(problems, n+" takes "+cmdhelp.Dashed(f)+", which its usage does not name")
+		}
 		out = append(out, c)
 	}
 	if len(problems) > 0 {
@@ -181,8 +202,6 @@ func binaryCommands(root string, b binary) ([]Command, error) {
 }
 
 // --- the names the code dispatches ---
-
-var wordRE = regexp.MustCompile(`^[a-z][a-z-]*$`)
 
 // portUsageText is the usage constant of cmd/port49/main.go.
 func portUsageText(root string) (string, error) {
@@ -207,90 +226,19 @@ func portUsageText(root string) (string, error) {
 	return "", fmt.Errorf("cmd/port49/main.go: no usage constant")
 }
 
-// portForms splits the usage text into its forms: a line that starts `  port49 ` begins one, the lines
-// under it, indented more, continue it. Each is named by its command words.
-type portForm struct {
-	name  string
-	lines []string
-}
-
-func portForms(text string) []portForm {
-	var forms []portForm
-	for _, line := range strings.Split(text, "\n") {
-		if rest, ok := strings.CutPrefix(line, "  port49 "); ok {
-			words := strings.Fields(rest)
-			name := words[0]
-			if len(words) > 1 && wordRE.MatchString(words[1]) {
-				name += " " + words[1]
-			}
-			forms = append(forms, portForm{name: name, lines: []string{strings.TrimPrefix(line, "  ")}})
-			continue
-		}
-		if len(forms) > 0 && strings.HasPrefix(line, "   ") {
-			f := &forms[len(forms)-1]
-			f.lines = append(f.lines, strings.TrimPrefix(line, "  "))
-		}
-	}
-	return forms
-}
-
 func portCommandNames(root string) ([]string, error) {
 	text, err := portUsageText(root)
 	if err != nil {
 		return nil, err
 	}
-	var out []string
-	seen := map[string]bool{}
-	for _, f := range portForms(text) {
-		if !seen[f.name] {
-			seen[f.name] = true
-			out = append(out, "port49 "+f.name)
-		}
+	names, _ := cmdhelp.ByCommand(cmdhelp.Forms("port49", text))
+	if len(names) < 20 {
+		return nil, fmt.Errorf("cmd/port49/main.go: found %d commands in the usage text, want many more", len(names))
 	}
-	if len(out) < 20 {
-		return nil, fmt.Errorf("cmd/port49/main.go: found %d commands in the usage text, want many more", len(out))
+	for i, n := range names {
+		names[i] = "port49 " + n
 	}
-	return out, nil
-}
-
-// portUsageByCommand is each command's synopsis and notes. The parenthesized lines under a form are the
-// notes; the rest is the synopsis. A command with several forms has them all.
-func portUsageByCommand(root string) (map[string][2]string, error) {
-	text, err := portUsageText(root)
-	if err != nil {
-		return nil, err
-	}
-	syn, notes := map[string][]string{}, map[string][]string{}
-	for _, f := range portForms(text) {
-		var inNote bool
-		var note []string
-		for _, l := range f.lines {
-			if strings.HasPrefix(strings.TrimSpace(l), "(") {
-				inNote = true
-			}
-			if inNote {
-				note = append(note, strings.TrimSpace(l))
-			} else {
-				syn[f.name] = append(syn[f.name], l)
-			}
-		}
-		if len(note) > 0 {
-			n := strings.Join(note, " ")
-			n = oneLine(strings.TrimSuffix(strings.TrimPrefix(n, "("), ")"))
-			if n != "" {
-				n = strings.ToUpper(n[:1]) + n[1:]
-				if !strings.HasSuffix(n, ".") {
-					n += "."
-				}
-			}
-			notes[f.name] = append(notes[f.name], n)
-		}
-	}
-	out := map[string][2]string{}
-	for k, v := range syn {
-		out[k] = [2]string{strings.Join(v, "\n"), strings.Join(notes[k], "\n\n")}
-	}
-	return out, nil
+	return names, nil
 }
 
 // tableCommandNames is the keys of the dispatch table varName in file, as `<bin> <key>`, after the
@@ -742,8 +690,8 @@ func flagDefault(method string, args []ast.Expr, i int) string {
 }
 
 // flagsFor is the flags of the command name: those of the flag set it names, or of the function that
-// serves it.
-func flagsFor(name, usage string, sets []flagSet) []CommandFlag {
+// serves it. unnamed is the ones the usage leaves out, though no sibling shares the flag set.
+func flagsFor(name, usage string, sets []flagSet) (out []CommandFlag, unnamed []string) {
 	bare := name
 	if i := strings.Index(name, " "); i >= 0 {
 		bare = name[i+1:]
@@ -753,7 +701,7 @@ func flagsFor(name, usage string, sets []flagSet) []CommandFlag {
 	shared := false
 	for _, fs := range sets {
 		for _, p := range strings.Split(fs.pattern, "\x02") {
-			if flagSetMatches(p, name, bare, flagSetNames[name]) {
+			if flagSetMatches(p, name, bare) {
 				matched = append(matched, fs)
 				shared = shared || strings.ContainsAny(p, nameMark+otherMark)
 				break
@@ -765,26 +713,24 @@ func flagsFor(name, usage string, sets []flagSet) []CommandFlag {
 		}
 	}
 	seen := map[string]bool{}
-	var out []CommandFlag
 	for _, fs := range matched {
 		for _, f := range fs.flags {
 			if seen[f.Name] || strings.HasPrefix(f.Usage, "internal:") || strings.HasPrefix(f.Usage, "hidden") {
 				continue
 			}
-			if shared && !regexp.MustCompile(`(^|[\s\[(|])--?`+regexp.QuoteMeta(f.Name)+`\b`).MatchString(usage) {
+			if !cmdhelp.Names(usage, f.Name) {
+				if !shared && unusedFlags[name] != f.Name {
+					unnamed = append(unnamed, f.Name)
+				}
 				continue
 			}
 			seen[f.Name] = true
 			f.Usage = strings.NewReplacer(nameMark, bin(name), otherMark, "").Replace(f.Usage)
-			f.Usage = regexp.MustCompile(`\s*\(default\s*\)`).ReplaceAllString(f.Usage, "")
-			if strings.TrimSpace(f.Usage) == "path to" {
-				f.Usage = "path to the config file"
-			}
 			out = append(out, f)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
+	return out, unnamed
 }
 
 func bin(name string) string {
@@ -794,7 +740,7 @@ func bin(name string) string {
 	return name
 }
 
-func flagSetMatches(pattern, name, bare string, alts []string) bool {
+func flagSetMatches(pattern, name, bare string) bool {
 	if strings.NewReplacer(nameMark, "", otherMark, "", " ", "").Replace(pattern) == "" {
 		return false
 	}
@@ -811,11 +757,6 @@ func flagSetMatches(pattern, name, bare string, alts []string) bool {
 	}
 	if rx.MatchString(name) {
 		return true
-	}
-	for _, a := range alts {
-		if rx.MatchString(a) {
-			return true
-		}
 	}
 	// A flag set named without its binary ("store-roles") serves `<binary> store-roles`.
 	return pattern == bare
@@ -856,20 +797,16 @@ func CommandsPage(cs []Command) string {
 			if len(c.Flags) > 0 {
 				b.WriteString("\n| Flag | Takes | Meaning |\n|---|---|---|\n")
 				for _, f := range c.Flags {
-					def := ""
-					if f.Default != "" {
-						def = ". Default: `" + f.Default + "`."
+					takes := "nothing"
+					if f.Type != "" {
+						takes = "`" + cmdhelp.Value(c.Usage, f.Name) + "`"
 					}
-					takes := f.Type
-					if takes == "" {
-						takes = "nothing"
-					}
-					dash := "--"
-					if len(f.Name) == 1 {
-						dash = "-"
-					}
-					fmt.Fprintf(&b, "| `%s%s` | %s | %s |\n", dash, f.Name, takes, cell(strings.TrimSuffix(f.Usage, ".")+def))
+					fmt.Fprintf(&b, "| `%s` | %s | %s |\n", cmdhelp.Dashed(f.Name), cell(takes),
+						cell(cmdhelp.Meaning(f.Usage, f.Default)))
 				}
+			}
+			if c.Example != "" {
+				fmt.Fprintf(&b, "\nExample:\n\n```sh\n%s\n```\n", c.Example)
 			}
 			if c.Exit != "" {
 				fmt.Fprintf(&b, "\nExit codes: %s\n", c.Exit)

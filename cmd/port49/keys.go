@@ -27,8 +27,7 @@ func keysCmd(args []string, stdout, stderr io.Writer) int {
 			return keysShow(args[1:], stdout, stderr)
 		}
 	}
-	fmt.Fprint(stderr, usage)
-	return 2
+	return noCommand(append([]string{"keys"}, args...), stderr)
 }
 
 // statusKeys is each key's versions in the roles they hold at now.
@@ -55,17 +54,18 @@ func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
 // keysStatus is `port49 keys status` (spec §10, §12).
 func keysStatus(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 keys status", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
-	list := fs.Bool("list", false, "print only the names of the devices to log in to once, one a line: each one whose "+
-		"key version the log does not settle; an empty list does not mean the rotation is done")
+	since := fs.Duration("since", 0, "Read only this much of the log, counted back from its newest record, such as 24h. "+
+		"Default: all of it.")
+	list := fs.Bool("list", false, "Print only the names of the devices whose key version the log doesn't show, one a "+
+		"line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if files.missing() || fs.NArg() == 0 || *since < 0 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	p, err := files.load()
@@ -158,14 +158,14 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 // the secret.
 func keysShow(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 keys show", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if files.missing() || fs.NArg() != 1 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	p, err := files.load()

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 func commandByName(t *testing.T, cs []Command, name string) Command {
@@ -41,7 +43,7 @@ func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
 		{"port49 hwkey status", "json"},        // one function for setup and status
 		{"port49d check-config", "as-root"},    // bin+" check-config"
 		{"port49-broker healthcheck", "ready"}, // internal/healthcheck
-		{"port49d key", "device-owner"},        // two forms, two flag sets
+		{"port49d key device", "device-owner"}, // one word before three commands
 		{"port49d export-enrollments", "out"},  // proc+" "+op, through enrollmentsCmd
 		{"port49-inventory", "config"},         // the flag package, in main
 		{"port49d revoke", "offline"},          // proc+" revoke"
@@ -77,6 +79,11 @@ func TestEveryCommandHasAPurposeAndAUsage(t *testing.T) {
 		}
 		if strings.Contains(c.Purpose+c.Usage, "TODO") {
 			t.Errorf("%s: a placeholder is left in it", c.Name)
+		}
+		for _, f := range c.Flags {
+			if f.Type != "" && cmdhelp.Value(c.Usage, f.Name) == "" {
+				t.Errorf("%s: --%s takes a %s, and the usage has no word for it", c.Name, f.Name, f.Type)
+			}
 		}
 	}
 }

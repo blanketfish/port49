@@ -33,8 +33,7 @@ func inventoryCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "export" {
 		return inventoryExport(args[1:], stdout, stderr)
 	}
-	fmt.Fprint(stderr, usage)
-	return 2
+	return noCommand(append([]string{"inventory"}, args...), stderr)
 }
 
 // inventoryDiff is `port49 inventory diff` (spec §10, §12): what a change to
@@ -46,31 +45,33 @@ func inventoryCmd(args []string, stdout, stderr io.Writer) int {
 // the service's diff instead: from bundle --from to the one it publishes.
 func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory diff", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	polPath := fs.String("policy", "", "the policy the old inventory is loaded against")
-	newPol := fs.String("new-policy", "", "the policy the new one is loaded against (default: --policy)")
-	maxRemoved := fs.Int("max-removed-percent", 10, "port49d.yaml's inventory.max_removed_percent")
-	cfgPath := fs.String("config", "", "port49d.yaml, for inventory.max_removed_percent as port49d reads it; "+
-		"no secret is read")
+	setHelp(fs, stderr)
+	polPath := fs.String("policy", "", "The policy file to check the inventories with.")
+	newPol := fs.String("new-policy", "", "The policy file to check the new inventory with, when the policy changes too. "+
+		"Default: --policy.")
+	maxRemoved := fs.Int("max-removed-percent", 10, "Refuse a new inventory that takes more than this percent of "+
+		"the devices out of service. port49d does the same, so use the number in your port49d.yaml "+
+		"(inventory.max_removed_percent).")
+	cfgPath := fs.String("config", "", "Read that percent from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
-	from := fs.Int64("from", 0, "with --service: the sequence of the bundle to diff from")
+	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if svc.url != "" {
 		if flagSet(fs, "policy") || flagSet(fs, "new-policy") || flagSet(fs, "max-removed-percent") ||
 			flagSet(fs, "config") || fs.NArg() != 0 || !svc.complete() || *from < 1 {
-			fmt.Fprint(stderr, usage)
+			fs.Usage()
 			return 2
 		}
 		return serviceDiff(svc, *from, stdout, stderr)
 	}
 	if svc.any() || flagSet(fs, "from") {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	if *polPath == "" || fs.NArg() != 2 || *maxRemoved < 0 || *maxRemoved > 100 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	if *cfgPath != "" && flagSet(fs, "max-removed-percent") {
@@ -294,10 +295,13 @@ type service struct{ url, ca, cert, key string }
 
 func serviceFlags(fs *flag.FlagSet) *service {
 	s := &service{}
-	fs.StringVar(&s.url, "service", "", "the inventory service, https://host[:port]")
-	fs.StringVar(&s.ca, "ca", "", "the CA file that issues the service's certificate, and nothing else")
-	fs.StringVar(&s.cert, "cert", "", "the client certificate the service names you by")
-	fs.StringVar(&s.key, "key", "", "its private key (owner-only)")
+	fs.StringVar(&s.url, "service", "", "The inventory service's address, https://HOST[:PORT].")
+	fs.StringVar(&s.ca, "ca", "", "A PEM file with the CA that issued the service's certificate. Needed even for a "+
+		"public CA.")
+	fs.StringVar(&s.cert, "cert", "", "Your client certificate, a PEM file. The service must list its name under "+
+		"readers or syncers.")
+	fs.StringVar(&s.key, "key", "", "The private key of --cert, a PEM file. It is refused if every user on this computer "+
+		"can read it.")
 	return s
 }
 
@@ -314,13 +318,13 @@ var syncWait = 6 * time.Minute
 // or found nothing changed, 1 otherwise.
 func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	svc := serviceFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if !svc.complete() || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	c, err := inventory.NewClient(svc.url, svc.ca, svc.cert, svc.key)
@@ -428,20 +432,21 @@ func (f *stringsFlag) Set(v string) error { *f = append(*f, v); return nil }
 // is a file. A bundle that does not open writes nothing.
 func inventoryExport(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory export", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	svc := serviceFlags(fs)
 	var verify stringsFlag
-	fs.Var(&verify, "verify-key", "the service's public key (signing.pub), as port49d's verify_key_files holds it; "+
-		"once per key")
-	from := fs.Int64("from", 0, "a bundle's sequence in the service's history (default: the bundle it publishes)")
-	outPath := fs.String("out", "", "the file to write, which must not exist, mode 0600 (default: standard output)")
+	fs.Var(&verify, "verify-key", "The service's public key, signing.pub, to check the signature with. Give the flag "+
+		"again for each further key.")
+	from := fs.Int64("from", 0, "The number of an older published inventory to save, 1 or more. Default: the current one.")
+	outPath := fs.String("out", "", "The file to write. It must not exist yet, and only you can read it. Default: "+
+		"standard output.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	// An explicit --from is a sequence, 1 or more: --from 0 is not "the
 	// published bundle" by accident.
 	if !svc.complete() || len(verify) == 0 || fs.NArg() != 0 || (flagSet(fs, "from") && *from < 1) {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	var keys []ed25519.PublicKey

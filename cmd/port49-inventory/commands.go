@@ -13,6 +13,10 @@ var commandUsage = map[string]string{
 	"port49-inventory healthcheck": "port49-inventory healthcheck [--ready] [--config FILE]",
 }
 
+var commandNotes = map[string]string{}
+
+var commandExamples = map[string]string{}
+
 var commandExits = map[string]string{
 	"port49-inventory healthcheck": "0 the probe passed; 1 it failed, or a flag is wrong.",
 }

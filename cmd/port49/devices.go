@@ -58,19 +58,21 @@ import (
 // read is never quoted (spec §5.8).
 func checkConfig(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 devices check-config", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	device := fs.String("device", "", "the device the configuration is from, by its inventory name")
-	cfgPath := fs.String("config", "", "port49d.yaml, whose session.max_session_age_default is the idle-timeout of a "+
-		"template class whose roles name no max_session_age; the policy's roles set the rest (required on a platform that gets its command rules at login, such as Junos; under --batch, ignored by the others)")
-	batch := fs.Bool("batch", false, "check each CONFIGFILE against the inventory device its file name names, "+
-		"as it is or less its last extension (srx-01.conf is srx-01): the CI form")
+	device := fs.String("device", "", "The device the configuration file is from, by its name in the inventory. Use this "+
+		"to check one file.")
+	cfgPath := fs.String("config", "", "Your port49d.yaml. Needed for a platform whose login classes port49 checks, such "+
+		"as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no "+
+		"secret is read.")
+	batch := fs.Bool("batch", false, "Check many files. Each must be named after its device: leaf1 or leaf1.conf for "+
+		"leaf1.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if files.missing() || *batch && (*device != "" || fs.NArg() == 0) || !*batch && (*device == "" || fs.NArg() != 1) {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	out, errOut, flush := redactOutput(stdout, stderr)
@@ -218,7 +220,8 @@ func (c checkRun) one(device, file string) int {
 			"port49d.yaml: pass --config with the path to your port49d.yaml\n", who, d.Platform)
 		return 2
 	case !dialect.Projected() && c.cfgPath != "" && !c.batch:
-		fmt.Fprint(stderr, usage)
+		fmt.Fprintf(stderr, "%s --config is only for a platform whose login classes port49 checks, and %s is not one. "+
+			"Run this again without it\n", who, d.Platform)
 		return 2
 	}
 	// An adapter with nothing to read a configuration against — the generic

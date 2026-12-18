@@ -26,8 +26,7 @@ import (
 // policy's `platforms:` blocks laid over them where one is named.
 func platformCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand([]string{"platform"}, stderr)
 	}
 	switch args[0] {
 	case "list":
@@ -39,8 +38,7 @@ func platformCmd(args []string, stdout, stderr io.Writer) int {
 	case "upgrade":
 		return platformUpgrade(args[1:], stdout, stderr)
 	}
-	fmt.Fprint(stderr, usage)
-	return 2
+	return noCommand(append([]string{"platform"}, args...), stderr)
 }
 
 // adapters are the platforms a platform command reads: a built-in set, or,
@@ -52,8 +50,8 @@ type adapters struct {
 
 func (a *adapters) register(fs *flag.FlagSet) {
 	a.files.register(fs)
-	fs.StringVar(&a.set, "set", "", "the built-in platform set, when no --policy is given (default "+
-		platform.DefaultSet+")")
+	fs.StringVar(&a.set, "set", "", "The version of port49's built-in platform definitions to read. Default: the newest. "+
+		"Use --policy and --inventory instead to see your policy's own version and changes.")
 }
 
 // conflicting reports --set given with --policy or --inventory: the policy
@@ -95,14 +93,14 @@ func (a *adapters) load() (*policy.Policy, map[string]platform.Dialect, error) {
 // operator's block changed is not the one the lab verified, so it prints `—`.
 func platformList(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 platform list", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var a adapters
 	a.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 || a.conflicting() {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	p, set, err := a.load()
@@ -138,22 +136,22 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 		name = "port49 platform export"
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var a adapters
 	a.register(fs)
-	all := fs.Bool("all", false, "every platform, one file each in --dir (export only)")
-	dir := fs.String("dir", "", "the directory --all writes to")
-	classes := fs.Bool("classes", false, "the reference device configuration of a platform that gets its command rules at login, such as Junos, as set lines "+
-		"(export only)")
-	cfgPath := fs.String("config", "", "port49d.yaml: its session.max_session_age_default is the idle-timeout of a class whose "+
-		"roles name no max_session_age; the policy's roles set the rest (with --classes)")
+	all := fs.Bool("all", false, "Write every platform, one file each, in the directory --dir names.")
+	dir := fs.String("dir", "", "With --all: the directory to write to. It must exist and be empty.")
+	classes := fs.Bool("classes", false, "Print the login classes to configure on the device instead, as set commands. Only "+
+		"for a platform that needs them, such as Junos.")
+	cfgPath := fs.String("config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
+		"classes. No secret is read.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	switch {
 	case *all && (!export || *dir == "" || fs.NArg() != 0), !*all && (*dir != "" || fs.NArg() != 1),
 		a.conflicting(), *classes && (!export || *all || *cfgPath == ""), !*classes && *cfgPath != "":
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	p, set, err := a.load()
@@ -261,16 +259,17 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 // acknowledge: entries the gated keys need.
 func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 platform upgrade", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	to := fs.String("to", "", "the platform set to move to")
-	write := fs.Bool("write", false, "write the new platform_set into the policy file")
+	to := fs.String("to", "", "The version of the platform set to compare with, such as 1.3.0.")
+	write := fs.Bool("write", false, "Also change platform_set in the policy file to that version. It writes even when the "+
+		"report lists problems, and port49d uses the new version when it next loads the policy.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if files.missing() || *to == "" || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	// The report goes to CI logs as policy diff's does: every quoted value is

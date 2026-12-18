@@ -14,7 +14,10 @@ var commandPurposes = map[string]string{
 	"port49d export-enrollments":       "Write the sealed enrollment export to a new file or a pipe.",
 	"port49d healthcheck":              "Probe a running port49d: /healthz, or /readyz with --ready.",
 	"port49d check-config":             "Run every offline check a start makes, without starting anything.",
-	"port49d key":                      "Make the sealing key files, one device's key file, or the inventory service's signing key pair.",
+	"port49d key":                      "Make the key files port49 needs. It prints no key.",
+	"port49d key sealing":              "Make the key that port49d and the broker encrypt their stored records with.",
+	"port49d key device":               "Make a shared key for your devices, in its own file.",
+	"port49d key inventory":            "Make the key pair the inventory service signs its inventory with.",
 	"port49d keys-diagnose":            "Find which key group and version validate a packet captured at a device.",
 	"port49d store-roles":              "Print the etcdctl commands that create port49's roles and users in each store.",
 	"port49d store-status":             "Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another).",
@@ -41,7 +44,10 @@ var commandUsage = map[string]string{
 	"port49d export-enrollments":       "port49d export-enrollments [--config FILE] [--out FILE]",
 	"port49d healthcheck":              "port49d healthcheck [--ready] [--config FILE]",
 	"port49d check-config":             "port49d check-config [--config FILE] [--as-root]",
-	"port49d key":                      "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] [--daemon-user USER] [--broker-user USER]\nport49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]\nport49d key inventory --dir DIR",
+	"port49d key":                      "port49d key sealing|device|inventory",
+	"port49d key sealing":              "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--daemon-user USER] [--broker-user USER]",
+	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
+	"port49d key inventory":            "port49d key inventory --dir DIR",
 	"port49d keys-diagnose":            "port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
 	"port49d store-status":             "port49d store-status [--metrics ADDR]",
@@ -58,6 +64,12 @@ var commandUsage = map[string]string{
 	"port49-broker init-issuer":        "port49-broker init-issuer [--config FILE]",
 	"port49-broker rotate-issuer":      "port49-broker rotate-issuer [--config FILE]",
 }
+
+// commandNotes is what a reader needs beside the flags.
+var commandNotes = map[string]string{}
+
+// commandExamples is one command line a person would type.
+var commandExamples = map[string]string{}
 
 // commandExits is the exit codes each command's source states.
 var commandExits = map[string]string{

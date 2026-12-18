@@ -16,13 +16,13 @@ import (
 // policy in force still grants.
 func refreshCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 refresh", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	socket := agent.SocketPath()
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	ctx, c := context.Background(), agent.NewClient(socket)
