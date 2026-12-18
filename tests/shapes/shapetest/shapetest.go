@@ -374,19 +374,19 @@ func AdminSetup(t *testing.T, dir string) (rootsFile string, policySubject strin
 	return rootsFile, `  - {name: operator, identity: ["user:` + testpki.ComposeOperator + `"], username: operator, token_ttl: 15m, api: [revoke_others, lift_revocations]}`
 }
 
-var clientCALine = regexp.MustCompile(`(?m)^  client_ca_file: (.+)$`)
+// ShippedRoots is where every shipped broker config looks for Yubico's attestation roots.
+const ShippedRoots = "/usr/share/port49/yubico-piv-attestation-roots.pem"
 
-// AdminBroker moves a broker config's client_ca_file shorthand into
-// broker.identity.humans and adds the attestation roots at rootsInContainer,
-// the two forms being refused together. The config holds exactly one
-// client_ca_file line.
+// AdminBroker points a shipped broker config's attestation roots at
+// rootsInContainer, the test's own roots (a software key stands in for a
+// YubiKey, so Yubico's roots would verify nothing). The config names the
+// shipped path exactly once.
 func AdminBroker(t *testing.T, brokerYAML, rootsInContainer string) string {
 	t.Helper()
-	if n := len(clientCALine.FindAllString(brokerYAML, -1)); n != 1 {
-		t.Fatalf("the broker config has %d client_ca_file lines, want exactly 1", n)
+	if n := strings.Count(brokerYAML, "attestation_roots_file: "+ShippedRoots); n != 1 {
+		t.Fatalf("the broker config names the shipped attestation roots %d times, want exactly 1", n)
 	}
-	return clientCALine.ReplaceAllString(brokerYAML, "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: $1}\n"+
-		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+rootsInContainer+"}")
+	return strings.Replace(brokerYAML, "attestation_roots_file: "+ShippedRoots, "attestation_roots_file: "+rootsInContainer, 1)
 }
 
 // AdminPolicy adds subject (AdminSetup's) to the end of policyYAML's subjects

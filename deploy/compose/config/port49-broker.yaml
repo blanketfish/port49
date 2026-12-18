@@ -8,7 +8,43 @@ broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
-  client_ca_file: /etc/port49/broker/broker-ca.pem
+  # Who may sign in. The trial authenticates people by certificate alone: trust_anchor_file is the
+  # CA that signs their client certificates.
+  #
+  # hardware_key_touch is what admin calls (port49 revoke and the like) check: the person's key
+  # must be a genuine YubiKey. The image ships Yubico's certificates for that at the path below.
+  # To trust another maker's keys too, copy the file, add their certificates to the copy, and
+  # point attestation_roots_file at it.
+  #
+  # To let people sign in at an identity provider (`port49 login` exchanges their ID token for a
+  # short-lived certificate), remove the # from the oidc entry and from issuance. A person's ID
+  # token is taken nowhere else. An oidc entry for people needs issuance, or per_login_mfa.idp_mfa,
+  # beside the x509 entry, or the broker does not start. The provider's keys are kept in state_dir
+  # across a restart. The provider posts back-channel logouts to https://<broker>:8443/v1/logout:
+  # register that URL, with "backchannel logout session required" on.
+  identity:
+    humans:
+      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}
+      # - type: oidc
+      #   issuer: https://sso.corp.example.com/realms/corp
+      #   client_id: port49-cli                # the public client people log in with
+      #   principal_claim: email               # required: preferred_username, email (needs email_verified) or upn
+      #   principal_domains: [corp.example.com] # required: whose people this provider may name
+      #   scopes: [email]
+      #   # ca_file: /etc/port49/idp-ca.pem    # omit to trust the system roots
+    per_login_mfa:
+      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
+    # machines:
+    #   - type: oidc
+    #     issuer: https://sso.corp.example.com/realms/corp
+    #     audience: "api://port49-svc"
+    #     clients:                             # required: each client, with its sub at the provider
+    #       - {client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}
+    # issuance: {}                          # required for a human oidc entry (or idp_mfa beside x509)
+    # clock_skew: 60s
+    # max_token_age: 2h
+    # jwks_refresh_interval: 1h
+    # jwks_max_age: 24h                     # past it with no refresh, every OIDC request is refused 503
   policy_file: /etc/port49/policy.yaml
   # the broker-state volume; 0700 and owned by uid 65532 from the image
   state_dir: /var/lib/port49-broker
@@ -46,38 +82,6 @@ broker:
   #   nested_groups: in_chain     # in_chain (Active Directory; OpenLDAP answers it empty, use recursive) | recursive | direct
   #   grace: 4h                   # how long a stored membership answers when no server does
   #   prewarm: {interval: 1h, max_principals: 10000}
-  #
-  # OIDC (spec §13 decision 39) is off here: the trial authenticates people
-  # by certificate alone (broker.client_ca_file above). To let people sign
-  # in at an identity provider (`port49 login`, which exchanges their ID
-  # token for a short-lived certificate), replace client_ca_file with an
-  # identity block that sets issuance; a person's ID token is taken nowhere
-  # else, and a human oidc verifier with neither issuance nor
-  # per_login_mfa.idp_mfa beside an x509 humans verifier does not load. The provider's keys are kept in
-  # state_dir across a restart.
-  # identity:
-  #   humans:
-  #     - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}
-  #     - type: oidc
-  #       issuer: https://sso.corp.example.com/realms/corp
-  #       client_id: port49-cli                # the public client people log in with (plan 9)
-  #       principal_claim: email               # required: preferred_username, email (needs email_verified) or upn
-  #       principal_domains: [corp.example.com] # required: whose people this provider may name
-  #       scopes: [email]
-  #       # ca_file: /etc/port49/idp-ca.pem    # omit to trust the system roots
-  #   machines:
-  #     - type: oidc
-  #       issuer: https://sso.corp.example.com/realms/corp
-  #       audience: "api://port49-svc"
-  #       clients:                             # required: each client, with its sub at the provider
-  #         - {client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}
-  #   issuance: {}                          # required for a human oidc verifier (or idp_mfa beside x509)
-  #   # clock_skew: 60s
-  #   # max_token_age: 2h
-  #   # jwks_refresh_interval: 1h
-  #   # jwks_max_age: 24h                     # past it with no refresh, every OIDC request is refused 503
-  # The provider posts back-channel logouts to https://<broker>:8443/v1/logout:
-  # register that URL, with "backchannel logout session required" on.
 stores:
   directory:
     backend: etcd

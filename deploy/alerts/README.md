@@ -58,11 +58,11 @@ Recompute each such threshold when you change the setting it follows.
 | Connections from a source address not in the inventory: `increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) > 0` | `port49_unadmitted_source` | ticket | none | A device whose source address changed (an unpinned source-interface, an uplink failover, a renumbered loopback, the wrong VRF) looks exactly like this: its token logins fail and break-glass works. The `unvalidated` records carry the address in `unvalidated.source`. |
 | A warning before shedding starts: `port49_connections` near the cap | `port49_connections_near_cap` | ticket | 10m | Ten minutes at 80% is a trend, not a burst; the page above covers the cap itself. |
 | A key version's secret file that changed or cannot be read: `port49_key_secret_files_changed > 0` for 10m | `port49_key_secret_files_changed` | ticket | 10m | A rotated file is expected for minutes while the rollout restarts; ten minutes is a forgotten restart. |
-| A broker set to issue certificates that has no usable issuing CA: `port49_issuing_ca_not_after_timestamp_seconds == 0` while `broker.identity.issuance` is configured | `port49_issuing_ca_missing` | page | 5m | A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it. |
+| A broker set to issue certificates that has no usable issuing CA, or whose CA has expired: `port49_issuing_ca_not_after_timestamp_seconds <= time()` while `broker.identity.issuance` is configured | `port49_issuing_ca_missing` | page | 5m | A broker started without its CA says so and keeps serving; five minutes outlasts a rollout and nothing else clears it. The gauge is 0 with no CA loaded and the CA's end time otherwise, so one comparison covers both, including a CA that expires while the broker runs. What to do for a missing or expired CA is under [Keys and the issuing CA](https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca). |
 | The issuing CA expires within 90 days | `port49_issuing_ca_expiring` | ticket | none | Ninety days is a CA rollover's lead time; a CA already at 0 is the page above, not this ticket. |
 | A key version that devices still present nears its `retire_after`: the first step of an alarm whose severity rises as the date approaches | `port49_key_retirement_within_7d` | ticket | none | A week is a change window; the series carry no device identity, the log names the devices. |
 | The same key version within a day of its `retire_after`, or past it: the alarm's last step | `port49_key_retirement_within_1d` | page | none | A day is the last working shift; a version past retire_after with devices on it is refusing them now. |
-| An admin call refused its hardware-key touch proof: `port49_admin_touch_total{outcome="refused"}` | `port49_admin_touch_refused` | page | none | Someone holds an admin credential without the touch; no benign cause repeats. |
+| An admin call refused its hardware-key touch proof: `port49_admin_touch_total{outcome="refused"}` | `port49_admin_touch_refused` | page | none | Someone may hold an admin credential without the security key, so one is enough to ask about. A prompt that expired or a call made with a bearer token counts too; `admin.why` in the `admin_touch` record says which. |
 | A policy in force with users whose grants port49 cannot express exactly on a device platform, so their sessions there may run only the commands port49 could express: `port49_policy_fail_closed_compositions` > 0 | `port49_policy_fail_closed_compositions` | ticket | none | A standing condition of the policy, not an incident; a ticket the author sees. |
 | A policy file on disk that is refused or will not settle: `port49_policy_file_refused == 1` | `port49_policy_file_refused` | ticket | 5m | An edit in progress is refused for seconds; five minutes is a file that stayed wrong. |
 | A policy swap or grant expiry that has not yet reached every live login context: 1 from the change until its settle pass | `port49_policy_refresh_pending` | ticket | 2m | A pass takes seconds; two minutes is a stuck settle pass. |
@@ -104,12 +104,12 @@ Recompute each such threshold when you change the setting it follows.
 | Bearer tokens refused because their issuer's keys are unavailable: tokens `unavailable` | `port49_oidc_tokens_unavailable` | ticket | none | The identity provider is unreachable and the held keys have expired. |
 | Workload certificates presented with their renewal late: `increase(port49_workload_certificates_renewal_late_total[1h]) > 0`, summed over replicas | `port49_workload_certificates_renewal_late` | ticket | none | Each replica counts a certificate once per 24h, so any increase of the sum is a late renewer. |
 | No scheduled directory refresh completed for three intervals: `time() - port49_directory_refresh_last_complete_timestamp_seconds > 3 × refresh_interval` | `port49_directory_refresh_stale` | ticket | 15m | 300 is broker.refresh_interval at its default (5m); set 3x yours. The freshest refresh anywhere, so a broker that stopped running the store's upkeep does not alarm on its old value; and only once the newest process with the series is also that old, so a restart does not, but a restart in the middle of an outage does (the gauge reads 0 until a pass completes). 15 minutes covers a failover: the new upkeep broker's series sits at 0 until its first pass completes. last_over_time keeps the rule firing for a day after every broker is gone. |
-| No directory refresh completed for half the staleness ceiling: `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2` | `port49_directory_refresh_half_ceiling` | page | 15m | 7200 is half the default `session.staleness_ceiling`; set half yours. Same form and 15m `for:` as port49_directory_refresh_stale. A page: once `session.staleness_ceiling` is reached, sessions are denied. |
+| No directory refresh completed for half the staleness ceiling: `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2` | `port49_directory_refresh_half_ceiling` | page | 15m | 7200 is half the default `session.staleness_ceiling`; set half yours. Same form and 15m `for:` as port49_directory_refresh_stale. A page: once `session.staleness_ceiling` is reached, sessions are denied. If you cannot fix it in time, read [Directory and password sign-in](https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in) before you stop or restart port49d. |
 | Directory lookups that match more than one principal: `port49_directory_lookups_total{outcome="ambiguous"}` increasing | `port49_directory_lookups_ambiguous` | ticket | none | Each is a user refused; the directory holds two entries for one name. |
 | A directory server down: `port49_directory_server_up == 0` for a while | `port49_directory_server_down` | ticket | 10m | Ten minutes: one server down is a degraded pool, not an outage. |
 | Group names that two directory groups share: `port49_directory_group_names_ambiguous > 0` | `port49_directory_group_names_ambiguous` | ticket | 5m | A gauge over the last hour; the grants naming those groups are not given. |
 | The broker's password enrollment store lost or never reached: `port49_directory_enrollment_store_ok == 0 or absent()` | `port49_directory_enrollment_store_lost` | page | 2m | The gauge is absent until the store first answers, and a broker that has never reached it is the case to catch. `port49_directory_password_configured` is 1 only on a broker with the verifier, so a broker without one never matches the absent arm. |
-| An accounting spool dropping records | `port49_accounting_spool_drops` | page | none | Accounting records are an audit trail; no drop is acceptable. |
+| An accounting spool dropping records | `port49_accounting_spool_drops` | page | none | Accounting records are an audit trail; no drop is acceptable. The `stage` label says what it cost: `offer_refused` was answered `ERROR`, so the device may send the record again; `drain_unparseable` and `drain_set_aside` were answered `SUCCESS` and are missing from the log. |
 | Decision log writes refused: the log must be complete, never sampled | `port49_decision_log_write_failures` | page | none | The log is the audit trail; a refused write counts per attempt. |
 | An inventory sync that failed: the service retains the previous bundle and alarms | `port49_inventory_sync_failing` | ticket | 10m | Syncs repeat; ten minutes is several failed ones. |
 | An inventory sync that was refused: the service keeps the last good snapshot and alarms | `port49_inventory_sync_refused` | ticket | 5m | A refused sync is a bad source document; five minutes is not a race with its fix. |
@@ -220,23 +220,34 @@ or put the new address in the source of truth.
 #### Keys and the issuing CA
 
 **Do this:** for a retirement, read the decision log for the devices still on the key and move them to the
-current one before `retire_after`. For a missing CA, copy it from a broker that holds it
-([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/)).
+current one before `retire_after`. For a missing CA, read the `issuance:` lines in the broker's log, then:
+
+- **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
+  you run only one, into `broker.state_dir`, and restart the broker.
+- **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
+  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer)).
+- **CA not valid yet:** check the broker's clock, then restart the broker.
+- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
+  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)).
 
 **Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
-(every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
+while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
 fell after a restart as proof the devices moved: a restart blanks it. Don't restart to "apply" a changed key
 file until it holds the key you intend.
 
 #### Policy, mint and admin calls
 
-**Do this:** for `port49_admin_touch_refused` (a stolen token or a broken key) and
-`port49_per_login_mfa_refused` (a run of MFA proofs did not verify), read the `admin_touch` or
+**Do this:** for `port49_admin_touch_refused` (an admin command failed its security-key check) and
+`port49_per_login_mfa_refused` (several MFA checks failed), read the `admin_touch` or
 `per_login_mfa` records for the principal and ask the person; revoke if it was not them. For a policy ticket,
-`port49 policy test` names the users whose sessions are limited this way, and a refused policy file means an older policy
-is still serving: fix the file or its directory's mode.
+`port49 policy test` names the users whose sessions are limited this way. With a refused policy file, a process that was
+already running keeps the previous policy, and a broker that has just started issues no tokens: fix the file or its
+directory's mode.
 
-**Don't:** write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
+**Don't:** restart port49d or a broker while `port49_policy_file_refused` is firing. port49d does not start on a file it
+cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
+at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
+and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
 took effect".
 
 #### Stores
@@ -264,15 +275,30 @@ listener declines it.
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
 `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
+at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.
 
 #### Directory and password sign-in
 
-**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every live
-session is denied `context_stale`. For a lost enrollment store, restore the file or run
+**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every
+session port49 could not check is denied `context_stale`. If you cannot restore them in time, there are two ways to
+keep people working, and each has a cost:
+
+- **Stop port49d,** so devices use their local accounts. First check that you have a working local login for them. No
+  port49 login works until you start it again.
+- **Set `session.staleness_ceiling: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
+  can then keep access, so undo it afterwards. With the memory store, a restart ends every session.
+
+Do not use `0s` while `port49_store_directory_unreachable` is firing. If the directory store is a separate etcd, a
+port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
+with `0s`. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
+etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or
+`port49_inventory_persist_failed` is firing either: it may not start, or may start with the wrong policy or an older
+device list.
+
+For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
@@ -283,8 +309,9 @@ A burst of slow mints with `port49_directory_server_up` still 1 is a directory s
 ([The directory](https://blanketfish.github.io/port49/latest/admin/directory/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an
-empty store, and everyone enrolls again. Restore the export instead. Don't use the escapes in the alert
-(`session.staleness_ceiling: 0s`, or stopping port49d) as a routine fix; each gives up a bound.
+empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a
+routine fix. Don't expect `port49 directory unlock` to clear a blocked address: it clears one person's count,
+and the block on an address ends by itself.
 
 #### Accounting and the decision log
 
@@ -299,12 +326,17 @@ treat `foreign` as a port49 bug before you check the device's local accounts
 #### Inventory
 
 **Do this:** read the inventory service's log. The fleet keeps authenticating on the snapshot in force, and
-no login is refused because of it. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
+no login is refused because of it. The exception is a process that has no snapshot yet
+(`port49_inventory_snapshot_age_seconds` is NaN): port49d does not serve devices, and a broker issues no tokens, until it
+gets one. port49-broker raises these alerts too, so check the `job` label before you pick a log. When a bundle is refused
+for its signing key, find out who replaced the key. If nobody did, someone else may have signed that device list: do
+not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
 For the page `port49_inventory_address_moved`, an address left one device and landed on another in a single
 swap or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
-`change.from` the device that held it and `change.to` the device that holds it now. On an RFC 8907
+`change.from` the device that held it and `change.to` the device that holds it now. Two separate edits, one that
+removes the address and a later one that adds it elsewhere, do not raise this alert. On an RFC 8907
 (`transport: tcp`) device whose key comes from a CIDR or attribute key group, the shared key admits the whole
 range, so the move lets the new name's grants be used from hardware that held another's. Ask who edited the
 source of truth; a real RMA or re-IP raises it too. For a crown-jewel device, use `transport: tls` or give the device its own

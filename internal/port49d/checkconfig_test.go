@@ -33,10 +33,10 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 		t.Fatalf("%d refusals:\n%s", n, out.String())
 	}
 	for _, want := range []string{
-		`port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")`,
-		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.k version 1 secret_ref",
-		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.lab_key version 1 secret_ref",
-		"port49d check-config: not checked (needs a bind): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
+		`port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")`,
+		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.k version 1 secret_ref",
+		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.lab_key version 1 secret_ref",
+		"port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
 		"port49d check-config: 0 refusals, 4 not checked; the offline checks pass\n",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -95,7 +95,8 @@ func TestCheckConfigReportsEveryIndependentFault(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out.String())
 	}
 	s := out.String()
-	for _, want := range []string{"broker TLS files", "keys.k version 1 secret_ref", "3 refusals,"} {
+	for _, want := range []string{"broker TLS files", "keys.k version 1 secret_ref", "3 refusals,",
+		"a start would fail: fix each refusal above\n"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
@@ -137,7 +138,7 @@ func TestCheckConfigOnEtcdSaysWhatNeedsTheStore(t *testing.T) {
 	if took := time.Since(begun); took > 2*time.Second {
 		t.Fatalf("the check took %v", took)
 	}
-	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle\n") {
+	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted\n") {
 		t.Fatalf("%d refusals:\n%s", n, out.String())
 	}
 }
@@ -166,5 +167,44 @@ func TestCheckConfigLeavesTheRevocationsFileAlone(t *testing.T) {
 	}
 	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 		t.Fatalf("the check wrote the marker: %v", err)
+	}
+}
+
+// check-config reads the attestation roots file as the start does. A file that is missing or unusable is
+// not a refusal (the start goes on without it), but the operator is told in plain words, once, because a
+// tarball install that skipped the file would otherwise be told the checks pass.
+func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
+	withRoots := func(roots string) string {
+		b := brokerConfig(t, minimalPolicy).Broker
+		cfgPath := writeRunConfig(t, b)
+		raw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clientCA := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`)
+		identity := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + b.ClientCAFile + "}\n" +
+			"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: " + roots + "}\n"
+		if !clientCA.Match(raw) {
+			t.Fatal("the run config has no client_ca_file to replace")
+		}
+		if err := os.WriteFile(cfgPath, clientCA.ReplaceAllLiteral(raw, []byte(identity)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return cfgPath
+	}
+	missing := filepath.Join(safeDir(t), "yubico-piv-attestation-roots.pem")
+	var out bytes.Buffer
+	if n := checkConfig(withRoots(missing), config.RoleDaemon, &out); n != 0 {
+		t.Fatalf("a missing roots file is a refusal (%d):\n%s", n, out.String())
+	}
+	for _, want := range []string{"check-config: warning: the attestation roots file " + missing, "copy Yubico's roots to that path",
+		"/usr/share/port49/yubico-piv-attestation-roots.pem", "does not stop the broker starting"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if n := checkConfig(withRoots(shippedRootsCopy(t)), config.RoleDaemon, &out); n != 0 || strings.Contains(out.String(), "warning") {
+		t.Errorf("the shipped roots drew a warning or a refusal (%d):\n%s", n, out.String())
 	}
 }

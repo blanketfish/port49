@@ -40,7 +40,12 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 				Issuance struct {
 					Lifetime string `yaml:"certificate_lifetime"`
 				} `yaml:"issuance"`
-				Humans []map[string]any `yaml:"humans"`
+				Humans      []map[string]any `yaml:"humans"`
+				PerLoginMFA struct {
+					Touch struct {
+						Roots string `yaml:"attestation_roots_file"`
+					} `yaml:"hardware_key_touch"`
+				} `yaml:"per_login_mfa"`
 			} `yaml:"identity"`
 			Listen string `yaml:"listen"`
 		} `yaml:"broker"`
@@ -63,6 +68,10 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 		b.Identity.Humans[1]["ca_file"] != "/etc/port49-oidc/idp-ca.pem" {
 		t.Errorf("humans = %v", b.Identity.Humans)
 	}
+	// The shipped file's roots stay: the rewrite adds to its identity block and removes nothing.
+	if b.Identity.PerLoginMFA.Touch.Roots != "/usr/share/port49/yubico-piv-attestation-roots.pem" {
+		t.Errorf("the attestation roots were lost: %q", b.Identity.PerLoginMFA.Touch.Roots)
+	}
 	// Everything else is the original's, byte for byte.
 	if !strings.Contains(out, "stores:\n  directory:\n    backend: etcd") || !strings.Contains(out, "certificate_status: {disabled: true}") {
 		t.Error("the rewrite lost the original's stores or certificate_status")
@@ -71,11 +80,14 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 
 func TestL62UnitBrokerConfigRefusesWhatItCannotFollow(t *testing.T) {
 	for name, in := range map[string]string{
-		"no anchor":     "broker:\n  listen: \":8443\"\n",
-		"two anchors":   "broker:\n  client_ca_file: a\n  client_ca_file: b\n",
-		"has identity":  "broker:\n  client_ca_file: a\n  identity:\n    humans: []\n",
-		"empty":         "",
-		"commented out": "broker:\n  # client_ca_file: a\n",
+		"no identity":     "broker:\n  listen: \":8443\"\n",
+		"the shorthand":   "broker:\n  client_ca_file: a\n",
+		"two identities":  "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: a}\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: b}\n",
+		"no x509 entry":   "broker:\n  identity:\n    humans: []\n",
+		"has issuance":    "broker:\n  identity:\n    issuance: {}\n    humans:\n      - {type: x509, trust_anchor_file: a}\n",
+		"has an oidc one": "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: a}\n      - type: oidc\n",
+		"empty":           "",
+		"commented out":   "broker:\n  # identity:\n  #   humans:\n",
 	} {
 		if _, err := rewriteBrokerConfig(in); err == nil {
 			t.Errorf("%s: no error", name)

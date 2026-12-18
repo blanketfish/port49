@@ -5855,12 +5855,13 @@ each task reviewed, most through one to three fix rounds. The ledger is
   - **L59 (closed 2026-12-17):** REST, the XML API, `outbound-ssh`, the `/config` file reads and
     the NETCONF-off `xml-mode` cell were measured, and a readonly writes a file with `| save` or
     the pager's `s` (`tests/lab/results/L59-*-juniper_*.md`).
-  - **Follow-up code PR: pass the four measured services.** `rest`, `xnm-clear-text`, `xnm-ssl`
-    and `outbound-ssh` fail check-config (`rpcPastEntryDeny`, `internal/platform/services.go`).
-    L59 measured the entry deny closing each on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15
-    (`L59-juniper_vjunos-router.md`, `L59-juniper_vsrx.md`). The PR passes them when the set
-    sends that deny. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
-    unmeasured (decision 44 ruling 6).
+  - **Follow-up code PR: pass the four measured services (done 2026-12-18,
+    `fix/check-config-plain-and-l59-services`).** Under a set that sends the entry deny,
+    check-config passes `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` as it passes
+    `netconf` (`entryServices`, `internal/platform/services.go`). L59 measured the entry deny
+    closing each on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 (`L59-juniper_vjunos-router.md`,
+    `L59-juniper_vsrx.md`). `xnm-ssh`, `web-management` and `extension-service` stay findings:
+    they are unmeasured (decision 44 ruling 6).
   - **vSRX `web-api` restarts (lab follow-up).** On vSRX3 21.4R3.15 the `web-api` PID changed in
     each of five runs: between the before-C and after-W reads, not split to a request (run 5,
     a9c277ce); across W only (run 6, 629df9ad); across C only (run 7, 7dda049f, the committed note
@@ -5978,11 +5979,10 @@ each task reviewed, most through one to three fix rounds. The ledger is
     the finding quotes it: `service-deployment`, `outbound-https`, `tftp-server` or one port49 has
     never heard of. If one of yours serves no management session, report it and it is added with its
     source. A service under `routing-instances` is judged like a top-level one, under both sets
-    (under 1.1.0 it was not read before). REST (`rest`), J-Web (`web-management`), JET/gRPC
-    (`extension-service`), the XML API (`xnm-ssh`, `xnm-ssl`, `xnm-clear-text`) and `outbound-ssh`
-    still fail wherever they are written. L59 (closed 2026-12-17) measured the `junoscript` deny
-    closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`; they stay findings until the
-    follow-up code PR (Carried, 9b1) passes them.
+    (under 1.1.0 it was not read before). J-Web (`web-management`), JET/gRPC (`extension-service`)
+    and `xnm-ssh` still fail wherever they are written. `rest`, `xnm-clear-text`, `xnm-ssl` and
+    `outbound-ssh` failed too until the follow-up code PR (Carried, 9b1; done 2026-12-18): L59
+    (closed 2026-12-17) measured the `junoscript` deny closing them.
   - **No new reason code, metric or config key in `port49d.yaml`.** The decision log records the
     reply as before; the `junoscript` deny appears in it.
 

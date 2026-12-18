@@ -757,7 +757,7 @@ func (b *Broker) verifyTouchMessage(r *http.Request, p *touchProof, label string
 	v := b.perLoginMFA()
 	if v == nil || v.Anchors == nil {
 		// swapped away between the gate and here
-		return "no attestation roots are configured", "touch_slot_chain"
+		return "no attestation roots are loaded", "touch_slot_chain"
 	}
 	anchors := *v.Anchors
 	sa, ta, w, err := verifyPair(anchors, p.device, p.sessnl, p.touch, now)

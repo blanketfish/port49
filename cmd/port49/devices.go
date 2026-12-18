@@ -114,7 +114,9 @@ func checkConfig(args []string, stdout, stderr io.Writer) int {
 			if name != asIs {
 				tried += fmt.Sprintf(" or %q", name)
 			}
-			fmt.Fprintf(stderr, "port49 devices check-config: %s: no inventory device %s\n", file, tried)
+			fmt.Fprintf(stderr, "port49 devices check-config: %s: no inventory device %s. Under --batch a file is "+
+				"named after its device (srx-01.conf for srx-01): rename the file or add the device to the inventory\n",
+				file, tried)
 			code = 1
 		} else {
 			code = c.one(name, file)
@@ -184,7 +186,8 @@ func (c checkRun) one(device, file string) int {
 	redact := func(line string) string { return platform.RedactConfigLine(rules, line) }
 	d, ok := p.Device(device)
 	if !ok {
-		fmt.Fprintf(stderr, "port49 devices check-config: device %q is not in the inventory\n", device)
+		fmt.Fprintf(stderr, "port49 devices check-config: device %q is not in the inventory. Check the --device "+
+			"name against the inventory\n", device)
 		return 1
 	}
 	config, err := os.ReadFile(file)
@@ -210,9 +213,9 @@ func (c checkRun) one(device, file string) int {
 	}
 	switch {
 	case dialect.Projected() && c.cfgPath == "":
-		fmt.Fprintf(stderr, "%s %s projects the policy into its session reply, so its "+
-			"template classes are checked against the reference, whose idle-timeouts come from the policy's roles, with port49d.yaml's "+
-			"session.max_session_age_default for a role that names none: pass --config\n", who, d.Platform)
+		fmt.Fprintf(stderr, "%s on %s port49 sends each session's command rules at login, so check-config "+
+			"compares the device's template login classes with port49's reference, whose idle timeouts need "+
+			"port49d.yaml: pass --config with the path to your port49d.yaml\n", who, d.Platform)
 		return 2
 	case !dialect.Projected() && c.cfgPath != "" && !c.batch:
 		fmt.Fprint(stderr, usage)
@@ -223,9 +226,9 @@ func (c checkRun) one(device, file string) int {
 	// every device clean: at 3am "0 findings" reads as no collision, where
 	// nothing was looked for (final review I4).
 	if len(dialect.LocalAccounts) == 0 && len(dialect.DeviceConfig) == 0 && len(dialect.ConfigChecks) == 0 {
-		fmt.Fprintf(stderr, "%s nothing checked: %s has no config checks: its adapter has "+
-			"no local_accounts, device_config or config_checks, so no collision or forbidden line could be found; "+
-			"give the platform a platforms: block that says how its configuration names an account (spec §5.6)\n",
+		fmt.Fprintf(stderr, "%s nothing checked: %s has no config checks, so port49 could not look for anything "+
+			"on this device: it doesn't know how the configuration names a local account or which lines are unsafe. "+
+			"Add local_accounts, device_config or config_checks for it in a platforms: block in the policy\n",
 			who, d.Platform)
 		return 2
 	}
@@ -259,9 +262,9 @@ func (c checkRun) one(device, file string) int {
 	failed := 0
 	for _, line := range templateMissing {
 		failed++
-		fmt.Fprintf(stdout, "TEMPLATE: %s: %s: the configuration does not carry this line of the reference "+
-			"(port49 platform export --classes): a session under that template is not what the projection "+
-			"proved (spec §8)\n", file, line)
+		fmt.Fprintf(stdout, "TEMPLATE: %s: %s: the device is missing this line of port49's reference login "+
+			"classes, so sessions on that template don't get exactly the access port49 checked. Load `port49 "+
+			"platform export --classes`. %s\n", file, line, platform.LoadCare)
 	}
 	for _, f := range drift {
 		failed++
@@ -277,9 +280,10 @@ func (c checkRun) one(device, file string) int {
 		// reaches the port49 noc's context as a local noc would.
 		if subject, ok := served[username.Canonical(strings.Trim(a.Name, `"`))]; ok {
 			failed++
-			fmt.Fprintf(stdout, "COLLISION: %s:%d: a device-local account %q is the username port49 serves subject %s "+
-				"on %s: a session under it inherits that context's level, and the spec forbids the collision (spec "+
-				"§5.6); rename the local account\n", file, a.Line, a.Name, subject, device)
+			fmt.Fprintf(stdout, "COLLISION: %s:%d: a device-local account %q has the same name port49 uses for "+
+				"the user or service %s on %s, so a login to that local account may get port49's access for that name. "+
+				"Rename the local account. If it is your break-glass account, create the new one and test it before "+
+				"you delete the old one\n", file, a.Line, a.Name, subject, device)
 		}
 	}
 	for _, f := range findings {
@@ -288,7 +292,7 @@ func (c checkRun) one(device, file string) int {
 		if platform.ShippedConfigCheck(check) {
 			// A set's check reads a method list or an authentication order:
 			// the line is echoed, redacted.
-			fmt.Fprintf(stdout, "CONFIG: %s:%d: %s: %s\n", file, f.Line, redact(f.Text), check.Says)
+			fmt.Fprintf(stdout, "CONFIG: %s:%d: %s: %s\n", file, f.Line, redact(f.Text), platform.PlainSays(check))
 			continue
 		}
 		// A block's check may match any line, and the patterns are
@@ -301,30 +305,30 @@ func (c checkRun) one(device, file string) int {
 	}
 	for _, line := range missing {
 		failed++
-		fmt.Fprintf(stdout, "MISSING: %s: %s: the configuration does not carry this line, and the %s adapter's "+
-			"renderings depend on it: without it a level is not what the adapter says it is (spec §6; %s)\n",
-			file, redact(line), d.Platform, whereWritten(c.files, p.PlatformSet(), d.Platform, line))
+		fmt.Fprintf(stdout, "MISSING: %s: %s: the device is missing this line, and port49's %s privilege levels "+
+			"depend on it: without it a level doesn't give the access port49 expects. %s (spec §6; %s)\n",
+			file, redact(line), d.Platform, platform.AddSays(line), whereWritten(c.files, p.PlatformSet(), d.Platform, line))
 	}
 	// A partial capture, `| section aaa`, reads every line outside it as
 	// missing (task 17 review, parked). A whole running-config names its
 	// host; one that does not is said to be possibly partial.
 	if len(missing)+len(templateMissing) > 0 && !hasHostname(config) {
 		fmt.Fprintf(stdout, "note: the configuration has no hostname line, so it may be a partial capture (| section "+
-			"...): a MISSING line may be in the part left out; check-config reads the whole show running-config\n")
+			"...), and a MISSING line may be in the part left out. Check the whole show running-config\n")
 	}
 	// Half an adapter checks half: what it could not look for is said, so
 	// the summary line is not read as covering it.
 	if len(dialect.LocalAccounts) == 0 {
-		fmt.Fprintf(stdout, "note: local-account collisions were not checked: the %s adapter has no local_accounts, "+
-			"so how its configuration names an account is unknown\n", d.Platform)
+		fmt.Fprintf(stdout, "note: local-account collisions were not checked: port49 doesn't know how a %s "+
+			"configuration names an account (no local_accounts for the platform)\n", d.Platform)
 	}
 	if len(dialect.DeviceConfig) == 0 && len(dialect.ConfigChecks) == 0 {
-		fmt.Fprintf(stdout, "note: no configuration line was checked: the %s adapter has no device_config or "+
-			"config_checks\n", d.Platform)
+		fmt.Fprintf(stdout, "note: no configuration line was checked: port49 has no required or unsafe lines for %s "+
+			"(no device_config or config_checks)\n", d.Platform)
 	}
 	for _, g := range groups {
-		fmt.Fprintf(stdout, "note: subject %s reaches %s; its usernames come from its directory entries, "+
-			"so they are not checked\n", g, device)
+		fmt.Fprintf(stdout, "note: the port49 group or service %s can log in to %s, but its usernames come from its directory entries, "+
+			"so they were not checked for collisions\n", g, device)
 	}
 	fmt.Fprintf(stdout, "%d local accounts, %d usernames served on %s (%s), %d findings\n", len(accounts), len(served),
 		device, d.Platform, failed)

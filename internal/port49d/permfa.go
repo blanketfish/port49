@@ -1,9 +1,11 @@
 package port49d
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/pivattest"
@@ -24,7 +26,7 @@ const maxCAFileBytes = 1 << 20
 // the start: hardware_key_touch is then unavailable, one line names the
 // file, and a mint under a requirement that accepts it alone is answered
 // per_login_mfa_unavailable rather than a broker that will not start.
-func loadPerLoginMFA(cfg *oidc.PerLoginMFA, say func(string, ...any)) *broker.MFAVerifiers {
+func loadPerLoginMFA(proc string, cfg *oidc.PerLoginMFA, say func(string, ...any)) *broker.MFAVerifiers {
 	if cfg == nil {
 		return nil
 	}
@@ -41,18 +43,57 @@ func loadPerLoginMFA(cfg *oidc.PerLoginMFA, say func(string, ...any)) *broker.MF
 			return v
 		}
 	}
-	say("broker: per_login_mfa.hardware_key_touch.attestation_roots_file %s: %v; hardware_key_touch is "+
-		"unavailable until it is fixed and the broker restarts", cfg.AttestationRootsFile, err)
+	say("broker: %s", attestationRootsFault(proc, cfg.AttestationRootsFile, err))
 	return v
 }
 
+// attestationRootsFault says, in an operator's words, that the roots file cannot be used, what that
+// costs and where a missing file comes from: a tarball install that skipped share/port49/ is the usual
+// cause. proc is the process running (port49-broker, or port49d with its broker inside), so the command
+// named is the right one. A reload re-reads only the file at the path the process started with; naming a
+// different path in the config takes a restart. It is the start's line and check-config's warning.
+func attestationRootsFault(proc, path string, err error) string {
+	return fmt.Sprintf("the attestation roots file %s cannot be used (%v). Until it can, admin operations and "+
+		"hardware-key touches are refused. If the file is missing, copy Yubico's roots to that path from the "+
+		"server package (/usr/share/port49/yubico-piv-attestation-roots.pem) or from the tarball "+
+		"(share/port49/yubico-piv-attestation-roots.pem), owned by root with mode 0644, then run "+
+		"systemctl reload %s (or send it SIGHUP). If you change the setting to another path, restart %s "+
+		"instead: a reload re-reads only the path it started with. The setting is "+
+		"broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file", path, err, proc, proc)
+}
+
+// attestationRootsWarning is attestationRootsFault for the roots file cfg names, read as the start reads it,
+// or "" when none is named or it loads. check-config prints it as a warning, never a refusal.
+func attestationRootsWarning(cfg config.Config) string {
+	if cfg.Broker == nil || cfg.Broker.Identity == nil || cfg.Broker.Identity.PerLoginMFA == nil ||
+		cfg.Broker.Identity.PerLoginMFA.AttestationRootsFile == "" {
+		return ""
+	}
+	path := cfg.Broker.Identity.PerLoginMFA.AttestationRootsFile
+	raw, err := readLimited(path, maxAttestationRootsBytes, "attestation roots file")
+	if err == nil {
+		_, err = pivattest.ParseAnchors(raw)
+	}
+	if err == nil {
+		return ""
+	}
+	return attestationRootsFault(procOf(cfg), path, err)
+}
+
+// addAttestationRootsReload makes a SIGHUP re-read the roots file. id is the identity block the process
+// started with: the config file is not read again, so only the file at that path is re-read.
+func (r *reloader) addAttestationRootsReload(proc string, id *oidc.Config, b *broker.Broker, pol func() *policy.Policy, say func(string, ...any)) {
+	r.addHUP(func() { reloadAttestationRoots(proc, id.PerLoginMFA, b, pol, say) })
+}
+
 // reloadAttestationRoots re-reads attestation_roots_file at a SIGHUP and puts the roots in
-// force, as spec §5.1.6's "add the root or intermediate to attestation_roots_file, then
-// reload" says. A file that cannot be read, holds no PEM or no self-signed root changes
+// force, as spec §5.1.6's "add the root or intermediate to the file at attestation_roots_file,
+// then reload" says. A file that cannot be read, holds no PEM or no self-signed root changes
 // nothing: the roots in force stay, and one line says so, as a key file that cannot be
-// read at a reload keeps the secret already held. With no roots file configured it does
-// nothing. b is the broker serving; its other verifier settings are untouched.
-func reloadAttestationRoots(cfg *oidc.PerLoginMFA, b *broker.Broker, pol func() *policy.Policy, say func(string, ...any)) {
+// read at a reload keeps the secret already held; with none in force it says admin calls stay
+// refused. With no roots file configured it does nothing. b is the broker serving; its other
+// verifier settings are untouched.
+func reloadAttestationRoots(proc string, cfg *oidc.PerLoginMFA, b *broker.Broker, pol func() *policy.Policy, say func(string, ...any)) {
 	if cfg == nil || cfg.AttestationRootsFile == "" || b == nil {
 		return
 	}
@@ -62,6 +103,11 @@ func reloadAttestationRoots(cfg *oidc.PerLoginMFA, b *broker.Broker, pol func() 
 		a, err = pivattest.ParseAnchors(raw)
 	}
 	if err != nil {
+		if b.AttestationRoots() == nil {
+			say("broker: SIGHUP: no attestation roots are loaded, so admin operations stay refused. %s",
+				attestationRootsFault(proc, cfg.AttestationRootsFile, err))
+			return
+		}
 		say("broker: SIGHUP: per_login_mfa.hardware_key_touch.attestation_roots_file %s: %v; keeping the "+
 			"attestation roots already in force", cfg.AttestationRootsFile, err)
 		return

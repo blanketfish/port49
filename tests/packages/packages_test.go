@@ -53,7 +53,8 @@ func debFiles(t *testing.T, deb string) map[string]entry {
 		if len(f) < 6 {
 			continue
 		}
-		out[strings.TrimPrefix(f[5], ".")] = entry{f[0], f[1]}
+		// dpkg-deb lists a directory as ./usr/share/port49/; rpm has no trailing slash. One key for both.
+		out[strings.TrimSuffix(strings.TrimPrefix(f[5], "."), "/")] = entry{f[0], f[1]}
 	}
 	return out
 }
@@ -412,6 +413,67 @@ func TestTheRPMKeepsTheConffile(t *testing.T) {
 		}
 	}
 	t.Error("/etc/port49/config.yaml is not in the rpm")
+}
+
+const (
+	yubicoRootsDir  = "/usr/share/port49"
+	yubicoRootsFile = yubicoRootsDir + "/yubico-piv-attestation-roots.pem"
+)
+
+// The server packages carry Yubico's PIV attestation roots where the shipped broker configs point
+// (/usr/share/port49), root-owned and not writable by anyone else, or the broker's file check
+// would refuse it. The client packages do not carry it, and the server tarball does, for an
+// install without a package manager.
+func TestTheServerPackagesCarryYubicoRoots(t *testing.T) {
+	src, err := os.ReadFile("../../packaging/yubico/yubico-piv-attestation-roots.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, files := range []map[string]entry{
+		debFiles(t, dist(t, "port49-server_*_amd64.deb")),
+		rpmFiles(t, dist(t, "port49-server_*_amd64.rpm")),
+	} {
+		want(t, files, yubicoRootsDir, "drwxr-xr-x")
+		want(t, files, yubicoRootsFile, "-rw-r--r--")
+	}
+	dir := extractDir(t, dist(t, "port49-server_*_amd64.deb"))
+	got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(yubicoRootsFile)))
+	if err != nil || !bytes.Equal(got, src) {
+		t.Errorf("the package's %s differs from packaging/yubico (%v)", yubicoRootsFile, err)
+	}
+	for _, client := range []map[string]entry{
+		debFiles(t, dist(t, "port49_*_amd64.deb")),
+		rpmFiles(t, dist(t, "port49_*_amd64.rpm")),
+	} {
+		for p := range client {
+			if strings.HasPrefix(p, yubicoRootsDir) {
+				t.Errorf("the client package carries %s", p)
+			}
+		}
+	}
+	tarball := dist(t, "port49-server_*_linux_amd64.tar.gz")
+	if out := run(t, "tar", "-xzOf", tarball, "share/port49/yubico-piv-attestation-roots.pem"); out != string(src) {
+		t.Errorf("the server tarball's share/port49/yubico-piv-attestation-roots.pem differs from packaging/yubico")
+	}
+	// Owner and mode are in the archive, so root unpacking it keeps root as the owner (the broker's
+	// file check refuses a file anyone else owns). The default LICENSE must survive the files list.
+	listing := run(t, "tar", "-tvzf", tarball)
+	for _, name := range []string{"share/port49/yubico-piv-attestation-roots.pem", "LICENSE"} {
+		found := false
+		for _, ln := range strings.Split(listing, "\n") {
+			f := strings.Fields(ln)
+			if len(f) < 6 || strings.TrimPrefix(f[len(f)-1], "./") != name {
+				continue
+			}
+			found = true
+			if f[0] != "-rw-r--r--" || f[1] != "root/root" {
+				t.Errorf("the server tarball's %s is %s %s, want -rw-r--r-- root/root", name, f[0], f[1])
+			}
+		}
+		if !found {
+			t.Errorf("the server tarball does not hold %s", name)
+		}
+	}
 }
 
 func TestTheDarwinClientArchivesExist(t *testing.T) {

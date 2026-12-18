@@ -10,9 +10,17 @@ broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
-  # The CA that signs your people's client certificates. For OIDC sign-in, replace this
-  # with an identity: block (spec §13 decision 39).
-  client_ca_file: /etc/port49/broker/client-ca.pem
+  # Who may sign in. trust_anchor_file is the CA that signs your people's client certificates.
+  # For OIDC sign-in, add an oidc entry under humans (the OIDC sign-in page of the docs shows one).
+  # hardware_key_touch is what admin calls (port49 revoke and the like) check: the person's key
+  # must be a genuine YubiKey. The package ships Yubico's certificates for that at the path below.
+  # To trust another maker's keys too, copy the file, add their certificates to the copy, and
+  # point attestation_roots_file at it.
+  identity:
+    humans:
+      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+    per_login_mfa:
+      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
   policy_file: /etc/port49/policy.yaml
   # StateDirectory=port49-broker in the unit: 0700, owned by port49-broker, and it holds
   # the issuing CA's key.

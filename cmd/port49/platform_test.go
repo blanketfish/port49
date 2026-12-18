@@ -106,6 +106,12 @@ func TestPlatformShowAndExportPrintTheAdapter(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, out.String())
 		}
 	}
+	// show prints a shipped check's plain says, as check-config does; the set's file keeps its own, which
+	// export writes (the round trip below).
+	if flat := strings.Join(strings.Fields(out.String()), " "); !strings.Contains(flat, "End the list in local") ||
+		strings.Contains(flat, "the command method list falls back") {
+		t.Errorf("show does not print the plain says:\n%s", out.String())
+	}
 	if !strings.Contains(out.String(), "a URL's password") || !strings.Contains(out.String(), "a credential in its query string") {
 		t.Errorf("the footer does not say a URL's password is removed:\n%s", out.String())
 	}
@@ -894,6 +900,32 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		!strings.Contains(out.String(), "SERVICE: "+device+":") {
 		t.Fatalf("netconf: code %d\n%s%s", code, out.String(), errb.String())
 	}
+	// The finding's second remedy is the command it prints: run as written,
+	// with the files filled in and --write, it makes the same capture pass.
+	_, cmd, ok := strings.Cut(out.String(), "port49 platform upgrade ")
+	cmd, _, closed := strings.Cut(cmd, " shows what changes")
+	if !ok || !closed {
+		t.Fatalf("no upgrade command in:\n%s", out.String())
+	}
+	upgrade := []string{"platform", "upgrade"}
+	for _, w := range strings.Fields(strings.Replace(strings.Replace(cmd, "--policy FILE", "--policy "+pol, 1),
+		"--inventory FILE", "--inventory "+inv, 1)) {
+		upgrade = append(upgrade, w)
+	}
+	out.Reset()
+	if code := run(upgrade, &out, &errb); code != 0 {
+		t.Fatalf("%q: code %d\n%s%s", upgrade, code, out.String(), errb.String())
+	}
+	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 {
+		t.Fatalf("the upgrade without --write changed the policy: code %d", code)
+	}
+	if code := run(append(upgrade, "--write"), &out, &errb); code != 0 {
+		t.Fatalf("--write: code %d\n%s%s", code, out.String(), errb.String())
+	}
+	out.Reset()
+	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
+		t.Fatalf("netconf after the upgrade: code %d\n%s%s", code, out.String(), errb.String())
+	}
 }
 
 // Under set 1.2.0, NETCONF no longer fails check-config, because the reply
@@ -987,7 +1019,7 @@ key_groups:
 	out.Reset()
 	errb.Reset()
 	if code := run(append(args, srx, leaf), &out, &errb); code != 2 || !strings.Contains(errb.String(), "pass --config") ||
-		!strings.Contains(errb.String(), srx+": juniper_junos projects") ||
+		!strings.Contains(errb.String(), srx+": on juniper_junos port49 sends") ||
 		!strings.Contains(out.String(), "batch: 2 configurations checked, 1 failed\n") {
 		t.Fatalf("no --config: code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -1004,7 +1036,7 @@ key_groups:
 	out.Reset()
 	errb.Reset()
 	if code := run(append(args, oddSrx), &out, &errb); code != 2 ||
-		!strings.Contains(errb.String(), oddSrx+": juniper_junos projects") {
+		!strings.Contains(errb.String(), oddSrx+": on juniper_junos port49 sends") {
 		t.Fatalf("verb in path: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	// An error that leads with the file is not given the file twice.

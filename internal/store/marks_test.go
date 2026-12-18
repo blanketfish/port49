@@ -777,9 +777,10 @@ func TestTheFloorIsWhatTheMarksFeedDelivered(t *testing.T) {
 	waitFor(t, func() bool { return m.ConfirmedRevision() == 15 })
 	f.progressed <- 9 // a late notification never lowers it
 	f.events <- markEvent{r: alice, lifted: true, rev: 16}
-	waitFor(t, func() bool { return !m.Holds(alice.Kind, alice.Key) })
-	if w := m.ConfirmedRevision(); w != 16 {
-		t.Fatalf("the floor is %d, want 16", w)
+	// The floor rises once the event is applied, so the lift is there by then.
+	waitFor(t, func() bool { return m.ConfirmedRevision() == 16 })
+	if m.Holds(alice.Kind, alice.Key) {
+		t.Fatal("the floor passed a lift that was not applied")
 	}
 	var none *Marks
 	if none.ConfirmedRevision() != 0 {

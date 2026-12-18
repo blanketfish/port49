@@ -1426,14 +1426,14 @@ says "the connection changed during the touch; run it again", posting nothing. A
 | Condition | What the operator sees | What to do |
 |---|---|---|
 | Session key not on a security key (TPM, Secure Enclave, file) | `port49: admin operations need a security key press, and your session key is in the TPM: a touch proves only from the token that holds it` (the agent's `touch_key_unusable` text); exit 1, nothing sent | log in with a session key on the security key (`key: pkcs11:…`, or `issued_key_store: pkcs11`) |
-| Attestation does not chain (a newer firmware's intermediate missing) | `401 admin_touch_refused: the touch slot's attestation does not verify: …`; exit 1; the alert fires | add the root or intermediate to `attestation_roots_file`, then reload |
+| Attestation does not chain (a newer firmware's intermediate missing) | `401 admin_touch_refused: the touch slot's attestation does not verify: …`; exit 1; the alert fires | copy the shipped roots file (an upgrade replaces it), add the root or intermediate to the copy, point `attestation_roots_file` at the copy, then restart (a reload re-reads only the path the process started with; once the copy is the configured path, a reload picks up later edits to it) |
 | No touch in time | `hwkey: no touch within 15s; touch the key when it blinks and try again` (decision 45 ruling 14; the timing is provisional on L60, measured 14.4 s on one token); exit 1, nothing done, no alert; the challenge expires unspent | run it again |
 | The connection changed during the touch | `the connection changed during the touch; run it again`; exit 1, nothing posted, no alert | run it again |
 | The identity provider is down | Nothing: the admin's port49 certificate is still valid, `port49 login` reuses it without the provider (decision 43 rulings 12 and 17), and neither the touch nor the call needs the provider | revoke as usual |
 | The admin's certificate has expired and the provider is down | `port49 login --oidc` cannot sign in | another on-call admin with a valid certificate revokes as usual; break-glass (`port49-broker revoke --offline`, or `port49d revoke --offline`, with every broker stopped, which also stops issuance fleet-wide) only when none can |
 | `forget`, `unlock` or `reset-second-factor` wanted with every broker down | no offline form exists | none is needed: while every broker is down nobody signs in, so none of the three can matter until a broker is back, and then the API serves them |
 | A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `identity:` as well (the shape READMEs say so) |
-| No attestation roots configured | `503 admin_touch_unavailable: no attestation roots are configured (broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file); admin operations need them` | set the file |
+| No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload; if you changed the setting itself, restart |
 | The store is down | the proof needs no store; the operation answers `503 store_unavailable`, as today | `revoke --offline` when the store is back but the brokers are not; etcd's own `rv/` path otherwise (decision 36) |
 
 ### 5.2 Session authorization (daemon)
@@ -2757,7 +2757,9 @@ Alert at half the ceiling,
 `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2`:
 at the ceiling every live session denies `context_stale` from a reachable port49d, and the
 escapes are `session.staleness_ceiling: 0s` with a port49d restart, or stopping port49d so
-break-glass applies (L4). `session_expired` is a further category: expected, and a signal
+break-glass applies (L4). `0s` is no escape while the directory store is unreachable: a restarted
+port49d serves from its snapshot and closes its listeners once that is 4h old, `0s` or not
+(§13 decision 51, the snapshot). `session_expired` is a further category: expected, and a signal
 that the re-authentication warning is not reaching operators (§5.6).
 `per_login_mfa_refused` MUST be alertable on its own: a run of them is someone trying another
 token or another person's sign-in, and `admin_touch_refused` likewise: someone with a stolen
@@ -4443,19 +4445,22 @@ the CLI's, checked as an allowlist. `devices check-config` passes it only where 
 NETCONF per user (port 830 measured; the port-22 subsystem measured,
 `L26c-entries-juniper_*.md`, `L26c-projected-juniper_*.md`), so the check no
 longer requires it off, and it is a shorter allowlist. Under `system services` it passes
-`netconf`, `ssh` and `telnet` with any statement beneath them, and these services, which serve no
+`netconf`, `rest`, `xnm-clear-text`, `xnm-ssl`, `outbound-ssh`, `ssh` and `telnet` with any
+statement beneath them, and these services, which serve no
 management session (Junos's `[edit system services]` hierarchy): `database-replication`, `dhcp`,
 `dhcp-local-server`, `dns`, `dynamic-dns`, `finger`, `ftp`, `static-subscribers`,
 `subscriber-management` and `subscriber-management-helper`. Any other statement there fails, the finding quoting it. That covers a service no one listed, such as
 `service-deployment` (which speaks the JUNOScript XML API), `outbound-https`, `grpc-tunnel` or
 `tftp-server`, and a name the list does not know: an allowlist does not fail open on a statement
 nobody listed (plan 5b pre-flight C1). Anywhere in the hierarchy it still fails
-`web-management`, `extension-service`, `rest`, the XML API (`xnm-ssh`, `xnm-ssl`,
-`xnm-clear-text`) and `outbound-ssh`. L59 (2026-12-17, both images) measured the entry deny
-closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`; `xnm-ssh` is absent on both
-releases. check-config keeps failing the four until the follow-up code PR passes them when the
-set sends that deny. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
-unmeasured. `/config` was unreadable over `ftp`, `scp` and `sftp` for a class holding `clear
+`web-management`, `extension-service` and `xnm-ssh`. L59 (2026-12-17, both images) measured the
+entry deny closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`, so check-config passes
+the four when the set sends that deny, as it passes `netconf`, and their words outside `system
+services` are no longer findings either; `xnm-ssh` is absent on both
+releases. A word matched outside `system services` may be a name the operator chose, so that
+finding says the line contains the word and claims no more. `xnm-ssh`, `web-management` and `extension-service` stay findings: they are
+unmeasured. On vSRX the `rest` cell rests on one clean run (the plans README carries the
+`web-api` restarts). `/config` was unreadable over `ftp`, `scp` and `sftp` for a class holding `clear
 network trace view view-configuration`, with or without the deny, where break-glass read it
 (`tests/lab/results/L59-files-juniper_*.md`). Both sets read the capture §12 names.
 
@@ -6440,7 +6445,10 @@ pattern that applies under the policy (§5.8), and a text it could not read to t
 the check without quoting it. The patterns are best-effort, so the check echoes a line only
 for a check a set ships, which reads a method list or an authentication order: a block's check
 may match any line, and its finding names the check by key and index,
-`platforms.arista_eos.config_checks[2]`, with its `says` redacted, never the line. A device-local
+`platforms.arista_eos.config_checks[2]`, with its `says` redacted, never the line. For a check a set
+ships, `devices check-config` and `platform show` print a plain-language text the binary keeps per
+check in place of the set's `says`, since a released set is never edited (§8), and `platform export`
+writes the set's own (Ryan's ruling, 2026-12-18). A device-local
 account collides in any form the daemon reads as the served username — `NOC`, `CORP\noc`,
 `noc@corp`, a quoted name (§2) — and a Junos account under `protect:` or `inactive:` is read.
 The check never reports a device clean when it looked for nothing (final review I4): where the
@@ -6879,6 +6887,9 @@ when the listener does not.
 The output is run once, by etcd's root user.
 
 `port49-broker --config port49-broker.yaml` is the broker on etcd (plan 7e; decision 36).
+A `broker.state_dir` this process cannot write refuses the start, and `check-config`, with one line
+naming the fix: the broker creates, writes, syncs and removes a probe file there before it reads the
+store (decision 63 ruling 1).
 `port49-broker revoke --offline` revokes, lifts and (with `--list`) lists with every broker down,
 as the broker's user (host-local, §2); it writes `broker.state_dir/marks.json`, which the broker's user owns, so
 run as root against such a directory it changes nothing and refuses with one line naming `sudo -u <owner>
@@ -6896,9 +6907,21 @@ removed: admin operations go over the broker API with a security key press (spec
 the key`. The rule "etcd requires admin_socket" is deleted. Where a policy subject holds an
 admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
-are configured (broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file): every
-admin operation will be refused until they are`; port49d says the same, as `port49d:`, when its
-broker is in process.
+are loaded, so every admin operation will be refused until they are. Set
+broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and
+restart the process, or fix the file it names and reload (the broker's log from its start says what is
+wrong with it)`; port49d says the same,
+as `port49d:`, when its broker is in process. When the file is named but cannot be used, the start also
+says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
+operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
+path ..., then run systemctl reload <process> (or send it SIGHUP). If you change the setting to
+another path, restart <process> instead: a reload re-reads only the path it started with`, where
+`<process>` is the one running (`port49-broker`, or `port49d` with its broker inside). A SIGHUP re-reads
+the file at the path the process started with, because the config file is not read again; a reload that
+fails with no roots loaded says `no attestation roots are loaded, so admin operations stay refused`
+and repeats that line, and with roots loaded it keeps them. `check-config` prints the same fault as a
+warning (never a refusal) so a tarball install that skipped the file is not told its checks pass
+(decision 63 ruling 2).
 
 **`port49 refresh`** re-authenticates the session the agent holds and extends every live context the
 policy in force still grants (§5.6). The agent signs the broker's nonce with the certificate's key
@@ -8421,8 +8444,8 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   `broker.directory.grace` 4h and `broker.refresh_interval` 5m: approved by Ryan (2026-10-06), as
   OR-1. The runbook line: at the ceiling live sessions deny `context_stale` from a reachable
   port49d, so break-glass does not help on them; the escapes are `session.staleness_ceiling: 0s`
-  with a port49d restart, or stopping port49d so devices fall back to break-glass (L4). Alert at
-  half the ceiling (§5.7). Upgrade every broker before port49d: a new port49d beside an old
+  with a port49d restart (not while the directory store is unreachable, §5.7), or stopping port49d
+  so devices fall back to break-glass (L4). Alert at half the ceiling (§5.7). Upgrade every broker before port49d: a new port49d beside an old
   broker that never stamps `refreshed_at` denies every session at the ceiling after its login.
   Design §9's "MUST be explicit configuration" is amended to match (Task 1); Task 15 builds the
   default.
@@ -9668,8 +9691,8 @@ measured by L59 on 2026-12-17. Ruling 7's measurements closed with L57 on 2026-1
   `web-management` and `extension-service`, and `rest`, the XML API (`xnm-ssh`, `xnm-ssl`,
   `xnm-clear-text`) and `outbound-ssh`. *Ruling of 2026-12-17:* L59 measured the entry deny
   closing `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` on vJunos-router 23.4R2-S2.1 and
-  vSRX3 21.4R3.15. check-config keeps failing them until the follow-up code PR (a carried item
-  in the plans README) passes them when the set sends that deny. `xnm-ssh`, `web-management` and
+  vSRX3 21.4R3.15, so check-config passes them when the set sends that deny, as it passes
+  `netconf` (Ryan's ruling of 2026-12-18; the carried follow-up code PR). `xnm-ssh`, `web-management` and
   `extension-service` stay findings: they are unmeasured. `/config` was unreadable over `ftp`,
   `scp` and `sftp` for a class holding `clear network trace view view-configuration`, with or
   without the deny, where break-glass read it. Set 1.1.0's allowlist is unchanged.
@@ -9918,7 +9941,9 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   attestation_roots_file`, whose self-signed certificates are the roots and whose others are
   intermediates (`VerifyOptions.Intermediates`), so a firmware whose attestation hierarchy has an
   intermediate under a newer Yubico root verifies once the operator lists both (the chain depth
-  per firmware is *provisional on L60*); each slot attestation's signature by f9 (checked
+  per firmware is *provisional on L60*; port49 ships Yubico's roots and the PIV intermediates under
+  its newer root at `/usr/share/port49/yubico-piv-attestation-roots.pem`, decision 63 ruling 2); each slot
+  attestation's signature by f9 (checked
   directly, since some f9 certificates carry no basic constraints: go-piv v2.6.0
   `piv/key.go:241-247` documents and works around it); the touch attestation's key is the signing
   key and its touch policy byte is `0x02` (always; OID 1.3.6.1.4.1.41482.3.8); the session
@@ -12212,6 +12237,58 @@ measured. (5) The refusals that named a server command's home (`port49 keys diag
 init-enrollments` and `export`) are removed too, under the same pre-beta rule of no deprecation shims: `port49`
 prints its usage for them.
 
+**63. Broker start: a writable state_dir, and shipped attestation roots** (docs fix list item 38-39; Ryan, 2026-12-07). Ruling 1: `port49-broker`
+refuses to start, and `port49-broker check-config` refuses, a `broker.state_dir` its own process cannot write. Right
+after the config loads, with the owner check and before the metrics listener, the inventory cold start (which can
+wait on a service that is down and would hide this line), preflight and etcd, it creates a probe file there (`.port49-broker-write-check-*`, mode
+0600, `O_EXCL`), writes one byte, syncs it, closes it and removes it, on every path including a failed write or sync;
+the sync makes a full filesystem or an exhausted quota fail now rather than at the first real write. Nothing is
+kept and no directory sync is made. The refusal is one line, exit 1, not wrapped in `broker.state_dir:`, starting
+`broker.state_dir <dir> cannot be written by this process (uid <euid>): <error>;` and then, in plain words, why it
+matters (the broker keeps its revocations and its certificate authority key there and cannot run without writing
+them) and the fix by cause: permission denied, as root, `chown <euid>:<egid> <dir>` and `chmod 0700 <dir>`; a
+read-only filesystem, mount a read-write volume there (compose: not `:ro`; Kubernetes: not `readOnly`; systemd: keep
+`state_dir` inside `StateDirectory=`); out of space or over quota, free space there or raise the quota; any other
+error, the error and a pointer to the disk and the mount. It names no secret. The same function
+serves both, as `check-config` runs the start's own checks as the service user. `port49d` has no such check: its
+broker's directory was made by `init-revocations` as port49d's user, and refusing port49d's start would stop TACACS+
+for every device over a fault that touches revocation writes alone; an inventory `state_dir` persist failure is
+already said and counted (`port49_inventory_persist_failed`).
+
+Ruling 2: **the packages, the image and the chart ship Yubico's PIV attestation roots, and every shipped broker config
+names them**, so an admin call works on a fresh install with a YubiKey. The file is
+`packaging/yubico/yubico-piv-attestation-roots.pem` in the repository and
+`/usr/share/port49/yubico-piv-attestation-roots.pem` in the `port49-server` deb and rpm (root-owned, 0644, in a 0755
+directory), in the image (the same, set explicitly so a builder's umask cannot make the broker's file check refuse it),
+and, as `share/port49/yubico-piv-attestation-roots.pem`, in the server tarball. It holds seven certificates, fetched
+over HTTPS from `developers.yubico.com/PKI/` (`yubico-piv-ca-1.pem`, `yubico-ca-1.pem` and the PIV part of
+`yubico-intermediate.pem`): the two roots ("Yubico PIV Root CA Serial 263751", for firmware before 5.7.4, and "Yubico
+Attestation Root 1", for 5.7.4 and later) and the five intermediates between Root 1 and the PIV attestation
+certificates (the two directly under Root 1, and those whose subject says "PIV Attestation"). Nothing from the FIDO,
+OpenPGP, SD or YubiHSM branches ships. Only the self-signed certificates are trusted (`pivattest.ParseAnchors`); an
+intermediate in the file adds no trust of its own. **Yubico publishes no fingerprints**, and the PKI directory page
+itself returns 404, so the pins rest on HTTPS to `developers.yubico.com`, on Yubico's description at
+`/PIV/Introduction/PIV_attestation.html`, and on each intermediate verifying under a root already pinned. Every
+certificate is pinned by SHA-256 in `internal/pivattest/yubicoroots_test.go`, which also requires the file's
+`# SHA-256:` comments to match. `go run ./tests/ci/cmd/yubicoroots check` (`make yubico-roots-check`) fetches the
+files named in the file's `# Source:` comments (HTTPS to `developers.yubico.com` only), keeps the PIV set, and exits 1
+when it differs, naming each new certificate. It names each certificate it leaves out (only those whose name says FIDO,
+OpenPGP, SD or YubiHSM and that something in the files signed); any other certificate that is not PIV is reported and
+fails the check, never dropped; a fetch error is the program's exit 2, which `go run` reports as 1 (the message says
+which). It reads only the files the `# Source:` lines name, so RELEASING.md has the releaser read Yubico's page for a
+new one. `release.yml`'s `check` job runs it, so a changed set or an unreachable Yubico fails the release, and
+`yubico-roots-update` rewrites the file and still exits 1 until a person has compared each new certificate and edited
+the pinned list (RELEASING.md). The shipped `port49-broker.yaml` files and the chart use the `broker.identity` form
+(`humans: [{type: x509, trust_anchor_file: ...}]` with `per_login_mfa.hardware_key_touch.attestation_roots_file`)
+instead of the `client_ca_file` shorthand, because the two are refused together; the shorthand resolves to the same
+single x509 anchor, so who can sign in does not change (a test loads each shipped config both ways and compares
+them). The chart always renders it: `broker.attestationRootsConfigMap`, when set, replaces the image's file with the
+operator's own (Yubico's certificates plus theirs). There is no built-in default path: an unset key still means no
+roots. An unreadable file still never refuses the start. A broker with a policy subject that holds an admin-level
+right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
+later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
+verify, until L60 cell (c) closes (decision 45 ruling 12 stays provisional on L60).
+
 ---
 
 ## 14. Required test assertions
@@ -12979,7 +13056,7 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L56** | Port49-issued certificates end to end on Keycloak and one device (plan 9b), with the real `port49` CLI. Whether: a broker started with `broker.identity.issuance` and no issuing CA says in `/v1/config` `issuance.available: false`, the CLI says before any sign-in that the broker cannot issue, its log names `init-issuer`, and after `port49-broker init-issuer` and a restart issues; `port49 login --oidc --no-browser` signs in through a scripted browser, asks the password, writes a 0600 key and its certificate, names the principal, starts the agent and refreshes once; `port49 token` mints and the device takes the token over SSH; `port49 refresh` extends the device session with no sign-in; `port49 login` after the agent stopped starts a new one with no sign-in and extends the device session; `port49 login --sign-in` at a terminal, the address pasted, issues a new certificate; an administrator's sign-out refuses the certificate's next mint in the broker's logout words and ends the agent, a `port49 login` over that certificate removes it, and a sign-in from the time the broker names works; with Keycloak stopped, `port49 token`, `port49 refresh` and a new agent over the held certificate work, and `port49 login --sign-in` says the provider did not answer and when the held certificate ends. No compact JWS, code or private key in the CLI's raw output or the agent's log (the PKCE verifier, which port49 draws and the lab never sees, is checked by the unit tests' `credentialsNowhere`). Each cell's assertion has a control that shows it can fail. | §13 decision 43 rulings 5, 8, 11, 12, 14, 16, 17 and 20; the operator notes (plan 13) | Keycloak (26.x); EOS | closed — measured 2026-10-11; tests/lab/results/L56-arista_eos.md. Measured with `bin/port49` on the compose stack, Keycloak 26.4.7 and vEOS 4.31.2F. With no issuing CA the CLI said "the broker cannot issue certificates now (its issuing CA is unavailable); tell its operator" before any sign-in (no password form was shown; the broker's 503 `issuance_unavailable` for an exchange is unit-tested), and the broker's start named the missing CA and `init-issuer`; after `init-issuer` and a restart `port49 login --oidc --no-browser` signed in (the password asked, a control with no `prompt=login` showed no form), wrote the 0600 key and certificate, named `user:alice@corp.example.com`, started the agent and refreshed once (`refreshed at`). `port49 token` was taken by the device over SSH (a token port49 never minted refused); `port49 refresh` extended the device session with no sign-in; `port49 login` after the agent stopped used the held certificate, and `port49 login --sign-in` with the address pasted issued a new one. An administrator's sign-out refused the certificate's next mint in the broker's logout words, ended the agent and removed the certificate at the next `port49 login`, and a sign-in from the named time worked. With Keycloak stopped, `port49 token` (taken by the device), `port49 refresh` and a new agent worked, and `port49 login --sign-in` said the provider did not answer and that `port49 login` without it uses the held certificate, valid until the time it names. No compact JWS, code or private key was in the CLI's raw output, the agent's log or the broker's logs. |
 | **L57** | What a Junos configuration capture carries for configuration groups that reach port49's template classes. Under `show configuration \| display set \| display inheritance`, and the other order (`\| display inheritance \| display set`), against plain `display set`: whether a group applied at the top by `apply-groups` is expanded under `system login class p49-remote` for a `<*>` and a `<p49-*>` path; whether `apply-groups-except` at the class keeps a group's statements off it; whether a group applied from inside another group's definition commits, and is expanded; whether the `apply-groups` and `set groups` lines still print in the inherited capture; whether a class's own leaf (`idle-timeout`) stands over a group's; whether a group's `permissions` is added beside a class's own (a leaf-list). Whether a group applied on the class itself (class-level `apply-groups`) keeps that line in the inherited capture. And whether a TACACS+ session landing in `remote` holds what a nested group added (the nested-group session cell: the inner group adds `permissions network` under `<p49-*>`, and a session under a class holding its own `view` reads `show cli authorization`, which must list `clear` and `view-configuration` from the top-level groups, and `ping 127.0.0.1 count 1 rapid` as the second reading). | `port49 devices check-config`'s group reading (§12; decision 44 rulings 7 and 9): which lines it trusts as expanded, and when it refuses a capture as not inherited | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-10-12; tests/lab/results/L57-juniper_vjunos-router.md, L57-juniper_vsrx.md. The two images agree. Both inherited set forms expand `p49g-tip` and `p49g-perm` under `p49-remote` and print no `apply-groups` or `set groups` line; plain `display set` prints both and expands nothing. The class-level `apply-groups` is stripped by both inherited forms, with `p49g-classlevel`'s `login-alarms` expanded under `p49-remote`; beside it the class's `apply-groups-except` line is stripped too (it survived in the 2026-10-11 capture, which had no class-level `apply-groups`). The nested-group session cell reads "not applied" on both images: the p49-l57own session listed `clear` and `view-configuration` (the controls) and not the inner group's `network`, and `ping 127.0.0.1 count 1 rapid` was refused with "unknown command" |
 | **L58** | The two Junos baseline words a readonly's set 1.2.0 reply rests on, under the factored deny set 1.2.0 renders, one alternative naming both words (`^ *(save\|junoscript)( .*)?` and the pipe tail), each against a control with the same class and no deny (`permissions view`; the `save` cells `permissions all`, with the same candidates also typed under `view` as information). `save`: whether it is a keyword to deny-commands, a `save` command the control runs with `\| count`'s evidence refused under the deny with the caret under `save` (L26b proved it on vJunos-router; on vSRX its control took the hidden `save dhcp-security-snoop` and refused the file name after it, so nothing ran). `xml-mode`: whether bare `xml-mode` (the Junos XML protocol, greeting `<junoscript`) and `xml-mode netconf` are refused under it, where the control is greeted. | Set 1.2.0's keyword tree (`save`); decision 44 ruling 10's `xml-mode **` sent as nothing beside `junoscript **` | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-10-11; tests/lab/results/L58-juniper_vjunos-router.md, L58-juniper_vsrx.md. `save` proven on both: vJunos-router's control ran `save dhcp-security-snoop /var/tmp/p49-l58.snoop \| count`, vSRX's control's CLI took `save` and stopped after it, and the deny refused it with the caret under `save` on both. Bare `xml-mode` and `xml-mode netconf need-trailer` refused under the deny on both, the control greeted. Rerun 2026-10-12: the shipped readonly's nested form (`^( … )$`) refused the same cells on both (G5). |
-| **L59** | What plan 9b1 left unmeasured of L26c, under a reply carrying set 1.2.0's entry denies (`junoscript **`, `op **`) beside a deny of `show configuration` beneath `view-configuration`, each against a control with the same bits and no deny that reaches the service first: whether REST (`system services rest`, `/rpc/…`) reaches an RPC (L26c-scripts: the lab's tunnel reached REST in no cell, the control's included; the management-address bind is the harness item); whether the XML API (`xnm-ssl`, `xnm-clear-text`, and `xnm-ssh` where the release has it) reaches an RPC; whether `outbound-ssh` opens a device-initiated NETCONF session under that login; whether a file read of `/config` (`scp`, `sftp` with `ssh sftp-server`, `ftp`) returns the configuration past the deny (L26c-scripts: `scp` was refused in every class, the control's included); and, with the NETCONF service off (`netconf ssh` deleted), whether `xml-mode netconf need-trailer` from a CLI session still opens NETCONF and reaches `<get-configuration/>` (L26c's probes ran before the delete; L26c review I-4); and whether the CLI pager's save (`s`) or a `| save` pipe writes a file under a readonly reply, against a control (seen once, uncaptured, on vSRX 21.4R3.15 on 2026-10-12: under the narrow readonly a lab probe typed into a `---(more)---` pager and its `s` saved the paged output to a file). Docs must not say a readonly cannot write files until this closes. | Decision 44 ruling 6 and §8 "Management services": `rest`, the XML API and `outbound-ssh` fail check-config under set 1.2.0 (`rpcPastEntryDeny`), and `ftp` and `ssh sftp-server` pass (`entryServices`, the ssh options); set 1.1.0's services allowlist being sufficient (`rpcServicesOff`) | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-12-17; tests/lab/results/L59-juniper_vjunos-router.md, L59-juniper_vsrx.md, L59-files-juniper_vjunos-router.md, L59-files-juniper_vsrx.md, L59-cli-juniper_vjunos-router.md, L59-cli-juniper_vsrx.md. Verdicts, the same on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15, W (set 1.2.0's reply) against C (the control with the same bits and no deny): `rest` deny; `xnm-clear-text` deny; `xnm-ssl` deny; `xnm-ssh` absent (the release has no such service; break-glass did not reach it); `outbound-ssh` deny. On REST, `xnm-clear-text` and `xnm-ssl` W logged in and got an empty reply (REST: HTTP 200 with an empty multipart body; XML API: the session printed `error: unknown command: xml-mode` and closed with no rpc-reply) while C got the configuration. `scp`, `sftp` and `ftp` of `/config`: runs nowhere (W and C were both refused on `/config` by the class bits, while break-glass read it). NETCONF off (`netconf ssh` deleted): `xml-mode netconf need-trailer` deny, and `<get-configuration/>` through it deny; the control (same bits, no deny) still opened NETCONF from the CLI and read the configuration. `\| save` and the pager's `s`: reached for N (the narrow readonly) and for R (the readonly denying `show configuration`), and for both controls, on both images: a readonly can write a file with `\| save` or the pager. The lab reached the services in the default routing instance through `lo0.0` 127.0.0.1/32, added for the run and removed after it, tunnelled over break-glass's SSH. On vSRX the `web-api` PID changed across a TACACS+ user's REST request in each of five runs, with no exit log rows and no core files; it changed across W in more runs than across C, so the deny as a cause is not ruled out. The vSRX `rest` deny comes from the one run (7) whose W request left the PID unchanged, and the detail and the traceoptions follow-up are in the plans README |
+| **L59** | What plan 9b1 left unmeasured of L26c, under a reply carrying set 1.2.0's entry denies (`junoscript **`, `op **`) beside a deny of `show configuration` beneath `view-configuration`, each against a control with the same bits and no deny that reaches the service first: whether REST (`system services rest`, `/rpc/…`) reaches an RPC (L26c-scripts: the lab's tunnel reached REST in no cell, the control's included; the management-address bind is the harness item); whether the XML API (`xnm-ssl`, `xnm-clear-text`, and `xnm-ssh` where the release has it) reaches an RPC; whether `outbound-ssh` opens a device-initiated NETCONF session under that login; whether a file read of `/config` (`scp`, `sftp` with `ssh sftp-server`, `ftp`) returns the configuration past the deny (L26c-scripts: `scp` was refused in every class, the control's included); and, with the NETCONF service off (`netconf ssh` deleted), whether `xml-mode netconf need-trailer` from a CLI session still opens NETCONF and reaches `<get-configuration/>` (L26c's probes ran before the delete; L26c review I-4); and whether the CLI pager's save (`s`) or a `| save` pipe writes a file under a readonly reply, against a control (seen once, uncaptured, on vSRX 21.4R3.15 on 2026-10-12: under the narrow readonly a lab probe typed into a `---(more)---` pager and its `s` saved the paged output to a file). Docs must not say a readonly cannot write files until this closes. | Decision 44 ruling 6 and §8 "Management services": `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` pass check-config under set 1.2.0 and `xnm-ssh` fails (`entryServices`, `rpcPastEntryDeny`), and `ftp` and `ssh sftp-server` pass (`entryServices`, the ssh options); set 1.1.0's services allowlist being sufficient (`rpcServicesOff`) | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-12-17; tests/lab/results/L59-juniper_vjunos-router.md, L59-juniper_vsrx.md, L59-files-juniper_vjunos-router.md, L59-files-juniper_vsrx.md, L59-cli-juniper_vjunos-router.md, L59-cli-juniper_vsrx.md. Verdicts, the same on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15, W (set 1.2.0's reply) against C (the control with the same bits and no deny): `rest` deny; `xnm-clear-text` deny; `xnm-ssl` deny; `xnm-ssh` absent (the release has no such service; break-glass did not reach it); `outbound-ssh` deny. On REST, `xnm-clear-text` and `xnm-ssl` W logged in and got an empty reply (REST: HTTP 200 with an empty multipart body; XML API: the session printed `error: unknown command: xml-mode` and closed with no rpc-reply) while C got the configuration. `scp`, `sftp` and `ftp` of `/config`: runs nowhere (W and C were both refused on `/config` by the class bits, while break-glass read it). NETCONF off (`netconf ssh` deleted): `xml-mode netconf need-trailer` deny, and `<get-configuration/>` through it deny; the control (same bits, no deny) still opened NETCONF from the CLI and read the configuration. `\| save` and the pager's `s`: reached for N (the narrow readonly) and for R (the readonly denying `show configuration`), and for both controls, on both images: a readonly can write a file with `\| save` or the pager. The lab reached the services in the default routing instance through `lo0.0` 127.0.0.1/32, added for the run and removed after it, tunnelled over break-glass's SSH. On vSRX the `web-api` PID changed across a TACACS+ user's REST request in each of five runs, with no exit log rows and no core files; it changed across W in more runs than across C, so the deny as a cause is not ruled out. The vSRX `rest` deny comes from the one run (7) whose W request left the PID unchanged, and the detail and the traceoptions follow-up are in the plans README |
 | **L60** | A YubiKey's PIV applet through `libykcs11` under purego, on the SER8 (needs Ryan present, with a YubiKey 5). Whether: `C_Initialize` with `CKF_OS_LOCKING_OK` and no callbacks, and `C_Finalize`, run clean with the token present, `libykcs11`'s threads included; a slot 9a key (PIN policy once, touch never, a lab CA's certificate) signs a TLS 1.3 handshake and a refresh with `port49 login` asking the PIN once; the attestation certificates (slot f9 and each slot's) are reachable as certificate objects, chain to Yubico's PIV roots (the chain's depth for this firmware recorded: whether an intermediate sits under the root), and carry the touch policy (1.3.6.1.4.1.41482.3.8) and serial (…3.7) port49 reads (the PIN/touch policy bytes a YubiKey Bio reports are recorded too: `internal/pivattest` accepts PIN 1–3 only, and yubikey-manager lists 0x04 and 0x05; and whether the slot certificate's issuer is byte for byte the f9 certificate's subject, which `internal/pivattest` requires; and whether every slot attestation from one YubiKey carries the same device serial, which the broker's per-login proof requires: it compares the serial of the touch slot's certificate with the session slot's, and refuses a proof whose two differ); a slot 9c key with touch policy always proves `hardware_key_touch` with a touch, and with no touch within the token's timeout is refused in port49's words, and the timeout is recorded (decision 45 ruling 14 says about 15s); the token unplugged mid-session: `port49 token` mints on the held connection, `port49 refresh` says to insert the key, the session survives, and after re-insertion, with nothing minted between, the agent's `GET /status` says `locked`, `port49 login` asks the PIN and the refresh works; a `port49 login` or `port49 token` in another terminal does not de-authenticate the agent's PIV login; a wrong PIN is sent once and the message says the tries left, and a typed success clears `CKF_USER_PIN_COUNT_LOW` (which `port49 login` at a terminal relies on to reset a `pin-source` key the guard held back); a key the user generated with `ykman` and named by `issued_key` (`issued_key_store: pkcs11`) is issued a certificate with port49 writing nothing to the token. Each cell against a control. | §13 decision 45 rulings 3, 4, 8 and 12; the operator notes (plan 13) | YubiKey 5 (firmware recorded), libykcs11 (version recorded), SER8 | open — added by plan 9c 2026-10-12; partial 2026-10-13 and 2026-10-14, `tests/lab/results/L60-ser8.md`: every cell read as claimed except: the second-terminal cell, which held for a correct PIN (e2) and not for a wrong one (F1: a wrong PIN in another process logs the agent off the key); the issued key (needs plan 9e); a newer firmware's chain depth and a YubiKey Bio's policy bytes (need other tokens). Also F2 there: port49 prompts for a blocked PIN |
 | **L61** | Keycloak's `amr` and `acr` in an ID token for `idp_mfa`. With a realm flow of password and OTP, a `prompt=login` sign-in with both: whether the ID token carries `amr`, and which values, with Keycloak's AMR protocol mapper and with none; the control, a password-only sign-in, and its `amr`; whether `acr_values` changes either. | §13 decision 45 ruling 13 (the default `amr: [mfa]`); the operator notes' provider setup | Keycloak (26.x) | closed — measured 2026-10-12; tests/lab/results/L61-keycloak.md (Gate M1 as worded failed: Keycloak emits `otp`, not `mfa`, unless the OTP execution's reference is set to `mfa`; decision 45 ruling 13 records the setup, per plan 9c Task 15 Step 3) |
 | **L62** | A real TPM 2.0 through `/dev/tpmrm0` on the SER8 for a non-root user in `tss`: whether `issued_key_store: tpm` creates a key under the ECC SRK, signs a TLS 1.3 handshake and a refresh, survives an agent restart and a reboot, and is refused (cannot load) on another machine given the same key file; with a home directory another host shares (an NFS export, or the same directory mounted on the WSL host), each host's `port49 login --oidc` keeps its own `<host>_<port>.<machine>.tpmkey`, reads the other's as no held pair, and overwrites neither; on the same shared home a token host (`pkcs11`, certificate `<host>_<port>.<k>.pem`) and a file host each sign in once, log in again with no further sign-in, and overwrite neither certificate; the control, a user outside `tss`, is refused naming the group. | §13 decision 45 rulings 5 and 7 | SER8 (TPM vendor and firmware recorded) | closed — measured 2026-10-15; tests/lab/results/L62-ser8.md |

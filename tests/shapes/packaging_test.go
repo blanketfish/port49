@@ -47,6 +47,84 @@ func goreleaser(t *testing.T) map[string]nfpm {
 	return out
 }
 
+// The server tarball lists its extra files itself, which drops GoReleaser's default LICENSE and README, so
+// both are named; and every one carries owner root, group root and mode 0644. Without `info`, GoReleaser
+// keeps the builder's uid and mode, and root unpacking the tarball would leave Yubico's roots owned by a
+// user the broker's file check refuses.
+func TestTheServerTarballFilesAreRootOwned(t *testing.T) {
+	var g struct {
+		Archives []struct {
+			ID    string `yaml:"id"`
+			Files []struct {
+				Src  string `yaml:"src"`
+				Dst  string `yaml:"dst"`
+				Info struct {
+					Owner string `yaml:"owner"`
+					Group string `yaml:"group"`
+					Mode  int    `yaml:"mode"`
+				} `yaml:"info"`
+			} `yaml:"files"`
+		} `yaml:"archives"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, ".goreleaser.yaml")), &g); err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, a := range g.Archives {
+		if a.ID != "server" {
+			continue
+		}
+		for _, f := range a.Files {
+			have[f.Src] = true
+			if f.Info.Owner != "root" || f.Info.Group != "root" || f.Info.Mode != 0o644 {
+				t.Errorf("the server tarball's %s has info %+v, want owner root, group root, mode 0644", f.Src, f.Info)
+			}
+		}
+	}
+	for _, want := range []string{"packaging/yubico/yubico-piv-attestation-roots.pem", "LICENSE", "README.md"} {
+		if !have[want] {
+			t.Errorf("the server tarball does not list %s", want)
+		}
+	}
+}
+
+// A file the Dockerfile copies out of the checkout keeps the checkout's mode, which depends on the
+// builder's umask (002 makes LICENSE group-writable, and the image layout check refuses that). So every such
+// COPY sets its mode: --chmod, an explicit mode. Copies from another build stage keep that stage's modes,
+// and the first two (the module files and the source for the build stage) never reach the image.
+func TestEveryDockerfileCopyFromTheCheckoutSetsItsMode(t *testing.T) {
+	checked := 0
+	for _, ln := range strings.Split(read(t, "Dockerfile"), "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 3 || f[0] != "COPY" {
+			continue
+		}
+		fromStage, chmod := false, false
+		var args []string
+		for _, a := range f[1:] {
+			switch {
+			case strings.HasPrefix(a, "--from="):
+				fromStage = true
+			case strings.HasPrefix(a, "--chmod="):
+				chmod = true
+			case strings.HasPrefix(a, "--"):
+			default:
+				args = append(args, a)
+			}
+		}
+		if fromStage || strings.Join(args, " ") == "go.mod go.sum ./" || strings.Join(args, " ") == ". ." {
+			continue
+		}
+		checked++
+		if !chmod {
+			t.Errorf("%q copies from the checkout without --chmod: the image's mode would depend on the builder's umask", ln)
+		}
+	}
+	if checked < 2 {
+		t.Errorf("found %d copies from the checkout, want LICENSE and the setup scripts at least", checked)
+	}
+}
+
 func TestTheGoreleaserPackagesNameRealFiles(t *testing.T) {
 	pk := goreleaser(t)
 	if len(pk) != 2 {

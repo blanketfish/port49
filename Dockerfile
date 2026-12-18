@@ -27,6 +27,9 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -trimpath -buildvcs
       ./cmd/port49d ./cmd/port49-broker ./cmd/port49 ./cmd/port49-inventory
 # the three 0700 directories, as a tree COPY carries whole (see port49 below)
 RUN install -d -m 0700 /out/tree/var/lib/port49-broker /out/tree/var/spool/port49d /out/tree/run/port49
+# Yubico's PIV attestation roots, which the shipped broker configs name. Mode 0644 is set here, not
+# taken from the checkout: a builder's umask of 002 would make port49-broker refuse the file.
+RUN install -D -m 0644 packaging/yubico/yubico-piv-attestation-roots.pem /out/tree/usr/share/port49/yubico-piv-attestation-roots.pem
 # The base ships /var/local as root:staff 2775, which the layout check refuses (group write),
 # and a COPY into an existing directory keeps the directory's own metadata. So the final image
 # is the base's tree, corrected here, on scratch: /var/local becomes root:root 0755 and the
@@ -39,7 +42,9 @@ FROM gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e
 
 FROM scratch AS port49
 COPY --from=build /rootfs/ /
-COPY LICENSE /LICENSE
+# A file from the checkout takes its mode from the builder's umask (002 makes it group-writable), so
+# each such COPY sets one (tests/shapes checks every one).
+COPY --chmod=0644 LICENSE /LICENSE
 # what the base image's config sets
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 WORKDIR /home/nonroot
@@ -50,8 +55,10 @@ COPY --from=build /out/port49d /out/port49-broker /out/port49 /out/port49-invent
 # no group or other user; plan 7e, Ruling T15-b) on its first mount and on
 # every one after; no fsGroup-like step is needed. Each COPY names the
 # parent and so carries the directory itself with its mode: copying a
-# directory's contents into a new one gives it 0755 on the classic builder,
-# and COPY --chmod needs BuildKit.
+# directory's contents into a new one gives it 0755 on the classic builder.
+# (This file needs BuildKit anyway: the syntax line above, and COPY --chmod.)
+# Root-owned, so the broker's file check passes (see tests/image).
+COPY --from=build /out/tree/usr/share/port49/ /usr/share/port49/
 COPY --from=build --chown=65532:65532 /out/tree/var/lib/ /var/lib/
 COPY --from=build --chown=65532:65532 /out/tree/var/spool/ /var/spool/
 COPY --from=build --chown=65532:65532 /out/tree/run/ /run/
@@ -62,5 +69,5 @@ ENTRYPOINT ["/usr/local/bin/port49d"]
 FROM alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f AS setup
 COPY --from=etcd /usr/local/bin/etcdctl /usr/local/bin/etcdctl
 COPY --from=build /out/port49d /usr/local/bin/port49d
-COPY deploy/compose/setup.sh deploy/compose/etcd-init.sh /usr/local/bin/
+COPY --chmod=0755 deploy/compose/setup.sh deploy/compose/etcd-init.sh /usr/local/bin/
 ENTRYPOINT ["/bin/sh"]

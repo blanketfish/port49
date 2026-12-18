@@ -365,13 +365,21 @@ func TestNoRootsMeansUnavailable(t *testing.T) {
 	if code != 503 || ans.Error != "admin_touch_unavailable" || ans.Admin != nil {
 		t.Fatalf("answered %d %s, want 503 admin_touch_unavailable", code, ans.Error)
 	}
-	if !strings.Contains(ans.Detail, "attestation_roots_file") {
-		t.Fatal("the answer does not name attestation_roots_file")
+	// Plain: it says the roots are not loaded, which can be an unset key or a file that is missing, and
+	// the 503 for a missing file must not claim the key is unset.
+	for _, w := range []string{"attestation_roots_file", "no attestation roots are loaded", "missing or unusable"} {
+		if !strings.Contains(ans.Detail, w) {
+			t.Fatalf("the answer %q lacks %q", ans.Detail, w)
+		}
+	}
+	if strings.Contains(ans.Detail, "configured") {
+		t.Fatalf("the answer %q says the roots are not configured, which is wrong when the file is named but missing", ans.Detail)
 	}
 	f.assertRecord(t, "admin_touch", "deny", "admin_touch_unavailable")
-	const line = "no attestation roots are configured " +
-		"(broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file): every admin operation " +
-		"will be refused until they are"
+	const line = "no attestation roots are loaded, so every admin operation will be refused until they are. " +
+		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and " +
+		"restart the process, or fix the file it names and reload (the broker's log from its start says what is " +
+		"wrong with it)"
 	if got := f.b.AdminTouchUnavailable(); got != line {
 		t.Fatalf("the start line is %q", got)
 	}

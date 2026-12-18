@@ -341,6 +341,94 @@ func TestEveryExpectedAnnotationCarriesTheRunbook(t *testing.T) {
 	}
 }
 
+// promtool's comparison of the summaries, without promtool: each expected alert carries its rule's summary,
+// with the labels it names filled in.
+func TestEveryExpectedSummaryIsTheRules(t *testing.T) {
+	summaries := map[string]string{}
+	for _, r := range allRules(t) {
+		summaries[r.Alert] = r.Annotations["summary"]
+	}
+	var f struct {
+		Tests []struct {
+			Alerts []struct {
+				Alertname string `yaml:"alertname"`
+				Exp       []struct {
+					Labels      map[string]string `yaml:"exp_labels"`
+					Annotations map[string]string `yaml:"exp_annotations"`
+				} `yaml:"exp_alerts"`
+			} `yaml:"alert_rule_test"`
+		} `yaml:"tests"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, "deploy/alerts/port49.rules.test.yaml")), &f); err != nil {
+		t.Fatal(err)
+	}
+	label := regexp.MustCompile(`\{\{ \$labels\.([a-z_]+) \}\}`)
+	for _, tc := range f.Tests {
+		for _, a := range tc.Alerts {
+			for _, e := range a.Exp {
+				want := label.ReplaceAllStringFunc(summaries[a.Alertname], func(m string) string {
+					return e.Labels[label.FindStringSubmatch(m)[1]]
+				})
+				if got := e.Annotations["summary"]; got != want {
+					t.Errorf("%s: exp_annotations summary = %q, want the rule's %q", a.Alertname, got, want)
+				}
+			}
+		}
+	}
+}
+
+// jargon is what a summary may not say: the shorthand docs/site/contributing/docs-style.md replaces, the
+// design's other names for port49's parts, and references to the design. The person reading has just been
+// woken up.
+var jargon = regexp.MustCompile(`(?i)\b(circuits?|breakers?|fence[ds]?|runners?|witness records?|keyspaces?|takeovers?|` +
+	`ceilings?|heals?|healed|goes dark|gone dark|cut regions?|holds the line|pins?|pinned|` +
+	`fail(s|ed)?[- ](closed|open)|ledgers?|mint gates?|sheds?|shedding|compositions?|projections?|` +
+	`generic adapters?|re-?index(ed)?|marks?|quarantined?|decisions? \d+|rulings? \d+|L\d+|lab cells?)\b|—`)
+
+// codeSpan is a name the operator types or looks up (a command, a config key, a log field), which is
+// exempt: `session.staleness_ceiling` is what the setting is called.
+var codeSpan = regexp.MustCompile("`[^`]*`")
+
+// findJargon is each banned word in a summary outside its code spans.
+func findJargon(summary string) []string {
+	return jargon.FindAllString(codeSpan.ReplaceAllString(summary, ""), -1)
+}
+
+func TestEverySummaryIsInPlainWords(t *testing.T) {
+	for _, r := range allRules(t) {
+		sum := r.Annotations["summary"]
+		if strings.TrimSpace(sum) == "" {
+			t.Errorf("%s: no summary", r.Alert)
+		}
+		if strings.Count(sum, "`")%2 != 0 {
+			t.Errorf("%s: the summary leaves a backtick open", r.Alert)
+		}
+		if words := findJargon(sum); len(words) > 0 {
+			t.Errorf("%s: the summary says %q; use the plain words in docs/site/contributing/docs-style.md", r.Alert, words)
+		}
+	}
+}
+
+func TestFindJargon(t *testing.T) {
+	for summary, want := range map[string]int{
+		"The circuit is open and the Runner lost the keyspace.":         3,
+		"Its mint gate is closed, and the listener fails closed.":       2,
+		"A pin does not open (decision 57, L93).":                       3,
+		"Sessions past `session.staleness_ceiling` are refused.":        0,
+		"port49d is turning devices away. Fix it, or add a replica.":    0,
+		"The `pins` feed has stopped; drain_unparseable is a stage.":    0,
+		"Runners, circuits, breakers, fences and keyspaces.":            5,
+		"Takeovers, ceilings, ledgers, pins and projections.":           5,
+		"Cut regions, witness records, mint gates and lab cells.":       4,
+		"Generic adapters, decisions 57 and rulings 14.":                3,
+		"Commands past the ceiling are refused — see the store's marks": 3,
+	} {
+		if got := findJargon(summary); len(got) != want {
+			t.Errorf("%q: found %q, want %d", summary, got, want)
+		}
+	}
+}
+
 // One recorder serves the alert checks and the metrics reference: RegisteredNames is the names of docgen.Metrics.
 func TestRegisteredNamesIsMetrics(t *testing.T) {
 	ms, err := docgen.Metrics()
