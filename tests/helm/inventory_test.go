@@ -93,6 +93,14 @@ func checkInventoryService(t *testing.T, r renderer) {
 		len(b2.InventoryService.VerifyKeyFiles) != 1 || strings.TrimPrefix(b2.InventoryService.StateDir, renamed.dir) != "/var/lib/port49-broker/inventory" {
 		t.Errorf("another name for the service: port49d %+v, the broker %+v", d2.InventoryService, b2.InventoryService)
 	}
+	// Without another name nothing changes, also after an upgrade from a chart that didn't have the value. So no pod restarts.
+	for name, url := range map[string]any{"empty": "", "missing": nil, "the same": "https://t-inventory.port49.svc:8443"} {
+		same := render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": pub, "url": url})+
+			"config: {port49d: {inventory: {max_removed_percent: 20}}, inventory: {interval: 5m}}\n")
+		if !reflect.DeepEqual(docs, same) {
+			t.Errorf("inventoryService.url %s: the chart renders something else", name)
+		}
+	}
 	// --reuse-values keeps the name. Back on the file, or with the service started alone, port49d and the broker refused to start with both.
 	for name, more := range map[string]map[string]any{"sync is empty again": {"sync": []any{}}, "startOnly": {"startOnly": true}} {
 		d, b := newTree(t).load(render(t, r, inventoryValues(t, mergeInto(map[string]any{"signingPublicKey": pub, "url": other}, more))))
@@ -265,11 +273,13 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
 		"the private key":                      {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
 		"both keys":                            {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
+		"no https":                             {on(map[string]any{"url": "port49-inventory.port49.svc.cluster.local:8443"}), "inventoryService.url has to begin with https://"},
 		"a path":                               {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
 		"a file beside it":                     {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"the broker's file":                    {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"port49d's service beside the file":    {"config: {port49d: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.port49d.inventory.service=null"},
 		"the broker's service beside the file": {"config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.broker.inventory.service=null"},
+		"an empty service beside the file":     {"config: {port49d: {inventory: {service: {}}}}\n", "--set config.port49d.inventory.service=null"},
 		"a service of one's own, with startOnly": {on(map[string]any{"startOnly": true}) + "config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n",
 			"--set config.broker.inventory.service=null"},
 	}
@@ -289,6 +299,15 @@ func TestAHalfFilledInventoryServiceIsRefused(t *testing.T) {
 	for name, c := range inventoryRefusals(t) {
 		_, err := goRenderErr(t, baseValues(t, c.values)...)
 		checkRefused(t, name, c.want, fmt.Sprint(err), err)
+	}
+}
+
+// The message of inventoryOneSource says to take the service out with null. The limits beside it stay.
+func TestAnInventoryServiceTakenOutIsTheFile(t *testing.T) {
+	const own = "{inventory: {max_removed_percent: 20, service: null}}"
+	d, b := newTree(t).load(render(t, goRender, "config: {port49d: "+own+", broker: "+own+"}\n"))
+	if d.InventoryService != nil || b.InventoryService != nil || d.InventoryFile == "" || d.InventoryLimits.MaxRemovedPercent != 20 {
+		t.Errorf("service: null: port49d %+v", d.InventoryLimits)
 	}
 }
 

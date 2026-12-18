@@ -169,8 +169,27 @@ func (s *smoke) cellInventory(t *testing.T) {
 	rollout("port49d", "broker")
 	login("after a restart without the service", "leaf-01")
 
-	// The way back.
-	page.run("inventoryService.sync=[]")
+	// The way back. --reuse-values keeps a service that somebody wrote into config.port49d, and port49d doesn't start with that and the
+	// file. So the upgrade stops before any pod does, and the flag in its message takes the service out.
+	before = uids()
+	own := exec.Command(filepath.Join(page.bin, "helm"), "upgrade", release, "deploy/helm/port49", "-n", ns, "--reuse-values",
+		"--set", "config.port49d.inventory.service.url=https://t-inventory."+ns+".svc.cluster.local:8443") // the one in use
+	own.Dir = s.root
+	if out, err := own.CombinedOutput(); err != nil {
+		t.Fatalf("helm upgrade: %v: %s", err, kindtest.Filter(string(out)))
+	}
+	const back, takeOut = "inventoryService.sync=[]", "--set config.port49d.inventory.service=null"
+	if out, err := page.try(back); err == nil || !strings.Contains(out, "add "+takeOut) {
+		t.Fatalf("the file beside a service in config.port49d (%v): %s", err, kindtest.Filter(out))
+	}
+	if uids() != before {
+		t.Error("a refused upgrade, or one that changes nothing, replaced a pod")
+	}
+	if out, err := page.try(back, takeOut); err != nil {
+		t.Fatalf("the way back with %s: %v: %s", takeOut, err, kindtest.Filter(out))
+	}
+	// The flag isn't needed a second time.
+	page.run(back)
 	rollout("port49d", "broker")
 	login("back on the file", "smoke1")
 }
@@ -217,7 +236,7 @@ func (s *smoke) newPageCommands(t *testing.T) pageCommands {
 
 // try runs the one block of the page that contains text, from the repository root as the page says. inventory.yaml and policy.yaml are the
 // test's.
-func (p pageCommands) try(text string) (string, error) {
+func (p pageCommands) try(text string, flags ...string) (string, error) {
 	p.t.Helper()
 	var found []string
 	for _, b := range p.blocks {
@@ -229,6 +248,7 @@ func (p pageCommands) try(text string) (string, error) {
 		p.t.Fatalf("the two pages have %d blocks of commands with %q, want one", len(found), text)
 	}
 	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
+	block = strings.Join(append([]string{strings.TrimRight(block, "\n")}, flags...), " ")
 	cmd := exec.Command("sh", "-ec", block)
 	cmd.Dir = p.s.root
 	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
