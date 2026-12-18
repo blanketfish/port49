@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // L96's graders (spec §15 L96). They are pure: they read what a cell saw and say what it means. They hold no
@@ -78,7 +79,7 @@ var (
 	l96LogLineRE = regexp.MustCompile(`^[A-Z][a-z]{2} +\d+ +\d\d:\d\d:\d\d`)
 )
 
-var l96ANSIRE = regexp.MustCompile(`\x1b(?:\[[0-9;?]*[A-Za-z]|[=>])`)
+var l96ANSIRE = regexp.MustCompile(`\x1b(?:\[[0-9;?]*[A-Za-z]|[()][A-Za-z0-9]|[=>])`)
 
 // l96Clean is device output without terminal codes. EOS wraps paged output in ESC[?1h ESC= ... ESC[K ESC[?1l ESC>
 // (results/L22-carried-arista_eos.md:44-45), which hides a line's start and a prompt's from every match below.
@@ -270,6 +271,65 @@ func l96EnableDenied(recs []map[string]any, user string) bool {
 		}
 	}
 	return false
+}
+
+var l96HashShapeRE = regexp.MustCompile(`\$(?:aes1|14|1|5|6|8|9)\$`)
+
+// l96Squeeze drops every space and control character.
+func l96Squeeze(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r <= ' ' || r == 0x7f || unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// l96Terminal is s as a terminal would show it: a backspace moves the cursor left and the next character
+// overwrites, a newline starts a new line, other control characters are dropped.
+func l96Terminal(s string) string {
+	var buf []rune
+	cur := 0
+	for _, r := range s {
+		switch {
+		case r == '\b':
+			if cur > 0 {
+				cur--
+			}
+		case r == '\n':
+			buf, cur = append(buf, '\n'), len(buf)+1
+		case r < ' ' || r == 0x7f:
+		default:
+			if cur < len(buf) {
+				buf[cur] = r
+			} else {
+				buf = append(buf, r)
+			}
+			cur++
+		}
+	}
+	return string(buf)
+}
+
+// l96Scrub is device text for the note, failing closed. A secret the device echoes may be split by a line wrap,
+// a backspace, a character-set escape or spaces, and a masker that matches the plain text would miss it. So the
+// text is also read with escapes, control characters and spaces removed, once as it stands and once as a terminal
+// would show it. If any secret (spaces removed from it too), or the shape of a password hash, is in any form,
+// the text is withheld whole. It runs before any cut.
+func l96Scrub(text string, secrets []string) (out string, withheld bool) {
+	stripped := l96ANSIRE.ReplaceAllString(text, "")
+	forms := []string{text, l96Squeeze(stripped), l96Squeeze(l96Terminal(stripped))}
+	for _, f := range forms {
+		if l96HashShapeRE.MatchString(f) {
+			return "withheld: held a secret", true
+		}
+		for _, s := range secrets {
+			if s = l96Squeeze(s); len(s) >= 4 && strings.Contains(f, s) {
+				return "withheld: held a secret", true
+			}
+		}
+	}
+	return l96Clean(text), false
 }
 
 // l96Typer is a CLI that can be typed at and read.

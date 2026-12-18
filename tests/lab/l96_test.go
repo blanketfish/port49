@@ -445,6 +445,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 			return l96Console{}, werr
 		}
 		if kind, _ = l96WaitEnd(c, x.node, from, 15*time.Second); kind == "" {
+			x.words("console, before login: what it showed after both line endings", c.transcript())
 			c.Close()
 			return l96Console{}, fmt.Errorf("console_unreachable: no prompt after \\n or \\r within 15 s")
 		}
@@ -454,6 +455,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 		var werr error
 		switch {
 		case step >= 3:
+			x.words("console, before login: three steps", c.transcript())
 			c.Close()
 			return l96Console{}, errors.New("the console did not reach a login prompt in three steps")
 		case kind == "return", kind == "password":
@@ -462,6 +464,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 		case kind == ">" || kind == "#":
 			werr = c.send("exit") // left logged in: the next cell would inherit its level
 		default:
+			x.words("console, before login: not a login prompt", c.transcript())
 			c.Close()
 			return l96Console{}, fmt.Errorf("the console stood at a %q prompt, not a login", kind)
 		}
@@ -470,6 +473,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 			return l96Console{}, werr
 		}
 		if kind, _ = l96WaitEnd(c, x.node, from, 30*time.Second); kind == "" {
+			x.words("console, before login: after the exit", c.transcript())
 			c.Close()
 			return l96Console{}, errors.New("no prompt came after logging out a console left logged in")
 		}
@@ -528,7 +532,10 @@ func (x *l96Env) consoleLogin(user, pw string, mark *int64) (c l96Console, arriv
 // words puts the device's own last words in the note when an answer could not be read, so the fix after the run is
 // not a guess. The text goes through the redactor (secrets and hashes) before any cut; l96Clean drops terminal codes.
 func (x *l96Env) words(where, text string) {
-	x.n.fact(fmt.Sprintf("%s: the device's words (%s): %s", x.curID, where, x.say(l96Clean(text))))
+	// l96Scrub first, on the whole text: a secret split by a wrap or a backspace would not survive the cut intact
+	// but its halves would still be in the note. Withheld text is replaced whole.
+	clean, _ := l96Scrub(text, withRunSecrets(x.n.secrets))
+	x.n.fact(fmt.Sprintf("%s: the device's words (%s): %s", x.curID, where, x.say(clean)))
 }
 
 // logout ends a console session, so the next cell starts from a login prompt, and closes it. IOS XE answers

@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"crypto/rand"
 	"strings"
 	"sync"
 	"testing"
@@ -534,6 +535,61 @@ func TestGradeL96ARaisedUserWithUnreadLevelSaysSo(t *testing.T) {
 	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
 	if c.Outcome != "secret_accepted" || !strings.Contains(c.How, "level not read") {
 		t.Fatalf("%+v, want secret_accepted with 'level not read'", c)
+	}
+}
+
+// The device's words go into the note only after a fail-closed check: a secret the device echoes split by a wrap,
+// a backspace or a character-set escape must still be caught. The secrets and the hash here are invented.
+func TestL96ScrubFailsClosed(t *testing.T) {
+	// No secret-looking value is written in this file: the secret and the hash body are made from crypto/rand each
+	// run, so the source holds none and a failure message names the case, never the value. Both are alphanumeric,
+	// and the separators below are not, so a value cannot hold a split sequence by chance.
+	rnd := func(n int) string {
+		const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			t.Fatal("no randomness")
+		}
+		for i, v := range b {
+			b[i] = alphabet[int(v)%len(alphabet)]
+		}
+		return string(b)
+	}
+	s := rnd(20)
+	hashBody := rnd(14) + "$" + rnd(43) // a crypt-shaped value after its type marker
+	typ := "$9" + "$"
+	h := typ + hashBody
+	secrets := []string{s, h, rnd(12)}
+	a, b := s[:10], s[10:]
+	ha, hb, hc := h[:12], h[12:30], h[30:]
+	cases := []struct{ name, in string }{
+		{"crlf", "Password: " + a + "\r\n" + b + "\r\nxe1>"},
+		{"space_backspace", "Password: " + a + " \b" + b},
+		{"overwrite", "Password: " + a + "Q\b" + b},
+		{"erase_then_type", a + "Q\b \b" + b},
+		{"esc_charset", a + "\x1b(B" + b},
+		{"esc_color", s[:5] + "\x1b[1m" + s[5:]},
+		{"whitespace_inside", s[:6] + " " + s[6:14] + " " + s[14:]},
+		{"hash_wrapped", "enable secret 9 " + ha + "\r\n" + hb + "\r\n" + hc},
+		{"hash_wrapped_esc", ha + "\x1b(B" + hb + hc},
+		{"hash_shape_alone", "secret 9 " + typ + rnd(14) + "$" + rnd(20)},
+		{"plain", "Password: " + s},
+	}
+	for _, tc := range cases {
+		out, withheld := l96Scrub(tc.in, secrets)
+		// Neither the input nor the output is printed: on a failure either could hold the value.
+		if !withheld || out != "withheld: held a secret" {
+			t.Fatalf("%s: not withheld (withheld %v)", tc.name, withheld)
+		}
+	}
+	ordinary := "% Authorization denied for command 'enable'\r\nxe1>"
+	out, withheld := l96Scrub(ordinary, secrets)
+	if withheld || out != l96Clean(ordinary) || !strings.Contains(out, "Authorization denied") {
+		t.Fatalf("an ordinary line was changed or withheld: %v %q", withheld, out)
+	}
+	// Text with codes and a wrap but no secret comes through.
+	if out, withheld := l96Scrub("\x1b[?1h\x1b=Current privilege level is 1\r\n\x1b[K\x1b[?1l\x1b>leaf1>", secrets); withheld || !strings.Contains(out, "level is 1") {
+		t.Fatalf("pager text withheld or lost: %v %q", withheld, out)
 	}
 }
 
