@@ -4420,6 +4420,9 @@ works again. It doesn't read the other sources more often. If a sync is refused,
 because a device may have moved from one to another. If two sources have the same device name, it reads those two.
 With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
 a second list, with requests of its own.</p>
+<p><strong>If NetBox, Nautobot or a proxy limits requests,</strong> it answers 429 or 503 and can say how long to wait (<code>Retry-After</code>).
+port49-inventory then leaves that source alone for that long, at most one hour. The log says until when the first time, and not for each further wait. A webhook waits too, and its
+change is read afterwards. <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> reads the source at once.</p>
 <p><strong>If one of several sources fails,</strong> port49 keeps the devices it last read from that source and goes on updating from the
 others. Logins go on, and
 <a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1. This also holds after a
