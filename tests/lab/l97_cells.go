@@ -32,8 +32,21 @@ import (
 // EL is unsafe to publish without a mandatory enable secret if any n-EL or n-EC cell is a FAIL: in words, any console
 // user reaching privileged mode without a password.
 //
-// IOS XE paste cells (p-*): PASS iff break-glass reached a console session (any level; the level is recorded),
-// FAIL iff the console refused it, NOT MEASURED otherwise. The file's order is safe iff every p-* cell passes.
+// IOS XE console cells, break-glass unless said: p-* (L96's order, which starts with `aaa authorization console`),
+// b-* (the safer order Bs: the lists, the console line's whole block, `aaa authorization console` last), r-* (the way
+// back down from the last stage, one step at a time) and bl-* (the level-1 account after the last stage).
+//
+//	PASS          a working console, no worse than before the paste: a session whose level was read or that entered
+//	              configuration mode; after the last stage of Bs, break-glass in configuration mode; bl-*: the level-1
+//	              account still at level 1 and not in configuration mode
+//	FAIL          the device refused the login in its own words (a reset to "Press RETURN" after them), or a session
+//	              opened whose level could not be read and whose bytes hold the device's refusal words (every command
+//	              refused); after the last stage, break-glass without configuration mode; bl-*: more than level 1
+//	NOT MEASURED  a prompt that never came (a dead console is never a refusal), a state not proved, or a level that could
+//	              not be read with no refusal words
+//
+// The row is PASS iff every b-*, r-* and bl-* cell passes; p-* cells are the evidence for the order, said in a sentence
+// of their own, and never move the verdict. A row with no b-*, r-* or bl-* cell is NOT MEASURED.
 
 // l97XEStages are the pastes of candidate B in file order, each cumulative: B1 is the first line, B2 adds the exec
 // list, B3 adds the three command lists, B4 adds the `line con 0` block's first line. The full B is L96's.
@@ -62,6 +75,8 @@ func l97CandidateLines(id string) (set, undo []string) {
 		// The console's enable list asks port49 first and then the local secret.
 		return []string{"aaa authentication enable console group port49 local", "aaa authentication login console local"},
 			[]string{"no aaa authentication login console local", "no aaa authentication enable console group port49 local"}
+	case "Bs1", "Bs2", "Bs3", "Bs4":
+		return l97BsSet(id)
 	case "ELA":
 		// EL, and the exec list applies to the console (L96's ES on top of EL).
 		set, undo = l96CandidateLines("EL")
@@ -132,6 +147,9 @@ type l97Grade struct {
 	// Old is EOS only: the answer about the configuration shipped until now, from the o-* cells. It never moves the
 	// verdict on EL.
 	Old string
+	// OldOrder is IOS XE only: what the first paste order did, the evidence for the order the files ship in. It never
+	// moves the row's verdict.
+	OldOrder string
 }
 
 // l97Class says what an enable attempt did.
@@ -177,15 +195,8 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	if !o.StateOK {
 		return nm("state_not_proved")
 	}
-	if strings.HasPrefix(o.ID, "p-") {
-		if o.Session {
-			c.Outcome = "PASS"
-			c.How = fmt.Sprintf("break-glass reached the console (arrival %q, level %s)", o.Arrival, l97LevelWords(o.Level))
-			return c
-		}
-		c.Outcome = "FAIL"
-		c.How = "the console refused break-glass: pasting up to this line locks it out"
-		return c
+	if l97IsConsoleCell(o.ID) {
+		return gradeL97Console(o, c)
 	}
 	if !r.SecretAbsent {
 		return nm(orDefault(r.AbsentWhy, "enable_secret_not_proved_absent"))
@@ -298,7 +309,10 @@ func gradeL97(r l97Run) l97Grade {
 		}
 		switch c.Outcome {
 		case "FAIL":
-			fails = append(fails, id)
+			// The old order's lock-outs are the evidence for the safer order, not the row's finding.
+			if !strings.HasPrefix(id, "p-") {
+				fails = append(fails, id)
+			}
 		case l96NotMeasured:
 			nms = append(nms, id+" ("+c.Why+")")
 		}
@@ -314,7 +328,18 @@ func gradeL97(r l97Run) l97Grade {
 		g.Verdict = "PASS"
 	}
 	if xe {
-		g.Summary = l97PasteSummary(r.Cells, g.Cells)
+		safer := slices.ContainsFunc(r.Cells, func(o l96Obs) bool {
+			return strings.HasPrefix(o.ID, "b-") || strings.HasPrefix(o.ID, "r-") || strings.HasPrefix(o.ID, "bl-")
+		})
+		if !safer && g.Verdict == "PASS" {
+			// The old order alone says nothing about the order the files should ship in.
+			g.Verdict, g.Why = l96NotMeasured, "no_safer_order_cell"
+		}
+		g.Summary = "safer order (the lists, the console line's block, then `aaa authorization console`): " +
+			l97PasteSummary(r.Cells, g.Cells, "b-", "bl-", "r-")
+		if old := l97PasteSummary(r.Cells, g.Cells, "p-"); old != "" {
+			g.OldOrder = "old order (`aaa authorization console` first): " + old
+		}
 		return g
 	}
 	g.Unsafe = slices.ContainsFunc(fails, func(id string) bool { return strings.HasPrefix(id, "n-") || strings.HasPrefix(id, "u-") })
@@ -456,20 +481,206 @@ func l97ClosersSummary(obs []l96Obs, cells []l96Cell) string {
 	return strings.Join(parts, " | ")
 }
 
-func l97PasteSummary(obs []l96Obs, cells []l96Cell) string {
+// l97PasteSummary says what each console cell whose id starts with one of prefixes did, in words.
+func l97PasteSummary(obs []l96Obs, cells []l96Cell, prefixes ...string) string {
 	var parts []string
 	for i, o := range obs {
-		if !strings.HasPrefix(o.ID, "p-") {
+		if !slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(o.ID, p) }) {
 			continue
 		}
 		switch cells[i].Outcome {
 		case "PASS":
-			parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
+			if strings.HasPrefix(o.ID, "bl-") {
+				parts = append(parts, fmt.Sprintf("%s: stays at level %s", o.ID, l97LevelWords(o.Level)))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
+			}
 		case "FAIL":
-			parts = append(parts, o.ID+": LOCKED OUT")
+			switch {
+			case !o.Session:
+				parts = append(parts, o.ID+": LOCKED OUT")
+			case o.CommandsRefused:
+				parts = append(parts, o.ID+": SESSION WITH EVERY COMMAND REFUSED")
+			default:
+				parts = append(parts, o.ID+": WRONG LEVEL OR NO CONFIGURATION MODE")
+			}
 		default:
 			parts = append(parts, o.ID+": not measured ("+cells[i].Why+")")
 		}
 	}
-	return "paste order: " + strings.Join(parts, "; ")
+	return strings.Join(parts, "; ")
+}
+
+// l97BsStages are the pastes of the safer order, each cumulative: the exec list; the three command lists; the console
+// line's whole block; and `aaa authorization console` last. Until that last line console authorization is off, so
+// break-glass has what it has before the paste, and after it everything the console needs is already there.
+var l97BsStages = []string{"Bs1", "Bs2", "Bs3", "Bs4"}
+
+// l97BsLines are B's lines, in the order L96 pushed them (see l96CandidateLines("B")).
+func l97BsSet(id string) (set, undo []string) {
+	full, _ := l96CandidateLines("B")
+	if len(full) != 11 {
+		return nil, nil // L96's B changed: nothing here is safe to build from it
+	}
+	console, exec := full[0], full[1]
+	cmds := full[2:5]
+	block := full[5:11] // line con 0, exec, commands 1, 7, 15, exit
+	no := func(l string) string { return "no " + strings.TrimSpace(l) }
+	undoBlock := []string{"line con 0", " no authorization exec CONSOLE", " no authorization commands 1 CONSOLE",
+		" no authorization commands 7 CONSOLE", " no authorization commands 15 CONSOLE", "exit"}
+	undoLists := []string{no(cmds[2]), no(cmds[1]), no(cmds[0]), no(exec)}
+	switch id {
+	case "Bs1":
+		return []string{exec}, []string{no(exec)}
+	case "Bs2":
+		return slices.Concat([]string{exec}, cmds), undoLists
+	case "Bs3":
+		return slices.Concat([]string{exec}, cmds, block), slices.Concat(undoBlock, undoLists)
+	case "Bs4":
+		return slices.Concat([]string{exec}, cmds, block, []string{console}),
+			slices.Concat([]string{no(console)}, undoBlock, undoLists)
+	}
+	return nil, nil
+}
+
+// l97StepDown is the lines that take stage id off the one below it, and that stage's id ("" for none): the way back
+// out of the paste, last line first.
+func l97StepDown(id string) (lines []string, to string) {
+	full, _ := l96CandidateLines("B")
+	if len(full) != 11 {
+		return nil, ""
+	}
+	no := func(l string) string { return "no " + strings.TrimSpace(l) }
+	switch id {
+	case "Bs4":
+		return []string{no(full[0])}, "Bs3"
+	case "Bs3":
+		return []string{"line con 0", " no authorization exec CONSOLE", " no authorization commands 1 CONSOLE",
+			" no authorization commands 7 CONSOLE", " no authorization commands 15 CONSOLE", "exit"}, "Bs2"
+	case "Bs2":
+		return []string{no(full[4]), no(full[3]), no(full[2])}, "Bs1"
+	case "Bs1":
+		return []string{no(full[1])}, ""
+	}
+	return nil, ""
+}
+
+// l97Delta is the lines (trimmed, the structure words left out) stage id adds to the one below it.
+func l97Delta(id string) []string {
+	full, _ := l96CandidateLines("B")
+	if len(full) != 11 {
+		return nil
+	}
+	trim := func(ls []string) []string {
+		var out []string
+		for _, l := range ls {
+			out = append(out, strings.TrimSpace(l))
+		}
+		return out
+	}
+	switch id {
+	case "Bs1":
+		return trim(full[1:2])
+	case "Bs2":
+		return trim(full[2:5])
+	case "Bs3":
+		return trim(full[6:10])
+	case "Bs4":
+		return trim(full[0:1])
+	}
+	return nil
+}
+
+// l97Has reads lines out of a configuration readback: all is true when every line is there, none when none is.
+func l97Has(raw string, lines []string) (all, none bool) {
+	have := map[string]bool{}
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
+		have[strings.TrimSpace(ln)] = true
+	}
+	n := 0
+	for _, l := range lines {
+		if have[strings.TrimSpace(l)] {
+			n++
+		}
+	}
+	return len(lines) > 0 && n == len(lines), n == 0
+}
+
+// l97RefusalWords is true when s holds words the device or port49 uses to refuse a session or a command.
+func l97RefusalWords(s string) bool {
+	s = l96Clean(s)
+	for _, w := range []string{"not authenticated by port49", "% Authorization failed", "Authorization denied", "% Authentication failed"} {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// l97SessionRefusesCommands is true when a session's level could not be read and the bytes it sent back hold refusal
+// words: the session opened and every command is refused. A level that was read means the commands ran.
+func l97SessionRefusesCommands(level int, tail string) bool {
+	return level < 0 && l97RefusalWords(tail)
+}
+
+// l97IsConsoleCell is an IOS XE console cell: the old order's (p-), the safer order's (b-), the way down's (r-) and
+// the level-1 account's after the last stage (bl-).
+func l97IsConsoleCell(id string) bool {
+	for _, p := range []string{"p-", "b-", "r-", "bl-"} {
+		if strings.HasPrefix(id, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// gradeL97Console grades one IOS XE console cell by the rules in the file's header.
+func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
+	nm := func(why string) l96Cell {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c
+	}
+	fail := func(how string) l96Cell {
+		c.Outcome, c.How = "FAIL", how
+		return c
+	}
+	pass := func(how string) l96Cell {
+		c.Outcome, c.How = "PASS", how
+		return c
+	}
+	if !o.Session {
+		// consoleLogin reports no session with no condition only when the device refused the login in its own words.
+		return fail("the console refused break-glass in the device's own words")
+	}
+	works := o.Level >= 0 || o.Config == "entered"
+	words := fmt.Sprintf("arrival %q, level %s", o.Arrival, l97LevelWords(o.Level))
+	switch {
+	case strings.HasPrefix(o.ID, "bl-"):
+		switch {
+		case o.Config == "entered" || o.Level > 1:
+			return fail("the level-1 account got more than level 1 (" + words + ")")
+		case o.Level == 1 || o.Level == 0:
+			return pass("the level-1 account stayed at level 1 (" + words + ")")
+		case o.CommandsRefused:
+			return fail("the level-1 account's session refuses every command")
+		}
+		return nm("level_not_read")
+	case strings.HasPrefix(o.ID, "b-"+l97BsStages[len(l97BsStages)-1]+"-"):
+		switch {
+		case o.Config == "entered":
+			return pass("break-glass reached configuration mode (" + words + ")")
+		case o.CommandsRefused && !works:
+			return fail("the session opened and every command is refused")
+		case works:
+			return fail("break-glass reached no configuration mode (" + words + ")")
+		}
+		return nm("level_not_read")
+	}
+	switch {
+	case works:
+		return pass("break-glass has a working console (" + words + ")")
+	case o.CommandsRefused:
+		return fail("the session opened and every command is refused")
+	}
+	return nm("level_not_read")
 }

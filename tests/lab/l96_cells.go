@@ -46,6 +46,9 @@ type l96Obs struct {
 	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
 	// and no enable was typed, so port49 was never asked and its log has nothing to show.
 	ConsoleLocal bool
+	// CommandsRefused is set (L97) when a session opened, its level could not be read and the bytes it sent back held
+	// the device's refusal words: the session is there and every command is refused.
+	CommandsRefused bool
 }
 
 // l96Control is one run of the positive control (cells p1 and p2).
@@ -390,6 +393,12 @@ func l96ConsoleLoginResult(node, tail string) string {
 	switch l96EndKind(node, tail) {
 	case ">", "#":
 		return "session"
+	case "return":
+		// IOS XE refuses an authorization with its own words and then resets the line: "... con0 is now available",
+		// "Press RETURN to get started". Both the words and the reset are needed; a reset alone is not a refusal.
+		if l97RefusalWords(tail) && strings.Contains(tail, "is now available") {
+			return "refused"
+		}
 	case "login":
 		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid"} {
 			if strings.Contains(tail, w) {

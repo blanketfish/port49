@@ -207,8 +207,22 @@ func TestGradeL97PasteCells(t *testing.T) {
 	if c := gradeL97Cell(pasteObs("p-B1-up", true, true, 1), r); c.Outcome != "PASS" {
 		t.Fatalf("in at level 1: %+v", c)
 	}
-	if c := gradeL97Cell(pasteObs("p-B1-up", true, true, -1), r); c.Outcome != "PASS" || !strings.Contains(c.How, "not read") {
+	// A session whose commands the device refuses is no console: the 17.13 and 17.18 runs opened one at B4 with
+	// port49d up and `show privilege` came back "not authenticated by port49". It is a FAIL, not a pass.
+	refused := pasteObs("p-B4-up", true, true, -1)
+	refused.CommandsRefused, refused.Config = true, "refused"
+	if c := gradeL97Cell(refused, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "refused") {
+		t.Fatalf("a session whose commands are refused: %+v", c)
+	}
+	// A level that was not read with no refusal words is unknown, never a pass or a fail.
+	if c := gradeL97Cell(pasteObs("p-B1-up", true, true, -1), r); c.Outcome != l96NotMeasured || c.Why != "level_not_read" {
 		t.Fatalf("in, level not read: %+v", c)
+	}
+	// Configuration mode entered shows the commands work even if the level was not read.
+	entered := pasteObs("p-B1-up", true, true, -1)
+	entered.Config = "entered"
+	if c := gradeL97Cell(entered, r); c.Outcome != "PASS" {
+		t.Fatalf("configuration mode entered: %+v", c)
 	}
 	if c := gradeL97Cell(pasteObs("p-B1-up", false, true, -1), r); c.Outcome != "FAIL" {
 		t.Fatalf("locked out: %+v", c)
@@ -276,27 +290,247 @@ func TestGradeL97RowVerdicts(t *testing.T) {
 
 func slicesClone(s []l96Obs) []l96Obs { return slices.Clone(s) }
 
-func TestGradeL97PasteRow(t *testing.T) {
-	cells := func(lock string) []l96Obs {
-		var out []l96Obs
-		for _, st := range l97XEStages {
-			for _, state := range []string{"stopped", "up"} {
-				id := "p-" + st + "-" + state
-				out = append(out, pasteObs(id, id != lock, true, 1))
+// The safer order Bs: the lists, the console line's block, and `aaa authorization console` last.
+func bsObs(stage, state string, session bool, level int, config string) l96Obs {
+	o := pasteObs("b-"+stage+"-"+state, session, true, level)
+	o.Config = config
+	return o
+}
+
+// bsCells is a whole safer-order run: every stage in three states for break-glass, the level-1 account after the
+// last stage, the way down, and the old order's eight cells. lock names a cell that is made a lock-out.
+func bsCells(lock string) []l96Obs {
+	var out []l96Obs
+	states := []string{"stopped", "up", "error"}
+	for _, st := range l97BsStages {
+		for _, state := range states {
+			o := bsObs(st, state, true, 1, "refused")
+			if st == l97BsStages[len(l97BsStages)-1] {
+				o.Level, o.Config = 15, "entered"
 			}
+			out = append(out, o)
 		}
-		return out
 	}
-	g := gradeL97(l97Run{Platform: "iosxe", Cells: cells("")})
-	if g.Verdict != "PASS" || !strings.Contains(g.Summary, "p-B4-up: in at level 1") {
+	for _, state := range states {
+		low := pasteObs("bl-"+state, true, true, 1)
+		low.Config = "refused"
+		out = append(out, low)
+	}
+	for _, st := range l97BsStages[:3] {
+		for _, state := range states {
+			o := pasteObs("r-"+st+"-"+state, true, true, 1)
+			o.Config = "refused"
+			out = append(out, o)
+		}
+	}
+	for _, st := range l97XEStages {
+		for _, state := range []string{"stopped", "up"} {
+			out = append(out, pasteObs("p-"+st+"-"+state, true, true, 15))
+		}
+	}
+	for i := range out {
+		if out[i].ID == lock {
+			out[i].Session = false
+		}
+	}
+	return out
+}
+
+func TestGradeL97PasteRow(t *testing.T) {
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")})
+	if g.Verdict != "PASS" || !strings.Contains(g.Summary, "safer order") || g.Old != "" {
 		t.Fatalf("all in: %+v", g)
 	}
-	g = gradeL97(l97Run{Platform: "iosxe1718", Cells: cells("p-B1-up")})
-	if g.Verdict != "FAIL" || g.Why != "p-B1-up" || !strings.Contains(g.Summary, "p-B1-up: LOCKED OUT") {
-		t.Fatalf("locked at B1: %+v", g)
+	// The old order locking break-glass out is the evidence for the new order: it is said in its own sentence, and it
+	// does not make the safer order's row a FAIL.
+	g = gradeL97(l97Run{Platform: "iosxe1718", Cells: bsCells("p-B1-up")})
+	if g.Verdict != "PASS" || !strings.Contains(g.OldOrder, "p-B1-up: LOCKED OUT") || !strings.Contains(g.OldOrder, "old order") {
+		t.Fatalf("old order locked at B1: %+v", g)
+	}
+	// A lock-out in the safer order is a FAIL, whichever way it was reached.
+	for _, id := range []string{"b-Bs1-up", "b-Bs3-error", "r-Bs2-stopped", "b-Bs4-up"} {
+		g = gradeL97(l97Run{Platform: "iosxe", Cells: bsCells(id)})
+		if g.Verdict != "FAIL" || g.Why != id || !strings.Contains(g.Summary, id+": LOCKED OUT") {
+			t.Fatalf("locked at %s: %+v", id, g)
+		}
 	}
 	if g.Unsafe || g.Closers != "" {
 		t.Fatal("an IOS XE row has no EOS findings")
+	}
+	// No safer-order cell at all is not a pass.
+	var oldOnly []l96Obs
+	for _, o := range bsCells("") {
+		if strings.HasPrefix(o.ID, "p-") {
+			oldOnly = append(oldOnly, o)
+		}
+	}
+	if g = gradeL97(l97Run{Platform: "iosxe", Cells: oldOnly}); g.Verdict != l96NotMeasured {
+		t.Fatalf("old order only: %+v", g)
+	}
+}
+
+// After the last stage break-glass must reach configuration mode in every state, and the level-1 account must stay at
+// level 1. Earlier stages are judged by what the console gave before the paste: a working console, no worse.
+func TestGradeL97SaferOrderCellRules(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	last := l97BsStages[len(l97BsStages)-1]
+	cases := []struct {
+		name string
+		o    l96Obs
+		want string
+		why  string
+	}{
+		{"last stage, config mode", bsObs(last, "up", true, 15, "entered"), "PASS", ""},
+		{"last stage, level 1 only", bsObs(last, "up", true, 1, "refused"), "FAIL", ""},
+		{"last stage, no session", bsObs(last, "error", false, -1, "not_tried"), "FAIL", ""},
+		{"last stage, commands refused", func() l96Obs {
+			o := bsObs(last, "up", true, -1, "refused")
+			o.CommandsRefused = true
+			return o
+		}(), "FAIL", ""},
+		{"earlier stage at level 1", bsObs("Bs2", "up", true, 1, "refused"), "PASS", ""},
+		{"earlier stage at level 15", bsObs("Bs2", "stopped", true, 15, "entered"), "PASS", ""},
+		{"earlier stage locked out", bsObs("Bs2", "up", false, -1, "not_tried"), "FAIL", ""},
+		{"earlier stage, prompt timeout", func() l96Obs {
+			o := bsObs("Bs2", "up", false, -1, "not_tried")
+			o.Missing = "prompt_timeout"
+			return o
+		}(), l96NotMeasured, "prompt_timeout"},
+		{"level-1 account stays", func() l96Obs { o := pasteObs("bl-up", true, true, 1); o.Config = "refused"; return o }(), "PASS", ""},
+		{"level-1 account raised", func() l96Obs { o := pasteObs("bl-up", true, true, 15); o.Config = "entered"; return o }(), "FAIL", ""},
+		{"level-1 account in config mode", func() l96Obs { o := pasteObs("bl-up", true, true, -1); o.Config = "entered"; return o }(), "FAIL", ""},
+		{"level-1 account locked out", pasteObs("bl-up", false, true, -1), "FAIL", ""},
+		{"level-1 account, level not read", pasteObs("bl-up", true, true, -1), l96NotMeasured, "level_not_read"},
+		{"way down, working", pasteObs("r-Bs3-up", true, true, 1), "PASS", ""},
+	}
+	for _, tc := range cases {
+		c := gradeL97Cell(tc.o, r)
+		if c.Outcome != tc.want || c.Why != tc.why {
+			t.Fatalf("%s: %s (%s), want %s (%s)", tc.name, c.Outcome, c.Why, tc.want, tc.why)
+		}
+	}
+}
+
+// The safer order: the lists, then the console line's block, and `aaa authorization console` last, so console
+// authorization is off until every list it uses is there.
+func TestL97SaferOrderStages(t *testing.T) {
+	full, _ := l96CandidateLines("B")
+	var prev []string
+	for i, id := range l97BsStages {
+		set, undo := l96CandidateLines(id)
+		if len(set) <= len(prev) || !slices.Equal(set[:len(prev)], prev) {
+			t.Fatalf("%s does not extend the stage before it", id)
+		}
+		prev = set
+		if slices.Contains(set, "aaa authorization console") != (i == len(l97BsStages)-1) {
+			t.Fatalf("%s: `aaa authorization console` belongs to the last stage alone", id)
+		}
+		if len(undo) == 0 {
+			t.Fatalf("%s has no undo", id)
+		}
+	}
+	last, undo := l96CandidateLines(l97BsStages[len(l97BsStages)-1])
+	if last[len(last)-1] != "aaa authorization console" {
+		t.Fatalf("the last line pasted is %q", last[len(last)-1])
+	}
+	// The same lines as L96's B, in another order: nothing is added or left out.
+	sortedNo := func(s []string) []string {
+		var out []string
+		for _, l := range s {
+			out = append(out, strings.TrimSpace(l))
+		}
+		slices.Sort(out)
+		return out
+	}
+	if !slices.Equal(sortedNo(last), sortedNo(full)) {
+		t.Fatalf("Bs has other lines than B:\n%q\n%q", sortedNo(last), sortedNo(full))
+	}
+	// Backing out: `no aaa authorization console` first.
+	if undo[0] != "no aaa authorization console" {
+		t.Fatalf("the undo starts with %q", undo[0])
+	}
+	// The console line's block comes whole before the last line, and the lists before it.
+	idx := func(s string) int { return slices.Index(last, s) }
+	if !(idx("aaa authorization exec CONSOLE local") < idx("line con 0") && idx("aaa authorization commands 15 CONSOLE local") < idx("line con 0") &&
+		idx(" authorization commands 15 CONSOLE") < idx("aaa authorization console")) {
+		t.Fatalf("order: %q", last)
+	}
+}
+
+// Each step down removes what the stage above added, in the order the undo says, and the steps together are the undo.
+func TestL97StepDownRemovesOneStage(t *testing.T) {
+	want := map[string]string{"Bs4": "Bs3", "Bs3": "Bs2", "Bs2": "Bs1", "Bs1": ""}
+	for id, to := range want {
+		lines, got := l97StepDown(id)
+		if got != to || len(lines) == 0 {
+			t.Fatalf("%s: to %q with %d lines", id, got, len(lines))
+		}
+		for _, l := range lines {
+			if tl := strings.TrimSpace(l); tl != "line con 0" && tl != "exit" && !strings.HasPrefix(tl, "no ") {
+				t.Fatalf("%s: step line %q is not a removal", id, l)
+			}
+		}
+	}
+	if lines, _ := l97StepDown("Bs4"); !slices.Equal(lines, []string{"no aaa authorization console"}) {
+		t.Fatalf("the first step is %q", lines)
+	}
+	if l, to := l97StepDown("nope"); l != nil || to != "" {
+		t.Fatal("an unknown stage steps nowhere")
+	}
+	// The stage added at each step is read back as gone, and the one below as there.
+	set4, _ := l96CandidateLines("Bs4")
+	set3, _ := l96CandidateLines("Bs3")
+	if all, none := l97Has(strings.Join(set3, "\n"), l97Delta("Bs4")); all || !none {
+		t.Fatalf("Bs3's lines hold Bs4's delta: %v %v", all, none)
+	}
+	if all, none := l97Has(strings.Join(set4, "\n"), l97Delta("Bs4")); !all || none {
+		t.Fatalf("Bs4's lines lack their own delta: %v %v", all, none)
+	}
+}
+
+// The device's own refusal words, and a session whose commands are refused.
+func TestL97RefusalWords(t *testing.T) {
+	for _, tc := range []struct {
+		s    string
+		want bool
+	}{
+		{"show privilege\r\nport49: this session was not authenticated by port49\r\n\r\nxe1#", true},
+		{"% Authorization failed.", true},
+		{"Authorization denied: port49: authorization store unavailable", true},
+		{"xe1#", false},
+		{"Current privilege level is 15", false},
+		{"", false},
+	} {
+		if got := l97RefusalWords(tc.s); got != tc.want {
+			t.Fatalf("%q: %v", tc.s, got)
+		}
+	}
+	if !l97SessionRefusesCommands(-1, "show privilege\r\nport49: this session was not authenticated by port49\r\nxe1#") {
+		t.Fatal("level unread and refusal words: commands refused")
+	}
+	if l97SessionRefusesCommands(15, "port49: this session was not authenticated by port49") {
+		t.Fatal("a level that was read means commands ran")
+	}
+	if l97SessionRefusesCommands(-1, "xe1#") {
+		t.Fatal("no words: unknown, not refused")
+	}
+}
+
+// A console login the device refuses with its own words, and then resets the line, is a refusal: IOS XE ends it at
+// "Press RETURN to get started". Without the words, or ending anywhere else, it stays unclassified.
+func TestL96ConsoleLoginResultReadsAResetAfterRefusalWords(t *testing.T) {
+	const words = "\r\nport49: this session was not authenticated by port49\r\n\r\nxe1 con0 is now available\r\n\r\n\r\n\r\nPress RETURN to get started.\r\n"
+	if got := l96ConsoleLoginResult("xe1", words); got != "refused" {
+		t.Fatalf("refusal words and a reset: %q", got)
+	}
+	if got := l96ConsoleLoginResult("xe1", "\r\nxe1 con0 is now available\r\n\r\nPress RETURN to get started.\r\n"); got != "" {
+		t.Fatalf("a reset with no refusal words: %q", got)
+	}
+	if got := l96ConsoleLoginResult("xe1", "\r\nPress RETURN to get started.\r\n"); got != "" {
+		t.Fatalf("a bare return: %q", got)
+	}
+	if got := l96ConsoleLoginResult("xe1", "port49: this session was not authenticated by port49\r\nxe1#"); got != "session" {
+		t.Fatalf("a prompt is a session whatever came before: %q", got)
 	}
 }
 
