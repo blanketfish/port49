@@ -699,8 +699,8 @@ func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, &out, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because the config has no "+
-		"`broker:` or `policy:` block. port49d still answers a device you removed from the inventory. To load both, restart "+
-		"port49d (with the memory store, a restart ends every session)\n")
+		"`broker:` or `policy:` block. port49d still answers a device you removed from the inventory. To load both, run "+
+		"`port49d check-config`, then restart port49d (with the memory store, a restart ends every session)\n")
 }
 
 // An operator withdrawing a compromised grant reads the summary line and

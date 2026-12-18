@@ -1571,7 +1571,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 					}
 					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because "+
 						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
-						"inventory. To load both, restart port49d "+advice.Restart(sessionsInMemory(cfg)))
+						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}
 			}
 		}
