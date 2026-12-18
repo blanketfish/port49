@@ -236,8 +236,7 @@ func TestASigningKeyRotationKeepsTheSequenceAndTheBound(t *testing.T) {
 	_, newKey, _ := ed25519.GenerateKey(rand.Reader)
 	rotated := rig.syncer(newKey)
 	rotated.VerifyKeys = []ed25519.PublicKey{rig.pub}
-	// Restore re-seals bundle 1 under the new key as bundle 2 (final review I1).
-	if err := rotated.Restore(context.Background()); err != nil || rotated.Current() == nil || rotated.Current().Doc.Sequence != 2 {
+	if err := rotated.Restore(context.Background()); err != nil || rotated.Current() == nil || rotated.Current().Doc.Sequence != 1 {
 		t.Fatalf("%v %v", rotated.Current(), err)
 	}
 	rig.src.inv = devices(5)
@@ -245,29 +244,30 @@ func TestASigningKeyRotationKeepsTheSequenceAndTheBound(t *testing.T) {
 		t.Fatalf("the bound did not survive the rotation: %+v", res)
 	}
 	rig.src.inv = devices(11)
-	if res := rotated.Sync(context.Background(), "startup"); res.Outcome != "published" || res.Sequence != 3 {
+	if res := rotated.Sync(context.Background(), "startup"); res.Outcome != "published" || res.Sequence != 2 {
 		t.Fatalf("%+v", res)
 	}
 }
 
-// Final review I1: after a rotation the bundle published is re-sealed under
-// the new key as the next sequence, the fleet unchanged — at Restore, or at
-// the next sync when Restore could not keep it — so once every port49d holds
-// it the old key can leave verify_key_files, and a service restarted without
-// it starts.
-func TestARotatedKeyReSealsTheBundleOnAStableFleet(t *testing.T) {
+// After a rotation, the first sync that works publishes the same fleet under the new key, so once every port49d holds it
+// the old key can leave verify_key_files, and a service restarted without it starts.
+func TestARotatedKeySignsTheSameFleetAtTheFirstSync(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(3))
 	first := rig.sync(t)
 	_, newKey, _ := ed25519.GenerateKey(rand.Reader)
 	newPub := []ed25519.PublicKey{newKey.Public().(ed25519.PublicKey)}
 	rotated := rig.syncer(newKey)
 	rotated.VerifyKeys = []ed25519.PublicKey{rig.pub}
-	if err := rotated.Restore(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := rotated.Restore(context.Background()); err != nil || rotated.Current().Doc.Sequence != 1 {
+		t.Fatalf("%v, serving %d", err, rotated.Current().Doc.Sequence)
 	}
-	cur := rotated.Current()
-	if cur == nil || cur.Doc.Sequence != 2 || cur.Doc.Bundle != first.Bundle || !cur.Doc.PublishedAt.After(time.Time{}) {
-		t.Fatalf("not re-sealed as bundle 2 of the same fleet: %+v", cur)
+	if want := "bundle 1 is signed by another key than the signing key " + bundle.KeyIDOf(newPub[0]); !strings.Contains(rig.out.String(), want) ||
+		!strings.Contains(rig.out.String(), "keep the old key in every verify_key_files") {
+		t.Fatalf("not said: %s", rig.out)
+	}
+	res := rotated.Sync(context.Background(), "startup")
+	if res.Outcome != OutcomePublished || res.Sequence != 2 || res.Bundle != first.Bundle {
+		t.Fatalf("%+v", res)
 	}
 	for what, get := range map[string]func([]ed25519.PublicKey) (*Published, error){"state_dir": rotated.State.Latest,
 		"mirror": rotated.State.Mirror} {
@@ -275,12 +275,11 @@ func TestARotatedKeyReSealsTheBundleOnAStableFleet(t *testing.T) {
 			t.Fatalf("%s does not hold bundle 2 under the new key alone: %v %v", what, p, err)
 		}
 	}
-	if !strings.Contains(rig.out.String(), "port49-inventory: bundle 1 is signed by another key than the signing key "+
-		bundle.KeyIDOf(newPub[0])+"; re-sealed as bundle 2") {
+	if !strings.Contains(rig.out.String(), "bundle 2 is the first one signed with the signing key "+bundle.KeyIDOf(newPub[0])) {
 		t.Fatalf("not said: %s", rig.out)
 	}
-	if res := rotated.Sync(context.Background(), "schedule"); res.Outcome != "unchanged" || res.Sequence != 2 {
-		t.Fatalf("a second pass re-sealed again: %+v", res)
+	if res := rotated.Sync(context.Background(), "schedule"); res.Outcome != OutcomeUnchanged || res.Sequence != 2 {
+		t.Fatalf("a second sync published again: %+v", res)
 	}
 	// The old key dropped: the service restarts on what it now holds.
 	dropped := rig.syncer(newKey)
@@ -289,31 +288,31 @@ func TestARotatedKeyReSealsTheBundleOnAStableFleet(t *testing.T) {
 	}
 }
 
-// Final review I1: a Restore that could not keep the re-sealed bundle serves
-// the old one, and the next sync re-seals it, the fleet unchanged.
-func TestARotatedKeyReSealsAtTheNextSyncWhenRestoreCouldNot(t *testing.T) {
-	rig := newSyncRig(t, syncPolicy, devices(3))
-	rig.sync(t)
-	_, newKey, _ := ed25519.GenerateKey(rand.Reader)
-	rotated := rig.syncer(newKey)
-	rotated.VerifyKeys = []ed25519.PublicKey{rig.pub}
-	if err := os.Chmod(rotated.State.Dir, 0o500); err != nil { // published.json cannot be written
-		t.Fatal(err)
-	}
-	err := rotated.Restore(context.Background())
-	os.Chmod(rotated.State.Dir, 0o700)
-	if err != nil || rotated.Current().Doc.Sequence != 1 {
-		t.Fatalf("%v %v", rotated.Current(), err)
-	}
-	if !strings.Contains(rig.out.String(), "could not be kept") {
-		t.Fatalf("not said: %s", rig.out)
-	}
-	res := rotated.Sync(context.Background(), "schedule")
-	if res.Sequence != 2 || rotated.Current().Doc.Sequence != 2 {
-		t.Fatalf("not re-sealed at the next sync: %+v", res)
-	}
-	if _, _, err := bundle.Open(rotated.Current().Raw, []ed25519.PublicKey{newKey.Public().(ed25519.PublicKey)}); err != nil {
-		t.Fatal(err)
+// The inventory in state_dir may be a backup from before the key was changed. Signed again with today's date, port49d would
+// take it, with a device that was removed since. So a sync that fails or is refused signs nothing.
+func TestAnOldInventoryIsNotSignedAgainWithoutItsSources(t *testing.T) {
+	for name, c := range map[string]struct {
+		now     admission.Inventory
+		err     error
+		outcome string
+	}{
+		"the source can't be read": {devices(10), errors.New("a is down"), OutcomeFailed},
+		"the sync is refused":      {devices(5), nil, OutcomeRefused},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newSyncRig(t, syncPolicy, devices(10))
+			rig.sync(t)
+			_, newKey, _ := ed25519.GenerateKey(rand.Reader)
+			restored := rig.syncer(newKey)
+			restored.VerifyKeys = []ed25519.PublicKey{rig.pub}
+			if err := restored.Restore(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			rig.src.inv, rig.src.err = c.now, c.err
+			if res := restored.Sync(context.Background(), "startup"); res.Outcome != c.outcome || res.Sequence != 1 || !restored.otherKey(restored.Current()) {
+				t.Fatalf("%+v", res)
+			}
+		})
 	}
 }
 
