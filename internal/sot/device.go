@@ -33,6 +33,8 @@ type Mapping struct {
 	// onTLS is the devices the last bundle published holds on TLS, by name:
 	// neither an emptied field nor a lost configuration line moves one to tcp.
 	onTLS map[string]bool
+	// places is what Source.places found for the map's location types.
+	places map[string]map[string]string
 }
 
 // Filter keeps a device only when every rule set holds.
@@ -77,7 +79,7 @@ func (m Mapping) check(p Profile, api string) error {
 		if path == "status" || customKey.MatchString(path) {
 			continue
 		}
-		f, ok := p.fields[path]
+		f, ok := p.fieldOf(path)
 		if !ok {
 			return fmt.Errorf("map.%s: %s is not read on profile %s; it reads %s", attr, path, p.Name,
 				strings.Join(p.paths(), ", "))
@@ -116,7 +118,8 @@ func (m Mapping) selection(p Profile) selection {
 		case customKey.MatchString(path):
 			s.add(p.customFields.graphql)
 		default:
-			s.add(p.fields[path].graphql)
+			f, _ := p.fieldOf(path)
+			s.add(f.graphql)
 		}
 	}
 	return s
@@ -236,6 +239,8 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 				notes = append(notes, fmt.Sprintf("device %s: custom field %s is not a string, number or boolean; "+
 					"attribute %s is left unset", label, key, attr))
 			}
+		case m.places[path] != nil:
+			v = m.places[path][keyOf(asMap(raw["location"]), "id")]
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))
 		}

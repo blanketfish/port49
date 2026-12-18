@@ -114,7 +114,7 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 			}
 			first = k
 		}
-		if err := seen.add(devs, "id", "GraphQL"); err != nil {
+		if err := seen.add(devs, "id", "GraphQL", "device"); err != nil {
 			return nil, err
 		}
 		out = append(out, devs...)
@@ -136,15 +136,15 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 // two names, which only its id shows. An empty key is skipped.
 type keys map[string]bool
 
-func (s keys) add(devs []map[string]any, key, api string) error {
+func (s keys) add(devs []map[string]any, key, api, one string) error {
 	for _, d := range devs {
 		k := keyOf(d, key)
 		if k == "" {
 			continue
 		}
 		if s[k] {
-			return fmt.Errorf("%s gave one device twice (%s %s): the list changed between pages; the next sync "+
-				"reads it again", api, key, printable(k))
+			return fmt.Errorf("%s gave one %s twice (%s %s): the list changed between pages; the next sync "+
+				"reads it again", api, one, key, printable(k))
 		}
 		s[k] = true
 	}

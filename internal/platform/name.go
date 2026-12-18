@@ -3,6 +3,7 @@ package platform
 import (
 	"cmp"
 	"crypto/x509"
+	"fmt"
 	"io"
 	"regexp"
 	"slices"
@@ -23,6 +24,21 @@ func Quoted(s string, limit int) string {
 	shown := printsafe.Line(HideSecrets(s), limit)
 	printedNames.Store(shown, struct{}{})
 	return strconv.Quote(shown)
+}
+
+// UnknownName begins every line about a platform port49 has no adapter for, with how many devices are on it.
+func UnknownName(name string, devices int) string {
+	noun := "devices"
+	if devices == 1 {
+		noun = "device"
+	}
+	return fmt.Sprintf("platform %s (%d %s) is unknown, so port49 ", Quoted(name, 100), devices, noun)
+}
+
+// Unknown is UnknownName and what such a device gets under a policy, from Generic. port49d and the inventory service
+// both begin with it.
+func Unknown(name string, devices int) string {
+	return UnknownName(name, devices) + "sends no privilege level and answers only the shell service. Some logins fail. "
 }
 
 // printedNames is every text Quoted has printed: a later pass over the line

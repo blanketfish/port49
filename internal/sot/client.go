@@ -298,6 +298,7 @@ var (
 
 // permissionOf is the view permission a list needs.
 var permissionOf = map[string]string{"/api/dcim/devices/": "dcim.device", "/api/dcim/interfaces/": "dcim.interface",
+	"/api/dcim/locations/": "dcim.location", "/api/dcim/location-types/": "dcim.locationtype",
 	"/api/ipam/ip-addresses/": "ipam.ipaddress"}
 
 // refusal is a's status as an error. The answer's own text is compared and never shown.

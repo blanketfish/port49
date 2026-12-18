@@ -21,6 +21,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/plainwords"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -1202,10 +1203,19 @@ func TestAGenericPlatformIsSaidAndCounted(t *testing.T) {
 	if res.Outcome != OutcomePublished || len(res.Generic) != 1 || res.Generic[0] != (GenericPlatform{"eos-lab", 2}) {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
-	if !strings.Contains(rig.out.String(), "port49-inventory: bundle 1: platform eos-lab (2 device(s)) has no adapter "+
-		"in the policy and is served by the generic one, priv-lvl only (spec §8): name it in the source's "+
-		"platform_aliases (a policy platforms: block cannot be named eos-lab)") {
+	const line = `platform "eos-lab" (2 devices) is unknown, so port49 sends no privilege level and answers only the shell service. ` +
+		"Some logins fail. If it is another name for a platform port49 has (`port49 platform list` shows them), translate it " +
+		"under platform_aliases in port49-inventory.yaml and restart port49-inventory, or correct it in a source of type file. If not, define a platform of its own under " +
+		"platforms: in the policy, named with lowercase letters, digits and _, and translate it to that name"
+	if !strings.Contains(rig.out.String(), "port49-inventory: bundle 1: "+line+"\n") {
 		t.Fatalf("%s", rig.out)
+	}
+	if got := (GenericPlatform{"nokia_srlinux", 1}).Line(); !strings.HasPrefix(got, `platform "nokia_srlinux" (1 device) is unknown, `) ||
+		!strings.HasSuffix(got, "If not, define it under platforms: in the policy") {
+		t.Errorf("%s", got)
+	}
+	if words := plainwords.Find(line); len(words) > 0 {
+		t.Errorf("says %q", words)
 	}
 	if testutil.ToFloat64(rig.s.Metrics.GenericDevices) != 2 {
 		t.Fatal("generic_platform_devices")

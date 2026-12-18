@@ -347,7 +347,7 @@ func TestAnUnknownPlatformIsAWarning(t *testing.T) {
 	d := newDriftTree(t)
 	d.setInventory(t, inventory)
 	start, check = warned(t, d)
-	const gets = " is unknown, so port49 sends no privilege level and some devices refuse the login. "
+	const gets = " is unknown, so port49 sends no privilege level and answers only the shell service. Some logins fail. "
 	for _, line := range []string{`platform "arista" (2 devices)` + gets + "Did you mean arista_eos? If so, correct the " +
 		"inventory; if not, define it under platforms: in the policy",
 		`platform "nokia_srlinux" (1 device)` + gets + "If the name is right, define it under platforms: in the policy; if " +

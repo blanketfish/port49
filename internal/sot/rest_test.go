@@ -120,7 +120,7 @@ func TestFollow(t *testing.T) {
 		"https://user:pw@nb.example.com/netbox/api/dcim/devices/?offset=50":  "not an absolute URL",
 		"/netbox/api/dcim/devices/?offset=50":                                "not an absolute URL",
 	} {
-		u, rebuilt, err := c.follow(next)
+		u, rebuilt, err := c.follow(next, restList{path: "/api/dcim/devices/", one: "device"})
 		switch {
 		case want == "followed" && (err != nil || rebuilt):
 			t.Errorf("%s: %v %v", next, rebuilt, err)

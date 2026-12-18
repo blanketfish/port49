@@ -5883,9 +5883,10 @@ always, whatever the source, rather than falling back to generic in silence; and
 `"active"` on 4.7.1, `{"name": "Active"}` on every Nautobot measured, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30): on NetBox `site.slug`, `role.slug`, `platform.slug`; on Nautobot 1.6 those and
-`platform.network_driver`; on Nautobot 2.x and 3.x `location.name`, `role.name`, `platform.name`,
-`platform.network_driver`; on every profile `status` and `custom_fields.<key>`. `platform` names the
+(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`; on Nautobot 1.6
+those and `platform.network_driver`; on Nautobot 2.x and 3.x `location.name`, `location_type.<type>`,
+`role.name`, `platform.name`, `platform.network_driver`, `tenant.name`; on every profile `status` and
+`custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
 device's platform. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -5895,6 +5896,17 @@ multicast or unspecified address is left out, since it cannot source TACACS+ and
 devices. An attribute a device does not give — a null custom field, or one that is an object or a
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
+
+**The site above a room.** `location_type.<type>` (Nautobot 2.x and 3.x) is the name of the nearest location of the type
+of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
+the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
+are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
+change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
+read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
+matter.
+
+A custom field the map names that no device's answer has is said once: every release gives a field that exists on every
+device, empty or not (L99).
 
 **A field the token may not view.** On NetBox 3.7 and 4, and on Nautobot 2.x and 3.x, GraphQL gives a related object
 the token may not view as `null` or an empty list with no error, or, for NetBox's role and site, fails the list (L99).
@@ -7124,7 +7136,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 | the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
 | port49d has no broker in it, its sessions are in memory, and `lab.seed_tokens` is not set | nobody can log in through it: nothing issues a token it can accept. With `lab.seed_tokens` the `lab:` row below is said alone |
-| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
+| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get the `shell` service alone and, with a policy, no privilege level, so some logins fail (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and answers only the shell service. Some logins fail. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
 | `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
 | a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
 | a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |

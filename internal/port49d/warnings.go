@@ -108,18 +108,13 @@ func platformWarnings(cfg config.Config, pol *policy.Policy) []string {
 
 // unknownPlatform is the line about one such platform, for check-config, the start and a reload.
 func unknownPlatform(name string, devices int, pol *policy.Policy) string {
-	noun := "devices"
-	if devices == 1 {
-		noun = "device"
-	}
-	w := fmt.Sprintf("platform %s (%d %s) is unknown, so port49 ", platform.Quoted(name, 100), devices, noun)
 	// What the device gets (author.Handler's services with no policy, platform.Generic with one), then both ways
 	// out: a name that is right must not be traded for a wrong one port49 knows.
 	if pol == nil {
-		return w + "answers only the shell service and refuses a login that asks for another. If the name is wrong, use " +
+		return platform.UnknownName(name, devices) + "answers only the shell service and refuses a login that asks for another. If the name is wrong, use " +
 			"one of " + strings.Join(platform.Names(), ", ") + "; if it is right, only a policy can define it"
 	}
-	w += "sends no privilege level and some devices refuse the login. "
+	w := platform.Unknown(name, devices)
 	if near := platform.Nearest(name, pol.AdaptedPlatforms()); near != "" {
 		return w + "Did you mean " + near + "? If so, correct the inventory; if not, define it under platforms: in the policy"
 	}

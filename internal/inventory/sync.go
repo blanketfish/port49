@@ -77,6 +77,21 @@ type GenericPlatform struct {
 	Devices  int    `json:"devices"`
 }
 
+// Line is what such a platform's devices get and what to do about it, as the service's log and `port49 inventory sync`
+// say it. It begins as port49d's own line does.
+func (g GenericPlatform) Line() string {
+	define := "define it under platforms: in the policy"
+	if !sot.PlatformNameShape.MatchString(g.Platform) {
+		// The policy names a platform ^[a-z][a-z0-9_]*$, and most slugs are hyphenated: the hint must not lead to a
+		// policy that doesn't load (pre-flight M5).
+		define = "define a platform of its own under platforms: in the policy, named with lowercase letters, digits and _, " +
+			"and translate it to that name"
+	}
+	return platform.Unknown(g.Platform, g.Devices) + "If it is another name for a platform port49 has (`port49 platform list` " +
+		"shows them), translate it under platform_aliases in port49-inventory.yaml and restart port49-inventory, or correct it in a source of type file. " +
+		"If not, " + define
+}
+
 // genericIn is every generic platform in p, by name.
 func genericIn(p *policy.Policy) []GenericPlatform {
 	count := map[string]int{}
@@ -983,15 +998,7 @@ func (s *Syncer) sayGeneric(res Result) {
 	}
 	s.genericSaid = key
 	for _, g := range res.Generic {
-		// A policy platforms: block is named as a policy platform is
-		// (^[a-z][a-z0-9_]*$); most slugs are hyphenated, and the hint must
-		// not send an operator to a policy load error (pre-flight M5).
-		fix := "name it in the source's platform_aliases, or give it a platforms: block in the policy"
-		if !sot.PlatformNameShape.MatchString(g.Platform) {
-			fix = "name it in the source's platform_aliases (a policy platforms: block cannot be named " + g.Platform + ")"
-		}
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: platform %s (%d device(s)) has no adapter in the policy and is "+
-			"served by the generic one, priv-lvl only (spec §8): %s\n", res.Sequence, g.Platform, g.Devices, fix)
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, g.Line())
 	}
 }
 
