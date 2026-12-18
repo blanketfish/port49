@@ -5299,7 +5299,8 @@ caused. The same bundle at a reload, of either file, is refused whatever
 `inventory.max_removed_percent` says (below). port49d with no `broker:` and no `policy:` block has no
 policy and keeps plan 1's behaviour: the inventory file's key groups, read only at start, and a
 start refused by either fault. It never reloads the inventory or the device keys: SIGHUP says so and
-re-reads the `tls_listener` files alone, and `inventory.max_removed_percent` does nothing. Only the
+re-reads the `tls_listener` files alone, and `inventory.max_removed_percent`, `inventory.max_connection_changes` and
+`inventory.allow_changes` do nothing. Only the
 lab's seeded tokens log in there (§12, "Warnings at a start").
 
 RFC 9887 replaces the shared key with mutual TLS, so a device record MUST be able to express
@@ -6162,6 +6163,30 @@ any other. `port49_inventory_snapshot_age_seconds` is the time since the file in
 read and found unchanged or loaded; `port49_inventory_file_refused` is 1 while the file on disk
 is one port49d refused. `SIGHUP` also re-reads `inventory.max_removed_percent` from port49d.yaml,
 so a deliberate large removal is: raise it, send `SIGHUP`, and lower it again.
+
+**A reload that changes the key or transport of many devices is refused too** (decision 64, #145). Such a device refuses its
+logins until someone changes it too. `inventory.max_connection_changes` (default 3, 0 or more) is how many devices one reload
+may change so.
+
+- **Counted:** a device that the bundle in force and the new one both admit, with another effective transport or another
+  `key_ref`. Another `key_ref` is not counted if every version that the old set admits (`current`, and `accept` before its
+  `retire_after`) is admitted by the new set under the same `secret_ref`. Where a policy is loaded together with the
+  inventory, a change that the policy makes to the old inventory by itself is not counted.
+- **For `inventory_file`, at every reload.** For the service's document only where the service's own count can't be trusted:
+  a document since the one in force had a `sequence` that was not higher, so the service lost its state or got an older one back,
+  or the document's `policy_sha256` is not the policy it is loaded with. The mirror's copy is judged so against the persisted
+  copy at a start. A start with an `inventory_file` compares with nothing and counts nothing.
+- **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
+  included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
+- **Allowed by its ID.** The line ends with the first 8 hex digits of the SHA-256 of the list: each device with its
+  transport and key, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
+  keys, let exactly that list through, and a line says so. Another edit makes another ID.
+- **The service comes first.** After a `sequence` that went back, the devices may have changed key since the service's state
+  was written, and the new document may give them the old one. So the line sends the operator to the service's own list, and
+  names `inventory.allow_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
+  of a document older than the one in force names the same step: a restored service that holds every difference publishes
+  nothing new.
+- `port49-broker` serves no device and counts nothing.
 
 **With `inventory.service`, the snapshot is the service's document**, and `inventory_file` is
 absent: port49d.yaml naming both is refused, as is `inventory.service` without a `broker:` block.
@@ -7131,7 +7156,8 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
-inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent` set where no reload reads it) is
+inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent`, `max_connection_changes` or
+`allow_changes` set where no reload reads it) is
 `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
@@ -7284,8 +7310,9 @@ prints what a change to the inventory does to the bundle: devices added, removed
 addresses added to existing devices, `key_ref` and admission changes, and every scope membership
 change, the `security_log` ones marked — the review artifact §10 requires. It exits 1 when
 port49d would refuse the new inventory (empty, a collision, admitting no device, or more removed
-or newly refused than `--max-removed-percent`, default 10). `--config <port49d.yaml>` reads that
-bound instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
+or newly refused than `--max-removed-percent`, default 10, or more devices with another key or
+transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.allow_changes`
+takes). `--config <port49d.yaml>` reads both bounds and `inventory.allow_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
 as port49d refuses it. With `--new-policy` naming a different policy,
 port49d runs two bounded reloads; the diff shows each order step by step, each reload's changes
 marked as that swap logs them, and exits 1 when neither order takes both, and when either order
@@ -12558,6 +12585,13 @@ later is unmeasured**: the file includes Root 1 and its intermediates, and docs 
 verify, until L60 cell (c) closes (decision 45 ruling 12 stays provisional on L60).
 
 ---
+
+**64. A mass change of keys or transports needs someone's leave** (#145, 2026-12-18). Ruling 1: the limit is a number, not a
+share: 10% of 5,000 devices is 500 lockouts. Ruling 2: port49d refuses the whole inventory, as it does for
+`max_removed_percent`, and says first that removals wait too. Ruling 3: it counts the service's document only where the
+service's own count can't be trusted, so one planned change is not allowed twice. Ruling 4: leave is given for the list that
+was shown, by its ID, so a forgotten ID lets nothing else through. Ruling 5: an edit of `key_groups:` in the policy is not
+counted.
 
 ## 14. Required test assertions
 
