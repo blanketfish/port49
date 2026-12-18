@@ -4013,6 +4013,8 @@ device, and masqueraded to the compose gateway for a device on another Docker ne
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 </code></pre></div>
+<p>If the CA was lost later on, don't run this again. Restore <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from
+another broker or a backup: certificates from the old CA don't work with a new one.</p>
 <p>The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
 refuses to start. Copy both files into its volume, then restart it:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>-v<span class="w"> </span>port49_broker2-state:/b<span class="w"> </span>alpine:3.22<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>

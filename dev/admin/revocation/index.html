@@ -3859,7 +3859,7 @@ read the answer. Checking your CA's revocation lists is on <a href="../sign-in/x
 <tr>
 <td>a person or workload, everywhere</td>
 <td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal user:alice@example.com</code></a></td>
-<td>yes</td>
+<td>yes, unless it is your own</td>
 </tr>
 <tr>
 <td>one certificate</td>
@@ -3883,6 +3883,18 @@ read the answer. Checking your CA's revocation lists is on <a href="../sign-in/x
 </tr>
 </tbody>
 </table>
+<div class="admonition warning">
+<p class="admonition-title">You can't lock your own account this way</p>
+<p>Naming your own principal only ends your sessions, as <code>--mine</code> does, and leaves no mark. If your own account is
+stolen, ask someone else who has <code>revoke_others</code> to revoke it.
+If you are the only admin, revoke the stolen certificate with <a href="../../reference/commands/#port49-revoke"><code>port49 revoke --cert FILE</code></a>. Nobody
+can use it after that. That includes you, so you need another certificate to sign in again.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">After <code>--mine</code>, close a stranger's session before you log in again</p>
+<p>Your next login to a device also lets back in any session still open there under your user name. If someone else used
+your token, close their session on the device first.</p>
+</div>
 <p>What to expect from <code>--principal</code>:</p>
 <ol>
 <li>On a terminal, it asks <code>revoke &lt;principal&gt; everywhere? ... [y/N]</code> first. <code>--yes</code> skips the question, and a script
@@ -3925,6 +3937,7 @@ revoke the CA's serial and say it did) or more than 1 MiB is refused.</p>
    the certificate at your CA so it cannot renew.</li>
 </ol>
 <h3 id="a-stolen-laptop">A stolen laptop<a class="headerlink" href="#a-stolen-laptop" title="Permanent link">&para;</a></h3>
+<p>If the laptop is yours, ask another admin to do this.</p>
 <ol>
 <li><a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal user:alice@example.com</code></a> now. It stops every mint, closes the person's held connections
    and refuses the agent's next request.</li>
@@ -3973,6 +3986,8 @@ running broker.</p>
 </div>
 <p>Run it on the broker host, with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and
 names the <code>sudo -u</code> line to use, because the files it writes belong to that user.</p>
+<p>After an offline <code>--lift</code>, another host's broker can put the revocation back when it starts, from its own copy. Once a
+broker is running, lift it again with <a href="../../reference/commands/#port49-revoke"><code>port49 revoke --lift</code></a>.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">

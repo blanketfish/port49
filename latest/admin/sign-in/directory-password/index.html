@@ -3898,7 +3898,13 @@ accounts and workload entries are refused.</p>
 </tr>
 </tbody>
 </table>
-<p><a href="../../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> opens the reopen window for everyone. Outside every window the answer is
+<p><a href="../../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> opens the reopen window for everyone who has no working second factor.</p>
+<div class="admonition warning">
+<p class="admonition-title"><code>--all</code> replaces second factors that can't be decrypted, for good</p>
+<p>If an encryption key was removed from the config too early, put it back as <code>encryption.previous</code> and restart the
+broker instead. Those second factors then work again. After <code>--all</code> they are gone.</p>
+</div>
+<p>Outside every window the answer is
 403 <code>enrollment_closed</code>. An entry with no creation time counts as outside its <code>new_entries_for</code> window, so a directory
 that supplies none never opens that window.</p>
 <div class="admonition warning">
@@ -3913,8 +3919,9 @@ ends.</p>
 <p>If the store is missing or unreadable:</p>
 <ol>
 <li>Password sign-in is refused with 503 <code>enrollment_store_lost</code>. Every other sign-in path keeps serving.</li>
-<li>Restore the store from backup with <a href="../../../reference/commands/#port49-directory-import"><code>port49 directory import</code></a>, or run <a href="../../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a>
-   and let everyone enroll again.</li>
+<li>If the broker's log says a key is missing, put that key back as <code>encryption.previous</code> and restart the broker.
+   Otherwise restore the store from backup with <a href="../../../reference/commands/#port49-directory-import"><code>port49 directory import</code></a>. With no backup, run
+   <a href="../../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> and let everyone enroll again.</li>
 <li><a href="../../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments</code></a> writes a copy for the backup
    (<a href="../../../operate/backup-and-restore/">Backup and restore</a>).</li>
 </ol>

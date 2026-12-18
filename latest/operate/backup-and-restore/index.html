@@ -3985,7 +3985,8 @@ each install guide.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>import<span class="w"> </span>&lt;<span class="w"> </span>enrollments-&lt;date&gt;.json
 </code></pre></div>
 <p>The import refuses when the store holds a second factor enrolled or reset after the export was taken,
-because it would undo it. <code>--replace</code> replaces the store anyway. An export sealed under a key the broker
+because it would undo it. <code>--replace</code> replaces the store anyway: those changes are lost, and an
+authenticator that was reset since the export works again. An export sealed under a key the broker
 does not hold is refused, and the message tells you to set that key as <code>encryption.previous</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured</p>

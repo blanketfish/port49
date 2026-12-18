@@ -3849,7 +3849,8 @@ sits beside it. An OIDC-only broker is valid.</p>
 </li>
 <li>
 <p>Make the issuing CA once, on one broker: <a href="../../../reference/commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>. Your deployment's install page has the step, and
-   <a href="../../key-rotation/#the-issuing-ca">key rotation</a> covers copying it to other brokers.</p>
+   <a href="../../key-rotation/#the-issuing-ca">key rotation</a> covers copying it to other brokers. If the CA was lost,
+   restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.</p>
 </li>
 <li>
 <p>Restart the broker, then sign in from a test account. On a workstation, run:</p>

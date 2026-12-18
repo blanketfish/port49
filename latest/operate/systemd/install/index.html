@@ -4102,6 +4102,8 @@ sh<span class="w"> </span>roles.sh<span class="w">        </span><span class="c1
 <p>Only when the broker issues certificates (OIDC and directory password do; x509 may). On one broker:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
 </code></pre></div>
+<p>If the CA was lost later on, don't run this again. Restore the two files below from another broker or a
+backup: certificates from the old CA don't work with a new one.</p>
 <p>Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy
 <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from <code>/var/lib/port49-broker/</code> to each, keeping them private:</p>
 <div class="highlight"><pre><span></span><code>install<span class="w"> </span>-o<span class="w"> </span>port49-broker<span class="w"> </span>-g<span class="w"> </span>port49-broker<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>issuing-ca.pem<span class="w"> </span>issuing-ca.key<span class="w"> </span>/var/lib/port49-broker/

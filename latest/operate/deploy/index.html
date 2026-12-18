@@ -3759,7 +3759,8 @@ etcdctl user grant-role port49-broker port49_broker
 <p>With a separate session store the command prints one section per etcd cluster, and you run each as that
 cluster's root. It prints an error and no commands, and exits 1, when the two components share a
 certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
-2. <a href="../../reference/commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>, on one broker only, when the broker issues certificates.
+2. <a href="../../reference/commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>, on one broker only, when the broker issues certificates. It is for a new install:
+   if the CA was lost, restore it from another broker or a backup.
 3. <a href="../../reference/commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>, only for directory password sign-in, before the broker's first start.</p>
 </li>
 </ol>

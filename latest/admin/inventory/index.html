@@ -4194,7 +4194,7 @@ scope that matches <code>cisco_iosxe</code> leaves them out.</p>
 <p>Custom fields decide access here, so limit who can edit them
 (<a href="#who-may-write-the-inventory">Who may write the inventory</a>).</p>
 <h3 id="making-the-signing-key">Making the signing key<a class="headerlink" href="#making-the-signing-key" title="Permanent link">&para;</a></h3>
-<p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
+<p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key-inventory"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
 <code>signing.key</code> (0600, the service's <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>) and <code>signing.pub</code> (copy it to each port49d's
 <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a>), never over an old one, and prints the key's id.</p>
 <h3 id="pointing-port49d-at-the-service">Pointing port49d at the service<a class="headerlink" href="#pointing-port49d-at-the-service" title="Permanent link">&para;</a></h3>

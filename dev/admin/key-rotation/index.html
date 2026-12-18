@@ -4185,7 +4185,9 @@ re-sealed by the broker's scheduled directory pass (every <code>refresh_interval
 <p class="admonition-title">Step 3 is the only step that loses data</p>
 <p>Records still under the old key after step 3 do not open. A token is dropped and counted in
 <code>port49_crypt_open_failures_total{record="token"}</code>, a session's context is denied <code>store_unavailable</code>, and a
-second factor is never treated as "not enrolled": run <a href="../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a> for it.</p>
+second factor is never treated as "not enrolled", so its owner can't sign in with a password. Put the old key back
+as <code>previous</code> and restart the broker. Only if the key is gone, run <a href="../../reference/commands/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a> for each
+person. That replaces the record for good.</p>
 </div>
 <details class="info">
 <summary>Second factors</summary>
@@ -4245,7 +4247,8 @@ last one's step 3. Only pins have a gauge; a second factor is under <code>curren
 must issue from the same CA: two files in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>, <code>issuing-ca.pem</code> and <code>issuing-ca.key</code>. The store records
 the CA's fingerprint, never its key. First install is a step in each install guide: run <code>init-issuer</code> <strong>once</strong>, on one
 broker, then copy both files to the others and never run <code>init-issuer</code> on a second broker, which would make a different
-CA. Each broker's start prints <code>issuing as &lt;subject&gt; (sha256:&lt;fingerprint&gt;), valid until &lt;date&gt;</code>; the fingerprints must
+CA. If the CA was lost, don't run it either: restore both files from another broker or a backup, because certificates
+from the old CA don't work with a new one. Each broker's start prints <code>issuing as &lt;subject&gt; (sha256:&lt;fingerprint&gt;), valid until &lt;date&gt;</code>; the fingerprints must
 match on every broker.</p>
 <p>A broker whose CA does not match the record refuses to start, and the line, from <code>issuance:</code> in the broker's journal or
 <code>kubectl logs</code>, names what to do. Do <strong>not</strong> reach for <code>forget-issuer</code> for any of them. It is for one case only: every
@@ -4284,7 +4287,7 @@ CA), restarting every broker after each. The alerts
 <a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>: list two while the key rotates, the old key's and the new key's, and SIGHUP
 re-reads the list. The fields are in the <a href="../../reference/config/port49-inventory/">service reference</a> and the
 <a href="../../reference/config/port49d/">port49d reference</a>.</p>
-<p>Make the new pair with <a href="../../reference/commands/#port49d-key"><code>port49d key inventory --dir &lt;new dir&gt;</code></a>. It refuses a directory that already holds one.</p>
+<p>Make the new pair with <a href="../../reference/commands/#port49d-key-inventory"><code>port49d key inventory --dir &lt;new dir&gt;</code></a>. It refuses a directory that already holds one.</p>
 <p>A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list
 carry the same id (one key listed under two paths), the last one listed is what a document is checked against, so list
 each public key once. A document that does not verify is refused with <code>the document's signature by &lt;id&gt; does not
