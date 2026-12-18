@@ -43,6 +43,8 @@ type l96Obs struct {
 	LevelAfter  int      // show privilege after a raised enable; 0 when not read
 	Records     []string // port49's "verdict reason" for each record the cell caused, in order
 	Missing     string   // a condition the harness already knows, "" otherwise
+	// NoSecret (L97, IOS XE) is set when the device's running config showed no enable secret just before the cell.
+	NoSecret bool
 	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
 	// and no enable was typed, so port49 was never asked and its log has nothing to show.
 	ConsoleLocal bool

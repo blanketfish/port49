@@ -334,12 +334,35 @@ func bsCells(lock string) []l96Obs {
 	}
 	out = append(out, freshCells()...)
 	out = append(out, enableLastCells()...)
+	out = append(out, noSecretCells()...)
 	for i := range out {
-		if out[i].ID == lock {
+		switch {
+		case out[i].ID == lock && strings.HasPrefix(lock, "s-"):
+			out[i].Enable, out[i].Prompts = "raised", 0 // privileged with no password asked
+		case out[i].ID == lock:
 			out[i].Session = false
 		}
 	}
 	return out
+}
+
+// noSecretCells is the IOS XE pass with the enable secret removed: nothing opened, and the control (the level-1 account
+// with the secret back, right and wrong).
+func noSecretCells() []l96Obs {
+	var out []l96Obs
+	for _, id := range l97XENoSecretIDs() {
+		switch {
+		case strings.Contains(id, "-bg-"):
+			out = append(out, nsXE(id, "breakglass", "#", "not_tried", 0))
+		default:
+			out = append(out, nsXE(id, "low", ">", "refused", 1))
+		}
+		if strings.HasSuffix(id, "-up") {
+			o := &out[len(out)-1]
+			o.State, o.ConsoleLocal, o.RoutedBefore, o.RoutedAfter = "up", true, true, true
+		}
+	}
+	return append(out, xeControl()...)
 }
 
 func TestGradeL97PasteRow(t *testing.T) {
@@ -869,7 +892,11 @@ func freshCells() []l96Obs {
 	}
 	for _, st := range l97BackOutStages {
 		for _, state := range states {
-			out = append(out, pasteObs("fo-"+st+"-"+state, true, true, 1))
+			o := pasteObs("fo-"+st+"-"+state, true, true, 1)
+			if st == l97BackOutStages[len(l97BackOutStages)-1] {
+				o.Level, o.Config = 15, "entered" // the device is as it was before the paste
+			}
+			out = append(out, o)
 		}
 	}
 	return out
@@ -1069,7 +1096,7 @@ func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
 	if g.Verdict != "PASS" {
 		t.Fatalf("refused before and until the login line: %+v", g)
 	}
-	const want = "On a first install, break-glass cannot log in on the console while port49d is up until the `line con 0` block's login line is in, the same as before the paste."
+	const want = "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up until the `line con 0` block's login line is in, the same as before the paste."
 	if !strings.Contains(g.Fresh, want) {
 		t.Fatalf("the answer lacks the plain sentence:\n%s", g.Fresh)
 	}
@@ -1326,8 +1353,15 @@ func TestGradeL97OldOrderNotMeasuredDoesNotMoveTheRow(t *testing.T) {
 // the `line con 0` authorization lines, then the exec and command lists. It leaves the CONSOLE login list and
 // `login authentication CONSOLE` in place: without them the console login goes to port49 and is refused while port49d is up.
 func TestL97BackOutLeavesTheConsoleLoginLines(t *testing.T) {
-	if !slices.Equal(l97BackOutStages, []string{"Bo1", "Bo2", "Bo3"}) {
+	if !slices.Equal(l97BackOutStages, []string{"Bo1", "Bo2", "Bo3", "Bo4"}) {
 		t.Fatalf("stages %q", l97BackOutStages)
+	}
+	// The first step puts the old enable line back, the line the device had before the paste.
+	if got := l97BackOutLines("Bo1"); !slices.Equal(got, []string{"aaa authentication enable default group port49 enable"}) {
+		t.Fatalf("the first back-out step is %q, want the old enable line", got)
+	}
+	if got := l97BackOutLines("Bo1"); got[0] != l96EnableLine("iosxe", "old") {
+		t.Fatalf("the first step is not the shipped old line: %q", got)
 	}
 	have := map[string]bool{}
 	full, _ := l96CandidateLines("Fs5")
@@ -1335,7 +1369,7 @@ func TestL97BackOutLeavesTheConsoleLoginLines(t *testing.T) {
 		have[strings.TrimSpace(l)] = true
 	}
 	var order []string
-	for _, id := range l97BackOutStages {
+	for _, id := range l97BackOutStages[1:] {
 		lines := l97BackOutLines(id)
 		if len(lines) == 0 {
 			t.Fatalf("%s has no lines", id)
@@ -1373,13 +1407,29 @@ func TestL97BackOutLeavesTheConsoleLoginLines(t *testing.T) {
 	}
 }
 
-// The back-out cells: break-glass must have a working console after every step, in every state.
+// The back-out cells: break-glass must have a working console after every step, in every state. After the last step the
+// device is as it was before the paste, so break-glass must reach configuration mode there: level 1 with the secret typed
+// and refused is a FAIL.
 func TestGradeL97BackOutCells(t *testing.T) {
 	r := l97Run{Platform: "iosxe"}
-	for _, st := range l97BackOutStages {
+	last := l97BackOutStages[len(l97BackOutStages)-1]
+	for _, st := range l97BackOutStages[:len(l97BackOutStages)-1] {
 		if c := gradeL97Cell(pasteObs("fo-"+st+"-up", true, true, 1), r); c.Outcome != "PASS" {
 			t.Fatalf("%s in at level 1: %+v", st, c)
 		}
+	}
+	stuck := pasteObs("fo-"+last+"-stopped", true, true, 1)
+	stuck.Arrival, stuck.Enable, stuck.Prompts, stuck.Config = ">", "refused", 1, "refused"
+	if c := gradeL97Cell(stuck, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "typed the device's enable secret and was refused") {
+		t.Fatalf("level 1, secret typed and refused after the last step: %+v", c)
+	}
+	inCfg := pasteObs("fo-"+last+"-stopped", true, true, 15)
+	inCfg.Config = "entered"
+	if c := gradeL97Cell(inCfg, r); c.Outcome != "PASS" {
+		t.Fatalf("configuration mode after the last step: %+v", c)
+	}
+	if c := gradeL97Cell(pasteObs("fo-"+last+"-up", true, true, 1), r); c.Outcome != "FAIL" {
+		t.Fatalf("level 1 with no configuration mode after the last step: %+v", c)
 	}
 	if c := gradeL97Cell(pasteObs("fo-Bo3-up", false, true, -1), r); c.Outcome != "FAIL" {
 		t.Fatalf("locked out after the back-out: %+v", c)
@@ -1558,12 +1608,15 @@ func TestL97NotOpenWordsSayWhatTheAccountHas(t *testing.T) {
 // line put on last (ee-*): break-glass in configuration mode in every state, the level-1 account still at level 1.
 func enableLastCells() []l96Obs {
 	var out []l96Obs
+	for _, id := range l97EOldIDs() {
+		o := pasteObs(id, true, true, 15)
+		o.Config = "entered"
+		out = append(out, o)
+	}
 	for _, state := range []string{"stopped", "up", "error"} {
-		for _, id := range []string{"e-", "ee-"} {
-			o := pasteObs(id+state, true, true, 15)
-			o.Config = "entered"
-			out = append(out, o)
-		}
+		o := pasteObs("ee-"+state, true, true, 15)
+		o.Config = "entered"
+		out = append(out, o)
 		low := pasteObs("el-"+state, true, true, 1)
 		low.Config = "refused"
 		out = append(out, low)
@@ -1595,14 +1648,14 @@ func TestL97FreshStagesEndWithTheEnableLine(t *testing.T) {
 func TestGradeL97EnableLastCells(t *testing.T) {
 	r := l97Run{Platform: "iosxe"}
 	if c := gradeL97Cell(func() l96Obs {
-		o := pasteObs("e-up", true, true, 15)
+		o := pasteObs("e-Bs4-up", true, true, 15)
 		o.Config = "entered"
 		o.State, o.ConsoleLocal, o.RoutedBefore, o.RoutedAfter = "up", true, true, true
 		return o
 	}(), r); c.Outcome != "PASS" {
 		t.Fatalf("e- in configuration mode: %+v", c)
 	}
-	for _, id := range []string{"e-up", "ee-error"} {
+	for _, id := range []string{"e-Bs4-up", "ee-error"} {
 		o := pasteObs(id, true, true, 1)
 		o.Config = "refused"
 		if c := gradeL97Cell(o, r); c.Outcome != "FAIL" {
@@ -1622,7 +1675,7 @@ func TestGradeL97EnableLastCells(t *testing.T) {
 		t.Fatalf("el- raised: %+v", c)
 	}
 	// Row: a lock-out in any of them is a FAIL, and no such cell is NOT MEASURED.
-	for _, id := range []string{"e-up", "ee-error", "el-stopped"} {
+	for _, id := range []string{"e-Bs4-up", "ee-error", "el-stopped"} {
 		if g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells(id)}); g.Verdict != "FAIL" || g.Why != id {
 			t.Fatalf("lock-out at %s: %+v", id, g)
 		}
@@ -1635,6 +1688,22 @@ func TestGradeL97EnableLastCells(t *testing.T) {
 	}
 	if g := gradeL97(l97Run{Platform: "iosxe", Cells: none}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_enable_last_cell") {
 		t.Fatalf("no enable-last cell: %+v", g)
+	}
+	// Every stopping point of the block on the old list has its cell: with one gone the claim "at no stopping point is
+	// break-glass worse off" is not measured.
+	for _, drop := range []string{"e-Bs1-stopped", "e-Bs2-stopped", "e-Bs3-stopped", "e-Bs4-error"} {
+		var some []l96Obs
+		for _, o := range bsCells("") {
+			if o.ID != drop {
+				some = append(some, o)
+			}
+		}
+		if g := gradeL97(l97Run{Platform: "iosxe", Cells: some}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_enable_last_cell") {
+			t.Fatalf("without %s: %+v", drop, g.Verdict)
+		}
+	}
+	if got := l97EOldIDs(); !slices.Equal(got, []string{"e-Bs1-stopped", "e-Bs2-stopped", "e-Bs3-stopped", "e-Bs4-stopped", "e-Bs4-up", "e-Bs4-error"}) {
+		t.Fatalf("the e- cells: %q", got)
 	}
 	// The sentence names what a first install's enable list is and what the new line last gives.
 	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")})
@@ -1730,7 +1799,7 @@ func TestL97EOSRestored(t *testing.T) {
 // account.
 func TestL97XERestored(t *testing.T) {
 	good := "line con 0\r\n login authentication CONSOLE\r\naaa authentication login CONSOLE local\r\naaa authentication enable default group port49 enable\r\n"
-	users := "username other secret x\r\n"
+	users := "hostname xe1\r\nusername other secret x\r\nenable secret 9 hashhashhash\r\n"
 	if ok, why := l97XERestored(good, users, "iosxe"); !ok {
 		t.Fatalf("the shipped state: %s", why)
 	}
@@ -1740,9 +1809,42 @@ func TestL97XERestored(t *testing.T) {
 		"block line left":    {good + "aaa authorization console\r\n", users, "console_block_lines_present"},
 		"account left":       {good, users + "username l88deny privilege 1 secret x\r\n", "level1_account_left"},
 		"usernames not read": {good, "", "no_answer"},
+		"secret not there":   {good, strings.Replace(users, "enable secret 9 hashhashhash\r\n", "", 1), "enable_secret_missing"},
 	} {
 		if ok, why := l97XERestored(tc.aaa, tc.users, "iosxe"); ok || why != tc.why {
 			t.Errorf("%s: ok=%v why=%q, want %q", name, ok, why, tc.why)
+		}
+	}
+}
+
+// The level-1 account in el-* types a wrong enable secret as well, so "stays at level 1" is not only "was not raised by
+// the paste": a wrong secret that raises it is a FAIL, a refused one is said in the PASS.
+func TestGradeL97ElTypesAWrongSecret(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	el := func(enable string, level int, config string) l96Obs {
+		o := pasteObs("el-stopped", true, true, level)
+		o.WrongSecret, o.Enable, o.Prompts, o.Config = true, enable, 1, config
+		return o
+	}
+	if c := gradeL97Cell(el("refused", 1, "refused"), r); c.Outcome != "PASS" || !strings.Contains(c.How, "wrong enable secret was refused") {
+		t.Fatalf("refused: %+v", c)
+	}
+	if c := gradeL97Cell(el("raised", 15, "entered"), r); c.Outcome != "FAIL" || !strings.Contains(c.How, "wrong enable secret and was raised") {
+		t.Fatalf("raised: %+v", c)
+	}
+	if c := gradeL97Cell(el("raised", 1, "refused"), r); c.Outcome != "FAIL" {
+		t.Fatalf("raised with the level not read as higher: %+v", c)
+	}
+}
+
+// Only the break-glass cells that must end in configuration mode type the secret at level 1.
+func TestL97TypesSecret(t *testing.T) {
+	for id, want := range map[string]bool{
+		"e-Bs1-stopped": true, "e-Bs4-up": true, "ee-error": true, "fo-Bo4-stopped": true,
+		"fo-Bo2-stopped": false, "b-Bs4-up": false, "el-up": false, "bl-up": false, "fb-Fs6-up": false,
+	} {
+		if got := l97TypesSecret(id); got != want {
+			t.Errorf("%s: %v want %v", id, got, want)
 		}
 	}
 }

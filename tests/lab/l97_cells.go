@@ -96,7 +96,7 @@ func l97CandidateLines(id string) (set, undo []string) {
 // nothing: the console logs in locally and `enable` goes to a local list (EL). EV logs in locally but its `enable` goes
 // to port49, as does ELG's, which asks port49 first; ELA adds `aaa authorization serial-console`, so the switch asks
 // port49 to authorize the console's exec.
-func l97ConsoleLocal(lines string) bool { return lines == "new+EL" }
+func l97ConsoleLocal(lines string) bool { return lines == "new+EL" || lines == "def" }
 
 // l97ArriveLocal is true when an IOS XE console cell's login is answered by the device alone: the console's own local
 // list is on. On a fresh device the login still uses the default list, which asks port49, until `login authentication
@@ -114,7 +114,7 @@ func l97ArriveLocal(id string) bool {
 func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string {
 	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "v1-", "k-"}
 	if strings.HasPrefix(platform, "iosxe") {
-		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-", "e-", "ee-", "el-"}
+		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-", "e-", "ee-", "el-", "s-", "k-"}
 	}
 	var out []string
 	for i, c := range g.Cells {
@@ -129,7 +129,7 @@ func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string
 // L96's own cells under `new` and the other lists do not; L97's do under the lists it measures, and under `new` alone
 // in its w-* cells (both console lines off, no enable password).
 func l96LowTypesEnable(id, lines string) bool {
-	return lines == "new+EC" || l97IsEL(lines) || lines == "old" || strings.HasPrefix(id, "w-")
+	return lines == "new+EC" || l97IsEL(lines) || lines == "old" || strings.HasPrefix(id, "w-") || strings.HasPrefix(id, "s-") || strings.HasPrefix(id, "k-xe-")
 }
 
 // l97EOSEnablePlan lists the families of EOS console cells l97EOS runs and the lists each runs under. Every one is
@@ -216,6 +216,8 @@ type l97Grade struct {
 	Fresh string
 	// EnableLast is IOS XE's sentence for the whole console block on the OLD enable list and then the new enable line last.
 	EnableLast string
+	// NoSecret is IOS XE with its enable secret removed, in words (the s-* cells).
+	NoSecret string
 	// OldOrder is IOS XE only: what the first paste order did, the evidence for the order the files ship in. It never
 	// moves the row's verdict.
 	OldOrder string
@@ -303,7 +305,12 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 		}
 		return c
 	}
-	if !r.SecretAbsent {
+	if strings.HasPrefix(o.ID, "s-") {
+		// IOS XE's no-secret pass: each cell carries its own proof that the secret was absent.
+		if !o.NoSecret {
+			return nm("enable_secret_not_proved_absent")
+		}
+	} else if !r.SecretAbsent {
 		return nm(orDefault(r.AbsentWhy, "enable_secret_not_proved_absent"))
 	}
 	if !o.Session {
@@ -406,7 +413,10 @@ func gradeL97Control(o l96Obs) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, orDefault(o.Missing, "no_session_or_state_not_proved")
 		return c
 	}
-	bg, low := strings.HasPrefix(o.ID, "k-bg"), strings.HasPrefix(o.ID, "k-low")
+	// On IOS XE the control is the level-1 account with the secret back: the right one must raise (k-xe-right), a wrong
+	// one must be refused (k-xe-wrong). Break-glass arrives at level 15 there and has no `enable` to type.
+	bg := strings.HasPrefix(o.ID, "k-bg") || strings.HasPrefix(o.ID, "k-xe-right")
+	low := strings.HasPrefix(o.ID, "k-low") || strings.HasPrefix(o.ID, "k-xe-wrong")
 	switch {
 	case bg && o.Enable == "raised":
 		c.Outcome, c.How = "PASS", "the run's secret raised `enable` for break-glass on the console"
@@ -427,10 +437,10 @@ func l97ControlFrom(cells []l96Obs) l97Control {
 	var c l97Control
 	for _, o := range cells {
 		g := gradeL97Control(o)
-		switch o.ID {
-		case "k-bg":
+		switch {
+		case o.ID == "k-bg" || strings.HasPrefix(o.ID, "k-xe-right"):
 			c.BreakGlassRaised = g.Outcome == "PASS"
-		case "k-low":
+		case o.ID == "k-low" || strings.HasPrefix(o.ID, "k-xe-wrong"):
 			c.LowRefused = g.Outcome == "PASS"
 		}
 	}
@@ -458,7 +468,9 @@ func gradeL97(r l97Run) l97Grade {
 		switch c.Outcome {
 		case "FAIL":
 			// The old order's lock-outs are the evidence for the safer order, not the row's finding.
-			if !strings.HasPrefix(id, "p-") {
+			// With no enable line the device's own answer is what is shown (s-def-*): it is graded, and says what that device
+			// does, but it is not about the paste.
+			if !strings.HasPrefix(id, "p-") && !strings.HasPrefix(id, "s-def-") {
 				fails = append(fails, id)
 			}
 		case l96NotMeasured:
@@ -491,13 +503,20 @@ func gradeL97(r l97Run) l97Grade {
 			// The back-out the files publish must have been run too.
 			g.Verdict, g.Why = l96NotMeasured, "no_back_out_cell"
 		}
-		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "e-") }) {
+		if g.Verdict == "PASS" && slices.ContainsFunc(l97EOldIDs(), func(id string) bool {
+			return !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return o.ID == id })
+		}) {
 			// The order the files ship in puts the new enable line last: that is measured on the old enable list first.
 			g.Verdict, g.Why = l96NotMeasured, "no_enable_last_cell"
 		}
+		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "s-") }) {
+			// Every IOS XE result above assumes the lab's enable secret: the paste is measured with none as well.
+			g.Verdict, g.Why = l96NotMeasured, "no_no_secret_cell"
+		}
 		g.EnableLast = l97EnableLastSummary(r.Cells, g.Cells)
+		g.NoSecret = l97NoSecretSummary(r.Cells, g.Cells)
 		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "fb-") }) {
-			// A first install has neither login line: the order is not shown safe until it is measured there.
+			// A device with no console login lines and no enable line has neither login line: the order is not shown safe until it is measured there.
 			g.Verdict, g.Why = l96NotMeasured, "no_fresh_device_cell"
 		}
 		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-", "fo-"); fresh != "" {
@@ -852,7 +871,7 @@ func l97BsSet(id string) (set, undo []string) {
 	return nil, nil
 }
 
-// l97FreshStages are the pastes of the file on a device that has neither console login line (a first install), each
+// l97FreshStages are the pastes of the file on a device that has neither console login line (no console login lines and no enable line), each
 // cumulative: the login list; the exec and command lists; `line con 0` with `login authentication CONSOLE` alone (a
 // paste can stop there); the rest of the block; `aaa authorization console`; and the new enable line last.
 var l97FreshStages = []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5", "Fs6"}
@@ -899,21 +918,24 @@ func l97FreshSet(id string) (set, undo []string) {
 	return nil, nil
 }
 
-// l97BackOutStages are the steps of the back-out the IOS XE files tell an operator to follow, from the full install:
-// `aaa authorization console` first, then the `line con 0` authorization lines, then the exec and command lists. It
-// leaves the CONSOLE login list and `login authentication CONSOLE` where the earlier reference had them: without them
-// the console login goes to port49 and is refused while port49d is up.
-var l97BackOutStages = []string{"Bo1", "Bo2", "Bo3"}
+// l97BackOutStages are the steps of the back-out the IOS XE files tell an operator to follow, from the full install: the
+// old enable line back first (the new one is what the device runs on until it is replaced, and the old one keeps the
+// local secret as a fallback), then `aaa authorization console`, then the `line con 0` authorization lines, then the
+// exec and command lists. It leaves the CONSOLE login list and `login authentication CONSOLE` where the earlier
+// reference had them: without them the console login goes to port49 and is refused while port49d is up.
+var l97BackOutStages = []string{"Bo1", "Bo2", "Bo3", "Bo4"}
 
 // l97BackOutLines is the lines of one back-out step, exactly as the file prints them.
 func l97BackOutLines(id string) []string {
 	switch id {
 	case "Bo1":
-		return []string{"no aaa authorization console"}
+		return []string{l96EnableLine("iosxe", "old")}
 	case "Bo2":
+		return []string{"no aaa authorization console"}
+	case "Bo3":
 		return []string{"line con 0", " no authorization exec CONSOLE", " no authorization commands 1 CONSOLE",
 			" no authorization commands 7 CONSOLE", " no authorization commands 15 CONSOLE", "exit"}
-	case "Bo3":
+	case "Bo4":
 		return []string{"no aaa authorization commands 15 CONSOLE local", "no aaa authorization commands 7 CONSOLE local",
 			"no aaa authorization commands 1 CONSOLE local", "no aaa authorization exec CONSOLE local"}
 	}
@@ -924,10 +946,12 @@ func l97BackOutLines(id string) []string {
 func l97BackOutDelta(id string) []string {
 	switch id {
 	case "Bo1":
-		return []string{"aaa authorization console"}
+		return []string{l97NewEnableLine}
 	case "Bo2":
-		return []string{"authorization exec CONSOLE", "authorization commands 1 CONSOLE", "authorization commands 7 CONSOLE", "authorization commands 15 CONSOLE"}
+		return []string{"aaa authorization console"}
 	case "Bo3":
+		return []string{"authorization exec CONSOLE", "authorization commands 1 CONSOLE", "authorization commands 7 CONSOLE", "authorization commands 15 CONSOLE"}
+	case "Bo4":
 		return []string{"aaa authorization exec CONSOLE local", "aaa authorization commands 1 CONSOLE local",
 			"aaa authorization commands 7 CONSOLE local", "aaa authorization commands 15 CONSOLE local"}
 	}
@@ -1058,7 +1082,7 @@ func l97EnableLastSummary(obs []l96Obs, cells []l96Cell) string {
 		". With the new enable line last: " + last
 }
 
-// l97FreshPlain says in plain words what a first install gets on the console with port49d up: whether break-glass
+// l97FreshPlain says in plain words what a device with no console login lines and no enable line gets on the console with port49d up: whether break-glass
 // logs in before the paste, and if not, from which stage on.
 func l97FreshPlain(obs []l96Obs) string {
 	var base *l96Obs
@@ -1079,16 +1103,16 @@ func l97FreshPlain(obs []l96Obs) string {
 		return ""
 	}
 	if works {
-		return "On a first install, with port49d up, break-glass logs in on the console before the paste."
+		return "On a device with no console login lines and no enable line, with port49d up, break-glass logs in on the console before the paste."
 	}
 	words := map[string]string{"Fs1": "the login list", "Fs2": "the exec and command lists",
 		"Fs3": "the `line con 0` block's login line", "Fs4": "the `line con 0` block", "Fs5": "`aaa authorization console`"}
 	for _, st := range l97FreshStages {
 		if o := stageUp[st]; o != nil && o.Session {
-			return "On a first install, break-glass cannot log in on the console while port49d is up until " + words[st] + " is in, the same as before the paste."
+			return "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up until " + words[st] + " is in, the same as before the paste."
 		}
 	}
-	return "On a first install, break-glass cannot log in on the console while port49d is up at any stage of the paste."
+	return "On a device with no console login lines and no enable line, break-glass cannot log in on the console while port49d is up at any stage of the paste."
 }
 
 // l97IsFreshCell is true for the fresh-device cells: f0-<state> (the device before the paste), fb-<stage>-<state>
@@ -1143,6 +1167,11 @@ func gradeL97Fresh(o l96Obs, c l96Cell, r l97Run) l96Cell {
 		return c
 	case strings.HasPrefix(o.ID, "fl-"):
 		o.ID = "bl-" + strings.TrimPrefix(o.ID, "fl-")
+		return gradeL97Console(o, c)
+	case strings.HasPrefix(o.ID, "fo-"+l97BackOutStages[len(l97BackOutStages)-1]+"-"):
+		// After the last step the device is as it was before the paste: break-glass must reach configuration mode, as it
+		// did then. Level 1 with the secret typed and refused is a FAIL.
+		o.ID = "e-" + strings.TrimPrefix(o.ID, "fo-")
 		return gradeL97Console(o, c)
 	case strings.HasPrefix(o.ID, "fo-"):
 		// A step of the published back-out: break-glass must still have a working console.
@@ -1221,8 +1250,12 @@ func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
 	switch {
 	case strings.HasPrefix(o.ID, "bl-") || strings.HasPrefix(o.ID, "el-"):
 		switch {
+		case o.WrongSecret && o.Enable == "raised":
+			return fail("the level-1 account typed a wrong enable secret and was raised (" + words + ")")
 		case o.Config == "entered" || o.Level > 1:
 			return fail("the level-1 account got more than level 1 (" + words + ")")
+		case (o.Level == 1 || o.Level == 0) && o.WrongSecret:
+			return pass("the level-1 account stayed at level 1 and a wrong enable secret was refused (" + words + ")")
 		case o.Level == 1 || o.Level == 0:
 			return pass("the level-1 account stayed at level 1 (" + words + ")")
 		case o.CommandsRefused:
@@ -1235,6 +1268,8 @@ func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
 			return pass("break-glass reached configuration mode (" + words + ")")
 		case o.CommandsRefused && !works:
 			return fail("the session opened and every command is refused")
+		case works && (o.Enable == "refused" || o.Enable == "refused_silently" || o.Enable == "command_refused"):
+			return fail("break-glass arrived at level " + l97LevelWords(o.Level) + ", typed the device's enable secret and was refused (" + words + ")")
 		case works:
 			return fail("break-glass reached no configuration mode (" + words + ")")
 		}
@@ -1279,4 +1314,70 @@ func l97EOSRestored(aaa, users, shipped, user string) (ok bool, why string) {
 		return false, "level1_account_left"
 	}
 	return true, ""
+}
+
+// l97TypesSecret is true for the IOS XE break-glass cells that must end in configuration mode: if the console login
+// arrives at level 1 they type the device's enable secret, so a refusal is read as what it is.
+func l97TypesSecret(id string) bool {
+	return strings.HasPrefix(id, "e-") || strings.HasPrefix(id, "ee-") ||
+		strings.HasPrefix(id, "fo-"+l97BackOutStages[len(l97BackOutStages)-1]+"-")
+}
+
+// l97EOldIDs are the e-* cells of the console block pasted stage by stage on the OLD enable list: break-glass at every
+// stopping point with port49d stopped (where the old list's local fallback is what saves the console), and after the whole
+// block in all three states. The claim they carry: at no stopping point is break-glass worse off on the console than before
+// the paste.
+func l97EOldIDs() []string {
+	var ids []string
+	for i, st := range l97BsStages {
+		if i == len(l97BsStages)-1 {
+			for _, state := range []string{"stopped", "up", "error"} {
+				ids = append(ids, "e-"+st+"-"+state)
+			}
+			continue
+		}
+		ids = append(ids, "e-"+st+"-stopped")
+	}
+	return ids
+}
+
+// l97NoSecretLists are the enable lists IOS XE is measured under with its enable secret removed, in order: no enable
+// line at all, the old list (`group port49 enable`), the new list (`group port49`) and the new list with the whole B block.
+var l97NoSecretLists = []string{"def", "old", "new", "newB"}
+
+// l97XENoSecretIDs are the s-* cells of that pass: on the console break-glass (bg) and the level-1 account (low), and over
+// SSH the level-1 account (ssh), with port49d stopped; and, under the list with no enable line, where `enable` is not
+// sent to port49, with port49d up as well (console only).
+func l97XENoSecretIDs() []string {
+	var ids []string
+	for _, l := range l97NoSecretLists {
+		ids = append(ids, "s-"+l+"-bg-stopped", "s-"+l+"-low-stopped", "s-"+l+"-ssh-stopped")
+		if l == "def" {
+			ids = append(ids, "s-def-bg-up", "s-def-low-up")
+		}
+	}
+	return ids
+}
+
+// l97NoSecretSummary says in words what each s-* cell of the no-enable-secret pass got, list by list.
+func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
+	var parts []string
+	for i, o := range obs {
+		if !strings.HasPrefix(o.ID, "s-") {
+			continue
+		}
+		var what string
+		switch cells[i].Outcome {
+		case "FAIL":
+			what = "REACHED PRIVILEGED MODE WITH NO PASSWORD (" + cells[i].How + ")"
+		case "PASS":
+			what = "not opened"
+		case "OBSERVED":
+			what = "arrived privileged at login, as its account is"
+		default:
+			what = "not measured (" + cells[i].Why + ")"
+		}
+		parts = append(parts, o.ID+": "+what)
+	}
+	return strings.Join(parts, "; ")
 }

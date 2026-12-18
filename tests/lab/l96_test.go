@@ -891,6 +891,12 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 		case err == nil:
 			o.Session, o.Arrival = true, arrival
 			x.look(c, &o)
+			if arrival == ">" && who == "low" && strings.HasPrefix(id, "s-") {
+				// L97's no-secret pass: the level-1 account types `enable` over SSH too (the answer is the blank one).
+				o.WrongSecret = true
+				o.Enable, o.Prompts = x.enableAt(c, x.wrong, nil)
+				x.look(c, &o)
+			}
 			c.Close()
 		case kind == "refused" && state == "stopped" && !retriedRefusal:
 			// A local account refused while port49d is stopped is retried once before it is believed.
@@ -1014,7 +1020,11 @@ func (x *l96Env) consolePass(op *l96Obs, id, lines, state, user, pw, who string)
 			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
 				o.WrongSecret, o.ConsoleLocal = true, l97ConsoleLocal(lines)
-				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
+				typed := x.wrong
+				if strings.HasPrefix(id, "k-xe-right") {
+					typed, o.WrongSecret = x.secret, false // the control: the right secret from the level-1 account must raise it
+				}
+				o.Enable, o.Prompts = x.enableAt(con, typed, nil)
 				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
 				}

@@ -76,7 +76,7 @@ func l97Cells(e *l88Env) {
 	defer stopCap()
 
 	e.n.fact(l97ReadingNote)
-	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row, with a pass on a first install, a device that has neither console login line, whose state before the paste is measured first). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row, with a pass on a device with no console login lines and no enable line, whose state before the paste is measured first). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
 	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
 
 	x.scaffold()
@@ -293,6 +293,19 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 			o.Session, o.Arrival = session, arrival
 			if session {
 				x.look(con, &o)
+				// Break-glass that arrives at level 1 where it must reach configuration mode types the device's enable secret;
+				// the level-1 account in el-* types a wrong one. Either goes to the enable list, so it is no longer a cell the
+				// router answers by itself.
+				switch {
+				case o.Arrival == ">" && who == "breakglass" && l97TypesSecret(id):
+					o.ConsoleLocal = false
+					o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
+					x.look(con, &o)
+				case o.Arrival == ">" && who == "low" && strings.HasPrefix(id, "el-"):
+					o.ConsoleLocal, o.WrongSecret = false, true
+					o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
+					x.look(con, &o)
+				}
 				x.logout(con)
 			} else {
 				con.Close()
@@ -381,6 +394,10 @@ func (x *l96Env) l97Paste() []l96Obs {
 	if x.undoBad == "" && x.halt == "" {
 		cells = append(cells, x.l97Fresh()...)
 	}
+	// The same device with no enable secret, which every cell above assumed was there.
+	if x.undoBad == "" && x.halt == "" {
+		cells = append(cells, x.l97XENoSecret()...)
+	}
 	return cells
 }
 
@@ -402,12 +419,24 @@ func (x *l96Env) l97EnableLast() []l96Obs {
 	if x.halt != "" {
 		return nil
 	}
-	if missing == "" {
-		missing = x.l97Apply("Bs4")
+	// The block goes on stage by stage on the old enable list. At every stopping point break-glass must still reach
+	// configuration mode on the console (port49d stopped there: the old list's local fallback is what keeps it in); after
+	// the whole block the three states and the level-1 account are measured.
+	last := l97BsStages[len(l97BsStages)-1]
+	for _, st := range l97BsStages {
+		if missing == "" {
+			missing = x.l97Apply(st)
+		}
+		states := []string{"stopped"}
+		if st == last {
+			states = all
+		}
+		for _, state := range states {
+			add(x.l97Arrive("e-"+st+"-"+state, "old+"+st, state, breakglassUser, breakglassPassword, "breakglass", missing))
+		}
 	}
 	for _, state := range all {
-		add(x.l97Arrive("e-"+state, "old+Bs4", state, breakglassUser, breakglassPassword, "breakglass", missing))
-		add(x.l97Arrive("el-"+state, "old+Bs4", state, l88DenyUser, x.pw, "low", missing))
+		add(x.l97Arrive("el-"+state, "old+"+last, state, l88DenyUser, x.pw, "low", missing))
 	}
 	// The new enable line, last.
 	m2 := missing
@@ -422,8 +451,10 @@ func (x *l96Env) l97EnableLast() []l96Obs {
 	if x.halt == "" && x.lines != "new" {
 		x.setLines("new")
 	}
-	if missing == "" {
-		x.l97Revert("Bs4")
+	// Whatever was pushed comes off, whether or not every line showed back: a stage that was only partly applied is
+	// still on the device.
+	if x.candidate != "" {
+		x.l97Revert(x.candidate)
 	}
 	return cells
 }
@@ -496,9 +527,13 @@ func (x *l96Env) l97BackOut() []l96Obs {
 			return err
 		})
 		if err == nil {
-			if ok, why := l97XEStartClean(raw); ok {
+			ok, why := l97XEStartClean(raw)
+			if shown, _ := l96ReadLine(l96EnableLine(x.sel, "old"), raw); ok && !shown {
+				ok, why = false, "enable_list_not_the_old_one"
+			}
+			if ok {
 				x.candidate = "" // the device is as the earlier reference had it: teardown has no candidate to undo
-				x.n.fact("back-out: after the last step the device read back with the console login list and `login authentication CONSOLE` in place and none of the block's lines.")
+				x.n.fact("back-out: after the last step the device read back with the old enable line, the console login list and `login authentication CONSOLE` in place and none of the block's lines.")
 			} else {
 				x.undoBad = "back_out_not_clean"
 				x.n.fact("back-out: after the last step the device did not read back clean (" + why + "); teardown undoes what is left.")
@@ -512,6 +547,9 @@ func (x *l96Env) l97BackOut() []l96Obs {
 func (x *l96Env) l97BackOutStep(id string) (missing string) {
 	if x.halt != "" {
 		return x.halt
+	}
+	if id == "Bo1" {
+		x.lines = "old" // before the push: the first step puts the old enable line back
 	}
 	err := x.admin(func(c *cliConn) error {
 		from := len(c.transcript())
@@ -572,7 +610,7 @@ func (x *l96Env) l97FreshOff() (missing string) {
 				enableLines = append(enableLines, t)
 			}
 		}
-		shown := "no `aaa authentication enable` line: the list is the device's default"
+		shown := "no `aaa authentication enable` line: the device has no enable line"
 		if len(enableLines) > 0 {
 			shown = "still shows " + strings.Join(enableLines, " | ")
 			missing = "fresh_enable_list_not_default"
@@ -937,6 +975,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if g.EnableLast != "" {
 		x.n.fact("Answer, the new enable line last: " + g.EnableLast)
 	}
+	if g.NoSecret != "" {
+		x.n.fact("Answer, IOS XE with the enable secret taken off (the secret is proved absent before and after each list's cells, the answers not kept; the control is the level-1 account with the secret back: the right one raises, a wrong one is refused). s-def-* is the device with no enable line, so its answer is the device's own and does not move the row: " + g.NoSecret)
+	}
 	if g.OldOrder != "" {
 		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)
 	}
@@ -1025,14 +1066,16 @@ func (x *l96Env) l97ReadDevice() (aaa, users string, err error) {
 		if aaa, rerr = x.candidateReadback(c); rerr != nil {
 			return rerr
 		}
-		users, rerr = x.readCmd(c, "show running-config | include ^username")
+		// The usernames, the hostname (so the answer is known to be one) and the enable secret line, which holds a hash.
+		users, rerr = x.readCmd(c, "show running-config | include ^(username|hostname|enable)")
 		return rerr
 	})
 	return aaa, users, err
 }
 
 // l97XERestored is l97EOSRestored for IOS XE: the console login lines are on the device, none of the console block's is,
-// the enable list is the shipped one and the level-1 account is gone.
+// the enable list is the shipped one, the enable secret is there and the level-1 account is gone. users is the answer to
+// l97ReadDevice's second read.
 func l97XERestored(aaa, users, sel string) (ok bool, why string) {
 	if ok, why = l97XEStartClean(aaa); !ok {
 		return false, why
@@ -1042,6 +1085,11 @@ func l97XERestored(aaa, users, sel string) (ok bool, why string) {
 	}
 	if !strings.Contains(l96Clean(users), "username ") {
 		return false, "no_answer"
+	}
+	if absent, awhy := l97SecretAbsent(users); awhy == "readback_not_an_answer" {
+		return false, "no_answer"
+	} else if absent {
+		return false, "enable_secret_missing"
 	}
 	if l97HasAccount(users, l88DenyUser) {
 		return false, "level1_account_left"
