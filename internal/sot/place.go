@@ -183,13 +183,13 @@ func (s *Source) sayWithout(p Profile, attr, path string, devs []map[string]any)
 	if len(devs) == 0 {
 		return
 	}
-	have := "have"
+	have, them := "have", "them"
 	if len(devs) == 1 {
-		have = "has"
+		have, them = "has", "it"
 	}
 	name, _ := typeOf(path)
 	s.noteAs(key, fmt.Sprintf("%s %s no location of the type %s above it, so %s is not set there, and a policy scope's "+
-		"on_missing decides about them", devicesText(p, devs, len(devs)), have, strconv.Quote(name), attr))
+		"on_missing decides about %s", devicesText(p, devs, len(devs)), have, strconv.Quote(name), attr, them))
 }
 
 // someOf is names as a list, cut after ten.

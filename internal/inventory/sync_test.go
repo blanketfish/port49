@@ -1203,9 +1203,9 @@ func TestAGenericPlatformIsSaidAndCounted(t *testing.T) {
 	if res.Outcome != OutcomePublished || len(res.Generic) != 1 || res.Generic[0] != (GenericPlatform{"eos-lab", 2}) {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
-	const line = `platform "eos-lab" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the ` +
-		"login. If it is another name for a platform port49 has, translate it under platform_aliases in port49-inventory.yaml " +
-		"and restart port49-inventory, or correct it in a source of type file. If not, define a platform of its own under " +
+	const line = `platform "eos-lab" (2 devices) is unknown, so port49 sends no privilege level and answers only the shell service. ` +
+		"Some logins fail. If it is another name for a platform port49 has (`port49 platform list` shows them), translate it " +
+		"under platform_aliases in port49-inventory.yaml and restart port49-inventory, or correct it in a source of type file. If not, define a platform of its own under " +
 		"platforms: in the policy, named with lowercase letters, digits and _, and translate it to that name"
 	if !strings.Contains(rig.out.String(), "port49-inventory: bundle 1: "+line+"\n") {
 		t.Fatalf("%s", rig.out)

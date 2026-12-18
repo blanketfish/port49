@@ -229,7 +229,7 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 Only in two cases:
 
-- Your policy matches on something that NetBox or Nautobot has no field for, such as `pci`.
+- Your policy matches on something port49 can't read from a built-in field, such as `pci`, a rack, or NetBox's region.
 - You move devices from a shared key to TLS one by one.
 
 The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none. The same
@@ -243,7 +243,7 @@ holds for virtual machines:
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
 | The site above a room or a building (Nautobot 2 and 3) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](#site-above-a-room)) | No |
 | The tenant | NetBox and Nautobot 1.6: `tenant.slug` in `map`. Nautobot 2 and 3: `tenant.name` ([how](#tenant)) | No |
-| NetBox's region or site group | port49 can't read them yet | **Yes**, a copy of the value |
+| The region (NetBox and Nautobot 1.6) or NetBox's site group | port49 can't read them yet | **Yes**, a copy of the value |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map` ([how](#own-field)) | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
 | TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](#synced-transport)) | No, or one text field if you move over gradually |
@@ -275,7 +275,8 @@ keep: give a tag to every device you want synced, leave it off this one, and set
 ##### The site above a room (Nautobot 2 and 3) {#site-above-a-room}
 
 By default `site` is the location the device is in. If your devices are in rooms or buildings, name the type of location
-you want as the site:
+you want as the site. In `port49-inventory.yaml`, add a `map` to the source, beside its `url`, and restart
+port49-inventory. A `map` replaces the built-in one, so name `platform`, `site` and `role` too:
 
 ```yaml
     map:
@@ -310,11 +311,34 @@ scopes:
 - The token needs two more permissions: every location, and the location types
   ([The token's permissions](#token-permissions)).
 
-**On a running system, don't change `site` first.** Every scope that matches the old values stops matching, and people
-lose access. Add the new value under another name, such as `main_site: location_type.Site`, beside the `site` you have.
-Change the scopes to match `main_site`, and check them with `port49 inventory diff`.
+**On a running system, don't change `site` first.** Scopes and key groups that match the old values stop matching. People
+lose access, a deny on such a scope no longer holds, and devices can get another shared key, so their logins fail. Do this
+instead:
+
+1. Add the new value under another name, such as `main_site: location_type.Site`, and **keep `site` as it is**. Restart
+   port49-inventory.
+2. Run `port49 inventory sync` with [its flags](#the-inventory-service), and wait until every port49d uses the inventory it
+   names ([`port49_inventory_bundle_sequence`](../reference/metrics.md)). If the policy changes before that, its scopes
+   match no device. Then save the inventory with
+   `port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`.
+3. In a copy of the policy, change the scopes to match `main_site`. If the rooms of a scope are in two sites, name both:
+   `main_site: [dc1, dc2]`. **Leave `key_groups:` as they are:** they go on matching `site`, and the devices keep their
+   keys.
+4. Check the copy with both commands before you use it:
+
+    ```sh
+    port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
+    port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
+    ```
+
+    The first lists who gains or loses access. A site is wider than a room, so people can gain devices: read the lines that
+    begin with `access:`, since a gain there doesn't make the command fail. The second must not say `key_ref_changed`: such
+    a device would get another shared key, and its logins would fail.
 
 ##### The tenant {#tenant}
+
+Add the tenant to the source's `map`, beside its `url` in `port49-inventory.yaml`, and restart port49-inventory. A `map`
+replaces the built-in one, so name the others too:
 
 ```yaml
     map:

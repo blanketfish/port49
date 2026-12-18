@@ -38,7 +38,7 @@ func UnknownName(name string, devices int) string {
 // Unknown is UnknownName and what such a device gets under a policy, from Generic. port49d and the inventory service
 // both begin with it.
 func Unknown(name string, devices int) string {
-	return UnknownName(name, devices) + "sends no privilege level and some devices refuse the login. "
+	return UnknownName(name, devices) + "sends no privilege level and answers only the shell service. Some logins fail. "
 }
 
 // printedNames is every text Quoted has printed: a later pass over the line
