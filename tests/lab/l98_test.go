@@ -167,6 +167,9 @@ type l98Env struct {
 	only             map[string]bool // set: run only these cells
 	noSave           bool            // set: the save check is left out (the A2 comparison)
 
+	// resetOKByCaller: the caller says the console stands at a login prompt that is to be used as it is (B1's diagnosis).
+	resetOKByCaller bool
+
 	// openStaged is nil in every real run: a test that plays a router in memory answers the staged login with it.
 	openStaged func(user, pw string) (*cliConn, string, error)
 
@@ -1585,12 +1588,16 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	}
 	v.resetOK = false
 	con := v.held
+	callerSaid := v.resetOKByCaller
+	v.resetOKByCaller = false
 	// Wake it and read what it shows. "Press RETURN" and a first silence are woken again, with each line ending.
 	shape, tail := "", ""
 	stepFrom := len(con.transcript()) // what this step saw is the text after here, and the line it began on
 	typedUser := false                // this step typed the user name at a login prompt
 	var asked []string                // what the console asked for and this step typed, in order
-	if tr := con.transcript(); !v.xe && (l96EndKind(v.node, tr) == "login" || l96EndKind(v.node, tr) == "password") {
+	// IOS XE stands at `Username:` only where a caller said so (B1's diagnosis, after the lockout check); an Enter pressed there
+	// would be an empty user name, as on EOS.
+	if tr := con.transcript(); (!v.xe && (l96EndKind(v.node, tr) == "login" || l96EndKind(v.node, tr) == "password")) || (v.xe && callerSaid && l96EndKind(v.node, tr) == "login") {
 		// EOS after a refused login stands at `login:` with no new text to come. Waiting for some and pressing Enter would send
 		// an empty user name, which EOS answers with a password prompt: the name is typed here, at the prompt it stands at.
 		// A console that stands at a password prompt this step did not raise gets nothing typed at all (below).
