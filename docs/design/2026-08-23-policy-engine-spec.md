@@ -3124,6 +3124,14 @@ in a namespace named `key` or `password`. Two such names can read the same. What
 alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
 is itself written as an IP address.
 
+Such a name is never refused, since most are ordinary (`PSK modem rack 1`) and refusing one would stop a start (#127).
+Two records keep a device's or a platform's name whole: `blob`, whose bytes the hash names, holds the platform, and a
+session's reply holds the device where the policy writes `{device}`. The names of the policy's own scopes, roles,
+subjects and privilege levels are hidden in output and whole in decision records. So a start, `check-config` and a
+reload say which names are cut: one notice for the inventory and one for the policy file, with each name as it is
+printed and its line (none for a fetched inventory), ten and how many more, and that a secret in one has to be
+changed. A reload says a file's notice again only when its set of such names has changed.
+
 **A block's `device_config` line is redacted too.** An operator may hold a device to a line
 that carries a value a pattern hides — `snmp-server community X ro` — and it loads; `port49
 policy test` reports it as `device_config_secret_literal`, naming the line by its platform key
@@ -6990,7 +6998,7 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
-inventory file) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
+inventory file, a name with a part hidden (§5.8)) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
 
