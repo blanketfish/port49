@@ -3944,9 +3944,9 @@
 <ol>
 <li><strong>Is port49d serving?</strong> Run <code>curl &lt;port49d-host&gt;:9049/readyz</code>. A <code>200</code> means it is serving. A <code>503</code> with
    <code>waiting for the store</code> means its store is failing and it has closed its TACACS+ listener.</li>
-<li><strong>Does each store answer?</strong> On the server, where port49d runs, run <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a>. It prints
+<li><strong>Does each store answer?</strong> On the server, where port49d runs, run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a>. It prints
    each store's state and exits 3 when one does not answer
-   (<a href="../stores/#port49-store-status">how to run it per deployment</a>).</li>
+   (<a href="../stores/#port49d-store-status">how to run it per deployment</a>).</li>
 <li><strong>What would port49 do for this person on this device?</strong> Have the person run
    <a href="../../reference/commands/#port49-explain"><code>port49 explain --device &lt;device&gt;</code></a>. It asks the broker, through their agent, and names the grant and the
    reason.</li>
@@ -4016,7 +4016,7 @@
 <a href="../../reference/alerts/#port49_redemption_restore_unjudged">port49_redemption_restore_unjudged</a>.</p>
 <p><strong>Check:</strong></p>
 <ol>
-<li>Run <code>curl &lt;port49d-host&gt;:9049/readyz</code> and <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> (<a href="#first-checks">First checks</a>).</li>
+<li>Run <code>curl &lt;port49d-host&gt;:9049/readyz</code> and <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> (<a href="#first-checks">First checks</a>).</li>
 <li>Read the first alert that fired.</li>
 </ol>
 <p><strong>Cause and fix:</strong></p>
@@ -4425,7 +4425,7 @@ file capabilities. Reinstall it with mode <code>0755</code>, owned by root: <a h
 copy it last read. A forget made in another region has not arrived here yet.</p>
 <p><strong>Do this:</strong></p>
 <ol>
-<li>Restore the link to the directory store. <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> shows which store is down, and
+<li>Restore the link to the directory store. <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> shows which store is down, and
    <a href="../../reference/alerts/#port49_store_directory_unreachable">port49_store_directory_unreachable</a> fires.</li>
 <li>Nothing else. When the link comes back, the forget reaches the region by itself
    (<a href="../stores/#forgetting-a-directory-membership">stores</a>).</li>

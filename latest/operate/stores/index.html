@@ -1297,10 +1297,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49-store-status" class="md-nav__link">
+  <a href="#port49d-store-status" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49 store status
+        port49d store-status
       
     </span>
   </a>
@@ -3861,10 +3861,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49-store-status" class="md-nav__link">
+  <a href="#port49d-store-status" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49 store status
+        port49d store-status
       
     </span>
   </a>
@@ -4042,7 +4042,7 @@ store still answers. When the session store is the one that is down, see
 <tbody>
 <tr>
 <td>The link to the directory goes down</td>
-<td>Devices notice nothing. The line <code>directory store: not answering (...): serving from the cache</code>. <code>port49_store_directory_reachable</code> is 0, and <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> prints <code>unreachable</code> and exits 3. Alerts <a href="../../reference/alerts/#port49_store_directory_unreachable">port49_store_directory_unreachable</a>, then <a href="../../reference/alerts/#port49_store_directory_stale">port49_store_directory_stale</a>.</td>
+<td>Devices notice nothing. The line <code>directory store: not answering (...): serving from the cache</code>. <code>port49_store_directory_reachable</code> is 0, and <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> prints <code>unreachable</code> and exits 3. Alerts <a href="../../reference/alerts/#port49_store_directory_unreachable">port49_store_directory_unreachable</a>, then <a href="../../reference/alerts/#port49_store_directory_stale">port49_store_directory_stale</a>.</td>
 <td>Restore the link. The marks catch up when it comes back.</td>
 </tr>
 <tr>
@@ -4061,13 +4061,18 @@ store still answers. When the session store is the one that is down, see
 <td>Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions.</td>
 </tr>
 <tr>
-<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a>, <a href="../../reference/commands/#port49-directory-unlock"><code>port49 directory unlock</code></a>, <code>reset-second-factor</code>, <code>init-enrollments</code> or <code>import</code> in that region</td>
+<td><a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a>, <a href="../../reference/commands/#port49-directory-unlock"><code>port49 directory unlock</code></a>, <code>reset-second-factor</code> or <code>import</code> in that region</td>
 <td>It fails with "the directory store did not answer, so nothing changed".</td>
 <td>Run it from a region that reaches the directory.</td>
 </tr>
 <tr>
+<td><a href="../../reference/commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> on a broker host in that region</td>
+<td>It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store.</td>
+<td>Run it on a broker host in a region that reaches the directory.</td>
+</tr>
+<tr>
 <td>A restart while the directory is unreachable</td>
-<td>It serves from a saved copy, and <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> shows <code>cache &lt;age&gt; (snapshot)</code>.</td>
+<td>It serves from a saved copy, and <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> shows <code>cache &lt;age&gt; (snapshot)</code>.</td>
 <td>Nothing, while the copy is younger than <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours).</td>
 </tr>
 <tr>
@@ -4089,7 +4094,7 @@ store still answers. When the session store is the one that is down, see
    so deleting or replaying one copy cannot undo a revocation.</li>
 <li>The 4 hours count from the moment the process that saved the copy last confirmed it against the
    directory. A restart does not start them again.</li>
-<li><a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> shows <code>(snapshot)</code> until the process reads the directory again.</li>
+<li><a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> shows <code>(snapshot)</code> until the process reads the directory again.</li>
 <li>When the link comes back and the process reads the directory, a key it lacks or another cluster's
    directory ends it with exit 1. Fix its <code>encryption:</code> or <code>stores:</code> block.</li>
 </ol>
@@ -4155,27 +4160,27 @@ refuses those requests at once, and tries one again after a pause. It does this 
   unhealthy.</li>
 </ul>
 </details>
-<h2 id="port49-store-status"><code>port49 store status</code><a class="headerlink" href="#port49-store-status" title="Permanent link">&para;</a></h2>
+<h2 id="port49d-store-status"><code>port49d store-status</code><a class="headerlink" href="#port49d-store-status" title="Permanent link">&para;</a></h2>
 <p>Run this on the server, where port49d runs: it asks that process for the state of each store.
 Run it to see which store is down and how old port49d's copy of the directory is.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>store<span class="w"> </span>status
+<div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>store-status
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49d<span class="w"> </span>port49<span class="w"> </span>store<span class="w"> </span>status
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>store-status
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;pod&gt;<span class="w"> </span>--<span class="w"> </span>port49<span class="w"> </span>store<span class="w"> </span>status
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;pod&gt;<span class="w"> </span>--<span class="w"> </span>port49d<span class="w"> </span>store-status
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>It asks port49d on <code>127.0.0.1:9049</code>. For the broker, add <code>--metrics 127.0.0.1:9050</code>. For another address,
-give that process's <code>metrics_listen</code> address.</p>
+<p>It asks port49d on <code>127.0.0.1:9049</code>. On a broker, run <a href="../../reference/commands/#port49-broker-store-status"><code>port49-broker store-status</code></a>, which asks
+<code>127.0.0.1:9050</code>. For another address, give that process's <code>metrics_listen</code> address with <code>--metrics</code>.</p>
 <p>It prints one line per store. Look for the backend, the etcd members answering out of those listed, whether the
 store is reachable, and the directory's cache age. Exit 0 means every store answers, 3 means one does not, and
 1 means the process does not answer.</p>
@@ -4225,7 +4230,7 @@ A person already tied to an entry is served meanwhile from the copy that region 
 it arrives. When the region that receives it cannot reach the directory:</p>
 <ol>
 <li>The region applies the logout at once and the provider still gets 200.</li>
-<li>The logout stays pending. <code>port49_store_logouts_pending</code> and <a href="../../reference/commands/#port49-store-status"><code>port49 store status</code></a> count it
+<li>The logout stays pending. <code>port49_store_logouts_pending</code> and <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> count it
    (<code>N logouts pending</code>; <a href="../../reference/alerts/#port49_store_logouts_pending">alert</a>).</li>
 <li>When the link comes back, the process that forwards pending logouts sends it to the other regions.</li>
 <li>To end the session in the other regions before then, run <a href="../../reference/commands/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> from a

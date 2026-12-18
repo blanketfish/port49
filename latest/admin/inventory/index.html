@@ -2052,6 +2052,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#making-the-signing-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Making the signing key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pointing-port49d-at-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3829,6 +3840,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#making-the-signing-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Making the signing key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pointing-port49d-at-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4028,6 +4050,10 @@ a newly racked device cannot be admitted for up to one <code>interval</code>.</p
 <p>A <code>sync:</code> entry of <code>type: netbox</code> or <code>nautobot</code> takes a <code>url</code>, a <code>ca_file</code>, a <code>token_secret_ref</code> and a <code>map</code>
 that names <code>platform</code>. The service honors <code>HTTPS_PROXY</code> and <code>NO_PROXY</code> for each source. Every key, the refusal
 lines and the releases the lab measured are in the <a href="../../reference/config/port49-inventory/">service reference</a>.</p>
+<h3 id="making-the-signing-key">Making the signing key<a class="headerlink" href="#making-the-signing-key" title="Permanent link">&para;</a></h3>
+<p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
+<code>signing.key</code> (0600, the service's <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>) and <code>signing.pub</code> (copy it to each port49d's
+<a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a>), never over an old one, and prints the key's id.</p>
 <h3 id="pointing-port49d-at-the-service">Pointing port49d at the service<a class="headerlink" href="#pointing-port49d-at-the-service" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="nt">inventory</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>

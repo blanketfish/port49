@@ -5926,7 +5926,7 @@ is still serving: fix the file or its directory's mode.</p>
 <p><strong>Don't:</strong> write off a touch refusal as a flaky key. Don't read <code>port49_policy_file_refused</code> as "the change
 took effect".</p>
 <h4 id="stores">Stores<a class="headerlink" href="#stores" title="Permanent link">&para;</a></h4>
-<p><strong>Do this:</strong> run <a href="../commands/#port49-store-status"><code>port49 store status</code></a>, then follow <a href="https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am">a cut region at 3am</a>.
+<p><strong>Do this:</strong> run <a href="../commands/#port49d-store-status"><code>port49d store-status</code></a>, then follow <a href="https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am">a cut region at 3am</a>.
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 <code>port49_store_health_failures_close</code> the listeners reopen by themselves once the store answers. For

@@ -3153,17 +3153,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#port49-inventory-keygen" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49 inventory keygen
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#port49-access-review" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3289,17 +3278,6 @@
     <span class="md-ellipsis">
       
         port49 hwkey status
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#port49-store-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49 store status
       
     </span>
   </a>
@@ -3510,6 +3488,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49d-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d store-status
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3620,6 +3609,17 @@
     <span class="md-ellipsis">
       
         port49-broker rotate-issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49-broker-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker store-status
       
     </span>
   </a>
@@ -4525,17 +4525,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#port49-inventory-keygen" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49 inventory keygen
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#port49-access-review" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4661,17 +4650,6 @@
     <span class="md-ellipsis">
       
         port49 hwkey status
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#port49-store-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49 store status
       
     </span>
   </a>
@@ -4882,6 +4860,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49d-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d store-status
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4998,6 +4987,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49-broker-store-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-broker store-status
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5069,7 +5069,7 @@
 A script should read a command's exit code, not its text. The exit codes and JSON output of the client
 commands are in <a href="../client-commands/">Client commands</a>.</p>
 <h2 id="port49">port49<a class="headerlink" href="#port49" title="Permanent link">&para;</a></h2>
-<p>The operator's client. <a href="./#port49-login"><code>port49 login</code></a> starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker.</p>
+<p>The operator's client. <a href="./#port49-login"><code>port49 login</code></a> starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker. A server's own commands are port49d's and port49-broker's.</p>
 <table>
 <thead>
 <tr>
@@ -5139,10 +5139,6 @@ commands are in <a href="../client-commands/">Client commands</a>.</p>
 <td>Write the bundle the inventory service publishes as an inventory file.</td>
 </tr>
 <tr>
-<td><a href="#port49-inventory-keygen"><code>port49 inventory keygen</code></a></td>
-<td>Make the inventory service's signing key pair.</td>
-</tr>
-<tr>
 <td><a href="#port49-access-review"><code>port49 access review</code></a></td>
 <td>List every grant one subject holds, for an access review.</td>
 </tr>
@@ -5189,10 +5185,6 @@ commands are in <a href="../client-commands/">Client commands</a>.</p>
 <tr>
 <td><a href="#port49-hwkey-status"><code>port49 hwkey status</code></a></td>
 <td>Check the security key that hardware_key_touch needs, changing nothing.</td>
-</tr>
-<tr>
-<td><a href="#port49-store-status"><code>port49 store status</code></a></td>
-<td>Show each store as a running port49d or port49-broker sees it.</td>
 </tr>
 <tr>
 <td><a href="#port49-revoke"><code>port49 revoke</code></a></td>
@@ -5870,26 +5862,6 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </tr>
 </tbody>
 </table>
-<h3 id="port49-inventory-keygen">port49 inventory keygen<a class="headerlink" href="#port49-inventory-keygen" title="Permanent link">&para;</a></h3>
-<p>Make the inventory service's signing key pair.</p>
-<div class="highlight"><pre><span></span><code>port49 inventory keygen --dir DIR
-</code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Flag</th>
-<th>Takes</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--dir</code></td>
-<td>string</td>
-<td>the directory to write signing.key and signing.pub into</td>
-</tr>
-</tbody>
-</table>
 <h3 id="port49-access-review">port49 access review<a class="headerlink" href="#port49-access-review" title="Permanent link">&para;</a></h3>
 <p>List every grant one subject holds, for an access review.</p>
 <div class="highlight"><pre><span></span><code>port49 access review --policy FILE --inventory FILE --subject NAME
@@ -6333,29 +6305,6 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </table>
 <p>Exit codes: 0 ready; 1 action needed; 2 an error.</p>
 <p>More on its exit codes and output: <a href="../client-commands/#port49-hwkey">Client commands</a>.</p>
-<h3 id="port49-store-status">port49 store status<a class="headerlink" href="#port49-store-status" title="Permanent link">&para;</a></h3>
-<p>Show each store as a running port49d or port49-broker sees it.</p>
-<div class="highlight"><pre><span></span><code>port49 store status [--metrics ADDR]
-</code></pre></div>
-<p>Reads GET /store/status on the metrics listener of port49d or port49-broker: each store as that process sees it, backend, members, reachable, the directory cache's age; exits 3 when a store does not answer.</p>
-<table>
-<thead>
-<tr>
-<th>Flag</th>
-<th>Takes</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--metrics</code></td>
-<td>string</td>
-<td>the metrics_listen address of port49d or port49-broker (host:port). Default: <code>127.0.0.1:9049</code>.</td>
-</tr>
-</tbody>
-</table>
-<p>Exit codes: 0 every store answers; 3 a store does not answer; 1 the listener did not answer, or another status is running; 2 usage.</p>
-<p>More on its exit codes and output: <a href="../client-commands/#port49-store-status">Client commands</a>.</p>
 <h3 id="port49-revoke">port49 revoke<a class="headerlink" href="#port49-revoke" title="Permanent link">&para;</a></h3>
 <p>Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them.</p>
 <div class="highlight"><pre><span></span><code>port49 revoke (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX | --device NAME --username NAME) [--yes]
@@ -6529,7 +6478,7 @@ port49 revoke --mine [--device NAME --username NAME]
 </tr>
 <tr>
 <td><a href="#port49d-key"><code>port49d key</code></a></td>
-<td>Make the sealing key files, or one device's key file.</td>
+<td>Make the sealing key files, one device's key file, or the inventory service's signing key pair.</td>
 </tr>
 <tr>
 <td><a href="#port49d-keys-diagnose"><code>port49d keys-diagnose</code></a></td>
@@ -6546,6 +6495,10 @@ port49 revoke --mine [--device NAME --username NAME]
 <tr>
 <td><a href="#port49d-store-roles"><code>port49d store-roles</code></a></td>
 <td>Print the etcdctl commands that create port49's roles and users in each store.</td>
+</tr>
+<tr>
+<td><a href="#port49d-store-status"><code>port49d store-status</code></a></td>
+<td>Show each store as this port49d sees it, from its metrics listener (<code>127.0.0.1:9049</code> unless <code>--metrics</code> names another).</td>
 </tr>
 </tbody>
 </table>
@@ -6716,9 +6669,10 @@ port49 revoke --mine [--device NAME --username NAME]
 </table>
 <p>Exit codes: 0 the file was created, or was there and loads; 1 it would not; 2 usage.</p>
 <h3 id="port49d-key">port49d key<a class="headerlink" href="#port49d-key" title="Permanent link">&para;</a></h3>
-<p>Make the sealing key files, or one device's key file.</p>
+<p>Make the sealing key files, one device's key file, or the inventory service's signing key pair.</p>
 <div class="highlight"><pre><span></span><code>port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] [--daemon-user USER] [--broker-user USER]
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
+port49d key inventory --dir DIR
 </code></pre></div>
 <table>
 <thead>
@@ -6899,6 +6853,27 @@ port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 </tr>
 </tbody>
 </table>
+<h3 id="port49d-store-status">port49d store-status<a class="headerlink" href="#port49d-store-status" title="Permanent link">&para;</a></h3>
+<p>Show each store as this port49d sees it, from its metrics listener (<code>127.0.0.1:9049</code> unless <code>--metrics</code> names another).</p>
+<div class="highlight"><pre><span></span><code>port49d store-status [--metrics ADDR]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--metrics</code></td>
+<td>string</td>
+<td>the metrics_listen address of port49d (host:port)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.</p>
 <h2 id="port49-broker">port49-broker<a class="headerlink" href="#port49-broker" title="Permanent link">&para;</a></h2>
 <p>The broker, a process of its own on etcd. With no subcommand it runs.</p>
 <table>
@@ -6944,6 +6919,10 @@ port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 <tr>
 <td><a href="#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a></td>
 <td>Stage or promote a new issuing CA in the broker's state directory.</td>
+</tr>
+<tr>
+<td><a href="#port49-broker-store-status"><code>port49-broker store-status</code></a></td>
+<td>Show each store as this broker sees it, from its metrics listener (<code>127.0.0.1:9050</code> unless <code>--metrics</code> names another).</td>
 </tr>
 </tbody>
 </table>
@@ -7189,6 +7168,27 @@ port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 </tbody>
 </table>
 <p>Exit codes: 0 done, or found done; 1 it would not; 2 usage.</p>
+<h3 id="port49-broker-store-status">port49-broker store-status<a class="headerlink" href="#port49-broker-store-status" title="Permanent link">&para;</a></h3>
+<p>Show each store as this broker sees it, from its metrics listener (<code>127.0.0.1:9050</code> unless <code>--metrics</code> names another).</p>
+<div class="highlight"><pre><span></span><code>port49-broker store-status [--metrics ADDR]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--metrics</code></td>
+<td>string</td>
+<td>the metrics_listen address of port49-broker (host:port)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.</p>
 <h2 id="port49-inventory">port49-inventory<a class="headerlink" href="#port49-inventory" title="Permanent link">&para;</a></h2>
 <p>The inventory service. With no subcommand it runs.</p>
 <table>

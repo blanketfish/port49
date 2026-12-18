@@ -4238,6 +4238,7 @@ CA), restarting every broker after each. The alerts
 <a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>: list two while the key rotates, the old key's and the new key's, and SIGHUP
 re-reads the list. The fields are in the <a href="../../reference/config/port49-inventory/">service reference</a> and the
 <a href="../../reference/config/port49d/">port49d reference</a>.</p>
+<p>Make the new pair with <a href="../../reference/commands/#port49d-key"><code>port49d key inventory --dir &lt;new dir&gt;</code></a>. It refuses a directory that already holds one.</p>
 <p>A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list
 carry the same id (one key listed under two paths), the last one listed is what a document is checked against, so list
 each public key once. A document that does not verify is refused with <code>the document's signature by &lt;id&gt; does not
