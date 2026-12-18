@@ -123,6 +123,8 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 	} else if cfg.Broker != nil {
 		if err := ownStateDir(cfg.Broker.StateDir); err != nil {
 			errs = append(errs, fmt.Errorf("broker.state_dir: %w", err))
+		} else if err := writableStateDir(cfg.Broker.StateDir); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	m := metrics.New(prometheus.NewRegistry())
