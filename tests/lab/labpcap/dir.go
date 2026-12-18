@@ -60,11 +60,13 @@ func redactOne(in, out string, opt Options) (Stats, error) {
 	if err != nil {
 		return st, err
 	}
-	if err := Verify(raw, red, opt); err != nil {
+	allowed, err := VerifyCounted(raw, red, opt)
+	if err != nil {
 		// The half-written file is the dangerous one: it looks like evidence.
 		_ = os.Remove(out)
 		return st, fmt.Errorf("verification failed, nothing written: %w", err)
 	}
+	st.UsernameAnswersAllowed = allowed
 	if err := os.WriteFile(out, red, 0o644); err != nil {
 		return st, err
 	}

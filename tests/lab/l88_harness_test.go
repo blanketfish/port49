@@ -473,6 +473,9 @@ func (n *l88Note) cell(id, verdict, observation, evidence string) {
 
 func (n *l88Note) fact(f string) { n.facts = append(n.facts, l88NoControl(f)) }
 
+// factFirst is a fact put before every other: the note's first sentence, which can be written only once the cells are graded.
+func (n *l88Note) factFirst(f string) { n.facts = slices.Insert(n.facts, 0, l88NoControl(f)) }
+
 // l88NoControl is s with no control character but newline, the one place every fact and cell is written through:
 // a terminal code (ESC sequences) is dropped, a tab becomes four spaces, a carriage return goes, and any other
 // control character is shown as \xNN. A note with a NUL or an ESC in it is data to `file`, not text.

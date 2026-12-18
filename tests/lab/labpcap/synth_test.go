@@ -258,3 +258,26 @@ func TestPacketAtIsTheCaptureTime(t *testing.T) {
 		}
 	}
 }
+
+// getUserLogin is the exchange IOS XE's console login produces: the START
+// names no user, so the server asks (GETUSER), the device sends the typed name
+// in a CONTINUE's user_msg, and then the password follows a GETPASS. afterReply
+// is the status of the reply the "name" CONTINUE answers: GetUser for the real
+// shape, GetPass for a name typed at a password prompt.
+func getUserLogin(s *synth, port uint16, sid uint32, name, password string, firstReply byte, valid bool) {
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	first := wire.AuthenReply{Status: firstReply, Flags: 0x00, ServerMsg: []byte("Username: ")}
+	second := wire.AuthenReply{Status: wire.AuthenStatusGetPass, Flags: 0x01, ServerMsg: []byte("Password: ")}
+	pass := wire.AuthenReply{Status: wire.AuthenStatusPass}
+	s.exchange(port, [][]byte{
+		tacacs(sid, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, first.Encode()),
+		tacacs(sid, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(name)}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 4, second.Encode()),
+		tacacs(sid, wire.TypeAuthen, 5, (&wire.AuthenContinue{UserMsg: []byte(password)}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 6, pass.Encode()),
+	}, []bool{true, false, true, false, true, false}, valid)
+}
