@@ -781,6 +781,52 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 	}
 }
 
+// The IOS XE console block is pasted in the order L97 measured (a device with neither login line, and one with them): the
+// login list, the exec and command lists, the whole `line con 0` block with its login line first, and `aaa authorization
+// console` last. In L96's order, with it first, a console login was refused while port49d was up. The comment says the
+// router prints a warning four times inside the block, to keep pasting, and the back-out starts with
+// `no aaa authorization console`.
+func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
+	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := string(b)
+		var cmds []string
+		for _, ln := range strings.Split(body, "\n") {
+			if t := strings.TrimRight(ln, " \t"); t != "" && !strings.HasPrefix(t, "!") {
+				cmds = append(cmds, t)
+			}
+		}
+		idx := func(l string) int { return slices.Index(cmds, l) }
+		want := []string{"aaa authentication login CONSOLE local", "aaa authorization exec CONSOLE local",
+			"aaa authorization commands 1 CONSOLE local", "aaa authorization commands 7 CONSOLE local",
+			"aaa authorization commands 15 CONSOLE local", "line con 0", " login authentication CONSOLE",
+			" authorization exec CONSOLE", " authorization commands 1 CONSOLE", " authorization commands 7 CONSOLE",
+			" authorization commands 15 CONSOLE", "exit", "aaa authorization console"}
+		for i, l := range want {
+			if idx(l) < 0 || (i > 0 && idx(l) <= idx(want[i-1])) {
+				t.Errorf("%s: %q is missing or out of order (want %q)", name, l, want)
+				break
+			}
+		}
+		if slices.Index(cmds, "aaa authorization console") != len(cmds)-1 {
+			t.Errorf("%s: `aaa authorization console` is not the last command of the file", name)
+		}
+		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console"} {
+			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
+				t.Errorf("%s: the comment lacks %q", name, w)
+			}
+		}
+		// The back-out starts with the line pasted last.
+		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
+		if i, j := strings.Index(flat, "no aaa authorization console"), strings.Index(flat, "no authorization exec CONSOLE"); i < 0 || (j >= 0 && j < i) {
+			t.Errorf("%s: the back-out must start with `no aaa authorization console`", name)
+		}
+	}
+}
+
 func TestL96EnableLineForms(t *testing.T) {
 	for _, p := range []string{"eos", "ceos436", "iosxe", "iosxe1718"} {
 		if l96EnableLine(p, "new+A") != l96EnableLine(p, "new") || l96EnableLine(p, "new+B") != l96EnableLine(p, "new") {
