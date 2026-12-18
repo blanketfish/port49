@@ -137,9 +137,10 @@ type reloader struct {
 	// so a baseline that cannot be kept is said once until a write succeeds.
 	baseline, baselineUnkept string
 	// keysBefore is the keys that devices had in the last 24 hours and may get back without leave, kept with the baseline;
-	// atStart is the changes of this start that port49_start_connection_changes counts (connections.go).
+	// atStart is the changes of this start that port49_connection_changes_unconfirmed counts (connections.go).
 	keysBefore bundle.KeysBefore
-	atStart    bundle.StartChanges
+	// undone is the same for changes that were undone.
+	atStart, undone bundle.UnconfirmedChanges
 	// lastPolicy is the policy file of the last run, which a start compares with; nil without one (readLastPolicy).
 	lastPolicy []byte
 	// lastRun keeps what is in force and what was refused, for the next start (lastrun.go). Nil keeps nothing.
@@ -481,6 +482,7 @@ func arm(timer *time.Timer, due, now time.Time) {
 func (r *reloader) poll(ctx context.Context) {
 	defer r.keepLastRun()
 	r.retryKeys(ctx, "")
+	r.settleUnconfirmed() // an undone change is settled by time
 	if now := r.now(); !now.Before(r.keyFilesNext) {
 		r.keyFilesNext = now.Add(keyRetryInterval)
 		r.rereadKeyFiles("poll")
@@ -853,8 +855,13 @@ func (r *reloader) rereadLimits() {
 		r.sayf("SIGHUP: inventory.allow_changes is now %s (was %s)\n", idOrNotSet(l.AllowChanges), idOrNotSet(was.AllowChanges))
 	}
 	r.cfg.InventoryLimits = l
-	if len(r.atStart.Changes) > 0 && r.judgeStartChanges() == 0 {
-		r.keepBaseline(bundle.BaselineOf(r.live.Load(), r.now())) // settled, also for the next start
+	r.settleUnconfirmed()
+}
+
+// settleUnconfirmed judges the unconfirmed changes again and keeps what it finds for the next start.
+func (r *reloader) settleUnconfirmed() {
+	if r.judgeUnconfirmed() {
+		r.keepBaseline(bundle.BaselineOf(r.live.Load(), r.now()))
 	}
 }
 
@@ -1481,7 +1488,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 			"start is compared with this one\n", r.baseline)
 	case old.Bundle == pol.Bundle:
 		r.connectionsAtStart(old, now)
-		if len(old.AtStart.Changes) > 0 && len(r.atStart.Changes) == 0 {
+		if len(old.AtStart.Changes) != len(r.atStart.Changes) || len(old.Undone.Changes) != len(r.undone.Changes) {
 			r.keepBaseline(base) // settled while port49d was down
 		}
 		return
@@ -1511,7 +1518,7 @@ func (r *reloader) keepBaseline(base bundle.Baseline) {
 	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
-	base.KeysBefore, base.AtStart = r.keysBefore, r.atStart
+	base.KeysBefore, base.AtStart, base.Undone = r.keysBefore, r.atStart, r.undone
 	err := writeBaseline(r.cfg, r.baseline, base)
 	if err == nil {
 		r.baselineUnkept = ""

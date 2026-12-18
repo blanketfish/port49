@@ -2325,7 +2325,9 @@ func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
 		"four with a limit of four": {moved, 4, []string{"--config", cfg}, 0, "keys: 4 devices get"},
 		"acknowledged":              {moved + entry, 4, nil, 0, "keys (acknowledged: new keys): 4 devices get"},
 		"one more than the entry":   {moved + entry, 5, nil, 1, "covers 4 devices, and this moves 5"},
-		"an entry for nothing":      {two + entry, 4, nil, 0, "report: acknowledge_stale: key prod_key → core_key, at most 4 devices (new keys): this edit doesn't move"},
+		"an entry for far more": {moved + strings.Replace(entry, "devices: 4", "devices: 9999", 1), 4, nil, 0,
+			"The entry allows 9999 devices, and this edit moves 4\n"},
+		"an entry for nothing": {two + entry, 4, nil, 0, "report: acknowledge_stale: key prod_key → core_key, at most 4 devices (new keys): this edit doesn't move"},
 		"a version dropped at once": {strings.Replace(two, "{version: 1, secret_ref: env:PORT49_KEY_NEVER_READ_CORE}",
 			"{version: 2, secret_ref: env:PORT49_KEY_NEVER_READ_CORE2}", 1), 4, nil, 0, "0 commands changed"},
 	} {

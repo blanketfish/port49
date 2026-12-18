@@ -116,6 +116,9 @@ file under a new version.
     file is back or the policy no longer names the version`). A restart would take the new bytes on that replica alone,
     leaving two replicas with two secrets for one version.
 
+**If a key leaked,** also take its `secret_ref` out of the policy's `keys:`. Otherwise an edit of `key_groups:` alone can give devices the
+leaked key again.
+
 ### Phase out the old version
 
 `retire_after` is the last day (UTC) an `accept` version admits a device. What happens at the deadline:

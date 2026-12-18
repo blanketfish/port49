@@ -6344,9 +6344,13 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
   `port49 revoke --principal`.
 - **The way back is free for 24 hours.** port49d remembers the key or transport a device had before each change that it took from a policy or an
   `inventory_file`, at a reload or a start, for 24 hours. A change back isn't counted. Once undone, the same change needs leave again. It
-  never applies to what the service's document changes, since a restored service may give devices the keys of its backup.
+  never applies to what the service's document changes, since a restored service may give devices the keys of its backup. A time further away
+  than 24 hours comes from a clock that was ahead, and isn't counted.
+- **An undo is said and alerted,** since it may undo a planned change by mistake, after the devices got the new key. The line says how to go
+  forward. Over the limit, the devices count in `port49_connection_changes_unconfirmed` until someone goes forward or allows the list by its ID, or
+  for 24 hours. Undoing what a start brought and nobody allowed isn't counted.
 - **A start refuses nothing.** It compares with the kept baseline (#86) by the same rules and says the changes over the limit.
-  `port49_start_connection_changes` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
+  `port49_connection_changes_unconfirmed` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
   list's ID in `inventory.allow_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
   Changes by the service's document count as at a reload. What the policy changed is what the saved policy of the last run (below) gives
   another key over the new inventory. Without that copy, a change is the policy's where the device's inventory record is the same.
@@ -6359,6 +6363,9 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - **It always starts.** A copy that is missing, isn't the one the record names, or doesn't load with today's keys and inventory isn't used. The start
   then takes the files on disk, says why, and `port49_start_took_refused_file` is 1 until another file is taken or the next start. A copy or record
   that can't be written is said once, and the old record is removed, so that it can't bring an older policy back.
+- Whoever can write as port49d's own user could plant a policy for the next start there, also where the policy file itself is read-only, as a
+  ConfigMap is. Accepted: the start says that it uses the copy, the refusal alert fires, and the real file is judged again within two reads.
+  A signature would not help, since its key would belong to the same user.
 - `port49-broker` judges its start by the bundle last judged and keeps no such copy. The service's document isn't covered: `state_dir` has the
   persisted one.
 - The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.

@@ -815,6 +815,9 @@ func printKeyMoves(w io.Writer, moves []bundle.KeyMove, acks []policy.Acknowledg
 			m.Text())
 		switch {
 		case m.Covers():
+			if n := len(m.Changes); m.Ack.Devices > 2*n {
+				what += fmt.Sprintf(". The entry allows %d devices, and this edit moves %d", m.Ack.Devices, n)
+			}
 			fmt.Fprintf(w, "keys (acknowledged: %s): %s\n", m.Ack.Reason, what)
 		case !tooMany:
 			fmt.Fprintf(w, "keys: %s\n", what)

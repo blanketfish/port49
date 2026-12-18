@@ -48,6 +48,11 @@ func KeyRefsOf(p *policy.Policy) map[string]KeyRefs {
 // wayBackFor is how long a device's earlier key may come back without anyone's leave (spec §10, decision 65).
 const wayBackFor = 24 * time.Hour
 
+// wayBackOpen is whether a way back that ends at until is open. One that ends later than it can comes from a clock that was ahead.
+func wayBackOpen(until, now time.Time) bool {
+	return now.Before(until) && !until.After(now.Add(wayBackFor))
+}
+
 // KeyBefore is the connection that a device had before a change that port49d took.
 type KeyBefore struct {
 	Connection string    `json:"connection"` // as in ConnectionChange
@@ -61,7 +66,7 @@ type KeysBefore map[string][]KeyBefore
 // wayBack is the place in b of the connection c gives back, under a policy whose key sets are is; -1 for none.
 func (b KeysBefore) wayBack(c ConnectionChange, is map[string]KeyRefs, now time.Time) int {
 	return slices.IndexFunc(b[c.Device], func(k KeyBefore) bool {
-		if !now.Before(k.Until) || (k.Connection == onTLS) != (c.To == onTLS) {
+		if !wayBackOpen(k.Until, now) || (k.Connection == onTLS) != (c.To == onTLS) {
 			return false
 		}
 		if len(k.Refs) == 0 { // TLS, or a copy that an older port49d saved without them
@@ -93,7 +98,7 @@ func (b KeysBefore) WaysBack(changes []ConnectionChange, new *policy.Policy, now
 func (b KeysBefore) After(changes []ConnectionChange, was map[string]KeyRefs, new *policy.Policy, now time.Time) KeysBefore {
 	out, is := KeysBefore{}, KeyRefsOf(new)
 	for device, ks := range b {
-		if ks = slices.DeleteFunc(slices.Clone(ks), func(k KeyBefore) bool { return !now.Before(k.Until) }); len(ks) > 0 {
+		if ks = slices.DeleteFunc(slices.Clone(ks), func(k KeyBefore) bool { return !wayBackOpen(k.Until, now) }); len(ks) > 0 {
 			out[device] = ks
 		}
 	}
@@ -110,15 +115,21 @@ func (b KeysBefore) After(changes []ConnectionChange, was map[string]KeyRefs, ne
 	return out
 }
 
-// StartChanges is the changes of keys and transports that a start brought and nobody has allowed yet. Acks is the policy's entries
-// at that start: only a later one lets them through.
-type StartChanges struct {
+// UnconfirmedChanges is the changes of keys and transports that port49d took without leave, at a start or as an undo, and nobody
+// has allowed yet. Acks is the policy's entries then: only a later one lets them through.
+type UnconfirmedChanges struct {
 	Changes []ConnectionChange      `json:"changes"`
 	Acks    []policy.Acknowledgment `json:"key_acknowledgments,omitempty"`
+	Until   time.Time               `json:"until,omitzero"` // zero has no end
+}
+
+// Over is whether the time of s is over. An end that is further away than it can be comes from a clock that was ahead.
+func (s UnconfirmedChanges) Over(now time.Time) bool {
+	return !s.Until.IsZero() && !wayBackOpen(s.Until, now)
 }
 
 // Left is the changes of s that are still in force under pol and that no later entry lets through.
-func (s StartChanges) Left(pol *policy.Policy) []ConnectionChange {
+func (s UnconfirmedChanges) Left(pol *policy.Policy) []ConnectionChange {
 	var left []ConnectionChange
 	for _, c := range s.Changes {
 		if hasConnection(pol, c.Device, c.To) {

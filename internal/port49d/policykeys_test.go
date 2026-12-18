@@ -60,7 +60,9 @@ func (rig *reloadRig) startAgain(t *testing.T, policyBody, inventory string) *re
 	return next
 }
 
-func startGauge(rig *reloadRig) float64 { return testutil.ToFloat64(rig.m.StartConnectionChanges) }
+func unconfirmed(rig *reloadRig) float64 {
+	return testutil.ToFloat64(rig.m.UnconfirmedConnectionChanges)
+}
 
 func TestAPolicyThatGivesManyDevicesAnotherKeyIsRefused(t *testing.T) {
 	rig := splitRig(t, sitePolicy, 20)
@@ -71,11 +73,12 @@ func TestAPolicyThatGivesManyDevicesAnotherKeyIsRefused(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || testutil.ToFloat64(rig.m.PolicyFileRefused) != 1 {
 		t.Fatalf("20 devices got another key: %s", out)
 	}
-	if n := strings.Count(out, "the new policy gives"); n != 1 {
+	if n := strings.Count(out, "The new one gives"); n != 1 {
 		t.Fatalf("said %d times: %s", n, out)
 	}
-	inOrder(t, out, "refused; still serving", "gives 20 devices another shared key, more than inventory.max_connection_changes (3): "+
-		"k → core (sw1, sw10, sw11, sw12, sw13 and 15 more)", "ends anyway once port49-broker has loaded it. ", "undo the edit of key_groups",
+	inOrder(t, out, "refused; still serving", "Logins go on with the previous policy", "gives 20 devices another shared key, more than inventory.max_connection_changes (3): "+
+		"k → core (sw1, sw10, sw11, sw12, sw13 and 15 more)", "ends anyway once port49-broker has loaded it, but for a session that is open on Junos only at logout. ", "undo the edit of key_groups",
+		"itself an undo",
 		`add {key_from: k, key_to: core, devices: 20, reason: "..."} under acknowledge: in the same edit`, "a restart of port49d")
 	if strings.Contains(out, "quarantines") {
 		t.Fatalf("no device is quarantined: %s", out)
@@ -92,7 +95,7 @@ func TestAPolicyThatGivesManyDevicesAnotherKeyIsRefused(t *testing.T) {
 
 func TestAnEntryThatDoesNotFitIsNamed(t *testing.T) {
 	for name, c := range map[string]struct{ before, after, want string }{
-		"too few devices": {sitePolicy, roomToCore(moveEntry(19, "planned")), "covers 19 devices, and this moves 20"},
+		"too few devices": {sitePolicy, roomToCore(moveEntry(19, "planned")), "covers 19 devices, and this moves 20. If that is meant, raise its devices to 20;"},
 		"one merge too early": {sitePolicy + "acknowledge: [" + moveEntry(20, "planned") + "]\n", roomToCore(moveEntry(20, "planned")),
 			"already in the policy before this edit, so it doesn't count"},
 	} {
@@ -126,8 +129,8 @@ func TestTheRefusalNamesTheDevicesThatThePolicyQuarantines(t *testing.T) {
 	rig := splitRig(t, sitePolicy, 20)
 	rig.write(t, lower)
 	rig.pollTwice()
-	inOrder(t, rig.out.String(), "the new policy gives 20 devices another shared key", "ends anyway once port49-broker has loaded it, except on the "+
-		"devices that it quarantines", "also quarantines 1 device (sw3)", "keep their old rights: end them with `port49 revoke --principal`")
+	inOrder(t, rig.out.String(), "The new one gives 20 devices another shared key", "ends anyway once port49-broker has loaded it", "The "+
+		"devices that it quarantines are an exception", "also quarantines 1 device (sw3)", "keep their old rights: end them with `port49 revoke --principal`")
 }
 
 func TestTheOldKeyComesBackWithoutLeaveForADay(t *testing.T) {
@@ -158,7 +161,7 @@ func TestTheOldKeyComesBackWithoutLeaveForADay(t *testing.T) {
 		if !c.back {
 			continue
 		}
-		if !strings.Contains(rig.out.String(), "20 devices have the shared key from before again") {
+		if !strings.Contains(rig.out.String(), "20 devices have the shared key or transport from before again") {
 			t.Errorf("%s: not said: %s", name, rig.out.String())
 		}
 		// Once undone, the same edit needs leave again.
@@ -174,15 +177,15 @@ func TestTheOldKeyComesBackWithoutLeaveForADay(t *testing.T) {
 func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 	room := siteFile(atSite("room", 1, 20)...)
 	rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
-	if rig.keyOf("sw1") != "core" || startGauge(rig) != 20 {
-		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+	if rig.keyOf("sw1") != "core" || unconfirmed(rig) != 20 {
+		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key or transport: key k → core: 20 devices",
 		"undo the edit: for 24 hours after it, port49d takes the old keys back without asking", "inventory.allow_changes: ", "send SIGHUP")
 	rig.write(t, sitePolicy)
 	rig.pollTwice()
-	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 {
-		t.Fatalf("gauge %v after the undo: %s", startGauge(rig), rig.out.String())
+	if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 0 {
+		t.Fatalf("gauge %v after the undo: %s", unconfirmed(rig), rig.out.String())
 	}
 }
 
@@ -190,39 +193,39 @@ func TestAStartsAlertEndsOnceSomeoneAllowsTheChange(t *testing.T) {
 	room := siteFile(atSite("room", 1, 20)...)
 	rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
 	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
-	if startGauge(rig) != 0 {
-		t.Errorf("gauge %v after the ID: %s", startGauge(rig), rig.out.String())
+	if unconfirmed(rig) != 0 {
+		t.Errorf("gauge %v after the ID: %s", unconfirmed(rig), rig.out.String())
 	}
 	rig = splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
 	rig.write(t, roomToCore(moveEntry(20, "planned")))
 	rig.pollTwice()
-	if startGauge(rig) != 0 {
-		t.Errorf("gauge %v after a new entry: %s", startGauge(rig), rig.out.String())
+	if unconfirmed(rig) != 0 {
+		t.Errorf("gauge %v after a new entry: %s", unconfirmed(rig), rig.out.String())
 	}
 }
 
 // An entry counts at a start only if the policy of the last run didn't have it.
 func TestAnEntryLeftBehindDoesNotSilenceALaterStart(t *testing.T) {
 	room, entry := siteFile(atSite("room", 1, 20)...), moveEntry(20, "planned")
-	if rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(entry), room); startGauge(rig) != 0 ||
+	if rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(entry), room); unconfirmed(rig) != 0 ||
 		strings.Contains(rig.out.String(), "keys: at a start of port49d") {
-		t.Errorf("a planned change was said: gauge %v: %s", startGauge(rig), rig.out.String())
+		t.Errorf("a planned change was said: gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
 	old := sitePolicy + "acknowledge: [" + entry + "]\n"
-	if rig := splitRig(t, old, 20).startAgain(t, roomToCore(entry), room); startGauge(rig) != 20 {
-		t.Errorf("an old entry silenced the start: gauge %v: %s", startGauge(rig), rig.out.String())
+	if rig := splitRig(t, old, 20).startAgain(t, roomToCore(entry), room); unconfirmed(rig) != 20 {
+		t.Errorf("an old entry silenced the start: gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
 }
 
 func TestAStartOnAWrongInventoryFileIsUndoneWithoutLeave(t *testing.T) {
 	core, room := siteFile(atSite("core", 1, 20)...), siteFile(atSite("room", 1, 20)...)
 	rig := splitRig(t, sitePolicy, 20).startAgain(t, sitePolicy, core)
-	if rig.keyOf("sw1") != "core" || startGauge(rig) != 20 {
-		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+	if rig.keyOf("sw1") != "core" || unconfirmed(rig) != 20 {
+		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
 	rig.writeInventory(t, room)
 	rig.pollTwice()
-	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 {
+	if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 0 {
 		t.Fatalf("the corrected file was refused: %s", rig.out.String())
 	}
 	rig.writeInventory(t, core)
@@ -274,7 +277,7 @@ func TestThePolicysAndTheInventorysChangesAreOneCount(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || rig.keyOf("sw3") != "core" {
 		t.Fatalf("four changes went through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "refused together", "the new policy and the new inventory together give 4 devices another shared key or transport, "+
+	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another shared key or transport, "+
 		"more than inventory.max_connection_changes (3). The policy: k → core (sw1, sw2). The inventory: key core → k: 2 devices",
 		"add {key_from: k, key_to: core, devices: 2,")
 	if strings.Contains(rig.out.String(), "allow_changes") {
@@ -306,15 +309,51 @@ func TestTheBaselineHoldsNoSecret(t *testing.T) {
 	}
 }
 
-// Someone undoes a planned change while port49d is down. That start gives the old keys back, so there is nothing to say.
-func TestAStartThatUndoesAChangeSaysNothing(t *testing.T) {
-	rig := splitRig(t, sitePolicy, 20)
-	rig.write(t, roomToCore(moveEntry(20, "planned")))
+// A planned change was undone, perhaps by mistake: the devices may have the new key already. The line says how to go forward, and
+// the alert stays until someone does, allows the undo, or a day is over.
+func TestAnUndoneChangeIsSaidAndAlerted(t *testing.T) {
+	planned := roomToCore(moveEntry(20, "planned"))
+	undone := func(t *testing.T, down bool) *reloadRig {
+		rig := splitRig(t, sitePolicy, 20)
+		rig.write(t, planned)
+		rig.pollTwice()
+		rig.now = rig.now.Add(5 * time.Hour)
+		if down {
+			rig = rig.startAgain(t, sitePolicy, siteFile(atSite("room", 1, 20)...))
+		} else {
+			rig.write(t, sitePolicy)
+			rig.pollTwice()
+		}
+		if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 20 {
+			t.Fatalf("down %t: gauge %v: %s", down, unconfirmed(rig), rig.out.String())
+		}
+		inOrder(t, rig.out.String(), "policy: 20 devices have the shared key or transport from before again: key core → k: 20 devices",
+			"their logins fail now", "put the policy file from before this one back", `add {key_from: k, key_to: core, devices: 20, reason: "..."}`,
+			"set inventory.allow_changes: ")
+		return rig
+	}
+	rig := undone(t, true)
+	rig.write(t, planned)
 	rig.pollTwice()
-	rig.now = rig.now.Add(time.Hour)
-	rig = rig.startAgain(t, sitePolicy, siteFile(atSite("room", 1, 20)...))
-	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 || strings.Contains(rig.out.String(), "keys: at a start of port49d") {
-		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+	if rig.keyOf("sw1") != "core" || unconfirmed(rig) != 0 {
+		t.Errorf("gauge %v after going forward: %s", unconfirmed(rig), rig.out.String())
+	}
+
+	rig = undone(t, false)
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if unconfirmed(rig) != 0 {
+		t.Errorf("gauge %v after the ID: %s", unconfirmed(rig), rig.out.String())
+	}
+
+	// Another restart doesn't end it, a day does.
+	rig = undone(t, false).startAgain(t, sitePolicy, siteFile(atSite("room", 1, 20)...))
+	if unconfirmed(rig) != 20 {
+		t.Errorf("gauge %v after a restart: %s", unconfirmed(rig), rig.out.String())
+	}
+	rig.now = rig.now.Add(25 * time.Hour)
+	rig.pollTwice()
+	if unconfirmed(rig) != 0 {
+		t.Errorf("gauge %v a day later", unconfirmed(rig))
 	}
 }
 
@@ -330,7 +369,7 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 	}{
 		"the inventory alone is over": {1, 50, []string{"gives 50 devices another shared key", "restored from an older copy", "`port49 inventory sync --dry-run`",
 			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, gives 1 device another shared key too"}},
-		"the policy alone is over": {4, 2, []string{"the new policy gives 4 devices another shared key", "restored from an older copy",
+		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another shared key", "restored from an older copy",
 			"`port49 inventory sync --dry-run` before"}},
 		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49 inventory sync --dry-run` before"}},
 	} {
@@ -387,7 +426,7 @@ func TestChangesThatNobodyCanAssignAreCounted(t *testing.T) {
 		!strings.Contains(err.Error(), "can't tell which of the two") || strings.Contains(err.Error(), "different policies") {
 		t.Fatalf("%v", err)
 	}
-	if _, err := rig.r.connections(old, pol, pol, doc); err == nil || !strings.Contains(err.Error(), "the new policy gives 50 devices") {
+	if _, err := rig.r.connections(old, pol, pol, doc); err == nil || !strings.Contains(err.Error(), "The new one gives 50 devices") {
 		t.Fatalf("with the old inventory: %v", err)
 	}
 }
@@ -420,7 +459,7 @@ func TestAStartKnowsThePolicysChangeWhateverTheInventoryChanged(t *testing.T) {
 		}
 		rig.with(func() { rig.r.keepBaseline(bundle.BaselineOf(rig.b.Policy.Load(), rig.now)) }) // as the last run left it
 		next.diffAtStart()
-		if got := startGauge(next); got != c.want {
+		if got := unconfirmed(next); got != c.want {
 			t.Errorf("%s: gauge %v, want %v: %s", name, got, c.want, next.out.String())
 		}
 		if back := len(next.r.keysBefore["sw1"]) > 0; back != (c.want > 0) {
@@ -435,17 +474,17 @@ func TestAnotherRestartDoesNotEndTheAlert(t *testing.T) {
 	rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
 	for range 2 {
 		rig = rig.startAgain(t, roomToCore(), room)
-		if startGauge(rig) != 20 || !strings.Contains(rig.out.String(), "keys: at a start of port49d, 20 devices") {
-			t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+		if unconfirmed(rig) != 20 || !strings.Contains(rig.out.String(), "keys: at a start of port49d, 20 devices") {
+			t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 		}
 	}
 	// An entry merged while port49d is down allows it.
-	if next := rig.startAgain(t, roomToCore(moveEntry(20, "planned")), room); startGauge(next) != 0 {
-		t.Fatalf("gauge %v after an entry: %s", startGauge(next), next.out.String())
+	if next := rig.startAgain(t, roomToCore(moveEntry(20, "planned")), room); unconfirmed(next) != 0 {
+		t.Fatalf("gauge %v after an entry: %s", unconfirmed(next), next.out.String())
 	}
 	rig = splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
 	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
-	if next := rig.startAgain(t, roomToCore(), room); startGauge(next) != 0 {
-		t.Fatalf("gauge %v, though it was allowed before the restart: %s", startGauge(next), next.out.String())
+	if next := rig.startAgain(t, roomToCore(), room); unconfirmed(next) != 0 {
+		t.Fatalf("gauge %v, though it was allowed before the restart: %s", unconfirmed(next), next.out.String())
 	}
 }

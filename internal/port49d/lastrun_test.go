@@ -47,7 +47,7 @@ func TestARestartDoesNotTakeThePolicyThatPort49dRefused(t *testing.T) {
 		cfg.Policy.File+" ("+engine.HashOf([]byte(roomToCore()))+")", "takes it without a restart",
 		"The reason then: ", "gives 5 devices another shared key", "under acknowledge:")
 	waitMetric(t, out, "port49_policy_file_refused 1")
-	waitMetric(t, out, "port49_start_connection_changes 0")
+	waitMetric(t, out, "port49_connection_changes_unconfirmed 0")
 
 	// The corrected file goes in without a restart, and the next start has nothing to say.
 	writePolicyFile(t, cfg.Policy.File, roomToCore(moveEntry(5, "planned")))

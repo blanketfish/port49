@@ -38,8 +38,10 @@ All three deployments ([systemd](systemd/install.md), [containers](containers/in
 
 Each etcd cluster has its own snapshot: the directory's, and each region's session etcd. The configuration,
 the policy and the secrets are not on this list: they are in your configuration management and your
-secrets manager. Two cautions:
+secrets manager. Three cautions:
 
+- **Protect port49d's spool directory like the policy file.** Whoever can write there as port49d's user can decide which policy port49d uses at its
+  next start. port49d doesn't use copies that another user owns or can write.
 - **A backup is only restorable while every key that sealed its records is kept.** Every record inside an
   etcd snapshot, a Velero backup or an enrollments export stays sealed under the `encryption:` key that was
   current when it was written. An enrollments export keeps each record's own seal and seals only its

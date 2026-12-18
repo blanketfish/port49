@@ -38,6 +38,11 @@ func TestEachKeyOfTheLastDayMayComeBack(t *testing.T) {
 	if len(b["sw1"]) != 1 || b["sw1"][0].Connection != "key room" {
 		t.Errorf("after the undo: %+v", b)
 	}
+	// Taken while the clock was a year ahead, it is no way back.
+	ahead := KeysBefore{}.After(ConnectionChanges(room, core, t0), KeyRefsOf(room), core, t0.AddDate(1, 0, 0))
+	if back, _ := ahead.WaysBack(ConnectionChanges(core, room, t0), room, t0); len(back) != 0 {
+		t.Errorf("a clock that was ahead opens the way back: %+v", ahead)
+	}
 	if b = b.After(nil, nil, core, t25); len(b) != 0 {
 		t.Errorf("not forgotten: %+v", b)
 	}

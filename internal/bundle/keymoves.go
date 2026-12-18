@@ -73,18 +73,22 @@ func Uncovered(moves []KeyMove) []ConnectionChange {
 	return out
 }
 
+// Entry is the acknowledge: entry for m.
+func (m KeyMove) Entry() string {
+	return fmt.Sprintf("{key_from: %s, key_to: %s, devices: %d, reason: \"...\"}", m.From, m.To, len(m.Changes))
+}
+
 // Remedy is how the author lets m through, or why its entry doesn't.
 func (m KeyMove) Remedy() string {
 	switch {
 	case m.Ack == nil:
-		return fmt.Sprintf("If it is meant, add {key_from: %s, key_to: %s, devices: %d, reason: \"...\"} under acknowledge: in the "+
-			"same edit", m.From, m.To, len(m.Changes))
+		return fmt.Sprintf("If it is meant, add %s under acknowledge: in the same edit", m.Entry())
 	case m.Seen:
 		return fmt.Sprintf("The entry for %s → %s under acknowledge: is already in the policy before this edit, so it doesn't count. "+
 			"If the move is meant, change the entry, for example its reason, in the same edit", m.From, m.To)
 	}
-	return fmt.Sprintf("The entry for %s → %s under acknowledge: covers %s, and this moves %d. If that is meant, raise its devices:",
-		m.From, m.To, deviceCount(m.Ack.Devices), len(m.Changes))
+	return fmt.Sprintf("The entry for %s → %s under acknowledge: covers %s, and this moves %d. If that is meant, raise its devices to %d",
+		m.From, m.To, deviceCount(m.Ack.Devices), len(m.Changes), len(m.Changes))
 }
 
 // DroppedVersion is a key set whose current version a policy edit takes away at once, and how many devices use the set.

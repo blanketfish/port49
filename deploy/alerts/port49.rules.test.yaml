@@ -1533,24 +1533,24 @@ tests:
       - {series: "port49_inventory_file_refused{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_inventory_file_refused, exp_alerts: []}
-  # port49_start_connection_changes
+  # port49_connection_changes_unconfirmed
   - interval: 1m
     input_series:
-      - {series: "port49_start_connection_changes{instance=\"a\"}", values: "412+0x30"}
+      - {series: "port49_connection_changes_unconfirmed{instance=\"a\"}", values: "412+0x30"}
     alert_rule_test:
-      - {eval_time: 4m, alertname: port49_start_connection_changes, exp_alerts: []}
+      - {eval_time: 4m, alertname: port49_connection_changes_unconfirmed, exp_alerts: []}
       - eval_time: 10m
-        alertname: port49_start_connection_changes
+        alertname: port49_connection_changes_unconfirmed
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "When port49d started, many devices got another shared key or moved between TCP and TLS, because the policy or the inventory had changed. Their logins through port49 fail until the devices match. The log lists them. If nobody planned it, undo the edit: for 24 hours port49d takes the old policy or inventory file back without asking. If it is planned, change the devices, then set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert."
-              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_connection_changes"
+              summary: "Many devices got another shared key or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_connection_changes_unconfirmed"
   - interval: 1m
     input_series:
-      - {series: "port49_start_connection_changes{instance=\"a\"}", values: "0+0x30"}
+      - {series: "port49_connection_changes_unconfirmed{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
-      - {eval_time: 10m, alertname: port49_start_connection_changes, exp_alerts: []}
+      - {eval_time: 10m, alertname: port49_connection_changes_unconfirmed, exp_alerts: []}
   # port49_start_took_refused_file
   - interval: 1m
     input_series:

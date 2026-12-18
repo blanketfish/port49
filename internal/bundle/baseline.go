@@ -29,7 +29,8 @@ type Baseline struct {
 	KeySets    map[string]KeyRefs      `json:"key_sets,omitempty"`
 	KeyAcks    []policy.Acknowledgment `json:"key_acknowledgments,omitempty"`
 	KeysBefore KeysBefore              `json:"keys_before,omitempty"`
-	AtStart    StartChanges            `json:"start_changes,omitzero"`
+	AtStart    UnconfirmedChanges      `json:"start_changes,omitzero"`
+	Undone     UnconfirmedChanges      `json:"undone_changes,omitzero"`
 	Policy     string                  `json:"policy,omitempty"` // the policy file's sha256
 }
 
