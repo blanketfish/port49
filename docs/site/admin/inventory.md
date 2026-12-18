@@ -57,6 +57,10 @@ file until the service answers. They compare its first inventory with them, unde
 the old devices and raise `port49_inventory_bundle_refused`. The log names the devices and says how to allow the change. On
 a first installation there is nothing to compare, and the service's inventory applies at once.
 
+The move is done when `port49_inventory_bundle_sequence` is above 0 on port49d and on the broker. Until then, a device that you
+remove in NetBox or Nautobot stays in port49. If you allow a change by its ID, set it in `port49d.yaml` and in `port49-broker.yaml`: both check the
+same list.
+
 port49d takes exactly one: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at
 start. Both need a policy: the bundle port49d serves is built from the inventory and the policy together.
 

@@ -1583,6 +1583,24 @@ tests:
       - {series: "port49_start_took_refused_file{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_start_took_refused_file, exp_alerts: []}
+  # port49_start_took_unchecked_inventory
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_unchecked_inventory{instance=\"a\"}", values: "1+0x30"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: port49_start_took_unchecked_inventory, exp_alerts: []}
+      - eval_time: 10m
+        alertname: port49_start_took_unchecked_inventory
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. The alert ends at the next start."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_unchecked_inventory"
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_unchecked_inventory{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: port49_start_took_unchecked_inventory, exp_alerts: []}
   # port49_inventory_mirror_behind
   - interval: 1m
     input_series:

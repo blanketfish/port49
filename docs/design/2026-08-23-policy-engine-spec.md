@@ -6409,10 +6409,11 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - **The first inventory from the service is compared with the `inventory_file` before it** (decision 68, #177). The service has nothing earlier to
   compare it with. port49d keeps the file in force as above, and `port49-broker` keeps it too, with its record, in `broker.state_dir`. A start
   with `inventory.service` whose last run used a file goes on with that file, whatever copies `state_dir` and `mirror_dir` hold, and doesn't wait for the service. The service's document then has to
-  pass `max_removed_percent`, and in port49d `max_connection_changes` whatever its `policy_sha256`, like a reload. Refused, the file stays in force, also over restarts,
+  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `allow_changes` fits both:
+  it uses no key, but it sends the address with the token, and `port49 ssh` connects there. Refused, the file stays in force, also over restarts,
   `port49_inventory_bundle_refused` is 1, and the line names the reason, the missing devices and how to allow it. Once a document is in force, the
-  record of the file goes. Without a record, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
-  the policy, the start takes the service's inventory, says that it was not compared, and port49d counts changes of keys from its baseline in
+  record of the file goes. Without a record and without a baseline, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
+  the policy, or there is a baseline but neither a record nor a copy in `state_dir`, the start takes the service's inventory, says that it was not compared, sets `port49_start_took_unchecked_inventory` to 1 until the next start (a ticket), and port49d counts changes of keys from its baseline in
   `port49_connection_changes_unconfirmed`.
 - The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.
 

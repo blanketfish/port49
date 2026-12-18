@@ -1781,6 +1781,7 @@ func redactedLine(err error, pols []*policy.Policy) string {
 func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
+		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},
 	} {
 		line = strings.ReplaceAll(line, r[0], r[1])

@@ -911,22 +911,16 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		return Config{}, err
 	}
 	for _, k := range []struct {
-		key    string
-		set    bool
-		broker bool // port49-broker reads it
+		key string
+		set bool
 	}{
-		{"inventory.max_removed_percent", f.InventoryOpts.MaxRemovedPercent != nil, true},
-		{"inventory.max_connection_changes", f.InventoryOpts.MaxConnectionChanges != nil, false},
-		{"inventory.allow_changes", f.InventoryOpts.AllowChanges != nil, false},
+		{"inventory.max_removed_percent", f.InventoryOpts.MaxRemovedPercent != nil},
+		{"inventory.max_connection_changes", f.InventoryOpts.MaxConnectionChanges != nil},
+		{"inventory.allow_changes", f.InventoryOpts.AllowChanges != nil},
 	} {
-		switch {
-		case !k.set:
-		case role == RoleDaemon && !hasPolicy:
+		if k.set && role == RoleDaemon && !hasPolicy {
 			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+
 				"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
-		case role != RoleDaemon && !k.broker:
-			c.Notices = append(c.Notices, k.key+" does nothing in port49-broker.yaml: only port49d checks a change of a "+
-				"device's key or transport; set it in port49d.yaml")
 		}
 	}
 	if f.Session.CeilingWarning != nil {

@@ -283,6 +283,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
 | `port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
+| `port49_start_took_unchecked_inventory` | gauge |  | 1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start. | [port49_start_took_unchecked_inventory](alerts.md#port49_start_took_unchecked_inventory) |
 
 ## store
 

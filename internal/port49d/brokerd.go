@@ -548,7 +548,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		}
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
 		moved, ok, err := lastFile(cfg)
-		sayMoved(cfg, moved, ok, err)
+		sayMoved(cfg, moved, ok, err, m)
 		if onFile = ok; onFile {
 			cfg.Inventory, inventoryRaw, inventoryAtStart = moved.inv, moved.raw, moved.version
 			inventoryFrom = "the inventory of the last run"

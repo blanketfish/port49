@@ -4,6 +4,7 @@ package port49d
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,9 +38,9 @@ func movedRig(t *testing.T, role config.Role) *serviceRig {
 func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnRemovedDevices(t *testing.T) {
 	for _, role := range []config.Role{config.RoleDaemon, config.RoleBroker} {
 		rig := movedRig(t, role)
-		proc, file := procOf(rig.r.cfg), "port49d.yaml"
+		proc, file, goesOn := procOf(rig.r.cfg), "port49d.yaml", "Logins go on as before"
 		if role == config.RoleBroker {
-			file = "port49-broker.yaml"
+			file, goesOn = "port49-broker.yaml", "It goes on issuing tokens for them"
 		}
 		rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("room", 1, 16)...))
 		out := rig.out.String()
@@ -49,7 +50,7 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnRemovedDevices(t *test
 		if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 			t.Errorf("%s: no alert", proc)
 		}
-		inOrder(t, out, proc+" doesn't take the first inventory from port49-inventory", "Logins go on as before", "stolen device",
+		inOrder(t, out, proc+" doesn't take the first inventory from port49-inventory", goesOn, "stolen device",
 			"removes 4 of 20 devices", "raise inventory.max_removed_percent in "+file, "Not in the new inventory, perhaps under another name: sw17, sw18, sw19, sw20.",
 			"lower it again")
 		rig.sighupWith(t, "max_removed_percent: 20")
@@ -76,6 +77,57 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnKeys(t *testing.T) {
 	rig.receive(rig.doc(t, 2, sitePolicy, 0, atSite("room", 1, 20)...))
 	if rig.keyOf("sw1") != "k" {
 		t.Fatalf("port49d counts what the service counted: %s", rig.out.String())
+	}
+}
+
+// The broker sends the address with the token, and `port49 ssh` connects there. One ID fits both processes.
+func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnAddressesInBoth(t *testing.T) {
+	devices := atSite("room", 1, 20)
+	for i := range 10 {
+		devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 7, byte(i + 1)})}
+	}
+	ids := map[string]bool{}
+	for _, role := range []config.Role{config.RoleDaemon, config.RoleBroker} {
+		rig := movedRig(t, role)
+		proc := procOf(rig.r.cfg)
+		first := func() string {
+			d, _ := rig.b.Policy.Load().Admitted("sw1")
+			return d.Device.Addresses[0].String()
+		}
+		rig.receive(rig.doc(t, 1, sitePolicy, 0, devices...))
+		out := rig.out.String()
+		if first() != "10.0.0.1" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
+			t.Fatalf("%s took ten other addresses: %s", proc, out)
+		}
+		inOrder(t, out, "doesn't take the first inventory", "gives 10 devices another shared key, transport or address",
+			"set inventory.allow_changes: ", " in "+proc+".yaml and send SIGHUP")
+		id := rig.idSaid(t)
+		ids[id] = true
+		rig.sighupWith(t, "allow_changes: "+id)
+		if first() != "10.0.7.1" || !strings.Contains(rig.out.String(), "inventory.allow_changes "+id+" lets this change through") {
+			t.Fatalf("%s: not allowed by its ID: %s", proc, rig.out.String())
+		}
+		// From then on the service counts, and the broker doesn't.
+		rig.receive(rig.doc(t, 2, sitePolicy, 0, atSite("room", 1, 20)...))
+		if first() != "10.0.0.1" {
+			t.Fatalf("%s counts what the service counted: %s", proc, rig.out.String())
+		}
+	}
+	if len(ids) != 1 {
+		t.Errorf("the IDs differ: %v", ids)
+	}
+}
+
+// Left from an earlier time with the service, it would make the next start distrust a service that is in order.
+func TestTheFirstInventoryForgetsThatTheSequenceOnceWentBack(t *testing.T) {
+	rig := movedRig(t, config.RoleDaemon)
+	dir := rig.r.cfg.InventoryService.StateDir
+	if err := writeWentBack(dir, 7); err != nil {
+		t.Fatal(err)
+	}
+	rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("room", 1, 20)...))
+	if seq, err := readWentBack(dir, 1); rig.r.onFile || seq != 0 || err != nil {
+		t.Fatalf("%d %v: %s", seq, err, rig.out.String())
 	}
 }
 
@@ -162,6 +214,14 @@ func liveOf(t *testing.T, cfg config.Config) *policy.Live {
 // What the next start compares the service's first inventory with, for port49d and the broker.
 func TestWhatAMoveComparesWith(t *testing.T) {
 	five := siteFile(atSite("room", 1, 5)...)
+	touch := func(path string) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, c := range map[string]struct {
 		then func(cfg config.Config)
 		ok   bool
@@ -170,6 +230,13 @@ func TestWhatAMoveComparesWith(t *testing.T) {
 		"the last file": {func(config.Config) {}, true, ""},
 		// A first installation: nothing to compare with, and nothing to say.
 		"no last run": {func(cfg config.Config) { os.Remove(lastRunPath(cfg)) }, false, ""},
+		// A full disk: keepLastRun removes a record that it can't write.
+		"no record of the last run": {func(cfg config.Config) { os.Remove(lastRunPath(cfg)); touch(baselinePath(cfg)) }, false, "no record of it"},
+		"no record but a copy from the service": {func(cfg config.Config) {
+			os.Remove(lastRunPath(cfg))
+			touch(baselinePath(cfg))
+			touch(filepath.Join(cfg.InventoryService.StateDir, persistedName))
+		}, false, ""},
 		"the last run used the service": {func(cfg config.Config) {
 			r := &reloader{cfg: cfg, proc: procOf(cfg), live: liveOf(t, cfg), lastRun: &lastRunKeeper{cfg: cfg}}
 			r.cfg.InventoryService = &config.InventoryServiceConfig{}
@@ -195,6 +262,7 @@ func TestWhatAMoveComparesWith(t *testing.T) {
 				if _, err := os.Stat(lastPolicyPath(cfg)); (err == nil) == (role == config.RoleBroker) {
 					t.Errorf("the policy's copy: %v", err)
 				}
+				cfg.InventoryService = &config.InventoryServiceConfig{URL: "https://inv.test:8443", StateDir: filepath.Join(safeDir(t), "inventory")}
 				c.then(cfg)
 				f, ok, err := lastFile(cfg)
 				if ok != c.ok || (err != nil) != (c.err != "") || err != nil && !strings.Contains(err.Error(), c.err) {
@@ -203,9 +271,12 @@ func TestWhatAMoveComparesWith(t *testing.T) {
 				if ok && len(f.inv.Devices) != 5 {
 					t.Fatalf("%+v", f.inv)
 				}
-				cfg.InventoryService = &config.InventoryServiceConfig{URL: "https://inv.test:8443"}
 				out := captureStderr(t)
-				sayMoved(cfg, f, ok, err)
+				m := testMetrics()
+				sayMoved(cfg, f, ok, err, m)
+				if got := testutil.ToFloat64(m.StartTookUncheckedInventory); (got == 1) != (err != nil) {
+					t.Errorf("port49_start_took_unchecked_inventory is %v", got)
+				}
 				if quiet := !ok && err == nil; quiet != (out.String() == "") {
 					t.Fatalf("said %q", out.String())
 				}

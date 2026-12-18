@@ -967,7 +967,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// wait lasts. The reloader dates it from the document it starts from.
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
 		moved, onFile, movedErr = lastFile(cfg)
-		sayMoved(cfg, moved, onFile, movedErr)
+		sayMoved(cfg, moved, onFile, movedErr, m)
 	}
 	if onFile {
 		useStart([]admission.Inventory{moved.inv})

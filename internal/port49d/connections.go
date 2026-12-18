@@ -106,7 +106,14 @@ type keyChangesTaken struct {
 // inventory_file.
 func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {
 	if r.procName() == "port49-broker" {
-		return keyChangesTaken{}, nil // it serves no device
+		// It serves no device, but it sends the address with the token, and `port49 ssh` connects there. Nobody has counted the first
+		// inventory after an inventory_file. The list is port49d's, so that one ID lets it through in both.
+		if doc == nil || !r.onFile {
+			return keyChangesTaken{}, nil
+		}
+		_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
+		allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, distrust{service: true, first: true})
+		return keyChangesTaken{allowed: allowed}, err
 	}
 	t, err := r.judgeConnections(old, base, pol, doc)
 	if base == pol { // the policy alone moves no address
@@ -277,6 +284,9 @@ func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMo
 // tookConnections remembers the keys that old gave the devices of t, now that pol is in force, and says what the policy changed.
 func (r *reloader) tookConnections(t keyChangesTaken, old, pol *policy.Policy, now time.Time) {
 	if r.procName() == "port49-broker" {
+		if t.allowed != "" {
+			r.sayf("%s\n", t.allowed)
+		}
 		return
 	}
 	r.keysBefore = r.keysBefore.After(t.kept, bundle.BeforeOf(old, r.cfg.InventoryService == nil), pol, now)

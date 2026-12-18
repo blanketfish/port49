@@ -519,6 +519,13 @@ groups:
         annotations:
           summary: "port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_refused_file"
+      - alert: port49_start_took_unchecked_inventory
+        expr: "port49_start_took_unchecked_inventory == 1"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. The alert ends at the next start."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_unchecked_inventory"
       - alert: port49_inventory_mirror_behind
         expr: "port49_inventory_mirror_behind == 1"
         for: 10m
