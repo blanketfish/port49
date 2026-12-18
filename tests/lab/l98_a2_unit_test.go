@@ -1,141 +1,130 @@
 package lab
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
 
-// The back-out proposed for EOS is made from the file's own lines: command authorization first (so the session is never left
-// without rights while its commands are still being asked of port49), then accounting, the two logins, the group, the servers
-// and the pinned source. No key is typed, and the children of the group go with the group.
-func TestL98EOSAAABackOutIsTheFilesLinesUndoneAuthorizationFirst(t *testing.T) {
+// The back-out proposed for EOS is the exact reverse of the new paste order (l98OrderDFor), one `no` per top-level line, no
+// key typed. A break-glass login after any line is then in a configuration the paste itself passes through.
+func TestL98EOSAAABackOutIsTheReverseOfTheNewPasteOrder(t *testing.T) {
 	lines := l98Rendered(t, "arista_eos")
+	d, err := l98OrderDFor(lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heads []string
+	for _, b := range l98Blocks(d) {
+		h := b[0]
+		if i := strings.Index(h, " key "); i >= 0 {
+			h = h[:i]
+		}
+		heads = append(heads, "no "+h)
+	}
+	slices.Reverse(heads)
 	got := l98EOSAAABackOut(lines)
-	if len(got) != 10 {
-		t.Fatalf("%d lines: %q", len(got), got)
+	if !slices.Equal(got, heads) {
+		t.Fatalf("not the reverse of the paste order:\n got  %q\n want %q", got, heads)
 	}
-	order := []string{
-		"no aaa authorization commands all default group port49 local",
-		"no aaa authorization exec default group port49 local",
-		"no aaa accounting commands all default start-stop group port49",
-		"no aaa accounting exec default start-stop group port49",
-		"no aaa authentication enable default group port49",
-		"no aaa authentication login default group port49 local",
-		"no aaa group server tacacs+ port49",
-	}
-	for i, want := range order {
-		if got[i] != want {
-			t.Errorf("line %d is %q, want %q", i+1, got[i], want)
-		}
-	}
-	for _, ln := range got[7:9] {
-		if !strings.HasPrefix(ln, "no tacacs-server host ") || strings.Contains(ln, " key ") {
-			t.Errorf("a server line is %q", ln)
-		}
-	}
-	if !strings.HasPrefix(got[9], "no ip tacacs vrf ") {
-		t.Errorf("the last line is %q", got[9])
-	}
-	// Every AAA line of the file is undone by one of them.
-	for _, ln := range lines {
-		if strings.HasPrefix(ln, "aaa authorization ") && !l98Has(got, "no "+ln) {
-			t.Errorf("%q is not undone", ln)
-		}
-	}
-}
-
-func l98Has(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
-// The read-back after the back-out looks for each of the file's lines, key lines included (a key is shown hashed): any that is
-// still there is named.
-func TestL98AAAStillShown(t *testing.T) {
-	lines := l98Rendered(t, "arista_eos")
-	config := "hostname leaf1\n!\n"
-	if got := l98AAAStillShown(config, lines); len(got) != 0 {
-		t.Errorf("an empty config still shows %q", got)
-	}
-	config += "aaa authorization exec default group port49 local\ntacacs-server host 172.100.100.1 key 7 " + l98Fresh(t) + "\n"
-	got := l98AAAStillShown(config, lines)
-	if len(got) != 2 || !strings.HasPrefix(got[0], "tacacs-server host ") || got[1] != "aaa authorization exec default group port49 local" {
-		t.Errorf("%q", got)
-	}
-}
-
-// A2 on EOS is graded in two steps: the two console lines (turned on, read back as on, turned off, read back as gone), then the
-// back-out. The word "back-out" is only for the second.
-func TestL98A2OnEOSGradesTwoStepsAndOnlyTheSecondIsABackOut(t *testing.T) {
-	line := func(txt string) l98Line { return l98Line{Text: txt, Verdict: "accepted"} }
-	o := l98Obs{
-		ID: "A2", Platform: "eos", Port49d: "running", Inventory: "out", StateOK: true, Want: 4, MidReadBack: "all", ReadBack: "all",
-		Lines:        []l98Line{line("aaa authentication login console local"), line("aaa authentication enable console local"), line("no aaa authentication enable console local"), line("no aaa authentication login console local")},
-		BackOutWant:  10,
-		BackOutLines: make([]l98Line, 10),
-		BackOutRead:  "all",
-		AfterSSH:     "config", AfterConsole: "config",
-	}
-	for i := range o.BackOutLines {
-		o.BackOutLines[i] = line("no x")
-	}
-	run := l98Run{Platform: "eos", Cells: []l98Obs{l98PassingControl("eos"), o}}
-	c := gradeL98Cell(o, run)
-	if c.Outcome != "PASS" {
-		t.Fatalf("%s %s %s", c.Outcome, c.How, c.Why)
-	}
-	for _, want := range []string{
-		"step 1: the two console lines were turned on, read back as on, then taken off, the enable line first, and read back as gone",
-		"step 2, the back-out (a proposal for the reference config, not in the shipped file or README): 10 lines were accepted and none of the file's lines is in the config",
-		"break-glass reached configuration mode over SSH and on the console",
+	// The spelled-out order, so a change of the paste order is a deliberate edit of this test too.
+	for i, prefix := range []string{
+		"no aaa authorization commands all ", "no aaa accounting ", "no aaa accounting ", "no aaa authentication enable ",
+		"no aaa authorization exec ", "no aaa authentication login ", "no aaa group server tacacs+ ", "no tacacs-server host ",
+		"no tacacs-server host ", "no ip tacacs ",
 	} {
-		if !strings.Contains(c.How, want) {
-			t.Errorf("no %q in %q", want, c.How)
+		if i >= len(got) || !strings.HasPrefix(got[i], prefix) {
+			t.Errorf("line %d is %q, want it to start %q", i+1, got[i], prefix)
 		}
 	}
-	// "back-out" is not said of step 1.
-	if i := strings.Index(c.How, "step 2"); strings.Contains(c.How[:i], "back-out") {
-		t.Errorf("step 1 is called a back-out: %q", c.How)
+	for _, ln := range got {
+		if strings.Contains(ln, " key ") {
+			t.Errorf("a key is typed: %q", ln)
+		}
 	}
-	if strings.Contains(c.How, "every back-out line") {
-		t.Errorf("the old sentence is back: %q", c.How)
-	}
+}
 
-	refused := o
-	refused.BackOutLines = append([]l98Line(nil), o.BackOutLines...)
-	refused.BackOutLines[3] = l98Line{N: 4, Text: "no aaa accounting exec default start-stop group port49", Verdict: "refused", Said: "% Invalid input"}
-	if c := gradeL98Cell(refused, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "no aaa accounting exec") {
-		t.Errorf("a refused back-out line: %s %s %s", c.Outcome, c.How, c.Why)
+// The read-back after the back-out fails on any line that starts `aaa `, `tacacs-server` or `ip tacacs`, not only on the file's
+// own lines: the switch had none before. A key is not repeated.
+func TestL98AAAStillShown(t *testing.T) {
+	config := "hostname leaf1\n!\n"
+	if got := l98AAAStillShown(config); len(got) != 0 {
+		t.Errorf("a config with none of them shows %q", got)
 	}
-	still := o
-	still.BackOutRead, still.BackOutStill = "missing", []string{"aaa authorization exec default group port49 local"}
-	if c := gradeL98Cell(still, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "aaa authorization exec") {
-		t.Errorf("a line still in the config: %s %s %s", c.Outcome, c.How, c.Why)
-	}
-	locked := o
-	locked.AfterConsole = "refused"
-	if c := gradeL98Cell(locked, run); c.Outcome != "FAIL" || !strings.Contains(c.How, "console") {
-		t.Errorf("no way in afterwards: %s %s %s", c.Outcome, c.How, c.Why)
-	}
-	unread := o
-	unread.AfterSSH = "unknown"
-	if c := gradeL98Cell(unread, run); c.Outcome != l96NotMeasured {
-		t.Errorf("an unread login: %s", c.Outcome)
-	}
-	// IOS XE keeps its sentence, and neither step is there.
-	xe := l98Obs{ID: "A2", Platform: "iosxe", Port49d: "running", Inventory: "out", StateOK: true, Want: 1, ReadBack: "all", Lines: []l98Line{line("no x")}}
-	xrun := l98Run{Platform: "iosxe", Cells: []l98Obs{l98PassingControl("iosxe"), xe}}
-	if c := gradeL98Cell(xe, xrun); c.Outcome != "PASS" || !strings.Contains(c.How, "every back-out line was accepted and reads back as gone") || strings.Contains(c.How, "step 2") {
-		t.Errorf("IOS XE: %s %s", c.Outcome, c.How)
+	config += "aaa authorization exec default group port49 local\naaa authentication login default local\ntacacs-server host 172.100.100.1 key 7 " + l98Fresh(t) + "\nip tacacs source-interface Management1\n"
+	got := l98AAAStillShown(config)
+	if len(got) != 4 || got[0] != "aaa authorization exec default group port49 local" || got[1] != "aaa authentication login default local" ||
+		got[2] != "tacacs-server host 172.100.100.1 key ..." || got[3] != "ip tacacs source-interface Management1" {
+		t.Errorf("%q", got)
 	}
 }
 
 func l98PassingControl(sel string) l98Obs {
 	return l98Obs{ID: "C", Platform: sel, Port49d: "stopped", StateOK: true, Want: 1, ReadBack: "all", Lines: []l98Line{{Text: "x", Verdict: "accepted"}}}
+}
+
+// A2 says what it did and nothing else: on EOS the two console lines, on IOS XE the old enable line put back and the console
+// authorization taken off, with the servers, group, default lists and accounting left.
+func TestL98A2SentencePerPlatform(t *testing.T) {
+	line := func(txt string) l98Line { return l98Line{Text: txt, Verdict: "accepted"} }
+	eos := l98Obs{ID: "A2", Platform: "eos", Port49d: "running", Inventory: "out", StateOK: true, Want: 4, MidReadBack: "all", ReadBack: "all",
+		Lines: []l98Line{line("a"), line("b"), line("c"), line("d")}}
+	run := l98Run{Platform: "eos", Cells: []l98Obs{l98PassingControl("eos"), eos}}
+	c := gradeL98Cell(eos, run)
+	if c.Outcome != "PASS" || !strings.Contains(c.How, "the two console lines were turned on, read back as on, then taken off, the enable line first, and read back as gone") {
+		t.Fatalf("EOS: %s %s %s", c.Outcome, c.How, c.Why)
+	}
+	for _, bad := range []string{"back-out", "step 1", "step 2"} {
+		if strings.Contains(c.How, bad) {
+			t.Errorf("EOS A2 says %q: %s", bad, c.How)
+		}
+	}
+	xe := l98Obs{ID: "A2", Platform: "iosxe", Port49d: "running", Inventory: "out", StateOK: true, Want: 12, ReadBack: "all", Lines: make([]l98Line, 12)}
+	for i := range xe.Lines {
+		xe.Lines[i] = line("x")
+	}
+	xrun := l98Run{Platform: "iosxe", Cells: []l98Obs{l98PassingControl("iosxe"), xe}}
+	c = gradeL98Cell(xe, xrun)
+	if c.Outcome != "PASS" || !strings.Contains(c.How, "the old enable line was put back and the console authorization was taken off again (12 lines), and the config shows both. The servers, the group, the default lists and accounting stay: this doesn't remove port49") || strings.Contains(c.How, "every back-out line") {
+		t.Errorf("IOS XE: %s %s", c.Outcome, c.How)
+	}
+}
+
+// The EOS back-out is its own row, observed, and never moves L98: a refused line, a line left behind or a lockout is said in
+// the row, a lockout first.
+func TestL98BackOutRowIsObservedAndNamesALockoutFirst(t *testing.T) {
+	line := func(n int, v string) l98Line { return l98Line{N: n, Text: "no x", Verdict: v, Said: "% Invalid input"} }
+	ok := l98Obs{ID: "A2b", Platform: "eos", BackOutWant: 10, BackOutRead: "all", AfterSSH: "config", AfterConsole: "config"}
+	for i := 1; i <= 10; i++ {
+		ok.BackOutLines = append(ok.BackOutLines, line(i, "accepted"))
+	}
+	c := gradeL98Cell(ok, l98Run{Platform: "eos", Partial: false})
+	if c.Outcome != "OBSERVED" || !strings.Contains(c.How, "10 of 10 lines were accepted") || !strings.Contains(c.How, "break-glass reached configuration mode over SSH") ||
+		!strings.Contains(c.How, "break-glass reached configuration mode on the console") || !strings.Contains(c.How, "not part of L98's result") || strings.Contains(c.How, "LOCKED OUT") {
+		t.Errorf("%s: %s", c.Outcome, c.How)
+	}
+	// Not in what the L98 row rests on.
+	if slices.Contains(l98Required, "A2b") {
+		t.Error("the back-out row is among the cells L98 rests on")
+	}
+	bad := ok
+	bad.BackOutLines = slices.Clone(ok.BackOutLines)
+	bad.BackOutLines[3] = line(4, "refused")
+	bad.BackOutRead, bad.BackOutStill = "missing", []string{"aaa authorization exec default group port49 local"}
+	c = gradeL98Cell(bad, l98Run{Platform: "eos"})
+	if c.Outcome != "OBSERVED" || !strings.Contains(c.How, "9 of 10 lines were accepted") || !strings.Contains(c.How, "line 4") || !strings.Contains(c.How, "still shows aaa authorization exec") {
+		t.Errorf("%s: %s", c.Outcome, c.How)
+	}
+	locked := ok
+	locked.AfterConsole = "no_config_mode"
+	c = gradeL98Cell(locked, l98Run{Platform: "eos"})
+	if c.Outcome != "OBSERVED" || !strings.HasPrefix(c.How, "LOCKED OUT") || !strings.Contains(c.How, "on the console") {
+		t.Errorf("%s: %s", c.Outcome, c.How)
+	}
+	none := l98Obs{ID: "A2b", Platform: "eos", Missing: "back_out_not_run_session_refused"}
+	if c := gradeL98Cell(none, l98Run{Platform: "eos"}); c.Outcome != l96NotMeasured || c.Why != "back_out_not_run_session_refused" {
+		t.Errorf("%s %s", c.Outcome, c.Why)
+	}
 }
 
 // "break-glass did not open a session: the SSH error was ..." is said only when the login really failed; where the switch took

@@ -38,8 +38,10 @@ func TestL98EveryCellNameIsOneTheHarnessMakes(t *testing.T) {
 	if len(looked) < 8 {
 		t.Fatalf("read only %d names from l98_cells.go: %v", len(looked), looked)
 	}
+	// A2b is the EOS back-out: a row of its own that A2 makes after it, with no place in l98Cells and no case in run().
+	const backOutRow = "A2b"
 	for id := range looked {
-		if !slices.Contains(planned, id) && id != "L98" {
+		if !slices.Contains(planned, id) && id != "L98" && id != backOutRow {
 			t.Errorf("the grading looks up cell %q, which no plan makes (plans: %v)", id, planned)
 		}
 	}
@@ -54,7 +56,7 @@ func TestL98EveryCellNameIsOneTheHarnessMakes(t *testing.T) {
 	}
 	// The names the harness gives its cells.
 	for _, m := range regexp.MustCompile(`v\.(?:base|skip|cell)\("([A-Za-z0-9]+)"`).FindAllStringSubmatch(string(harness), -1) {
-		if !slices.Contains(planned, m[1]) {
+		if !slices.Contains(planned, m[1]) && m[1] != backOutRow {
 			t.Errorf("the harness makes cell %q, which no plan lists", m[1])
 		}
 	}

@@ -134,8 +134,8 @@ func l98CPUWords(before, after map[int]l98Proc, gap time.Duration, root int) str
 	var others []use
 	for pid, a := range after {
 		b, seen := before[pid]
-		if !seen || gap <= 0 {
-			continue
+		if !seen || gap <= 0 || a.Ticks < b.Ticks {
+			continue // a reused process id has fewer ticks than the one before: nothing to subtract
 		}
 		pct := float64(a.Ticks-b.Ticks) / hz / gap.Seconds() * 100
 		if strings.HasPrefix(a.Comm, "qemu") && (root == 0 || l98Under(after, pid, root)) {

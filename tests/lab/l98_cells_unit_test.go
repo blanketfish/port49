@@ -258,8 +258,9 @@ func TestGradeL98PasteCells(t *testing.T) {
 			t.Errorf("%s: %+v", name, c)
 		}
 	}
-	// A2 says the back-out reads back as gone.
-	if c := gradeL98Cell(pasted("A2", 4), r); c.Outcome != "PASS" || !strings.Contains(c.How, "gone") {
+	// A2 on a pasted router says what it did: the old enable line put back, the console authorization taken off, and that
+	// port49 is not removed.
+	if c := gradeL98Cell(pasted("A2", 4), r); c.Outcome != "PASS" || !strings.Contains(c.How, "the old enable line was put back") || !strings.Contains(c.How, "doesn't remove port49") {
 		t.Errorf("A2: %+v", c)
 	}
 	// With port49d stopped the config was read back another way, and the words say so.

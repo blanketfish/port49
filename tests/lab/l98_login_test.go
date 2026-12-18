@@ -120,6 +120,9 @@ type l98LoginRun struct {
 func l98LoginLoop(r l98LoginRun) (*cliConn, []l98LoginTry, error) {
 	var tries []l98LoginTry
 	start := time.Now()
+	// The window is the time of the tries and of the waits between them, not of what OnFail does (the console is asked there,
+	// and each answer may take a minute): one slow answer must not leave one or two tries.
+	var spent time.Duration
 	for n := 1; ; n++ {
 		t0 := time.Now()
 		c, stage, err := r.Try()
@@ -134,13 +137,15 @@ func l98LoginLoop(r l98LoginRun) (*cliConn, []l98LoginTry, error) {
 			}
 			return c, tries, nil
 		}
+		spent += t.Took
 		if r.OnFail != nil {
 			r.OnFail(t, n == 1)
 		}
-		if time.Since(start) >= r.Window {
-			return nil, tries, fmt.Errorf("no SSH session in %s and %d tries: the last failed at step %s", r.Window, n, stage)
+		if spent >= r.Window {
+			return nil, tries, fmt.Errorf("no SSH session in %s of tries and %d tries: the last failed at step %s", r.Window, n, stage)
 		}
 		r.Sleep(r.Every)
+		spent += r.Every
 	}
 }
 
@@ -203,14 +208,23 @@ func TestL98A2(t *testing.T) {
 	stopCap := l.capture(t, l98CaptureName(p.sel)+"-"+tag)
 	e.n.capture(l.evidencePath)
 	defer stopCap()
+	v.keepTag = "-" + tag
 	v.run()
+	v.finishPartial(tag)
+	e.finish()
+}
+
+// finishPartial writes the rows of a partial run (TestL98A2): one row per cell that ran, graded as the cell is graded (a partial
+// run has no control, so no cell waits on one), and a last row named for the run, never L98. No cell is "not measured" for
+// want of a cell that was not asked for, and nothing here is the result of L98.
+func (v *l98Env) finishPartial(tag string) {
 	run := l98Run{Platform: v.sel, Cells: v.cells, Partial: true}
 	for _, o := range v.cells {
 		c := gradeL98Cell(o, run)
+		// Every row of a partial run is OBSERVED, whatever the cell graded to: the sentence says what it was.
 		v.n.cell(o.ID+" (partial run)", "OBSERVED", l98Sentence(o, c), l98LineTable(o))
 	}
-	v.n.cell("L98-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of L98", "")
-	e.finish()
+	v.n.cell("L98-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of L98 and closes nothing", "")
 }
 
 // sshHostPort is where the router's SSH is: a test of the harness points it at its own server.
@@ -328,9 +342,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 	}
 	con := l98TypedConsole(v.held)
 	v.x.curID = label
-	if kind, _ := l96WaitEnd(v.held, v.node, 0, 5*time.Second); kind != "#" && kind != ">" {
-		v.n.fact(label + ": the console was not at a prompt (it showed " + strconv.Quote(kind) + "), so it was not asked about SSH.")
-	} else {
+	ask := func() {
 		for _, cmd := range []string{"terminal length 0", "show users", "show ssh", "show processes cpu sorted | exclude 0.00", "show logging | include SSH|SYS|AAA"} {
 			from := len(con.transcript())
 			if con.send(cmd) != nil {
@@ -342,8 +354,27 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 			}
 		}
 	}
-	step := v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
-	v.n.fact(fmt.Sprintf("%s: after the SSH failure the console was logged out and break-glass logged in there again: %s.", label, l98StepWords(step)))
+	kind, _ := l96WaitEnd(v.held, v.node, 0, 5*time.Second)
+	var step l98Step
+	switch kind {
+	case "#", ">":
+		ask()
+		// consoleStep logs out with `exit` on the console itself: no SSH is used while SSH is failing.
+		step = v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
+	case "login":
+		// The console stands at `Username:` (B1, after the lockout check). Log in there directly: a reset through an SSH
+		// session would use the very SSH that is failing, with no limit on opening the session.
+		v.n.fact(label + ": the console stood at the login prompt, so break-glass logged in there directly, with no SSH session used, and the console was asked then.")
+		v.resetOK = true
+		step = v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
+		if step.Result == "in" {
+			ask()
+		}
+	default:
+		v.n.fact(label + ": the console was not at a prompt (it showed " + strconv.Quote(kind) + "), so it was not asked about SSH.")
+		return
+	}
+	v.n.fact(fmt.Sprintf("%s: break-glass on the console after the SSH failure: %s. The three minutes of login tries stopped while the console was asked and start again after.", label, l98StepWords(step)))
 	if stage != l98StageLogin || step.Result != "in" {
 		return
 	}
@@ -356,6 +387,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 		wait, _ := ddArmWait("iosxe", cmd, false, prompt)
 		return typer.sendExpect(cmd, 60*time.Second, wait...)
 	}
+	v.n.fact(label + ": the debug capture runs `clear logging` first, so the router's own log was emptied here, after `show logging` above had read it.")
 	kept, err := captureDeviceDebug(filter, run, func() error {
 		_, st, err := l98SSHStaged(v.sshAddr(), breakglassUser, breakglassPassword, v.node, l98LoginStep)
 		v.n.fact(fmt.Sprintf("%s: one more SSH login with the AAA debug on: step %q.", label, st))

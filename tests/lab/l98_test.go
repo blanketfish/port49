@@ -162,6 +162,7 @@ type l98Env struct {
 	exitShown        bool            // EOS: the console's words after the first `exit` are in the note
 	arrivalShown     bool            // the note says where break-glass arrived over SSH, once
 	guard            func() error    // the lab's stop file and free-disk rule, taken before each cell
+	keepTag          string          // "" for a full run; "-a2-nosave-1" and the like for a partial one: in the name of the kept folder
 	sshHostPort      string          // "" is the router's own address and port 22; a test of the harness points it at its own server
 	only             map[string]bool // set: run only these cells
 	noSave           bool            // set: the save check is left out (the A2 comparison)
@@ -835,7 +836,8 @@ func (v *l98Env) keepDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(base, "kept-"+v.sel)
+	// A partial run (TestL98A2) has its tag in the folder name, so it never overwrites a full run's files or another partial run's.
+	dir := filepath.Join(base, "kept-"+v.sel+v.keepTag)
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
@@ -1029,6 +1031,11 @@ func (v *l98Env) run() {
 			v.cellF()
 		}
 	}
+	if v.only != nil {
+		// A partial run (TestL98A2) is graded and written by its own test, as observed: finish98 grades without Partial, every
+		// cell would be "control_not_run" and a row named L98 would be written.
+		return
+	}
 	v.finish98()
 }
 
@@ -1112,7 +1119,7 @@ func (v *l98Env) cellB1() {
 	o := v.base("B1")
 	o.Want = len(v.lines)
 	v.lockout(&o)
-	console := "on the console: " + orWhy(o.LockoutConsole)
+	console := "on the console: " + o.LockoutConsole
 	if o.LockoutConsole == "" {
 		console = "the console was not tried here (it is tried on IOS XE only)"
 	}
@@ -1467,49 +1474,64 @@ func (v *l98Env) cellA2() {
 	if len(o.noAnswer()) == 0 && len(o.Lines) == o.Want {
 		v.readBack(c, &o, check, true)
 	}
+	// On EOS the proposed whole back-out is tried after the two console lines went on and off cleanly, and is its own row.
+	var backOut *l98Obs
 	if !v.xe && len(o.noAnswer()) == 0 && len(o.refused()) == 0 && o.ReadBack == "all" {
-		v.eosBackOut(c, &o)
+		b := v.eosBackOut(c)
+		backOut = &b
 	}
 	o.StateOK, _ = l98InventoryProved("out", v.records(off))
 	c.Close()
 	v.n.fact(fmt.Sprintf("cell A2 took %s.", time.Since(start).Round(time.Second)))
 	v.add(o)
+	switch {
+	case backOut != nil:
+		v.add(*backOut)
+	case !v.xe:
+		v.skip("A2b", "a2_did_not_turn_the_console_lines_on_and_off_cleanly")
+	}
 }
 
-// eosBackOut is step 2 of A2 on EOS: the whole of what the file added, undone with `no`, command authorization first. The
-// shipped file and the README give no such back-out for EOS (only for the two console lines), so these lines are a proposal for
-// the reference config and the note says so. Every line's answer is kept, the config is read back for the file's lines, and
-// then break-glass logs in over SSH and on the console and tries configuration mode, as before the paste.
-func (v *l98Env) eosBackOut(c *cliConn, o *l98Obs) {
+// eosBackOut is the EOS back-out, row A2b: the whole of what the file added, undone with `no`, in the exact reverse of the new
+// paste order (l98EOSAAABackOut). The shipped file and the README give no such back-out for EOS (only for the two console
+// lines), so these lines are a proposal for the reference config, observed here and never part of L98's result. Every line's
+// answer is kept, the config is read back for any `aaa `, `tacacs-server` or `ip tacacs` line, and then break-glass logs in
+// over SSH and on the console and tries configuration mode, as before the paste. c is A2's pasting session (break-glass over
+// SSH, the router out of the inventory).
+func (v *l98Env) eosBackOut(c *cliConn) l98Obs {
+	o := v.base("A2b")
 	lines := l98EOSAAABackOut(v.lines)
 	o.BackOutWant = len(lines)
-	v.n.fact(fmt.Sprintf("A2, step 2: the back-out of the whole file on this switch is not in the shipped file or the README, so these %d lines are a proposal for the reference config (the file's own lines undone with `no`, command authorization first): %s.", len(lines), strings.Join(lines, " | ")))
-	if !v.config(c) {
-		v.n.fact("A2, step 2: no configuration mode for the back-out, so it was not pasted.")
-		return
+	v.n.fact(fmt.Sprintf("A2b, the back-out of the whole file on this switch is not in the shipped file or the README, so these %d lines are a proposal for the reference config (the file's top-level lines undone with `no`, in the exact reverse of the new paste order): %s.", len(lines), strings.Join(lines, " | ")))
+	if len(lines) == 0 || !v.config(c) {
+		o.BackOutWant = 0
+		o.Missing = "back_out_not_run_no_configuration_mode"
+		return o
 	}
-	ao := v.base("A2")
+	ao := v.base("A2b")
 	v.paste(c, lines, &ao)
 	o.BackOutLines = ao.Lines
-	if len(ao.noAnswer()) > 0 || len(ao.refused()) > 0 || len(ao.Lines) < len(lines) {
-		return
+	if len(ao.noAnswer()) > 0 || len(ao.Lines) < len(lines) {
+		// A line that got no answer ends the paste: what was done so far is in the row, and the checks below are not made.
+		return o
 	}
 	if raw, ok := v.configText(c); ok {
 		o.BackOutRead = "all"
-		if still := l98AAAStillShown(raw, v.lines); len(still) > 0 {
+		if still := l98AAAStillShown(raw); len(still) > 0 {
 			o.BackOutRead, o.BackOutStill = "missing", still
 		}
 	}
 	o.AfterSSH = v.afterBackOutSSH()
 	o.AfterConsole = v.afterBackOutConsole()
+	return o
 }
 
 // afterBackOutSSH logs break-glass in over SSH and tries configuration mode: "config", "refused" (the login), "no_config_mode"
-// or "unknown".
+// or "unknown". arrive raises a session that came in at the user prompt with `enable`.
 func (v *l98Env) afterBackOutSSH() string {
 	s, err := v.open()
 	if err != nil {
-		v.n.fact("A2, step 2, afterwards, break-glass over SSH: " + v.x.say(err.Error()))
+		v.n.fact("A2b, afterwards, break-glass over SSH: " + v.x.say(err.Error()))
 		if l96SSHKind(err.Error()) == "refused" {
 			return "refused"
 		}
@@ -1522,11 +1544,12 @@ func (v *l98Env) afterBackOutSSH() string {
 	return "no_config_mode"
 }
 
-// afterBackOutConsole is the same on the console: "config", "refused", "no_config_mode" or "unknown".
+// afterBackOutConsole is the same on the console: "config", "refused", "no_config_mode" or "unknown". Break-glass arrives on an
+// EOS console at level 1, so `enable` with the startup file's password comes first, as arrive does over SSH.
 func (v *l98Env) afterBackOutConsole() string {
 	con, _, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
 	if missing != "" {
-		v.n.fact("A2, step 2, afterwards, break-glass on the console: " + missing)
+		v.n.fact("A2b, afterwards, break-glass on the console: " + missing)
 		return "unknown"
 	}
 	if !session {
@@ -1536,6 +1559,13 @@ func (v *l98Env) afterBackOutConsole() string {
 	v.held = &con
 	t := *con.cliConn
 	t.in = l98NLWriter{w: con.cliConn.in, nl: con.nl}
+	t.prompt = v.node + "#"
+	if l96EndKind(v.node, con.transcript()) == ">" {
+		if outcome, _ := l96EnableFlow(&t, v.node, breakglassPassword, nil, 30*time.Second); outcome != "raised" {
+			v.n.fact("A2b, afterwards, break-glass on the console arrived at the user prompt and `enable` did not raise it (" + outcome + ").")
+			return "no_config_mode"
+		}
+	}
 	if v.config(&t) {
 		return "config"
 	}
@@ -1707,13 +1737,13 @@ func (v *l98Env) cellG() {
 		v.add(o)
 		return
 	}
-	o.Steps = append(o.Steps, v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, wrong))
+	o.Steps = append(o.Steps, l98OpenLabelled(v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, wrong), "the first time"))
 	if !v.resetConsole("after `aaa new-model` alone, a second login", c) {
 		o.Steps = append(o.Steps, l98Step{Label: "after `aaa new-model` alone, a name that is no account with a wrong password on the console", Result: "unknown"})
 		v.add(o)
 		return
 	}
-	o.Steps = append(o.Steps, v.consoleStep("after `aaa new-model` alone, a name that is no account with a wrong password on the console", "l98-nobody", wrong))
+	o.Steps = append(o.Steps, l98OpenLabelled(v.consoleStep("after `aaa new-model` alone, a name that is no account with a wrong password on the console", "l98-nobody", wrong), "the second time"))
 
 	// The servers and the group, then the default login list, over the same session.
 	if !v.config(c) {

@@ -219,3 +219,28 @@ func TestL98LoginLoopGivesUpAfterTheWindow(t *testing.T) {
 		t.Errorf("%d tries, error %v", len(tries), err)
 	}
 }
+
+// What OnFail does (the console is asked there, each answer may take a minute) is not part of the window: a slow diagnosis
+// leaves the same number of tries as no diagnosis.
+func TestL98LoginLoopWindowDoesNotRunWhileTheConsoleIsAsked(t *testing.T) {
+	count := func(slow time.Duration) int {
+		d := newFakeSSHD(t, "xe1", "nobanner")
+		_, tries, _ := l98LoginLoop(l98LoginRun{
+			Try: func() (*cliConn, string, error) {
+				return l98SSHStaged(d.addr(), "breakglass", "x", "xe1", 50*time.Millisecond)
+			},
+			Sleep:  time.Sleep,
+			Every:  10 * time.Millisecond,
+			Window: 300 * time.Millisecond,
+			OnFail: func(l98LoginTry, bool) { time.Sleep(slow) },
+		})
+		return len(tries)
+	}
+	fast, slow := count(0), count(400*time.Millisecond)
+	if slow != fast {
+		t.Errorf("a slow diagnosis left %d tries, a fast one %d", slow, fast)
+	}
+	if fast < 4 {
+		t.Errorf("only %d tries in the window", fast)
+	}
+}

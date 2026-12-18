@@ -75,3 +75,38 @@ func TestL98CPUWords(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// A reused process id has fewer ticks than the one before: it is skipped, not subtracted as unsigned numbers.
+func TestL98CPUWordsSkipsAProcessWhoseTicksWentDown(t *testing.T) {
+	before := map[int]l98Proc{5: {"old", 1, 900000}, 6: {"qemu-system-x86", 1, 100}}
+	after := map[int]l98Proc{5: {"new", 1, 10}, 6: {"qemu-system-x86", 1, 150}}
+	got := l98CPUWords(before, after, time.Second, 0)
+	if strings.Contains(got, "new") || strings.Contains(got, "%") && strings.Contains(got, "18446744") {
+		t.Errorf("a reused id was counted: %q", got)
+	}
+	if !strings.Contains(got, "qemu-system-x86 used 50%") {
+		t.Errorf("%q", got)
+	}
+}
+
+// B1 and A2 wait 45 s on every image, and the note says the 30 to 39 s were measured on IOS XE.
+func TestL98OwnWaitFactSaysWhereItWasMeasured(t *testing.T) {
+	f := l98OwnWaitFact("A2", 45*time.Second)
+	for _, want := range []string{"waited 45s", "30 to 39 s", "measured on IOS XE (L88)", "EOS's own time is not measured"} {
+		if !strings.Contains(f, want) {
+			t.Errorf("no %q in %q", want, f)
+		}
+	}
+}
+
+// A console that asked for nothing is not said to have had a wrong password typed.
+func TestL98OpenLabelledSaysNothingWasTyped(t *testing.T) {
+	s := l98OpenLabelled(l98Step{Label: "after `aaa new-model` alone, break-glass with a wrong password on the console", Result: "in", Level: 1, Note: l98AskedWords(nil)}, "the first time")
+	if !strings.Contains(s.Label, "the console was open at level 1 before anything was typed (looked at the first time)") || strings.Contains(s.Label, "wrong password") {
+		t.Errorf("%q", s.Label)
+	}
+	typed := l98OpenLabelled(l98Step{Label: "a wrong password", Result: "in", Level: 1, Note: l98AskedWords([]string{"a user name", "a password"})}, "x")
+	if typed.Label != "a wrong password" {
+		t.Errorf("a typed password was relabelled: %q", typed.Label)
+	}
+}
