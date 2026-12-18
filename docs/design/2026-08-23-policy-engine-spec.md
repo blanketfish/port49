@@ -6906,8 +6906,9 @@ the key`. The rule "etcd requires admin_socket" is deleted. Where a policy subje
 admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
 are loaded, so every admin operation will be refused until they are. Set
-broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file, or
-fix the file it names (the broker's log from its start says what is wrong with it)`; port49d says the same,
+broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and
+restart the process, or fix the file it names and reload (the broker's log from its start says what is
+wrong with it)`; port49d says the same,
 as `port49d:`, when its broker is in process. When the file is named but cannot be used, the start also
 says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
 operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
