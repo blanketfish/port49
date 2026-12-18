@@ -342,6 +342,117 @@ func l98BackOutLines(raw string) ([]string, error) {
 
 // l98EOSBackOut reads the EOS file's two console lines and how they come off: the lines to turn on, in the file's order
 // (the login line, then the enable line), and the lines that take them off, in the file's order (the enable line first).
+// l98EOSAAABackOut is the back-out proposed for EOS: the file's own lines, each undone with `no`. The shipped file and the
+// README give none for EOS (only the two console lines have one), so this is a proposal for the reference config, and the note
+// says so. Command authorization comes first, so the session is never left without rights while its commands are still asked
+// of port49; then accounting, the two logins, the group (its children go with it), the servers (without the key) and the
+// pinned source.
+func l98EOSAAABackOut(lines []string) []string {
+	rank := func(t string) int {
+		for i, p := range []string{"aaa authorization commands ", "aaa authorization exec ", "aaa accounting commands ", "aaa accounting exec ",
+			"aaa authentication enable ", "aaa authentication login ", "aaa group server ", "tacacs-server host ", "ip tacacs "} {
+			if strings.HasPrefix(t, p) {
+				return i
+			}
+		}
+		return 9
+	}
+	key := regexp.MustCompile(` key .*$`)
+	var out []string
+	for _, ln := range lines {
+		if ln == "" || strings.HasPrefix(ln, " ") || strings.HasPrefix(ln, "!") {
+			continue
+		}
+		out = append(out, "no "+key.ReplaceAllString(ln, ""))
+	}
+	slices.SortStableFunc(out, func(a, b string) int { return rank(strings.TrimPrefix(a, "no ")) - rank(strings.TrimPrefix(b, "no ")) })
+	return out
+}
+
+// l98AAAStillShown lists the file's top-level lines that the config read back still shows, in the file's order. A server line
+// with its key is found though the key is shown hashed.
+func l98AAAStillShown(raw string, lines []string) []string {
+	shown := l98Shown(raw)
+	var out []string
+	for _, ln := range lines {
+		if ln == "" || strings.HasPrefix(ln, " ") || strings.HasPrefix(ln, "!") {
+			continue
+		}
+		if l98LineShown(shown, ln) {
+			out = append(out, ln)
+		}
+	}
+	return out
+}
+
+// gradeL98BackOutStep grades step 2 of A2 on EOS, the back-out: every line answered and none refused, the file's lines gone from
+// the config, and break-glass in over SSH and on the console afterwards. done is true when the cell ends here (FAIL or NOT
+// MEASURED).
+func gradeL98BackOutStep(o l98Obs, c l96Cell) (l96Cell, bool) {
+	nm := func(why string) (l96Cell, bool) {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c, true
+	}
+	fail := func(how string) (l96Cell, bool) {
+		c.Outcome, c.How = "FAIL", how
+		return c, true
+	}
+	for _, l := range o.BackOutLines {
+		if l.Verdict == "no_answer" {
+			return nm(fmt.Sprintf("back_out_no_answer_for_line_%d", l.N))
+		}
+	}
+	if len(o.BackOutLines) < o.BackOutWant {
+		return nm(fmt.Sprintf("back_out_stopped_at_line_%d_of_%d", len(o.BackOutLines)+1, o.BackOutWant))
+	}
+	for _, l := range o.BackOutLines {
+		if l.Verdict == "refused" {
+			return fail(fmt.Sprintf("step 2, the back-out (a proposal for the reference config): line %d (`%s`) was refused: %s", l.N, strings.TrimSpace(l.Text), oneLineWords(l.Said)))
+		}
+	}
+	switch o.BackOutRead {
+	case "all":
+	case "missing":
+		return fail("step 2, the back-out (a proposal for the reference config): every line was accepted, but the config still shows " + strings.Join(o.BackOutStill, "; "))
+	default:
+		return nm("back_out_not_read_back")
+	}
+	for _, a := range []struct{ how, got string }{{"over SSH", o.AfterSSH}, {"on the console", o.AfterConsole}} {
+		switch a.got {
+		case "config":
+		case "", "unknown":
+			return nm("break_glass_after_the_back_out_not_read_" + strings.ReplaceAll(strings.ReplaceAll(a.how, " ", "_"), "on_the_", ""))
+		default:
+			return fail(fmt.Sprintf("step 2, the back-out (a proposal for the reference config): afterwards break-glass did not reach configuration mode %s (%s)", a.how, a.got))
+		}
+	}
+	return c, false
+}
+
+// l98SSHKindFact is the sentence Dstop writes when break-glass did not open a session. Where the switch took the login and then
+// gave no prompt ("no_prompt": EOS under ERROR) it says nothing: the "timeout" is the harness waiting for a prompt, not the
+// SSH failing.
+func l98SSHKindFact(state, result, kind string) string {
+	if result == "no_prompt" {
+		return ""
+	}
+	return fmt.Sprintf("Dstop, SSH, %s: break-glass did not open a session: the SSH error was %q.", state, kind)
+}
+
+// l98OwnWaitFact says that B1 and A2 wait after port49d is restarted without the router, and why.
+func l98OwnWaitFact(cell string, wait time.Duration) string {
+	return fmt.Sprintf("%s: after port49d was restarted without the router, the harness waited %s before the first login: a router that tried port49d just before may answer by itself for 30 to 39 s (L88), and would leave this cell with no record to prove the inventory.", cell, wait)
+}
+
+// l98DstopNote is the sentence that says what Dstop pastes: the new order up to, and not including, its last line. Only EOS has
+// a Dstop cell.
+func l98DstopNote(sel string) string {
+	if sel != "eos" {
+		return ""
+	}
+	return " Dstop pastes them up to, not including, the last line (`aaa authorization commands all ...`)."
+}
+
 func l98EOSBackOut(raw string) (on, off []string, err error) {
 	off, err = l98CommentBlock(raw, "take both lines")
 	if err != nil {
@@ -568,6 +679,16 @@ type l98Obs struct {
 	PasteRefused   []l98Refusal // F: the commands the device refused in the one-write paste, with its words
 	NotShownText   []string     // the lines the config did not show, as text
 
+	// A2 on EOS, step 2 (the back-out proposed for the reference config): how many lines it has, the answer to each, whether
+	// the config then showed none of the file's lines ("all"), some still there ("missing") or could not be read (""), and what
+	// break-glass reached afterwards over SSH and on the console ("config", "refused", "level1", "unknown" or "").
+	BackOutWant  int
+	BackOutLines []l98Line
+	BackOutRead  string
+	BackOutStill []string
+	AfterSSH     string
+	AfterConsole string
+
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt
 }
@@ -734,6 +855,8 @@ func (o l98Obs) accepted() int {
 type l98Run struct {
 	Platform string
 	Cells    []l98Obs
+	// Partial is a run of some cells only (TestL98A2): no control ran, so no cell waits on it, and nothing here is the row's result.
+	Partial bool
 }
 
 func (r l98Run) cell(id string) *l98Obs {
@@ -766,7 +889,7 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, why
 		return c
 	}
-	if o.ID != "C" {
+	if o.ID != "C" && !r.Partial {
 		if ctl := r.cell("C"); ctl == nil {
 			return nm("control_not_run")
 		} else if g := gradeL98Cell(*ctl, l98Run{Platform: r.Platform}); g.Outcome != "PASS" {
@@ -855,12 +978,21 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	default:
 		return nm("config_not_read_back")
 	}
+	if o.ID == "A2" && !strings.HasPrefix(o.Platform, "iosxe") && o.BackOutWant > 0 {
+		if bad, done := gradeL98BackOutStep(o, c); done {
+			return bad
+		}
+	}
 	what := "every line was accepted and the config shows it"
 	if o.ID == "F" {
 		what = "the whole file, with its comments, was pasted in one write in the new order, and the config shows every line"
 	}
 	if o.ID == "A2" {
 		what = "every back-out line was accepted and reads back as gone"
+		if !strings.HasPrefix(o.Platform, "iosxe") {
+			// On EOS this step only turns the two console lines on and off: no AAA line is undone by it.
+			what = "step 1: the two console lines were turned on, read back as on, then taken off, the enable line first, and read back as gone"
+		}
 	}
 	if o.ID == "B1" {
 		what = "the paste was finished and the config shows every line"
@@ -877,6 +1009,9 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 			c.How += "; console: " + o.LockoutConsole
 		}
 		c.How += ")"
+	}
+	if o.ID == "A2" && !strings.HasPrefix(o.Platform, "iosxe") && o.BackOutWant > 0 {
+		c.How += fmt.Sprintf("; step 2, the back-out (a proposal for the reference config, not in the shipped file or README): %d lines were accepted and none of the file's lines is in the config (read back over SSH); afterwards break-glass reached configuration mode over SSH and on the console", o.BackOutWant)
 	}
 	if o.ID == "D" || o.ID == "F" {
 		a1 := gradeL98A1(o, l96Cell{ID: o.ID})

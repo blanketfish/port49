@@ -157,11 +157,14 @@ type l98Env struct {
 	resetOK          bool        // the held console was reset (and proved so) since the last change; the next check uses it
 	cells            []l98Obs
 	halted           string
-	refusedB         bool         // B had a refused line
-	portLogins       int          // port49 users used since the router was deployed; each login takes a new one
-	exitShown        bool         // EOS: the console's words after the first `exit` are in the note
-	arrivalShown     bool         // the note says where break-glass arrived over SSH, once
-	guard            func() error // the lab's stop file and free-disk rule, taken before each cell
+	refusedB         bool            // B had a refused line
+	portLogins       int             // port49 users used since the router was deployed; each login takes a new one
+	exitShown        bool            // EOS: the console's words after the first `exit` are in the note
+	arrivalShown     bool            // the note says where break-glass arrived over SSH, once
+	guard            func() error    // the lab's stop file and free-disk rule, taken before each cell
+	sshHostPort      string          // "" is the router's own address and port 22; a test of the harness points it at its own server
+	only             map[string]bool // set: run only these cells
+	noSave           bool            // set: the save check is left out (the A2 comparison)
 
 	eraseNoted map[string]bool // the save check's notes about the erase command, each once
 }
@@ -253,7 +256,7 @@ func newL98Env(e *l88Env) *l98Env {
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells " + l98FreshCells(v.sel) + ", and the config is saved only by the save check at the end of " + l98RunCells(v.sel, "D", "F", "A1") + " (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
-	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; %s the same lines in the new order. A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), l98NewOrderCells(v.sel), map[bool]string{
+	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; %s the same lines in the new order.%s A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), map[bool]string{
 		true:  "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` last",
 		false: "servers and group; default login and exec lists; enable line; accounting; `commands all` last",
 	}[v.xe]))
@@ -499,6 +502,12 @@ func (v *l98Env) open() (*cliConn, error) {
 	if err != nil {
 		return nil, err
 	}
+	return v.arrive(c)
+}
+
+// arrive takes a break-glass SSH session that was opened to where the cells use it: it waits for the prompt, raises a session
+// that arrived at the user prompt, and takes the paging off.
+func (v *l98Env) arrive(c *cliConn) (*cliConn, error) {
 	c.prompt = v.node + "#"
 	if _, err := c.expect(60*time.Second, v.node+"#", v.node+">"); err != nil {
 		c.Close()
@@ -984,6 +993,9 @@ func (v *l98Env) pasteCell(s l98PasteSpec) {
 
 func (v *l98Env) run() {
 	for _, id := range l98Cells(v.sel) {
+		if v.only != nil && !v.only[id] {
+			continue // a partial run (TestL98A2): the other cells are not run
+		}
 		v.t.Logf("lab: cell %s", id)
 		switch id {
 		case "C":
@@ -1114,10 +1126,12 @@ func (v *l98Env) cellB1() {
 	}
 	o.Inventory = v.inv
 	time.Sleep(l98RouterOwnWait)
+	v.n.fact(l98OwnWaitFact("B1", l98RouterOwnWait))
 	off := v.l.mark()
 	start := time.Now()
-	c, err := v.open()
+	c, err := v.openDiagnosed("B1")
 	if err != nil {
+		v.n.fact("B1: " + v.x.say(err.Error()))
 		o.Missing = "no_break_glass_session_after_the_inventory_change"
 		v.add(o)
 		return
@@ -1395,10 +1409,12 @@ func (v *l98Env) cellA2() {
 	}
 	o.Inventory = v.inv
 	time.Sleep(l98RouterOwnWait)
+	v.n.fact(l98OwnWaitFact("A2", l98RouterOwnWait))
 	off := v.l.mark()
 	start := time.Now()
-	c, err := v.open()
+	c, err := v.openDiagnosed("A2")
 	if err != nil {
+		v.n.fact("A2: " + v.x.say(err.Error()))
 		o.Missing = "no_break_glass_session"
 		v.add(o)
 		return
@@ -1451,10 +1467,79 @@ func (v *l98Env) cellA2() {
 	if len(o.noAnswer()) == 0 && len(o.Lines) == o.Want {
 		v.readBack(c, &o, check, true)
 	}
+	if !v.xe && len(o.noAnswer()) == 0 && len(o.refused()) == 0 && o.ReadBack == "all" {
+		v.eosBackOut(c, &o)
+	}
 	o.StateOK, _ = l98InventoryProved("out", v.records(off))
 	c.Close()
 	v.n.fact(fmt.Sprintf("cell A2 took %s.", time.Since(start).Round(time.Second)))
 	v.add(o)
+}
+
+// eosBackOut is step 2 of A2 on EOS: the whole of what the file added, undone with `no`, command authorization first. The
+// shipped file and the README give no such back-out for EOS (only for the two console lines), so these lines are a proposal for
+// the reference config and the note says so. Every line's answer is kept, the config is read back for the file's lines, and
+// then break-glass logs in over SSH and on the console and tries configuration mode, as before the paste.
+func (v *l98Env) eosBackOut(c *cliConn, o *l98Obs) {
+	lines := l98EOSAAABackOut(v.lines)
+	o.BackOutWant = len(lines)
+	v.n.fact(fmt.Sprintf("A2, step 2: the back-out of the whole file on this switch is not in the shipped file or the README, so these %d lines are a proposal for the reference config (the file's own lines undone with `no`, command authorization first): %s.", len(lines), strings.Join(lines, " | ")))
+	if !v.config(c) {
+		v.n.fact("A2, step 2: no configuration mode for the back-out, so it was not pasted.")
+		return
+	}
+	ao := v.base("A2")
+	v.paste(c, lines, &ao)
+	o.BackOutLines = ao.Lines
+	if len(ao.noAnswer()) > 0 || len(ao.refused()) > 0 || len(ao.Lines) < len(lines) {
+		return
+	}
+	if raw, ok := v.configText(c); ok {
+		o.BackOutRead = "all"
+		if still := l98AAAStillShown(raw, v.lines); len(still) > 0 {
+			o.BackOutRead, o.BackOutStill = "missing", still
+		}
+	}
+	o.AfterSSH = v.afterBackOutSSH()
+	o.AfterConsole = v.afterBackOutConsole()
+}
+
+// afterBackOutSSH logs break-glass in over SSH and tries configuration mode: "config", "refused" (the login), "no_config_mode"
+// or "unknown".
+func (v *l98Env) afterBackOutSSH() string {
+	s, err := v.open()
+	if err != nil {
+		v.n.fact("A2, step 2, afterwards, break-glass over SSH: " + v.x.say(err.Error()))
+		if l96SSHKind(err.Error()) == "refused" {
+			return "refused"
+		}
+		return "unknown"
+	}
+	defer s.Close()
+	if v.config(s) {
+		return "config"
+	}
+	return "no_config_mode"
+}
+
+// afterBackOutConsole is the same on the console: "config", "refused", "no_config_mode" or "unknown".
+func (v *l98Env) afterBackOutConsole() string {
+	con, _, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
+	if missing != "" {
+		v.n.fact("A2, step 2, afterwards, break-glass on the console: " + missing)
+		return "unknown"
+	}
+	if !session {
+		return "refused"
+	}
+	v.closeHeld()
+	v.held = &con
+	t := *con.cliConn
+	t.in = l98NLWriter{w: con.cliConn.in, nl: con.nl}
+	if v.config(&t) {
+		return "config"
+	}
+	return "no_config_mode"
 }
 
 // consoleStep is one console login at a stopping point: the user, the password typed, and what the console did.
@@ -1758,7 +1843,9 @@ func (v *l98Env) cellDstop() {
 		step.Proved = l98StepProved(st.need, sshRecs, listening)
 		if sshKind != "" {
 			step.Result = l98SSHResult(sshKind, st.need, step.Proved)
-			v.n.fact(fmt.Sprintf("Dstop, SSH, %s: break-glass did not open a session: the SSH error was %q.", st.label, sshKind))
+			if f := l98SSHKindFact(st.label, step.Result, sshKind); f != "" {
+				v.n.fact(f)
+			}
 		}
 		o.Steps = append(o.Steps, step)
 		v.n.fact(l98StepFact(step, sshRecs, listening))
