@@ -180,11 +180,12 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 **Check these first.** Each device needs a name without spaces, a platform and a primary IP.
 
-- A device without a usable name or platform is left out, and the service's log names it or gives its position.
-- A device without a primary IP can't connect, and the sync doesn't say so.
+- A device without a usable name or platform is left out, and one without an address can't log in. The service's log
+  [says how many there are](#left-out-devices), and `port49 inventory sync --show-left-out` lists them.
 - Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.
 
-To read only your network devices, tag them and set `filter.tags`.
+To read only your network devices, tag them and set `filter.tags`. A device you forget to tag
+[loses its logins](#filter-devices).
 
 **Virtual machines aren't read.** A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
 reaches port49 ([#144](https://github.com/blanketfish/port49/issues/144)). List it in a second source of `type: file`.
