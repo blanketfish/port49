@@ -225,11 +225,33 @@ The order cannot change:
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
-??? info "A process that starts without the session store's key"
-    The start goes on: port49d (and `port49-broker`, in its own name) says so, sessions sealed under that key are
-    denied `store_unavailable`, none is revoked, and `port49_crypt_store_key_unknown` is 1
-    ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)). If the key was retired by mistake, set it as
-    `previous` again and restart. Two store blocks reaching one etcd cluster at one prefix are refused.
+??? info "A process without the session store's key"
+    If port49d or `port49-broker` starts without the key the session store was last written with, the start goes on. If
+    a broker changes the store's key to one a running process lacks, that process keeps running and notices within
+    seconds. Either way it says so once, sessions sealed under that key are denied `store_unavailable`, none is revoked,
+    and `port49_crypt_store_key_unknown` is 1 ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)).
+
+    The three steps in order never cause this. Step 2 before step 1 is done everywhere does, and so does step 3 before
+    step 2 is.
+
+    The process that pages may be the one with the wrong key, so look before you add a key to it. Its log line names the
+    store's key and its own. Compare its own with `encryption.current` on the other processes:
+
+    - **One process has a wrong key:** correct it on that process and restart it. Do not add the other key as `previous`
+      there instead. That clears the page, and every other process still refuses the sessions it saves.
+    - **A rotation is under way, or step 3 came too early:** give every process both keys, one as `current` and the other
+      as `previous`, and restart each one you change. Then go on from step 2.
+
+    After you correct a key, port49d clears by itself. One `port49-broker` can keep paging: the one that took over the
+    store's background work next, which may not be the one you corrected. Restart the broker that still pages. Sessions
+    saved under the wrong key stay refused either way; their users log in again.
+
+    **The page can miss one case:** a standby broker or a port49d that already has the new key as `current`, while others
+    do not hold it at all. The store doesn't name the new key until a broker that has it as `current` takes over. Until
+    then the ticket [port49_crypt_context_open_failures](../reference/alerts.md#port49_crypt_context_open_failures) fires
+    on each process that refuses those sessions. Finish step 1 everywhere.
+
+    Two store blocks reaching one etcd cluster at one prefix are refused.
 
 ### Before step 3
 

@@ -415,7 +415,7 @@ func TestUnopenableSayerCallsANamelessRecordCorrupt(t *testing.T) {
 	}
 	out.Reset()
 	say("token", "enc2", nil)
-	if !strings.Contains(out.String(), `set encryption.previous to "enc2"`) ||
+	if !strings.Contains(out.String(), `sealed under key id "enc2"`) || !strings.Contains(out.String(), keyAdvice) ||
 		strings.Contains(out.String(), "altered") {
 		t.Fatalf("a record under a retired key: %q", out.String())
 	}
@@ -464,7 +464,8 @@ func TestTheSayerGivesTheRotationAdviceUnderAnUnheldKey(t *testing.T) {
 		say := unopenableSayer("port49d", crypt.Keys{Current: crypt.Key{ID: "v2"}}, &out, time.Now)
 		say("context", "v1", why)
 		got := out.String()
-		if !strings.Contains(got, `set encryption.previous to "v1"`) || strings.Contains(got, "earlier port49") ||
+		if !strings.Contains(got, `sealed under key id "v1"`) || !strings.Contains(got, keyAdvice) ||
+			strings.Contains(got, "earlier port49") ||
 			strings.Contains(got, "put back") {
 			t.Fatalf("%v: %q", why, got)
 		}
@@ -729,7 +730,7 @@ func TestARaisedAlarmIsGaugedWhileTheStoreIsAway(t *testing.T) {
 	proxy.Hang(true)
 	defer proxy.Hang(false)
 	alarm := newKeyAlarm()
-	alarm.warn(storedWindow{current: "enc2"}, func() {})
+	alarm.raise(storedKey{current: "enc2"}, false, func() {})
 	m := metrics.New(prometheus.NewRegistry())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

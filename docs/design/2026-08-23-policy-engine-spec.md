@@ -8172,6 +8172,25 @@ review (the owner may override them).*
   fail closed already, and none is revoked for it (§5.1.3): fixing the key and starting again
   brings them back.
 
+  A running process checks too (#121), since a broker can change the store's key long after
+  the others started. port49d reads `meta/seal_keys` in the transaction that reads
+  `meta/witness` each second, and port49-broker in the round that records its bundle, every
+  `hold_ttl`/3; neither adds a watch or a loop. The gauge is 1 while the record's current key
+  is outside the process's window, and each change is said once. A read that fails, and a
+  record that is absent, does not decode or names no key, leave the gauge as it was. It
+  returns to 0 with no restart once the record names a held key. The exception is a broker
+  whose takeover wrote its own window over a key it lacks: the record can no longer show that
+  the key is back, so it stays at 1 until that broker restarts. Only the record's current key
+  is compared, so a two-step rotation done in order never raises it: in step 2 every window
+  holds both keys, and in step 3 the record already names the new one.
+
+  The gauge misses a standby broker or a port49d that seals under a new key others lack while
+  it holds the store's as previous: no record names the new key until a broker with it takes
+  over. The ticket on `port49_crypt_open_failures_total{record="context"}` covers that. Every
+  line about a missing key has the operator compare `encryption.current` across the processes
+  before changing one, since the process that says it may be the one with the wrong key, and
+  adding the other as its previous key would only silence the gauge.
+
 (§5.1.4, §5.6, §5.7, §12, §14, §15; design document §8, §12, §13, §15, §17)
 
 **36. The broker is its own process, any number of each on one keyspace; the ledger is a

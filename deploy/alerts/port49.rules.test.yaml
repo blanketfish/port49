@@ -751,7 +751,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. Never give a new key an old key's id."
+              summary: "This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare `encryption.current` on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in `PORT49_ENC_V1`, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_store_key_unknown"
   - interval: 1m
     input_series:
@@ -770,7 +770,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", record: "token", severity: "ticket"}
             exp_annotations:
-              summary: "port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as `encryption.previous` again and restart, one replica at a time."
+              summary: "port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as `encryption.previous` again on every process. Restart each process you change, one replica at a time."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_token_open_failures"
   - interval: 1m
     input_series:
@@ -778,6 +778,29 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_crypt_token_open_failures
+        exp_alerts: []
+  # port49_crypt_context_open_failures
+  - interval: 1m
+    input_series:
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"context\"}", values: "0+0x3 1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_crypt_context_open_failures
+        exp_alerts:
+          - exp_labels: {instance: "a", record: "context", severity: "ticket"}
+            exp_annotations:
+              summary: "This port49 process could not decrypt the saved record of an open session, so port49d refuses that session's commands, and a broker cannot bring the session up to date. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_context_open_failures"
+      - eval_time: 20m
+        alertname: port49_crypt_context_open_failures
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"context\"}", values: "2+0x30"}
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"receipt\"}", values: "0+1x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_crypt_context_open_failures
         exp_alerts: []
   # port49_directory_pins_unopenable
   - interval: 1m
@@ -1595,7 +1618,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", outcome: "failed", severity: "ticket"}
             exp_annotations:
-              summary: "port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, set that key as `encryption.previous` and restart."
+              summary: "port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, first compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_context_refreshes_failed"
   - interval: 1m
     input_series:
