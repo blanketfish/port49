@@ -17,18 +17,18 @@
       "Content-Length": "608",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/location-types/66a83784-bf9c-40b9-99db-026922105449/",
+      "Location": "http://127.0.0.1:18030/api/dcim/location-types/54990373-8d71-4599-958e-4f2d77abb370/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "66a83784-bf9c-40b9-99db-026922105449",
+      "id": "54990373-8d71-4599-958e-4f2d77abb370",
       "object_type": "dcim.locationtype",
       "display": "Region",
-      "url": "http://127.0.0.1:18030/api/dcim/location-types/66a83784-bf9c-40b9-99db-026922105449/",
-      "natural_slug": "region_66a8",
+      "url": "http://127.0.0.1:18030/api/dcim/location-types/54990373-8d71-4599-958e-4f2d77abb370/",
+      "natural_slug": "region_5499",
       "tree_depth": null,
       "content_types": [
         "dcim.device",
@@ -38,9 +38,9 @@
       "description": "",
       "nestable": false,
       "parent": null,
-      "created": "2026-12-18T16:14:38.920880Z",
-      "last_updated": "2026-12-18T16:14:38.920900Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/66a83784-bf9c-40b9-99db-026922105449/notes/",
+      "created": "2026-12-18T17:50:23.688630Z",
+      "last_updated": "2026-12-18T17:50:23.688649Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/54990373-8d71-4599-958e-4f2d77abb370/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -56,7 +56,7 @@
         "virtualization.cluster"
       ],
       "name": "Site",
-      "parent": "66a83784-bf9c-40b9-99db-026922105449"
+      "parent": "54990373-8d71-4599-958e-4f2d77abb370"
     },
     "status": 201,
     "headers": {
@@ -65,18 +65,18 @@
       "Content-Length": "781",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/",
+      "Location": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+      "id": "498574cb-77cd-4da4-8405-3f91d110e9bb",
       "object_type": "dcim.locationtype",
       "display": "Region → Site",
-      "url": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/",
-      "natural_slug": "site_ea3e",
+      "url": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/",
+      "natural_slug": "site_4985",
       "tree_depth": null,
       "content_types": [
         "dcim.device",
@@ -86,13 +86,13 @@
       "description": "",
       "nestable": false,
       "parent": {
-        "id": "66a83784-bf9c-40b9-99db-026922105449",
+        "id": "54990373-8d71-4599-958e-4f2d77abb370",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/66a83784-bf9c-40b9-99db-026922105449/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/54990373-8d71-4599-958e-4f2d77abb370/"
       },
-      "created": "2026-12-18T16:14:39.004038Z",
-      "last_updated": "2026-12-18T16:14:39.004049Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/notes/",
+      "created": "2026-12-18T17:50:23.771379Z",
+      "last_updated": "2026-12-18T17:50:23.771389Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -108,7 +108,7 @@
         "virtualization.cluster"
       ],
       "name": "Building",
-      "parent": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99"
+      "parent": "498574cb-77cd-4da4-8405-3f91d110e9bb"
     },
     "status": 201,
     "headers": {
@@ -117,18 +117,18 @@
       "Content-Length": "802",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/",
+      "Location": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+      "id": "5507144a-98b3-4330-9197-6785cc8ed278",
       "object_type": "dcim.locationtype",
       "display": "Region → Site → Building",
-      "url": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/",
-      "natural_slug": "building_4402",
+      "url": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/",
+      "natural_slug": "building_5507",
       "tree_depth": null,
       "content_types": [
         "dcim.device",
@@ -138,13 +138,13 @@
       "description": "",
       "nestable": false,
       "parent": {
-        "id": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+        "id": "498574cb-77cd-4da4-8405-3f91d110e9bb",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/"
       },
-      "created": "2026-12-18T16:14:39.044936Z",
-      "last_updated": "2026-12-18T16:14:39.044949Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/notes/",
+      "created": "2026-12-18T17:50:23.806024Z",
+      "last_updated": "2026-12-18T17:50:23.806032Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -160,7 +160,7 @@
         "virtualization.cluster"
       ],
       "name": "Room",
-      "parent": "4402dc2a-b4de-49f3-a941-e6ecc64160d2"
+      "parent": "5507144a-98b3-4330-9197-6785cc8ed278"
     },
     "status": 201,
     "headers": {
@@ -169,18 +169,18 @@
       "Content-Length": "803",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/location-types/eafe38df-e288-4ba0-a82d-9ed8c53b995c/",
+      "Location": "http://127.0.0.1:18030/api/dcim/location-types/25e1df7d-2b3f-455f-922a-ced34b00b3fd/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "eafe38df-e288-4ba0-a82d-9ed8c53b995c",
+      "id": "25e1df7d-2b3f-455f-922a-ced34b00b3fd",
       "object_type": "dcim.locationtype",
       "display": "Region → Site → Building → Room",
-      "url": "http://127.0.0.1:18030/api/dcim/location-types/eafe38df-e288-4ba0-a82d-9ed8c53b995c/",
-      "natural_slug": "room_eafe",
+      "url": "http://127.0.0.1:18030/api/dcim/location-types/25e1df7d-2b3f-455f-922a-ced34b00b3fd/",
+      "natural_slug": "room_25e1",
       "tree_depth": null,
       "content_types": [
         "dcim.device",
@@ -190,13 +190,13 @@
       "description": "",
       "nestable": false,
       "parent": {
-        "id": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+        "id": "5507144a-98b3-4330-9197-6785cc8ed278",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/"
       },
-      "created": "2026-12-18T16:14:39.091281Z",
-      "last_updated": "2026-12-18T16:14:39.091291Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/eafe38df-e288-4ba0-a82d-9ed8c53b995c/notes/",
+      "created": "2026-12-18T17:50:23.837983Z",
+      "last_updated": "2026-12-18T17:50:23.837991Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/location-types/25e1df7d-2b3f-455f-922a-ced34b00b3fd/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -207,7 +207,7 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "66a83784-bf9c-40b9-99db-026922105449",
+      "location_type": "54990373-8d71-4599-958e-4f2d77abb370",
       "name": "emea",
       "status": "Active"
     },
@@ -218,18 +218,18 @@
       "Content-Length": "1090",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "f0389fdb-a526-4bd7-a321-2678c186942f",
+      "id": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
       "object_type": "dcim.location",
       "display": "emea",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/",
-      "natural_slug": "emea_f038",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/",
+      "natural_slug": "emea_2c86",
       "tree_depth": null,
       "time_zone": null,
       "name": "emea",
@@ -246,19 +246,19 @@
       "comments": "",
       "parent": null,
       "location_type": {
-        "id": "66a83784-bf9c-40b9-99db-026922105449",
+        "id": "54990373-8d71-4599-958e-4f2d77abb370",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/66a83784-bf9c-40b9-99db-026922105449/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/54990373-8d71-4599-958e-4f2d77abb370/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.220318Z",
-      "last_updated": "2026-12-18T16:14:39.220348Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/notes/",
+      "created": "2026-12-18T17:50:23.892836Z",
+      "last_updated": "2026-12-18T17:50:23.892846Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -270,9 +270,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+      "location_type": "498574cb-77cd-4da4-8405-3f91d110e9bb",
       "name": "dc1",
-      "parent": "f0389fdb-a526-4bd7-a321-2678c186942f",
+      "parent": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
       "status": "Active"
     },
     "status": 201,
@@ -282,18 +282,18 @@
       "Content-Length": "1260",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "object_type": "dcim.location",
       "display": "emea → dc1",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/",
-      "natural_slug": "dc1_emea_75e3",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/",
+      "natural_slug": "dc1_emea_f5e1",
       "tree_depth": null,
       "time_zone": null,
       "name": "dc1",
@@ -309,24 +309,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "f0389fdb-a526-4bd7-a321-2678c186942f",
+        "id": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/"
       },
       "location_type": {
-        "id": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+        "id": "498574cb-77cd-4da4-8405-3f91d110e9bb",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.347753Z",
-      "last_updated": "2026-12-18T16:14:39.347765Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/notes/",
+      "created": "2026-12-18T17:50:23.965894Z",
+      "last_updated": "2026-12-18T17:50:23.965904Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -338,9 +338,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+      "location_type": "498574cb-77cd-4da4-8405-3f91d110e9bb",
       "name": "dc2",
-      "parent": "f0389fdb-a526-4bd7-a321-2678c186942f",
+      "parent": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
       "status": "Active"
     },
     "status": 201,
@@ -350,18 +350,18 @@
       "Content-Length": "1260",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/0c2d2479-105f-4101-bedc-b4373fd00f74/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/b6b71b59-8301-4680-afc4-30278e1c49ad/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0c2d2479-105f-4101-bedc-b4373fd00f74",
+      "id": "b6b71b59-8301-4680-afc4-30278e1c49ad",
       "object_type": "dcim.location",
       "display": "emea → dc2",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/0c2d2479-105f-4101-bedc-b4373fd00f74/",
-      "natural_slug": "dc2_emea_0c2d",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/b6b71b59-8301-4680-afc4-30278e1c49ad/",
+      "natural_slug": "dc2_emea_b6b7",
       "tree_depth": null,
       "time_zone": null,
       "name": "dc2",
@@ -377,24 +377,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "f0389fdb-a526-4bd7-a321-2678c186942f",
+        "id": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/"
       },
       "location_type": {
-        "id": "ea3e37ee-418a-4dd5-ae9f-8f3242b91f99",
+        "id": "498574cb-77cd-4da4-8405-3f91d110e9bb",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/ea3e37ee-418a-4dd5-ae9f-8f3242b91f99/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/498574cb-77cd-4da4-8405-3f91d110e9bb/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.544595Z",
-      "last_updated": "2026-12-18T16:14:39.544633Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/0c2d2479-105f-4101-bedc-b4373fd00f74/notes/",
+      "created": "2026-12-18T17:50:24.006536Z",
+      "last_updated": "2026-12-18T17:50:24.006545Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/b6b71b59-8301-4680-afc4-30278e1c49ad/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -406,9 +406,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+      "location_type": "5507144a-98b3-4330-9197-6785cc8ed278",
       "name": "Building A",
-      "parent": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "parent": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "status": "Active"
     },
     "status": 201,
@@ -418,18 +418,18 @@
       "Content-Length": "1293",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/d31b208b-9b76-41f4-8dc7-6efbf0e78155/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/999b5d70-fcdb-4462-ac2d-c2585b384cd7/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "d31b208b-9b76-41f4-8dc7-6efbf0e78155",
+      "id": "999b5d70-fcdb-4462-ac2d-c2585b384cd7",
       "object_type": "dcim.location",
       "display": "emea → dc1 → Building A",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/d31b208b-9b76-41f4-8dc7-6efbf0e78155/",
-      "natural_slug": "building-a_dc1_emea_d31b",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/999b5d70-fcdb-4462-ac2d-c2585b384cd7/",
+      "natural_slug": "building-a_dc1_emea_999b",
       "tree_depth": null,
       "time_zone": null,
       "name": "Building A",
@@ -445,24 +445,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "location_type": {
-        "id": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+        "id": "5507144a-98b3-4330-9197-6785cc8ed278",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.696205Z",
-      "last_updated": "2026-12-18T16:14:39.696216Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/d31b208b-9b76-41f4-8dc7-6efbf0e78155/notes/",
+      "created": "2026-12-18T17:50:24.046256Z",
+      "last_updated": "2026-12-18T17:50:24.046265Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/999b5d70-fcdb-4462-ac2d-c2585b384cd7/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -474,9 +474,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+      "location_type": "5507144a-98b3-4330-9197-6785cc8ed278",
       "name": "Building B",
-      "parent": "0c2d2479-105f-4101-bedc-b4373fd00f74",
+      "parent": "b6b71b59-8301-4680-afc4-30278e1c49ad",
       "status": "Active"
     },
     "status": 201,
@@ -486,18 +486,18 @@
       "Content-Length": "1293",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/fdd645d5-e494-4a77-954c-4ae44790510d/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/36e73de0-d349-468b-9434-657f4ab4d37e/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "fdd645d5-e494-4a77-954c-4ae44790510d",
+      "id": "36e73de0-d349-468b-9434-657f4ab4d37e",
       "object_type": "dcim.location",
       "display": "emea → dc2 → Building B",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/fdd645d5-e494-4a77-954c-4ae44790510d/",
-      "natural_slug": "building-b_dc2_emea_fdd6",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/36e73de0-d349-468b-9434-657f4ab4d37e/",
+      "natural_slug": "building-b_dc2_emea_36e7",
       "tree_depth": null,
       "time_zone": null,
       "name": "Building B",
@@ -513,24 +513,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "0c2d2479-105f-4101-bedc-b4373fd00f74",
+        "id": "b6b71b59-8301-4680-afc4-30278e1c49ad",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/0c2d2479-105f-4101-bedc-b4373fd00f74/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/b6b71b59-8301-4680-afc4-30278e1c49ad/"
       },
       "location_type": {
-        "id": "4402dc2a-b4de-49f3-a941-e6ecc64160d2",
+        "id": "5507144a-98b3-4330-9197-6785cc8ed278",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/4402dc2a-b4de-49f3-a941-e6ecc64160d2/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/5507144a-98b3-4330-9197-6785cc8ed278/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.752010Z",
-      "last_updated": "2026-12-18T16:14:39.752021Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/fdd645d5-e494-4a77-954c-4ae44790510d/notes/",
+      "created": "2026-12-18T17:50:24.095709Z",
+      "last_updated": "2026-12-18T17:50:24.095719Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/36e73de0-d349-468b-9434-657f4ab4d37e/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -542,9 +542,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "eafe38df-e288-4ba0-a82d-9ed8c53b995c",
+      "location_type": "25e1df7d-2b3f-455f-922a-ced34b00b3fd",
       "name": "Room 1",
-      "parent": "d31b208b-9b76-41f4-8dc7-6efbf0e78155",
+      "parent": "999b5d70-fcdb-4462-ac2d-c2585b384cd7",
       "status": "Active"
     },
     "status": 201,
@@ -554,18 +554,18 @@
       "Content-Length": "1307",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/9063625f-e81c-4838-8d0a-4a0ab47c71cc/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/af585945-aaa4-4eb6-ae27-a1063a965ca0/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "9063625f-e81c-4838-8d0a-4a0ab47c71cc",
+      "id": "af585945-aaa4-4eb6-ae27-a1063a965ca0",
       "object_type": "dcim.location",
       "display": "emea → dc1 → Building A → Room 1",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/9063625f-e81c-4838-8d0a-4a0ab47c71cc/",
-      "natural_slug": "room-1_building-a_dc1_emea_9063",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/af585945-aaa4-4eb6-ae27-a1063a965ca0/",
+      "natural_slug": "room-1_building-a_dc1_emea_af58",
       "tree_depth": null,
       "time_zone": null,
       "name": "Room 1",
@@ -581,24 +581,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "d31b208b-9b76-41f4-8dc7-6efbf0e78155",
+        "id": "999b5d70-fcdb-4462-ac2d-c2585b384cd7",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/d31b208b-9b76-41f4-8dc7-6efbf0e78155/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/999b5d70-fcdb-4462-ac2d-c2585b384cd7/"
       },
       "location_type": {
-        "id": "eafe38df-e288-4ba0-a82d-9ed8c53b995c",
+        "id": "25e1df7d-2b3f-455f-922a-ced34b00b3fd",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/eafe38df-e288-4ba0-a82d-9ed8c53b995c/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/25e1df7d-2b3f-455f-922a-ced34b00b3fd/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.804576Z",
-      "last_updated": "2026-12-18T16:14:39.804586Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/9063625f-e81c-4838-8d0a-4a0ab47c71cc/notes/",
+      "created": "2026-12-18T17:50:24.144911Z",
+      "last_updated": "2026-12-18T17:50:24.144924Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/af585945-aaa4-4eb6-ae27-a1063a965ca0/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -610,9 +610,9 @@
     "method": "POST",
     "path": "/api/dcim/locations/",
     "request": {
-      "location_type": "eafe38df-e288-4ba0-a82d-9ed8c53b995c",
+      "location_type": "25e1df7d-2b3f-455f-922a-ced34b00b3fd",
       "name": "Room 1",
-      "parent": "fdd645d5-e494-4a77-954c-4ae44790510d",
+      "parent": "36e73de0-d349-468b-9434-657f4ab4d37e",
       "status": "Active"
     },
     "status": 201,
@@ -622,18 +622,18 @@
       "Content-Length": "1307",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/locations/d0b773f5-4712-470e-b940-1d14d8155171/",
+      "Location": "http://127.0.0.1:18030/api/dcim/locations/be1c3df9-9839-4ef7-9f8e-09de2411baf7/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "d0b773f5-4712-470e-b940-1d14d8155171",
+      "id": "be1c3df9-9839-4ef7-9f8e-09de2411baf7",
       "object_type": "dcim.location",
       "display": "emea → dc2 → Building B → Room 1",
-      "url": "http://127.0.0.1:18030/api/dcim/locations/d0b773f5-4712-470e-b940-1d14d8155171/",
-      "natural_slug": "room-1_building-b_dc2_emea_d0b7",
+      "url": "http://127.0.0.1:18030/api/dcim/locations/be1c3df9-9839-4ef7-9f8e-09de2411baf7/",
+      "natural_slug": "room-1_building-b_dc2_emea_be1c",
       "tree_depth": null,
       "time_zone": null,
       "name": "Room 1",
@@ -649,24 +649,24 @@
       "contact_email": "",
       "comments": "",
       "parent": {
-        "id": "fdd645d5-e494-4a77-954c-4ae44790510d",
+        "id": "36e73de0-d349-468b-9434-657f4ab4d37e",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/fdd645d5-e494-4a77-954c-4ae44790510d/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/36e73de0-d349-468b-9434-657f4ab4d37e/"
       },
       "location_type": {
-        "id": "eafe38df-e288-4ba0-a82d-9ed8c53b995c",
+        "id": "25e1df7d-2b3f-455f-922a-ced34b00b3fd",
         "object_type": "dcim.locationtype",
-        "url": "http://127.0.0.1:18030/api/dcim/location-types/eafe38df-e288-4ba0-a82d-9ed8c53b995c/"
+        "url": "http://127.0.0.1:18030/api/dcim/location-types/25e1df7d-2b3f-455f-922a-ced34b00b3fd/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "tenant": null,
-      "created": "2026-12-18T16:14:39.858137Z",
-      "last_updated": "2026-12-18T16:14:39.858149Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/d0b773f5-4712-470e-b940-1d14d8155171/notes/",
+      "created": "2026-12-18T17:50:24.189534Z",
+      "last_updated": "2026-12-18T17:50:24.189543Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/locations/be1c3df9-9839-4ef7-9f8e-09de2411baf7/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -711,23 +711,23 @@
       "Content-Length": "500",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/manufacturers/9b7286a5-66bf-48fc-9a6a-84358f480f29/",
+      "Location": "http://127.0.0.1:18030/api/dcim/manufacturers/515df070-0f57-40bc-96bd-89ca1dd62c2f/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "9b7286a5-66bf-48fc-9a6a-84358f480f29",
+      "id": "515df070-0f57-40bc-96bd-89ca1dd62c2f",
       "object_type": "dcim.manufacturer",
       "display": "Arista",
-      "url": "http://127.0.0.1:18030/api/dcim/manufacturers/9b7286a5-66bf-48fc-9a6a-84358f480f29/",
-      "natural_slug": "arista_9b72",
+      "url": "http://127.0.0.1:18030/api/dcim/manufacturers/515df070-0f57-40bc-96bd-89ca1dd62c2f/",
+      "natural_slug": "arista_515d",
       "name": "Arista",
       "description": "",
-      "created": "2026-12-18T16:14:39.918925Z",
-      "last_updated": "2026-12-18T16:14:39.918935Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/manufacturers/9b7286a5-66bf-48fc-9a6a-84358f480f29/notes/",
+      "created": "2026-12-18T17:50:24.233246Z",
+      "last_updated": "2026-12-18T17:50:24.233255Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/manufacturers/515df070-0f57-40bc-96bd-89ca1dd62c2f/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -738,7 +738,7 @@
     "method": "POST",
     "path": "/api/dcim/device-types/",
     "request": {
-      "manufacturer": "9b7286a5-66bf-48fc-9a6a-84358f480f29",
+      "manufacturer": "515df070-0f57-40bc-96bd-89ca1dd62c2f",
       "model": "vEOS",
       "slug": "veos"
     },
@@ -749,18 +749,18 @@
       "Content-Length": "830",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/",
+      "Location": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+      "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
       "object_type": "dcim.devicetype",
       "display": "Arista vEOS",
-      "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/",
-      "natural_slug": "arista_veos_bcb4",
+      "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/",
+      "natural_slug": "arista_veos_71a5",
       "subdevice_role": null,
       "front_image": null,
       "rear_image": null,
@@ -770,14 +770,14 @@
       "is_full_depth": true,
       "comments": "",
       "manufacturer": {
-        "id": "9b7286a5-66bf-48fc-9a6a-84358f480f29",
+        "id": "515df070-0f57-40bc-96bd-89ca1dd62c2f",
         "object_type": "dcim.manufacturer",
-        "url": "http://127.0.0.1:18030/api/dcim/manufacturers/9b7286a5-66bf-48fc-9a6a-84358f480f29/"
+        "url": "http://127.0.0.1:18030/api/dcim/manufacturers/515df070-0f57-40bc-96bd-89ca1dd62c2f/"
       },
       "device_family": null,
-      "created": "2026-12-18T16:14:39.979035Z",
-      "last_updated": "2026-12-18T16:14:39.979046Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/notes/",
+      "created": "2026-12-18T17:50:24.265548Z",
+      "last_updated": "2026-12-18T17:50:24.265556Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -802,18 +802,18 @@
       "Content-Length": "571",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/",
+      "Location": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "object_type": "extras.role",
       "display": "leaf",
-      "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/",
-      "natural_slug": "leaf_4081",
+      "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/",
+      "natural_slug": "leaf_bf04",
       "content_types": [
         "dcim.device",
         "virtualization.virtualmachine"
@@ -822,9 +822,9 @@
       "color": "9e9e9e",
       "description": "",
       "weight": null,
-      "created": "2026-12-18T16:14:40.031473Z",
-      "last_updated": "2026-12-18T16:14:40.031483Z",
-      "notes_url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/notes/",
+      "created": "2026-12-18T17:50:24.312092Z",
+      "last_updated": "2026-12-18T17:50:24.312101Z",
+      "notes_url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -868,18 +868,18 @@
       "Content-Length": "903",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/",
+      "Location": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+      "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
       "object_type": "dcim.platform",
       "display": "eos",
-      "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/",
-      "natural_slug": "eos_a572",
+      "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/",
+      "natural_slug": "eos_fc65",
       "network_driver_mappings": {
         "aerleon": "arista",
         "ansible": "arista.eos.eos",
@@ -901,9 +901,9 @@
       "napalm_args": null,
       "description": "",
       "manufacturer": null,
-      "created": "2026-12-18T16:14:40.288732Z",
-      "last_updated": "2026-12-18T16:14:40.288741Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/notes/",
+      "created": "2026-12-18T17:50:24.388595Z",
+      "last_updated": "2026-12-18T17:50:24.388618Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -928,18 +928,18 @@
       "Content-Length": "560",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/",
+      "Location": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+      "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
       "object_type": "extras.tag",
       "display": "port49",
-      "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/",
-      "natural_slug": "port49_4cbf",
+      "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/",
+      "natural_slug": "port49_93bb",
       "content_types": [
         "dcim.device",
         "virtualization.virtualmachine"
@@ -947,9 +947,9 @@
       "name": "port49",
       "color": "9e9e9e",
       "description": "",
-      "created": "2026-12-18T16:14:40.332613Z",
-      "last_updated": "2026-12-18T16:14:40.332622Z",
-      "notes_url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/notes/",
+      "created": "2026-12-18T17:50:24.482159Z",
+      "last_updated": "2026-12-18T17:50:24.482168Z",
+      "notes_url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -976,18 +976,18 @@
       "Content-Length": "801",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/extras/custom-fields/1d83ead5-da0c-4f1f-8394-0ff6d2bcc5b0/",
+      "Location": "http://127.0.0.1:18030/api/extras/custom-fields/794c05cf-ada4-4921-bf71-ce780be175c2/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "1d83ead5-da0c-4f1f-8394-0ff6d2bcc5b0",
+      "id": "794c05cf-ada4-4921-bf71-ce780be175c2",
       "object_type": "extras.customfield",
       "display": "os_version",
-      "url": "http://127.0.0.1:18030/api/extras/custom-fields/1d83ead5-da0c-4f1f-8394-0ff6d2bcc5b0/",
-      "natural_slug": "os-version_1d83",
+      "url": "http://127.0.0.1:18030/api/extras/custom-fields/794c05cf-ada4-4921-bf71-ce780be175c2/",
+      "natural_slug": "os-version_794c",
       "content_types": [
         "dcim.device",
         "virtualization.virtualmachine"
@@ -1012,9 +1012,9 @@
       "validation_regex": "",
       "advanced_ui": false,
       "scope_filter": {},
-      "created": "2026-12-18T16:14:40.373920Z",
-      "last_updated": "2026-12-18T16:14:40.373929Z",
-      "notes_url": "http://127.0.0.1:18030/api/extras/custom-fields/1d83ead5-da0c-4f1f-8394-0ff6d2bcc5b0/notes/"
+      "created": "2026-12-18T17:50:24.525878Z",
+      "last_updated": "2026-12-18T17:50:24.525887Z",
+      "notes_url": "http://127.0.0.1:18030/api/extras/custom-fields/794c05cf-ada4-4921-bf71-ce780be175c2/notes/"
     }
   },
   {
@@ -1025,14 +1025,14 @@
       "custom_fields": {
         "os_version": "4.31.2F"
       },
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "name": "leaf-01",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active",
       "tags": [
-        "4cbf1d74-c4df-44bc-ba89-245ef40de36e"
+        "93bb9055-414c-4647-86c4-9e13bfe0bec9"
       ]
     },
     "status": 201,
@@ -1042,18 +1042,18 @@
       "Content-Length": "2099",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "object_type": "dcim.device",
       "display": "leaf-01",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
-      "natural_slug": "leaf-01__dc1_emea_369a",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
+      "natural_slug": "leaf-01__dc1_emea_b6f2",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -1068,30 +1068,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -1101,9 +1101,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:40.493121Z",
-      "last_updated": "2026-12-18T16:14:40.493130Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/notes/",
+      "created": "2026-12-18T17:50:24.618141Z",
+      "last_updated": "2026-12-18T17:50:24.618150Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/notes/",
       "custom_fields": {
         "os_version": "4.31.2F"
       },
@@ -1111,9 +1111,9 @@
       "relationships": {},
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
       "parent_bay": null,
@@ -1129,13 +1129,13 @@
         "os_version": "4.31.2F"
       },
       "device_role": null,
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
       "name": "leaf-01",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
       "site": null,
       "status": "active",
       "tags": [
-        "4cbf1d74-c4df-44bc-ba89-245ef40de36e"
+        "93bb9055-414c-4647-86c4-9e13bfe0bec9"
       ]
     },
     "status": 400,
@@ -1167,7 +1167,7 @@
     "method": "POST",
     "path": "/api/dcim/interfaces/",
     "request": {
-      "device": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "device": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "name": "Management1",
       "status": "Active",
       "type": "virtual"
@@ -1179,21 +1179,21 @@
       "Content-Length": "1332",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/interfaces/f6ed60a3-a94f-4b20-a8da-620544742643/",
+      "Location": "http://127.0.0.1:18030/api/dcim/interfaces/692bf8bc-fb05-41d2-be05-9d9030df9257/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "f6ed60a3-a94f-4b20-a8da-620544742643",
+      "id": "692bf8bc-fb05-41d2-be05-9d9030df9257",
       "object_type": "dcim.interface",
       "display": "Management1",
-      "url": "http://127.0.0.1:18030/api/dcim/interfaces/f6ed60a3-a94f-4b20-a8da-620544742643/",
+      "url": "http://127.0.0.1:18030/api/dcim/interfaces/692bf8bc-fb05-41d2-be05-9d9030df9257/",
       "cable": null,
       "cable_peer_type": null,
       "cable_peer": null,
-      "natural_slug": "leaf-01__dc1_emea____management1_f6ed",
+      "natural_slug": "leaf-01__dc1_emea____management1_692b",
       "connected_endpoint_type": null,
       "connected_endpoint": null,
       "connected_endpoint_reachable": null,
@@ -1214,15 +1214,15 @@
       "mgmt_only": false,
       "breakout_position": null,
       "device": {
-        "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+        "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
         "object_type": "dcim.device",
-        "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/"
+        "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/"
       },
       "module": null,
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent_interface": null,
@@ -1230,9 +1230,9 @@
       "lag": null,
       "untagged_vlan": null,
       "vrf": null,
-      "created": "2026-12-18T16:14:40.670658Z",
-      "last_updated": "2026-12-18T16:14:40.670667Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/interfaces/f6ed60a3-a94f-4b20-a8da-620544742643/notes/",
+      "created": "2026-12-18T17:50:24.765776Z",
+      "last_updated": "2026-12-18T17:50:24.765785Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/interfaces/692bf8bc-fb05-41d2-be05-9d9030df9257/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -1244,7 +1244,7 @@
     "method": "POST",
     "path": "/api/dcim/interfaces/",
     "request": {
-      "device": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "device": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "name": "Management1",
       "status": "active",
       "type": "virtual"
@@ -1272,7 +1272,7 @@
     "method": "POST",
     "path": "/api/dcim/interfaces/",
     "request": {
-      "device": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "device": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "name": "Loopback0",
       "status": "Active",
       "type": "virtual"
@@ -1284,21 +1284,21 @@
       "Content-Length": "1326",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/interfaces/0f1de7db-dc65-4662-bac2-e6d7c00330f7/",
+      "Location": "http://127.0.0.1:18030/api/dcim/interfaces/e7f838be-bd1a-4325-b009-95e59cca4b82/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0f1de7db-dc65-4662-bac2-e6d7c00330f7",
+      "id": "e7f838be-bd1a-4325-b009-95e59cca4b82",
       "object_type": "dcim.interface",
       "display": "Loopback0",
-      "url": "http://127.0.0.1:18030/api/dcim/interfaces/0f1de7db-dc65-4662-bac2-e6d7c00330f7/",
+      "url": "http://127.0.0.1:18030/api/dcim/interfaces/e7f838be-bd1a-4325-b009-95e59cca4b82/",
       "cable": null,
       "cable_peer_type": null,
       "cable_peer": null,
-      "natural_slug": "leaf-01__dc1_emea____loopback0_0f1d",
+      "natural_slug": "leaf-01__dc1_emea____loopback0_e7f8",
       "connected_endpoint_type": null,
       "connected_endpoint": null,
       "connected_endpoint_reachable": null,
@@ -1319,15 +1319,15 @@
       "mgmt_only": false,
       "breakout_position": null,
       "device": {
-        "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+        "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
         "object_type": "dcim.device",
-        "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/"
+        "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/"
       },
       "module": null,
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent_interface": null,
@@ -1335,9 +1335,9 @@
       "lag": null,
       "untagged_vlan": null,
       "vrf": null,
-      "created": "2026-12-18T16:14:40.760581Z",
-      "last_updated": "2026-12-18T16:14:40.760592Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/interfaces/0f1de7db-dc65-4662-bac2-e6d7c00330f7/notes/",
+      "created": "2026-12-18T17:50:24.855151Z",
+      "last_updated": "2026-12-18T17:50:24.855160Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/interfaces/e7f838be-bd1a-4325-b009-95e59cca4b82/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -1349,7 +1349,7 @@
     "method": "POST",
     "path": "/api/dcim/interfaces/",
     "request": {
-      "device": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "device": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "name": "Loopback0",
       "status": "active",
       "type": "virtual"
@@ -1387,18 +1387,18 @@
       "Content-Length": "1088",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/",
+      "Location": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+      "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
       "object_type": "ipam.prefix",
       "display": "10.0.0.0/8: Global",
-      "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/",
-      "natural_slug": "global_10-0-0-0_8_70b9",
+      "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/",
+      "natural_slug": "global_10-0-0-0_8_e5fb",
       "prefix": "10.0.0.0/8",
       "type": {
         "value": "network",
@@ -1411,24 +1411,24 @@
       "date_allocated": null,
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": null,
       "namespace": {
-        "id": "8b7f6307-c5d8-4fa5-a99e-acff360c9896",
+        "id": "6096055b-8b64-4201-b343-2a191755f7f1",
         "object_type": "ipam.namespace",
-        "url": "http://127.0.0.1:18030/api/ipam/namespaces/8b7f6307-c5d8-4fa5-a99e-acff360c9896/"
+        "url": "http://127.0.0.1:18030/api/ipam/namespaces/6096055b-8b64-4201-b343-2a191755f7f1/"
       },
       "tenant": null,
       "vlan": null,
       "rir": null,
-      "created": "2026-12-18T16:14:40.847304Z",
-      "last_updated": "2026-12-18T16:14:40.847319Z",
+      "created": "2026-12-18T17:50:24.924585Z",
+      "last_updated": "2026-12-18T17:50:24.924596Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -1466,7 +1466,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.1.5/32",
-      "assigned_object_id": "f6ed60a3-a94f-4b20-a8da-620544742643",
+      "assigned_object_id": "692bf8bc-fb05-41d2-be05-9d9030df9257",
       "assigned_object_type": "dcim.interface",
       "status": "active"
     },
@@ -1520,7 +1520,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.1.6/32",
-      "assigned_object_id": "0f1de7db-dc65-4662-bac2-e6d7c00330f7",
+      "assigned_object_id": "e7f838be-bd1a-4325-b009-95e59cca4b82",
       "assigned_object_type": "dcim.interface",
       "status": "active"
     },
@@ -1548,7 +1548,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.1.5/32",
-      "parent": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+      "parent": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
       "status": "Active"
     },
     "status": 201,
@@ -1558,18 +1558,18 @@
       "Content-Length": "993",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+      "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
       "object_type": "ipam.ipaddress",
       "display": "10.0.1.5/32",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/",
-      "natural_slug": "global_10-0-1-5_3b0f",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/",
+      "natural_slug": "global_10-0-1-5_78de",
       "address": "10.0.1.5/32",
       "host": "10.0.1.5",
       "mask_length": 32,
@@ -1578,22 +1578,22 @@
       "dns_name": "",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+        "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:40.967182Z",
-      "last_updated": "2026-12-18T16:14:40.967195Z",
+      "created": "2026-12-18T17:50:25.023515Z",
+      "last_updated": "2026-12-18T17:50:25.023525Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -1605,7 +1605,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.1.6/32",
-      "parent": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+      "parent": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
       "status": "Active"
     },
     "status": 201,
@@ -1615,18 +1615,18 @@
       "Content-Length": "993",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/fe3d4f1f-f6df-4906-876f-03dc4c1beafb/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a",
+      "id": "fe3d4f1f-f6df-4906-876f-03dc4c1beafb",
       "object_type": "ipam.ipaddress",
       "display": "10.0.1.6/32",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a/",
-      "natural_slug": "global_10-0-1-6_a20d",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/fe3d4f1f-f6df-4906-876f-03dc4c1beafb/",
+      "natural_slug": "global_10-0-1-6_fe3d",
       "address": "10.0.1.6/32",
       "host": "10.0.1.6",
       "mask_length": 32,
@@ -1635,22 +1635,22 @@
       "dns_name": "",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+        "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:41.037111Z",
-      "last_updated": "2026-12-18T16:14:41.037155Z",
+      "created": "2026-12-18T17:50:25.072502Z",
+      "last_updated": "2026-12-18T17:50:25.072512Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/fe3d4f1f-f6df-4906-876f-03dc4c1beafb/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -1661,8 +1661,8 @@
     "method": "POST",
     "path": "/api/ipam/ip-address-to-interface/",
     "request": {
-      "interface": "f6ed60a3-a94f-4b20-a8da-620544742643",
-      "ip_address": "3b0fff7c-5cf0-4968-81c3-e7c794887d09"
+      "interface": "692bf8bc-fb05-41d2-be05-9d9030df9257",
+      "ip_address": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105"
     },
     "status": 201,
     "headers": {
@@ -1671,18 +1671,18 @@
       "Content-Length": "823",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/77f65a1d-d761-4303-a7bc-632217cab4c6/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/4ec7661f-8479-4a0b-b6f6-b25cc025d108/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "77f65a1d-d761-4303-a7bc-632217cab4c6",
+      "id": "4ec7661f-8479-4a0b-b6f6-b25cc025d108",
       "object_type": "ipam.ipaddresstointerface",
       "display": "10.0.1.5/32 leaf-01 Management1",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/77f65a1d-d761-4303-a7bc-632217cab4c6/",
-      "natural_slug": "global_10-0-1-5_leaf-01__dc1_emea____management1_77f6",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/4ec7661f-8479-4a0b-b6f6-b25cc025d108/",
+      "natural_slug": "global_10-0-1-5_leaf-01__dc1_emea____management1_4ec7",
       "is_source": false,
       "is_destination": false,
       "is_default": false,
@@ -1691,14 +1691,14 @@
       "is_secondary": false,
       "is_standby": false,
       "ip_address": {
-        "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+        "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/"
       },
       "interface": {
-        "id": "f6ed60a3-a94f-4b20-a8da-620544742643",
+        "id": "692bf8bc-fb05-41d2-be05-9d9030df9257",
         "object_type": "dcim.interface",
-        "url": "http://127.0.0.1:18030/api/dcim/interfaces/f6ed60a3-a94f-4b20-a8da-620544742643/"
+        "url": "http://127.0.0.1:18030/api/dcim/interfaces/692bf8bc-fb05-41d2-be05-9d9030df9257/"
       },
       "vm_interface": null
     }
@@ -1708,8 +1708,8 @@
     "method": "POST",
     "path": "/api/ipam/ip-address-to-interface/",
     "request": {
-      "interface": "0f1de7db-dc65-4662-bac2-e6d7c00330f7",
-      "ip_address": "a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a"
+      "interface": "e7f838be-bd1a-4325-b009-95e59cca4b82",
+      "ip_address": "fe3d4f1f-f6df-4906-876f-03dc4c1beafb"
     },
     "status": 201,
     "headers": {
@@ -1718,18 +1718,18 @@
       "Content-Length": "819",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/0ea06046-66eb-4455-89cb-5c4da0de957b/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/ef3f1735-49f8-47ce-b3e9-7cdb1e8aaced/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0ea06046-66eb-4455-89cb-5c4da0de957b",
+      "id": "ef3f1735-49f8-47ce-b3e9-7cdb1e8aaced",
       "object_type": "ipam.ipaddresstointerface",
       "display": "10.0.1.6/32 leaf-01 Loopback0",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/0ea06046-66eb-4455-89cb-5c4da0de957b/",
-      "natural_slug": "global_10-0-1-6_leaf-01__dc1_emea____loopback0_0ea0",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/ef3f1735-49f8-47ce-b3e9-7cdb1e8aaced/",
+      "natural_slug": "global_10-0-1-6_leaf-01__dc1_emea____loopback0_ef3f",
       "is_source": false,
       "is_destination": false,
       "is_default": false,
@@ -1738,14 +1738,14 @@
       "is_secondary": false,
       "is_standby": false,
       "ip_address": {
-        "id": "a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a",
+        "id": "fe3d4f1f-f6df-4906-876f-03dc4c1beafb",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/a20dcb5d-5bb1-401b-b4bf-19f3ab8b732a/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/fe3d4f1f-f6df-4906-876f-03dc4c1beafb/"
       },
       "interface": {
-        "id": "0f1de7db-dc65-4662-bac2-e6d7c00330f7",
+        "id": "e7f838be-bd1a-4325-b009-95e59cca4b82",
         "object_type": "dcim.interface",
-        "url": "http://127.0.0.1:18030/api/dcim/interfaces/0f1de7db-dc65-4662-bac2-e6d7c00330f7/"
+        "url": "http://127.0.0.1:18030/api/dcim/interfaces/e7f838be-bd1a-4325-b009-95e59cca4b82/"
       },
       "vm_interface": null
     }
@@ -1753,9 +1753,9 @@
   {
     "step": "primary",
     "method": "PATCH",
-    "path": "/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
+    "path": "/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
     "request": {
-      "primary_ip4": "3b0fff7c-5cf0-4968-81c3-e7c794887d09"
+      "primary_ip4": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105"
     },
     "status": 200,
     "headers": {
@@ -1770,11 +1770,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "object_type": "dcim.device",
       "display": "leaf-01",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
-      "natural_slug": "leaf-01__dc1_emea_369a",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
+      "natural_slug": "leaf-01__dc1_emea_b6f2",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -1789,36 +1789,36 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": {
-        "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+        "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/"
       },
       "primary_ip6": null,
       "virtual_chassis": null,
@@ -1826,9 +1826,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:40.493121Z",
-      "last_updated": "2026-12-18T16:14:41.398366Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/notes/",
+      "created": "2026-12-18T17:50:24.618141Z",
+      "last_updated": "2026-12-18T17:50:25.399965Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/notes/",
       "custom_fields": {
         "os_version": "4.31.2F"
       },
@@ -1836,9 +1836,9 @@
       "relationships": {},
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
       "parent_bay": null,
@@ -1860,26 +1860,26 @@
       "Content-Length": "529",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/",
+      "Location": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+      "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
       "object_type": "tenancy.tenant",
       "display": "blue",
-      "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/",
-      "natural_slug": "blue_612f",
+      "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/",
+      "natural_slug": "blue_134a",
       "name": "blue",
       "description": "",
       "comments": "",
       "tenant_group": null,
-      "created": "2026-12-18T16:14:41.470598Z",
-      "last_updated": "2026-12-18T16:14:41.470609Z",
+      "created": "2026-12-18T17:50:25.466150Z",
+      "last_updated": "2026-12-18T17:50:25.466159Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -1888,9 +1888,9 @@
   {
     "step": "leaf_tenant",
     "method": "PATCH",
-    "path": "/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
+    "path": "/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
     "request": {
-      "tenant": "612fadc4-6e8d-4e37-89c9-b933e811a3c5"
+      "tenant": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8"
     },
     "status": 200,
     "headers": {
@@ -1905,11 +1905,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "object_type": "dcim.device",
       "display": "leaf-01",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
-      "natural_slug": "leaf-01_blue_dc1_emea_369a",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
+      "natural_slug": "leaf-01_blue_dc1_emea_b6f2",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -1924,40 +1924,40 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": {
-        "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+        "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
         "object_type": "tenancy.tenant",
-        "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/"
+        "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/"
       },
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": {
-        "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+        "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/"
       },
       "primary_ip6": null,
       "virtual_chassis": null,
@@ -1965,9 +1965,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:40.493121Z",
-      "last_updated": "2026-12-18T16:14:41.597945Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/notes/",
+      "created": "2026-12-18T17:50:24.618141Z",
+      "last_updated": "2026-12-18T17:50:25.579739Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/notes/",
       "custom_fields": {
         "os_version": "4.31.2F"
       },
@@ -1975,9 +1975,9 @@
       "relationships": {},
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
       "parent_bay": null,
@@ -1989,11 +1989,11 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "name": "leaf-02",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -2003,18 +2003,18 @@
       "Content-Length": "1937",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "250bb72d-6422-4909-9cb8-f846428389c0",
+      "id": "e3be5ac3-2430-4a9f-9dbd-5879ae705d6c",
       "object_type": "dcim.device",
       "display": "leaf-02",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/",
-      "natural_slug": "leaf-02__dc1_emea_250b",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/",
+      "natural_slug": "leaf-02__dc1_emea_e3be",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -2029,30 +2029,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -2062,9 +2062,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:41.673467Z",
-      "last_updated": "2026-12-18T16:14:41.673475Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/notes/",
+      "created": "2026-12-18T17:50:25.651669Z",
+      "last_updated": "2026-12-18T17:50:25.651678Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2080,10 +2080,10 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "name": "pdu-01",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -2093,18 +2093,18 @@
       "Content-Length": "1775",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/0b22275a-6c0d-4457-9a9b-97429839e72a/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/5b2f7789-f067-4a23-9717-dae4da9c9f08/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0b22275a-6c0d-4457-9a9b-97429839e72a",
+      "id": "5b2f7789-f067-4a23-9717-dae4da9c9f08",
       "object_type": "dcim.device",
       "display": "pdu-01",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/0b22275a-6c0d-4457-9a9b-97429839e72a/",
-      "natural_slug": "pdu-01__dc1_emea_0b22",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/5b2f7789-f067-4a23-9717-dae4da9c9f08/",
+      "natural_slug": "pdu-01__dc1_emea_5b2f",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -2119,26 +2119,26 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": null,
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -2148,9 +2148,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:41.756451Z",
-      "last_updated": "2026-12-18T16:14:41.756461Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/0b22275a-6c0d-4457-9a9b-97429839e72a/notes/",
+      "created": "2026-12-18T17:50:25.721272Z",
+      "last_updated": "2026-12-18T17:50:25.721281Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/5b2f7789-f067-4a23-9717-dae4da9c9f08/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2166,11 +2166,11 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "9063625f-e81c-4838-8d0a-4a0ab47c71cc",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "af585945-aaa4-4eb6-ae27-a1063a965ca0",
       "name": "room-a",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -2180,18 +2180,18 @@
       "Content-Length": "1952",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/ed5d3333-4301-423b-a401-511f481cd4ed/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/569a661b-51ba-4416-a7d0-437cbf553c0d/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "ed5d3333-4301-423b-a401-511f481cd4ed",
+      "id": "569a661b-51ba-4416-a7d0-437cbf553c0d",
       "object_type": "dcim.device",
       "display": "room-a",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/ed5d3333-4301-423b-a401-511f481cd4ed/",
-      "natural_slug": "room-a__room-1_building-a_dc1_emea_ed5d",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/569a661b-51ba-4416-a7d0-437cbf553c0d/",
+      "natural_slug": "room-a__room-1_building-a_dc1_emea_569a",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -2206,30 +2206,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "9063625f-e81c-4838-8d0a-4a0ab47c71cc",
+        "id": "af585945-aaa4-4eb6-ae27-a1063a965ca0",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/9063625f-e81c-4838-8d0a-4a0ab47c71cc/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/af585945-aaa4-4eb6-ae27-a1063a965ca0/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -2239,9 +2239,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:41.843963Z",
-      "last_updated": "2026-12-18T16:14:41.843972Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/ed5d3333-4301-423b-a401-511f481cd4ed/notes/",
+      "created": "2026-12-18T17:50:25.793352Z",
+      "last_updated": "2026-12-18T17:50:25.793362Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/569a661b-51ba-4416-a7d0-437cbf553c0d/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2257,11 +2257,11 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "d0b773f5-4712-470e-b940-1d14d8155171",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "be1c3df9-9839-4ef7-9f8e-09de2411baf7",
       "name": "room-b",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -2271,18 +2271,18 @@
       "Content-Length": "1952",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/ef57e663-be9e-46b4-bb95-daee661620ed/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/7b13de07-e4e6-4bd3-a3ca-c287eba6ac85/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "ef57e663-be9e-46b4-bb95-daee661620ed",
+      "id": "7b13de07-e4e6-4bd3-a3ca-c287eba6ac85",
       "object_type": "dcim.device",
       "display": "room-b",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/ef57e663-be9e-46b4-bb95-daee661620ed/",
-      "natural_slug": "room-b__room-1_building-b_dc2_emea_ef57",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/7b13de07-e4e6-4bd3-a3ca-c287eba6ac85/",
+      "natural_slug": "room-b__room-1_building-b_dc2_emea_7b13",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -2297,30 +2297,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "d0b773f5-4712-470e-b940-1d14d8155171",
+        "id": "be1c3df9-9839-4ef7-9f8e-09de2411baf7",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/d0b773f5-4712-470e-b940-1d14d8155171/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/be1c3df9-9839-4ef7-9f8e-09de2411baf7/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -2330,9 +2330,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:41.929370Z",
-      "last_updated": "2026-12-18T16:14:41.929378Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/ef57e663-be9e-46b4-bb95-daee661620ed/notes/",
+      "created": "2026-12-18T17:50:25.868533Z",
+      "last_updated": "2026-12-18T17:50:25.868542Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/7b13de07-e4e6-4bd3-a3ca-c287eba6ac85/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2348,11 +2348,11 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "f0389fdb-a526-4bd7-a321-2678c186942f",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
       "name": "region-a",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -2362,18 +2362,18 @@
       "Content-Length": "1936",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/43c05b54-ef46-4212-9208-8093bb33b4e9/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/86a629fe-dad7-46f4-9b26-faaa6210e6cd/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "43c05b54-ef46-4212-9208-8093bb33b4e9",
+      "id": "86a629fe-dad7-46f4-9b26-faaa6210e6cd",
       "object_type": "dcim.device",
       "display": "region-a",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/43c05b54-ef46-4212-9208-8093bb33b4e9/",
-      "natural_slug": "region-a__emea_43c0",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/86a629fe-dad7-46f4-9b26-faaa6210e6cd/",
+      "natural_slug": "region-a__emea_86a6",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -2388,30 +2388,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "f0389fdb-a526-4bd7-a321-2678c186942f",
+        "id": "2c8660d3-fb5a-4e52-8ea7-8015810befb0",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/f0389fdb-a526-4bd7-a321-2678c186942f/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/2c8660d3-fb5a-4e52-8ea7-8015810befb0/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -2421,9 +2421,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:42.014841Z",
-      "last_updated": "2026-12-18T16:14:42.014851Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/43c05b54-ef46-4212-9208-8093bb33b4e9/notes/",
+      "created": "2026-12-18T17:50:25.939369Z",
+      "last_updated": "2026-12-18T17:50:25.939379Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/86a629fe-dad7-46f4-9b26-faaa6210e6cd/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2449,23 +2449,23 @@
       "Content-Length": "520",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+      "id": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
       "object_type": "virtualization.clustertype",
       "display": "kvm",
-      "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/",
-      "natural_slug": "kvm_068c",
+      "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/",
+      "natural_slug": "kvm_ddef",
       "name": "kvm",
       "description": "",
-      "created": "2026-12-18T16:14:42.087602Z",
-      "last_updated": "2026-12-18T16:14:42.087612Z",
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/notes/",
+      "created": "2026-12-18T17:50:26.003903Z",
+      "last_updated": "2026-12-18T17:50:26.003911Z",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -2476,8 +2476,8 @@
     "method": "POST",
     "path": "/api/virtualization/clusters/",
     "request": {
-      "cluster_type": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
-      "location": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "cluster_type": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
+      "location": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "name": "cluster-dc1"
     },
     "status": 201,
@@ -2487,36 +2487,36 @@
       "Content-Length": "953",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+      "id": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
       "object_type": "virtualization.cluster",
       "display": "cluster-dc1",
-      "url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/",
-      "natural_slug": "cluster-dc1_ddf0",
+      "url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/",
+      "natural_slug": "cluster-dc1_42a8",
       "name": "cluster-dc1",
       "comments": "",
       "cluster_type": {
-        "id": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+        "id": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
         "object_type": "virtualization.clustertype",
-        "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/"
+        "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/"
       },
       "cluster_group": null,
       "tenant": null,
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
-      "created": "2026-12-18T16:14:42.119238Z",
-      "last_updated": "2026-12-18T16:14:42.119247Z",
+      "created": "2026-12-18T17:50:26.048335Z",
+      "last_updated": "2026-12-18T17:50:26.048351Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -2527,7 +2527,7 @@
     "method": "POST",
     "path": "/api/virtualization/clusters/",
     "request": {
-      "cluster_type": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+      "cluster_type": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
       "name": "cluster-nowhere"
     },
     "status": 201,
@@ -2537,32 +2537,32 @@
       "Content-Length": "806",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+      "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
       "object_type": "virtualization.cluster",
       "display": "cluster-nowhere",
-      "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/",
-      "natural_slug": "cluster-nowhere_8cc1",
+      "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/",
+      "natural_slug": "cluster-nowhere_6d6b",
       "name": "cluster-nowhere",
       "comments": "",
       "cluster_type": {
-        "id": "068c15a9-6da9-47b2-a5a3-f37b2a006f28",
+        "id": "ddefaaf3-93d7-4a74-92ef-6fef4e70941b",
         "object_type": "virtualization.clustertype",
-        "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/068c15a9-6da9-47b2-a5a3-f37b2a006f28/"
+        "url": "http://127.0.0.1:18030/api/virtualization/cluster-types/ddefaaf3-93d7-4a74-92ef-6fef4e70941b/"
       },
       "cluster_group": null,
       "tenant": null,
       "location": null,
-      "created": "2026-12-18T16:14:42.155281Z",
-      "last_updated": "2026-12-18T16:14:42.155290Z",
+      "created": "2026-12-18T17:50:26.080167Z",
+      "last_updated": "2026-12-18T17:50:26.080175Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -2573,18 +2573,18 @@
     "method": "POST",
     "path": "/api/virtualization/virtual-machines/",
     "request": {
-      "cluster": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+      "cluster": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
       "custom_fields": {
         "os_version": "10.2"
       },
       "name": "fw-01",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active",
       "tags": [
-        "4cbf1d74-c4df-44bc-ba89-245ef40de36e"
+        "93bb9055-414c-4647-86c4-9e13bfe0bec9"
       ],
-      "tenant": "612fadc4-6e8d-4e37-89c9-b933e811a3c5"
+      "tenant": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8"
     },
     "status": 201,
     "headers": {
@@ -2593,18 +2593,18 @@
       "Content-Length": "1908",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "157a605c-39fc-4a92-aa92-a7bad7a3ba03",
+      "id": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63",
       "object_type": "virtualization.virtualmachine",
       "display": "fw-01",
-      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/",
-      "natural_slug": "cluster-dc1_blue_fw-01_157a",
+      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/",
+      "natural_slug": "cluster-dc1_blue_fw-01_3987",
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
       "name": "fw-01",
@@ -2615,43 +2615,43 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "cluster": {
-        "id": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+        "id": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
         "object_type": "virtualization.cluster",
-        "url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/"
+        "url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/"
       },
       "tenant": {
-        "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+        "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
         "object_type": "tenancy.tenant",
-        "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/"
+        "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/"
       },
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "primary_ip4": null,
       "primary_ip6": null,
       "software_version": null,
-      "created": "2026-12-18T16:14:42.196171Z",
-      "last_updated": "2026-12-18T16:14:42.196180Z",
+      "created": "2026-12-18T17:50:26.115371Z",
+      "last_updated": "2026-12-18T17:50:26.115380Z",
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/notes/",
       "custom_fields": {
         "os_version": "10.2"
       },
@@ -2665,7 +2665,7 @@
     "method": "POST",
     "path": "/api/virtualization/virtual-machines/",
     "request": {
-      "cluster": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+      "cluster": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
       "name": "fw-02",
       "status": "Active"
     },
@@ -2676,18 +2676,18 @@
       "Content-Length": "1274",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0197f896-6c00-48c9-9321-c88732e481f2",
+      "id": "fac84935-27f9-4269-b505-4c42ecade89c",
       "object_type": "virtualization.virtualmachine",
       "display": "fw-02",
-      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/",
-      "natural_slug": "cluster-nowhere__fw-02_0197",
+      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/",
+      "natural_slug": "cluster-nowhere__fw-02_fac8",
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
       "name": "fw-02",
@@ -2698,25 +2698,25 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "cluster": {
-        "id": "8cc144f5-5614-49fa-8696-03b9fb9b8bb6",
+        "id": "6d6b5681-e9cd-4b42-acc5-9a815cb04ea0",
         "object_type": "virtualization.cluster",
-        "url": "http://127.0.0.1:18030/api/virtualization/clusters/8cc144f5-5614-49fa-8696-03b9fb9b8bb6/"
+        "url": "http://127.0.0.1:18030/api/virtualization/clusters/6d6b5681-e9cd-4b42-acc5-9a815cb04ea0/"
       },
       "tenant": null,
       "platform": null,
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "primary_ip4": null,
       "primary_ip6": null,
       "software_version": null,
-      "created": "2026-12-18T16:14:42.272949Z",
-      "last_updated": "2026-12-18T16:14:42.272959Z",
+      "created": "2026-12-18T17:50:26.178649Z",
+      "last_updated": "2026-12-18T17:50:26.178658Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/0197f896-6c00-48c9-9321-c88732e481f2/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/fac84935-27f9-4269-b505-4c42ecade89c/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2730,9 +2730,9 @@
     "method": "POST",
     "path": "/api/virtualization/virtual-machines/",
     "request": {
-      "cluster": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+      "cluster": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
       "name": "leaf-01",
-      "platform": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+      "platform": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
       "status": "Active"
     },
     "status": 201,
@@ -2742,18 +2742,18 @@
       "Content-Length": "1435",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/7b4910bf-09e8-4819-8e35-7696dd46799c/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/virtual-machines/b60a22ed-9080-4e2d-8006-9d438219da16/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "7b4910bf-09e8-4819-8e35-7696dd46799c",
+      "id": "b60a22ed-9080-4e2d-8006-9d438219da16",
       "object_type": "virtualization.virtualmachine",
       "display": "leaf-01",
-      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/7b4910bf-09e8-4819-8e35-7696dd46799c/",
-      "natural_slug": "cluster-dc1__leaf-01_7b49",
+      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/b60a22ed-9080-4e2d-8006-9d438219da16/",
+      "natural_slug": "cluster-dc1__leaf-01_b60a",
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
       "name": "leaf-01",
@@ -2764,29 +2764,29 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "cluster": {
-        "id": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+        "id": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
         "object_type": "virtualization.cluster",
-        "url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/"
+        "url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/"
       },
       "tenant": null,
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "primary_ip4": null,
       "primary_ip6": null,
       "software_version": null,
-      "created": "2026-12-18T16:14:42.319128Z",
-      "last_updated": "2026-12-18T16:14:42.319137Z",
+      "created": "2026-12-18T17:50:26.216603Z",
+      "last_updated": "2026-12-18T17:50:26.216612Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/7b4910bf-09e8-4819-8e35-7696dd46799c/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/b60a22ed-9080-4e2d-8006-9d438219da16/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -2802,7 +2802,7 @@
     "request": {
       "name": "mgmt",
       "status": "Active",
-      "virtual_machine": "157a605c-39fc-4a92-aa92-a7bad7a3ba03"
+      "virtual_machine": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63"
     },
     "status": 201,
     "headers": {
@@ -2811,18 +2811,18 @@
       "Content-Length": "1076",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/interfaces/2b1129d1-398c-4ffb-a584-608b896d6e4c/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/interfaces/65a09df6-6217-4ec3-833b-6620ae1bcfb0/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "2b1129d1-398c-4ffb-a584-608b896d6e4c",
+      "id": "65a09df6-6217-4ec3-833b-6620ae1bcfb0",
       "object_type": "virtualization.vminterface",
       "display": "mgmt",
-      "url": "http://127.0.0.1:18030/api/virtualization/interfaces/2b1129d1-398c-4ffb-a584-608b896d6e4c/",
-      "natural_slug": "cluster-dc1_blue_fw-01_mgmt_2b11",
+      "url": "http://127.0.0.1:18030/api/virtualization/interfaces/65a09df6-6217-4ec3-833b-6620ae1bcfb0/",
+      "natural_slug": "cluster-dc1_blue_fw-01_mgmt_65a0",
       "mode": null,
       "mac_address": "",
       "enabled": true,
@@ -2830,23 +2830,23 @@
       "name": "mgmt",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent_interface": null,
       "bridge": null,
       "virtual_machine": {
-        "id": "157a605c-39fc-4a92-aa92-a7bad7a3ba03",
+        "id": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63",
         "object_type": "virtualization.virtualmachine",
-        "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/"
+        "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/"
       },
       "untagged_vlan": null,
       "vrf": null,
-      "created": "2026-12-18T16:14:42.382933Z",
-      "last_updated": "2026-12-18T16:14:42.382943Z",
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/interfaces/2b1129d1-398c-4ffb-a584-608b896d6e4c/notes/",
+      "created": "2026-12-18T17:50:26.261224Z",
+      "last_updated": "2026-12-18T17:50:26.261234Z",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/interfaces/65a09df6-6217-4ec3-833b-6620ae1bcfb0/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -2859,7 +2859,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.2.5/32",
-      "parent": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+      "parent": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
       "status": "Active"
     },
     "status": 201,
@@ -2869,18 +2869,18 @@
       "Content-Length": "993",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "d3783196-de4e-45f4-bb97-4c84e2f9061c",
+      "id": "40551f85-24e1-42d4-a43d-ca9364db7f64",
       "object_type": "ipam.ipaddress",
       "display": "10.0.2.5/32",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/",
-      "natural_slug": "global_10-0-2-5_d378",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/",
+      "natural_slug": "global_10-0-2-5_4055",
       "address": "10.0.2.5/32",
       "host": "10.0.2.5",
       "mask_length": 32,
@@ -2889,22 +2889,22 @@
       "dns_name": "",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+        "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:42.437195Z",
-      "last_updated": "2026-12-18T16:14:42.437204Z",
+      "created": "2026-12-18T17:50:26.308565Z",
+      "last_updated": "2026-12-18T17:50:26.308580Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -2915,8 +2915,8 @@
     "method": "POST",
     "path": "/api/ipam/ip-address-to-interface/",
     "request": {
-      "ip_address": "d3783196-de4e-45f4-bb97-4c84e2f9061c",
-      "vm_interface": "2b1129d1-398c-4ffb-a584-608b896d6e4c"
+      "ip_address": "40551f85-24e1-42d4-a43d-ca9364db7f64",
+      "vm_interface": "65a09df6-6217-4ec3-833b-6620ae1bcfb0"
     },
     "status": 201,
     "headers": {
@@ -2925,18 +2925,18 @@
       "Content-Length": "803",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/a7a0881f-fa1a-44ef-a607-b7b943d09a34/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/6dfa4565-187a-4c72-adca-6306f5d1fa95/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "a7a0881f-fa1a-44ef-a607-b7b943d09a34",
+      "id": "6dfa4565-187a-4c72-adca-6306f5d1fa95",
       "object_type": "ipam.ipaddresstointerface",
       "display": "10.0.2.5/32 fw-01 mgmt",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/a7a0881f-fa1a-44ef-a607-b7b943d09a34/",
-      "natural_slug": "global_10-0-2-5_a7a0",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/6dfa4565-187a-4c72-adca-6306f5d1fa95/",
+      "natural_slug": "global_10-0-2-5_6dfa",
       "is_source": false,
       "is_destination": false,
       "is_default": false,
@@ -2945,15 +2945,15 @@
       "is_secondary": false,
       "is_standby": false,
       "ip_address": {
-        "id": "d3783196-de4e-45f4-bb97-4c84e2f9061c",
+        "id": "40551f85-24e1-42d4-a43d-ca9364db7f64",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/"
       },
       "interface": null,
       "vm_interface": {
-        "id": "2b1129d1-398c-4ffb-a584-608b896d6e4c",
+        "id": "65a09df6-6217-4ec3-833b-6620ae1bcfb0",
         "object_type": "virtualization.vminterface",
-        "url": "http://127.0.0.1:18030/api/virtualization/interfaces/2b1129d1-398c-4ffb-a584-608b896d6e4c/"
+        "url": "http://127.0.0.1:18030/api/virtualization/interfaces/65a09df6-6217-4ec3-833b-6620ae1bcfb0/"
       }
     }
   },
@@ -2964,7 +2964,7 @@
     "request": {
       "name": "loopback",
       "status": "Active",
-      "virtual_machine": "157a605c-39fc-4a92-aa92-a7bad7a3ba03"
+      "virtual_machine": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63"
     },
     "status": 201,
     "headers": {
@@ -2973,18 +2973,18 @@
       "Content-Length": "1088",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/virtualization/interfaces/0e0d0117-9732-4d88-b828-2e26157ca7aa/",
+      "Location": "http://127.0.0.1:18030/api/virtualization/interfaces/8440a512-1052-45da-be38-6186864df44f/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "0e0d0117-9732-4d88-b828-2e26157ca7aa",
+      "id": "8440a512-1052-45da-be38-6186864df44f",
       "object_type": "virtualization.vminterface",
       "display": "loopback",
-      "url": "http://127.0.0.1:18030/api/virtualization/interfaces/0e0d0117-9732-4d88-b828-2e26157ca7aa/",
-      "natural_slug": "cluster-dc1_blue_fw-01_loopback_0e0d",
+      "url": "http://127.0.0.1:18030/api/virtualization/interfaces/8440a512-1052-45da-be38-6186864df44f/",
+      "natural_slug": "cluster-dc1_blue_fw-01_loopback_8440",
       "mode": null,
       "mac_address": "",
       "enabled": true,
@@ -2992,23 +2992,23 @@
       "name": "loopback",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent_interface": null,
       "bridge": null,
       "virtual_machine": {
-        "id": "157a605c-39fc-4a92-aa92-a7bad7a3ba03",
+        "id": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63",
         "object_type": "virtualization.virtualmachine",
-        "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/"
+        "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/"
       },
       "untagged_vlan": null,
       "vrf": null,
-      "created": "2026-12-18T16:14:42.555081Z",
-      "last_updated": "2026-12-18T16:14:42.555091Z",
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/interfaces/0e0d0117-9732-4d88-b828-2e26157ca7aa/notes/",
+      "created": "2026-12-18T17:50:26.403938Z",
+      "last_updated": "2026-12-18T17:50:26.403947Z",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/interfaces/8440a512-1052-45da-be38-6186864df44f/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {},
@@ -3021,7 +3021,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "10.0.2.6/32",
-      "parent": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+      "parent": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
       "status": "Active"
     },
     "status": 201,
@@ -3031,18 +3031,18 @@
       "Content-Length": "993",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/b5293e51-7a11-4346-8ad3-618902d7c302/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/20fcf19f-8ffc-4c74-b631-5edd64003116/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "b5293e51-7a11-4346-8ad3-618902d7c302",
+      "id": "20fcf19f-8ffc-4c74-b631-5edd64003116",
       "object_type": "ipam.ipaddress",
       "display": "10.0.2.6/32",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/b5293e51-7a11-4346-8ad3-618902d7c302/",
-      "natural_slug": "global_10-0-2-6_b529",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/20fcf19f-8ffc-4c74-b631-5edd64003116/",
+      "natural_slug": "global_10-0-2-6_20fc",
       "address": "10.0.2.6/32",
       "host": "10.0.2.6",
       "mask_length": 32,
@@ -3051,22 +3051,22 @@
       "dns_name": "",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+        "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:42.606128Z",
-      "last_updated": "2026-12-18T16:14:42.606137Z",
+      "created": "2026-12-18T17:50:26.441414Z",
+      "last_updated": "2026-12-18T17:50:26.441424Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/b5293e51-7a11-4346-8ad3-618902d7c302/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/20fcf19f-8ffc-4c74-b631-5edd64003116/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3077,8 +3077,8 @@
     "method": "POST",
     "path": "/api/ipam/ip-address-to-interface/",
     "request": {
-      "ip_address": "b5293e51-7a11-4346-8ad3-618902d7c302",
-      "vm_interface": "0e0d0117-9732-4d88-b828-2e26157ca7aa"
+      "ip_address": "20fcf19f-8ffc-4c74-b631-5edd64003116",
+      "vm_interface": "8440a512-1052-45da-be38-6186864df44f"
     },
     "status": 201,
     "headers": {
@@ -3087,18 +3087,18 @@
       "Content-Length": "807",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/74ccc5e5-0102-41d7-bb55-b5edb43db613/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/30a3bd4b-9d03-4333-8b02-40e76ba5483e/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "74ccc5e5-0102-41d7-bb55-b5edb43db613",
+      "id": "30a3bd4b-9d03-4333-8b02-40e76ba5483e",
       "object_type": "ipam.ipaddresstointerface",
       "display": "10.0.2.6/32 fw-01 loopback",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/74ccc5e5-0102-41d7-bb55-b5edb43db613/",
-      "natural_slug": "global_10-0-2-6_74cc",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/30a3bd4b-9d03-4333-8b02-40e76ba5483e/",
+      "natural_slug": "global_10-0-2-6_30a3",
       "is_source": false,
       "is_destination": false,
       "is_default": false,
@@ -3107,24 +3107,24 @@
       "is_secondary": false,
       "is_standby": false,
       "ip_address": {
-        "id": "b5293e51-7a11-4346-8ad3-618902d7c302",
+        "id": "20fcf19f-8ffc-4c74-b631-5edd64003116",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/b5293e51-7a11-4346-8ad3-618902d7c302/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/20fcf19f-8ffc-4c74-b631-5edd64003116/"
       },
       "interface": null,
       "vm_interface": {
-        "id": "0e0d0117-9732-4d88-b828-2e26157ca7aa",
+        "id": "8440a512-1052-45da-be38-6186864df44f",
         "object_type": "virtualization.vminterface",
-        "url": "http://127.0.0.1:18030/api/virtualization/interfaces/0e0d0117-9732-4d88-b828-2e26157ca7aa/"
+        "url": "http://127.0.0.1:18030/api/virtualization/interfaces/8440a512-1052-45da-be38-6186864df44f/"
       }
     }
   },
   {
     "step": "vm_primary",
     "method": "PATCH",
-    "path": "/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/",
+    "path": "/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/",
     "request": {
-      "primary_ip4": "d3783196-de4e-45f4-bb97-4c84e2f9061c"
+      "primary_ip4": "40551f85-24e1-42d4-a43d-ca9364db7f64"
     },
     "status": 200,
     "headers": {
@@ -3139,11 +3139,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "157a605c-39fc-4a92-aa92-a7bad7a3ba03",
+      "id": "39879b28-9ec6-44d4-a1e1-2d4f455b4d63",
       "object_type": "virtualization.virtualmachine",
       "display": "fw-01",
-      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/",
-      "natural_slug": "cluster-dc1_blue_fw-01_157a",
+      "url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/",
+      "natural_slug": "cluster-dc1_blue_fw-01_3987",
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
       "name": "fw-01",
@@ -3154,47 +3154,47 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "cluster": {
-        "id": "ddf000c3-464a-40a1-9aa0-97d5863f2f71",
+        "id": "42a87089-7dbf-4b57-a387-799e6fd28b0a",
         "object_type": "virtualization.cluster",
-        "url": "http://127.0.0.1:18030/api/virtualization/clusters/ddf000c3-464a-40a1-9aa0-97d5863f2f71/"
+        "url": "http://127.0.0.1:18030/api/virtualization/clusters/42a87089-7dbf-4b57-a387-799e6fd28b0a/"
       },
       "tenant": {
-        "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+        "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
         "object_type": "tenancy.tenant",
-        "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/"
+        "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/"
       },
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "primary_ip4": {
-        "id": "d3783196-de4e-45f4-bb97-4c84e2f9061c",
+        "id": "40551f85-24e1-42d4-a43d-ca9364db7f64",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/d3783196-de4e-45f4-bb97-4c84e2f9061c/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/40551f85-24e1-42d4-a43d-ca9364db7f64/"
       },
       "primary_ip6": null,
       "software_version": null,
-      "created": "2026-12-18T16:14:42.196171Z",
-      "last_updated": "2026-12-18T16:14:42.768546Z",
+      "created": "2026-12-18T17:50:26.115371Z",
+      "last_updated": "2026-12-18T17:50:26.602166Z",
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
-      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/157a605c-39fc-4a92-aa92-a7bad7a3ba03/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/virtualization/virtual-machines/39879b28-9ec6-44d4-a1e1-2d4f455b4d63/notes/",
       "custom_fields": {
         "os_version": "10.2"
       },
@@ -3206,7 +3206,7 @@
   {
     "step": "ipv4_described",
     "method": "PATCH",
-    "path": "/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/",
+    "path": "/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/",
     "request": {
       "description": "v4"
     },
@@ -3223,11 +3223,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+      "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
       "object_type": "ipam.ipaddress",
       "display": "10.0.1.5/32",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/",
-      "natural_slug": "global_10-0-1-5_3b0f",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/",
+      "natural_slug": "global_10-0-1-5_78de",
       "address": "10.0.1.5/32",
       "host": "10.0.1.5",
       "mask_length": 32,
@@ -3236,22 +3236,22 @@
       "dns_name": "",
       "description": "v4",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee",
+        "id": "e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/70b9c2a7-2f8e-4ce5-bb6c-5e3ab51383ee/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/e5fb36fa-f4b1-4110-acb0-897c8e5cbfdf/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:40.967182Z",
-      "last_updated": "2026-12-18T16:14:42.860316Z",
+      "created": "2026-12-18T17:50:25.023515Z",
+      "last_updated": "2026-12-18T17:50:26.685704Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3272,18 +3272,18 @@
       "Content-Length": "1122",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/prefixes/7cf3baa9-c2ad-4996-8cc3-46228bb98d95/",
+      "Location": "http://127.0.0.1:18030/api/ipam/prefixes/1b06c7e4-050f-4d34-a6ff-828fd3a54216/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "7cf3baa9-c2ad-4996-8cc3-46228bb98d95",
+      "id": "1b06c7e4-050f-4d34-a6ff-828fd3a54216",
       "object_type": "ipam.prefix",
       "display": "2001:db8::/32: Global",
-      "url": "http://127.0.0.1:18030/api/ipam/prefixes/7cf3baa9-c2ad-4996-8cc3-46228bb98d95/",
-      "natural_slug": "global_2001-db8_32_7cf3",
+      "url": "http://127.0.0.1:18030/api/ipam/prefixes/1b06c7e4-050f-4d34-a6ff-828fd3a54216/",
+      "natural_slug": "global_2001-db8_32_1b06",
       "prefix": "2001:db8::/32",
       "type": {
         "value": "network",
@@ -3296,24 +3296,24 @@
       "date_allocated": null,
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": null,
       "namespace": {
-        "id": "8b7f6307-c5d8-4fa5-a99e-acff360c9896",
+        "id": "6096055b-8b64-4201-b343-2a191755f7f1",
         "object_type": "ipam.namespace",
-        "url": "http://127.0.0.1:18030/api/ipam/namespaces/8b7f6307-c5d8-4fa5-a99e-acff360c9896/"
+        "url": "http://127.0.0.1:18030/api/ipam/namespaces/6096055b-8b64-4201-b343-2a191755f7f1/"
       },
       "tenant": null,
       "vlan": null,
       "rir": null,
-      "created": "2026-12-18T16:14:42.920581Z",
-      "last_updated": "2026-12-18T16:14:42.920591Z",
+      "created": "2026-12-18T17:50:26.812286Z",
+      "last_updated": "2026-12-18T17:50:26.812308Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/prefixes/7cf3baa9-c2ad-4996-8cc3-46228bb98d95/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/prefixes/1b06c7e4-050f-4d34-a6ff-828fd3a54216/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3325,7 +3325,7 @@
     "path": "/api/ipam/ip-addresses/",
     "request": {
       "address": "2001:db8::5/128",
-      "parent": "7cf3baa9-c2ad-4996-8cc3-46228bb98d95",
+      "parent": "1b06c7e4-050f-4d34-a6ff-828fd3a54216",
       "status": "Active"
     },
     "status": 201,
@@ -3335,18 +3335,18 @@
       "Content-Length": "1007",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/c65255d0-e382-483d-9bdb-a1081ce9e095/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-addresses/6ec02097-169a-4de1-b9df-d66c8872536c/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "c65255d0-e382-483d-9bdb-a1081ce9e095",
+      "id": "6ec02097-169a-4de1-b9df-d66c8872536c",
       "object_type": "ipam.ipaddress",
       "display": "2001:db8::5/128",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/c65255d0-e382-483d-9bdb-a1081ce9e095/",
-      "natural_slug": "global_2001-db8-5_c652",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/6ec02097-169a-4de1-b9df-d66c8872536c/",
+      "natural_slug": "global_2001-db8-5_6ec0",
       "address": "2001:db8::5/128",
       "host": "2001:db8::5",
       "mask_length": 128,
@@ -3355,22 +3355,22 @@
       "dns_name": "",
       "description": "",
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": null,
       "parent": {
-        "id": "7cf3baa9-c2ad-4996-8cc3-46228bb98d95",
+        "id": "1b06c7e4-050f-4d34-a6ff-828fd3a54216",
         "object_type": "ipam.prefix",
-        "url": "http://127.0.0.1:18030/api/ipam/prefixes/7cf3baa9-c2ad-4996-8cc3-46228bb98d95/"
+        "url": "http://127.0.0.1:18030/api/ipam/prefixes/1b06c7e4-050f-4d34-a6ff-828fd3a54216/"
       },
       "tenant": null,
       "nat_inside": null,
-      "created": "2026-12-18T16:14:42.996776Z",
-      "last_updated": "2026-12-18T16:14:42.996785Z",
+      "created": "2026-12-18T17:50:26.949426Z",
+      "last_updated": "2026-12-18T17:50:26.949441Z",
       "tags": [],
-      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/c65255d0-e382-483d-9bdb-a1081ce9e095/notes/",
+      "notes_url": "http://127.0.0.1:18030/api/ipam/ip-addresses/6ec02097-169a-4de1-b9df-d66c8872536c/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3381,8 +3381,8 @@
     "method": "POST",
     "path": "/api/ipam/ip-address-to-interface/",
     "request": {
-      "interface": "f6ed60a3-a94f-4b20-a8da-620544742643",
-      "ip_address": "c65255d0-e382-483d-9bdb-a1081ce9e095"
+      "interface": "692bf8bc-fb05-41d2-be05-9d9030df9257",
+      "ip_address": "6ec02097-169a-4de1-b9df-d66c8872536c"
     },
     "status": 201,
     "headers": {
@@ -3391,18 +3391,18 @@
       "Content-Length": "833",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/192de1fc-8444-4561-bcb2-6cb5e12300fc/",
+      "Location": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/e2762084-b79a-44b1-bd47-e695409f4bea/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "192de1fc-8444-4561-bcb2-6cb5e12300fc",
+      "id": "e2762084-b79a-44b1-bd47-e695409f4bea",
       "object_type": "ipam.ipaddresstointerface",
       "display": "2001:db8::5/128 leaf-01 Management1",
-      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/192de1fc-8444-4561-bcb2-6cb5e12300fc/",
-      "natural_slug": "global_2001-db8-5_leaf-01_blue_dc1_emea____management1_192d",
+      "url": "http://127.0.0.1:18030/api/ipam/ip-address-to-interface/e2762084-b79a-44b1-bd47-e695409f4bea/",
+      "natural_slug": "global_2001-db8-5_leaf-01_blue_dc1_emea____management1_e276",
       "is_source": false,
       "is_destination": false,
       "is_default": false,
@@ -3411,14 +3411,14 @@
       "is_secondary": false,
       "is_standby": false,
       "ip_address": {
-        "id": "c65255d0-e382-483d-9bdb-a1081ce9e095",
+        "id": "6ec02097-169a-4de1-b9df-d66c8872536c",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/c65255d0-e382-483d-9bdb-a1081ce9e095/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/6ec02097-169a-4de1-b9df-d66c8872536c/"
       },
       "interface": {
-        "id": "f6ed60a3-a94f-4b20-a8da-620544742643",
+        "id": "692bf8bc-fb05-41d2-be05-9d9030df9257",
         "object_type": "dcim.interface",
-        "url": "http://127.0.0.1:18030/api/dcim/interfaces/f6ed60a3-a94f-4b20-a8da-620544742643/"
+        "url": "http://127.0.0.1:18030/api/dcim/interfaces/692bf8bc-fb05-41d2-be05-9d9030df9257/"
       },
       "vm_interface": null
     }
@@ -3426,9 +3426,9 @@
   {
     "step": "ipv6_primary",
     "method": "PATCH",
-    "path": "/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
+    "path": "/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
     "request": {
-      "primary_ip6": "c65255d0-e382-483d-9bdb-a1081ce9e095"
+      "primary_ip6": "6ec02097-169a-4de1-b9df-d66c8872536c"
     },
     "status": 200,
     "headers": {
@@ -3443,11 +3443,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "369a883f-97db-4ce2-96bb-6d29f7d58d96",
+      "id": "b6f2ffdc-0645-4002-bb92-1ae76b98002e",
       "object_type": "dcim.device",
       "display": "leaf-01",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/",
-      "natural_slug": "leaf-01_blue_dc1_emea_369a",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/",
+      "natural_slug": "leaf-01_blue_dc1_emea_b6f2",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -3462,54 +3462,54 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": {
-        "id": "612fadc4-6e8d-4e37-89c9-b933e811a3c5",
+        "id": "134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8",
         "object_type": "tenancy.tenant",
-        "url": "http://127.0.0.1:18030/api/tenancy/tenants/612fadc4-6e8d-4e37-89c9-b933e811a3c5/"
+        "url": "http://127.0.0.1:18030/api/tenancy/tenants/134a96f0-d4dd-4c8d-a48e-b8cb6666d3e8/"
       },
       "platform": {
-        "id": "a5721f98-65e0-4b20-93e6-600574fa0af3",
+        "id": "fc650388-85db-4ad4-a1a9-f5563f67c04f",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/a5721f98-65e0-4b20-93e6-600574fa0af3/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/fc650388-85db-4ad4-a1a9-f5563f67c04f/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": {
-        "id": "3b0fff7c-5cf0-4968-81c3-e7c794887d09",
+        "id": "78de4c06-4b0a-4a08-a8a8-b1c0486bd105",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/3b0fff7c-5cf0-4968-81c3-e7c794887d09/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/78de4c06-4b0a-4a08-a8a8-b1c0486bd105/"
       },
       "primary_ip6": {
-        "id": "c65255d0-e382-483d-9bdb-a1081ce9e095",
+        "id": "6ec02097-169a-4de1-b9df-d66c8872536c",
         "object_type": "ipam.ipaddress",
-        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/c65255d0-e382-483d-9bdb-a1081ce9e095/"
+        "url": "http://127.0.0.1:18030/api/ipam/ip-addresses/6ec02097-169a-4de1-b9df-d66c8872536c/"
       },
       "virtual_chassis": null,
       "device_redundancy_group": null,
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:40.493121Z",
-      "last_updated": "2026-12-18T16:14:43.224567Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/369a883f-97db-4ce2-96bb-6d29f7d58d96/notes/",
+      "created": "2026-12-18T17:50:24.618141Z",
+      "last_updated": "2026-12-18T17:50:27.341967Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/b6f2ffdc-0645-4002-bb92-1ae76b98002e/notes/",
       "custom_fields": {
         "os_version": "4.31.2F"
       },
@@ -3517,9 +3517,9 @@
       "relationships": {},
       "tags": [
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
       "parent_bay": null,
@@ -3541,18 +3541,18 @@
       "Content-Length": "604",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/platforms/007a0cc0-3063-4617-b499-7861d34749c8/",
+      "Location": "http://127.0.0.1:18030/api/dcim/platforms/2e99531a-e806-4289-8e2f-661ab820b161/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "007a0cc0-3063-4617-b499-7861d34749c8",
+      "id": "2e99531a-e806-4289-8e2f-661ab820b161",
       "object_type": "dcim.platform",
       "display": "no-driver",
-      "url": "http://127.0.0.1:18030/api/dcim/platforms/007a0cc0-3063-4617-b499-7861d34749c8/",
-      "natural_slug": "no-driver_007a",
+      "url": "http://127.0.0.1:18030/api/dcim/platforms/2e99531a-e806-4289-8e2f-661ab820b161/",
+      "natural_slug": "no-driver_2e99",
       "network_driver_mappings": {},
       "name": "no-driver",
       "network_driver": "",
@@ -3560,9 +3560,9 @@
       "napalm_args": null,
       "description": "",
       "manufacturer": null,
-      "created": "2026-12-18T16:14:43.296944Z",
-      "last_updated": "2026-12-18T16:14:43.296954Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/007a0cc0-3063-4617-b499-7861d34749c8/notes/",
+      "created": "2026-12-18T17:50:27.460482Z",
+      "last_updated": "2026-12-18T17:50:27.460497Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/2e99531a-e806-4289-8e2f-661ab820b161/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3573,11 +3573,11 @@
     "method": "POST",
     "path": "/api/dcim/devices/",
     "request": {
-      "device_type": "bcb4c548-38e6-4c31-83cf-637628a868b6",
-      "location": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+      "device_type": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
+      "location": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
       "name": "leaf-03",
-      "platform": "007a0cc0-3063-4617-b499-7861d34749c8",
-      "role": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+      "platform": "2e99531a-e806-4289-8e2f-661ab820b161",
+      "role": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
       "status": "Active"
     },
     "status": 201,
@@ -3587,18 +3587,18 @@
       "Content-Length": "1937",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/devices/15d86f2e-6475-4280-9bb1-8ecccdee4737/",
+      "Location": "http://127.0.0.1:18030/api/dcim/devices/62d72d49-12c5-46f1-8a97-94b59d2bdafa/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "15d86f2e-6475-4280-9bb1-8ecccdee4737",
+      "id": "62d72d49-12c5-46f1-8a97-94b59d2bdafa",
       "object_type": "dcim.device",
       "display": "leaf-03",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/15d86f2e-6475-4280-9bb1-8ecccdee4737/",
-      "natural_slug": "leaf-03__dc1_emea_15d8",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/62d72d49-12c5-46f1-8a97-94b59d2bdafa/",
+      "natural_slug": "leaf-03__dc1_emea_62d7",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -3613,30 +3613,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "007a0cc0-3063-4617-b499-7861d34749c8",
+        "id": "2e99531a-e806-4289-8e2f-661ab820b161",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/007a0cc0-3063-4617-b499-7861d34749c8/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/2e99531a-e806-4289-8e2f-661ab820b161/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -3646,9 +3646,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:43.338654Z",
-      "last_updated": "2026-12-18T16:14:43.338663Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/15d86f2e-6475-4280-9bb1-8ecccdee4737/notes/",
+      "created": "2026-12-18T17:50:27.531875Z",
+      "last_updated": "2026-12-18T17:50:27.531886Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/62d72d49-12c5-46f1-8a97-94b59d2bdafa/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -3675,18 +3675,18 @@
       "Content-Length": "977",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/dcim/platforms/8e2ce613-bd57-41b9-857b-0c71c06bfec2/",
+      "Location": "http://127.0.0.1:18030/api/dcim/platforms/2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "8e2ce613-bd57-41b9-857b-0c71c06bfec2",
+      "id": "2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce",
       "object_type": "dcim.platform",
       "display": "junos",
-      "url": "http://127.0.0.1:18030/api/dcim/platforms/8e2ce613-bd57-41b9-857b-0c71c06bfec2/",
-      "natural_slug": "junos_8e2c",
+      "url": "http://127.0.0.1:18030/api/dcim/platforms/2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce/",
+      "natural_slug": "junos_2d61",
       "network_driver_mappings": {
         "aerleon": "juniper",
         "ansible": "junipernetworks.junos.junos",
@@ -3710,9 +3710,9 @@
       "napalm_args": null,
       "description": "",
       "manufacturer": null,
-      "created": "2026-12-18T16:14:43.406867Z",
-      "last_updated": "2026-12-18T16:14:43.406876Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/8e2ce613-bd57-41b9-857b-0c71c06bfec2/notes/",
+      "created": "2026-12-18T17:50:27.961990Z",
+      "last_updated": "2026-12-18T17:50:27.962006Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/platforms/2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3736,27 +3736,27 @@
       "Content-Length": "522",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Location": "http://127.0.0.1:18030/api/extras/tags/5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54/",
+      "Location": "http://127.0.0.1:18030/api/extras/tags/e145b38b-247b-457e-871e-e77216536727/",
       "Referrer-Policy": "same-origin",
       "Vary": "Accept, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54",
+      "id": "e145b38b-247b-457e-871e-e77216536727",
       "object_type": "extras.tag",
       "display": "edge",
-      "url": "http://127.0.0.1:18030/api/extras/tags/5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54/",
-      "natural_slug": "edge_5a3b",
+      "url": "http://127.0.0.1:18030/api/extras/tags/e145b38b-247b-457e-871e-e77216536727/",
+      "natural_slug": "edge_e145",
       "content_types": [
         "dcim.device"
       ],
       "name": "edge",
       "color": "9e9e9e",
       "description": "",
-      "created": "2026-12-18T16:14:43.433033Z",
-      "last_updated": "2026-12-18T16:14:43.433043Z",
-      "notes_url": "http://127.0.0.1:18030/api/extras/tags/5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54/notes/",
+      "created": "2026-12-18T17:50:28.000602Z",
+      "last_updated": "2026-12-18T17:50:28.000613Z",
+      "notes_url": "http://127.0.0.1:18030/api/extras/tags/e145b38b-247b-457e-871e-e77216536727/notes/",
       "custom_fields": {},
       "computed_fields": {},
       "relationships": {}
@@ -3765,12 +3765,12 @@
   {
     "step": "leaf_2",
     "method": "PATCH",
-    "path": "/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/",
+    "path": "/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/",
     "request": {
-      "platform": "8e2ce613-bd57-41b9-857b-0c71c06bfec2",
+      "platform": "2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce",
       "tags": [
-        "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
-        "5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54"
+        "93bb9055-414c-4647-86c4-9e13bfe0bec9",
+        "e145b38b-247b-457e-871e-e77216536727"
       ]
     },
     "status": 200,
@@ -3786,11 +3786,11 @@
       "X-Frame-Options": "DENY"
     },
     "body": {
-      "id": "250bb72d-6422-4909-9cb8-f846428389c0",
+      "id": "e3be5ac3-2430-4a9f-9dbd-5879ae705d6c",
       "object_type": "dcim.device",
       "display": "leaf-02",
-      "url": "http://127.0.0.1:18030/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/",
-      "natural_slug": "leaf-02__dc1_emea_250b",
+      "url": "http://127.0.0.1:18030/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/",
+      "natural_slug": "leaf-02__dc1_emea_e3be",
       "face": null,
       "local_config_context_data": null,
       "local_config_context_data_owner_object_id": null,
@@ -3805,30 +3805,30 @@
       "local_config_context_schema": null,
       "local_config_context_data_owner_content_type": null,
       "device_type": {
-        "id": "bcb4c548-38e6-4c31-83cf-637628a868b6",
+        "id": "71a51372-99da-4bd2-b5fd-71f3a53012c5",
         "object_type": "dcim.devicetype",
-        "url": "http://127.0.0.1:18030/api/dcim/device-types/bcb4c548-38e6-4c31-83cf-637628a868b6/"
+        "url": "http://127.0.0.1:18030/api/dcim/device-types/71a51372-99da-4bd2-b5fd-71f3a53012c5/"
       },
       "status": {
-        "id": "21f6c592-00a1-47df-af79-42c6c2e47d17",
+        "id": "59795085-2831-462c-a907-4e1c3b7b44dc",
         "object_type": "extras.status",
-        "url": "http://127.0.0.1:18030/api/extras/statuses/21f6c592-00a1-47df-af79-42c6c2e47d17/"
+        "url": "http://127.0.0.1:18030/api/extras/statuses/59795085-2831-462c-a907-4e1c3b7b44dc/"
       },
       "role": {
-        "id": "408125ba-792d-4a37-b8e0-b0fc45c8f12d",
+        "id": "bf0484db-7e17-4d9f-a691-ce9b76949fce",
         "object_type": "extras.role",
-        "url": "http://127.0.0.1:18030/api/extras/roles/408125ba-792d-4a37-b8e0-b0fc45c8f12d/"
+        "url": "http://127.0.0.1:18030/api/extras/roles/bf0484db-7e17-4d9f-a691-ce9b76949fce/"
       },
       "tenant": null,
       "platform": {
-        "id": "8e2ce613-bd57-41b9-857b-0c71c06bfec2",
+        "id": "2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce",
         "object_type": "dcim.platform",
-        "url": "http://127.0.0.1:18030/api/dcim/platforms/8e2ce613-bd57-41b9-857b-0c71c06bfec2/"
+        "url": "http://127.0.0.1:18030/api/dcim/platforms/2d6154c7-c50c-4dcc-a522-26c5a1a5b5ce/"
       },
       "location": {
-        "id": "75e3679d-157b-4562-9d5b-afcf9c07e7cf",
+        "id": "f5e133e1-e6c9-4bdb-b980-703ce736c98c",
         "object_type": "dcim.location",
-        "url": "http://127.0.0.1:18030/api/dcim/locations/75e3679d-157b-4562-9d5b-afcf9c07e7cf/"
+        "url": "http://127.0.0.1:18030/api/dcim/locations/f5e133e1-e6c9-4bdb-b980-703ce736c98c/"
       },
       "rack": null,
       "primary_ip4": null,
@@ -3838,9 +3838,9 @@
       "software_version": null,
       "secrets_group": null,
       "controller_managed_device_group": null,
-      "created": "2026-12-18T16:14:41.673467Z",
-      "last_updated": "2026-12-18T16:14:43.562115Z",
-      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/250bb72d-6422-4909-9cb8-f846428389c0/notes/",
+      "created": "2026-12-18T17:50:25.651669Z",
+      "last_updated": "2026-12-18T17:50:28.210568Z",
+      "notes_url": "http://127.0.0.1:18030/api/dcim/devices/e3be5ac3-2430-4a9f-9dbd-5879ae705d6c/notes/",
       "custom_fields": {
         "os_version": null
       },
@@ -3848,14 +3848,14 @@
       "relationships": {},
       "tags": [
         {
-          "id": "5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54",
+          "id": "e145b38b-247b-457e-871e-e77216536727",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/5a3bd586-a0c5-4b4e-b6de-9f8fe83a1a54/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/e145b38b-247b-457e-871e-e77216536727/"
         },
         {
-          "id": "4cbf1d74-c4df-44bc-ba89-245ef40de36e",
+          "id": "93bb9055-414c-4647-86c4-9e13bfe0bec9",
           "object_type": "extras.tag",
-          "url": "http://127.0.0.1:18030/api/extras/tags/4cbf1d74-c4df-44bc-ba89-245ef40de36e/"
+          "url": "http://127.0.0.1:18030/api/extras/tags/93bb9055-414c-4647-86c4-9e13bfe0bec9/"
         }
       ],
       "parent_bay": null,

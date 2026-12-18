@@ -14,8 +14,8 @@
 - **Capture pointer (the recordings):** `tests/lab/sot/fields/nautobot-1.6/`, `tests/lab/sot/fields/nautobot-2/`,
   `tests/lab/sot/fields/nautobot-3/`
 - **Second run, for limited permissions:** `run.sh nautobot-1.6 limits`, `run.sh nautobot-2 limits` and `run.sh
-  nautobot-3 limits` at 57013083, each with exit 0. Recordings: `tests/lab/sot/limits/<stack>/`. On 2.4.43 and 3.2.6
-  `look-at.json` is empty. On 1.6.32 it has five lines, explained under "Limited permissions".
+  nautobot-3 limits` at 01ae02c3, each with exit 0 and an empty `look-at.json`. Recordings: `tests/lab/sot/limits/<stack>/`.
+  They replace those of 57013083. The statuses and counts are the same, and two reads of virtual machines by tag are new.
 - **Credentials:** every password and token was random per run, the view-only one included. `run.sh` found none of them in
   a recording.
 - **Status:** L99 closed — measured 2026-12-18 (spec §15, row L99)
@@ -112,14 +112,28 @@ answer, the connection is closed: the server log of one such run on 2.4.43 says 
 **A wrong token** is 403 `{"detail": "Invalid token"}` on every path, `/api/status/` and GraphQL included. A missing
 permission is 403 `You do not have permission to perform this action.` over REST, and an empty list over GraphQL.
 
-**The five lines on 1.6.32.** The REST device lists differ between the first read with every permission and the last, in
-`last_updated` alone, on all four devices. It moved once, for all four within 6 ms, about 5 seconds after the seed made a
-custom field, and not again in the reads after that. Nautobot 1.6.32 starts a background job when a custom field is made,
-which saves every object the field is for (`provision_field` in its `extras/tasks.py`). So the seed caused it, and reading
-doesn't. The script now leaves a `last_updated` that moved out of its comparison. The recording is kept as it was made.
+**Virtual machines by tag**, as the superuser, over REST (`vm-counts.json`). `port49` is made for devices and virtual
+machines, and one virtual machine has it. `edge` is made for devices alone (the seed sends `content_types: [dcim.device]`):
+
+| filter on virtual machines | 1.6.32 (`tag=`) | 2.4.43 and 3.2.6 (`tags=`) |
+|---|---|---|
+| `port49` | 200, count 1 | the same |
+| `edge` | 200, **count 0, no error** | the same |
+| a tag that doesn't exist | 400 "Select a valid choice" | the same |
+
+So on 2.4.43 and 3.2.6 a 400 means that there is no such tag, and nothing in the answer tells a tag that virtual machines may
+not have from one that none of them has. Their seed answers give `content_types: ["dcim.device"]` back for `edge`. The answer
+of 1.6.32 doesn't have the field (its API version is 1.2), so there the limit itself isn't confirmed.
+
+**An earlier run on 1.6.32.** The run at 57013083 had five lines in `look-at.json`: the REST device lists differed between the
+first read with every permission and the last, in `last_updated` alone, on all four devices. It moved once, for all four
+within 6 ms, about 5 seconds after the seed made a custom field. Nautobot 1.6.32 starts a background job when a custom field is
+made, which saves every object the field is for (`provision_field` in its `extras/tasks.py`). So the seed caused it, and reading
+doesn't. The script has left a `last_updated` that moved out of its comparison since then.
 
 ### Not observed
 
 - Locations on 1.6.32, which has both sites and locations.
-- The list of virtual machines filtered by a tag that is made for devices alone. The script asks for it from the next
-  run on. Until then port49's line about a refused tag names both possible reasons.
+- Whether 1.6.32 keeps the tag `edge` from virtual machines, as above.
+- A GraphQL list filtered by a tag. port49 doesn't send one: it reads the whole list with each object's tags, and asks REST
+  for the tag only where no object shows it.
