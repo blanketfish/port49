@@ -1359,7 +1359,9 @@ func (x *l96Env) teardown() {
 		}
 		if x.accountAdded {
 			_, del := l88LocalAccount(x.l.p.name, l88DenyUser, x.hash)
-			errs = append(errs, x.push(c, del...))
+			// IOS XE asks for a [confirm] before it removes an account, so this answers as L88's removal does.
+			_, derr := l73CiscoRun(c, l88Confirming(del), nil, false, l73ExtraMarks(l88Family(x.l.p))...)
+			errs = append(errs, derr)
 		}
 		if x.secretSet {
 			if x.xe {
