@@ -4049,7 +4049,11 @@ rotation exists to prevent.</p>
 each device and the version it last presented:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>/var/log/port49/port49d.log
 </code></pre></div>
-<p>It infers the version from each device's latest validated login. The same fact is the gauge
+<p>It infers the version from each device's latest validated login. If the log hides part of two devices' names and they read
+the same, it uses the device's address. If that doesn't settle it, the report lists devices that "cannot be told apart in
+the log" and keeps the older version counted as in use. Check each of those devices yourself before you retire the
+version.</p>
+<p>The same fact is the gauge
 <code>port49_key_version_devices{key_ref,version}</code>, and <code>port49_key_retirement_seconds</code> says how long is left. The alerts
 <a href="../../reference/alerts/#port49_key_retirement_within_7d">port49_key_retirement_within_7d</a> and
 <a href="../../reference/alerts/#port49_key_retirement_within_1d">port49_key_retirement_within_1d</a> fire before a device is locked

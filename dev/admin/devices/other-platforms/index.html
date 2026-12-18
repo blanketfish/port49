@@ -3761,10 +3761,11 @@
 
 
 <h1 id="other-platforms">Other platforms<a class="headerlink" href="#other-platforms" title="Permanent link">&para;</a></h1>
-<p>A device whose platform port49 has no adapter for is still admitted: it is in your inventory, so its source address is known. port49 serves it with the platform set's <strong>generic adapter</strong>, which sends <code>priv-lvl</code> only and supports the session service only. The lab measured nothing on such a device, so what follows is what port49 does, not what the device does.</p>
+<p>A device whose platform port49 has no adapter for is still admitted: it is in your inventory, so its source address is known. port49 serves it with the platform set's <strong>generic adapter</strong>, which permits the login and sends no attribute, so the device gets no privilege level. Some devices then refuse the login: SR Linux did (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md">lab note</a>). The rest of this page says what port49 does. What your device makes of it is not known until you test it.</p>
 <h2 id="what-the-generic-adapter-does">What the generic adapter does<a class="headerlink" href="#what-the-generic-adapter-does" title="Permanent link">&para;</a></h2>
 <ul>
-<li>It carries one privilege attribute, <code>priv-lvl</code>, and asks for no per-command authorization: a platform with no adapter is held to <code>supports: [session]</code>, with a service list of <code>[shell]</code>, so a missing dialect never takes a login down (spec section 8, "Unknown platforms").</li>
+<li>It answers the <code>shell</code> service alone, with a permit that carries no <code>priv-lvl</code>. A device that asks for another service is refused, and so is the login on a device that needs a privilege level from the server.</li>
+<li>It does not assume the device asks port49 about each command (<code>supports: [session]</code>). If the device asks, the policy's command rules answer. If it never asks, they have no effect there.</li>
 <li>It does not know the device's dialect: whether commands end in <code>&lt;cr&gt;</code>, whether a denial's message is displayed, which attributes the device treats as privilege. Those defaults come from the generic adapter and are unmeasured for your device.</li>
 <li>It raises an alarm that does not go away until you fix the inventory.</li>
 </ul>
@@ -3782,8 +3783,8 @@
 <td>One <code>generic_platform</code> record per such device per bundle, at start and at each bundle swap, with the reason <code>platform_unknown</code>. It carries no verdict (<a href="../../../reference/decision-log/">decision log</a>).</td>
 </tr>
 <tr>
-<td>The start and reload lines</td>
-<td>Each names the platforms and their counts.</td>
+<td>The start and reload lines, and <code>check-config</code></td>
+<td><code>platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy</code>. With no near name, the line lists the platforms port49 knows. It names no device: the decision log's records do.</td>
 </tr>
 <tr>
 <td>A metric</td>
@@ -3799,7 +3800,7 @@
 <h2 id="what-to-do">What to do<a class="headerlink" href="#what-to-do" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Check whether the device is one of the <a href="../#qualified-platforms">qualified platforms</a> under another name. If it is, map its slug in the inventory and the count falls to zero.</li>
-<li>If it is not, define its adapter in your policy file's <code>platforms:</code> block, as <a href="../nokia-sr-linux/">Nokia SR Linux</a> and <a href="../cisco-ios-xr/">Cisco IOS XR</a> do for <code>priv-lvl</code> (<a href="../../platform-sets/">Platform sets</a> says how platform sets and blocks work).</li>
+<li>If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's <code>platforms:</code> block, as <a href="../nokia-sr-linux/">Nokia SR Linux</a> and <a href="../cisco-ios-xr/">Cisco IOS XR</a> do for <code>priv-lvl</code> (<a href="../../platform-sets/">Platform sets</a> says how platform sets and blocks work).</li>
 <li>Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.</li>
 <li>If you can measure the device, <a href="../../../contributing/qualification/">qualification</a> says how to add it to the list.</li>
 </ol>

@@ -4069,10 +4069,11 @@ sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="
 <div class="highlight"><pre><span></span><code>port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
+port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
 port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
-port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each refusal above
+port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 </code></pre></div>
-<p>A clean tree ends <code>0 refusals, N not checked; the offline checks pass</code>. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.</p>
+<p>A clean tree ends <code>0 refusals, N not checked; the offline checks pass</code>. A <code>warning:</code> line is a fault the start goes on with, in the words the start uses: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify. A <code>notice:</code> line is advice that refuses nobody, such as an accepted key version with no <code>retire_after</code>. The total counts both, as in <code>0 refusals, 1 notice, 2 not checked; the offline checks pass</code>. With warnings and no refusal it ends <code>0 refusals, 1 warning, N not checked; a start would go on: read each warning above</code>. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.</p>
 <p>Run as root, the check refuses and prints the <code>sudo -u</code> line to run instead, because the owner and group of each file are judged by who runs it. Pass <code>--as-root</code> for a port49d that runs as root.</p>
 <p>What the check cannot see, because it reads no secret:</p>
 <ul>
@@ -4081,7 +4082,7 @@ port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each ref
 <li>a device key file that holds only a newline (<code>\n</code> or <code>\r\n</code>); an encryption key file of one newline is refused, in different words from the start's</li>
 <li>a keytab's contents, the issuing CA, and anything behind an <code>env:</code> reference</li>
 </ul>
-<p>The check prints no policy notices, such as an accepted key version with no <code>retire_after</code>; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.</p>
+<p>If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4748,7 +4749,7 @@ port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-per_login_mfa-idp_mfa-amr"></a><code>broker.identity.per_login_mfa.idp_mfa.amr</code></td>
 <td>list of string</td>
-<td>Authentication method references the identity provider's ID token may carry as proof of the second factor. Default <code>[mfa]</code>; none may be empty. Counts only beside an <code>x509</code> humans verifier. Needs a restart.</td>
+<td>Authentication method references the identity provider's ID token may carry as proof of the second factor. Default <code>[mfa]</code>, which <code>idp_mfa: {}</code> takes; none may be empty. <code>idp_mfa</code> needs a <code>type: oidc</code> entry under <code>humans</code> and is refused without one; it counts only beside an <code>x509</code> humans verifier. It says what the broker accepts: people are asked only where the policy has <code>per_login_mfa</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-per_login_mfa-idp_mfa-acr_values"></a><code>broker.identity.per_login_mfa.idp_mfa.acr_values</code></td>

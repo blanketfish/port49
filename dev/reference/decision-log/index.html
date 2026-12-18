@@ -4130,7 +4130,7 @@ left out of a record when they have no value, so a query must treat a missing ke
 <tr>
 <td><code>device.name</code></td>
 <td>string</td>
-<td>The device's name in the inventory.</td>
+<td>The device's name in the inventory. Where the name holds what looks like a secret, a word such as <code>password</code>, <code>key</code> or <code>secret</code> followed by a value, the value reads <code>«redacted»</code>: <code>rack 4 password X</code> is logged as <code>rack 4 password «redacted»</code>. A name made only of letters, digits, <code>.</code>, <code>_</code>, <code>-</code> and <code>@</code>, or one that is an IP address, is always whole. <code>device.platform</code> and the names in <code>change</code> follow the same rule.</td>
 </tr>
 <tr>
 <td><code>device.platform</code></td>

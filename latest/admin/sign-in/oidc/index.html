@@ -3878,10 +3878,11 @@ in Keycloak the client's "Service account roles" user id, in Entra ID the servic
    to 720h).</li>
 <li>After that, every token from it is refused <code>identity_provider_unavailable</code>.</li>
 <li>Certificate logins and live device sessions are unaffected throughout.</li>
-<li>To accept the held keys longer, raise <a href="../../../reference/config/port49d/#broker-identity-jwks_max_age"><code>broker.identity.jwks_max_age</code></a> and restart the broker.</li>
+<li>To accept the held keys longer, raise <a href="../../../reference/config/port49d/#broker-identity-jwks_max_age"><code>broker.identity.jwks_max_age</code></a> and restart the broker. With etcd, check
+   that the store is reachable first, because a start waits for it. With the memory store, a restart ends every session.</li>
 </ol>
-<p>The broker says each state once, for example:</p>
-<div class="highlight"><pre><span></span><code>identity: &lt;issuer&gt;: no key refreshed within broker.identity.jwks_max_age (&lt;jwks_max_age&gt;; the last at &lt;time&gt;); every token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins and live device sessions are unaffected; to accept the held keys meanwhile, raise broker.identity.jwks_max_age (up to 720h) and restart &lt;process&gt;
+<p>The broker says each state once. On etcd, for example:</p>
+<div class="highlight"><pre><span></span><code>identity: &lt;issuer&gt;: no key refreshed within broker.identity.jwks_max_age (&lt;jwks_max_age&gt;; the last at &lt;time&gt;); every token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins and live device sessions are unaffected; to accept the held keys meanwhile, raise broker.identity.jwks_max_age (up to 720h) and restart &lt;process&gt; after checking that the store is reachable, because a start waits for it
 </code></pre></div>
 <h2 id="a-persons-id-token-is-not-a-bearer-credential">A person's ID token is not a bearer credential<a class="headerlink" href="#a-persons-id-token-is-not-a-bearer-credential" title="Permanent link">&para;</a></h2>
 <p>The broker accepts a person's ID token in two places only: <code>POST /v1/certificate</code>, to exchange a fresh sign-in (at most 5
