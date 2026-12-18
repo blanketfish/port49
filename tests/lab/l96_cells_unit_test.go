@@ -814,7 +814,7 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		if slices.Index(cmds, "aaa authorization console") != len(cmds)-1 {
 			t.Errorf("%s: `aaa authorization console` is not the last command of the file", name)
 		}
-		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console"} {
+		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console", "with or without the console login lines already on the device", "refused while port49d is up until the `line con 0` lines are in"} {
 			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
 				t.Errorf("%s: the comment lacks %q", name, w)
 			}
