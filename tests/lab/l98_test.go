@@ -42,6 +42,40 @@ const (
 	l98Settle   = 500 * time.Millisecond
 )
 
+// l98GlobalInit is the once-per-run setup every platform needs (the repository root, the daemon config, the built binary and
+// its capability). A deploy runs it, but L98 reads files under root before its first deploy, so it runs first here, through
+// the same once. A test of the set-up replaces it with a version that touches no binary and no sudo.
+var l98GlobalInit = func() error {
+	globalOnce.Do(func() { globalErr = initGlobal() })
+	return globalErr
+}
+
+// l98Prepare is everything TestL98 does between choosing the platform and its first deploy: the global set-up, the guard
+// on a closed row, the run's password and note, the shipped file rendered from the repository, order D, the staged startup
+// file and topology, and the port49d config. It deploys nothing and registers nothing.
+func l98Prepare(t *testing.T, chosen platform) (*l98Env, *l88Env, *lab) {
+	t.Helper()
+	if err := l98GlobalInit(); err != nil {
+		t.Fatalf("INVALID: the lab set-up: %v", err)
+	}
+	p := chosen
+	p.topo = "topologies/l98-" + p.sel + ".clab.yml"
+	l := &lab{p: p, noTACACSGate: true}
+	l.guardClosed(t, "L98")
+	pw, err := l73NewRootPassword()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := l88PasswordHash(p.name, pw)
+	if err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
+	e := &l88Env{t: t, l: l, pw: pw, hash: hash}
+	e.n = newL88Note(p, "tcp", pw, hash)
+	e.n.id, e.noteName = "L98", l98Notes[p.sel]
+	return newL98Env(e), e, l
+}
+
 func TestL98(t *testing.T) {
 	if err := labOccupyForRun(labLockPath, "TestL98 pid "+strconv.Itoa(os.Getpid())); err != nil {
 		t.Fatal(err)
@@ -67,10 +101,8 @@ func TestL98(t *testing.T) {
 	if os.Getenv("PORT49_L88_TLS") != "" {
 		t.Fatal("INVALID: L98 is plain TCP (unset PORT49_L88_TLS)")
 	}
-	p := chosen[0]
-	p.topo = "topologies/l98-" + p.sel + ".clab.yml"
-	l := &lab{p: p, noTACACSGate: true}
-	l.guardClosed(t, "L98")
+	v, e, l := l98Prepare(t, chosen[0])
+	p := l.p
 	// Registered like labFor does, so TestMain's teardown stops the daemon and destroys the topology; the cells deploy
 	// themselves, one fresh device each.
 	labsMu.Lock()
@@ -78,19 +110,6 @@ func TestL98(t *testing.T) {
 	active = l
 	labsMu.Unlock()
 	l.once.Do(func() {})
-
-	pw, err := l73NewRootPassword()
-	if err != nil {
-		t.Fatal(err)
-	}
-	hash, err := l88PasswordHash(p.name, pw)
-	if err != nil {
-		t.Fatalf("INVALID: %v", err)
-	}
-	e := &l88Env{t: t, l: l, pw: pw, hash: hash}
-	e.n = newL88Note(p, "tcp", pw, hash)
-	e.n.id, e.noteName = "L98", l98Notes[p.sel]
-	v := newL98Env(e)
 	defer v.closePaste()
 	stopCap := l.capture(t, l98CaptureName(p.sel))
 	e.n.capture(l.evidencePath)
