@@ -19,7 +19,7 @@ A device whose platform port49 has no adapter for is still admitted: it is in yo
 | Where | What |
 |---|---|
 | The decision log | One `generic_platform` record per such device per bundle, at start and at each bundle swap, with the reason `platform_unknown`. It carries no verdict ([decision log](../../reference/decision-log.md)). |
-| The start and reload lines, and `check-config` | `platform arista is not one port49 knows, so port49 sends its 2 device(s) no privilege level, and some devices then refuse the login. If you meant arista_eos, correct the platform in the inventory; if arista is right, keep it and define it under platforms: in the policy`. With no near name, the line lists the platforms port49 knows. |
+| The start and reload lines, and `check-config` | `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy`. With no near name, the line lists the platforms port49 knows. It names no device: the decision log's records do. |
 | A metric | `port49_devices_generic_platform` (devices the bundle in force serves with the generic adapter), and `port49_inventory_generic_platform_devices` from the inventory service ([metrics](../../reference/metrics.md)). |
 | An alert | [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform), severity ticket, after 5 minutes. |
 

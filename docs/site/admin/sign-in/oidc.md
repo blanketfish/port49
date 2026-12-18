@@ -70,10 +70,10 @@ The broker keeps the provider's signing keys in `broker.state_dir` (`oidc-<hash>
    to 720h).
 2. After that, every token from it is refused `identity_provider_unavailable`.
 3. Certificate logins and live device sessions are unaffected throughout.
-4. To accept the held keys longer, raise `broker.identity.jwks_max_age` and restart the broker. Check that the store
-   is reachable first, because a start waits for it.
+4. To accept the held keys longer, raise `broker.identity.jwks_max_age` and restart the broker. With etcd, check
+   that the store is reachable first, because a start waits for it. With the memory store, a restart ends every session.
 
-The broker says each state once, for example:
+The broker says each state once. On etcd, for example:
 
 ```text
 identity: <issuer>: no key refreshed within broker.identity.jwks_max_age (<jwks_max_age>; the last at <time>); every token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins and live device sessions are unaffected; to accept the held keys meanwhile, raise broker.identity.jwks_max_age (up to 720h) and restart <process> after checking that the store is reachable, because a start waits for it

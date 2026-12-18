@@ -3077,6 +3077,16 @@ the hash beside it still names which blob it was. A redacted body does not hash 
 naming it `unverifiable` — never a divergence, and never an agreement — until replay can read
 the verbatim blob from outside the log. A blob with no such rule is logged byte for byte.
 
+**Every operator's line is redacted where it is written.** Everything port49d and port49-broker write to
+stderr, and everything `check-config` prints, goes through one writer that hides what the line quotes by every
+pattern above, and any value of the config, the policy or the inventory that holds a secret, quoted or not: a
+new line needs nothing of its own. A secret pasted into a name is the case: a platform's name and a
+certificate's subject are printed in quotes, and a device's, a group's or a subject's when it is more than one
+word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads. The
+decision log's `device.name`, `device.platform` and `change` values are redacted by the built-in patterns. The
+cost is an ordinary name that reads as a secret's command: a CA called `Key Services Root` loses its last
+words. A secret pasted alone, with no word beside it, cannot be told from a name.
+
 **A block's `device_config` line is redacted too.** An operator may hold a device to a line
 that carries a value a pattern hides — `snmp-server community X ro` — and it loads; `port49
 policy test` reports it as `device_config_secret_literal`, naming the line by its platform key
@@ -4830,7 +4840,7 @@ each reload, and `port49_devices_generic_platform`, whatever the inventory's sou
 always rack something unmodeled, so port49 permits their login. The adapter knows `priv-lvl` as a
 privilege attribute and renders none, so a device that needs a level refuses the login itself, as
 SR Linux did (tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md). The line
-says so, and says to keep a name that is right and define it under `platforms:`.
+says so, and says to define a name that is right under `platforms:`.
 
 ---
 
@@ -6924,10 +6934,11 @@ as `port49d:`, when its broker is in process. When the file is named but cannot 
 says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
 operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
 path ..., then run systemctl reload <process> (or send it SIGHUP). If you change the setting to
-another path, restart <process> instead, after checking that the store is reachable, because a start waits
+another path, restart <process> instead after checking that the store is reachable, because a start waits
 for it: a reload re-reads only the path it started with`, where `<process>` is the one running
 (`port49-broker`, or `port49d` with its broker inside). Every line of either process that asks for a restart
-says those words (`internal/advice`): a start with its store away serves nobody. A SIGHUP re-reads
+says what it costs (`internal/advice`): with etcd those words, because a start with its store away serves
+nobody, and on the memory store `(with the memory store, a restart ends every session)`. A SIGHUP re-reads
 the file at the path the process started with, because the config file is not read again; a reload that
 fails with no roots loaded says `no attestation roots are loaded, so admin operations stay refused`
 and repeats that line, and with roots loaded it keeps them. `check-config` prints the same fault as a
@@ -6938,8 +6949,8 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
-inventory file) is `<process> check-config: notice: ...` and is not counted. The set is closed: add a row here
-before the code. What a start says and the check leaves out is the settings said back, what was opened, and
+inventory file) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
+checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
 
 | Fault | What it means |
@@ -6950,7 +6961,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CA certificate in `tls_listener.client_ca_file` is valid now: all expired, all not valid yet, or some of each | every device's certificate is refused; an old or a new CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 | the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
-| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform with its count, the one near name if there is one, and no device's name |
+| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
 | `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
 | a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
 | a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |
