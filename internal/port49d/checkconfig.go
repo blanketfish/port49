@@ -50,11 +50,12 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	res := secretref.NewChecking()
 	cfg, err := config.LoadWith(cfgPath, role, res)
 	var refusals []error
+	var warnings []string
 	var noCopy bool
 	if err != nil {
 		refusals = append(refusals, err)
 	} else {
-		refusals, noCopy = checkStages(cfg)
+		refusals, warnings, noCopy = checkStages(cfg)
 	}
 	for _, err := range refusals {
 		fmt.Fprintf(out, "%s: %s\n", bin, err)
@@ -64,34 +65,44 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 		not = notChecked(cfg, noCopy)
 		// Not a refusal: a start goes on without the roots, but says admin calls are refused.
 		if w := attestationRootsWarning(cfg); w != "" {
-			fmt.Fprintf(out, "%s check-config: warning: %s; this does not stop the broker starting\n", bin, w)
+			warnings = append(warnings, w+"; this does not stop the broker starting")
 		}
+	}
+	for _, w := range warnings {
+		fmt.Fprintf(out, "%s check-config: warning: %s\n", bin, w)
 	}
 	for _, l := range not {
 		fmt.Fprintf(out, "%s check-config: not checked (%s\n", bin, l)
 	}
+	count := func(n int, word string) string {
+		if n != 1 {
+			word += "s"
+		}
+		return fmt.Sprintf("%d %s", n, word)
+	}
 	n := len(refusals)
-	if n == 0 {
-		fmt.Fprintf(out, "%s check-config: 0 refusals, %d not checked; the offline checks pass\n", bin, len(not))
-		return 0
+	total, verdict := count(n, "refusal"), "the offline checks pass"
+	if len(warnings) > 0 {
+		total += ", " + count(len(warnings), "warning")
+		verdict = "a start would go on: read each warning above"
 	}
-	word := "refusals"
-	if n == 1 {
-		word = "refusal"
+	if n > 0 {
+		verdict = "a start would fail: fix each refusal above"
 	}
-	fmt.Fprintf(out, "%s check-config: %d %s, %d not checked; a start would fail: fix each refusal above\n", bin, n, word, len(not))
+	fmt.Fprintf(out, "%s check-config: %s, %d not checked; %s\n", bin, total, len(not), verdict)
 	return n
 }
 
 // checkStages is what runs after a config that loads: the inventory (a fault ends the stages), then the
-// independent checks, each fault reported. noCopy is an inventory service with no persisted copy.
-func checkStages(cfg config.Config) (errs []error, noCopy bool) {
+// independent checks, each fault reported. warnings are the faults a start goes on with, in its words. noCopy
+// is an inventory service with no persisted copy.
+func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy bool) {
 	inventoryFrom := "inventory_file " + cfg.InventoryFile
 	if svc := cfg.InventoryService; svc == nil {
 		if cfg.Policy != nil {
 			inv, _, err := fencedInventory(cfg)
 			if err != nil {
-				return []error{err}, false
+				return []error{err}, nil, false
 			}
 			cfg.Inventory = inv
 		}
@@ -107,7 +118,7 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 			p, err = readPersisted(svc.StateDir, keys)
 		}
 		if err != nil {
-			return []error{err}, false
+			return []error{err}, nil, false
 		}
 		if p != nil {
 			cfg.Inventory = p.Inv
@@ -133,9 +144,21 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 		}
 	}
 	m := metrics.New(prometheus.NewRegistry())
-	_, perrs := preflight(cfg, inventoryFrom, true, m)
+	now := time.Now()
+	in, perrs := preflight(cfg, inventoryFrom, true, m)
 	errs = append(errs, perrs...)
-	errs = append(errs, checkEtcdFiles(cfg, time.Now())...)
+	errs = append(errs, checkEtcdFiles(cfg, now)...)
+	warn := func(w string) {
+		if w != "" {
+			warnings = append(warnings, w)
+		}
+	}
+	if in.broker != nil {
+		warn(serverCertWarning(in.broker.leaf, cfg.Broker.TLSCertFile, now))
+	}
+	if in.tls != nil {
+		warn(tlsCertWarning(in.tls.leaf, now))
+	}
 	if cfg.Broker != nil {
 		if d := cfg.Broker.Directory; d != nil {
 			err := directory.CheckCredentials(d.Bind, func(ref string) error {
@@ -149,7 +172,7 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 			errs = append(errs, err)
 		}
 	}
-	return errs, noCopy
+	return errs, warnings, noCopy
 }
 
 // notChecked is the not-checked lines, each without its "<bin> check-config: not checked (" lead, in the order

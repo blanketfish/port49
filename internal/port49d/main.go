@@ -339,16 +339,8 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	// A server certificate outside its validity does not stop the start:
 	// refusing would take device AAA down with the broker. It is said now, in
 	// one line, rather than first showing up as every operator's failed login.
-	if leaf, err := x509.ParseCertificate(cert.Certificate[0]); err == nil {
-		switch {
-		case now.After(leaf.NotAfter):
-			fmt.Fprintf(stderr, procOf(cfg)+": broker: server certificate expired at %s (tls_cert_file %s); logins "+
-				"will fail\n",
-				leaf.NotAfter.UTC().Format(time.RFC3339), cfg.Broker.TLSCertFile)
-		case now.Before(leaf.NotBefore):
-			fmt.Fprintf(stderr, procOf(cfg)+": broker: server certificate is not valid until %s (tls_cert_file %s); "+
-				"logins will fail\n", leaf.NotBefore.UTC().Format(time.RFC3339), cfg.Broker.TLSCertFile)
-		}
+	if w := serverCertWarning(files.leaf, cfg.Broker.TLSCertFile, now); w != "" {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 	}
 	caBundle, caBundleRefused := loadCABundle(cfg.Broker.TLSCABundleFile, cert, func(format string, args ...any) {
 		fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)

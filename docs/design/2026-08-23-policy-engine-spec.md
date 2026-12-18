@@ -6923,6 +6923,19 @@ and repeats that line, and with roots loaded it keeps them. `check-config` print
 warning (never a refusal) so a tarball install that skipped the file is not told its checks pass
 (decision 63 ruling 2).
 
+**Warnings at a start.** A fault a start goes on with is one line on stderr, and `check-config` prints the
+same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
+them, and with no refusal it ends `a start would go on: read each warning above`. The set is closed: add a
+row here before the code.
+
+| Fault | What it means |
+|---|---|
+| the broker's server certificate is expired or not valid yet | every login fails until it is replaced |
+| the `tls_listener` server certificate is expired | devices that check it refuse the listener |
+| the attestation roots file cannot be used | admin operations and touches are refused (above) |
+
+A certificate file with no certificate in it, or one that does not parse, is a refusal in both.
+
 **`port49 refresh`** re-authenticates the session the agent holds and extends every live context the
 policy in force still grants (§5.6). The agent signs the broker's nonce with the certificate's key
 over the held connection, and prints one line per device: extended to when, revoked (by the policy,

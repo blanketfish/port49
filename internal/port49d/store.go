@@ -1101,31 +1101,12 @@ func leafOf(at string, id config.EtcdIdentity, der []byte, now time.Time) (*x509
 // checkIdentityAt is identityAt without the key's contents: the pair's files are checked (stat only), and the
 // public certificate is parsed and judged as identityAt judges it.
 func checkIdentityAt(at string, id config.EtcdIdentity, now time.Time) error {
-	if err := keyfile.CheckX509KeyPair(id.CertFile, id.KeyFile); err != nil {
-		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
-	}
-	certPEM, err := keyfile.ReadCertificate(id.CertFile)
+	leaf, err := keyfile.CheckX509KeyPair(id.CertFile, id.KeyFile)
 	if err != nil {
 		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
 	}
-	// The start's own words for a certificate file with no certificate in it: tls.X509KeyPair judges the
-	// certificate input first, and a key input is the next stage, which the check does not reach.
-	if _, err := tls.X509KeyPair(certPEM, nil); err != nil && strings.Contains(err.Error(), "certificate input") {
-		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile,
-			keyfile.PairError(id.CertFile, id.KeyFile, err))
-	}
-	// The leaf is the first CERTIFICATE block, as tls.X509KeyPair takes it; other blocks are skipped.
-	for rest := certPEM; ; {
-		var blk *pem.Block
-		blk, rest = pem.Decode(rest)
-		if blk == nil {
-			return fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: no certificate in it", at, id.CertFile, id.KeyFile)
-		}
-		if blk.Type == "CERTIFICATE" {
-			_, err = leafOf(at, id, blk.Bytes, now)
-			return err
-		}
-	}
+	_, err = leafOf(at, id, leaf.Raw, now)
+	return err
 }
 
 // probeTLS completes a TLS handshake with each endpoint in turn as the

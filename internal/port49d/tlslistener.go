@@ -400,10 +400,7 @@ type buildDesc struct{ all, anchors string }
 func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Material, *x509.Certificate, buildDesc, error) {
 	cert, err := tls.X509KeyPair(f.cert, f.key)
 	if err != nil {
-		// crypto/tls's text names the fault, never the key's bytes.
-		return nil, nil, buildDesc{}, fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load: %w",
-			l.cfg.CertFile, l.cfg.KeyFile,
-			keyfile.PairError(l.cfg.CertFile, l.cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
+		return nil, nil, buildDesc{}, tlsPairFault(l.cfg, err)
 	}
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil {
@@ -448,10 +445,16 @@ func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Materia
 		buildDesc{all: desc, anchors: anchorList}, nil
 }
 
+// tlsPairFault is err, what crypto/tls said of cert_file and key_file: its text names the fault, never the
+// key's bytes.
+func tlsPairFault(cfg config.TLSListenerConfig, err error) error {
+	return fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load: %w", cfg.CertFile, cfg.KeyFile,
+		keyfile.PairError(cfg.CertFile, cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
+}
+
 func (l *tlsListener) sayExpired(leaf *x509.Certificate) {
-	if now := l.now(); now.After(leaf.NotAfter) {
-		l.say("tls_listener: the server certificate expired at %s: devices that check it refuse this listener "+
-			"until cert_file is replaced", leaf.NotAfter.UTC().Format(time.RFC3339))
+	if w := tlsCertWarning(leaf, l.now()); w != "" {
+		l.say("%s", w)
 	}
 }
 

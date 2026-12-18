@@ -2,6 +2,7 @@ package port49d
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"time"
 
@@ -27,13 +28,15 @@ type startInputs struct {
 type tlsRead struct {
 	files tlsFiles
 	sum   [32]byte
+	leaf  *x509.Certificate // the server certificate, in check mode alone
 }
 
 // brokerFiles is the broker's server pair and trust anchors. In check mode cert is zero.
 type brokerFiles struct {
 	cert     tls.Certificate
-	human    namedAnchor  // its cert nil for a broker with no x509 verifier
-	workload *namedAnchor // nil without broker.identity.machines[].trust_anchor_file
+	leaf     *x509.Certificate // the server certificate, nil in check mode when it was refused
+	human    namedAnchor       // its cert nil for a broker with no x509 verifier
+	workload *namedAnchor      // nil without broker.identity.machines[].trust_anchor_file
 }
 
 // readBrokerFiles is the broker's TLS pair and anchor reads, with the refusals and wraps buildBroker has
@@ -60,7 +63,7 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 	}
 	var pairErr error
 	if check {
-		if pairErr = keyfile.CheckX509KeyPair(bc.TLSCertFile, bc.TLSKeyFile); pairErr != nil && bc.ClientCAFile != "" {
+		if f.leaf, pairErr = keyfile.CheckX509KeyPair(bc.TLSCertFile, bc.TLSKeyFile); pairErr != nil && bc.ClientCAFile != "" {
 			pairErr = fmt.Errorf("broker: server certificate: %w", pairErr) // as broker.LoadTLSAnchor wraps it
 		}
 	} else if bc.ClientCAFile != "" {
@@ -73,6 +76,8 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 		if !check {
 			return nil, errs
 		}
+	} else if !check {
+		f.leaf, _ = x509.ParseCertificate(f.cert.Certificate[0]) // it parsed when the pair loaded
 	}
 	if check && bc.ClientCAFile != "" {
 		a, err := broker.ReadAnchor(bc.ClientCAFile)
@@ -155,8 +160,13 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 	}
 	if tc := cfg.TLSListener; tc != nil {
 		files, sum, err := readTLSFiles(*tc, check)
+		var leaf *x509.Certificate
 		if err == nil && check {
-			_, _, err = trustOf(*tc, files) // the error names the file it is about
+			if leaf, err = keyfile.Leaf(files.cert); err != nil {
+				err = tlsPairFault(*tc, err)
+			} else {
+				_, _, err = trustOf(*tc, files) // the error names the file it is about
+			}
 		}
 		if err != nil {
 			if !check {
@@ -164,7 +174,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			}
 			errs = append(errs, err)
 		} else {
-			in.tls = &tlsRead{files: files, sum: sum}
+			in.tls = &tlsRead{files: files, sum: sum, leaf: leaf}
 		}
 	}
 	return in, errs
