@@ -5192,7 +5192,14 @@
 <td><code>port49_inventory_devices_left_out</code></td>
 <td>gauge</td>
 <td></td>
-<td>Devices the last sync left out, because a name or another text of theirs holds characters that are not safe to print or pass on.</td>
+<td>Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on.</td>
+<td></td>
+</tr>
+<tr>
+<td><code>port49_inventory_devices_without_address</code></td>
+<td>gauge</td>
+<td></td>
+<td>Devices in the last sync that have no address, so port49 can't serve them.</td>
 <td></td>
 </tr>
 <tr>
@@ -5278,6 +5285,13 @@
 <td><code>outcome</code></td>
 <td>Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused.</td>
 <td></td>
+</tr>
+<tr>
+<td><code>port49_inventory_served_devices_lost_total</code></td>
+<td>counter</td>
+<td></td>
+<td>Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts.</td>
+<td><a href="../alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_snapshot_age_seconds</code></td>
@@ -5954,7 +5968,7 @@
 </tbody>
 </table>
 <h2 id="process">process<a class="headerlink" href="#process" title="Permanent link">&para;</a></h2>
-<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). These alerts use <code>process_start_time_seconds</code> to allow for a process that has just started: <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a> and <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a>.</p>
+<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). These alerts use <code>process_start_time_seconds</code> to allow for a process that has just started: <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a>, <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a> and <a href="../alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a>.</p>
 
 
 

@@ -4412,6 +4412,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_inventory_served_device_lost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_inventory_served_device_lost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#etcd_no_leader" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5750,6 +5761,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_inventory_served_device_lost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_inventory_served_device_lost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#etcd_no_leader" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6017,6 +6039,10 @@ devices use the same key (from a key group, with <code>transport: tcp</code>), t
 new name's access. Ask who edited the source of truth. Replacing a device or giving it a new address raises
 the alert too. For your most important devices, use <code>transport: tls</code> or give each one its own key by name: the
 other device then can't log in as them.</p>
+<p>For <code>port49_inventory_served_device_lost</code>, look in the inventory service's log for <code>no longer serves it</code>. The line names
+the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
+address or its platform in the source of truth. The next sync brings it back. The alert doesn't see a device that was
+deleted, or that a filter dropped: with <code>filter.has_primary_ip: true</code>, that includes one that lost its primary IP.</p>
 <p><strong>Don't:</strong> restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.</p>
 <h4 id="etcd">etcd<a class="headerlink" href="#etcd" title="Permanent link">&para;</a></h4>
 <p><strong>Do this:</strong> bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
@@ -6488,6 +6514,12 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">address_moved</span><span class="p">"}[</span><span class="s">15m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_inventory_changes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">address_moved</span><span class="p">"}</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="p">,</span><span class="w"> </span><span class="nv">job</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">process_start_time_seconds</span><span class="o">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">900</span><span class="o">)</span>
 </code></pre></div>
 <p><strong>Why this threshold:</strong> A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises <code>port49_inventory_privilege_changes</code> too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory (<a href="https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory">Inventory</a>); a first start is not.</p>
+<h3 id="port49_inventory_served_device_lost">port49_inventory_served_device_lost<a class="headerlink" href="#port49_inventory_served_device_lost" title="Permanent link">&para;</a></h3>
+<p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
+<p>A device that port49 served has lost its address in the source of truth, or the inventory service had to leave it out, for example because it has no platform. Logins through port49 fail on that device. The inventory service's log names it and gives the reason. If nobody meant the change, correct the device in the source of truth, and the next sync brings it back.</p>
+<div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_inventory_served_devices_lost_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="o">(</span><span class="nv">port49_inventory_served_devices_lost_total</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="k">on</span><span class="o">(</span><span class="nv">instance</span><span class="p">,</span><span class="w"> </span><span class="nv">job</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">process_start_time_seconds</span><span class="o">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3600</span><span class="o">)</span>
+</code></pre></div>
+<p><strong>Why this threshold:</strong> One is enough, because logins through port49 worked on that device and now fail. A new device without an address never raises it, so a rack of PDUs stays quiet. When too many devices are lost at once, the sync is refused instead (<code>port49_inventory_sync_refused</code>).</p>
 <h3 id="etcd_no_leader">etcd_no_leader<a class="headerlink" href="#etcd_no_leader" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 1m.</p>
 <p>An etcd member has no leader: it lost contact with the others, or too many members are down. If most still work, port49 uses them, with pauses of up to 12 seconds. If not, that store has stopped. If it is the session store, devices try their next TACACS+ server, then their local accounts. Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once.</p>

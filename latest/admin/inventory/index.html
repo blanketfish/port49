@@ -2041,6 +2041,34 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#left-out-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Devices port49 can't serve
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Devices port49 can&#39;t serve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filter-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping PDUs out of port49
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-netbox-or-nautobot-source" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3885,6 +3913,34 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#left-out-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Devices port49 can't serve
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Devices port49 can&#39;t serve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filter-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping PDUs out of port49
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-netbox-or-nautobot-source" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4170,6 +4226,42 @@ a <code>webhook_secret_ref</code>, and on demand with <a href="../../reference/c
 at its defaults (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md">NetBox</a>,
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md">Nautobot</a>). When a webhook is lost,
 a newly racked device cannot be admitted for up to one <code>interval</code>.</p>
+<h3 id="left-out-devices">Devices port49 can't serve<a class="headerlink" href="#left-out-devices" title="Permanent link">&para;</a></h3>
+<p>port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
+print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
+service's log has one line for each reason. It appears once after each restart, and again when the devices change:</p>
+<div class="highlight"><pre><span></span><code>source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+</code></pre></div>
+<p>When devices are added to the list, the line names the new ones. To see every device, run
+<a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --show-left-out</code></a> with the same flags as above.</p>
+<p>A device whose name can't be printed is shown by its ID: a number in NetBox, such as <code>ID 1234</code>, and a longer one in
+Nautobot, such as <code>ID 2f1c7a3e-0000-4000-8000-00000000000a</code>. To find it, open <code>dcim/devices/&lt;ID&gt;/</code> under the source's
+<code>url</code>. A device from a file source is shown by its place in the file, counted from 0, such as <code>#3</code>.</p>
+<p>When a device that port49 served loses its address or is left out, the log names it and the ticket alert
+<a href="../../reference/alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a> fires.</p>
+<h4 id="filter-devices">Keeping PDUs out of port49<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h4>
+<p>For PDUs and other devices nobody logs in to, the line is normal, and you can ignore it. To keep them out of port49, tag
+every device that port49 should serve and name that tag in <code>filter.tags</code>: the tag's slug, or its name on Nautobot 2.x
+and 3.x.</p>
+<div class="admonition warning">
+<p class="admonition-title">A filter can take working devices out</p>
+<ul>
+<li><strong>A device without the tag is removed.</strong> A working device you forgot to tag loses its logins, and the log doesn't
+  name it. The steps below help you find it first.</li>
+<li><strong><code>filter.has_primary_ip: true</code> hides a loss.</strong> A device that loses its primary IP is then removed by the filter.
+  The log doesn't name it, and the alert above doesn't fire.</li>
+</ul>
+</div>
+<ol>
+<li>Tag the devices, set <code>filter.tags</code> and restart the service, with the limits as they are.</li>
+<li>If the sync is refused, its line in the log says how many devices the filter would remove, such as <code>removes 500 of
+   2500 devices</code>. If that is more than the devices you want out, some are missing the tag. Find them before you go on.
+   Everything keeps working meanwhile, but no other change arrives.</li>
+<li>Raise both limits (<a href="#a-deliberate-large-removal">how</a>), and lower them again after the sync.</li>
+<li>Run <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff --service URL ... --from SEQUENCE</code></a> with the sequence from before. It lists each removed
+   device.</li>
+</ol>
+<p>If the sync isn't refused in step 1, go straight to step 4.</p>
 <h3 id="a-netbox-or-nautobot-source">A NetBox or Nautobot source<a class="headerlink" href="#a-netbox-or-nautobot-source" title="Permanent link">&para;</a></h3>
 <p>Most fleets need no custom fields. This is enough to start:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
@@ -4235,11 +4327,12 @@ gives access to both rooms. Give each such location its own name, or set <code>s
 </div>
 <p><strong>Check these first.</strong> Each device needs a name without spaces, a platform and a primary IP.</p>
 <ul>
-<li>A device without a usable name or platform is left out, and the service's log names it or gives its position.</li>
-<li>A device without a primary IP can't connect, and the sync doesn't say so.</li>
+<li>A device without a usable name or platform is left out, and one without an address can't log in. The service's log
+  <a href="#left-out-devices">says how many there are</a>, and <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --show-left-out</code></a> lists them.</li>
 <li>Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.</li>
 </ul>
-<p>To read only your network devices, tag them and set <code>filter.tags</code>.</p>
+<p>To read only your network devices, tag them and set <code>filter.tags</code>. A device you forget to tag
+<a href="#filter-devices">loses its logins</a>.</p>
 <p><strong>Virtual machines aren't read.</strong> A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
 reaches port49 (<a href="https://github.com/blanketfish/port49/issues/144">#144</a>). List it in a second source of <code>type: file</code>.</p>
 <p><strong>Devices behind NAT</strong> work only if each one has its own fixed address that port49 sees. If your source doesn't hold that

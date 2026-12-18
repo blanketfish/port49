@@ -5893,7 +5893,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </code></pre></div>
 <h3 id="port49-inventory-sync">port49 inventory sync<a class="headerlink" href="#port49-inventory-sync" title="Permanent link">&para;</a></h3>
 <p>Make the inventory service read its sources now.</p>
-<div class="highlight"><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE
+<div class="highlight"><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
 </code></pre></div>
 <p>It waits up to 6 minutes. The service must list your certificate's name under syncers.</p>
 <table>
@@ -5924,6 +5924,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td><code>--service</code></td>
 <td><code>URL</code></td>
 <td>The inventory service's address, https://HOST[:PORT].</td>
+</tr>
+<tr>
+<td><code>--show-left-out</code></td>
+<td>nothing</td>
+<td>Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused.</td>
 </tr>
 </tbody>
 </table>
