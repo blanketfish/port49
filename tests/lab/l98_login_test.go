@@ -374,7 +374,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 		// The console stands at `Username:` (B1, after the lockout check). Log in there directly: a reset through an SSH
 		// session would use the very SSH that is failing, with no limit on opening the session.
 		v.n.fact(label + ": the console stood at the login prompt, so break-glass logged in there directly, with no SSH session used, and the console was asked then.")
-		v.resetOK = true
+		v.resetOK, v.resetOKByCaller = true, true
 		step = v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
 		if step.Result == "in" {
 			ask()
