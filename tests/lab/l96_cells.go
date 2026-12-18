@@ -46,6 +46,9 @@ type l96Obs struct {
 	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
 	// and no enable was typed, so port49 was never asked and its log has nothing to show.
 	ConsoleLocal bool
+	// RoutedBefore and RoutedAfter (L97) are set when an SSH login of a port49 user, made just before and just after a
+	// local console cell in up or error, drew port49's record of the answer for that state: the router was using port49.
+	RoutedBefore, RoutedAfter bool
 	// CommandsRefused is set (L97) when a session opened, its level could not be read and the bytes it sent back held
 	// the device's refusal words: the session is there and every command is refused.
 	CommandsRefused bool

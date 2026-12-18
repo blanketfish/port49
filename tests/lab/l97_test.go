@@ -63,6 +63,7 @@ func TestL97(t *testing.T) {
 
 func l97Cells(e *l88Env) {
 	x := newL96Env(e)
+	x.sessionRecords, x.l97Proof = true, true
 	defer x.l97ReadBack() // registered first, so it runs after teardown
 	defer x.teardown()
 	stopCap := e.l.capture(e.t, l97CaptureName(x.sel))
@@ -266,12 +267,21 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 		return x.skip(id, lines, state, who, "console")
 	}
 	start := time.Now()
+	tries := 0
 	for {
 		o = x.newObs(id, lines, state, who, "console")
 		o.StateOK = ok
 		// A login the console answers by itself needs no record from port49; the others do, and are tried again until
 		// port49 saw the device ask (the router may answer locally for 30 to 39 s after a stop, L88).
 		o.ConsoleLocal = l97ArriveLocal(id)
+		prove := o.ConsoleLocal && (state == "up" || state == "error")
+		if prove {
+			if !x.l97RoutedBefore(id, state) {
+				o.Missing = "router_not_proved_using_port49"
+				return o
+			}
+			o.RoutedBefore = true
+		}
 		off := x.l.mark()
 		con, arrival, session, miss := x.consoleLogin(user, pw, &off)
 		if miss != "" {
@@ -286,7 +296,14 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 			con.Close()
 		}
 		o.Records = x.settle(off, user, state)
+		if prove {
+			o.RoutedAfter = x.l97RoutedAfter(id, state)
+		}
+		tries++
 		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
+			if state != "stopped" && !o.ConsoleLocal {
+				x.n.fact(fmt.Sprintf("%s: port49's record of the login appeared: %v (%d tries, waited %d s).", id, len(o.Records) > 0, tries, int(time.Since(start).Seconds())))
+			}
 			return o
 		}
 		time.Sleep(10 * time.Second)
@@ -925,4 +942,58 @@ func (x *l96Env) l97ReadBack() {
 		return
 	}
 	x.n.fact("teardown read-back: no enable secret or password line and none of the console candidates' lines are on the device: the device is restored.")
+}
+
+// l97Routed shows the router is using port49 right now, in up or error: an SSH login of a port49 user, tried again every
+// 10 s on the same token until port49 records the answer for the state, within l96SeenWithin. The router may answer
+// locally for 30 to 39 s after port49d restarts (L88), so a local console cell is only evidence while it is not doing
+// that. tries and waited go in the note.
+func (x *l96Env) l97Routed(state string) (ok bool, tries int, waited time.Duration) {
+	if state != "up" && state != "error" {
+		return true, 0, 0
+	}
+	start := time.Now()
+	user, secret := x.l.nextLogin(x.t)
+	x.n.addSecret(secret)
+	addRunSecret(secret)
+	for {
+		tries++
+		off := x.l.mark()
+		cc, _, _, err := x.sshOpen(user, secret)
+		if err == nil {
+			cc.Close()
+		}
+		recs := x.l.waitForRecords(off, 12*time.Second, func(rs []map[string]any) bool { return len(x.records(rs, user)) > 0 })
+		rs := x.records(recs, user)
+		if len(rs) > 0 && l96StateProved(l96Obs{StateOK: true, State: state, Records: rs}) {
+			return true, tries, time.Since(start)
+		}
+		if time.Since(start) > l96SeenWithin {
+			return false, tries, time.Since(start)
+		}
+		time.Sleep(10 * time.Second)
+	}
+}
+
+// l97RoutedBefore proves the router is using port49 just before a local console cell. A proof made within 15 s by the
+// cell before it, in the same state, stands for this one too, so the pool of login tokens lasts.
+func (x *l96Env) l97RoutedBefore(id, state string) bool {
+	if x.routedState == state && time.Since(x.routedAt) < 15*time.Second {
+		x.n.fact(fmt.Sprintf("%s: the router was using port49 just before this cell (the proof after the cell before it, %d s ago).", id, int(time.Since(x.routedAt).Seconds())))
+		return true
+	}
+	return x.l97RoutedNow(id, state, "before")
+}
+
+func (x *l96Env) l97RoutedAfter(id, state string) bool { return x.l97RoutedNow(id, state, "after") }
+
+func (x *l96Env) l97RoutedNow(id, state, side string) bool {
+	ok, tries, waited := x.l97Routed(state)
+	x.n.fact(fmt.Sprintf("%s: port49 drew a record of an SSH login %s this cell, showing the router was using port49 for the state `%s`: %v (%d tries, waited %d s).", id, side, state, ok, tries, int(waited.Seconds())))
+	if ok {
+		x.routedState, x.routedAt = state, time.Now()
+	} else {
+		x.routedState = ""
+	}
+	return ok
 }

@@ -129,6 +129,12 @@ type l96Env struct {
 	// s0Off is set while L97's fresh-device pass has the console's login list and its `login authentication CONSOLE`
 	// off the device; teardown puts them back.
 	s0Off bool
+	// sessionRecords makes records() count authorize_session events too (L97: the old order's cells hear of the console
+	// session through them); l97Proof makes a local console cell prove the router was using port49 on both sides.
+	sessionRecords, l97Proof bool
+	// routedState and routedAt are the last proof of the router using port49, reused for a cell that follows at once.
+	routedState string
+	routedAt    time.Time
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -780,6 +786,10 @@ func (x *l96Env) records(recs []map[string]any, user string) []string {
 			if v := str(r, "verdict"); v != "permit" {
 				out = append(out, v+" "+str(r, "reason"))
 			}
+		case "authorize_session":
+			if x.sessionRecords {
+				out = append(out, str(r, "verdict")+" "+str(r, "reason"))
+			}
 		}
 	}
 	return out
@@ -925,12 +935,22 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		return x.skip(id, lines, state, who, "console")
 	}
 	start := time.Now()
+	tries := 0
 	for {
 		o = x.newObs(id, lines, state, who, "console")
 		o.StateOK = ok
 		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
 		// EOS under EL logs in locally too (`aaa authentication login console local`).
 		o.ConsoleLocal = x.xe || l97ConsoleLocal(lines)
+		// L97: a cell the router answers by itself must show the router was using port49 at that moment, on both sides.
+		prove := x.l97Proof && o.ConsoleLocal && (state == "up" || state == "error")
+		if prove {
+			if !x.l97RoutedBefore(id, state) {
+				o.Missing = "router_not_proved_using_port49"
+				return o
+			}
+			o.RoutedBefore = true
+		}
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
@@ -947,14 +967,14 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 				o.ConsoleLocal = l97ConsoleLocal(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
 				// A silent refusal is read again: the level and configuration mode are what the cell grades.
-				if o.Enable == "raised" || o.Enable == "refused_silently" {
-					x.look(con, &o)
+				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {
+					x.look(con, &o) // L97 reads the level and configuration mode again after every enable
 				}
 			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
 				o.WrongSecret, o.ConsoleLocal = true, l97ConsoleLocal(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
-				if o.Enable == "raised" || o.Enable == "refused_silently" {
+				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
 				}
 			}
@@ -963,11 +983,18 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			con.Close()
 		}
 		o.Records = x.settle(off, user, state)
+		if prove {
+			o.RoutedAfter = x.l97RoutedAfter(id, state)
+		}
 		if o.Enable == "unknown" && x.enableDenied {
 			o.Enable = "command_refused"
 		}
 		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
+		tries++
 		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
+			if x.l97Proof && state != "stopped" && !o.ConsoleLocal {
+				x.n.fact(fmt.Sprintf("%s: port49's record of the login appeared: %v (%d tries, waited %d s).", id, len(o.Records) > 0, tries, int(time.Since(start).Seconds())))
+			}
 			return o
 		}
 		time.Sleep(10 * time.Second)

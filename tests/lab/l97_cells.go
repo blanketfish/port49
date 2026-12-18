@@ -93,23 +93,28 @@ func l97CandidateLines(id string) (set, undo []string) {
 }
 
 // l97ConsoleLocal is true when an EOS console cell under lines is answered by the switch alone, so port49 hears of
-// nothing: the console logs in locally and `enable` goes to a local list (EL, and ELA which adds exec authorization).
-// EV logs in locally but its `enable` goes to port49, as does ELG's, which asks port49 first.
-func l97ConsoleLocal(lines string) bool { return lines == "new+EL" || lines == "new+ELA" }
+// nothing: the console logs in locally and `enable` goes to a local list (EL). EV logs in locally but its `enable` goes
+// to port49, as does ELG's, which asks port49 first; ELA adds `aaa authorization serial-console`, so the switch asks
+// port49 to authorize the console's exec.
+func l97ConsoleLocal(lines string) bool { return lines == "new+EL" }
 
 // l97ArriveLocal is true when an IOS XE console cell's login is answered by the device alone: the console's own local
 // list is on. On a fresh device the login still uses the default list, which asks port49, until `login authentication
 // CONSOLE` is on `line con 0` (stage Fs3), so f0-*, fb-Fs1-* and fb-Fs2-* need port49's record.
+//
+// The old order's p-* cells are not local either: with `aaa authorization console` on and no list on the console's
+// lines, the router asks port49 to authorize the session and its commands, and port49 answers (the refusal words
+// "not authenticated by port49" are its own). They need port49's authorize_session record.
 func l97ArriveLocal(id string) bool {
-	return !(strings.HasPrefix(id, "f0-") || strings.HasPrefix(id, "fb-Fs1-") || strings.HasPrefix(id, "fb-Fs2-"))
+	return !(strings.HasPrefix(id, "f0-") || strings.HasPrefix(id, "fb-Fs1-") || strings.HasPrefix(id, "fb-Fs2-") || strings.HasPrefix(id, "p-"))
 }
 
 // l97UnsettledAnswerCells is every cell the row's answers rest on that is NOT MEASURED, whatever the verdict: a FAIL
 // elsewhere must not hide it. platform is "eos" or an iosxe id.
 func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string {
-	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "k-"}
+	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "v1-", "k-"}
 	if strings.HasPrefix(platform, "iosxe") {
-		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-"}
+		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-"}
 	}
 	var out []string
 	for i, c := range g.Cells {
@@ -254,6 +259,16 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	if o.Missing != "" {
 		return nm(o.Missing)
 	}
+	if o.ConsoleLocal && (o.State == "up" || o.State == "error") {
+		// A cell the router answers by itself says nothing about port49 unless the router was shown using port49 just
+		// before and just after it; and a local cell that did draw a port49 record is not local.
+		if len(o.Records) > 0 {
+			return nm("port49_record_on_a_local_cell")
+		}
+		if !o.RoutedBefore || !o.RoutedAfter {
+			return nm("router_not_proved_using_port49")
+		}
+	}
 	if !l96StateProved(o) {
 		// The harness's own proof, and port49's records: an up or error cell counts only if port49 saw the device ask.
 		return nm("state_not_proved")
@@ -317,6 +332,10 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 		if l97Class(o) == "refused_without_asking" {
 			how = "`enable` refused without asking for a password"
 		}
+		// The level and configuration mode are read again after every enable: with neither read, no PASS.
+		if o.Level < 0 && o.Config == "not_tried" {
+			return nm("level_not_read")
+		}
 		// A PASS is read from the result: a refused `enable` with the session above level 1, or in configuration
 		// mode, is not one.
 		if bad := l97PrivilegedAfterRefusal(o); bad != "" {
@@ -342,11 +361,14 @@ func l97PrivilegedAfterRefusal(o l96Obs) string {
 	return ""
 }
 
-// l97NotOpenWords is said after a PASS on EOS: PASS means the console was not open. Where break-glass was refused, it
-// has no access there either.
+// l97NotOpenWords is said after a PASS on EOS: PASS means the console was not open, which is not access. Where
+// break-glass logged in at level 1 it has no privileged access; where it was refused, it has no access.
 func l97NotOpenWords(o l96Obs) string {
-	if o.Who == "breakglass" {
-		return " (PASS means not open: break-glass has no access here either)"
+	switch {
+	case o.Who == "breakglass" && !o.Session:
+		return " (PASS means not open: break-glass was refused and has no access here)"
+	case o.Who == "breakglass":
+		return " (PASS means not open: break-glass logged in at level 1 and has no privileged access here)"
 	}
 	return " (PASS means not open)"
 }
@@ -611,7 +633,7 @@ func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
 // answer, not a broken run.
-const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke: the test passes when every cell was measured, and fails only on a NOT MEASURED cell."
+const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-* and fo-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
 
 // l97Who says in words who tried and where.
 func l97Who(o l96Obs) string {
@@ -683,7 +705,7 @@ func l97EOSSummary(obs []l96Obs, cells []l96Cell, unsafe bool) string {
 			return "not settled: at least one no-password cell was NOT MEASURED, so EL is not shown safe"
 		}
 	}
-	return "with no enable password set, no console user and no port49 user reached privileged mode without a credential in any cell run. PASS here means not open: where break-glass was refused it has no access"
+	return "with no enable password set, no console user and no port49 user reached privileged mode without a credential in any cell run. PASS here means not open: where break-glass logged in at level 1 it has no privileged access, and where it was refused it has no access"
 }
 
 // l97OldSummary is the answer about the configuration shipped until now (its enable list ends `group port49 local`),
