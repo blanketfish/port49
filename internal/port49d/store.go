@@ -1205,9 +1205,8 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 			if errors.Is(err, etcdstore.ErrNotSeparated) {
 				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role); run 'port49d store-roles --config …' "+
-					"and apply its output as etcd's root. %s.roles: unenforced starts without them, and then anyone who "+
-					"steals port49d's etcd key can lift revocations; use it only for a trial",
-					at, leaves["daemon"].Subject.CommonName, err, at)
+					"and apply its output as etcd's root",
+					at, leaves["daemon"].Subject.CommonName, err)
 			}
 			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, leaves["daemon"].Subject.CommonName, err)
 		}

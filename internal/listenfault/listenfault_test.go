@@ -27,8 +27,9 @@ func TestRefusedNamesTheKeyTheCauseAndTheFix(t *testing.T) {
 		err        error
 		fix        string
 	}{
-		{"in use", addr, inUse, "another process has that port (`ss -ltnp` lists them): stop it, or set listen to a free port"},
-		{"no port", "127.0.0.1", noPort, "write listen as host:port, or :port for every address"},
+		{"in use", addr, inUse, "`sudo ss -ltnp` names it. It may be the TACACS+ server your devices use now, so " +
+			"check before you stop it, or set listen to a free port"},
+		{"no port", "127.0.0.1", noPort, "write listen as host:port"},
 		{"a low port", ":49", bind(syscall.EACCES), "needs the CAP_NET_BIND_SERVICE capability"},
 		{"another host's address", "192.0.2.1:49", bind(syscall.EADDRNOTAVAIL), "no interface on this host has that address"},
 	} {
@@ -36,9 +37,16 @@ func TestRefusedNamesTheKeyTheCauseAndTheFix(t *testing.T) {
 			t.Fatalf("%s: the listen did not fail", tc.name)
 		}
 		got := Refused("port49d", "listen", tc.addr, tc.err)
-		lead := "listen " + tc.addr + " could not be opened, so port49d is not starting: " + tc.err.Error() + "; "
+		lead := "listen " + tc.addr + " could not be opened, and port49d cannot run without it: " + tc.err.Error() + "; "
 		if !strings.HasPrefix(got.Error(), lead) || !strings.Contains(got.Error(), tc.fix) || !errors.Is(got, tc.err) {
 			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+	// Another listener's port is not called a TACACS+ server's, and no advice widens what a port listens on.
+	for _, e := range []error{inUse, noPort, bind(syscall.EACCES), bind(syscall.EADDRNOTAVAIL)} {
+		got := Refused("port49d", "metrics_listen", addr, e).Error()
+		if strings.Contains(got, "TACACS+") || strings.Contains(got, "every address") || strings.Contains(got, "all of them") {
+			t.Errorf("metrics_listen: %s", got)
 		}
 	}
 	// A cause with no one answer is said as it is.

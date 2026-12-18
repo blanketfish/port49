@@ -435,8 +435,8 @@ func TestIssuanceLoads(t *testing.T) {
 // and nowhere else (decision 56 ruling 4), so a human oidc verifier with
 // neither loads nowhere: the broker could sign no one in with it.
 func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
-	const want = "broker.identity.humans[1] (oidc): nobody could sign in with this provider, because port49 issues no " +
-		"certificates; add `issuance: {}` under broker.identity so that a sign-in gets one. To use the provider only as a " +
+	const want = "broker.identity.humans[1] (oidc): nobody could sign in with this provider, because broker.identity.issuance " +
+		"is not set; add `issuance: {}` under broker.identity so that a sign-in gets one. To use the provider only as a " +
 		"second factor, add a type x509 entry under humans and set per_login_mfa.idp_mfa"
 	if _, err := loadWith(t, brokerWithIdentityRaw(twoLists)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("no issuance, no idp_mfa: got %v, want %q", err, want)

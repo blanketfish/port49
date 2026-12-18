@@ -313,8 +313,10 @@ func checkMapping(m mappingYAML) (directory.Mapping, error) {
 	// attribute (pre-flight M-4): it takes the weak opt-in and its pin.
 	repointed := kind.Strong() && m.Attribute != "" && m.Attribute != kind.DefaultAttribute()
 	if repointed && !m.AllowWeak {
-		return directory.Mapping{}, fmt.Errorf("config: %sattribute %s: repointing %s makes it as strong as %s; set "+
-			"allow_weak: true and list the issuers it is pinned to", p, m.Attribute, kind, m.Attribute)
+		return directory.Mapping{}, fmt.Errorf("config: %sattribute %s: %s normally matches %s; matched on %s "+
+			"instead, whoever can edit that attribute in your directory decides whose certificate is whose. To accept that, "+
+			"set allow_weak: true and list under issuers the CAs to take it from", p, m.Attribute, kind,
+			kind.DefaultAttribute(), m.Attribute)
 	}
 	for i, iss := range m.Issuers {
 		if _, err := ldap.ParseDN(iss); err != nil || !strings.Contains(iss, "=") || !directory.ValidPin(iss) {
@@ -323,17 +325,18 @@ func checkMapping(m mappingYAML) (directory.Mapping, error) {
 		out.Issuers = append(out.Issuers, iss)
 	}
 	if repointed && len(out.Issuers) == 0 {
-		return directory.Mapping{}, fmt.Errorf("config: %sissuers: a repointed strong mapping is pinned to its "+
-			"issuers; list at least one", p)
+		return directory.Mapping{}, fmt.Errorf("config: %sissuers: %s matched on %s is taken only from CAs you "+
+			"name; list at least one", p, kind, m.Attribute)
 	}
 	if !kind.Strong() {
 		if !m.AllowWeak {
-			return directory.Mapping{}, fmt.Errorf("config: %skind %s is a weak mapping: set allow_weak: true and list "+
-				"the issuers it is pinned to", p, kind)
+			return directory.Mapping{}, fmt.Errorf("config: %skind %s is a weak mapping: another CA could put the same "+
+				"value in a certificate, so port49 takes it only from CAs you name. Set allow_weak: true and list them under "+
+				"issuers", p, kind)
 		}
 		if len(out.Issuers) == 0 {
-			return directory.Mapping{}, fmt.Errorf("config: %sissuers: a weak mapping is pinned to its issuers; list "+
-				"at least one", p)
+			return directory.Mapping{}, fmt.Errorf("config: %sissuers: a weak mapping is taken only from CAs you name; "+
+				"list at least one", p)
 		}
 	}
 	return out, nil
@@ -378,10 +381,11 @@ func checkWorkloadMapping(d oidc.WorkloadDirectory, trustDomains []string, userF
 	case !descriptor.MatchString(d.Attribute):
 		return nil, fmt.Errorf("config: %sattribute %q: not an attribute descriptor", p, d.Attribute)
 	case !d.AllowWeak:
-		return nil, fmt.Errorf("config: %s: spiffe_id is a weak mapping: set allow_weak: true and list the issuers "+
-			"it is pinned to", strings.TrimSuffix(p, "."))
+		return nil, fmt.Errorf("config: %s: spiffe_id is a weak mapping: another CA could put the same value in a "+
+			"certificate, so port49 takes it only from CAs you name. Set allow_weak: true and list them under issuers",
+			strings.TrimSuffix(p, "."))
 	case len(d.Issuers) == 0:
-		return nil, fmt.Errorf("config: %sissuers: a weak mapping is pinned to its issuers; list at least one", p)
+		return nil, fmt.Errorf("config: %sissuers: a weak mapping is taken only from CAs you name; list at least one", p)
 	}
 	for i, iss := range d.Issuers {
 		if _, err := ldap.ParseDN(iss); err != nil || !strings.Contains(iss, "=") || !directory.ValidPin(iss) {

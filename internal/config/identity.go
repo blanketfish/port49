@@ -301,7 +301,7 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 		for i, h := range y.Humans {
 			if h.Type == "oidc" {
 				return nil, fmt.Errorf("config: broker.identity.humans[%d] (oidc): nobody could sign in with this "+
-					"provider, because port49 issues no certificates; add `issuance: {}` under broker.identity so that a "+
+					"provider, because broker.identity.issuance is not set; add `issuance: {}` under broker.identity so that a "+
 					"sign-in gets one. To use the provider only as a second factor, add a type x509 entry under humans "+
 					"and set per_login_mfa.idp_mfa", i)
 			}

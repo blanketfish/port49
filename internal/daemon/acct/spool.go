@@ -240,11 +240,12 @@ func probeWritable(path string) error {
 	return nil
 }
 
-// spoolRefused is the one refusal of a spool file this process cannot write.
+// spoolRefused is the one refusal of a spool file this process cannot write. check-config says it too, and
+// may run as another user than port49d does, so the uid is this process's and is called that.
 func spoolRefused(path string, err error) error {
 	return fmt.Errorf("accounting.spool_path %s cannot be written: %w; port49d keeps accounting records there and will "+
-		"not start without it: its directory must exist and be writable by the user port49d runs as (uid %d)", path,
-		err, os.Geteuid())
+		"not start without it: the directory must exist, and it and the file must be writable by the user port49d "+
+		"runs as (this process runs as uid %d)", path, err, os.Geteuid())
 }
 
 // CheckSpool is probeWritable's refusal without creating anything: access(2) with the process's

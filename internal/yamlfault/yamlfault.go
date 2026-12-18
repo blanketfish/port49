@@ -41,6 +41,9 @@ func Fix(err error) string {
 		case categoryTag:
 			return "put quotes around a value that starts with !"
 		}
+		if !faultLine.MatchString(err.Error()) {
+			return "look for a tab, a wrong indent, a bracket or quote that is not closed, or a control character"
+		}
 		return "look on that line and the one before it for a tab, a wrong indent, or a bracket or quote that is not closed"
 	}
 	var fixes []string
@@ -136,7 +139,9 @@ func typeWords(t string) string {
 		return "true or false"
 	case t == "time.Duration":
 		return "a duration with its unit, such as 60s,"
-	case strings.HasPrefix(t, "int"), strings.HasPrefix(t, "uint"), strings.HasPrefix(t, "float"):
+	case strings.HasPrefix(t, "int"), strings.HasPrefix(t, "uint"):
+		return "a whole number in range" // an int yaml.v3 read and Go could not hold lands here too
+	case strings.HasPrefix(t, "float"):
 		return "a number"
 	}
 	return "a different kind of value"
@@ -163,7 +168,7 @@ func describeEntry(e string) string {
 		return at + "an unknown field; check the key's spelling and indentation"
 	}
 	if k := entryKey.FindStringSubmatch(rest); k != nil {
-		return at + "a mapping key already defined at line " + k[1]
+		return at + "this key is already set at line " + k[1] + "; remove one of the two"
 	}
 	return at + "a value port49 could not decode"
 }

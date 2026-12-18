@@ -795,8 +795,8 @@ func ReadConfigFile(path string) ([]byte, error) {
 	case err == nil:
 		return raw, nil
 	case errors.Is(err, fs.ErrPermission):
-		return nil, fmt.Errorf("the config file cannot be read: %w; the user this runs as (uid %d) needs read access "+
-			"to it and to the directories above it", err, os.Geteuid())
+		return nil, fmt.Errorf("the config file cannot be read: %w; the user the service runs as needs read access "+
+			"to it and to the directories above it (this process runs as uid %d)", err, os.Geteuid())
 	}
 	return nil, fmt.Errorf("the config file cannot be read: %w; check the path, or name another with --config", err)
 }
@@ -1002,7 +1002,9 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	// with no error and no panic.
 	if f.Encryption.Current.SecretRef == "" {
 		return Config{}, fmt.Errorf("config: encryption.current is required: port49 encrypts every token and " +
-			"session it stores with this key; set an id, and a secret_ref naming a file that holds exactly 32 bytes")
+			"session it stores with this key. If port49 has run before, set the id and secret_ref it used then; on a new " +
+			"installation, set an id and a secret_ref naming a file of exactly 32 bytes. Every port49d and port49-broker " +
+			"on one store needs the same key")
 	}
 	for _, k := range []struct {
 		what string
@@ -1041,8 +1043,13 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		// editing a systemd file at 3am.
 		size, err := c.resolveInto(fmt.Sprintf("%s.secret_ref (id %q)", k.what, k.ref.ID), k.ref.SecretRef)
 		if errors.Is(err, fs.ErrNotExist) {
-			return Config{}, fmt.Errorf("%w; restore this key file, because a new key cannot read what port49 has "+
-				"already stored; only on a first install, create it as the install guide shows", err)
+			if k.what == "encryption.previous" {
+				return Config{}, fmt.Errorf("%w; put that key file back, or, if that key rotation is finished, remove "+
+					"encryption.previous", err)
+			}
+			return Config{}, fmt.Errorf("%w; put the original key file back from a backup, or copy it from another "+
+				"port49 host: every port49d and port49-broker on one store needs the same key, and a new one cannot read "+
+				"what is stored. Create a key only for a new installation, before any of them has run", err)
 		}
 		if err != nil {
 			return Config{}, err
@@ -1178,7 +1185,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 // wrongKeySize refuses an encryption key that is not 32 bytes, at the config key what.
 func wrongKeySize(what string, ref encKeyYAML, size int64) error {
 	return fmt.Errorf("config: %s (id %q): %s holds %d bytes, and the key must be exactly 32 bytes; check that it names "+
-		"the right secret and that the whole key was copied", what, ref.ID, ref.SecretRef, size)
+		"the right secret and that the whole key was copied. A 32-byte key written as hex or base64 text is longer: "+
+		"decode it first", what, ref.ID, ref.SecretRef, size)
 }
 
 // daemonDefaults fills what port49d alone has: the TACACS+ listener, the

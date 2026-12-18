@@ -46,13 +46,13 @@ func TestStartRefusalsAreInPlainWords(t *testing.T) {
 			d.setConfig(t, func(s string) string {
 				return strings.Replace(s, `listen: "127.0.0.1:0"`, `listen: "`+busy+`"`, 1)
 			})
-			return "listen " + busy + " could not be opened, so port49d is not starting"
-		}, "another process has that port"},
+			return "listen " + busy + " could not be opened, and port49d cannot run without it"
+		}, "It may be the TACACS+ server your devices use now, so check before you stop it"},
 		{"metrics_listen in use", func(t *testing.T, d *driftTree) string {
 			d.setConfig(t, func(s string) string {
 				return strings.Replace(s, `metrics_listen: "127.0.0.1:0"`, `metrics_listen: "`+busy+`"`, 1)
 			})
-			return "metrics_listen " + busy + " could not be opened, so port49d is not starting"
+			return "metrics_listen " + busy + " could not be opened, and port49d cannot run without it"
 		}, "set metrics_listen to a free port"},
 		{"a listen with no port", func(t *testing.T, d *driftTree) string {
 			d.setConfig(t, func(s string) string {
@@ -80,7 +80,7 @@ func TestStartRefusalsAreInPlainWords(t *testing.T) {
 			ca := read(t, d.b.ClientCAFile)
 			write(t, d.b.ClientCAFile, ca+ca)
 			return d.b.ClientCAFile + " holds 2 certificates"
-		}, "keep only the CA certificate that signs your clients' certificates"},
+		}, "keep only the CA certificate that signs the certificates checked against this file"},
 		{"no certificate in client_ca_file", func(t *testing.T, d *driftTree) string {
 			write(t, d.b.ClientCAFile, "x\n")
 			return d.b.ClientCAFile + " holds no PEM certificate"
@@ -102,7 +102,11 @@ func TestStartRefusalsAreInPlainWords(t *testing.T) {
 				return regexp.MustCompile(`spool_path: (\S+)}`).ReplaceAllString(s, "spool_path: /nonexistent-p49-dir/acct.jsonl}")
 			})
 			return "accounting.spool_path /nonexistent-p49-dir/acct.jsonl cannot be written"
-		}, "its directory must exist and be writable by the user port49d runs as"},
+		}, "it and the file must be writable by the user port49d runs as (this process runs as uid "},
+		{"no certificate in the TLS listener's cert_file", func(t *testing.T, d *driftTree) string {
+			write(t, d.p.certFile, "x\n")
+			return d.p.certFile + " must hold a PEM certificate"
+		}, "check that the certificate and key paths are not swapped"},
 		{"a missing config file", func(t *testing.T, d *driftTree) string {
 			d.cfgPath = filepath.Join(filepath.Dir(d.cfgPath), "none.yaml")
 			return "the config file cannot be read: open " + d.cfgPath

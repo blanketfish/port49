@@ -260,7 +260,7 @@ stores.directory.etcd.daemon.cert_file: &st_d_cert "port49d's client certificate
 stores.directory.etcd.daemon.key_file: &st_d_key "The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.broker.cert_file: &st_b_cert "port49-broker's client certificate for etcd. Required in `port49-broker.yaml`, refused in `port49d.yaml`. Absolute path; a CN of `root` is refused."
 stores.directory.etcd.broker.key_file: &st_b_key "The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit."
-stores.directory.etcd.roles: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role."
+stores.directory.etcd.roles: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial."
 stores.directory.etcd.call_timeout: &st_call "Bounds each token and context call to etcd. Default `500ms`; `10ms` to `5s`."
 stores.directory.etcd.bulk_timeout: &st_bulk "Bounds each bulk scan. Default `30s`; `1s` to `5m`."
 stores.directory.etcd.breaker.failures: &st_br_fail "Consecutive failures that open a pool's circuit. Default `5`; `1` to `100`."

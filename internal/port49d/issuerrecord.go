@@ -102,10 +102,9 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 			return nil
 		default:
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s "+
-				"at %s): every broker on one store issues from one CA. Copy %s and %s from a broker that holds it "+
-				"into broker.state_dir, then start. Only if every broker lost it: stop them all, run `port49-broker "+
-				"forget-issuer --current %s` once, start this one, and copy its files to the others; every certificate the "+
-				"lost CA issued then stops working, so people must sign in again", held.current, r.Current,
+				"at %s). Copy %s and %s from a broker that holds that one into broker.state_dir, then start. Only if "+
+				"every broker lost it, stop them all and run `port49-broker forget-issuer --current %s`: every "+
+				"certificate it issued then stops working, and people must sign in again", held.current, r.Current,
 				printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), issuer.CertFile, issuer.KeyFile,
 				r.Current)
 		}

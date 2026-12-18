@@ -69,7 +69,7 @@ func TestDirectoryRefusals(t *testing.T) {
 		{"no nested_groups", func(d *directoryYAML) { d.NestedGroups = "" },
 			"broker.directory.nested_groups is required: in_chain (Active Directory), recursive (port49 walks member) or direct (the groups are flat)"},
 		{"a weak mapping without opt-in", func(d *directoryYAML) { d.CertificateMapping = mappingYAML{Kind: "san_email"} },
-			"broker.directory.certificate_mapping.kind san_email is a weak mapping: set allow_weak: true and list the issuers it is pinned to"},
+			"broker.directory.certificate_mapping.kind san_email is a weak mapping: another CA could put the same value in a certificate, so port49 takes it only from CAs you name. Set allow_weak: true and list them under issuers"},
 		{"a weak mapping with no issuers", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "san_upn", AllowWeak: true}
 		}, "certificate_mapping.issuers"},
@@ -98,8 +98,9 @@ func TestDirectoryRefusals(t *testing.T) {
 			`broker.directory.principal_attribute "mail)(uid=*": not an attribute descriptor`},
 		{"a strong kind repointed without opt-in", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "sid", Attribute: "description"}
-		}, "broker.directory.certificate_mapping.attribute description: repointing sid makes it as strong as description; " +
-			"set allow_weak: true and list the issuers it is pinned to"},
+		}, "broker.directory.certificate_mapping.attribute description: sid normally matches objectSid; matched on description instead, " +
+			"whoever can edit that attribute in your directory decides whose certificate is whose. To accept that, set " +
+			"allow_weak: true and list under issuers the CAs to take it from"},
 		{"a strong kind repointed with opt-in and no issuers", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "issuer_serial", Attribute: "description", AllowWeak: true}
 		}, "certificate_mapping.issuers"},

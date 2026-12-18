@@ -33,7 +33,7 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 		// M3: YAML keys.
 		{"an unknown field", "roles:\n  - {name: r, \"snmp-server community Hunter2\": x}\n" + subjOK,
 			"line 2: an unknown field"},
-		{"a duplicate key", "roles:\n  - {name: r, Hunter2: x, Hunter2: y}\n" + subjOK, "line 2: a mapping key"},
+		{"a duplicate key", "roles:\n  - {name: r, Hunter2: x, Hunter2: y}\n" + subjOK, "line 2: this key is already set at line 2"},
 		// Task 11 re-review m5, m6: a tagged scalar and an alias quote the
 		// value too.
 		{"a tagged scalar", "roles:\n  - {name: r, deny: [!!int \"snmp-server community Hunter2\"]}\n" + subjOK,

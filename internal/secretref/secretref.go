@@ -27,6 +27,10 @@ const (
 	SchemeFile = "file"
 )
 
+// envFix recommends a file first: `systemctl show` gives a unit's Environment= to any local user.
+const envFix = "use file:/absolute/path, naming a file only the service can read, or set the variable for the service. " +
+	"Any local user can read an Environment= line in a systemd unit"
+
 // Ref is a parsed secret_ref. Name is the variable for env:, the absolute
 // path for file:.
 type Ref struct{ Scheme, Name string }
@@ -49,12 +53,10 @@ var (
 	// An env: error names no variable: a secret pasted where a name goes
 	// parses as one, and the operator has the name in their own file, at the
 	// key the caller puts first (plan 6a Task 15).
-	errEnvUnset = errors.New("names an environment variable that is not set for this process; set it where the " +
-		"service is defined, such as its systemd unit or container")
-	errEnvEmpty = errors.New("names an environment variable that is empty; set it where the service is defined, " +
-		"such as its systemd unit or container")
-	errShape  = errors.New("is not a secret reference: write env:NAME or file:/absolute/path")
-	maxRefLen = 1024
+	errEnvUnset = errors.New("names an environment variable that is not set for this process; " + envFix)
+	errEnvEmpty = errors.New("names an environment variable that is empty; " + envFix)
+	errShape    = errors.New("is not a secret reference: write env:NAME or file:/absolute/path")
+	maxRefLen   = 1024
 )
 
 // Parse reads s. Its error never quotes s.

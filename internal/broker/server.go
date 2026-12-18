@@ -282,13 +282,13 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 	}
 	switch len(anchors) {
 	case 0:
-		return nil, fmt.Errorf("%s holds no PEM certificate; put there the one CA certificate that signs your "+
-			"clients' certificates", path)
+		return nil, fmt.Errorf("%s holds no PEM certificate; put there the one CA certificate that signs the "+
+			"certificates checked against this file", path)
 	case 1:
 		return anchors[0], nil
 	}
 	return nil, fmt.Errorf("%s holds %d certificates, and port49 trusts exactly one here; keep only the CA "+
-		"certificate that signs your clients' certificates", path, len(anchors))
+		"certificate that signs the certificates checked against this file", path, len(anchors))
 }
 
 // readTimeout is Server's ReadTimeout, swapped in tests. A mint request is a

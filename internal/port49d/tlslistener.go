@@ -401,9 +401,9 @@ func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Materia
 	cert, err := tls.X509KeyPair(f.cert, f.key)
 	if err != nil {
 		// crypto/tls's text names the fault, never the key's bytes.
-		return nil, nil, buildDesc{}, fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load as a pair (%s); put a "+
-			"certificate and key that belong together in place",
-			l.cfg.CertFile, l.cfg.KeyFile, printsafe.Line(err.Error(), 200))
+		return nil, nil, buildDesc{}, fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load: %w",
+			l.cfg.CertFile, l.cfg.KeyFile,
+			keyfile.PairError(l.cfg.CertFile, l.cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
 	}
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil {
