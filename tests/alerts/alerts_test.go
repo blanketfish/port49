@@ -380,10 +380,10 @@ func TestEveryExpectedSummaryIsTheRules(t *testing.T) {
 // jargon is what a summary may not say: the shorthand docs/site/contributing/docs-style.md replaces, the
 // design's other names for port49's parts, and references to the design. The person reading has just been
 // woken up.
-var jargon = regexp.MustCompile(`(?i)\b(circuit|breaker|fenced?|runner|witness record|keyspace|takeover|ceiling|` +
-	`heals?|healed|goes dark|gone dark|cut region|holds the line|pin|pinned|fail(s|ed)?[- ](closed|open)|ledger|` +
-	`mint gate|shed|sheds|shedding|compositions?|projection|generic adapter|re-?index(ed)?|marks?|quarantined?|` +
-	`decision \d+|ruling \d+|L\d+|lab cell)\b|—`)
+var jargon = regexp.MustCompile(`(?i)\b(circuits?|breakers?|fence[ds]?|runners?|witness records?|keyspaces?|takeovers?|` +
+	`ceilings?|heals?|healed|goes dark|gone dark|cut regions?|holds the line|pins?|pinned|` +
+	`fail(s|ed)?[- ](closed|open)|ledgers?|mint gates?|sheds?|shedding|compositions?|projections?|` +
+	`generic adapters?|re-?index(ed)?|marks?|quarantined?|decisions? \d+|rulings? \d+|L\d+|lab cells?)\b|—`)
 
 // codeSpan is a name the operator types or looks up (a command, a config key, a log field), which is
 // exempt: `session.staleness_ceiling` is what the setting is called.
@@ -416,7 +416,11 @@ func TestFindJargon(t *testing.T) {
 		"A pin does not open (decision 57, L93).":                       3,
 		"Sessions past `session.staleness_ceiling` are refused.":        0,
 		"port49d is turning devices away. Fix it, or add a replica.":    0,
-		"The pins label names the kind; drain_unparseable is a stage.":  0,
+		"The `pins` feed has stopped; drain_unparseable is a stage.":    0,
+		"Runners, circuits, breakers, fences and keyspaces.":            5,
+		"Takeovers, ceilings, ledgers, pins and projections.":           5,
+		"Cut regions, witness records, mint gates and lab cells.":       4,
+		"Generic adapters, decisions 57 and rulings 14.":                3,
 		"Commands past the ceiling are refused — see the store's marks": 3,
 	} {
 		if got := findJargon(summary); len(got) != want {
