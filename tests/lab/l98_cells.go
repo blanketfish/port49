@@ -599,7 +599,14 @@ var l98RefusalStart = regexp.MustCompile(`(?i)^%?\s*(invalid input|command autho
 // a line. Its warnings ("authorization without the global command ... is useless") are not refusals.
 func l98IsRefusalLine(t string) bool {
 	t = strings.TrimSpace(t)
-	return t != "" && !strings.Contains(t, "`") && l98RefusalStart.MatchString(t) && l98Classify(t) == "refused"
+	if t == "" || strings.Contains(t, "`") {
+		return false
+	}
+	// port49's own refusal, which IOS XE prints as a line of its own ("port49: this session was not authenticated by port49").
+	if strings.HasPrefix(t, "port49: ") {
+		return true
+	}
+	return l98RefusalStart.MatchString(t) && l98Classify(t) == "refused"
 }
 
 // l98PasteVerdict is the verdict of a paste in one write, and its refused commands, from what the device printed: only the lines

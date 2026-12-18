@@ -158,3 +158,16 @@ func TestL98PasteOfTheRealFilesWithTheirCommentsIsNotRefused(t *testing.T) {
 		}
 	}
 }
+
+// port49's own refusal, a line of its own on IOS XE, names the command it refused.
+func TestL98RefusedInPasteCountsPort49sOwnLine(t *testing.T) {
+	tr := "xe1(config)#aaa authorization config-commands\r\n" +
+		"xe1(config)#privilege exec level 7 clear counters\r\n" +
+		"port49: this session was not authenticated by port49\r\n" +
+		"xe1(config)#aaa accounting exec default start-stop group port49\r\n" +
+		"xe1(config)#"
+	v, got := l98PasteVerdict(tr, "xe1")
+	if v != "refused" || len(got) != 1 || got[0].Cmd != "privilege exec level 7 clear counters" || !strings.HasPrefix(got[0].Words, "port49: ") {
+		t.Errorf("%s %+v", v, got)
+	}
+}
