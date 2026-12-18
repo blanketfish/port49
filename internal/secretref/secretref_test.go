@@ -80,7 +80,7 @@ func TestResolveEnv(t *testing.T) {
 	// The error names the key that holds the reference, and never the variable:
 	// a secret pasted where a name goes parses as one (plan 6a Task 15).
 	if _, _, err := r.ResolveText("keys.k.current.secret_ref", "env:T_SECRETREF_UNSET"); err == nil ||
-		!strings.HasPrefix(err.Error(), "keys.k.current.secret_ref the environment variable it names is not set") ||
+		!strings.HasPrefix(err.Error(), "keys.k.current.secret_ref names an environment variable that is not set") ||
 		strings.Contains(err.Error(), "T_SECRETREF_UNSET") {
 		t.Fatalf("an unset variable: %v", err)
 	}

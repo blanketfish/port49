@@ -20,6 +20,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/blanketfish/port49/internal/fence"
@@ -47,9 +48,29 @@ func LoadX509KeyPair(certFile, keyFile string) (tls.Certificate, error) {
 		}
 		var pair tls.Certificate
 		if pair, err = tls.X509KeyPair(certPEM, keyPEM); err == nil || attempt > 0 {
-			return pair, err
+			return pair, PairError(certFile, keyFile, err)
 		}
 	}
+}
+
+// PairError is err, what tls.X509KeyPair said of the two files' contents, with the file at fault and what to
+// do. It wraps err, and is nil for nil. crypto/tls names the kind of fault and never a key's bytes.
+func PairError(certFile, keyFile string, err error) error {
+	if err == nil {
+		return nil
+	}
+	switch s := err.Error(); {
+	case strings.Contains(s, "does not match public key"):
+		return fmt.Errorf("%w: the certificate in %s was issued for a different key than the one in %s; put a "+
+			"certificate and key that belong together in place", err, certFile, keyFile)
+	case strings.Contains(s, "certificate input"):
+		return fmt.Errorf("%w: %s must hold a PEM certificate; check that the certificate and key paths are not "+
+			"swapped", err, certFile)
+	case strings.Contains(s, "key input"), strings.Contains(s, "PEM for the private key"):
+		return fmt.Errorf("%w: %s must hold a PEM private key; check that the certificate and key paths are not "+
+			"swapped", err, keyFile)
+	}
+	return err
 }
 
 // readCert reads the certificate of LoadX509KeyPair, following a link as the key's rule does; it is

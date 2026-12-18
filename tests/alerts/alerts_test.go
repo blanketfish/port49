@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/docgen"
+	"github.com/blanketfish/port49/internal/plainwords"
 )
 
 type rule struct {
@@ -377,23 +378,6 @@ func TestEveryExpectedSummaryIsTheRules(t *testing.T) {
 	}
 }
 
-// jargon is what a summary may not say: the shorthand docs/site/contributing/docs-style.md replaces, the
-// design's other names for port49's parts, and references to the design. The person reading has just been
-// woken up.
-var jargon = regexp.MustCompile(`(?i)\b(circuits?|breakers?|fence[ds]?|runners?|witness records?|keyspaces?|takeovers?|` +
-	`ceilings?|heals?|healed|goes dark|gone dark|cut regions?|holds the line|pins?|pinned|` +
-	`fail(s|ed)?[- ](closed|open)|ledgers?|mint gates?|sheds?|shedding|compositions?|projections?|` +
-	`generic adapters?|re-?index(ed)?|marks?|quarantined?|decisions? \d+|rulings? \d+|L\d+|lab cells?)\b|—`)
-
-// codeSpan is a name the operator types or looks up (a command, a config key, a log field), which is
-// exempt: `session.staleness_ceiling` is what the setting is called.
-var codeSpan = regexp.MustCompile("`[^`]*`")
-
-// findJargon is each banned word in a summary outside its code spans.
-func findJargon(summary string) []string {
-	return jargon.FindAllString(codeSpan.ReplaceAllString(summary, ""), -1)
-}
-
 func TestEverySummaryIsInPlainWords(t *testing.T) {
 	for _, r := range allRules(t) {
 		sum := r.Annotations["summary"]
@@ -403,28 +387,8 @@ func TestEverySummaryIsInPlainWords(t *testing.T) {
 		if strings.Count(sum, "`")%2 != 0 {
 			t.Errorf("%s: the summary leaves a backtick open", r.Alert)
 		}
-		if words := findJargon(sum); len(words) > 0 {
+		if words := plainwords.Find(sum); len(words) > 0 {
 			t.Errorf("%s: the summary says %q; use the plain words in docs/site/contributing/docs-style.md", r.Alert, words)
-		}
-	}
-}
-
-func TestFindJargon(t *testing.T) {
-	for summary, want := range map[string]int{
-		"The circuit is open and the Runner lost the keyspace.":         3,
-		"Its mint gate is closed, and the listener fails closed.":       2,
-		"A pin does not open (decision 57, L93).":                       3,
-		"Sessions past `session.staleness_ceiling` are refused.":        0,
-		"port49d is turning devices away. Fix it, or add a replica.":    0,
-		"The `pins` feed has stopped; drain_unparseable is a stage.":    0,
-		"Runners, circuits, breakers, fences and keyspaces.":            5,
-		"Takeovers, ceilings, ledgers, pins and projections.":           5,
-		"Cut regions, witness records, mint gates and lab cells.":       4,
-		"Generic adapters, decisions 57 and rulings 14.":                3,
-		"Commands past the ceiling are refused — see the store's marks": 3,
-	} {
-		if got := findJargon(summary); len(got) != want {
-			t.Errorf("%q: found %q, want %d", summary, got, want)
 		}
 	}
 }

@@ -315,7 +315,7 @@ The check prints no policy notices, such as an accepted key version with no `ret
 | <a id="stores-directory-etcd-daemon-key_file"></a>`stores.directory.etcd.daemon.key_file` | string | The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit. |
 | <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string | port49-broker's client certificate for etcd. Required in `port49-broker.yaml`, refused in `port49d.yaml`. Absolute path; a CN of `root` is refused. |
 | <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string | The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit. |
-| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role. |
+| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial. |
 | <a id="stores-directory-etcd-call_timeout"></a>`stores.directory.etcd.call_timeout` | duration | Bounds each token and context call to etcd. Default `500ms`; `10ms` to `5s`. |
 | <a id="stores-directory-etcd-bulk_timeout"></a>`stores.directory.etcd.bulk_timeout` | duration | Bounds each bulk scan. Default `30s`; `1s` to `5m`. |
 | <a id="stores-directory-etcd-breaker-failures"></a>`stores.directory.etcd.breaker.failures` | integer | Consecutive failures that open a pool's circuit. Default `5`; `1` to `100`. |
@@ -341,7 +341,7 @@ The check prints no policy notices, such as an accepted key version with no `ret
 | <a id="stores-session-etcd-daemon-key_file"></a>`stores.session.etcd.daemon.key_file` | string | The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit. |
 | <a id="stores-session-etcd-broker-cert_file"></a>`stores.session.etcd.broker.cert_file` | string | port49-broker's client certificate for etcd. Required in `port49-broker.yaml`, refused in `port49d.yaml`. Absolute path; a CN of `root` is refused. |
 | <a id="stores-session-etcd-broker-key_file"></a>`stores.session.etcd.broker.key_file` | string | The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit. |
-| <a id="stores-session-etcd-roles"></a>`stores.session.etcd.roles` | string | `enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role. |
+| <a id="stores-session-etcd-roles"></a>`stores.session.etcd.roles` | string | `enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd identity can do more than its role. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial. |
 | <a id="stores-session-etcd-call_timeout"></a>`stores.session.etcd.call_timeout` | duration | Bounds each token and context call to etcd. Default `500ms`; `10ms` to `5s`. |
 | <a id="stores-session-etcd-bulk_timeout"></a>`stores.session.etcd.bulk_timeout` | duration | Bounds each bulk scan. Default `30s`; `1s` to `5m`. |
 | <a id="stores-session-etcd-breaker-failures"></a>`stores.session.etcd.breaker.failures` | integer | Consecutive failures that open a pool's circuit. Default `5`; `1` to `100`. |
@@ -389,7 +389,7 @@ The check prints no policy notices, such as an accepted key version with no `ret
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
 | `policy` | port49-broker's policy is broker.policy_file |
-| `broker.revocations_file` | on etcd the store keeps the marks (decision 36); remove it |
+| `broker.revocations_file` | on etcd the store keeps the revocations |
 | `stores.directory.etcd.daemon` | the daemon's etcd identity is port49d's alone |
 | `stores.session.etcd.daemon` | the daemon's etcd identity is port49d's alone |
 | `lab.fault_file` | the lab's fault switch is port49d's |
