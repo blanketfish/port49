@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"io"
 	"math/big"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -188,6 +189,25 @@ func LoggedUsername(raw string) (name string, redacted bool) {
 		return "", true
 	}
 	return canonical, false
+}
+
+// HoldsToken reports whether free text holds a token or most of one, as
+// LoggedUsername judges a username. Control and format characters are left
+// out first, so one inside a token does not hide it.
+func HoldsToken(text string) bool {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, text)
+	if nearToken(text) || nearToken(clean) {
+		return true
+	}
+	return slices.ContainsFunc(strings.Fields(clean), func(word string) bool {
+		_, ok := Parse([]byte(word))
+		return ok
+	})
 }
 
 // nearTokenRun is the shortest run of base62 characters that nearToken treats

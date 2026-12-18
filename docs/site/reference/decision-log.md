@@ -183,6 +183,7 @@ A report event is not a decision, so it has no verdict.
 | `forget.origin` | string | Who asked for the principal to be forgotten. |
 | `sweep.scope` | string | On a `mint` record from a request for every device in a scope (a sweep), the scope. |
 | `sweep.after` | string | A sweep gets its devices a page at a time. This is where the page started. |
+| `purpose` | string | On a `mint` record, what the caller said the tokens are for (`port49 workload token --purpose`). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked `…`, and a line break or control character is logged as `?`. `«redacted»` means that the text looked like a port49 token. |
 | `revocation.by` | string | What the revocation was made by, such as a principal or a certificate. |
 | `revocation.issuer` | string | The issuer of a certificate revoked by serial. |
 | `revocation.serial` | string | The serial of a certificate revoked by serial. |

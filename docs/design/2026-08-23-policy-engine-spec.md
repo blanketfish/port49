@@ -2449,6 +2449,16 @@ data or argument, and an `unvalidated` record never carries it (decision 52 ruli
 when it was token-shaped or near-token-shaped (a 20+ character base62 run with a digit, an
 uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10).
 
+`purpose` is on a `mint` record, permit or deny, whose request gave one (`POST /v1/tokens`, `port49
+workload token --purpose`): the caller's own words for what the tokens are for. It is recorded and
+never consulted: no policy input, no metric label. It is read only once the caller is authenticated
+and the request decodes, so a request refused before then leaves none, and the revocation re-check's
+records after the mint do not carry it, as they carry no `sweep`. It is cleaned, never refused,
+because a label must not stop a job: one line of at most 200 bytes, cut between two characters and
+marked `…`, with each control, format and line-separator character as `?`. A purpose that holds a
+token, or a run near one as `session.username` judges it, is `«redacted»` whole, judged before the
+cut. Any other secret in it cannot be recognized, and is logged.
+
 `session.privilege` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
 the request's header: the level the device asked at. `session.held_privilege` is the context's
 level when the request arrived, before any raise the request makes — the number `privilege_exceeded`
