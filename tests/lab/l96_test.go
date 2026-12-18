@@ -836,6 +836,7 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 	start := time.Now()
 	drops, retriedRefusal := 0, false
 	for {
+		said := ""
 		o := x.newObs(id, lines, state, who, "ssh")
 		o.StateOK = ok
 		off := x.l.mark()
@@ -859,13 +860,19 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 			o.Missing = "session_dropped"
 		default:
 			o.Missing = "prompt_timeout"
-			x.words("SSH, "+kind, err.Error())
+			said = err.Error()
+			x.words("SSH, "+kind, said)
 		}
 		if retry {
 			time.Sleep(10 * time.Second)
 			continue
 		}
 		o.Records = x.settle(off, user, state)
+		// EOS answers a login under ERROR with its own refusal and no prompt. With the device's words, no prompt
+		// after them and port49's store_unavailable record, that is no session; anything less stays NOT MEASURED.
+		if !x.xe && state == "error" && o.Missing == "prompt_timeout" && l96NoSessionByError(x.node, said, o.Records) {
+			o.Missing, o.Session = "", false
+		}
 		if state == "stopped" || len(o.Records) > 0 || o.Missing != "" || time.Since(start) > limit {
 			return o
 		}
@@ -1238,6 +1245,9 @@ func (x *l96Env) candidates() {
 				}
 				if all, _ := l96CandidatePresent(cand, raw); !all {
 					x.candMissing = "candidate_not_shown"
+				} else if !x.xe && !l96DefaultListIsNew(x.sel, raw) {
+					// A candidate that changed the default enable list is not measuring NEW any more.
+					x.candMissing = "default_enable_list_changed"
 				}
 				return nil
 			})
@@ -1267,14 +1277,17 @@ func (x *l96Env) candidates() {
 		if candGone {
 			continue
 		}
-		_, undo := l96CandidateLines(cand)
 		err := x.admin(func(c *cliConn) error {
-			if err := x.push(c, undo...); err != nil {
+			form, err := l96UndoWithFallback(cand, func(lines ...string) error { return x.push(c, lines...) })
+			if err != nil {
 				if strings.Contains(err.Error(), "was refused") {
 					x.undoBad = "previous_candidate_not_undone"
 					return nil
 				}
 				return err
+			}
+			if !x.xe || strings.Contains(form, "refused") {
+				x.n.fact("candidate " + cand + ": undone with " + form)
 			}
 			raw, err := x.candidateReadback(c)
 			if err != nil {
@@ -1472,14 +1485,14 @@ func (x *l96Env) finishNote() {
 	}
 	x.n.cell("L96", g.Verdict, verdict, "")
 	// A run on an image with no console is complete when everything else was measured: it is not a failure.
-	if g.Verdict == l96NotMeasured && !x.hasConsole {
-		// An image with no serial console cannot answer the console question: the note is written and the row stays
-		// NOT MEASURED, and `go test` reports that as a skip, not a failure. Teardown still runs.
-		// The skip is raised by TestL96 once the note is written (a skip here would end the run before it).
-		l96SkipAfterNote = fmt.Sprintf("L96 is NOT MEASURED on %s (%s): the image has no serial console; the note is written", x.sel, g.Why)
-		return
+	// A skip is for an image with no serial console whose only missing piece is that console: the note is written and
+	// the row stays NOT MEASURED. Any other NOT MEASURED fails. The skip is raised by TestL96 once the note is written
+	// (a skip here would end the run before it).
+	skip, fail := l96RunResult(g, x.hasConsole)
+	if skip {
+		l96SkipAfterNote = fmt.Sprintf("L96 is NOT MEASURED on %s (%s): the image has no serial console and nothing else is missing; the note is written", x.sel, g.Why)
 	}
-	if g.Verdict == l96NotMeasured && !g.OnlyConsoleMissing {
+	if fail {
 		x.t.Errorf("L96 is NOT MEASURED on %s: %s", x.sel, g.Why)
 	}
 }
@@ -1508,8 +1521,11 @@ func (x *l96Env) teardown() {
 	err := x.admin(func(c *cliConn) error {
 		var errs []error
 		if x.candidate != "" {
-			_, undo := l96CandidateLines(x.candidate)
-			errs = append(errs, x.push(c, undo...))
+			form, uerr := l96UndoWithFallback(x.candidate, func(lines ...string) error { return x.push(c, lines...) })
+			if uerr == nil && (!x.xe || strings.Contains(form, "refused")) {
+				x.n.fact("teardown: candidate " + x.candidate + " undone with " + form)
+			}
+			errs = append(errs, uerr)
 		}
 		if x.lineChanged() {
 			errs = append(errs, x.push(c, l96EnableLine(x.sel, "old")))
