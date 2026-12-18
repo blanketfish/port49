@@ -5916,6 +5916,13 @@ minutes, so a short fault opens no ticket. The healthy sources keep to their own
 source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
 those two. Each failing source is read again in a sync of its own, so that one that hangs doesn't use up the next one's time.
 
+A sync of every source (`port49 inventory sync`, SIGHUP, a start) goes on the same way without a source that fails (#167). The
+ones that failed last time are read last. Once one has used up `sync_timeout`, the ones after it aren't asked: they keep their
+last answers, don't count as failed, and are read again as soon as a failed one. The sync ends `failed` if a source has no last answer and can't be
+filled in (below), or if none answered and one of them had since the start. The answer names every source it has no answer
+from in `unread_sources`; the document names only the ones filled in. A device that is in a failing source and in another one is refused as
+above, and the reason says how to let the other changes through.
+
 After the service restarts it holds no fetch of any source, and a bundle without a source's devices would be their removal.
 So a source that can't be read yet is filled in with the devices the bundle in force has from it, until it answers, and the
 others go on updating (#155).
@@ -7407,8 +7414,8 @@ inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints 
 `published`, with the sequence, the swap's summary and every security change marked `!`;
 `unchanged`; `refused`, with why; or `failed`. On `published` and `unchanged` it prints one line
 for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
-every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, and 1
-otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
+every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, 3 on
+those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
 and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
 so, and it publishes nothing. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed

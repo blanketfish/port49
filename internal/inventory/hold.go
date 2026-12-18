@@ -435,8 +435,15 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	dry := &Syncer{Bounds: s.Bounds, Default: s.Default, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
 		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
-		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{}}
-	dry.current.Store(s.current.Load())
+		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},
+		goesOn: map[string]bool{}}
+	prev := s.current.Load()
+	dry.current.Store(prev)
+	s.judgeStart(s.Now())
+	for _, name := range s.names() {
+		_, cached := s.fetched[name]
+		dry.goesOn[name] = len(s.Sources) > 1 && (cached || s.unread[name] != nil || s.fills(name, prev))
+	}
 	for name, o := range s.out {
 		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
 	}
