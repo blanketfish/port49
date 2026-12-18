@@ -120,6 +120,8 @@ func (s *smoke) cellInventory(t *testing.T) {
 		t.Error("port49d or the broker still accepts the leaked key")
 	}
 	login("after a new signing key", "leaf-01")
+	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
+	seq = shapetest.Gauge(t, m.Daemon, "port49_inventory_bundle_sequence")
 
 	// The Secret is lost, and the key comes from the saved files.
 	s.c.Kubectl("-n", ns, "delete", "secret", "port49-inventory")
@@ -129,6 +131,17 @@ func (s *smoke) cellInventory(t *testing.T) {
 	// The service starts without its saved inventory, and with the key of a restored volume.
 	page.run("delete pvc data-")
 	rollout("inventory")
+	// It counts from 1 again, so a reader that has its number, and not the one from before, has taken an inventory of the new volume.
+	service := s.forward("pod/t-inventory-0", 9051)
+	shapetest.WaitFor(t, "port49d and the broker to take the first inventory of the new volume", 2*time.Minute, func() bool {
+		now := shapetest.Gauge(t, service, "port49_inventory_published_sequence")
+		for _, at := range []string{m.Daemon, m.Broker} {
+			if shapetest.Gauge(t, at, "port49_inventory_bundle_sequence") != now || shapetest.Gauge(t, at, "port49_inventory_bundle_refused") != 0 {
+				return false
+			}
+		}
+		return now > 0 && now < seq
+	})
 	writeFile(t, home("old-backup.pub"), oldPublic)
 	page.run("inventoryService.backupSigningPublicKey=")
 	rollout("inventory")
