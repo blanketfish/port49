@@ -69,7 +69,7 @@ func l98EnableResult(outcome string) (result, note string) {
 	case "raised":
 		return "in", ""
 	case "refused":
-		return "refused", "a wrong secret was refused"
+		return "refused", "after asking for a password"
 	case "command_refused":
 		return "refused", "the command was refused by authorization"
 	case "refused_silently":

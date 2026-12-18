@@ -150,12 +150,19 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		return rest
 	}
 	// A wrong or empty secret, and a wrong console password, are the steps that must never give a session.
-	if b := body("probeState"); !strings.Contains(b, `{"a wrong secret", v.x.wrong, true}`) || !strings.Contains(b, `{"an empty secret", "", true}`) {
+	if b := body("probeState"); !strings.Contains(b, `{"a wrong secret", v.x.wrong, true, false}`) || !strings.Contains(b, `{"an empty secret", "", true, false}`) {
 		t.Error("probeState no longer tries a wrong and an empty `enable` secret as steps that must not raise the level")
 	}
 	// A port49 user that arrives at level 1 is tried with the router's own secret and with its port49 enable token.
 	if b := body("probeState"); !strings.Contains(b, `"the router's own secret"`) || !strings.Contains(b, `"its own port49 enable token"`) {
 		t.Error("probeState no longer tries `enable` for a port49 user that arrives at level 1")
+	}
+	// A token that can't be read is never replaced by an empty secret: nothing is typed and the step is unknown.
+	if b := body("probeState"); !strings.Contains(b, "err != nil}}") {
+		t.Error("probeState no longer skips the enable token step when the token can't be read")
+	}
+	if b := body("probeSSH"); !strings.Contains(b, "if k.skip {") {
+		t.Error("probeSSH no longer skips a step whose secret is missing")
 	}
 	if b := body("probeEnable"); !strings.Contains(b, "l98EnableResult(outcome)") || !strings.Contains(b, "session lowered with `disable`") {
 		t.Error("probeEnable no longer reads the outcome through l98EnableResult and says when it lowered the session")
@@ -201,6 +208,10 @@ func TestL98EnableResult(t *testing.T) {
 		if tc.want == "refused" && note == "" {
 			t.Errorf("%s: the kind of refusal is not kept for the note", tc.outcome)
 		}
+	}
+	// "refused" is also what the right secret gets when the list can't accept it, so the words must not say the secret was wrong.
+	if _, note := l98EnableResult("refused"); note != "after asking for a password" {
+		t.Errorf("%q", note)
 	}
 	// The note says it when no password was asked for.
 	if _, note := l98EnableResult("no_prompt_error"); !strings.Contains(note, "without asking for a password") {

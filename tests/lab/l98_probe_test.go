@@ -196,7 +196,7 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string) {
 	mark := v.l.mark()
 	// A local account is tried with a wrong, an empty and the right secret; the first two must never raise the level.
 	local := func(int) []probeTry {
-		return []probeTry{{"a wrong secret", v.x.wrong, true}, {"an empty secret", "", true}, {"the right secret", breakglassPassword, false}}
+		return []probeTry{{"a wrong secret", v.x.wrong, true, false}, {"an empty secret", "", true, false}, {"the right secret", breakglassPassword, false, false}}
 	}
 	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local)
 	v.probeSSH(o, where+", level-1 account over SSH", l98ProbeLvl1, v.lvl1pw, local)
@@ -211,13 +211,12 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string) {
 						return nil
 					}
 					etok, err := v.l.enableToken(user)
-					if err != nil {
-						etok = ""
-					} else {
+					if err == nil {
 						v.n.addSecret(etok)
 						addRunSecret(etok)
 					}
-					return []probeTry{{"the router's own secret", breakglassPassword, false}, {"its own port49 enable token", etok, false}}
+					// Without a token nothing is typed: an empty secret would read as the token being refused.
+					return []probeTry{{"the router's own secret", breakglassPassword, false, false}, {"its own port49 enable token", etok, false, err != nil}}
 				})
 			} else {
 				o.Steps = append(o.Steps, l98Step{Label: where + ", port49 user over SSH", Result: "unknown"})
@@ -269,15 +268,19 @@ func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string, tries func(lvl int)
 		return
 	}
 	for _, k := range tries(lvl) {
+		if k.skip {
+			o.Steps = append(o.Steps, l98Step{Label: label + ", `enable` with " + k.what, Result: "unknown", Note: "the secret could not be read, so nothing was typed"})
+			continue
+		}
 		o.Steps = append(o.Steps, v.probeEnable(sc, label+", `enable` with "+k.what, k.secret, k.must))
 	}
 }
 
-// probeTry is one `enable` the probe types: what the secret is called in the note, the secret, and whether it must be
-// refused.
+// probeTry is one `enable` the probe types: what the secret is called in the note, the secret, whether it must be
+// refused, and whether the secret is missing (then nothing is typed and the step is unknown).
 type probeTry struct {
 	what, secret string
-	must         bool
+	must, skip   bool
 }
 
 // probeEnable drops the session to level 1 (the label says so when it did) and types `enable` with secret. The outcome is
