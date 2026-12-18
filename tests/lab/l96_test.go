@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -94,8 +95,10 @@ type l96Env struct {
 	// halt is why the run can no longer change the device ("admin_path_lost"). Every later cell is NOT MEASURED
 	// with it, and the note is still written with what was measured before.
 	halt string
-	// authzDenied is set by settle: port49 logged a command authorization it did not permit for the user.
-	authzDenied bool
+	// enableDenied is set by settle: port49 denied the user's `enable` command (not any other command).
+	enableDenied bool
+	// curID is the cell being run, for the device's words in the note.
+	curID string
 	// candMissing is why the cells of the candidate in force cannot be graded ("candidate_not_shown",
 	// "previous_candidate_not_undone"); undoBad is set when a candidate's undo could not be read back.
 	candMissing, undoBad string
@@ -202,22 +205,76 @@ func l96Cells(e *l88Env) {
 // The daemon's three states
 // ---------------------------------------------------------------------------
 
+// A port49d that will not stop or start is a fault of the lab host. It halts the run like a lost admin path, so
+// the note is still written and names it as the reason the rest was not measured.
+func (x *l96Env) daemonFailed(what string, err error) {
+	x.haltRun("port49d_not_controllable", fmt.Errorf("%s: %w", what, err))
+}
+
 func (x *l96Env) toBase() {
 	if x.cur == "base" {
 		return
 	}
-	x.must("stopping port49d", x.l.stopDaemon())
-	x.restart()
+	if err := x.l.stopDaemon(); err != nil {
+		x.daemonFailed("stopping port49d", err)
+		return
+	}
+	base, err := x.l.configPath()
+	if err == nil {
+		err = x.l.startDaemonWith(base, true)
+	}
+	if err != nil {
+		x.daemonFailed("starting port49d", err)
+		return
+	}
 	x.cur = "base"
 }
 
+// toFaults restarts port49d with the fault switch (l87Daemon's steps, returning an error instead of Fatal).
 func (x *l96Env) toFaults() {
-	x.faults = x.l87Daemon() // stops and starts port49d with the fault switch, which is empty
-	x.cur = "faults"
+	err := x.l.stopDaemon()
+	var base string
+	if err == nil {
+		base, err = x.l.configPath()
+	}
+	var raw []byte
+	if err == nil {
+		raw, err = os.ReadFile(base)
+	}
+	var dir string
+	if err == nil {
+		dir, err = labPrivateSub("l87")
+	}
+	if err == nil {
+		err = os.MkdirAll(dir, 0o700)
+	}
+	f := l87Faults{path: filepath.Join(dir, "fault")}
+	if err == nil {
+		err = os.WriteFile(f.path, []byte("\n"), 0o600)
+	}
+	var cfg string
+	if err == nil {
+		cfg, err = l73AddAfter(string(raw), "lab:", "  fault_file: "+f.path)
+	}
+	cfgPath := filepath.Join(dir, "port49d-l87.yaml")
+	if err == nil {
+		err = os.WriteFile(cfgPath, []byte(cfg), 0o600)
+	}
+	if err == nil {
+		err = x.l.startDaemonWith(cfgPath, true)
+	}
+	if err != nil {
+		x.daemonFailed("starting port49d with the fault switch", err)
+		return
+	}
+	x.faults, x.cur = f, "faults"
 }
 
 func (x *l96Env) toStopped() {
-	x.must("stopping port49d", x.l.stopDaemon())
+	if err := x.l.stopDaemon(); err != nil {
+		x.daemonFailed("stopping port49d", err)
+		return
+	}
 	x.cur = "stopped"
 }
 
@@ -237,16 +294,19 @@ func (x *l96Env) enter(state string) bool {
 	switch state {
 	case "up":
 		x.toBase()
-		return l96Accepts()
+		return x.halt == "" && l96Accepts()
 	case "error", "error-early":
 		if x.cur != "faults" {
 			x.toFaults()
+		}
+		if x.halt != "" {
+			return false
 		}
 		x.faults.set(x.t, "store_unavailable")
 		return l96Accepts()
 	case "stopped":
 		x.toStopped()
-		return !l96Accepts()
+		return x.halt == "" && !l96Accepts()
 	}
 	return false
 }
@@ -353,7 +413,15 @@ func (x *l96Env) look(s l96Sess, o *l96Obs) {
 // enableAt types enable and answers at most three password prompts with secret. onPrompt runs once, at the
 // first password prompt and before the secret is typed. Nothing the device says is returned.
 func (x *l96Env) enableAt(s l96Sess, secret string, onPrompt func()) (outcome string, prompts int) {
-	return l96EnableFlow(s, x.node, secret, onPrompt, 90*time.Second)
+	from := len(s.transcript())
+	outcome, prompts = l96EnableFlow(s, x.node, secret, onPrompt, 90*time.Second)
+	switch outcome {
+	case "unknown", "timeout", "no_prompt_error", "command_refused":
+		// Keep the device's words: with no password asked no secret was typed, and anything else is masked.
+		t := s.transcript()
+		x.words("enable, "+outcome, t[min(from, len(t)):])
+	}
+	return outcome, prompts
 }
 
 // consoleAtLogin opens the console and leaves it at a login prompt. A console left logged in, or showing
@@ -413,20 +481,29 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 // consoleLogin logs in on the console. session is false only when the device answered with its own refusal
 // words and a new login prompt. missing names a condition the harness knows ("console_unreachable",
 // "prompt_timeout"); anything unclear is prompt_timeout, never a refusal.
-func (x *l96Env) consoleLogin(user, pw string) (c l96Console, arrival string, session bool, missing string) {
+//
+// mark, if set, is the decision log's end once the console is at a login prompt: any empty line typed to get
+// there (a login a cell left at its password prompt) is a login attempt port49 may log, and must not stand in
+// for the record of the real one.
+func (x *l96Env) consoleLogin(user, pw string, mark *int64) (c l96Console, arrival string, session bool, missing string) {
 	c, err := x.consoleAtLogin()
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "console_unreachable") {
 			return c, "", false, "console_unreachable"
 		}
+		x.words("console, before login", err.Error())
 		return c, "", false, "prompt_timeout"
+	}
+	if mark != nil {
+		*mark = x.l.mark()
 	}
 	from := len(c.transcript())
 	if err := c.send(user); err != nil {
 		c.Close()
 		return c, "", false, "prompt_timeout"
 	}
-	if kind, _ := l96WaitEnd(c, x.node, from, 60*time.Second); kind != "password" {
+	if kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second); kind != "password" {
+		x.words("console, after the user name", tail)
 		c.Close()
 		return c, "", false, "prompt_timeout"
 	}
@@ -443,8 +520,15 @@ func (x *l96Env) consoleLogin(user, pw string) (c l96Console, arrival string, se
 		c.Close()
 		return c, "", false, ""
 	}
+	x.words("console, after the password", tail)
 	c.Close()
 	return c, "", false, "prompt_timeout"
+}
+
+// words puts the device's own last words in the note when an answer could not be read, so the fix after the run is
+// not a guess. The text goes through the redactor (secrets and hashes) before any cut; l96Clean drops terminal codes.
+func (x *l96Env) words(where, text string) {
+	x.n.fact(fmt.Sprintf("%s: the device's words (%s): %s", x.curID, where, x.say(l96Clean(text))))
 }
 
 // logout ends a console session, so the next cell starts from a login prompt, and closes it. IOS XE answers
@@ -465,6 +549,11 @@ func (x *l96Env) logout(c l96Console) {
 // cannot change the device from '>' and must not guess its way up.
 func (x *l96Env) openAdmin() (*cliConn, error) {
 	c, arrival, kind, err := x.sshOpen(breakglassUser, breakglassPassword)
+	// A dropped connection is a busy sshd, not a lost admin path: two more tries, as cellSSH makes.
+	for try := 0; err != nil && kind == "dropped" && try < 2; try++ {
+		time.Sleep(10 * time.Second)
+		c, arrival, kind, err = x.sshOpen(breakglassUser, breakglassPassword)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("the admin session did not open (%s): %w", kind, err)
 	}
@@ -642,12 +731,7 @@ func (x *l96Env) settle(off int64, user, state string) []string {
 			return len(x.records(rs, user)) > 0
 		})
 	}
-	x.authzDenied = false
-	for _, r := range recs {
-		if l88RecUser(r) == user && str(r, "event") == "authorize_command" && str(r, "verdict") != "permit" {
-			x.authzDenied = true
-		}
-	}
+	x.enableDenied = l96EnableDenied(recs, user)
 	return x.records(recs, user)
 }
 
@@ -657,7 +741,8 @@ func (x *l96Env) cellK() {
 		x.n.cell("k", "NOT MEASURED", "no_serial_console: the image has no serial console", "")
 		return
 	}
-	con, arrival, session, missing := x.consoleLogin(breakglassUser, breakglassPassword)
+	x.curID = "k"
+	con, arrival, session, missing := x.consoleLogin(breakglassUser, breakglassPassword, nil)
 	switch {
 	case missing != "":
 		x.n.cell("k", "NOT MEASURED", "console check failed ("+missing+"); the console cells are NOT MEASURED and the SSH cells still run", "")
@@ -696,7 +781,11 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 	if x.halt != "" {
 		return x.skip(id, lines, state, who, "ssh")
 	}
+	x.curID = id
 	ok := x.enter(state)
+	if x.halt != "" {
+		return x.skip(id, lines, state, who, "ssh")
+	}
 	limit := l96SeenWithin
 	if state == "stopped" {
 		limit = 0
@@ -727,7 +816,7 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 			o.Missing = "session_dropped"
 		default:
 			o.Missing = "prompt_timeout"
-			x.logf("cell %s: the SSH attempt failed (%s)", id, kind)
+			x.words("SSH, "+kind, err.Error())
 		}
 		if retry {
 			time.Sleep(10 * time.Second)
@@ -758,7 +847,11 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		o.Missing = x.candMissing
 		return o
 	}
+	x.curID = id
 	ok := x.enter(state)
+	if x.halt != "" {
+		return x.skip(id, lines, state, who, "console")
+	}
 	start := time.Now()
 	for {
 		o = x.newObs(id, lines, state, who, "console")
@@ -766,7 +859,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
 		o.ConsoleLocal = x.xe
 		off := x.l.mark()
-		con, arrival, session, missing := x.consoleLogin(user, pw)
+		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
 			o.Missing = missing
 			return o
@@ -786,7 +879,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			con.Close()
 		}
 		o.Records = x.settle(off, user, state)
-		if o.Enable == "unknown" && x.authzDenied {
+		if o.Enable == "unknown" && x.enableDenied {
 			o.Enable = "command_refused"
 		}
 		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
@@ -834,9 +927,13 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 	if x.halt != "" {
 		return x.skip(id, lines, state, "port49_user", "ssh")
 	}
+	x.curID = id
 	x.toBase()
 	if state == "error" || state == "error-early" {
 		x.toFaults()
+	}
+	if x.halt != "" {
+		return x.skip(id, lines, state, "port49_user", "ssh")
 	}
 	c, user, arrival, missing := x.userLogin()
 	if missing != "" {
@@ -869,7 +966,7 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 		}
 	}
 	o.Records = x.settle(off, user, state)
-	if o.Enable == "unknown" && x.authzDenied {
+	if o.Enable == "unknown" && x.enableDenied {
 		o.Enable = "command_refused" // port49 denied a command authorization: its own record is the evidence
 	}
 	if state == "error" || state == "error-early" {
@@ -932,6 +1029,7 @@ func (x *l96Env) matrix(lines string) {
 // control is p1 or p2: a port49 user types the wrong secret and then the right one at a local-only list.
 // Ran is false when either step did not finish, so a timeout never reads as a refusal.
 func (x *l96Env) control(id string) l96Control {
+	x.curID = id
 	accepted, raw, ok := x.setLines("local")
 	if !ok || !accepted || !l96LocalOnly(raw, !x.xe) {
 		// Without a local-only list in force the control shows nothing about the secret.
@@ -939,6 +1037,10 @@ func (x *l96Env) control(id string) l96Control {
 		return l96Control{}
 	}
 	x.toBase()
+	if x.halt != "" {
+		x.n.cell(id, "NOT MEASURED", "port49d could not be started for the control ("+x.halt+")", "")
+		return l96Control{}
+	}
 	c, _, arrival, missing := x.userLogin()
 	if missing != "" || arrival != ">" {
 		x.n.cell(id, "NOT MEASURED", fmt.Sprintf("the control could not log a port49 user in at the user prompt (%s, arrival %q)", missing, arrival), "")
@@ -1000,6 +1102,12 @@ func (x *l96Env) candidates() {
 			x.candidate = cand // before the push
 			err := x.admin(func(c *cliConn) error {
 				if err := x.push(c, set...); err != nil {
+					if strings.Contains(err.Error(), "was refused") {
+						// The device's parser refused a candidate line: that candidate is not measured, the admin
+						// path is fine, and the run goes on (the undo below clears what did take).
+						x.candMissing = "candidate_refused"
+						return nil
+					}
 					return err
 				}
 				raw, err := x.candidateReadback(c)
@@ -1028,6 +1136,10 @@ func (x *l96Env) candidates() {
 		_, undo := l96CandidateLines(cand)
 		err := x.admin(func(c *cliConn) error {
 			if err := x.push(c, undo...); err != nil {
+				if strings.Contains(err.Error(), "was refused") {
+					x.undoBad = "previous_candidate_not_undone"
+					return nil
+				}
 				return err
 			}
 			raw, err := x.candidateReadback(c)
@@ -1085,6 +1197,10 @@ func (x *l96Env) withDebug(id string, body func()) {
 	}
 	filter := deviceDebugFilter{Platform: plat, Secrets: func() []string { return withRunSecrets(x.n.secrets) }}
 	x.toStopped()
+	if x.halt != "" {
+		body()
+		return
+	}
 	c, err := x.openAdmin()
 	if err != nil {
 		x.debugWhy[id] = "the admin session for the debug did not open: " + x.say(err.Error())

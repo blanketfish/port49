@@ -78,10 +78,17 @@ var (
 	l96LogLineRE = regexp.MustCompile(`^[A-Z][a-z]{2} +\d+ +\d\d:\d\d:\d\d`)
 )
 
+var l96ANSIRE = regexp.MustCompile(`\x1b(?:\[[0-9;?]*[A-Za-z]|[=>])`)
+
+// l96Clean is device output without terminal codes. EOS wraps paged output in ESC[?1h ESC= ... ESC[K ESC[?1l ESC>
+// (results/L22-carried-arista_eos.md:44-45), which hides a line's start and a prompt's from every match below.
+// Every parser of device text starts here.
+func l96Clean(s string) string { return l96ANSIRE.ReplaceAllString(s, "") }
+
 // l96Level reads the privilege level from show privilege's answer, and only from it: a '#' prompt says nothing,
 // because IOS XE shows '#' at any level above 1. -1 when the line is not there.
 func l96Level(showPrivilege string) int {
-	m := l96LevelRE.FindAllStringSubmatch(showPrivilege, -1)
+	m := l96LevelRE.FindAllStringSubmatch(l96Clean(showPrivilege), -1)
 	if len(m) == 0 {
 		return -1
 	}
@@ -95,8 +102,9 @@ func l96Level(showPrivilege string) int {
 // l96LastPrompt returns ">" or "#" when the transcript's last line, log lines and blanks skipped, is node's prompt.
 // Anything else (a password prompt, command output, another node's prompt) is "".
 func l96LastPrompt(node, transcript string) string {
-	// The prompt ends the line and starts it or follows a space: IOS XE prints port49's message and the prompt on
-	// one line (results/L3-cisco_iosxe.md:31), and another node's name must not match.
+	// The prompt ends the line and starts it or follows a space. (The L3 note shows port49's message and the prompt
+	// on one line, but that is the note's own flattening, l3_test.go oneLine; the device prints them apart. The
+	// looser match is harmless.) Another node's name must not match.
 	re := regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
 	l := l96LastLine(transcript)
 	if m := re.FindStringSubmatch(l); m != nil {
@@ -107,7 +115,7 @@ func l96LastPrompt(node, transcript string) string {
 
 // l96LastLine is the last line of s that is not blank and not a log line.
 func l96LastLine(s string) string {
-	lines := strings.Split(s, "\n")
+	lines := strings.Split(l96Clean(s), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		l := strings.TrimSpace(lines[i])
 		if l == "" || strings.HasPrefix(l, "*") || strings.HasPrefix(l, "%") || l96LogLineRE.MatchString(l) {
@@ -140,6 +148,7 @@ func l96EndKind(node, tail string) string {
 // l96ConsoleLoginResult reads the output after a console password was typed: "session" at a prompt, "refused"
 // at a login prompt that follows the device's own refusal words, "" for anything else (never a refusal by default).
 func l96ConsoleLoginResult(node, tail string) string {
+	tail = l96Clean(tail)
 	switch l96EndKind(node, tail) {
 	case ">", "#":
 		return "session"
@@ -173,7 +182,7 @@ func l96SSHKind(errText string) string {
 // lines alone, for display. The grade uses shown, never text.
 func l96ReadLine(want, raw string) (shown bool, text string) {
 	var found []string
-	for _, ln := range strings.Split(raw, "\n") {
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
 		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
 			found = append(found, t)
 		}
@@ -186,7 +195,7 @@ func l96ReadLine(want, raw string) (shown bool, text string) {
 // still refusing any line that names a group.
 func l96LocalOnly(raw string, hiddenDefault bool) bool {
 	var found []string
-	for _, ln := range strings.Split(raw, "\n") {
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
 		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
 			found = append(found, t)
 		}
@@ -205,7 +214,7 @@ func l96LocalOnly(raw string, hiddenDefault bool) bool {
 func l96CandidatePresent(id, raw string) (all, none bool) {
 	set, _ := l96CandidateLines(id)
 	have := map[string]bool{}
-	for _, ln := range strings.Split(raw, "\n") {
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
 		have[strings.TrimSpace(ln)] = true
 	}
 	want, n := 0, 0
@@ -240,6 +249,27 @@ func l96DebugExcerpt(text string, max int) []string {
 		out = out[:max]
 	}
 	return out
+}
+
+// l96EnableDenied is true when port49 logged a command authorization it did not permit for user whose command
+// was `enable`. A denied show privilege or configure is not evidence about enable.
+func l96EnableDenied(recs []map[string]any, user string) bool {
+	for _, r := range recs {
+		if r["event"] != "authorize_command" || r["verdict"] == "permit" {
+			continue
+		}
+		s, _ := r["session"].(map[string]any)
+		if u, _ := s["username"].(string); u != user {
+			if u2, _ := r["username"].(string); u2 != user {
+				continue
+			}
+		}
+		req, _ := r["request"].(map[string]any)
+		if v, _ := req["vector"].([]any); len(v) > 0 && v[0] == "enable" {
+			return true
+		}
+	}
+	return false
 }
 
 // l96Typer is a CLI that can be typed at and read.
@@ -280,6 +310,7 @@ func l96WaitEnd(s l96Typer, node string, from int, within time.Duration) (kind, 
 // l96EnableAnswer reads what a device said when `enable` went back to '>' with no password asked. Only the
 // device's own words count; port49's message ("port49: authentication failed, ...") is neither.
 func l96EnableAnswer(tail string) string {
+	tail = l96Clean(tail)
 	switch {
 	case strings.Contains(tail, "uthorization denied") || strings.Contains(tail, "uthorization failed"):
 		return "command_refused"
@@ -357,7 +388,7 @@ func l96LineShown(want, showRun string) bool {
 	if want == "" {
 		return false
 	}
-	for _, l := range strings.Split(showRun, "\n") {
+	for _, l := range strings.Split(l96Clean(showRun), "\n") {
 		if strings.TrimSpace(l) == want {
 			return true
 		}
@@ -497,6 +528,8 @@ func gradeL96Cell(o l96Obs, first, last l96Control) l96Cell {
 			if o.LevelAfter > 0 && o.LevelAfter < 15 {
 				c.Outcome = "raised_below_15"
 				c.How = fmt.Sprintf("level %d; ", o.LevelAfter)
+			} else if o.LevelAfter == 0 {
+				c.How = "level not read; "
 			}
 		case "refused":
 			c.Outcome = "secret_refused"
@@ -640,13 +673,24 @@ func gradeL96(r l96Run) l96Grade {
 			// The candidates are measured only when NEW alone leaves the console short.
 			a, aok := find(bg("new+A", "console"))
 			b, bok := find(bg("new+B", "console"))
+			why := func(c l96Cell, ok bool) string {
+				if !ok {
+					return "no cell"
+				}
+				return c.Why
+			}
+			// "only" is said only when the other candidate was measured and fell short.
 			switch {
 			case priv(a, aok) && priv(b, bok):
 				g.Console = "A and B, not NEW alone"
-			case priv(a, aok):
+			case priv(a, aok) && ok && l96Measured(b) && bok:
 				g.Console = "only with candidate A"
-			case priv(b, bok):
+			case priv(a, aok):
+				g.Console = "candidate A works; candidate B not measured (" + why(b, bok) + ")"
+			case priv(b, bok) && aok && l96Measured(a):
 				g.Console = "only with candidate B"
+			case priv(b, bok):
+				g.Console = "candidate B works; candidate A not measured (" + why(a, aok) + ")"
 			case !aok:
 				nms = append(nms, "cell_missing:x-A-stopped")
 			case !bok:

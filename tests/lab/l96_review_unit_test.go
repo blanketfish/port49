@@ -88,7 +88,7 @@ func TestL96EndKindReadsOnlyTheEnd(t *testing.T) {
 		{"password", "xe1", "xe1>enable\r\nPassword: ", "password"},
 		{"bad_passwords_no_prompt", "xe1", "\r\n% Bad passwords\r\n", ""},
 		{"bad_secrets_then_prompt", "xe1", "\r\n% Bad secrets\r\n\r\nxe1>", ">"},
-		// From results/L3-cisco_iosxe.md:31: port49's message and the prompt share a line.
+		// The shape of results/L3-cisco_iosxe.md:31 (the note flattens lines, so the device prints these apart).
 		{"prompt_after_message", "xe1", "port49: authentication failed, mint a new token with `port49 token` xe1>", ">"},
 		{"privileged", "xe1", "Current privilege level is 15\r\nxe1#", "#"},
 		{"config_prompt", "xe1", "xe1(config)#", "#"},
@@ -134,7 +134,7 @@ func TestL96EnableNeverTypesTheSecretAtACommandPrompt(t *testing.T) {
 		t.Fatalf("typed %d lines (%v); only `enable` may be typed", len(f.typed), f.typed[:1])
 	}
 
-	// A real exchange, with port49's message from results/L3-cisco_iosxe.md:30-31.
+	// An exchange with port49's message as in results/L3-cisco_iosxe.md:30-31 (flattened there).
 	f = &l96FakeSess{replies: []string{
 		"\r\nPassword: ",
 		"\r\nport49: authentication failed, mint a new token with `port49 token`\r\nport49: authentication failed, mint a new token with `port49 token` xe1>",
@@ -428,6 +428,112 @@ func TestL96LocalOnly(t *testing.T) {
 	}
 	if l96LocalOnly("aaa authentication enable default group port49 local\r\n", true) {
 		t.Fatal("a group line counted as local-only")
+	}
+}
+
+// B1: EOS sends show privilege through its pager, which wraps the text in terminal codes. This is the text of
+// results/L22-carried-arista_eos.md:44-45, codes included.
+func TestL96ReadsEOSPagerOutput(t *testing.T) {
+	raw := "show privilege\r\n\x1b[?1h\x1b=Current privilege level is 1\r\n\x1b[K\x1b[?1l\x1b>leaf1>"
+	if got := l96Level(raw); got != 1 {
+		t.Fatalf("l96Level on the pager text = %d, want 1", got)
+	}
+	if got := l96EndKind("leaf1", raw); got != ">" {
+		t.Fatalf("l96EndKind on the pager text = %q, want >", got)
+	}
+	if got := l96LastPrompt("leaf1", raw); got != ">" {
+		t.Fatalf("l96LastPrompt on the pager text = %q, want >", got)
+	}
+	// A password prompt and a login prompt wrapped in the same codes.
+	if got := l96EndKind("leaf1", "\x1b[K\x1b[?1l\x1b>Password: "); got != "password" {
+		t.Fatalf("coded password prompt: %q", got)
+	}
+	// A console at '>' on EOS is a measured level 1, not an unread one.
+	o := l96BG("c-new-stopped", "new", "stopped", "console")
+	o.Arrival, o.Config, o.Level = ">", "refused", l96Level(raw)
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != "unprivileged" {
+		t.Fatalf("EOS console at '>': %+v, want unprivileged", c)
+	}
+}
+
+// B2: "only" is said about a candidate only when the other one was measured and fell short.
+func TestGradeL96OnlyNeedsTheOtherCandidateMeasured(t *testing.T) {
+	bg := func(id, lines string, ok bool) l96Obs {
+		o := l96BG(id, lines, "stopped", "console")
+		o.ConsoleLocal = true
+		if !ok {
+			o = l96NotPriv(o)
+		}
+		return o
+	}
+	run := func(a, b *l96Obs) l96Run {
+		r := l96PassRun("iosxe")
+		l96Replace(&r, bg("c-new-stopped", "new", false))
+		if a != nil {
+			r.Cells = append(r.Cells, *a)
+		}
+		if b != nil {
+			r.Cells = append(r.Cells, *b)
+		}
+		return r
+	}
+	aOK, bOK, bNo := bg("x-A-stopped", "new+A", true), bg("x-B-stopped", "new+B", true), bg("x-B-stopped", "new+B", false)
+	bGone := bg("x-B-stopped", "new+B", true)
+	bGone.Missing = "candidate_not_shown"
+
+	g := gradeL96(run(&aOK, nil))
+	if strings.Contains(g.Console, "only") || !strings.Contains(g.Console, "candidate A works") || !strings.Contains(g.Console, "candidate B not measured") {
+		t.Fatalf("B missing: %q", g.Console)
+	}
+	g = gradeL96(run(&aOK, &bGone))
+	if strings.Contains(g.Console, "only") || !strings.Contains(g.Console, "candidate_not_shown") {
+		t.Fatalf("B not shown: %q", g.Console)
+	}
+	if g := gradeL96(run(&aOK, &bNo)); g.Console != "only with candidate A" {
+		t.Fatalf("B measured and short: %q", g.Console)
+	}
+	// And the other way round.
+	aNo, aGone := bg("x-A-stopped", "new+A", false), bg("x-A-stopped", "new+A", true)
+	aGone.Missing = "candidate_not_shown"
+	if g := gradeL96(run(nil, &bOK)); strings.Contains(g.Console, "only") || !strings.Contains(g.Console, "candidate B works; candidate A not measured") {
+		t.Fatalf("A missing: %q", g.Console)
+	}
+	if g := gradeL96(run(&aGone, &bOK)); strings.Contains(g.Console, "only") {
+		t.Fatalf("A not shown: %q", g.Console)
+	}
+	if g := gradeL96(run(&aNo, &bOK)); g.Console != "only with candidate B" {
+		t.Fatalf("A measured and short: %q", g.Console)
+	}
+}
+
+// I6: a denied command authorization upgrades an unknown answer only when the command was `enable`.
+func TestL96EnableDeniedMatchesTheCommand(t *testing.T) {
+	rec := func(user, verdict string, vector ...string) map[string]any {
+		v := make([]any, len(vector))
+		for i, w := range vector {
+			v[i] = w
+		}
+		return map[string]any{"event": "authorize_command", "verdict": verdict, "session": map[string]any{"username": user},
+			"request": map[string]any{"vector": v}}
+	}
+	if l96EnableDenied([]map[string]any{rec("breakglass", "deny", "show", "privilege"), rec("breakglass", "deny", "configure", "terminal")}, "breakglass") {
+		t.Fatal("a denied show privilege or configure read as a denied enable")
+	}
+	if !l96EnableDenied([]map[string]any{rec("breakglass", "deny", "enable")}, "breakglass") {
+		t.Fatal("a denied enable was not found")
+	}
+	if l96EnableDenied([]map[string]any{rec("breakglass", "permit", "enable")}, "breakglass") ||
+		l96EnableDenied([]map[string]any{rec("alice01", "deny", "enable")}, "breakglass") {
+		t.Fatal("a permit, or another user's denial, was taken for this user's")
+	}
+}
+
+// N5: a raised user whose level could not be read is still a FAIL under NEW, and says so.
+func TestGradeL96ARaisedUserWithUnreadLevelSaysSo(t *testing.T) {
+	o := l96User("u-new-fail", "new", "up", "raised")
+	c := gradeL96Cell(o, l96GoodControl, l96GoodControl)
+	if c.Outcome != "secret_accepted" || !strings.Contains(c.How, "level not read") {
+		t.Fatalf("%+v, want secret_accepted with 'level not read'", c)
 	}
 }
 
