@@ -741,7 +741,8 @@ An edit of `key_groups:` in the policy can change many keys too. This limit does
 **When an address counts:** a device had IPv4 addresses and keeps none of them, or the same for IPv6. Two cases don't count, so check
 them yourself before a bulk edit:
 
-- The device keeps an address, but loses the one it connects from. Its logins fail.
+- The device keeps an address, but loses the one it connects from. Its logins fail. port49 can't tell which of its addresses a
+  device connects from, so it can't warn you.
 - The device gets one more address that sorts before the others. `port49 ssh` then connects to that one.
 
 ## Changed keys and addresses in port49d: `max_connection_changes` {#changed-keys}
@@ -754,6 +755,9 @@ previous inventory.
 !!! warning "Removals wait too"
     port49d refuses the whole inventory. While it does, a stolen device that you remove stays in port49. To let the removal
     through, undo the change, or allow it.
+
+If the refused inventory gives a device's address to another one, port49d still treats whoever connects from there as the old device. The page
+[port49_inventory_held_address_claimed](../reference/alerts.md#port49_inventory_held_address_claimed) fires at once, and the log names both.
 
 **With `inventory_file`,** port49d checks every reload. If nobody planned the change, undo the edit. If it is planned:
 

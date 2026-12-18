@@ -325,9 +325,10 @@ for its signing key, find out who replaced the key. If nobody did, someone else 
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
-For the page `port49_inventory_held_address_claimed`, run `port49 inventory sync --dry-run` with the flags of a sync. It lists each
-address with both devices. If someone planned the change, allow it and change the devices. If not, undo it in the source of truth. Do this before
-other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
+For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
+`port49 inventory sync --dry-run` with the flags of a sync. It lists each address with both devices. For port49d, the line about the
+refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
+devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
