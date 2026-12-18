@@ -5896,6 +5896,32 @@ devices. An attribute a device does not give — a null custom field, or one tha
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
+**A field the token may not view.** On NetBox 3.7 and 4, and on Nautobot 2.x and 3.x, GraphQL gives a related object
+the token may not view as `null` or an empty list with no error, or, for NetBox's role and site, fails the list (L99).
+REST still names the object. So at every sync the connector checks each field that `map`, `filter` or `addresses` reads
+and GraphQL gave as `null`:
+
+1. It asks REST with `limit=1` how many devices have none, of those the source's filter keeps, or of all devices for a
+   field the filter itself reads. Equal counts end the check. A field every device must have (role, site, location,
+   Nautobot's status) has no count. Nautobot counts only the devices with neither primary address, so there one
+   family missing beside the other is looked at only on a device that the bundle in force gives an address of it.
+2. Otherwise it asks REST for the empty devices by id, 50 a request on NetBox and 20 on Nautobot, up to the first
+   request in which REST names an object.
+3. It reads GraphQL once more, and publishes that read. The field is hidden if it is still `null` there.
+
+A hidden field on one device fails the sync, and the error names the field, the devices and the
+permission. An object whose value is empty (`platform: {network_driver: ""}`) is visible. A check
+that itself fails (REST answers with an error, or takes more than 30 s or a quarter of the time
+`sync_timeout` leaves) fails the sync only if a device in the bundle in force would lose its value
+or be dropped by the filter, or if no device has a platform or none an address; otherwise the sync
+goes on and one line says so. Where no device has an interface address, the product's own 403 on
+that list is a missing permission. A 200 with an empty list fails the sync if this process read
+interface addresses before, or if no device has an address and the bundle in force gives one;
+otherwise it is said as "can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its
+`name` or `address` is hidden. Nautobot 1.6 hides nothing and is not checked. Not noticed: devices
+the token may not see at all, and on Nautobot one address family hidden on a new device that shows
+the other.
+
 **A synced device's transport.** A `netbox` or `nautobot` source's `transport` (`tcp`, the default, or
 `tls`) is every device's, and `transport_field: custom_fields.<key>` names a custom field that wins over
 it per device. A field holding `tcp` or `tls`, with any white space around it dropped, is used. Any other

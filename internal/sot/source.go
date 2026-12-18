@@ -49,6 +49,12 @@ type Source struct {
 	// onTLS is the devices the last bundle published holds on TLS, set whole
 	// (WasOnTLS) and never written to.
 	onTLS map[string]bool
+	// published is the devices the last bundle published holds from this source, by name (LastPublished), and stuckOn
+	// the device a check last found a hidden field on.
+	published map[string]admission.Device
+	stuckOn   *stuck
+	// hadInterfaces is whether a read gave a kept device an interface address.
+	hadInterfaces bool
 }
 
 // New is the source cfg describes. It reads the CA file once, so a missing
@@ -257,7 +263,7 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	}
 	var raws []map[string]any
 	if api == "graphql" {
-		raws, err = s.graphql(ctx, p)
+		raws, err = s.seen(ctx, p)
 		if errors.Is(err, errNoGraphQL) && (s.cfg.API == "" || s.cfg.API == "auto") {
 			if cerr := s.cfg.Mapping.check(p, "rest"); cerr != nil {
 				return listing{}, fmt.Errorf("GraphQL answered HTTP 404, and %w", cerr)
@@ -273,6 +279,9 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 		if rebuilt {
 			s.note("a page's next names another scheme, host or port than url; it is rebuilt on url, and the token " +
 				"is sent nowhere else: check the proxy's Host and X-Forwarded-Proto headers")
+		}
+		if err == nil {
+			err = s.hiddenAtDepth(p, raws)
 		}
 	}
 	if err != nil {
@@ -355,12 +364,12 @@ func withPlatform(devs []admission.Device) int {
 // "either"): a server cap, or a page boundary lost to a concurrent delete —
 // which shortens the list and the after count alike — would otherwise drop
 // a live device. The next sync, or the debouncer's one more, reads it again.
-func (s *Source) graphql(ctx context.Context, p Profile) ([]map[string]any, error) {
+func (s *Source) graphql(ctx context.Context, p Profile, sel selection) ([]map[string]any, error) {
 	before, err := s.c.restCount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	devs, err := s.c.graphqlDevices(ctx, p, s.cfg.Mapping.selection(p), s.cfg.PageSize)
+	devs, err := s.c.graphqlDevices(ctx, p, sel, s.cfg.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -393,20 +402,30 @@ func (s *Source) show(v Version, p Profile, api string) {
 }
 
 // note says text, a fact of the source itself, once.
-func (s *Source) note(text string) { s.sayOnce(s.said, text) }
+func (s *Source) note(text string) { s.noteAs(text, text) }
+
+// noteAs says text once for key, whatever else text holds then.
+func (s *Source) noteAs(key, text string) { s.sayOnce(s.said, key, text) }
 
 // deviceNote says text, a fact of one device, once. Device notes are bounded
 // apart from the source's, so a fleet of them cannot use up the bound and
 // silence a rebuilt next or a fallback (plan 6c final review M3).
-func (s *Source) deviceNote(text string) { s.sayOnce(s.saidDevice, text) }
+func (s *Source) deviceNote(text string) { s.sayOnce(s.saidDevice, text, text) }
 
-// sayOnce says text unless said holds it or is full.
-func (s *Source) sayOnce(said map[string]bool, text string) {
+// forget lets a note said for key be said again.
+func (s *Source) forget(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if said[text] || len(said) >= maxNotes {
+	delete(s.said, key)
+}
+
+// sayOnce says text unless said holds key or is full.
+func (s *Source) sayOnce(said map[string]bool, key, text string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if said[key] || len(said) >= maxNotes {
 		return
 	}
-	said[text] = true
+	said[key] = true
 	fmt.Fprintf(s.cfg.Log, "port49-inventory: source %s: %s\n", s.cfg.Name, text)
 }

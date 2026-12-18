@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -94,7 +95,10 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 		if err := b.spend(len(a.body)); err != nil {
 			return nil, err
 		}
-		devs, err := p.graphqlPage(a, what(http.MethodPost, u))
+		devs, err := p.graphqlPage(a, u)
+		if null := (*nullField)(nil); errors.As(err, &null) {
+			null.at += len(out)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -159,21 +163,40 @@ func keyOf(d map[string]any, key string) string {
 	return ""
 }
 
+// nullField is NetBox's refusal of a list that holds a device whose role or site the token may not view (L99): the
+// field, and the place of the first such device.
+type nullField struct {
+	key string
+	at  int
+}
+
+func (e *nullField) Error() string {
+	return fmt.Sprintf("GraphQL gives no %s for a device that must have one", printable(e.key))
+}
+
 // graphqlPage reads one answer: its errors before its data, whatever the
 // HTTP status, since NetBox 4.7.1 refuses an argument with HTTP 200 and an
 // errors list (L30). An error message is the source's text: printed safely,
-// and only the first. req names the request in a status error.
-func (p Profile) graphqlPage(a answer, req string) ([]map[string]any, error) {
+// and only the first. u is the URL asked.
+func (p Profile) graphqlPage(a answer, u *url.URL) ([]map[string]any, error) {
 	var r struct {
 		Data   map[string]json.RawMessage `json:"data"`
 		Errors []struct {
 			Message string `json:"message"`
+			Path    []any  `json:"path"`
 		} `json:"errors"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(a.body))
 	dec.UseNumber()
 	derr := dec.Decode(&r)
 	if derr == nil && len(r.Errors) > 0 {
+		if e := r.Errors[0]; len(e.Path) == 3 && strings.HasPrefix(e.Message, "Cannot return null for non-nullable field") {
+			at, _ := e.Path[1].(json.Number)
+			i, err := strconv.Atoi(at.String())
+			if key, ok := e.Path[2].(string); ok && err == nil && i >= 0 {
+				return nil, &nullField{key: key, at: i}
+			}
+		}
 		return nil, fmt.Errorf("GraphQL answered HTTP %d with %d error(s); the first: %s", a.status, len(r.Errors),
 			printable(r.Errors[0].Message))
 	}
@@ -184,7 +207,7 @@ func (p Profile) graphqlPage(a answer, req string) ([]map[string]any, error) {
 	case a.status == http.StatusNotFound:
 		return nil, errNoGraphQL
 	case a.status != http.StatusOK:
-		return nil, statusError(req, a.status)
+		return nil, refusal(http.MethodPost, u, a)
 	case derr != nil:
 		return nil, errors.New("GraphQL answered something that is not JSON")
 	}

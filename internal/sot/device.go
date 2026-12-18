@@ -125,6 +125,35 @@ func (m Mapping) selection(p Profile) selection {
 // idShape is an ID a line can show: NetBox's number or Nautobot's UUID.
 var idShape = regexp.MustCompile(`^[0-9A-Za-z-]{1,64}$`)
 
+// statusText is raw's status, lower case.
+func statusText(p Profile, api string, raw map[string]any) string {
+	return strings.ToLower(str(lookup(raw, p.status.over(api))))
+}
+
+// primary is raw's primary IPv4 and IPv6 address, "" for none.
+func primary(raw map[string]any) (p4, p6 string) {
+	return str(lookup(raw, []string{"primary_ip4", "address"})), str(lookup(raw, []string{"primary_ip6", "address"}))
+}
+
+// carriesTag is whether raw carries tag.
+func carriesTag(p Profile, raw map[string]any, tag string) bool {
+	return slices.ContainsFunc(list(raw["tags"]), func(t any) bool { return str(asMap(t)[p.tagKey]) == tag })
+}
+
+// keeps is whether m's filter keeps raw.
+func (m Mapping) keeps(p Profile, api string, raw map[string]any) bool {
+	if len(m.Filter.Status) > 0 && !slices.Contains(m.Filter.Status, statusText(p, api, raw)) {
+		return false
+	}
+	for _, want := range m.Filter.Tags {
+		if !carriesTag(p, raw, want) {
+			return false
+		}
+	}
+	p4, p6 := primary(raw)
+	return !m.Filter.HasPrimaryIP || p4 != "" || p6 != ""
+}
+
 // device is one source device as port49's, and whether the filter keeps it.
 // notes are what could not be read, said once each by the caller; each
 // names the device by its name only where the name can reach a line. A
@@ -139,27 +168,12 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 			d.SourceID = id
 		}
 	}
+	if !m.keeps(p, api, raw) {
+		return d, false, nil
+	}
 	var notes []string
-	status := strings.ToLower(str(lookup(raw, p.status.over(api))))
-	if len(m.Filter.Status) > 0 && !slices.Contains(m.Filter.Status, status) {
-		return d, false, nil
-	}
-	if len(m.Filter.Tags) > 0 {
-		have := map[string]bool{}
-		for _, tag := range list(raw["tags"]) {
-			have[str(lookup(asMap(tag), []string{p.tagKey}))] = true
-		}
-		for _, want := range m.Filter.Tags {
-			if !have[want] {
-				return d, false, nil
-			}
-		}
-	}
-	p4 := str(lookup(raw, []string{"primary_ip4", "address"}))
-	p6 := str(lookup(raw, []string{"primary_ip6", "address"}))
-	if m.Filter.HasPrimaryIP && p4 == "" && p6 == "" {
-		return d, false, nil
-	}
+	status := statusText(p, api, raw)
+	p4, p6 := primary(raw)
 	seen := map[netip.Addr]bool{}
 	add := func(s, where string) {
 		if s == "" {

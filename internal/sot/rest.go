@@ -52,7 +52,7 @@ func (c *client) restDevices(ctx context.Context, p Profile, pageSize int) ([]ma
 			return nil, rebuilt, err
 		}
 		if a.status != http.StatusOK {
-			return nil, rebuilt, statusError(what(http.MethodGet, u), a.status)
+			return nil, rebuilt, refusal(http.MethodGet, u, a)
 		}
 		if err := b.spend(len(a.body)); err != nil {
 			return nil, rebuilt, err
@@ -175,7 +175,7 @@ func (c *client) restNamed(ctx context.Context, p Profile, name string, b *budge
 		return nil, err
 	}
 	if a.status != http.StatusOK {
-		return nil, statusError(what(http.MethodGet, u), a.status)
+		return nil, refusal(http.MethodGet, u, a)
 	}
 	if err := b.spend(len(a.body)); err != nil {
 		return nil, err

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,7 +268,7 @@ func (c *client) getJSON(ctx context.Context, u *url.URL, v any) error {
 		return err
 	}
 	if a.status != http.StatusOK {
-		return statusError(what(http.MethodGet, u), a.status)
+		return refusal(http.MethodGet, u, a)
 	}
 	dec := json.NewDecoder(bytes.NewReader(a.body))
 	dec.UseNumber()
@@ -278,17 +279,51 @@ func (c *client) getJSON(ctx context.Context, u *url.URL, v any) error {
 	return nil
 }
 
-// statusError is an answer that is not a 200, with what to do about it.
-func statusError(what string, status int) error {
+// statusErr is an answer that is not a 200, with what to do about it.
+type statusErr struct {
+	status int
+	text   string
+	// denied is the product's own answer to a permission that is missing; a proxy's 403 is not.
+	denied bool
+}
+
+func (e *statusErr) Error() string { return e.text }
+
+// The texts limits/ recorded in a 403: NetBox and Nautobot answer one both for a token they don't know and for a permission that is
+// missing.
+var (
+	wrongToken = []string{"Invalid v1 token", "Invalid v2 token", "Invalid token"}
+	notAllowed = "You do not have permission to perform this action."
+)
+
+// permissionOf is the view permission a list needs.
+var permissionOf = map[string]string{"/api/dcim/devices/": "dcim.device", "/api/dcim/interfaces/": "dcim.interface",
+	"/api/ipam/ip-addresses/": "ipam.ipaddress"}
+
+// refusal is a's status as an error. The answer's own text is compared and never shown.
+func refusal(method string, u *url.URL, a answer) error {
+	text := fmt.Sprintf("%s answered HTTP %d", what(method, u), a.status)
 	switch {
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return fmt.Errorf("%s answered HTTP %d: the token token_secret_ref names was refused, or may not read "+
-			"devices; it is not printed", what, status)
-	case status >= 300 && status < 400:
-		return fmt.Errorf("%s answered HTTP %d, a redirect, which is not followed: set url to where it points", what,
-			status)
+	case a.status == http.StatusUnauthorized || a.status == http.StatusForbidden:
+		permission := "the permissions the source needs"
+		for path, p := range permissionOf {
+			if strings.HasSuffix(u.Path, path) {
+				permission = "view permission on " + p
+			}
+		}
+		const wrong = "the token is wrong or has expired: check the one token_secret_ref names"
+		switch body := string(a.body); {
+		case slices.ContainsFunc(wrongToken, func(s string) bool { return strings.Contains(body, s) }):
+			text += ": " + wrong
+		case strings.Contains(body, notAllowed):
+			text += ": the token works, but its user lacks " + permission
+		default:
+			text += ": " + wrong + ". Or its user lacks " + permission
+		}
+	case a.status >= 300 && a.status < 400:
+		text += ", a redirect, which is not followed: set url to where it points"
 	}
-	return fmt.Errorf("%s answered HTTP %d", what, status)
+	return &statusErr{a.status, text, a.status == http.StatusForbidden && strings.Contains(string(a.body), notAllowed)}
 }
 
 // printable is s, the source's text, as one line of at most maxPrinted
