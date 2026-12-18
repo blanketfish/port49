@@ -89,9 +89,9 @@ platforms:
       # Set 1.4.0: the enable list's last method is any word that is not
       # port49's, with any number of groups before it (1.3.0 read only local
       # and enable, so `group port49 none` passed). tests/lab/results/L96-*.md.
-      - match: '^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b'
+      - match: '^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)'
         says: "the enable list ends in a method that is not port49's (local, enable, line or none): a session that reaches enable through it holds the port49 context's level unchecked, or with none no password at all (spec §5.6)"
-      - match: '^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)'
+      - match: '^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)'
         says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in with no password"
     # No entity class is defined: the lab's management interface is
     # GigabitEthernet1, a physical port by name.

@@ -3,6 +3,7 @@ package platform
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -209,5 +210,91 @@ func TestSet140EnableChecks(t *testing.T) {
 		if len(fs) != 0 {
 			t.Errorf("%s reports the EOS console line", name)
 		}
+	}
+}
+
+// Set 1.4.0's enable list check reports every list 1.3.0's did (a method that is not port49's at the end), and also a
+// `local`, `enable`, `line` or `none` anywhere in the list, whatever words come before or after it. A list of port49
+// groups alone is not reported.
+func TestEnableDefaultCheckReportsEverythingTheOldOneDidAndMore(t *testing.T) {
+	old, _ := Set("1.3.0")
+	cur, _ := Set(DefaultSet)
+	match := func(set map[string]Dialect, name, line string) bool {
+		for _, c := range set[name].ConfigChecks {
+			if strings.Contains(c.Match, "authentication enable default") {
+				if re := regexp.MustCompile(c.Match); re.MatchString(line) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	reported := []string{
+		"aaa authentication enable default local",
+		"aaa authentication enable default enable",
+		"aaa authentication enable default group port49 local",
+		"aaa authentication enable default group port49 enable",
+		"aaa authentication enable default group port49 line",
+		"aaa authentication enable default group port49 none",
+		"aaa authentication enable default none",
+		"aaa authentication enable default line",
+		"aaa authentication enable default local group port49",
+		"aaa authentication enable default tacacs+ enable",
+		"aaa authentication enable default cache g1 enable",
+		"aaa authentication enable default group port49 cache g1 enable",
+		"aaa authentication enable default radius none",
+		"aaa authentication enable default group port49 local none",
+		"aaa authentication enable default group port49 local\r",
+		"aaa authentication enable default group local",
+	}
+	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
+		for _, l := range reported {
+			if !match(cur, name, l) {
+				t.Errorf("%s: 1.4.0 does not report %q", name, l)
+			}
+		}
+		// Whatever 1.3.0 reported 1.4.0 reports.
+		for _, l := range reported {
+			if match(old, name, l) && !match(cur, name, l) {
+				t.Errorf("%s: 1.3.0 reported %q and 1.4.0 does not", name, l)
+			}
+		}
+		for _, l := range []string{
+			"aaa authentication enable default group port49",
+			"aaa authentication enable default group port49 group port49b",
+			"aaa authentication enable default group port49-none",
+			"aaa authentication enable default group enable-servers",
+			"aaa authentication login default group port49 local",
+		} {
+			if match(cur, name, l) {
+				t.Errorf("%s: 1.4.0 reports %q", name, l)
+			}
+		}
+	}
+}
+
+// The login lists: `none` in any list is a finding on IOS XE, whatever the list is named; EOS names two.
+func TestLoginNoneCheckReadsAnyListNameOnIOSXE(t *testing.T) {
+	cur, _ := Set(DefaultSet)
+	find := func(name, line string) bool {
+		_, fs, err := cur[name].ReadConfig([]byte("hostname x\n" + line + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(fs) > 0
+	}
+	for _, l := range []string{"aaa authentication login CONSOLE none", "aaa authentication login mylist local none",
+		"aaa authentication login default group port49 none", "aaa authentication login VTY none"} {
+		if !find("cisco_iosxe", l) {
+			t.Errorf("iosxe: %q is not reported", l)
+		}
+	}
+	for _, l := range []string{"aaa authentication login CONSOLE local", "aaa authentication login default group port49 local"} {
+		if find("cisco_iosxe", l) {
+			t.Errorf("iosxe: %q is reported", l)
+		}
+	}
+	if !find("arista_eos", "aaa authentication login console none") || find("arista_eos", "aaa authentication login console local") {
+		t.Error("eos login console")
 	}
 }

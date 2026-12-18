@@ -295,9 +295,10 @@ func (c checkRun) one(device, file string) int {
 			says := platform.PlainSays(check)
 			if f.Absent && !hasHostname(config) {
 				// The finding stands on a line the configuration lacks, and a capture with no hostname line may be
-				// partial: it may have left that line out. The line that opens the console is in it, so this fails.
-				says += ". The capture has no hostname line, so it may be partial and have left the enable password " +
-					"out: capture the whole show running-config and check again"
+				// partial: it may have left that line out. That comes first, so a partial capture is read as one. The
+				// line that opens the console is in the capture, so the finding still fails the run.
+				says = "The capture has no hostname line, so it may be partial and have left the enable password " +
+					"out: capture the whole show running-config and check again. If it is the whole configuration, " + says
 			}
 			fmt.Fprintf(stdout, "CONFIG: %s:%d: %s: %s\n", file, f.Line, platform.EchoConfigLine(rules, f.Text), says)
 			continue

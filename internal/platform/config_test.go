@@ -220,6 +220,9 @@ func TestEchoConfigLineShowsOnlyMethodWords(t *testing.T) {
 		{"aaa authentication enable console local port49", "aaa authentication enable console local " + r},
 		{"aaa authentication enable console localx", "aaa authentication enable console " + r},
 		{"aaa authentication enable console group group", "aaa authentication enable console group " + r},
+		// IOS XE names its login lists: CONSOLE shows, any other name is redacted, and the methods still show.
+		{"aaa authentication login CONSOLE local none", "aaa authentication login CONSOLE local none"},
+		{"aaa authentication login mylist local none", "aaa authentication login " + r + " local none"},
 		// Not a method list of these two kinds: the line redacts as it always did.
 		{"aaa authentication enable foo local", RedactConfigLine(rules, "aaa authentication enable foo local")},
 		{"aaa authentication dot1x default local", RedactConfigLine(rules, "aaa authentication dot1x default local")},

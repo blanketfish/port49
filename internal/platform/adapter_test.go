@@ -288,7 +288,7 @@ var shipped140 = func() map[string]Dialect {
 	for name, d := range shipped130 {
 		out[name] = d.clone()
 	}
-	const wide = `^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`
+	const wide = `^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`
 	const says = "the enable list ends in a method that is not port49's (local, enable, line or none): a session " +
 		"that reaches enable through it holds the port49 context's level unchecked, or with none no password at " +
 		"all (spec §5.6)"
@@ -309,8 +309,12 @@ var shipped140 = func() map[string]Dialect {
 					Says: "the console's enable list holds local and no enable password is set: anyone who can log in on " +
 						"the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"})
 		}
+		login := `^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`
+		if name == "cisco_iosxe" {
+			login = `^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)` // IOS XE names its lists
+		}
 		d.ConfigChecks = append(d.ConfigChecks, ConfigCheck{
-			Match: `^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`,
+			Match: login,
 			Says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in " +
 				"with no password"})
 		out[name] = d

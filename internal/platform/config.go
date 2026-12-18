@@ -187,11 +187,20 @@ func RedactConfigLine(rules []Redaction, line string) string {
 // other group name and a word that only begins like one of these, stays redacted. Words are compared whole.
 func EchoConfigLine(rules []Redaction, line string) string {
 	f := strings.Fields(line)
-	if len(f) < 5 || f[0] != "aaa" || f[1] != "authentication" || (f[2] != "enable" && f[2] != "login") ||
-		(f[3] != "default" && f[3] != "console") {
+	if len(f) < 5 || f[0] != "aaa" || f[1] != "authentication" || (f[2] != "enable" && f[2] != "login") {
 		return RedactConfigLine(rules, line)
 	}
-	out := f[:4:4]
+	name := f[3]
+	switch {
+	case name == "default" || name == "console":
+	case f[2] == "login" && name == "CONSOLE":
+		// IOS XE names its console list CONSOLE, the reference's own.
+	case f[2] == "login":
+		name = Redacted // any other list name is the operator's and stays redacted; the methods still show
+	default:
+		return RedactConfigLine(rules, line)
+	}
+	out := append(f[:3:3], name)
 	prev := ""
 	for _, w := range f[4:] {
 		show := false
@@ -251,7 +260,7 @@ var plainSays = map[string]string{
 		"account reaches privileged mode without `enable`, both over SSH and on the console: with port49 down, " +
 		"expect `enable` not to work",
 	// Set 1.4.0's checks. Each says what is wrong, why it matters and what to do, one sentence apiece.
-	`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: "this enable list ends " +
+	`^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`: "this enable list ends " +
 		"in a method that does not ask port49 (local, enable, line or none). Someone who reaches enable that way " +
 		"gets the level port49 granted them with no port49 check, and with none no password at all. End the list " +
 		"at `group port49`, after confirming that your break-glass account reaches privileged mode over SSH " +
@@ -263,6 +272,7 @@ var plainSays = map[string]string{
 		"no enable password is set. Anyone who can log in on the console gets full access without being asked " +
 		"for a password. Set the switch's own enable password, keep it with your break-glass credentials, and " +
 		"keep a session open while you do",
+	`^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. none means no authentication, so anyone who can reach the login gets in without a password. Remove none from the list",
 	`^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. " +
 		"none means no authentication, so anyone who can reach the login gets in without a password. Remove none " +
 		"from the list",

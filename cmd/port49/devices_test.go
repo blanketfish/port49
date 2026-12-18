@@ -444,8 +444,8 @@ func TestCheckConfigFindsAConsoleEnableListWithNoEnablePassword(t *testing.T) {
 	// so the finding stands, the run fails, and the finding says the capture may be partial.
 	code, out = check(base)
 	if code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":4: ") || !strings.Contains(out, finding) ||
-		!strings.Contains(out, "The capture has no hostname line, so it may be partial and have left the enable "+
-			"password out: capture the whole show running-config and check again") {
+		!strings.Contains(out, ": The capture has no hostname line, so it may be partial and have left the enable "+
+			"password out: capture the whole show running-config and check again. If it is the whole configuration, ") {
 		t.Errorf("partial capture: code %d\n%s", code, out)
 	}
 }

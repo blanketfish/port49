@@ -122,7 +122,7 @@ func TestPlainSaysAdviceKeepsTheOperatorsOwnAccess(t *testing.T) {
 		`^aaa authentication enable default .*\b(local|enable)\s*$`: {"Before you take local or enable off the end of " +
 			"the list, confirm that your break-glass account reaches privileged mode without `enable`, both over SSH " +
 			"and on the console: with port49 down, expect `enable` not to work"},
-		`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: {"after confirming " +
+		`^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`: {"after confirming " +
 			"that your break-glass account reaches privileged mode over SSH without `enable`", "End the list at `group port49`"},
 		// The console finding says to set the password and never to take the console lines off first: that could cut
 		// break-glass off the console.

@@ -73,7 +73,7 @@ platforms:
       # Set 1.4.0: the enable list's last method is any word that is not
       # port49's, with any number of groups before it (1.3.0 read only local
       # and enable, so `group port49 none` passed). tests/lab/results/L96-*.md.
-      - match: '^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b'
+      - match: '^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)'
         says: "the enable list ends in a method that is not port49's (local, enable, line or none): a session that reaches enable through it holds the port49 context's level unchecked, or with none no password at all (spec §5.6)"
       # Set 1.4.0: a console enable list holding none lets anyone in (the device's
       # help says none always succeeds); one holding local gives privileged mode
