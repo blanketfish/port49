@@ -29,11 +29,8 @@ How to limit the risk:
   policy key group that matches its name (`match: {name: leaf1}`). A name pin outranks every CIDR and attribute group,
   and no attribute or address edit lifts it. Set it in the policy, not in the inventory record's `key_ref`, which the
   same writers can change.
-- Give a connector's token view permission only: on devices, platforms, roles and IP addresses, and on sites (NetBox,
-  Nautobot 1.6) or on locations and statuses (Nautobot 2 and 3). Add interfaces if you set `addresses.interfaces`, and
-  tags if you set `filter.tags`. If one is missing, NetBox and Nautobot mostly answer with an empty value and no error.
-  So check after the first sync that your devices have an address, a platform, a site and a role. A webhook's secret lets
-  its holder trigger a sync and nothing else.
+- Give a connector's token view permission only, and only on what the source uses. [The token's
+  permissions](#token-permissions) lists them. A webhook's secret lets its holder trigger a sync and nothing else.
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
@@ -126,6 +123,39 @@ others. After a restart of port49-inventory, it doesn't know the failing source'
 once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
 on in both cases, and
 [port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1.
+
+### The token's permissions {#token-permissions}
+
+Give the token's user **view** permission on these, and nothing else:
+
+| For | NetBox | Nautobot 1.6 | Nautobot 2 and 3 |
+|---|---|---|---|
+| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
+| `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` | `dcim.interface` |
+| `filter.tags` | `extras.tag` | `extras.tag` | `extras.tag` |
+
+If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
+of empty values with a second count at every sync. If the token can't see something that the source's `map`, `filter` or
+`addresses` uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
+add:
+
+```text
+the token can't see the platform of 412 devices (leaf-01, leaf-02, leaf-03 and 409 more). If port49 went on, it could not
+serve these devices, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed.
+In NetBox, give the token's user view permission on dcim.platform.
+```
+
+- Logins go on with the last inventory. Fix the token soon: **while the sync fails, a device that you remove from NetBox or
+  Nautobot stays in port49 too.**
+- If you can't change the token now and the devices are new, keep them out with the source's `filter`, for example by
+  status. The next sync then goes on, and removals work again.
+- If you don't need an attribute such as `role`, you can leave it out of `map` and don't need its permission.
+
+port49 can't notice two things, so check them after the first sync:
+
+- **Devices that the token may not see at all**, for example because its permission is limited to one site. Compare the
+  number of devices in port49 with the number in NetBox or Nautobot.
+- **Interfaces that are hidden on some devices only.** If no device has any, the log says so.
 
 ### Devices port49 can't serve {#left-out-devices}
 
