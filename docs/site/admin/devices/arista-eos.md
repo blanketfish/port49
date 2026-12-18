@@ -39,7 +39,7 @@ On a switch that doesn't use port49 yet:
 
 1. By hand, create the break-glass account and set the switch's own enable password. Keep both credentials together. `show running-config | include ^enable password` must print a line. For `arista_eos-tls.cfg`, install the device certificate now too, with the steps at the top of the file.
 2. Log in over SSH with break-glass. Type `enable`, then `configure`. Keep that session open.
-3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input`: if break-glass still works in this session, a placeholder wasn't replaced. Correct it and paste the whole file again.
+3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
 5. Log in over SSH as a port49 user, and save from there with `write memory`. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
 6. Decide whether you want [the console lines](#turn-on-the-console-lines). Without them, break-glass has no full access while port49d can't reach its store.
@@ -92,7 +92,7 @@ The file carries two console lines, commented out. While port49d can't reach its
 
 1. Check that the enable password is set: `show running-config | include ^enable password` must print a line. `show running-config sanitized` shows it too, without its value.
 2. Log in over SSH, not on the console, and keep that session open. Type `enable` if the prompt ends in `>`, then `configure`. Paste the two lines: `aaa authentication login console local` first, then `aaa authentication enable console local`. Use a port49 login that may configure the switch, or break-glass after steps 1 and 2 of [Locked out partway](#locked-out-partway). If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused.
-3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once, the enable line first: `no aaa authentication enable console local`, then `no aaa authentication login console local`.
+3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once from the SSH session, the enable line first: `no aaa authentication enable console local`, then `no aaa authentication login console local`.
 
 Break-glass then logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store.
 
