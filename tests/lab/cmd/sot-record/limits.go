@@ -11,8 +11,12 @@ import (
 // The limits session adds to the fields session (spec §15 L99) what port49 needs to tell a
 // forbidden object from one that isn't there: the interface and address lists without their
 // permission, permissions limited to some objects, a token that can view devices and nothing else,
-// and a wrong token. leaf-01 has platform eos and the tag port49; leaf-02 has platform junos and a
-// second tag, so a limit hides something from one device and not from the other; pdu-01 has neither.
+// and a wrong token. It also asks REST how many devices have a field empty, since a count that differs
+// from GraphQL's shows that something is hidden, at the price of one small request.
+//
+// leaf-01 has platform eos, the tag port49 and an IPv4 and an IPv6 address; leaf-02 has platform junos
+// and the tags port49 and edge, so a limit can hide something from one and not from the other; pdu-01
+// has no platform. On Nautobot leaf-03's platform has no network_driver.
 
 // limitCase is what the reads answer while the view-only user's permissions are changed one way.
 type limitCase struct {
@@ -47,20 +51,49 @@ func limitCases(kind string) []limit {
 	to := func(objectType string, constraints map[string]any) map[string]map[string]any {
 		return map[string]map[string]any{objectType: {"enabled": true, "constraints": constraints}}
 	}
-	return []limit{
+	out := []limit{
 		{name: "without dcim.interface", change: map[string]map[string]any{"dcim.interface": off}},
 		{name: "without ipam.ipaddress", change: map[string]map[string]any{"ipam.ipaddress": off}},
 		{name: "dcim.interface limited to Management1", change: to("dcim.interface", map[string]any{"name": "Management1"})},
 		{name: "dcim.interface limited to nothing", change: to("dcim.interface", noSuch)},
 		{name: "ipam.ipaddress limited to nothing", change: to("ipam.ipaddress", noSuch)},
 		{name: "dcim.platform limited to eos", change: to("dcim.platform", map[string]any{"name": "eos"})},
-		{name: "extras.tag limited to port49", change: to("extras.tag", map[string]any{"name": "port49"})},
+		{name: "ipam.ipaddress limited to IPv4", change: to("ipam.ipaddress", map[string]any{"description": "v4"})},
+		{name: "extras.tag limited to edge", change: to("extras.tag", map[string]any{"name": "edge"})},
 		{name: "dcim.device limited to leaf-01", change: to("dcim.device", map[string]any{"name": "leaf-01"})},
 		{name: "dcim.device alone", only: "dcim.device"},
 	}
+	switch kind {
+	case "netbox": // whose GraphQL answers a hidden role or site with an error
+		out = append(out,
+			limit{name: "without dcim.devicerole and dcim.site", change: map[string]map[string]any{"dcim.devicerole": off, "dcim.site": off}},
+			limit{name: "without dcim.devicerole and dcim.platform", change: map[string]map[string]any{"dcim.devicerole": off, "dcim.platform": off}})
+	case "nautobot":
+		out = append(out,
+			limit{name: "without dcim.location", change: map[string]map[string]any{"dcim.location": off}},
+			limit{name: "dcim.location limited to dc2", change: to("dcim.location", map[string]any{"name": "dc2"})},
+			limit{name: "without extras.status", change: map[string]map[string]any{"extras.status": off}})
+	}
+	return out
 }
 
-// limitsSeed is the fields session's objects, with a second platform and a second tag on leaf-02.
+// countFilters are the ways to ask for the devices with a field empty, or with a tag or a status. Which
+// of them a release takes, and what it does with one it doesn't know, is what is recorded.
+func countFilters(kind string) []string {
+	if kind == "netbox" {
+		return []string{"platform_id=null", "tenant_id=null", "primary_ip4_id=null", "primary_ip6_id=null",
+			"has_primary_ip=false", "interfaces=false", "status=active", "tag=port49", "status=active&tag=port49", "port49_no_such_filter=1"}
+	}
+	status, tag := "Active", "tags"
+	if kind == "nautobot1" {
+		status, tag = "active", "tag"
+	}
+	return []string{"platform__isnull=true", "platform_id=null", "platform=null", "tenant__isnull=true", "tenant_id=null",
+		"primary_ip4__isnull=true", "primary_ip6__isnull=true", "has_primary_ip=false", "has_interfaces=false",
+		"status=" + status, tag + "=port49", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1"}
+}
+
+// limitsSeed is the fields session's objects and the ones the header names.
 func limitsSeed(kind string, base []step) []step {
 	platform := map[string]any{"name": "junos", "slug": "junos"}
 	tag := map[string]any{"name": "edge", "slug": "edge"}
@@ -70,14 +103,45 @@ func limitsSeed(kind string, base []step) []step {
 		tag["content_types"] = []any{"dcim.device"}
 		tags = []any{"@tag.id", "@tag_2.id"}
 	}
-	return append(fieldsSeed(kind, base),
+	// The IPv4 address gets a description, so that a permission can be limited to it.
+	ipv6 := map[string]any{"address": "2001:db8::5/128"}
+	out := append(fieldsSeed(kind, base),
+		step{"ipv4_described", "PATCH", "/api/ipam/ip-addresses/@mgmt_ip.id/", map[string]any{"description": "v4"}})
+	switch kind {
+	case "nautobot":
+		ipv6["status"], ipv6["parent"] = "Active", "@prefix_v6.id"
+		out = append(out, step{"prefix_v6", "POST", "/api/ipam/prefixes/", map[string]any{"prefix": "2001:db8::/32", "status": "Active"}})
+	case "nautobot1":
+		ipv6["status"] = "active"
+	}
+	if kind != "nautobot" {
+		ipv6["assigned_object_type"], ipv6["assigned_object_id"] = "dcim.interface", "@mgmt.id"
+	}
+	out = append(out, step{"ipv6", "POST", "/api/ipam/ip-addresses/", ipv6})
+	if kind == "nautobot" {
+		out = append(out, step{"ipv6_bind", "POST", "/api/ipam/ip-address-to-interface/",
+			map[string]any{"ip_address": "@ipv6.id", "interface": "@mgmt.id"}})
+	}
+	out = append(out, step{"ipv6_primary", "PATCH", "/api/dcim/devices/@device.id/", map[string]any{"primary_ip6": "@ipv6.id"}})
+	if kind != "netbox" {
+		device := map[string]any{"name": "leaf-03", "device_type": "@device_type.id", "platform": "@platform_3.id",
+			"role": "@role.id", "location": "@location.id", "status": "Active"}
+		if kind == "nautobot1" {
+			device = map[string]any{"name": "leaf-03", "device_type": "@device_type.id", "platform": "@platform_3.id",
+				"device_role": "@role_v1.id", "site": "@site_v1.id", "status": "active"}
+		}
+		out = append(out,
+			step{"platform_3", "POST", "/api/dcim/platforms/", map[string]any{"name": "no-driver", "slug": "no-driver"}},
+			step{"device_3", "POST", "/api/dcim/devices/", device})
+	}
+	return append(out,
 		step{"platform_2", "POST", "/api/dcim/platforms/", platform},
 		step{"tag_2", "POST", "/api/extras/tags/", tag},
 		step{"leaf_2", "PATCH", "/api/dcim/devices/@device_2.id/", map[string]any{"platform": "@platform_2.id", "tags": tags}})
 }
 
-// limitsPaths are the REST reads: the device list, two devices by id in one request, and one
-// interface and one address.
+// limitsPaths are the REST reads: the device list, two devices by id in one request, one interface and
+// one address, a count for each filter, and a location by its id.
 func limitsPaths(kind string) []read {
 	out := []read{
 		{name: "rest_devices", path: "/api/dcim/devices/?limit=50"},
@@ -86,10 +150,22 @@ func limitsPaths(kind string) []read {
 		{name: "rest_addresses", path: "/api/ipam/ip-addresses/?limit=1"},
 	}
 	if kind == "nautobot" {
-		out = append(out, read{name: "rest_devices_depth1", path: "/api/dcim/devices/?limit=50&depth=1"})
+		out = append(out, read{name: "rest_devices_depth1", path: "/api/dcim/devices/?limit=50&depth=1"},
+			read{name: "rest_locations", path: "/api/dcim/locations/?limit=50"},
+			read{name: "location_by_id", path: "/api/dcim/locations/@location.id/"},
+			read{name: "location_filtered_by_id", path: "/api/dcim/locations/?id=@location.id&limit=50"})
+	} else {
+		// Both give each device's config_context, which can be large, unless told not to.
+		out = append(out, read{name: "rest_devices_no_context", path: "/api/dcim/devices/?limit=50&exclude=config_context"})
+	}
+	for _, f := range countFilters(kind) {
+		out = append(out, read{name: countRead + f, path: "/api/dcim/devices/?limit=1&" + f})
 	}
 	return out
 }
+
+// countRead begins the name of each count, whose answer may well be 0 or a refusal.
+const countRead = "count "
 
 // wrongTokens are Authorization values no product knows, each redacted like a real one.
 func (r *recorder) wrongTokens() []string {
@@ -119,8 +195,11 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 		r.remember(x)
 		seeded = append(seeded, x)
 		fmt.Printf("sot-record: %s %s: %d\n", s.step, s.method, x.Status)
-		if s.step == "leaf_2" && x.Status != 200 {
-			problems = append(problems, fmt.Sprintf("leaf-02 did not get its platform and tags (%d), so no limit hides anything from it", x.Status))
+		switch s.step {
+		case "ipv4_described", "ipv6", "ipv6_primary", "platform_2", "tag_2", "leaf_2", "platform_3", "device_3":
+			if x.Status/100 != 2 {
+				problems = append(problems, fmt.Sprintf("%s was refused (%d); the answer is in seed.json", s.step, x.Status))
+			}
 		}
 	}
 	r.write("seed.json", seeded)
@@ -147,6 +226,9 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	var wrong []exchange
 	for _, auth := range r.wrongTokens() {
 		for _, rd := range append([]read{{name: "status", path: "/api/status/"}}, reads...) {
+			if strings.HasPrefix(rd.name, countRead) {
+				continue
+			}
 			x := ask(rd, auth)
 			if x.Status == 200 && rd.query == "" && rd.name != "status" {
 				problems = append(problems, fmt.Sprintf("%s answered a wrong token with 200", rd.path))
@@ -189,7 +271,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	all := measure("every permission", nil)
 	for _, a := range all.Answers {
 		every[a.Read] = a.Body
-		if a.Status != 200 || a.Count == 0 {
+		if !strings.HasPrefix(a.Read, countRead) && (a.Status != 200 || a.Count == 0 && a.Read != "location_by_id") {
 			problems = append(problems, fmt.Sprintf("with every permission %s answered %d with %d object(s)", a.Read, a.Status, a.Count))
 		}
 	}

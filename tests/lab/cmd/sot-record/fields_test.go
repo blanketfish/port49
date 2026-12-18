@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -238,6 +239,48 @@ func TestAFieldsSessionWritesNoCredential(t *testing.T) {
 				t.Errorf("%d calls with the view-only token, want %d", fake.asView, want)
 			}
 		})
+	}
+}
+
+// Every object a step, a path or a limit of the limits session names is one that an earlier step makes.
+func TestTheLimitsSessionNamesWhatItMade(t *testing.T) {
+	ref := regexp.MustCompile(`@([a-z0-9_]+)\.id`)
+	for kind, r := range kinds {
+		base, made := map[string]bool{}, map[string]bool{}
+		for _, s := range seedFor(r.product, r) {
+			base[s.step] = true
+		}
+		for _, s := range limitsSeed(kind, seedFor(r.product, r)) {
+			body, _ := json.Marshal(s.body)
+			for _, m := range ref.FindAllStringSubmatch(s.path+string(body), -1) {
+				if !made[m[1]] && !base[s.step] {
+					t.Errorf("%s: %s names %s, which no earlier step makes", kind, s.step, m[1])
+				}
+			}
+			if made[s.step] {
+				t.Errorf("%s: two steps are called %s", kind, s.step)
+			}
+			made[s.step] = true
+		}
+		names := map[string]bool{}
+		for _, rd := range limitsPaths(kind) {
+			for _, m := range ref.FindAllStringSubmatch(rd.path, -1) {
+				if !made[m[1]] {
+					t.Errorf("%s: %s names %s, which no step makes", kind, rd.path, m[1])
+				}
+			}
+			if names[rd.name] {
+				t.Errorf("%s: two reads are called %s", kind, rd.name)
+			}
+			names[rd.name] = true
+		}
+		for _, l := range limitCases(kind) {
+			for objectType := range l.change {
+				if !slices.Contains(fieldsPermissions(kind), objectType) {
+					t.Errorf("%s: %s changes %s, which the user never has", kind, l.name, objectType)
+				}
+			}
+		}
 	}
 }
 
