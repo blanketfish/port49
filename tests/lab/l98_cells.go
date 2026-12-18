@@ -47,6 +47,34 @@ func l98FreshCells(sel string) string {
 	return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1]
 }
 
+// l98RunCells names, as "D, Dstop and F", those of ids that an image runs, in the order given.
+func l98RunCells(sel string, ids ...string) string {
+	run := map[string]bool{}
+	for _, id := range l98Cells(sel) {
+		run[id] = true
+	}
+	var got []string
+	for _, id := range ids {
+		if run[id] {
+			got = append(got, id)
+		}
+	}
+	if len(got) < 2 {
+		return strings.Join(got, "")
+	}
+	return strings.Join(got[:len(got)-1], ", ") + " and " + got[len(got)-1]
+}
+
+// l98NewOrderCells is "cells D, Dstop and F paste" for the cells of an image that paste in the new order ("cell D pastes"
+// when only one does).
+func l98NewOrderCells(sel string) string {
+	list := l98RunCells(sel, "D", "Dstop", "F")
+	if !strings.ContainsAny(list, " ,") {
+		return "cell " + list + " pastes"
+	}
+	return "cells " + list + " paste"
+}
+
 // l98Required are the cells the row rests on. D and F are said in sentences of their own and move nothing: D is an
 // alternative order that is not decided yet, F is cell A sent in one write.
 var l98Required = []string{"C", "A", "A1", "A2", "B1"}
