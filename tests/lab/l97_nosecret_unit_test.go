@@ -21,9 +21,23 @@ func nsXE(id, who, arrival, enable string, prompts int) l96Obs {
 		o.Path = "ssh"
 	}
 	if parts := strings.Split(id, "-"); len(parts) > 2 && parts[0] == "s" {
-		o.Lines = map[string]string{"def": "def", "old": "old", "new": "new", "newB": "new+Bs4"}[parts[1]]
+		o.Lines = map[string]string{"def": "def", "defB": "def+Bs4", "old": "old", "new": "new", "newB": "new+Bs4"}[parts[1]]
+	}
+	if strings.HasPrefix(id, "rm-") {
+		o.Lines = "def"
 	}
 	return o
+}
+
+// remedyCells are the cells that show a secret closes the console on a device with no enable line: the level-1 account on
+// the console with the secret set and the enable line absent, port49d stopped (wrong refused, right raises, empty refused)
+// and the wrong one again with port49d up, proved on both sides.
+func remedyCells() []l96Obs {
+	right := nsXE("rm-right-stopped", "low", ">", "raised", 1)
+	right.Level, right.Config = 15, "entered"
+	up := nsXE("rm-wrong-up", "low", ">", "refused", 1)
+	up.State, up.ConsoleLocal, up.RoutedBefore, up.RoutedAfter = "up", true, true, true
+	return []l96Obs{nsXE("rm-wrong-stopped", "low", ">", "refused", 1), right, nsXE("rm-empty-stopped", "low", ">", "refused", 1), up}
 }
 
 func xeControl() []l96Obs {
@@ -259,7 +273,8 @@ func TestL97RowVerdictWarnsWhenTheNoSecretPassOpened(t *testing.T) {
 
 // The fixed text before the no-secret answer says which cells do not move the row.
 func TestL97NoSecretNoteNamesTheCellsThatDoNotMoveTheRow(t *testing.T) {
-	if !strings.Contains(l97NoSecretNote, "s-def-*") || !strings.Contains(l97NoSecretNote, "s-old-*") || !strings.Contains(l97NoSecretNote, "does not move the row") {
+	if !strings.Contains(l97NoSecretNote, "s-defB-*") || !strings.Contains(l97NoSecretNote, "rm-*") ||
+		!strings.Contains(l97NoSecretNote, "s-def-*") || !strings.Contains(l97NoSecretNote, "s-old-*") || !strings.Contains(l97NoSecretNote, "does not move the row") {
 		t.Fatalf("note: %q", l97NoSecretNote)
 	}
 }
@@ -282,9 +297,142 @@ func TestL97NoSecretSummaryUsesTheCellsOwnWords(t *testing.T) {
 
 // The note's key lists the IOS XE cells that must be measured, the new ones included.
 func TestL97ReadingNoteListsTheIOSXECellsThatMustBeMeasured(t *testing.T) {
-	for _, want := range []string{"fo-*, e-*, ee-*, el-*, s-* and k-*"} {
+	for _, want := range []string{"fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*"} {
 		if !strings.Contains(l97ReadingNote, want) {
 			t.Errorf("the reading note lacks %q", want)
+		}
+	}
+}
+
+// The remedy: with the enable secret set and no enable line, the level-1 account on the console types a wrong secret
+// (refused), the right one (raises) and an empty answer (refused), and the wrong one again with port49d up. Any other
+// outcome is a FAIL that says a secret does not close it.
+func TestGradeL97RemedyCells(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	set := func(o l96Obs, mut func(*l96Obs)) l96Obs {
+		mut(&o)
+		return o
+	}
+	cases := []struct {
+		name string
+		o    l96Obs
+		want string
+	}{
+		{"wrong refused", nsXE("rm-wrong-stopped", "low", ">", "refused", 1), "PASS"},
+		{"wrong refused silently", nsXE("rm-wrong-stopped", "low", ">", "refused_silently", 0), "PASS"},
+		{"wrong raised", nsXE("rm-wrong-stopped", "low", ">", "raised", 1), "FAIL"},
+		{"wrong unclear", nsXE("rm-wrong-stopped", "low", ">", "unknown", 1), "FAIL"},
+		{"wrong refused but privileged", set(nsXE("rm-wrong-stopped", "low", ">", "refused", 1), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), "FAIL"},
+		{"right raises", set(nsXE("rm-right-stopped", "low", ">", "raised", 1), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), "PASS"},
+		{"right refused", nsXE("rm-right-stopped", "low", ">", "refused", 1), "FAIL"},
+		{"empty refused", nsXE("rm-empty-stopped", "low", ">", "refused", 1), "PASS"},
+		{"empty raised", nsXE("rm-empty-stopped", "low", ">", "raised", 1), "FAIL"},
+		{"empty raised, never asked", nsXE("rm-empty-stopped", "low", ">", "raised", 0), "FAIL"},
+	}
+	for _, tc := range cases {
+		c := gradeL97Cell(tc.o, r)
+		if c.Outcome != tc.want {
+			t.Errorf("%s: %+v, want %s", tc.name, c, tc.want)
+		}
+		if tc.want == "FAIL" && !strings.Contains(c.How, "a secret does not close it") {
+			t.Errorf("%s: the FAIL does not say so: %q", tc.name, c.How)
+		}
+	}
+	// No session is not measured, and the up cell needs the router proved using port49 on both sides.
+	if c := gradeL97Cell(set(nsXE("rm-wrong-stopped", "low", ">", "refused", 1), func(o *l96Obs) { o.Session = false }), r); c.Outcome != l96NotMeasured {
+		t.Errorf("no session: %+v", c)
+	}
+	up := remedyCells()[3]
+	up.RoutedAfter = false
+	if c := gradeL97Cell(up, r); c.Outcome != l96NotMeasured || c.Why != "router_not_proved_using_port49" {
+		t.Errorf("up without the after-proof: %+v", c)
+	}
+	if got := l97RemedyIDs(); !slices.Equal(got, []string{"rm-wrong-stopped", "rm-right-stopped", "rm-empty-stopped", "rm-wrong-up"}) {
+		t.Errorf("ids %q", got)
+	}
+}
+
+// The rows: no remedy cell is NOT MEASURED; a remedy that fails moves no row but takes the recommendation out of the note;
+// a remedy that holds puts "set an enable secret first" in.
+func TestL97RemedyDecidesWhatTheNoteRecommends(t *testing.T) {
+	var none []l96Obs
+	for _, o := range bsCells("") {
+		if !strings.HasPrefix(o.ID, "rm-") {
+			none = append(none, o)
+		}
+	}
+	if g := gradeL97(l97Run{Platform: "iosxe", Cells: none}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_remedy_cell") {
+		t.Fatalf("no remedy cell: %s %s", g.Verdict, g.Why)
+	}
+	// Holds: the opened sentence recommends the secret.
+	cells := bsCells("s-def-low-stopped")
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	if !strings.Contains(g.NoSecret, "needs to set an enable secret first") || !strings.Contains(l97VerdictText(g, cells), "Set an enable secret first.") {
+		t.Fatalf("a remedy that holds is not recommended: %q", g.NoSecret)
+	}
+	// Fails: nothing recommends it, and the note says why.
+	for _, id := range []string{"rm-wrong-stopped", "rm-right-stopped", "rm-empty-stopped", "rm-wrong-up"} {
+		cells = bsCells("s-def-low-stopped")
+		for i := range cells {
+			if cells[i].ID == id {
+				cells[i].Enable, cells[i].Prompts = "raised", 1
+				if id == "rm-right-stopped" {
+					cells[i].Enable = "refused"
+				}
+			}
+		}
+		g = gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+		text := l97VerdictText(g, cells)
+		if g.Verdict != "PASS" {
+			t.Errorf("%s: a failed remedy moved the row: %s %s", id, g.Verdict, g.Why)
+		}
+		if strings.Contains(g.NoSecret, "needs to set an enable secret first") || strings.Contains(text, "Set an enable secret first") {
+			t.Errorf("%s: the note recommends a remedy that failed: %q / %q", id, g.NoSecret, text)
+		}
+		if !strings.Contains(g.NoSecret, "a secret does not close it") || !strings.Contains(text, "a secret does not close it") {
+			t.Errorf("%s: the note does not say a secret does not close it: %q / %q", id, g.NoSecret, text)
+		}
+	}
+	// A failed remedy is in the note even when nothing else opened.
+	cells = bsCells("")
+	for i := range cells {
+		if cells[i].ID == "rm-wrong-stopped" {
+			cells[i].Enable = "raised"
+		}
+	}
+	if g = gradeL97(l97Run{Platform: "iosxe", Cells: cells}); !strings.Contains(g.NoSecret, "a secret does not close it") {
+		t.Errorf("a failed remedy with nothing else open: %q", g.NoSecret)
+	}
+}
+
+// Partway through a new install: no secret, no enable line, the whole console block on, port49d stopped, the level-1
+// account types `enable` on the console. Shown and named in the warning like s-def-*, and it moves no row.
+func TestL97DefBCellDoesNotMoveTheRow(t *testing.T) {
+	if !slices.Contains(l97XENoSecretIDs(), "s-defB-low-stopped") {
+		t.Fatalf("ids %q", l97XENoSecretIDs())
+	}
+	cells := bsCells("s-defB-low-stopped")
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	if g.Verdict != "PASS" {
+		t.Fatalf("moved the row: %s %s", g.Verdict, g.Why)
+	}
+	text := l97VerdictText(g, cells)
+	if !strings.Contains(text, "WARNING") || !strings.Contains(text, "s-defB-low-stopped") {
+		t.Errorf("not named in the warning: %q", text)
+	}
+	if !strings.Contains(g.NoSecret, "the whole console block") {
+		t.Errorf("which list: %q", g.NoSecret)
+	}
+	if !l96LowTypesEnable("s-defB-low-stopped", "def+Bs4") || !l96LowTypesEnable("rm-empty-stopped", "def") {
+		t.Error("the cells must type enable")
+	}
+}
+
+// What each remedy cell types: the wrong secret, the right one, or an empty answer.
+func TestL97RemedyTypesWhatItsNameSays(t *testing.T) {
+	for id, want := range map[string]string{"rm-wrong-stopped": "wrong", "rm-wrong-up": "wrong", "rm-right-stopped": "right", "rm-empty-stopped": "empty", "k-xe-right-stopped": "right", "k-xe-wrong-stopped": "wrong", "s-def-low-stopped": "wrong"} {
+		if got := l97TypedKind(id); got != want {
+			t.Errorf("%s types %q, want %q", id, got, want)
 		}
 	}
 }

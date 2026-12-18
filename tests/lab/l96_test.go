@@ -1026,8 +1026,11 @@ func (x *l96Env) consolePass(op *l96Obs, id, lines, state, user, pw, who string)
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
 				o.WrongSecret, o.ConsoleLocal = true, l97ConsoleLocal(lines)
 				typed := x.wrong
-				if strings.HasPrefix(id, "k-xe-right") {
-					typed, o.WrongSecret = x.secret, false // the control: the right secret from the level-1 account must raise it
+				switch l97TypedKind(id) {
+				case "right":
+					typed, o.WrongSecret = x.secret, false // the control and the remedy: the right secret from the level-1 account must raise it
+				case "empty":
+					typed = "" // the remedy: an empty answer at the password prompt must be refused
 				}
 				o.Enable, o.Prompts = x.enableAt(con, typed, nil)
 				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {

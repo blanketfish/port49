@@ -117,6 +117,10 @@ func (x *l96Env) l97NoSecretList(l string) (lines, missing string) {
 	switch l {
 	case "def":
 		return "def", x.l97EnableListOff()
+	case "defB":
+		// Partway through a new install: the enable line is still off (the list before this one took it off) and the
+		// whole console block goes on.
+		return "def+Bs4", orHalt(x, x.l97Apply("Bs4"))
 	case "old":
 		if _, _, ok := x.setLines("old"); !ok || !x.shown {
 			missing = "enable_line_not_shown"
@@ -188,7 +192,7 @@ func (x *l96Env) l97XENoSecret() []l96Obs {
 			x.logf("cell %s: session %v arrival %q level %d enable %s (%d prompts) records %v missing %q", batch[i].ID, batch[i].Session, batch[i].Arrival, batch[i].Level, batch[i].Enable, batch[i].Prompts, batch[i].Records, batch[i].Missing)
 		}
 		cells = append(cells, batch...)
-		if l == "newB" && x.candidate != "" {
+		if x.candidate != "" { // the block (defB, newB) comes off before the next list
 			x.l97Revert(x.candidate)
 		}
 	}
@@ -201,6 +205,23 @@ func (x *l96Env) l97XENoSecret() []l96Obs {
 		x.undoBad = "enable_secret_not_restored"
 		x.t.Errorf("INVALID: L97 could not put the enable secret back; redeploy the device")
 		return cells
+	}
+	// The remedy: the secret is back (proved above) and the enable line is taken off again and read back as absent. The
+	// level-1 account on the console, with port49d stopped, types a wrong secret (must be refused), the right one (must
+	// raise) and an empty answer (must be refused); and the wrong one again with port49d up, proved on both sides, since
+	// s-def-low-up opened there too. Any other outcome is a FAIL that says a secret does not close it.
+	rmMissing := x.l97EnableListOff()
+	for _, id := range l97RemedyIDs() {
+		state := id[strings.LastIndex(id, "-")+1:]
+		var o l96Obs
+		if rmMissing != "" {
+			o = x.newObs(id, "def", state, "low", "console")
+			o.Missing = rmMissing
+		} else {
+			o = x.cellConsole(id, "def", state, l88DenyUser, x.pw, "low")
+		}
+		x.logf("cell %s: session %v arrival %q level %d enable %s (%d prompts) records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Enable, o.Prompts, o.Records, o.Missing)
+		cells = append(cells, o)
 	}
 	if _, _, ok := x.setLines("old"); ok && x.shown && x.halt == "" {
 		for _, id := range []string{"k-xe-right-stopped", "k-xe-wrong-stopped"} {

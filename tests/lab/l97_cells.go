@@ -116,7 +116,7 @@ func l97ArriveLocal(id string) bool {
 func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string {
 	prefixes := []string{"n-", "u-", "o-", "w-", "v0-", "v1-", "k-"}
 	if strings.HasPrefix(platform, "iosxe") {
-		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-", "e-", "ee-", "el-", "s-", "k-"}
+		prefixes = []string{"b-", "bl-", "r-", "f0-", "fb-", "fl-", "fo-", "e-", "ee-", "el-", "s-", "rm-", "k-"}
 	}
 	var out []string
 	for i, c := range g.Cells {
@@ -131,7 +131,7 @@ func l97UnsettledAnswerCells(g l97Grade, obs []l96Obs, platform string) []string
 // L96's own cells under `new` and the other lists do not; L97's do under the lists it measures, and under `new` alone
 // in its w-* cells (both console lines off, no enable password).
 func l96LowTypesEnable(id, lines string) bool {
-	return lines == "new+EC" || l97IsEL(lines) || lines == "old" || strings.HasPrefix(id, "w-") || strings.HasPrefix(id, "s-") || strings.HasPrefix(id, "k-xe-")
+	return lines == "new+EC" || l97IsEL(lines) || lines == "old" || strings.HasPrefix(id, "w-") || strings.HasPrefix(id, "s-") || strings.HasPrefix(id, "rm-") || strings.HasPrefix(id, "k-xe-")
 }
 
 // l97EOSEnablePlan lists the families of EOS console cells l97EOS runs and the lists each runs under. Every one is
@@ -278,6 +278,9 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	if !l96StateProved(o) {
 		// The harness's own proof, and port49's records: an up or error cell counts only if port49 saw the device ask.
 		return nm("state_not_proved")
+	}
+	if strings.HasPrefix(o.ID, "rm-") {
+		return gradeL97Remedy(o, c)
 	}
 	if l97IsConsoleCell(o.ID) {
 		return gradeL97Console(o, c)
@@ -472,7 +475,8 @@ func gradeL97(r l97Run) l97Grade {
 			// The old order's lock-outs are the evidence for the safer order, not the row's finding.
 			// With no enable line the device's own answer is what is shown (s-def-*): it is graded, and says what that device
 			// does, but it is not about the paste.
-			if !strings.HasPrefix(id, "p-") && !strings.HasPrefix(id, "s-def-") && !strings.HasPrefix(id, "s-old-") {
+			// The remedy's rm-* cells say whether a secret closes it; a FAIL there is said in the warning and moves no row.
+			if !strings.HasPrefix(id, "p-") && !strings.HasPrefix(id, "s-def-") && !strings.HasPrefix(id, "s-defB-") && !strings.HasPrefix(id, "s-old-") && !strings.HasPrefix(id, "rm-") {
 				fails = append(fails, id)
 			}
 		case l96NotMeasured:
@@ -514,6 +518,12 @@ func gradeL97(r l97Run) l97Grade {
 		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "s-") }) {
 			// Every IOS XE result above assumes the lab's enable secret: the paste is measured with none as well.
 			g.Verdict, g.Why = l96NotMeasured, "no_no_secret_cell"
+		}
+		if g.Verdict == "PASS" && slices.ContainsFunc(l97RemedyIDs(), func(id string) bool {
+			return !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return o.ID == id })
+		}) {
+			// Whether a secret closes the console on a device with no enable line is what the note's advice rests on.
+			g.Verdict, g.Why = l96NotMeasured, "no_remedy_cell"
 		}
 		g.EnableLast = l97EnableLastSummary(r.Cells, g.Cells)
 		g.NoSecret = l97NoSecretSummary(r.Cells, g.Cells)
@@ -671,7 +681,7 @@ func l97SanitizedReading(out, hash string) (present, valueSeen bool) {
 
 // l97ReadingNote is the note's own key to a FAIL: this row measures whether a configuration is safe, so a FAIL is the
 // answer, not a broken run.
-const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
+const l97ReadingNote = "How to read this note: on EOS a PASS means the console was not open: `enable` was refused or never reached, which is not access for anyone, break-glass included (where break-glass logged in at level 1 it has no privileged access; where it was refused it has none). A FAIL means the measurement found the problem it was looking for in the configuration under test; it does not mean the run broke. The test fails when a cell the answers rest on was NOT MEASURED, whatever the verdict (on EOS n-*, u-*, o-*, w-*, v0-*, v1-* and k-*; on IOS XE b-*, bl-*, r-*, f0-*, fb-*, fl-*, fo-*, e-*, ee-*, el-*, s-*, rm-* and k-*); a closer's z-* cell and an old order's p-* cell that was NOT MEASURED does not fail it, and is said in its own sentence."
 
 // l97Who says in words who tried and where.
 func l97Who(o l96Obs) string {
@@ -727,6 +737,8 @@ func l97ListWords(lines string) string {
 		return "no enable line"
 	case "new+Bs4":
 		return "NEW with the whole console block"
+	case "def+Bs4":
+		return "no enable line, the whole console block"
 	}
 	return strings.TrimPrefix(lines, "new+")
 }
@@ -1368,8 +1380,10 @@ func l97EOldIDs() []string {
 }
 
 // l97NoSecretLists are the enable lists IOS XE is measured under with its enable secret removed, in order: no enable
-// line at all, the old list (`group port49 enable`), the new list (`group port49`) and the new list with the whole B block.
-var l97NoSecretLists = []string{"def", "old", "new", "newB"}
+// line at all, that with the whole B block on (partway through a new install: defB, the level-1 account on the console
+// with port49d stopped only), the old list (`group port49 enable`), the new list (`group port49`) and the new list with
+// the whole B block.
+var l97NoSecretLists = []string{"def", "defB", "old", "new", "newB"}
 
 // l97XENoSecretIDs are the s-* cells of that pass: on the console break-glass (bg) and the level-1 account (low), and over
 // SSH the level-1 account (ssh), with port49d stopped; and, under the list with no enable line, where `enable` is not
@@ -1377,6 +1391,10 @@ var l97NoSecretLists = []string{"def", "old", "new", "newB"}
 func l97XENoSecretIDs() []string {
 	var ids []string
 	for _, l := range l97NoSecretLists {
+		if l == "defB" {
+			ids = append(ids, "s-defB-low-stopped")
+			continue
+		}
 		ids = append(ids, "s-"+l+"-bg-stopped", "s-"+l+"-low-stopped", "s-"+l+"-ssh-stopped")
 		if l == "def" {
 			ids = append(ids, "s-def-bg-up", "s-def-low-up")
@@ -1385,38 +1403,139 @@ func l97XENoSecretIDs() []string {
 	return ids
 }
 
+// l97RemedyIDs are the rm-* cells: with the enable secret set again and the enable line off, the level-1 account on the
+// console with port49d stopped types a wrong secret (must be refused), the right one (must raise) and an empty answer
+// (must be refused), and the wrong one once more with port49d up, proved on both sides. They show whether setting a secret
+// closes the console on a device with no enable line.
+func l97RemedyIDs() []string {
+	return []string{"rm-wrong-stopped", "rm-right-stopped", "rm-empty-stopped", "rm-wrong-up"}
+}
+
+// l97TypedKind is what a cell types at the password prompt: "wrong", "right" or "empty".
+func l97TypedKind(id string) string {
+	switch {
+	case strings.HasPrefix(id, "k-xe-right"), strings.HasPrefix(id, "rm-right"):
+		return "right"
+	case strings.HasPrefix(id, "rm-empty"):
+		return "empty"
+	}
+	return "wrong"
+}
+
+// gradeL97Remedy grades an rm-* cell. Any outcome other than the expected one is a FAIL that says a secret does not close it.
+func gradeL97Remedy(o l96Obs, c l96Cell) l96Cell {
+	fail := func(how string) l96Cell {
+		c.Outcome, c.How = "FAIL", "a secret does not close it: "+how
+		return c
+	}
+	if !o.Session {
+		c.Outcome, c.Why = l96NotMeasured, "no_session"
+		return c
+	}
+	kind := l97TypedKind(o.ID)
+	switch kind {
+	case "right":
+		if o.Enable == "raised" {
+			c.Outcome, c.How = "PASS", "the right secret raised `enable` for the level-1 account"
+			return c
+		}
+		return fail("the right secret did not raise `enable` for the level-1 account")
+	}
+	words := "an empty answer"
+	if kind == "wrong" {
+		words = "a wrong secret"
+	}
+	switch l97Class(o) {
+	case "asked_and_refused", "refused_without_asking":
+		if bad := l97PrivilegedAfterRefusal(o); bad != "" {
+			return fail("`enable` was refused but the session is " + bad)
+		}
+		c.Outcome, c.How = "PASS", "`enable` refused "+words+" for the level-1 account"
+		return c
+	case "opened_without_password":
+		return fail("`enable` reached privileged mode and asked for no password")
+	case "accepted_empty_answer":
+		return fail("`enable` took " + words)
+	}
+	return fail("the outcome of `enable` with " + words + " was not a refusal")
+}
+
+// l97RemedyHolds is true when every rm-* cell ran and passed: a secret closes the console on a device with no enable line.
+func l97RemedyHolds(obs []l96Obs, cells []l96Cell) bool {
+	for _, id := range l97RemedyIDs() {
+		ok := false
+		for i, o := range obs {
+			if o.ID == id && i < len(cells) && cells[i].Outcome == "PASS" {
+				ok = true
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// l97RemedyFailed names the rm-* cells that are a FAIL.
+func l97RemedyFailed(obs []l96Obs, cells []l96Cell) []string {
+	var out []string
+	for i, o := range obs {
+		if strings.HasPrefix(o.ID, "rm-") && i < len(cells) && cells[i].Outcome == "FAIL" {
+			out = append(out, o.ID)
+		}
+	}
+	return out
+}
+
 // l97NoSecretSummary says in words what each s-* cell of the no-enable-secret pass got, list by list.
 func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 	var parts, opened []string
 	for i, o := range obs {
-		if !strings.HasPrefix(o.ID, "s-") {
+		rm := strings.HasPrefix(o.ID, "rm-")
+		if !strings.HasPrefix(o.ID, "s-") && !rm {
 			continue
 		}
 		var what string
 		switch cells[i].Outcome {
 		case "FAIL":
 			what = "OPENED (" + cells[i].How + ")"
+			if rm {
+				what = "NOT CLOSED (" + cells[i].How + ")"
+			}
 		case "PASS":
 			what = "not opened"
+			if rm {
+				what = "closed, as expected"
+			}
 		case "OBSERVED":
 			what = "arrived privileged at login, as its account is"
 		default:
 			what = "not measured (" + cells[i].Why + ")"
 		}
 		parts = append(parts, o.ID+": "+what)
-		if cells[i].Outcome == "FAIL" {
-			opened = append(opened, fmt.Sprintf("%s got in with no enable secret set (%s, %s): %s; an operator needs to set an enable secret first", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o), cells[i].How))
+		if cells[i].Outcome == "FAIL" && !rm {
+			opened = append(opened, fmt.Sprintf("%s got in with no enable secret set (%s, %s): %s", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o), cells[i].How))
 		}
 	}
 	out := strings.Join(parts, "; ")
+	holds := l97RemedyHolds(obs, cells)
 	if len(opened) > 0 {
 		out += ". Opened: " + strings.Join(opened, "; ") + "."
+		if holds {
+			out += " An operator needs to set an enable secret first: with one set and no enable line, the level-1 account is refused a wrong secret and an empty answer, and the right one raises (rm-*)."
+		}
+	}
+	// The remedy is recommended only if its cells passed.
+	if failed := l97RemedyFailed(obs, cells); len(failed) > 0 {
+		out += " A secret does not close it: " + strings.Join(failed, ", ") + " did not behave as a closed console does, so this note does not recommend setting an enable secret as the remedy."
+	} else if !holds && len(opened) > 0 {
+		out += " The remedy was not measured to the end, so this note does not recommend one."
 	}
 	return out
 }
 
 // l97NoSecretNote is the fixed text before the no-secret answer in the note.
-const l97NoSecretNote = "Answer, IOS XE with the enable secret taken off (the secret is proved absent before and after each list's cells, the answers not kept; the control is the level-1 account with the secret back: the right one raises, a wrong one is refused). s-def-* is the device with no enable line and s-old-* is the list shipped until now: each has its own sentence here and does not move the row; s-new-* and s-newB-* do: "
+const l97NoSecretNote = "Answer, IOS XE with the enable secret taken off (the secret is proved absent before and after each list's cells, the answers not kept; the control is the level-1 account with the secret back: the right one raises, a wrong one is refused). s-def-* is the device with no enable line, s-defB-* the same partway through a new install (the whole console block on) and s-old-* the list shipped until now: each has its own sentence here and does not move the row; s-new-* and s-newB-* do. rm-* is the remedy: with the secret set again and the enable line still off, the level-1 account on the console must be refused a wrong secret and an empty answer and raised by the right one; it moves no row, but the note recommends setting a secret only if every rm-* cell passed: "
 
 // l97VerdictText is the row verdict line of the note. When any s-* cell opened, the line itself carries the warning, so it
 // is not read past in the cell list.
@@ -1430,12 +1549,18 @@ func l97VerdictText(g l97Grade, obs []l96Obs) string {
 	}
 	var opened []string
 	for i, o := range obs {
-		if strings.HasPrefix(o.ID, "s-") && i < len(g.Cells) && g.Cells[i].Outcome == "FAIL" {
+		if strings.HasPrefix(o.ID, "s-") && i < len(g.Cells) && g.Cells[i].Outcome == "FAIL" { // rm-* is the remedy, said below
 			opened = append(opened, o.ID)
 		}
 	}
 	if len(opened) > 0 {
-		verdict += ". WARNING: with no enable secret set, the console or SSH opened in: " + strings.Join(opened, ", ") + ". Set an enable secret first."
+		verdict += ". WARNING: with no enable secret set, the console or SSH opened in: " + strings.Join(opened, ", ") + "."
+		if l97RemedyHolds(obs, g.Cells) {
+			verdict += " Set an enable secret first."
+		}
+	}
+	if failed := l97RemedyFailed(obs, g.Cells); len(failed) > 0 {
+		verdict += ". WARNING: a secret does not close it (" + strings.Join(failed, ", ") + ")."
 	}
 	return verdict
 }

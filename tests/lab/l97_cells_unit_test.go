@@ -362,6 +362,7 @@ func noSecretCells() []l96Obs {
 			o.State, o.ConsoleLocal, o.RoutedBefore, o.RoutedAfter = "up", true, true, true
 		}
 	}
+	out = append(out, remedyCells()...)
 	return append(out, xeControl()...)
 }
 
