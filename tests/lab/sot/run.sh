@@ -192,18 +192,22 @@ echo "run.sh: status answered at $(date -u +%FT%TZ)" | tee -a "$log"
 # The worker reaches the recorder on the stack network's gateway.
 gw=$(docker network inspect "${project}_default" --format '{{(index .IPAM.Config 0).Gateway}}')
 if [ -n "${L99_VIEW_TOKEN:-}" ]; then
-	# Python reads the code, and the token in it, from stdin: neither is on a
-	# command line or in a file. Its output could quote the code, so only its
-	# exit status is kept.
-	if printf '%s\n' 'from django.contrib.auth import get_user_model' 'from nautobot.users.models import Token' \
-		'user = get_user_model().objects.create_user(username="port49-view")' \
-		"Token.objects.create(user=user, key=\"$L99_VIEW_TOKEN\", write_enabled=False)" |
-		dc exec -T nautobot nautobot-server shell -c 'import sys; exec(sys.stdin.read())' >/dev/null 2>&1; then
-		echo "run.sh: view-only user and token made" | tee -a "$log"
-	else
+	# The token goes in on stdin, so it is on no command line. The output could
+	# quote a value, so only view-user.py's own line is shown, or else the last
+	# exception's class. It is --command and not -c, which nautobot-server takes
+	# for its own configuration file.
+	code=0
+	printf '%s\n' "$L99_VIEW_TOKEN" | dc exec -T nautobot nautobot-server shell \
+		--command "$(cat "$root/tests/lab/sot/view-user.py")" >"$tmp/view-user.out" 2>"$tmp/view-user.err" || code=$?
+	said=$(grep -E '^view-user: [A-Za-z0-9 _.,;:()-]+$' "$tmp/view-user.out" | tail -1 || true)
+	if [ "$code" != 0 ] || [ "$said" != "view-user: made" ]; then
+		[ -n "$said" ] || said="nautobot-server shell gave no reason; the last exception: $(
+			grep -ohE '^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Exit|DoesNotExist)\b' "$tmp/view-user.out" "$tmp/view-user.err" | tail -1 || true)"
 		echo "run.sh: the view-only user or its token could not be made in Nautobot; nothing is recorded" | tee -a "$log"
+		echo "run.sh: exit status $code; $said" | tee -a "$log"
 		exit 1
 	fi
+	echo "run.sh: view-only user and token made" | tee -a "$log"
 fi
 rm -rf "$out"
 rc=0
