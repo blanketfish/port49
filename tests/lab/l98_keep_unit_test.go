@@ -45,6 +45,32 @@ func TestL98RecordsInWindow(t *testing.T) {
 	}
 }
 
+// The note's sentence about the window says what was kept and what was not, counts the kept records (no mint), and gives each
+// record's offset from the step's start, so a late record of the SSH login before it is not read as the console's.
+func TestL98WindowFact(t *testing.T) {
+	start := time.Date(2026, 12, 18, 10, 0, 30, 0, time.UTC)
+	recs := []map[string]any{
+		{"event": "mint", "ts": "2026-12-18T10:00:29Z"},
+		{"event": "authorize_session", "verdict": "deny", "reason": "store_unavailable", "ts": "2026-12-18T10:00:28.5Z"},
+		{"event": "redeem", "verdict": "permit", "reason": "ok", "ts": "2026-12-18T10:00:41Z"},
+	}
+	if n := l98CountKept(recs); n != 2 {
+		t.Errorf("kept %d", n)
+	}
+	got := l98WindowFact("dstop-console-error", start, recs, []string{"records", "console"}, []string{"port49d log"})
+	for _, want := range []string{"console step started at 10:00:30", "from 5 s before", "2 records", "-1.5s authorize_session deny store_unavailable", "+11.0s redeem permit ok", "kept: records, console", "not kept: port49d log"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "typed") || strings.Contains(got, "mint") {
+		t.Errorf("%q", got)
+	}
+	if got := l98WindowFact("x", start, nil, []string{"records"}, nil); strings.Contains(got, "not kept") || !strings.Contains(got, "0 records") {
+		t.Errorf("%q", got)
+	}
+}
+
 // What the harness does with a console step under ERROR, read from its source: the time typed, the window, the console's
 // words and port49d's own log are kept, and the cell's records are copied at the end of every cell.
 func TestL98HarnessKeepsTheWindowAndTheCellRecords(t *testing.T) {

@@ -827,16 +827,18 @@ func (v *l98Env) keepDir() (string, error) {
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// keepFile writes name into keepDir (0600). A failure is a fact in the note, never a halt: the copy is for questions asked
-// later.
-func (v *l98Env) keepFile(name string, data []byte) {
+// keepFile writes name into keepDir (0600) and says whether it did. A failure is a fact in the note, never a halt: the copy is
+// for questions asked later. A second run on the same platform and TMPDIR overwrites these files: copy them out between runs.
+func (v *l98Env) keepFile(name string, data []byte) bool {
 	dir, err := v.keepDir()
 	if err == nil {
 		err = os.WriteFile(filepath.Join(dir, name), data, 0o600)
 	}
 	if err != nil {
 		v.n.fact(fmt.Sprintf("The copy %s could not be kept: %v.", name, err))
+		return false
 	}
+	return true
 }
 
 // keepCellRecords copies the decision log as it stands when the cell ends, mint records left out, because the next deploy
@@ -853,14 +855,24 @@ func (v *l98Env) keepConsoleWindow(name string, at time.Time, errOff int64, cons
 		time.Sleep(d + time.Second)
 	}
 	recs := l98RecordsInWindow(v.l.recordsSince(0), at, l98ConsoleWindowBefore, l98ConsoleWindowAfter)
-	v.keepFile(name+"-records.jsonl", l98KeepRecords(recs))
+	var kept, notKept []string
+	note := func(what string, ok bool) {
+		if ok {
+			kept = append(kept, what)
+		} else {
+			notKept = append(notKept, what)
+		}
+	}
+	note("port49 records", v.keepFile(name+"-records.jsonl", l98KeepRecords(recs)))
 	var own []byte
-	if raw, err := os.ReadFile(v.l.errPath); err == nil && errOff >= 0 && errOff <= int64(len(raw)) {
+	raw, rerr := os.ReadFile(v.l.errPath)
+	readable := rerr == nil && errOff >= 0 && errOff <= int64(len(raw))
+	if readable {
 		own = raw[errOff:]
 	}
-	v.keepFile(name+"-port49d.log", own)
-	v.keepFile(name+"-console.txt", []byte(console))
-	v.n.fact(fmt.Sprintf("Dstop, %s: typed at %s; port49 records from 5 s before to 60 s after (%d), port49d's own log and the console's words are kept in the run's private folder.", name, at.UTC().Format("15:04:05"), len(recs)))
+	note("port49d's own log", readable && v.keepFile(name+"-port49d.log", own))
+	note("the console's words", v.keepFile(name+"-console.txt", []byte(console)))
+	v.n.fact(l98WindowFact(name, at, recs, kept, notKept) + " The files are in the run's private folder; a second run on this platform overwrites them.")
 }
 
 // skip is a cell that could not run.
