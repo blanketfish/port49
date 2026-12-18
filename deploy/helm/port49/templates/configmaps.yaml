@@ -105,10 +105,14 @@ key: a process reads them only when it starts, while it reads the policy and the
 those two without the check against the ones in force (spec decision 54 ruling 9).
 */}}
 {{- define "port49.port49dYaml" -}}
-{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d) -}}
+{{- $c := mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d -}}
+{{- include "port49.inventoryOneSource" (dict "name" "port49d" "config" $c) -}}
+{{- toYaml $c -}}
 {{- end }}
 {{- define "port49.brokerYaml" -}}
-{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker) -}}
+{{- $c := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker -}}
+{{- include "port49.inventoryOneSource" (dict "name" "broker" "config" $c) -}}
+{{- toYaml $c -}}
 {{- end }}
 {{- define "port49.inventoryYaml" -}}
 {{- toYaml (mustMergeOverwrite (fromYaml (include "port49.inventoryConfig" .)) (index .Values.config "inventory" | default dict)) -}}

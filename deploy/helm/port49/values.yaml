@@ -134,6 +134,9 @@ inventoryService:
   # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
   # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.
   backupSigningPublicKey: ""
+  # Where port49d and the brokers ask the service. Empty is https://<release>-inventory.<namespace>.svc:8443. Set it if the
+  # service needs another name, because the private key of its certificate leaked.
+  url: ""
   resources: {}
   state: {size: 1Gi, storageClassName: ""}
 
