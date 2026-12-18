@@ -207,12 +207,12 @@ func TestAnEmptyInventoryIsAWarning(t *testing.T) {
 			"the inventory service's bundle 3 lists no devices, so port49d refuses every device that connects. Check the " +
 				"source port49-inventory reads"},
 	} {
-		if got := configWarnings(c.cfg, nil, c.from); len(got) != 1 || got[0] != c.want {
+		if got := configWarnings(c.cfg, nil, c.from, time.Now()); len(got) != 1 || got[0] != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
 	}
 	// An inventory not read yet is not an empty one.
-	if got := configWarnings(config.Config{}, nil, ""); len(got) != 0 {
+	if got := configWarnings(config.Config{}, nil, "", time.Now()); len(got) != 0 {
 		t.Errorf("an inventory not read: %q", got)
 	}
 }

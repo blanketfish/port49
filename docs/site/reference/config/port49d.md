@@ -38,11 +38,12 @@ It makes the start's own offline checks: the config, the inventory, the policy, 
 port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
+port49d check-config: not checked (needs the running service): its open-file limit, its HTTPS_PROXY, the revocation lists it saved, and what changed since its last run
 port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
-port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each refusal above
+port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 ```
 
-A clean tree ends `0 refusals, N not checked; the offline checks pass`. A `warning:` line is a fault the start goes on with, such as an expired certificate, an empty inventory or an unknown platform, in the words the start uses; with warnings and no refusal the total ends `0 refusals, 1 warning, N not checked; a start would go on: read each warning above`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
+A clean tree ends `0 refusals, N not checked; the offline checks pass`. A `warning:` line is a fault the start goes on with, in the words the start uses: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify. A `notice:` line is advice that refuses nobody, such as an accepted key version with no `retire_after`. With warnings and no refusal the total ends `0 refusals, 1 warning, N not checked; a start would go on: read each warning above`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
 
 Run as root, the check refuses and prints the `sudo -u` line to run instead, because the owner and group of each file are judged by who runs it. Pass `--as-root` for a port49d that runs as root.
 
@@ -53,7 +54,7 @@ What the check cannot see, because it reads no secret:
 - a device key file that holds only a newline (`\n` or `\r\n`); an encryption key file of one newline is refused, in different words from the start's
 - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
-The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
+If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
 
 ## Top-level keys
 

@@ -109,6 +109,33 @@ func certStatusConfig(cs config.CertificateStatusConfig, anchors []*x509.Certifi
 	return out, nil
 }
 
+// brokerStatusConfig is broker.certificate_status checked against the
+// broker's anchors: what a start refuses of it.
+func brokerStatusConfig(cfg config.Config, anchors []namedAnchor) (certstatus.Config, error) {
+	ccfg, err := certStatusConfig(*cfg.Broker.CertificateStatus, certsOf(anchors), brokerStateDir(cfg),
+		"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+	if err != nil {
+		return ccfg, fmt.Errorf("broker.certificate_status.%w", err)
+	}
+	return ccfg, nil
+}
+
+// coverLines is what the start says of each anchor, and each CA under one,
+// whose certificates' status nothing configured can establish.
+func coverLines(anchors []namedAnchor, ccfg certstatus.Config, onUnavailable string) []string {
+	var out []string
+	for _, a := range anchors {
+		if line := anchorCoverLine(a, ccfg, onUnavailable); line != "" {
+			out = append(out, line)
+			continue
+		}
+		for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
+			out = append(out, intermediateCoverLine(subject, onUnavailable))
+		}
+	}
+	return out
+}
+
 // readIssuerFile reads one PEM certificate, and nothing else, from a regular
 // file. It is opened non-blocking, so a named pipe in its place is refused
 // rather than hanging the start. An error never repeats the file's bytes.

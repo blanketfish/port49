@@ -71,6 +71,23 @@ func policyEnv(cfg config.Config) policy.Env {
 	return env
 }
 
+// sayUnmappedGroups names the group: and machine_group: subjects no directory
+// here maps anyone to.
+func sayUnmappedGroups(w io.Writer, proc string, cfg config.Config, pol *policy.Policy) {
+	if cfg.Broker == nil {
+		return
+	}
+	d := cfg.Broker.Directory
+	if gs := pol.GroupSubjects(); d == nil && len(gs) > 0 {
+		fmt.Fprintf(w, "%s: policy: %d group subjects (%s) mint for no one: no broker.directory is configured\n",
+			proc, len(gs), strings.Join(gs, ", "))
+	}
+	if gs := pol.MachineGroupSubjects(); (d == nil || d.Workload == nil) && len(gs) > 0 {
+		fmt.Fprintf(w, "%s: policy: %d machine_group subjects (%s) mint for no one: no "+
+			"broker.identity.machines[].directory is configured\n", proc, len(gs), strings.Join(gs, ", "))
+	}
+}
+
 // announceDirectory is the start's directory lines (What the operator sees).
 // A server is named by its label, and a credential by the key that holds it,
 // never by its value.
@@ -79,21 +96,8 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		return
 	}
 	d := cfg.Broker.Directory
-	machineGroups := func() {
-		if d != nil && d.Workload != nil {
-			return
-		}
-		if gs := pol.MachineGroupSubjects(); len(gs) > 0 {
-			fmt.Fprintf(w, "%s: policy: %d machine_group subjects (%s) mint for no one: no "+
-				"broker.identity.machines[].directory is configured\n", proc, len(gs), strings.Join(gs, ", "))
-		}
-	}
 	if d == nil {
-		if gs := pol.GroupSubjects(); len(gs) > 0 {
-			fmt.Fprintf(w, "%s: policy: %d group subjects (%s) mint for no one: no broker.directory is configured\n",
-				proc, len(gs), strings.Join(gs, ", "))
-		}
-		machineGroups()
+		sayUnmappedGroups(w, proc, cfg, pol)
 		return
 	}
 	var servers []string
@@ -126,7 +130,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 	fmt.Fprintf(w, "%s: directory: grace %s; pre-warm %s; the scheduled refresh every %s stamps refreshed_at "+
 		"(session.staleness_ceiling denies a session past it)\n", proc, d.Grace, every(d.PrewarmInterval),
 		cfg.Broker.RefreshInterval)
-	machineGroups()
+	sayUnmappedGroups(w, proc, cfg, pol)
 	if wm := d.Workload; wm != nil {
 		// Ruling Q2's cost (pre-flight I-4): every workload of the verifier,
 		// identity-only ones included, needs its entry, and an outage stops it.

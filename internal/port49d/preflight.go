@@ -11,7 +11,6 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/keyset"
-	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -29,9 +28,10 @@ type startInputs struct {
 type tlsRead struct {
 	files tlsFiles
 	sum   [32]byte
-	// The server certificate and client_ca_file's CAs, in check mode alone: the listener parses its own.
-	leaf    *x509.Certificate
-	anchors []*x509.Certificate
+	// The server certificate, client_ca_file's CAs and intermediates_file's, in check mode alone: the listener
+	// parses its own.
+	leaf            *x509.Certificate
+	anchors, inters []*x509.Certificate
 }
 
 // brokerFiles is the broker's server pair and trust anchors. In check mode cert is zero.
@@ -40,6 +40,18 @@ type brokerFiles struct {
 	leaf     *x509.Certificate // the server certificate, nil in check mode when it was refused
 	human    namedAnchor       // its cert nil for a broker with no x509 verifier
 	workload *namedAnchor      // nil without broker.identity.machines[].trust_anchor_file
+}
+
+// anchors are the CAs the broker checks certificates against: people's, then workloads'.
+func (f *brokerFiles) anchors() []namedAnchor {
+	var out []namedAnchor
+	if f.human.cert != nil {
+		out = append(out, f.human)
+	}
+	if f.workload != nil {
+		out = append(out, *f.workload)
+	}
+	return out
 }
 
 // readBrokerFiles is the broker's TLS pair and anchor reads, with the refusals and wraps buildBroker has
@@ -130,15 +142,12 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 		}
 	}
 	if !check {
-		warnings := configWarnings(cfg, in.pol, inventoryFrom)
+		warnings := configWarnings(cfg, in.pol, inventoryFrom, time.Now())
 		if in.pol == nil || cfg.Role == config.RoleBroker {
 			// With a policy port49d says these as it writes their records (genericRecorder).
 			warnings = append(warnings, platformWarnings(cfg, in.pol)...)
 		}
 		for _, w := range warnings {
-			if in.pol != nil {
-				w = platform.RedactQuoted(in.pol.Redactions(), w)
-			}
 			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 		}
 	}
@@ -177,12 +186,12 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 	if tc := cfg.TLSListener; tc != nil {
 		files, sum, err := readTLSFiles(*tc, check)
 		var leaf *x509.Certificate
-		var anchors []*x509.Certificate
+		var anchors, inters []*x509.Certificate
 		if err == nil && check {
 			if leaf, err = keyfile.Leaf(files.cert); err != nil {
 				err = tlsPairFault(*tc, err)
 			} else {
-				anchors, _, err = trustOf(*tc, files) // the error names the file it is about
+				anchors, inters, err = trustOf(*tc, files) // the error names the file it is about
 			}
 		}
 		if err != nil {
@@ -191,7 +200,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			}
 			errs = append(errs, err)
 		} else {
-			in.tls = &tlsRead{files: files, sum: sum, leaf: leaf, anchors: anchors}
+			in.tls = &tlsRead{files: files, sum: sum, leaf: leaf, anchors: anchors, inters: inters}
 		}
 	}
 	return in, errs

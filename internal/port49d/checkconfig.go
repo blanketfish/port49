@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/blanketfish/port49/internal/directory"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/secretref"
 )
 
@@ -50,12 +52,12 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	res := secretref.NewChecking()
 	cfg, err := config.LoadWith(cfgPath, role, res)
 	var refusals []error
-	var warnings []string
+	var lines []startLine
 	var noCopy bool
 	if err != nil {
 		refusals = append(refusals, err)
 	} else {
-		refusals, warnings, noCopy = checkStages(cfg)
+		refusals, lines, noCopy = checkStages(cfg)
 	}
 	for _, err := range refusals {
 		fmt.Fprintf(out, "%s: %s\n", bin, err)
@@ -65,11 +67,20 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 		not = notChecked(cfg, noCopy)
 		// Not a refusal: a start goes on without the roots, but says admin calls are refused.
 		if w := attestationRootsWarning(cfg); w != "" {
-			warnings = append(warnings, w+"; this does not stop the broker starting")
+			lines = append(lines, startLine{text: w + "; this does not stop the broker starting"})
 		}
 	}
-	for _, w := range warnings {
-		fmt.Fprintf(out, "%s check-config: warning: %s\n", bin, w)
+	warnings := 0
+	for _, l := range lines {
+		if !l.notice {
+			warnings++
+			fmt.Fprintf(out, "%s check-config: warning: %s\n", bin, l.text)
+		}
+	}
+	for _, l := range lines {
+		if l.notice {
+			fmt.Fprintf(out, "%s check-config: notice: %s\n", bin, l.text)
+		}
 	}
 	for _, l := range not {
 		fmt.Fprintf(out, "%s check-config: not checked (%s\n", bin, l)
@@ -82,8 +93,8 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	}
 	n := len(refusals)
 	total, verdict := count(n, "refusal"), "the offline checks pass"
-	if len(warnings) > 0 {
-		total += ", " + count(len(warnings), "warning")
+	if warnings > 0 {
+		total += ", " + count(warnings, "warning")
 		verdict = "a start would go on: read each warning above"
 	}
 	if n > 0 {
@@ -94,9 +105,9 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 }
 
 // checkStages is what runs after a config that loads: the inventory (a fault ends the stages), then the
-// independent checks, each fault reported. warnings are the faults a start goes on with, in its words. noCopy
-// is an inventory service with no persisted copy.
-func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy bool) {
+// independent checks, each fault reported. lines are what a start says and goes on, in its words. noCopy is an
+// inventory service with no persisted copy.
+func checkStages(cfg config.Config) (errs []error, lines []startLine, noCopy bool) {
 	inventoryFrom := "inventory_file " + cfg.InventoryFile
 	if svc := cfg.InventoryService; svc == nil {
 		if cfg.Policy != nil {
@@ -151,16 +162,23 @@ func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy boo
 	if noCopy {
 		inventoryFrom = "" // nothing read, which is no empty inventory
 	}
-	// A policy that did not load is a refusal, and what it defines is not known.
-	if in.pol != nil || cfg.Policy == nil {
-		warnings = append(configWarnings(cfg, in.pol, inventoryFrom), platformWarnings(cfg, in.pol)...)
-	}
 	if in.broker != nil {
-		warnings = append(warnings, brokerWarnings(cfg.Broker, in.broker, now)...)
+		if cs := cfg.Broker.CertificateStatus; cs != nil && !cs.Disabled {
+			if _, err := brokerStatusConfig(cfg, in.broker.anchors()); err != nil {
+				errs = append(errs, err)
+			}
+		}
 	}
 	if in.tls != nil {
-		warnings = append(warnings, tlsWarnings(*cfg.TLSListener, in.tls.leaf, in.tls.anchors, now)...)
+		if cs := cfg.TLSListener.CertificateStatus; cs != nil && !cs.Disabled {
+			if _, err := tlsStatusConfig(*cs, append(slices.Clone(in.tls.anchors), in.tls.inters...), ""); err != nil {
+				errs = append(errs, err)
+			}
+		}
 	}
+	var set *oidc.Set
+	oidcOK := true
+	var identityLines []startLine
 	if cfg.Broker != nil {
 		if d := cfg.Broker.Directory; d != nil {
 			err := directory.CheckCredentials(d.Bind, func(ref string) error {
@@ -170,11 +188,17 @@ func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy boo
 				errs = append(errs, fmt.Errorf("config: %w", err))
 			}
 		}
-		if _, err := openOIDC(cfg, brokerStateDir(cfg), m, func(string, ...any) {}); err != nil {
+		var err error
+		if set, err = openOIDC(cfg, brokerStateDir(cfg), m, func(format string, args ...any) {
+			// Keys kept from the last run are restored, or why they aren't.
+			l := fmt.Sprintf(format, args...)
+			identityLines = append(identityLines, startLine{l, strings.Contains(l, ": restored ")})
+		}); err != nil {
 			errs = append(errs, err)
+			oidcOK = false
 		}
 	}
-	return errs, warnings, noCopy
+	return errs, append(offlineLines(cfg, in, inventoryFrom, set, oidcOK, m, now), identityLines...), noCopy
 }
 
 // notChecked is the not-checked lines, each without its "<bin> check-config: not checked (" lead, in the order
@@ -202,6 +226,8 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 	if cfg.Broker != nil && cfg.Broker.Identity != nil && cfg.Broker.Identity.Issuance != nil {
 		l = append(l, "reads the CA's private key): the issuing CA. A start logs any problem with it and starts anyway")
 	}
+	l = append(l, "needs the running service): its open-file limit, its HTTPS_PROXY, the revocation lists it saved, and "+
+		"what changed since its last run")
 	binds := []string{"metrics_listen " + cfg.MetricsListen}
 	if cfg.Listen != "" && cfg.Role == config.RoleDaemon {
 		binds = append(binds, "listen "+cfg.Listen)

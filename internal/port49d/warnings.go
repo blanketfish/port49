@@ -20,7 +20,7 @@ import (
 // configWarnings is what port49d.yaml or port49-broker.yaml, the policy and the inventory say together that the
 // operator can't have meant. pol is nil with no policy; inventoryFrom names where cfg.Inventory came from, ""
 // for one not read yet.
-func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string) []string {
+func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string, now time.Time) []string {
 	var out []string
 	if inventoryFrom != "" && len(cfg.Inventory.Devices) == 0 {
 		w := inventoryFrom + " lists no devices, so port49d refuses every device that connects. "

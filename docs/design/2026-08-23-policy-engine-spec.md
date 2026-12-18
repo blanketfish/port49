@@ -6931,8 +6931,11 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 
 **Warnings at a start.** A fault a start goes on with is one line on stderr, and `check-config` prints the
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
-them, and with no refusal it ends `a start would go on: read each warning above`. The set is closed: add a
-row here before the code.
+them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
+nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
+inventory file) is `<process> check-config: notice: ...` and is not counted. The set is closed: add a row here
+before the code. What a start says and the check leaves out is the settings said back, what was opened, and
+what needs the store, the network, a secret or the last run, which the "not checked" lines name.
 
 | Fault | What it means |
 |---|---|
@@ -6945,7 +6948,20 @@ row here before the code.
 | the inventory has a platform port49 has no adapter for, with a policy or without | its devices may be refused (§8, "Unknown platforms"); one line per platform with its count, the one near name if there is one, and no device's name |
 | `per_login_mfa.idp_mfa` is set and the policy has no `per_login_mfa` at any level | nobody is asked for a second factor (§5.1.5) |
 
-A certificate file with no certificate in it, or one that does not parse, is a refusal in both.
+| a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
+| a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |
+| a device is quarantined, one with no platform included | its mints are refused `device_quarantined` (§10) |
+| admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
+| a device's transport has no listener here | its connections are declined `transport_mismatch` |
+| compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
+| group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
+| no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
+| `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
+| the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
+| a `lab:` block | never in production |
+
+A certificate file with no certificate in it, one that does not parse, and a `certificate_status` whose issuer
+file a start refuses are refusals in both.
 
 **`port49 refresh`** re-authenticates the session the agent holds and extends every live context the
 policy in force still grants (§5.6). The agent signs the broker's nonce with the certificate's key

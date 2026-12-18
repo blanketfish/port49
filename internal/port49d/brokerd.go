@@ -782,10 +782,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 		brokerSay("broker: certificate status checking is disabled (broker.certificate_status.disabled): a " +
 			"certificate revoked at its CA keeps minting until `port49 revoke --cert`")
 	} else {
-		ccfg, err := certStatusConfig(*cs, certsOf(anchors), cfg.Broker.StateDir,
-			"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+		ccfg, err := brokerStatusConfig(cfg, anchors)
 		if err != nil {
-			return fmt.Errorf("broker.certificate_status.%w", err)
+			return err
 		}
 		checker = certstatus.New(ccfg, time.Now, m,
 			func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
@@ -793,14 +792,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 		for _, err := range checker.LoadPersisted() {
 			brokerSay("broker: certificate status: %s", briefLine(err, 300))
 		}
-		for _, a := range anchors {
-			if line := anchorCoverLine(a, ccfg, cs.OnUnavailable); line != "" {
-				brokerSay("%s", line)
-				continue
-			}
-			for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
-				brokerSay("%s", intermediateCoverLine(subject, cs.OnUnavailable))
-			}
+		for _, line := range coverLines(anchors, ccfg, cs.OnUnavailable) {
+			brokerSay("%s", line)
 		}
 		brk.CertStatus, brk.OnUnavailable = checker, cs.OnUnavailable
 	}

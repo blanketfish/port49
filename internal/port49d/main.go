@@ -27,7 +27,6 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -618,45 +617,55 @@ func (q quotesCut) Error() string {
 // expiry will bring on is said too, with when, while the device still mints.
 // Each line begins with proc, the process's name (procOf).
 func sayPolicy(proc string, pol *policy.Policy, now time.Time) {
+	for _, l := range policyLines(pol, now) {
+		fmt.Fprintf(stderr, "%s: %s\n", proc, l.text)
+	}
+}
+
+// policyLines is sayPolicy's lines, for check-config too.
+func policyLines(pol *policy.Policy, now time.Time) []startLine {
+	var out []startLine
 	// Every line quotes the policy's own text, and stderr is a log: a rule's
 	// secret value is redacted in it (spec §5.8).
 	redact := pol.Redactions()
-	say := func(format string, args ...any) {
-		fmt.Fprintln(stderr, platform.RedactQuoted(redact, proc+": "+fmt.Sprintf(format, args...)))
+	add := func(notice bool, format string, args ...any) {
+		out = append(out, startLine{platform.RedactQuoted(redact, fmt.Sprintf(format, args...)), notice})
 	}
+	const fault, notice = false, true
 	for _, q := range pol.Quarantines(now) {
 		for _, e := range q.Entries {
 			msg := e.Message(now)
 			if e.Current(now) {
 				msg = "is " + msg
 			}
-			say("broker: device %s (%s) %s", q.Device, q.Platform, msg)
+			add(!e.Current(now), "broker: device %s (%s) %s", q.Device, q.Platform, msg)
 		}
 	}
 	// A deny term that matches any argument, because its platform may send
 	// what was typed and its abbreviations cannot be read, over-denies
 	// rather than refusing the device (spec §3 rule 4); say which.
 	for _, f := range pol.WidenedDenies() {
-		say("broker: %s", f.Message)
+		add(notice, "broker: %s", f.Message)
 	}
 	// A permit naming an interface joined never matches where the platform
 	// sends the name and the index apart (spec §3 rule 5); say which.
 	for _, f := range pol.JoinedNamePermits() {
-		say("broker: %s", f.Message)
+		add(fault, "broker: %s", f.Message)
 	}
 	// A rule with a value redaction hides is echoed redacted everywhere
 	// (spec §5.8); say which, in its redacted form.
 	for _, f := range pol.RuleSecretLiterals() {
-		say("broker: %s", f.Message)
+		add(notice, "broker: %s", f.Message)
 	}
 	// A device admission refuses is refused alone (spec §10): named, with
 	// why, so the line says what to fix.
 	for _, r := range pol.AdmissionRefusals() {
-		say("admission: device %s (%s) is refused: %s", r.Device.Name, r.Device.Platform, r.Refused)
+		add(fault, "admission: device %s (%s) is refused: %s", r.Device.Name, r.Device.Platform, r.Refused)
 	}
 	for _, n := range pol.Notices() {
-		say("policy: %s", n)
+		add(notice, "policy: %s", n)
 	}
+	return out
 }
 
 // liveAdmission is the policy in force's admission index, read at each
@@ -1213,12 +1222,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 				"(broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until "+
 				"`port49 revoke --cert`")
 		} else {
-			ccfg, err := certStatusConfig(*cs, certsOf(anchors), filepath.Dir(cfg.Broker.RevocationsFile),
-				"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+			ccfg, err := brokerStatusConfig(cfg, anchors)
 			if err != nil {
 				stopSpool()
 				<-spoolDone
-				return fmt.Errorf("broker.certificate_status.%w", err)
+				return err
 			}
 			checker = certstatus.New(ccfg, time.Now, m,
 				func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
@@ -1226,14 +1234,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			for _, err := range checker.LoadPersisted() {
 				fmt.Fprintf(stderr, "port49d: broker: certificate status: %s\n", briefLine(err, 300))
 			}
-			for _, a := range anchors {
-				if line := anchorCoverLine(a, ccfg, cs.OnUnavailable); line != "" {
-					fmt.Fprintf(stderr, "port49d: %s\n", line)
-					continue
-				}
-				for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
-					fmt.Fprintf(stderr, "port49d: %s\n", intermediateCoverLine(subject, cs.OnUnavailable))
-				}
+			for _, line := range coverLines(anchors, ccfg, cs.OnUnavailable) {
+				fmt.Fprintf(stderr, "port49d: %s\n", line)
 			}
 			brk.CertStatus, brk.OnUnavailable = checker, cs.OnUnavailable
 		}
