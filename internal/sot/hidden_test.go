@@ -320,8 +320,10 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 		src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
 		s.View.None = map[int][]string{2: {"platform"}}
 		s.View.Answer = answer
-		_, err := fetch(src)
-		want(t, name+": nothing is published yet", err, "leaf-002 has no platform, and port49 could not check", "no published inventory")
+		// At the first sync too, or a check that never works would keep port49 from starting.
+		if inv, err := src.Fetch(context.Background()); err != nil || len(inv.Devices) != 2 || len(inv.Withheld) != 1 {
+			t.Errorf("%s: nothing is published yet: %+v, %v", name, inv.Withheld, err)
+		}
 		src.PublishedAnywhere(published(1), true)
 		for range 2 { // leaf-002 is new, so it is left out
 			if inv, err := src.Fetch(context.Background()); len(inv.Devices) != 2 || err != nil || len(inv.Withheld) != 1 ||
@@ -335,7 +337,7 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 			t.Errorf("%s: said %d times: %s", name, n, out)
 		}
 		src.LastPublished([]admission.Device{{Name: "leaf-002", Platform: "arista_eos"}})
-		_, err = fetch(src)
+		_, err := fetch(src)
 		want(t, name+": a device that was served", err, "the platform of 1 device (leaf-002) is gone, and port49 could not check", name)
 		src.LastPublished([]admission.Device{{Name: "leaf-002"}})
 		if n, err := fetch(src); n != 3 || err != nil {

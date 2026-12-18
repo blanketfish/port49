@@ -203,8 +203,13 @@ devices on NetBox, at the first sync, or if port49 serves the device's name or a
 
 **If port49 can't check,** because NetBox or Nautobot doesn't answer that question, the sync goes on. New devices with an empty
 platform or attribute are left out until a check works, however many they are. Otherwise a deny that matches on the tenant
-could miss a device whose tenant is hidden. If such a device has the address of a device that port49 serves, or port49 has no
-inventory yet, the sync fails.
+could miss a device whose tenant is hidden. The sync fails if such a device has the address of a device that port49 serves, or
+if no device would be left.
+
+The log gives the reason, such as `HTTP 403`. If it doesn't go away, make sure that nothing between `port49-inventory` and
+NetBox or Nautobot blocks requests to `/api/dcim/devices/` and, for virtual machines,
+`/api/virtualization/virtual-machines/`. If you don't need an attribute such as `tenant`, you can leave it out of `map`, and
+port49 doesn't check it.
 
 port49 can't notice these, so check them after the first sync:
 

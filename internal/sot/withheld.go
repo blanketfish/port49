@@ -89,6 +89,9 @@ func (s *Source) addresses(p Profile, raw, rest map[string]any) []netip.Addr {
 
 // served is whether port49 serves the device now, by its name or under another one, and then at which address.
 func (f *fleet) served(name string, addresses []netip.Addr) (byName bool, at netip.Addr, as string) {
+	if f == nil {
+		return false, netip.Addr{}, ""
+	}
 	if f.names[name] {
 		return true, netip.Addr{}, name
 	}
@@ -170,13 +173,9 @@ func (s *Source) leaveUnchecked(p Profile, w wanted, raws []map[string]any, caus
 	if len(w.attrs) == 0 {
 		return nil // without an address nobody gets in
 	}
-	in := s.inForce()
+	in := s.inForce() // nil at the first sync: nothing is served yet, and a check that never works must not keep port49 from starting
 	end := fmt.Sprintf("port49 could not check whether the token may see it: %s. This sync changed nothing, and the next one tries again", cause)
 	for _, raw := range without(p, w, s.kept(p, raws)) {
-		if in == nil {
-			return fmt.Errorf("%s has no %s, and %s. port49 has no published inventory that says whether it served this %s before",
-				namesOf(p, []map[string]any{raw}), w.label, end, p.kind().one)
-		}
 		byName, at, as := in.served(str(raw["name"]), s.addresses(p, raw, nil))
 		if byName {
 			continue
@@ -237,6 +236,11 @@ func (l listing) judgeWithheld() error {
 		if w.Cause == "" {
 			hidden = append(hidden, w.Device.Name)
 		}
+	}
+	if len(hidden) == 0 && len(l.inv.Devices) == 0 && len(l.inv.Withheld) > 0 {
+		w := l.inv.Withheld[0]
+		return fmt.Errorf("no device is left, because port49 could not check whether the token may see the %s of any: %s. This sync changed "+
+			"nothing, and the next one tries again", strings.Join(w.Fields, " and "), w.Cause)
 	}
 	if len(hidden) == 0 || len(hidden) <= maxWithheld && len(l.inv.Devices) > 0 {
 		return nil

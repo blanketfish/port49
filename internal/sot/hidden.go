@@ -293,7 +293,10 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 		for _, d := range doubts {
 			if d.unsure {
 				nulls := without(p, d.w, s.within(p, d.w, raws))
-				if n, err := s.countNone(again, p, d.w, raws); err == nil && len(nulls) > n {
+				n, err := s.countNone(again, p, d.w, raws)
+				if err != nil {
+					broken[d.w.label] = err // a new device without it must not come in
+				} else if len(nulls) > n {
 					d.field.n = len(nulls) - n
 					found = append(found, d.field)
 				}

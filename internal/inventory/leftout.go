@@ -104,7 +104,7 @@ func (g unserved) withheldLine() string {
 	do := fmt.Sprintf("The token's user may not see every %s: in %s, widen the permission on %s so that it covers %s", strings.Join(w.Fields, " and "),
 		w.Product, permissions, map[bool]string{true: "this one", false: "these"}[n == 1])
 	if w.Cause != "" {
-		do = fmt.Sprintf("port49 checks again at each sync. If this goes on, look at why %s doesn't answer that check", w.Product)
+		do = fmt.Sprintf("port49 checks again at each sync. If this goes on, find out why %s doesn't answer port49's REST requests", w.Product)
 	}
 	named := firstOf(g.names)
 	if f := len(g.fresh); f > 0 {

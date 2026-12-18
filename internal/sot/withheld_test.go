@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/sot/sottest"
@@ -242,5 +243,62 @@ func TestTheLimitIsForBothLists(t *testing.T) {
 	}
 	if err := sameKept(l, listing{inv: admission.Inventory{Withheld: []admission.Withheld{w("vm-1")}}}); err == nil {
 		t.Error("the same name twice, and no error")
+	}
+}
+
+// The answers that can stay the same for good: a proxy or a token that doesn't allow the request, a release that doesn't know it, a login
+// page. The first sync leaves out what is empty and says why, so that port49 starts.
+func TestACheckThatNeverWorksDoesNotKeepPort49FromStarting(t *testing.T) {
+	answers := map[string]struct {
+		status     int
+		body, says string
+	}{
+		"token":    {403, `{"detail": "` + notAllowed + `"}`, "the token works, but its user lacks view permission on dcim.device"},
+		"proxy":    {403, "blocked", "HTTP 403"},
+		"release":  {400, "{}", "HTTP 400"},
+		"moved":    {302, "", "set url to where it points"},
+		"login":    {200, "<html>", "not the JSON asked for"},
+		"no count": {200, "{}", "gives no count"},
+	}
+	for name, c := range answers {
+		src, s, _ := source(t, "netbox-4", 4, "graphql", activeOnly)
+		src.PublishedAnywhere(nil, false)
+		s.View.None = map[int][]string{2: {"platform"}}
+		s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+			if !r.URL.Query().Has("platform_id") && !r.URL.Query().Has("id") {
+				return false
+			}
+			w.WriteHeader(c.status)
+			w.Write([]byte(c.body))
+			return true
+		}
+		if out := leftOut(t, name, src, 3); namesIn(out) != "leaf-002:platform" || !strings.Contains(out[0].Cause, c.says) {
+			t.Errorf("%s: %+v", name, out)
+		}
+	}
+	// With no device left there is nothing to start with.
+	l := listing{inv: admission.Inventory{Withheld: []admission.Withheld{{Fields: []string{"tenant"}, Cause: "HTTP 500"}}}}
+	want(t, "none left", l.judgeWithheld(), "no device is left", "may see the tenant of any: HTTP 500")
+}
+
+// The counts differ, the time runs out before the device is found, and the second count fails: it must not come in unchecked.
+func TestASecondCountThatFailsLetsNoNewDeviceIn(t *testing.T) {
+	old := checkTime
+	checkTime = 3 * time.Second // the count must fit, also on a slow machine with the race detector
+	defer func() { checkTime = old }()
+	src, s, _ := source(t, "netbox-4", 5, "graphql", activeOnly)
+	src.PublishedAnywhere(published(3), true)
+	s.View.None, s.View.Hidden = map[int][]string{4: {"platform"}}, hides("platform", 5)
+	counted := false
+	s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+		q := r.URL.Query()
+		if q.Has("platform_id") && counted {
+			return noAnswer(w, r)
+		}
+		counted = counted || q.Has("platform_id")
+		return q.Has("id") && hangs(r)
+	}
+	if out := leftOut(t, "recount", src, 3); namesIn(out) != "leaf-004:platform leaf-005:platform" || out[0].Cause == "" {
+		t.Errorf("%+v", out)
 	}
 }

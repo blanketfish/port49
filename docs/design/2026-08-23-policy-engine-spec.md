@@ -6042,7 +6042,7 @@ that itself fails (REST answers with an error, or takes more than 30 s or a quar
 `sync_timeout` leaves) fails the sync only if a device in the bundle in force would lose its value
 or be dropped by the filter, or if no device has a platform or none an address; otherwise the sync
 goes on and one line says so. A device that isn't in the bundle in force and has no value in a field that fills the platform or an attribute is then left out, with no
-limit, and counts in the same gauge: a deny that matches on the field would miss it. If it has the address of a published device, or no bundle is in force, the sync fails. Where no device has an interface address, the product's own 403 on
+limit, and counts in the same gauge: a deny that matches on the field would miss it. That holds at the first sync too, so that a check that never works doesn't keep port49 from starting. If it has the address of a published device, or no device of the source is left, the sync fails. Where no device has an interface address, the product's own 403 on
 that list is a missing permission. A 200 with an empty list fails the sync if this process read
 interface addresses before, or if no device has an address and the bundle in force gives one;
 otherwise it is said as "can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its
