@@ -3939,6 +3939,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_crypt_context_open_failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_crypt_context_open_failures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_crypt_token_open_failures" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5266,6 +5277,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_crypt_context_open_failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_crypt_context_open_failures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_crypt_token_open_failures" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5942,7 +5964,8 @@ took effect".</p>
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 <code>port49_store_health_failures_close</code> the listeners reopen by themselves once the store answers. For
-<code>port49_crypt_store_key_unknown</code>, fix the key window (a mis-set <code>PORT49_ENC_V1</code>) before anything else.</p>
+<code>port49_crypt_store_key_unknown</code> and <code>port49_crypt_context_open_failures</code>, compare <code>encryption.current</code> on every
+port49 process before you change a key (a mis-set <code>PORT49_ENC_V1</code> is one cause).</p>
 <p><strong>Don't:</strong> restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
 only up to <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>. Don't alert on or probe <code>/readyz</code> for store health. Don't point a new
 key at an old store: give a new key a new id.</p>
@@ -6154,7 +6177,7 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> A standing condition of the inventory, not an incident; the start line names the platforms and counts.</p>
 <h3 id="port49_context_refreshes_failed">port49_context_refreshes_failed<a class="headerlink" href="#port49_context_refreshes_failed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, set that key as <code>encryption.previous</code> and restart.</p>
+<p>port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, first compare <code>encryption.current</code> on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as <code>encryption.current</code> and the other as <code>encryption.previous</code>. Restart each process you change.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_context_refreshes_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">failed</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A login context a policy refresh could not carry onto the policy in force: counted <code>failed</code> in <code>port49_context_refreshes_total</code></p>
@@ -6252,14 +6275,21 @@ defragment as etcd's documentation describes, before it reaches its quota. For a
 <p><strong>Why this threshold:</strong> Thirty days is the stated lead time.</p>
 <h3 id="port49_crypt_store_key_unknown">port49_crypt_store_key_unknown<a class="headerlink" href="#port49_crypt_store_key_unknown" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none.</p>
-<p>port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as <code>encryption.previous</code> and restart, or correct <code>PORT49_ENC_V1</code> if the key comes from there. Never give a new key an old key's id.</p>
+<p>This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare <code>encryption.current</code> on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in <code>PORT49_ENC_V1</code>, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as <code>encryption.current</code> and the other as <code>encryption.previous</code>. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">port49_crypt_store_key_unknown</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
-<p><strong>Source:</strong> port49d started on a store written under a key its encryption window does not hold: <code>port49_crypt_store_key_unknown</code> at 1</p>
-<p><strong>Why this threshold:</strong> Records written under the missing key cannot open; fix the key and start again.</p>
+<p><strong>Source:</strong> The store's current encryption key is one this port49d or port49-broker does not hold, at its start or changed while it runs: <code>port49_crypt_store_key_unknown</code> at 1</p>
+<p><strong>Why this threshold:</strong> Sessions saved under the missing key are being refused. A key rotation done in order never raises it, and a store that does not answer leaves it as it was. A cleared page does not mean every session works. On port49d it clears by itself once the store's key is again one it holds, but sessions saved under the other key stay refused, and their users log in again. A broker that took over the store's upkeep without the key stays at 1 until that broker restarts; it may not be the one whose key was wrong. The page misses a process that already seals under a new key others lack, until a broker with that key takes over: <code>port49_crypt_context_open_failures</code> covers that.</p>
+<h3 id="port49_crypt_context_open_failures">port49_crypt_context_open_failures<a class="headerlink" href="#port49_crypt_context_open_failures" title="Permanent link">&para;</a></h3>
+<p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
+<p>This port49 process could not decrypt the saved record of an open session, so port49d refuses that session's commands, and a broker cannot bring the session up to date. Its log gives the cause. If the line says this process does not hold the key, compare <code>encryption.current</code> on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as <code>encryption.current</code> and the other as <code>encryption.previous</code>. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.</p>
+<div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_crypt_open_failures_total</span><span class="p">{</span><span class="nl">record</span><span class="o">=</span><span class="p">"</span><span class="s">context</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<p><strong>Source:</strong> An open session's record that would not decrypt: any increase of <code>port49_crypt_open_failures_total{record="context"}</code></p>
+<p><strong>Why this threshold:</strong> A ticket and not a page, because one altered record raises it too, and so do sessions left under a key a rotation retired too early. Those last clear as the sessions end. Where another process seals under a key this one lacks, it keeps firing as those sessions are used, and it is the only alert until a broker with that key takes over the store's upkeep.</p>
 <h3 id="port49_crypt_token_open_failures">port49_crypt_token_open_failures<a class="headerlink" href="#port49_crypt_token_open_failures" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none.</p>
-<p>port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with <a href="../commands/#port49-token"><code>port49 token</code></a>. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as <code>encryption.previous</code> again and restart, one replica at a time.</p>
+<p>port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with <a href="../commands/#port49-token"><code>port49 token</code></a>. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare <code>encryption.current</code> on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as <code>encryption.previous</code> again on every process. Restart each process you change, one replica at a time.</p>
 <div class="highlight"><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_crypt_open_failures_total</span><span class="p">{</span><span class="nl">record</span><span class="o">=</span><span class="p">"</span><span class="s">token</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <p><strong>Source:</strong> A stored token that would not decrypt: any increase of <code>port49_crypt_open_failures_total{record="token"}</code></p>

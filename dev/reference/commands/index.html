@@ -6162,7 +6162,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <p>Exit codes: 1 a finding a cron job should page on: a contradiction between what a device declares and what it did.</p>
 <h3 id="port49-keys-status">port49 keys status<a class="headerlink" href="#port49-keys-status" title="Permanent link">&para;</a></h3>
 <p>Show each key's versions and their roles, from the policy and decision logs.</p>
-<div class="highlight"><pre><span></span><code>port49 keys status --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
+<div class="highlight"><pre><span></span><code>port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
 </code></pre></div>
 <table>
 <thead>
@@ -6177,6 +6177,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td><code>--inventory</code></td>
 <td>string</td>
 <td>the inventory file the daemon admits from (inventory_file)</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>nothing</td>
+<td>print only the names of the devices to log in to once, one a line: each one whose key version the log does not settle; an empty list does not mean the rotation is done</td>
 </tr>
 <tr>
 <td><code>--policy</code></td>

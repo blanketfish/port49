@@ -4045,14 +4045,35 @@ leaving two replicas with two secrets for one version.</p>
 <p>A policy edit that removes a version or moves it to <code>retired</code> resets connections on it at their next packet, with no
 strike. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> reports an <code>accept</code> version with no <code>retire_after</code> as indefinitely accepted, which is what
 rotation exists to prevent.</p>
-<p>To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
-each device and the version it last presented:</p>
-<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>/var/log/port49/port49d.log
+<p>To see who is still on the old version, run this wherever you have the policy, the inventory and the logs. Pass every
+port49d's log, rotated files too, from before the rotation began. A log left out can hide a device that is still on the
+old version. The command stops at a compressed file, so unpack those first. Look for each device and the version it last
+presented:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>port49d-a.log<span class="w"> </span>port49d-a.log.1<span class="w"> </span>port49d-b.log
 </code></pre></div>
-<p>It infers the version from each device's latest validated login. If the log hides part of two devices' names and they read
-the same, it uses the device's address. If that doesn't settle it, the report lists devices that "cannot be told apart in
-the log" and keeps the older version counted as in use. Check each of those devices yourself before you retire the
-version.</p>
+<p>It infers the version from each device's latest validated login. A device marked <code>(not in the inventory)</code> was removed or
+renamed, and its old records are still in the logs you passed.</p>
+<p>If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
+the old one. A live log's last line is often half written, so run the report again first.</p>
+<p>For a large fleet, add <code>--list</code>. It prints only the devices to log in to once, one name a line, for a script to read:
+those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
+old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.</p>
+<details class="info">
+<summary>When the report can't tell which device a record is from</summary>
+<p>The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
+is in the log under its old name. The report then uses the device's address. Where that doesn't settle it, the
+version the record used counts as in use, and the report says why:</p>
+<ul>
+<li><code>cannot be told apart in the log</code>: any of the devices it lists may have sent it.</li>
+<li><code>logged from its address under another name</code>: the device was probably renamed.</li>
+<li><code>logged from an address that is not theirs in the inventory</code>: the device was probably renumbered.</li>
+<li><code>logged by a device that was since removed, or renamed and given a new address</code>: it could be any device the log
+  never shows under its present name, or one that was added, given an address or moved to another platform after the
+  record.</li>
+</ul>
+<p>Under each reason the report names the devices to log in to. Log in to each one once, then run the report again with
+the new log added. The report names ten at most; <code>--list</code> prints every one.</p>
+</details>
 <p>The same fact is the gauge
 <code>port49_key_version_devices{key_ref,version}</code>, and <code>port49_key_retirement_seconds</code> says how long is left. The alerts
 <a href="../../reference/alerts/#port49_key_retirement_within_7d">port49_key_retirement_within_7d</a> and
@@ -4130,11 +4151,29 @@ refuses a <code>previous</code> with no file, the same id, or the same file as <
 <p>A process whose keys lack the id the <a href="../../concepts/#glossary">directory store</a> currently holds refuses to start, naming
 the store and the id. See also <a href="../../operate/stores/#one-set-of-encryption-keys-everywhere">Stores</a>.</p>
 <details class="info">
-<summary>A process that starts without the session store's key</summary>
-<p>The start goes on: port49d (and <code>port49-broker</code>, in its own name) says so, sessions sealed under that key are
-denied <code>store_unavailable</code>, none is revoked, and <code>port49_crypt_store_key_unknown</code> is 1
-(<a href="../../reference/alerts/#port49_crypt_store_key_unknown">alert</a>). If the key was retired by mistake, set it as
-<code>previous</code> again and restart. Two store blocks reaching one etcd cluster at one prefix are refused.</p>
+<summary>A process without the session store's key</summary>
+<p>If port49d or <code>port49-broker</code> starts without the key the session store was last written with, the start goes on. If
+a broker changes the store's key to one a running process lacks, that process keeps running and notices within
+seconds. Either way it says so once, sessions sealed under that key are denied <code>store_unavailable</code>, none is revoked,
+and <code>port49_crypt_store_key_unknown</code> is 1 (<a href="../../reference/alerts/#port49_crypt_store_key_unknown">alert</a>).</p>
+<p>The three steps in order never cause this. Step 2 before step 1 is done everywhere does, and so does step 3 before
+step 2 is.</p>
+<p>The process that pages may be the one with the wrong key, so look before you add a key to it. Its log line names the
+store's key and its own. Compare its own with <code>encryption.current</code> on the other processes:</p>
+<ul>
+<li><strong>One process has a wrong key:</strong> correct it on that process and restart it. Do not add the other key as <code>previous</code>
+  there instead. That clears the page, and every other process still refuses the sessions it saves.</li>
+<li><strong>A rotation is under way, or step 3 came too early:</strong> give every process both keys, one as <code>current</code> and the other
+  as <code>previous</code>, and restart each one you change. Then go on from step 2.</li>
+</ul>
+<p>After you correct a key, port49d clears by itself. One <code>port49-broker</code> can keep paging: the one that took over the
+store's background work next, which may not be the one you corrected. Restart the broker that still pages. Sessions
+saved under the wrong key stay refused either way; their users log in again.</p>
+<p><strong>The page can miss one case:</strong> a standby broker or a port49d that already has the new key as <code>current</code>, while others
+do not hold it at all. The store doesn't name the new key until a broker that has it as <code>current</code> takes over. Until
+then the ticket <a href="../../reference/alerts/#port49_crypt_context_open_failures">port49_crypt_context_open_failures</a> fires
+on each process that refuses those sessions. Finish step 1 everywhere.</p>
+<p>Two store blocks reaching one etcd cluster at one prefix are refused.</p>
 </details>
 <h3 id="before-step-3">Before step 3<a class="headerlink" href="#before-step-3" title="Permanent link">&para;</a></h3>
 <p>Do not remove <code>previous</code> until every record sealed under the old key is gone or re-sealed. Second factors and pins are

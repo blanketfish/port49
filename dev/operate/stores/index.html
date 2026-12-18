@@ -4025,6 +4025,7 @@ was last written under. What happens when a process lacks the current id depends
 <li>With one shared store, the start goes on and <code>port49_crypt_store_key_unknown</code> is 1
   (<a href="../../reference/alerts/#port49_crypt_store_key_unknown">alert</a>).</li>
 </ul>
+<p>A process already running when the session store's key changes to one it lacks keeps running, and the same alert fires.</p>
 <p>The rotation steps, in every region and in order, are on
 <a href="../../admin/key-rotation/#the-encryption-key">Key rotation</a>.</p>
 <h2 id="a-cut-region-at-3am">A region loses the directory at 3am<a class="headerlink" href="#a-cut-region-at-3am" title="Permanent link">&para;</a></h2>
