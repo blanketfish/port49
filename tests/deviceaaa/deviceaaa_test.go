@@ -432,6 +432,17 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 		for _, f := range findings {
 			t.Errorf("line %d %q: %s", f.Line, f.Text, f.Says)
 		}
+		// The lines the adapter says a device must carry. A projected platform (Junos) gets its required lines
+		// from `port49 platform export --classes`, a file of its own, so its AAA reference is not held to them.
+		if !d.Projected() {
+			missing, err := platform.Missing(cfg, d.DeviceConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, l := range missing {
+				t.Errorf("the reference lacks the required line %q", l)
+			}
+		}
 		checked++
 	})
 	if checked < 4 {
