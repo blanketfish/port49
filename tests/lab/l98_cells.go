@@ -72,10 +72,10 @@ func l98Flatten(blocks []l98Block) []string {
 }
 
 // l98OrderD is the alternative order, as data: the position of a block is the index of the first pattern its first line
-// matches. Blocks with the same position keep the file's order. This is the order the file is pasted in, called "the shipped
-// order" in the note; the file's own order is not it. The probe (D against D2, 17.13) chose it: with the enable line after
-// the default login and exec lists, break-glass reaches level 15 over SSH at every stop. The stopping points L97 measured move
-// with it, so they are measured again before it ships. A block no pattern matches is an error, so a line added to the file
+// matches. Blocks with the same position keep the file's order. This is the order the file is pasted in, called "the new
+// order" in the note; the repository's file still has its own order, which cells C, B and A paste. A probe on 17.13 (this
+// order against the old one) chose it: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d
+// stopped. The stopping points L97 measured move with it, so they are measured again before it ships. A block no pattern matches is an error, so a line added to the file
 // shows up here and is not silently dropped.
 //
 // The order: the servers and the group; the console block; the login and exec lists; the enable line; accounting; the
@@ -812,7 +812,7 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	}
 	what := "every line was accepted and the config shows it"
 	if o.ID == "F" {
-		what = "the whole file, with its comments, was pasted in one write in the shipped order, and the config shows every line"
+		what = "the whole file, with its comments, was pasted in one write in the new order, and the config shows every line"
 	}
 	if o.ID == "A2" {
 		what = "every back-out line was accepted and reads back as gone"
@@ -933,7 +933,7 @@ type l98Stop struct {
 	Label string
 }
 
-// l98DStopPoints are the eight places a paste can stop in the shipped order, found by the lines themselves, so a file that
+// l98DStopPoints are the eight places a paste can stop in the new order, found by the lines themselves, so a file that
 // changes shows up as an error. The cells that use them (the console in three states, a wrong password, a level-1
 // account, a new SSH login at each) run in the stop-point pass.
 func l98DStopPoints(d []string) ([]l98Stop, error) {
@@ -1199,13 +1199,13 @@ func l98Answer(r l98Run, g l98Grade) string {
 		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}
 	if pass("D") {
-		out = append(out, "The shipped order finished with the router in the inventory from the start, a port49 user could log in, and the finished state held ("+byID["D"].How+"); where a paste can stop in it is measured separately.")
+		out = append(out, "The new order finished with the router in the inventory from the start, a port49 user could log in, and the finished state held ("+byID["D"].How+"); where a paste can stop in it is measured separately.")
 	}
 	switch {
 	case pass("F"):
-		out = append(out, "Pasting the whole file in the shipped order, comments included, in one write with the router in the inventory and port49d running, finished ("+byID["F"].How+").")
+		out = append(out, "Pasting the whole file in the new order, comments included, in one write with the router in the inventory and port49d running, finished ("+byID["F"].How+").")
 	case is("F", "FAIL"):
-		out = append(out, "Pasting the whole file in one write, with its comments, in the shipped order, with the router in the inventory and port49d running, did not finish cleanly: "+byID["F"].How+".")
+		out = append(out, "Pasting the whole file in one write, with its comments, in the new order, with the router in the inventory and port49d running, did not finish cleanly: "+byID["F"].How+".")
 	case is("F", l96NotMeasured):
 		out = append(out, "The one-write paste (F) is not measured ("+byID["F"].Why+").")
 	}

@@ -81,7 +81,7 @@ func TestL98OrderDKeepsEveryLineOfTheShippedFiles(t *testing.T) {
 		}
 	}
 	xe, _ := l98OrderDFor(l98Rendered(t, "cisco_iosxe"))
-	// The shipped order (the probe's D2): servers and group, console block, login and exec lists, enable line, accounting,
+	// The new order (the probe's D2): servers and group, console block, login and exec lists, enable line, accounting,
 	// commands 1 and 7, config-commands.
 	order := []string{"tacacs server port49-1", "aaa group server tacacs+ port49", "aaa authentication login CONSOLE", "aaa authorization console",
 		"aaa authentication login default", "aaa authorization exec default", "aaa authentication enable default", "aaa accounting exec",
@@ -350,7 +350,7 @@ func TestGradeL98RowAndAnswer(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 	ans := l98Answer(r, g)
-	for _, want := range []string{"Paste first, then add the router to the inventory", "paste the whole file again", "The shipped order finished"} {
+	for _, want := range []string{"Paste first, then add the router to the inventory", "paste the whole file again", "The new order finished"} {
 		if !strings.Contains(ans, want) {
 			t.Errorf("the answer lacks %q: %s", want, ans)
 		}

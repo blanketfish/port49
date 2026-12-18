@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -111,7 +112,7 @@ func TestGradeL98DFromTheRealFilesNeedsNoRecordBeforeTheLastLine(t *testing.T) {
 		if c := gradeL98Cell(o, r); c.Outcome != "PASS" {
 			t.Errorf("%s: a clean D with no per-line records: %+v", tc.sel, c)
 		}
-		// The shipped order has lines after the top command line, and each of them needs port49's record.
+		// The new order has lines after the top command line, and each of them needs port49's record.
 		a := linesObs("B", lines, "in")
 		if !l98MissingRecord(a) {
 			t.Errorf("%s: the file's own order has accounting after `commands`; with no record the router may have answered by itself", tc.sel)
@@ -255,11 +256,11 @@ func TestL98AnswerSaysOnlyWhatTheCellsShow(t *testing.T) {
 		a, a1, b1, d string
 		has, hasNot  []string
 	}{
-		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "paste the whole file again", "The shipped order"}, nil},
+		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "paste the whole file again", "The new order"}, nil},
 		{"A not measured says nothing of the paste", l96NotMeasured, "", "", "", []string{"A is not measured"}, []string{"does not finish", "Only the control"}},
 		{"A fails", "FAIL", "", "", "", []string{"does not finish", "order must change"}, nil},
 		{"A passes, A1 fails", "PASS", "FAIL", "", "", []string{"once the router is added"}, []string{"Paste first, then add"}},
-		{"only the control passed, but D did too", "FAIL", "", "", "PASS", []string{"The shipped order"}, []string{"Only the control passed"}},
+		{"only the control passed, but D did too", "FAIL", "", "", "PASS", []string{"The new order"}, []string{"Only the control passed"}},
 		{"B1 not needed", "PASS", "PASS", "NOT NEEDED", "", []string{"was not refused"}, []string{"Take the router out"}},
 	} {
 		r, g := mk(tc.a, tc.a1, tc.b1, tc.d)
@@ -546,7 +547,31 @@ func TestGradeL98EOSStopIsObserved(t *testing.T) {
 // ---------------------------------------------------------------------------------------------------------------------
 // D's stopping points, as data
 
-func TestL98DStopPointsAreTheEightOfTheShippedOrder(t *testing.T) {
+// The note calls the order of cells D, Dstop and F "the new order": the repository's file still has its own order, and cells C,
+// B and A paste that. It says so once, and it never says a probe of three stops showed break-glass reaching 15 "at every stop".
+func TestL98NoteNamesTheNewOrderAndClaimsOnlyWhatTheProbeSaw(t *testing.T) {
+	for _, name := range []string{"l98_test.go", "l98_cells.go"} {
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(raw)
+		if strings.Contains(strings.ToLower(src), "shipped order") {
+			t.Errorf("%s still calls the order \"the shipped order\"", name)
+		}
+		if strings.Contains(src, "at every stop") {
+			t.Errorf("%s claims more than the probe saw", name)
+		}
+	}
+	raw, _ := os.ReadFile("l98_test.go")
+	for _, want := range []string{"cells C, B and A paste the file in its own order", "D, Dstop and F paste the same lines in the new order", "break-glass could reach level 15 over SSH with port49d stopped"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the opening fact lacks %q", want)
+		}
+	}
+}
+
+func TestL98DStopPointsAreTheEightOfTheNewOrder(t *testing.T) {
 	d, err := l98OrderDFor(l98Rendered(t, "cisco_iosxe"))
 	if err != nil {
 		t.Fatal(err)
