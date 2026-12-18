@@ -140,7 +140,7 @@ list and the position.
 | <a id="grants-subject"></a>`grants.[].subject` | string | The subject that gets the roles. Must be declared. |
 | <a id="grants-scope"></a>`grants.[].scope` | string | The scope the grant applies in. Must be declared. |
 | <a id="grants-roles"></a>`grants.[].roles` | list of string | The roles granted, at least one, each declared and listed once. Two grants with the same subject, scope and roles are refused: merge them. |
-| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string | The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`. |
+| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string | The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`. |
 | <a id="grants-expires"></a>`grants.[].expires` | string | When the grant stops matching: a date (`2026-12-01`, the start of that day, UTC) or an RFC 3339 time. |
 | <a id="grants-attributes"></a>`grants.[].attributes` | map of list of string | Per platform (or `all`), attribute strings the grant adds to the reply. The same limits as for a role's `attributes`. |
 
