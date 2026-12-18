@@ -471,7 +471,8 @@ func (s *Syncer) Restore(ctx context.Context) error {
 		// decision 30).
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is signed by another key than the signing key %s. The first sync that "+
 			"works signs the inventory with the new key. Until then, keep the old key in every verify_key_files, or port49d "+
-			"refuses the inventory\n", best.Doc.Sequence, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
+			"refuses the inventory. If you restored state_dir from a backup, don't add the old key to port49d again: it keeps "+
+			"its own inventory until then\n", best.Doc.Sequence, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
 	}
 	s.mirror(ctx) // a mirror behind the state is brought level at once (M7)
 	return nil
@@ -736,9 +737,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	s.publish(p)
 	if rotated {
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is the first one signed with the signing key %s. Once "+
-			"port49_inventory_bundle_sequence is %d or more on every port49d and broker, the old key can leave verify_key_files\n",
-			seq, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)), seq)
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is the first one signed with the signing key %s. Before you "+
+			"remove the old key from verify_key_files, check that every port49d and broker has taken this bundle: the steps are in "+
+			"\"Key rotation\" in the docs\n", seq, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
 	}
 	countGeneric()
 	if prevPol == nil {
