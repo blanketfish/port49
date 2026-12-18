@@ -338,7 +338,7 @@ groups:
         expr: "increase(port49_inventory_changes_total{kind=\"transport_changed\"}[1h]) > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the `inventory_change` record with kind transport_changed in the decision log: it names the device. If it says `tls_unconfirmed` or `invalid`, port49d refuses the device until its transport in your source of truth says tls or tcp. If the change was a mistake, undo it in your source of truth."
+          summary: "An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the `inventory_change` record with kind transport_changed in the decision log: it names the device. If it says `tls_unconfirmed` or `invalid`, port49d refuses the device until its transport in your source of truth says tls or tcp. If the change was a mistake, undo it in your source of truth, or in port49-inventory.yaml if that is what changed."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_transport_changed"
   - name: port49_identity
     rules:

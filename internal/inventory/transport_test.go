@@ -101,8 +101,8 @@ func TestADeletedFieldIsRefusedByTheSafetyLimit(t *testing.T) {
 		all = append(all, sottest.Name(i)+"=tls")
 	}
 	rig.wants(t, "all on TLS", "published", strings.Join(all, " "))
-	why := sottest.Name(2) + " was on TLS, and nothing says tls or tcp for it now. If you changed port49-inventory.yaml, " +
-		"put its transport: tls or transport_field line back. Otherwise write tls in the device's transport field, or " +
+	why := sottest.Name(2) + " was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml changed, " +
+		"put its transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in the device's transport field, or " +
 		"tcp to move it to the shared key"
 	for i := 1; i <= 3; i++ {
 		field(i, nil)

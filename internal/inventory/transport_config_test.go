@@ -11,8 +11,8 @@ import (
 // A line lost from the configuration moves no device off TLS; a written
 // transport: tcp does (spec §10, "A synced device's transport").
 func TestALostConfigurationLineNeverMovesADeviceOffTLS(t *testing.T) {
-	const line = " was on TLS, and nothing says tls or tcp for it now. If you changed port49-inventory.yaml, put its " +
-		"transport: tls or transport_field line back."
+	const line = " was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml changed, put its " +
+		"transport and transport_field lines back as they were, and restart port49-inventory."
 	rig, nb, field := tlsRig(t)
 	source := func(transport, field string) {
 		rig.s.Sources = []Source{netboxSourceWith(t, rig, nb, "a", sot.Mapping{Transport: transport, TransportField: field})}

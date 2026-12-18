@@ -285,9 +285,9 @@ func transportRefusal(d Device) string {
 		return "has a transport that is not tcp or tls: write one of them, in lower case and with nothing " +
 			"else, in its transport field in your source of truth"
 	case TransportTLSUnconfirmed:
-		return "was on TLS, and nothing says tls or tcp for it now. If you changed port49-inventory.yaml, put its " +
-			"transport: tls or transport_field line back. Otherwise write tls in the device's transport field, or tcp to " +
-			"move it to the shared key"
+		return "was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml changed, put its " +
+			"transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in " +
+			"the device's transport field, or tcp to move it to the shared key"
 	default:
 		return fmt.Sprintf("has transport %q, which is not tcp or tls", d.Transport)
 	}

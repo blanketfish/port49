@@ -230,10 +230,11 @@ one of its two servers declines it, and whether it tries the other, has not been
 2. Write `tls` in the device's field.
 3. Wait for the next sync, which can take up to
    [`interval`](../reference/config/port49-inventory.md#interval) (10 minutes by default), and then for port49d's next
-   poll (30 seconds by default). To start the sync at once, run `port49 inventory sync`. From then on port49d declines the
-   device on the old port, and the [`transport_changed`](../reference/alerts.md#port49_inventory_transport_changed) alert
-   opens a ticket for the move.
-4. Log in over TLS, then remove the old server from the device.
+   poll (30 seconds by default). To start the sync at once, run `port49 inventory sync` with
+   [its flags](#the-inventory-service). From then on port49d declines the device on the old port, and the
+   [`transport_changed`](../reference/alerts.md#port49_inventory_transport_changed) alert opens a ticket for the move.
+4. Log in. The login's record in the decision log names the device and has `device.transport: tls`. Then remove the old
+   server, and log in once more before you close the console.
 
 If the device stays on its shared key, check the spelling of the field's key in `transport_field`. The service's log says
 `no device has a value in` once after each start, so a misspelled key shows no new line when you write `tls`.
@@ -262,9 +263,9 @@ devices are on TLS, the limit isn't reached, and all of them are refused.
     deleting the field, or removing `transport_field`, moves every device that said `tcp` to TLS. Their logins fail until
     you put it back. A bulk edit that writes `tls` does the same.
 
-    Before either, run `port49 inventory export` and look at the file: a device of that source with no `transport` line is
-    on TCP, and it would move. After the sync, `port49 inventory diff --service URL ... --from SEQUENCE` lists each device that moved. It
-    compares published inventories, so it can't show an edit before a sync takes it.
+    Before either, run `port49 inventory export` and look at the file: a device with no `transport` line is on TCP. Each one
+    that comes from this source would move. After the sync, `port49 inventory diff --service URL ... --from SEQUENCE`
+    lists each device that moved. It compares published inventories, so it can't show an edit before a sync takes it.
 
 !!! warning "When a device can still move off TLS with an empty field"
     In the first three cases port49 can't tell that the device was on TLS, because it compares with the last inventory it
@@ -279,7 +280,8 @@ devices are on TLS, the limit isn't reached, and all of them are refused.
     - **The device left the inventory and came back** with an empty field.
     - **You moved the device to a file source.** There, an entry without `transport` means `tcp`.
     - **You wrote `transport: tcp` and removed `transport_field`.** That moves every device of the source at once, and
-      `max_removed_percent` doesn't count it.
+      `max_removed_percent` doesn't count it. Leave `transport: tcp` out of the file: without it, losing
+      `transport_field` can't move a device off TLS.
 
     A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
     `transport` is `tcp`.
