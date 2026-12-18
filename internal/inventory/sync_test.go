@@ -45,10 +45,12 @@ type memSource struct {
 func (m *memSource) Name() string { return m.name }
 func (m *memSource) Fetch(context.Context) (admission.Inventory, error) {
 	m.reads++
+	// Read before took: if that ends the context, the sync goes on without this read, and the test may set the fields again.
+	inv, err := m.inv, m.err
 	if m.took != nil {
 		m.took()
 	}
-	return m.inv, m.err
+	return inv, err
 }
 
 // devices is n arista_eos devices leaf-01..leaf-n at 10.0.0.1.. .
