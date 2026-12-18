@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -56,6 +57,7 @@ func limitCases(kind string) []limit {
 		{name: "without ipam.ipaddress", change: map[string]map[string]any{"ipam.ipaddress": off}},
 		{name: "dcim.interface limited to Management1", change: to("dcim.interface", map[string]any{"name": "Management1"})},
 		{name: "dcim.interface limited to nothing", change: to("dcim.interface", noSuch)},
+		{name: "virtualization.vminterface limited to nothing", change: to("virtualization.vminterface", noSuch)},
 		{name: "ipam.ipaddress limited to nothing", change: to("ipam.ipaddress", noSuch)},
 		{name: "dcim.platform limited to eos", change: to("dcim.platform", map[string]any{"name": "eos"})},
 		{name: "ipam.ipaddress limited to IPv4", change: to("ipam.ipaddress", map[string]any{"description": "v4"})},
@@ -82,15 +84,17 @@ func limitCases(kind string) []limit {
 func countFilters(kind string) []string {
 	if kind == "netbox" {
 		return []string{"platform_id=null", "tenant_id=null", "primary_ip4_id=null", "primary_ip6_id=null",
-			"has_primary_ip=false", "interfaces=false", "status=active", "tag=port49", "status=active&tag=port49", "port49_no_such_filter=1"}
+			"primary_ip4=null", "primary_ip6=null", "primary_ip4_id__n=null", "primary_ip6_id__n=null", "has_primary_ip=false",
+			"interfaces=false", "status=active", "tag=port49", "tag=port49_no_such_tag", "status=active&tag=port49", "port49_no_such_filter=1"}
 	}
 	status, tag := "Active", "tags"
 	if kind == "nautobot1" {
 		status, tag = "active", "tag"
 	}
-	return []string{"platform__isnull=true", "platform_id=null", "platform=null", "tenant__isnull=true", "tenant_id=null",
-		"primary_ip4__isnull=true", "primary_ip6__isnull=true", "has_primary_ip=false", "has_interfaces=false",
-		"status=" + status, tag + "=port49", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1"}
+	return []string{"platform__isnull=true", "platform_id=null", "platform=null", "tenant__isnull=true", "tenant_id=null", "tenant=null",
+		"primary_ip4__isnull=true", "primary_ip4_id=null", "primary_ip4=null", "primary_ip6__isnull=true", "primary_ip6_id=null",
+		"primary_ip6=null", "has_primary_ip=false", "has_interfaces=false",
+		"status=" + status, tag + "=port49", tag + "=port49_no_such_tag", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1"}
 }
 
 // vmCounts are the same questions about virtual machines, whose site, role and cluster may be empty too,
@@ -165,10 +169,17 @@ func limitsSeed(kind string, base []step) []step {
 // limitsPaths are the REST reads: the device list, two devices by id in one request, one interface and
 // one address, a count for each filter, and a location by its id.
 func limitsPaths(kind string) []read {
+	var gone strings.Builder
+	for i := range 48 {
+		gone.WriteString("&id=" + goneID(kind, i))
+	}
 	out := []read{
 		{name: "rest_devices", path: "/api/dcim/devices/?limit=50"},
 		{name: "rest_two_devices", path: "/api/dcim/devices/?id=@device.id&id=@device_2.id&limit=50"},
+		{name: "rest_one_device_gone", path: "/api/dcim/devices/?id=@device.id&id=" + goneID(kind, 0) + "&limit=50"},
+		{name: "rest_fifty_ids", path: "/api/dcim/devices/?id=@device.id&id=@device_2.id" + gone.String() + "&limit=50"},
 		{name: "rest_interfaces", path: "/api/dcim/interfaces/?limit=1"},
+		{name: "rest_vm_interfaces", path: "/api/virtualization/interfaces/?limit=1"},
 		{name: "rest_addresses", path: "/api/ipam/ip-addresses/?limit=1"},
 	}
 	if kind == "nautobot" {
@@ -184,6 +195,26 @@ func limitsPaths(kind string) []read {
 		out = append(out, read{name: countRead + f, path: "/api/dcim/devices/?limit=1&" + f})
 	}
 	return out
+}
+
+// goneID is the id of no object.
+func goneID(kind string, i int) string {
+	if kind == "netbox" {
+		return fmt.Sprint(900000 + i)
+	}
+	return fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+}
+
+var listHead = regexp.MustCompile(`^\{\s*[a-z_]+\s*(\([^)]*\))?`)
+
+// oneDevice is list, a query for the device list, as the query for one device by its id.
+func (r *recorder) oneDevice(kind, list string) read {
+	id, _ := r.lookup("device.id")
+	arg := fmt.Sprintf("%q", fmt.Sprint(id))
+	if kind == "netbox" {
+		arg = fmt.Sprint(id)
+	}
+	return read{name: "device_by_id", query: listHead.ReplaceAllString(list, "{ device(id: "+arg+")")}
 }
 
 // countRead begins the name of each count, whose answer may well be 0 or a refusal.
@@ -235,7 +266,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	if _, errs := listed(last.Body); last.Status != 200 || errs != nil {
 		problems = append(problems, "GraphQL devices was refused in every form")
 	}
-	reads := append([]read{{name: "devices", query: sent.Query}}, limitsPaths(kind)...)
+	reads := append([]read{{name: "devices", query: sent.Query}, r.oneDevice(kind, sent.Query)}, limitsPaths(kind)...)
 	ask := func(rd read, auth string) exchange {
 		if rd.query != "" {
 			x, _ := r.callAs(rd.name, "POST", gqlPath, map[string]any{"query": rd.query}, auth, nil)
@@ -291,7 +322,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 
 	var types []string
 	for _, t := range fieldsPermissions(kind) {
-		if !strings.HasPrefix(t, "virtualization.") {
+		if !strings.HasPrefix(t, "virtualization.") || t == "virtualization.vminterface" {
 			types = append(types, t)
 		}
 	}
@@ -300,7 +331,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	all := measure("every permission", nil)
 	for _, a := range all.Answers {
 		every[a.Read] = a.Body
-		if !strings.HasPrefix(a.Read, countRead) && (a.Status != 200 || a.Count == 0 && a.Read != "location_by_id") {
+		if !strings.HasPrefix(a.Read, countRead) && (a.Status != 200 || a.Count == 0 && !strings.HasSuffix(a.Read, "_by_id")) {
 			problems = append(problems, fmt.Sprintf("with every permission %s answered %d with %d object(s)", a.Read, a.Status, a.Count))
 		}
 	}
