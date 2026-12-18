@@ -531,7 +531,8 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 			}
 			if !sot.ValidPath(s.Map[attr]) {
 				return fail("map.%s names no path a profile reads (site.slug, role.slug, platform.slug, "+
-					"platform.network_driver, location.name, role.name, platform.name, status, custom_fields.<key>)", attr)
+					"tenant.slug, platform.network_driver, location.name, location_type.<type>, role.name, platform.name, "+
+					"tenant.name, status, custom_fields.<key>)", attr)
 			}
 		}
 		m.Map = s.Map

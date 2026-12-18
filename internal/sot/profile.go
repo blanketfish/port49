@@ -67,6 +67,8 @@ type Profile struct {
 	idsPerRequest int
 	// tagFilter is REST's filter by tag.
 	tagFilter string
+	// locations is whether a device is in a tree of locations with types, read for location_type.<type>.
+	locations bool
 }
 
 // related is one object a device names and a token may be forbidden to view: its key in a device over GraphQL and
@@ -89,6 +91,7 @@ var netboxFields = map[string]field{
 	"site.slug":     both("site", "slug"),
 	"role.slug":     both("role", "slug"),
 	"platform.slug": both("platform", "slug"),
+	"tenant.slug":   both("tenant", "slug"),
 }
 
 // netboxHides is L99's, on 3.7.8 and 4.7.1; the filters are limits/netbox-4's.
@@ -96,6 +99,7 @@ var netboxHides = []related{
 	{key: "platform", value: "slug", label: "platform", permission: "dcim.platform", empty: "platform_id=null"},
 	{key: "role", value: "slug", label: "role", permission: "dcim.devicerole"},
 	{key: "site", value: "slug", label: "site", permission: "dcim.site"},
+	{key: "tenant", value: "slug", label: "tenant", permission: "tenancy.tenant", empty: "tenant_id=null"},
 	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", empty: "primary_ip4_id=null"},
 	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", empty: "primary_ip6_id=null"},
 }
@@ -106,6 +110,7 @@ var nautobotHides = []related{
 	{key: "role", value: "name", label: "role", permission: "extras.role"},
 	{key: "location", value: "name", label: "location", permission: "dcim.location"},
 	{key: "status", value: "name", label: "status", permission: "extras.status"},
+	{key: "tenant", value: "name", label: "tenant", permission: "tenancy.tenant", empty: "tenant__isnull=true"},
 	// Nautobot has no filter for a device without an IPv4 or without an IPv6 address, only for one with neither
 	// (limits/nautobot-2).
 	{key: eitherAddress, value: "address", label: "primary address", permission: "ipam.ipaddress", empty: "has_primary_ip=false"},
@@ -140,6 +145,7 @@ var profiles = map[string]Profile{
 			"site.slug":               both("site", "slug"),
 			"role.slug":               both("device_role", "slug"),
 			"platform.slug":           both("platform", "slug"),
+			"tenant.slug":             both("tenant", "slug"),
 			"platform.network_driver": graphqlOnly("platform", "network_driver"),
 		},
 		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "site.slug", "role": "role.slug"}},
@@ -152,11 +158,12 @@ var profiles = map[string]Profile{
 			"location.name":           both("location", "name"),
 			"role.name":               both("role", "name"),
 			"platform.name":           both("platform", "name"),
+			"tenant.name":             both("tenant", "name"),
 			"platform.network_driver": both("platform", "network_driver"),
 		},
 		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name"},
 		// Nautobot's own uwsgi.ini takes 4096 bytes of URL and headers, the query counted twice, and an id is 36.
-		hides: nautobotHides, idsPerRequest: 20, tagFilter: "tags"},
+		hides: nautobotHides, idsPerRequest: 20, tagFilter: "tags", locations: true},
 }
 
 // paths is the profile's vocabulary, sorted, for an error that names it.
@@ -164,6 +171,9 @@ func (p Profile) paths() []string {
 	out := make([]string, 0, len(p.fields))
 	for path := range p.fields {
 		out = append(out, path)
+	}
+	if p.locations {
+		out = append(out, locationType+"<type>")
 	}
 	sort.Strings(out)
 	return out
@@ -175,15 +185,15 @@ var customKey = regexp.MustCompile(`^custom_fields\.[A-Za-z0-9_]{1,64}$`)
 // CustomField is whether path names a custom field.
 func CustomField(path string) bool { return customKey.MatchString(path) }
 
-// ValidPath is whether some profile can read path: a field one records,
-// status, or custom_fields.<key>. Which profile reads it is known only once
+// ValidPath is whether some profile can read path: a field one records, a
+// type of location, status, or custom_fields.<key>. Which profile reads it is known only once
 // the release is (Mapping.check).
 func ValidPath(path string) bool {
 	if path == "status" || customKey.MatchString(path) {
 		return true
 	}
 	for _, p := range profiles {
-		if _, ok := p.fields[path]; ok {
+		if _, ok := p.fieldOf(path); ok {
 			return true
 		}
 	}

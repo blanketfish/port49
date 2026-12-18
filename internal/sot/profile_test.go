@@ -118,12 +118,13 @@ func TestTheVocabularyIsWhatWasRecorded(t *testing.T) {
 	for path, ok := range map[string]bool{"site.slug": true, "role.slug": true, "platform.slug": true,
 		"platform.network_driver": true, "location.name": true, "role.name": true, "platform.name": true,
 		"status": true, "custom_fields.os_version": true, "custom_fields.Asset_Tag_2": true,
-		"tenant.slug": false, "site.name": false, "custom_fields.": false, "custom_fields.a-b": false, "name": false} {
+		"tenant.slug": true, "tenant.name": true, "location_type.Site": true, "location_type.Data Center": true,
+		"location_type.": false, "location_type.a\nb": false, "site.name": false, "custom_fields.": false, "custom_fields.a-b": false, "name": false} {
 		if ValidPath(path) != ok {
 			t.Errorf("%s: %v", path, !ok)
 		}
 	}
-	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.slug" {
+	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.slug,tenant.slug" {
 		t.Fatalf("%v", p.paths())
 	}
 	if f := profiles[Nautobot16].fields["platform.network_driver"]; f.over("graphql") == nil || f.over("rest") != nil {

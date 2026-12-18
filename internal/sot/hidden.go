@@ -61,7 +61,8 @@ func (m Mapping) inUse(p Profile) []wanted {
 	for _, r := range p.hides {
 		w := wanted{related: r}
 		for _, attr := range sortedKeys(mp) {
-			path := p.fields[mp[attr]].graphql
+			f, _ := p.fieldOf(mp[attr])
+			path := f.graphql
 			if mp[attr] == "status" {
 				path = p.status.graphql
 			}

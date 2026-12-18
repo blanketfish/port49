@@ -53,6 +53,8 @@ type Source struct {
 	// the device a check last found a hidden field on.
 	published map[string]admission.Device
 	stuckOn   *stuck
+	// without is the devices last said to have no location of a type, by attribute (sayWithout).
+	without map[string]string
 	// hadInterfaces is whether a read gave a kept device an interface address.
 	hadInterfaces bool
 }
@@ -290,6 +292,10 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	s.show(v, p, api)
 	l := listing{p: p, names: make(map[string]bool, len(raws))}
 	m := s.cfg.Mapping
+	if m.places, err = s.places(ctx, p, api, raws); err != nil {
+		return listing{}, err
+	}
+	s.sayUnknownFields(p, api, raws)
 	s.mu.Lock()
 	m.onTLS = s.onTLS
 	s.mu.Unlock()

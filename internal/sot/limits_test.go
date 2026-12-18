@@ -201,6 +201,10 @@ func TestTheRecordedPermissions(t *testing.T) {
 	}{
 		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: primary, devices: 3},
 		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: tagged, devices: 2},
+		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: Mapping{Map: map[string]string{"platform": "platform.slug",
+			"tenant": "tenant.slug"}, Addresses: Addresses{AllInterfaces: true}}, devices: 3},
+		{stacks: "nautobot-2 nautobot-3", name: "every permission", m: Mapping{Map: map[string]string{"platform": "platform.name",
+			"tenant": "tenant.name"}, Addresses: Addresses{AllInterfaces: true}}, devices: 7},
 		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: interfaces, devices: 3},
 		{stacks: "netbox-3.7 netbox-4", name: "every permission, again", m: primary, devices: 3},
 		{stacks: "netbox-3.7 netbox-4", name: "without dcim.interface", m: primary, devices: 3},

@@ -302,7 +302,7 @@ func TestWhatANetboxSourceCannotHave(t *testing.T) {
 		"api":                  {"token_secret_ref:", "api: soap\n    token_secret_ref:", "api must be auto, graphql or rest"},
 		"page_size":            {"token_secret_ref:", "page_size: 5000\n    token_secret_ref:", "page_size must be between 1 and 1000"},
 		"map without platform": {"token_secret_ref:", "map: {site: site.slug}\n    token_secret_ref:", "map must name platform"},
-		"map path":             {"token_secret_ref:", "map: {platform: platform.slug, x: tenant.slug}\n    token_secret_ref:", "map.x names no path a profile reads"},
+		"map path":             {"token_secret_ref:", "map: {platform: platform.slug, x: tenant.id}\n    token_secret_ref:", "map.x names no path a profile reads"},
 		"map key name":         {"token_secret_ref:", "map: {platform: platform.slug, name: site.slug}\n    token_secret_ref:", "map has a key that is not an attribute name"},
 		"both interface rules": {"token_secret_ref:", "addresses: {interfaces: [Loopback0], all_interfaces: true}\n    token_secret_ref:", "one or the other"},
 		"no address":           {"token_secret_ref:", "addresses: {primary: false}\n    token_secret_ref:", "addresses gives no address"},
