@@ -38,6 +38,9 @@ const (
 	l98FirstRec = 5 * time.Minute  // how long A1 and D wait for port49 to answer the router (L88's 30 to 39 s window)
 	l98OneWrite = 5 * time.Minute  // cell F's single write
 	l98Settle   = 500 * time.Millisecond
+	// l98RouterOwnWait is waited after port49d is restarted in B1 and A2: a router that tried port49d during the gap
+	// answers by itself for 30 to 39 s (L88) and would leave those cells with no record to prove the inventory.
+	l98RouterOwnWait = 45 * time.Second
 )
 
 // l98GlobalInit is the once-per-run setup every platform needs (the repository root, the daemon config, the built binary and
@@ -146,6 +149,7 @@ type l98Env struct {
 
 	invPath, cfgPath string
 	inv              string      // "in" or "out": what the inventory file says now
+	scaffoldNoted    bool        // the note's scaffolding fact is written once
 	reloadAt         time.Time   // when port49d was listening again after the last change of inventory
 	swaps            [][2]string // extra exact replacements for port49d's config (a test points the listeners at its own)
 	pasteC           *cliConn
@@ -412,6 +416,58 @@ func (v *l98Env) fresh(in bool) bool {
 		return false
 	}
 	v.addSecondAddress()
+	if v.xe && !v.quietConsole() {
+		return false
+	}
+	return true
+}
+
+// quietConsole is the lab scaffolding `no logging console` on IOS XE: the router logs to the console and the messages
+// bury the prompt a console login waits for. It is pushed over SSH once the launcher has reported "Startup complete",
+// not put in the startup config: the vrnetlab launcher holds the serial console until it reads CVAC-4-CONFIG_DONE there,
+// and with console logging off that line may never come (run 1: the console was silent in every IOS XE cell). It is not
+// the shipped file, and the config is never saved.
+func (v *l98Env) quietConsole() bool {
+	done := false
+	for end := time.Now().Add(3 * time.Minute); !done && time.Now().Before(end); time.Sleep(5 * time.Second) {
+		ids, _ := exec.Command("docker", "ps", "-a", "--filter", "name="+v.l.p.node, "--format", "{{.Names}}").Output()
+		for _, n := range strings.Fields(string(ids)) {
+			logs, _ := exec.Command("docker", "logs", "--tail", "200", n).CombinedOutput()
+			done = done || l98StartupComplete(string(logs))
+		}
+	}
+	if !done {
+		v.halt("startup_complete_not_seen", fmt.Errorf("the launcher did not report \"Startup complete\" within 3 minutes of the router answering SSH"))
+		return false
+	}
+	c, err := v.open()
+	if err != nil {
+		v.halt("console_scaffold_failed", err)
+		return false
+	}
+	defer c.Close()
+	if !v.config(c) {
+		v.halt("console_scaffold_failed", fmt.Errorf("no configuration mode to push `no logging console` in"))
+		return false
+	}
+	from := len(c.transcript())
+	if c.send("no logging console") != nil {
+		v.halt("console_scaffold_failed", fmt.Errorf("`no logging console` could not be sent"))
+		return false
+	}
+	_, _, ok := v.waitPrompt(c, from, 30*time.Second)
+	from = len(c.transcript())
+	if c.send("end") == nil {
+		_, _, _ = v.waitPrompt(c, from, 30*time.Second)
+	}
+	if !ok {
+		v.halt("console_scaffold_failed", fmt.Errorf("the router did not answer `no logging console`"))
+		return false
+	}
+	if !v.scaffoldNoted {
+		v.scaffoldNoted = true
+		v.n.fact("Lab scaffolding on IOS XE: `no logging console`, pushed over SSH after the launcher reported \"Startup complete\" (it is not in the startup file, which would hold the launcher's console). It is not the shipped file.")
+	}
 	return true
 }
 
@@ -908,10 +964,13 @@ func (v *l98Env) lockout(o *l98Obs) {
 	default:
 		from := len(c.transcript())
 		o.LockoutSSH = "unknown"
+		off := v.l.mark()
 		if c.send("show running-config | include hostname") == nil {
 			if said, _, ok := v.waitPrompt(c, from, 60*time.Second); ok {
 				o.LockoutSSH = "worked"
-				if l98Classify(said) == "refused" {
+				// A denied command can print only port49's message: port49's own record decides too.
+				time.Sleep(l98Settle)
+				if l98WithRecords(l98Classify(said), v.records(off)) == "refused" {
 					o.LockoutSSH = "commands_refused"
 				}
 			}
@@ -974,6 +1033,7 @@ func (v *l98Env) cellB1() {
 		return
 	}
 	o.Inventory = v.inv
+	time.Sleep(l98RouterOwnWait)
 	off := v.l.mark()
 	start := time.Now()
 	c, err := v.open()
@@ -1088,7 +1148,7 @@ func (v *l98Env) dAfter(c *cliConn, o *l98Obs, off int64) {
 				}
 			}
 			switch {
-			case l98Classify(said) == "refused" && deny:
+			case deny: // port49's denial decides, whatever the router printed (it may print only the server's message)
 				o.LastCmd = "refused"
 			case l98Classify(said) == "accepted" && permit:
 				o.LastCmd = "worked"
@@ -1108,7 +1168,7 @@ func (v *l98Env) cellA1() {
 	}
 	lines, err := v.setInventory(true)
 	v.n.fact("A1, the change of inventory: " + strings.Join(lines, " | "))
-	v.n.fact("A1: while the router was not in the inventory, port49d counted a strike against it for each connection it declined and refused its next ones for a while (internal/daemon/server/conn.go, from the code, not measured here). That memory is lost when port49d is restarted, so the time to the first record below may be shorter than after a change that a running port49d picks up without a restart.")
+	v.n.fact("A1: while the router was not in the inventory, port49d counted a strike against it for each connection it declined and refused its next ones (internal/daemon/server/conn.go, from the code, not measured here). That memory is lost when port49d is restarted. A running port49d that picks up the change by itself could refuse the router for up to 5 s more (`limits.malformed_backoff_max`), so the time to the first record below may be shorter than after such a change.")
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("A1", v.halted)
@@ -1132,14 +1192,16 @@ func (v *l98Env) cellA1() {
 		said, _, ok := v.waitPrompt(v.pasteC, from, 60*time.Second)
 		time.Sleep(l98Settle)
 		var seen bool
+		var words []string
 		for _, r := range v.recs(off) {
+			words = append(words, r.Words)
 			if strings.HasPrefix(r.Words, "authorize_command") && r.User != "" {
 				o.PasteUser, seen = r.User, true
 			}
 		}
 		if ok && seen {
 			o.PasteSession = "worked"
-			if l98Classify(said) == "refused" {
+			if l98WithRecords(l98Classify(said), words) == "refused" {
 				o.PasteSession = "refused"
 			}
 			break
@@ -1182,6 +1244,7 @@ func (v *l98Env) cellA2() {
 		return
 	}
 	o.Inventory = v.inv
+	time.Sleep(l98RouterOwnWait)
 	off := v.l.mark()
 	start := time.Now()
 	c, err := v.open()

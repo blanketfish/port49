@@ -104,8 +104,52 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if b := body("accessChecks"); !strings.Contains(b, "l98PortUserFor(v.portLogins)") || strings.Contains(b, `"alice01"`) || !strings.Contains(b, "v.portLogins++") {
 		t.Error("accessChecks no longer takes a new port49 user for each login")
 	}
+	// A denied command can print only port49's message, so these read port49's record, not the router's words alone.
+	for _, name := range []string{"paste", "lockout", "cellA1"} {
+		if b := body(name); !strings.Contains(b, "l98WithRecords(") {
+			t.Errorf("%s reads a refusal from the router's words alone", name)
+		}
+	}
+	for _, name := range []string{"cellB1", "cellA2"} {
+		if b := body(name); !strings.Contains(b, "time.Sleep(l98RouterOwnWait)") {
+			t.Errorf("%s no longer waits for the router's own 30 to 39 s after the restart", name)
+		}
+	}
+	if b := body("cellA1"); strings.Contains(b, "for a while") || !strings.Contains(b, "limits.malformed_backoff_max") {
+		t.Error("A1's strike fact gives no number")
+	}
+	if b := body("dAfter"); !strings.Contains(b, "case deny:") {
+		t.Error("dAfter no longer lets port49's denial decide the last command")
+	}
 	if b := body("resetConsole"); !strings.Contains(b, "l98ConsoleWasReset(") {
 		t.Error("resetConsole no longer proves the reset from the console's text")
+	}
+}
+
+// Run 1: the console was silent in every IOS XE cell. The launcher holds the serial console until it reads
+// CVAC-4-CONFIG_DONE there, so console logging must stay on until the router has started.
+func TestL98StartupFileLeavesConsoleLoggingOn(t *testing.T) {
+	raw, err := os.ReadFile("configs/l98-iosxe-startup.cfg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ln := range strings.Split(string(raw), "\n") {
+		if strings.TrimSpace(ln) == "no logging console" {
+			t.Error("the IOS XE startup file turns console logging off before the launcher has finished with the console")
+		}
+	}
+	src, err := os.ReadFile("l98_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	i := strings.Index(s, "func (v *l98Env) fresh(")
+	j := strings.Index(s[i:], "\nfunc ")
+	if !strings.Contains(s[i:i+j], "v.quietConsole()") {
+		t.Error("fresh no longer pushes `no logging console` after the deploy")
+	}
+	if !l98StartupComplete("x\nStartup complete in: 0:01:21\n") || l98StartupComplete("booting") {
+		t.Error("l98StartupComplete does not read the launcher's line")
 	}
 }
 

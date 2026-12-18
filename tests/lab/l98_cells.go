@@ -322,6 +322,12 @@ func l98Classify(said string) string {
 	return "accepted"
 }
 
+// l98StartupComplete is whether the vrnetlab launcher's log says the router has finished starting ("Startup complete in:
+// 0:01:21"). The harness pushes its console scaffolding only after that.
+func l98StartupComplete(logs string) bool {
+	return strings.Contains(logs, "Startup complete")
+}
+
 // l98WithRecords is a line's verdict once port49's records for it are in. A line port49 denied is refused even where the
 // router's words hold none of the refusal phrases: on IOS XE 17.13.01a (L98 run 1, cell B) a denied config line printed
 // only the server's message, and the router then rejected the lines under `line con 0` as invalid input.
