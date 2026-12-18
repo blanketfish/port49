@@ -7,15 +7,18 @@
 package keystatus
 
 import (
+	"cmp"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
-	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/logdevice"
 )
 
 // Device is an inventory device and the key_ref it is assigned.
@@ -67,6 +70,10 @@ type Report struct {
 	Rows    []Row
 	Unseen  []Device
 	Sources []Source
+	// Unclear is each set of inventory devices a record could be from and the
+	// log does not say which, by name. Every key version such a record used
+	// counts as in use until each of them is known to have used a later one.
+	Unclear [][]string
 }
 
 type latest struct {
@@ -84,7 +91,24 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			byAddr[a] = d.Name
 		}
 	}
+	known := make([]logdevice.Device, len(devices))
+	for i, d := range devices {
+		known[i] = logdevice.Device{Name: d.Name, Addresses: d.Addresses}
+	}
+	finder := logdevice.New(known, recs)
 	last := map[string]latest{}
+	// A record no one device is known to have sent is kept by its version:
+	// none replaces another, as a device that moved on and one that did not
+	// look alike.
+	type unclearKey struct {
+		among, ref string
+		version    int
+	}
+	type unclearUse struct {
+		among []string
+		at    time.Time
+	}
+	unclear := map[unclearKey]unclearUse{}
 	type srcKey struct{ source, diag string }
 	srcs := map[srcKey]*Source{}
 	for _, r := range recs {
@@ -121,9 +145,17 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		if r.Event == decision.EventUnvalidated || r.Device == nil || r.Device.Name == "" || r.Device.KeyVersion == 0 {
 			continue
 		}
-		// The log hides a secret pasted into a name, and one written before it
-		// did holds the name whole: both sides are compared hidden.
-		name := platform.HideSecrets(r.Device.Name)
+		name, among := finder.Find(r)
+		if len(among) > 0 {
+			k := unclearKey{strings.Join(among, "\x00"), r.Device.KeyRef, r.Device.KeyVersion}
+			if u, ok := unclear[k]; !ok || r.TS.After(u.at) {
+				unclear[k] = unclearUse{among, r.TS}
+			}
+			continue
+		}
+		if name == "" {
+			name = r.Device.Name // a device the inventory does not hold
+		}
 		if l, ok := last[name]; !ok || r.TS.After(l.at) {
 			last[name] = latest{r.Device.KeyRef, r.Device.KeyVersion, r.TS}
 		}
@@ -144,13 +176,7 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rep.Rows = append(rep.Rows, Row{KeyRef: k.Ref, Version: v.Number, State: v.State, RetireAt: v.RetireAt})
 		}
 	}
-	names := make([]string, 0, len(last))
-	for name := range last {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		l := last[name]
+	use := func(name string, l latest) {
 		i, ok := rows[verKey{l.ref, l.version}]
 		if !ok {
 			// A version the log names and port49d.yaml no longer declares.
@@ -163,8 +189,31 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rep.Rows[i].Last = l.at
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(last)) {
+		use(name, last[name])
+	}
+	maybe := map[string]bool{}
+	for _, k := range slices.SortedFunc(maps.Keys(unclear), func(a, b unclearKey) int {
+		return cmp.Or(cmp.Compare(a.among, b.among), cmp.Compare(a.ref, b.ref), cmp.Compare(a.version, b.version))
+	}) {
+		u := unclear[k]
+		if !slices.ContainsFunc(u.among, func(n string) bool { return !last[n].at.After(u.at) }) {
+			continue // each device it may be from has used a key since
+		}
+		for _, n := range u.among {
+			maybe[n] = true
+		}
+		// One device's latest use, of this version, is not a second device.
+		l, seen := last[u.among[0]]
+		if len(u.among) > 1 || !seen || l.ref != k.ref || l.version != k.version {
+			use(strings.Join(u.among, " or "), latest{k.ref, k.version, u.at})
+		}
+		if !slices.ContainsFunc(rep.Unclear, func(s []string) bool { return slices.Equal(s, u.among) }) {
+			rep.Unclear = append(rep.Unclear, u.among)
+		}
+	}
 	for _, d := range devices {
-		if _, ok := last[platform.HideSecrets(d.Name)]; !ok {
+		if _, ok := last[d.Name]; !ok && !maybe[d.Name] {
 			rep.Unseen = append(rep.Unseen, d)
 		}
 	}
@@ -211,6 +260,14 @@ func (r Report) Write(w io.Writer, now time.Time) {
 			names[i] = d.Name
 		}
 		fmt.Fprintf(w, "never seen in the log: %s\n", strings.Join(names, ", "))
+	}
+	for _, among := range r.Unclear {
+		what := "cannot be told apart in the log"
+		if len(among) == 1 {
+			what = "logged from an address that is not theirs in the inventory"
+		}
+		fmt.Fprintf(w, "%s: %s; a part of the name is hidden there. Before you retire a key version, check on each of "+
+			"them that it no longer uses it\n", what, strings.Join(among, ", "))
 	}
 	if len(r.Sources) == 0 {
 		return

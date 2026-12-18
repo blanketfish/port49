@@ -91,7 +91,7 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `auth.directory_password.auth_time` | string | When the sign-in authenticated. |
 | `auth.directory_password.entry_sha256` | string | A SHA-256 of the directory entry that signed in. Never the password or the code. |
 | `device.nas` | string | The device's address as port49 saw it. |
-| `device.name` | string | The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `community` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`. A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule. |
+| `device.name` | string | The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`. A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule. |
 | `device.platform` | string | The device's platform in the inventory. |
 | `device.key_ref` | string | The key that validated the exchange. Set on every record of a validated exchange and on no other. A record from the TLS listener has none. |
 | `device.key_version` | integer | The version of that key. `port49 keys status` reads a rotation's phase-out from it. |

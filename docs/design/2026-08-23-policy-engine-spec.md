@@ -3085,8 +3085,14 @@ certificate's subject are printed in quotes, and a device's, a group's or a subj
 word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads; of a
 path another package cut to its last bytes, the writer hides the piece that is left. The
 decision log's `device.name`, `device.platform` and the names in `change` are redacted by the built-in
-patterns; `change.address` is written whole, and `port49 keys status`, the capabilities report and `policy
-replay` compare a device's name as the log writes it.
+patterns; `change.address` is written whole. `port49 keys status` and the capabilities report find a record's
+device by its name whole; then by `device.nas` among the devices the hidden name fits, unless an
+`inventory_change` after the record gave that address to a device; then as the one device the name fits.
+Otherwise the record is unclear. The capabilities report counts it for none of the devices it may be from, and
+says so on each. `keys status` counts the key version it used as in use until every one of them has used a key
+since, and names them: when the log does not say, no version is shown as free to retire. There a lone device
+whose hidden name fits a record from an address not its own is unclear too. `policy replay` takes no device where
+two fit.
 
 A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
 hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's

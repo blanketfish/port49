@@ -94,6 +94,40 @@ func TestPolicyReplayFindsADeviceWhoseNameIsHidden(t *testing.T) {
 	}
 }
 
+// `keys status` and `devices capabilities` tell two devices whose names hide alike apart by the addresses the
+// inventory gives them, so the old key stays in use by the one that still uses it.
+func TestTheReportsTellHiddenNamesApartByAddress(t *testing.T) {
+	pol, inv := policyFixture(t)
+	if err := os.WriteFile(inv, []byte("devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.0.9]}\n"+
+		"  - {name: Key West 1, platform: arista_eos, addresses: [10.0.0.1, 10.0.1.1]}\n"+
+		"  - {name: Key West 2, platform: arista_eos, addresses: [10.0.0.2]}\n"+
+		"key_groups:\n  - {match: {cidr: 10.0.0.0/8}, key_ref: k}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	sink := decision.NewJSONLines(&log)
+	for i, nas := range []string{"10.0.1.1", "10.0.0.2"} {
+		sink.Emit(decision.Record{TS: time.Now().Add(time.Duration(i-5) * time.Minute), Event: decision.EventAuthorizeSession,
+			Verdict: decision.VerdictPermit, Device: &decision.Device{NAS: nas, Name: platform.HideSecrets("Key West 1"),
+				Platform: "arista_eos", KeyRef: "k", KeyVersion: 7 + i}})
+	}
+	path := filepath.Join(t.TempDir(), "decisions.jsonl")
+	if err := os.WriteFile(path, log.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	if code := run([]string{"keys", "status", "--policy", pol, "--inventory", inv, path}, &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "rotation not finished: Key West 1\n") ||
+		!strings.Contains(out.String(), "rotation not finished: Key West 2\n") || strings.Contains(out.String(), "told apart") {
+		t.Errorf("keys status: code %d\n%s%s", code, out.String(), errb.String())
+	}
+	out.Reset()
+	if code := run([]string{"devices", "capabilities", "--policy", pol, "--inventory", inv, path}, &out, &errb); code != 0 ||
+		strings.Count(out.String(), "never seen") != 1 || strings.Contains(out.String(), "does not say which device") {
+		t.Errorf("devices capabilities: code %d\n%s%s", code, out.String(), errb.String())
+	}
+}
+
 // `port49 explain` prints the one reason and the roles that would permit a
 // denied command, from the files alone.
 func TestExplainPrintsTheDecision(t *testing.T) {
