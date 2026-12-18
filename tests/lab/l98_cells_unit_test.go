@@ -342,6 +342,40 @@ func TestGradeL98A1(t *testing.T) {
 	}
 }
 
+// A record that came at once is "under 1 s", never "0 s": 0 read as no record at all in the final EOS note.
+func TestL98FirstRecordWords(t *testing.T) {
+	if got := l98FirstRecordWords(0, true, 5*time.Minute); !strings.Contains(got, "under 1 s") || strings.Contains(got, "0s") {
+		t.Errorf("%q", got)
+	}
+	if got := l98FirstRecordWords(0, false, 5*time.Minute); !strings.Contains(got, "no port49 record") || !strings.Contains(got, "5m0s") {
+		t.Errorf("%q", got)
+	}
+	if got := l98FirstRecordWords(37*time.Second, true, 5*time.Minute); !strings.Contains(got, "came 37s after") {
+		t.Errorf("%q", got)
+	}
+}
+
+// EOS's refused console login, as the final note's kept text shows it: a real login shows the name at `login:`; an empty line
+// at `login:` shows none, then a password prompt and "Login incorrect". Only the first is a refusal of break-glass.
+func TestL98ShowsUserTyped(t *testing.T) {
+	real := "leaf1 login: breakglass\r\nPassword: \r\nError in authentication.\r\nLogin incorrect\r\nleaf1 login: "
+	empty := "Login incorrect\r\nleaf1 login: \r\nPassword: \r\nLogin incorrect\r\nleaf1 login: "
+	if !l98ShowsUserTyped(real, 0, "breakglass") {
+		t.Error("a login with the name at the prompt was not recognised")
+	}
+	if l98ShowsUserTyped(empty, 0, "breakglass") {
+		t.Error("an empty user name was taken for break-glass")
+	}
+	// The step began at the end of the old text, on the line `leaf1 login: `: the name typed after it is the step's own.
+	old := "Login incorrect\r\nleaf1 login: "
+	if !l98ShowsUserTyped(old+"breakglass\r\nPassword: \r\nLogin incorrect\r\nleaf1 login: ", len(old), "breakglass") {
+		t.Error("a name typed at the prompt the step began on was not recognised")
+	}
+	if l98ShowsUserTyped(old+"\r\nPassword: \r\nLogin incorrect\r\nleaf1 login: ", len(old), "breakglass") {
+		t.Error("an empty line at the prompt the step began on was taken for the name")
+	}
+}
+
 func TestGradeL98RowAndAnswer(t *testing.T) {
 	cells := []l98Obs{pasted("C", 5), pasted("B1", 3), pasted("A", 5), {ID: "A1", Platform: "iosxe", StateOK: true, PortUser: "in", Console: "config"}, pasted("A2", 4), pasted("D", 5)}
 	r := l98Run{Platform: "iosxe", Cells: cells}

@@ -248,12 +248,16 @@ func newL98Env(e *l88Env) *l98Env {
 	}
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
+	v.x.curID = "L98" // the device's words lines are written "<curID>: the device's words (...)": never an empty start
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
 		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is saved only by the save check at the end of D, F and A1 (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
-	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; cells D, Dstop and F paste the same lines in the new order. A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
+	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; cells D, Dstop and F paste the same lines in the new order. A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), map[bool]string{
+		true:  "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` last",
+		false: "servers and group; default login and exec lists; enable line; accounting; `commands all` last",
+	}[v.xe]))
 	if v.xe {
 		e.n.fact("Before the paste the console line has `login local` and `exec-timeout 0 0` (from the startup file), so it asks for a local user. A console with no login line at all, as on a router nobody has configured, is not measured, and G speaks only for the first kind.")
 	}
@@ -367,7 +371,7 @@ func (v *l98Env) setInventory(in bool) ([]string, error) {
 	}
 	want := l98InventoryDevices(string(raw))
 	away, admitted, err := v.restartDaemon()
-	lines := []string{fmt.Sprintf("port49d was stopped and started again with the inventory %s the router; it was away %s and listening again at the end of that", v.inv, away.Round(100*time.Millisecond))}
+	lines := []string{fmt.Sprintf("port49d was stopped and started again with %s; it was away %s and listening again at the end of that", map[string]string{"in": "the router in the inventory", "out": "the router taken out of the inventory"}[v.inv], away.Round(100*time.Millisecond))}
 	lines = append(lines, admitted...)
 	if err != nil {
 		return lines, err
@@ -1097,7 +1101,11 @@ func (v *l98Env) cellB1() {
 	o := v.base("B1")
 	o.Want = len(v.lines)
 	v.lockout(&o)
-	v.n.fact(fmt.Sprintf("B1, before the inventory change: break-glass over SSH: %s; on the console: %s.", strings.ReplaceAll(o.LockoutSSH, "_", " "), orWhy(o.LockoutConsole)))
+	console := "on the console: " + orWhy(o.LockoutConsole)
+	if o.LockoutConsole == "" {
+		console = "the console was not tried here (it is tried on IOS XE only)"
+	}
+	v.n.fact(fmt.Sprintf("B1, before the inventory change: break-glass over SSH: %s; %s.", strings.ReplaceAll(o.LockoutSSH, "_", " "), console))
 	lines, err := v.setInventory(false)
 	v.n.fact("B1, the change of inventory: " + strings.Join(lines, " | "))
 	if err != nil {
@@ -1362,12 +1370,13 @@ func (v *l98Env) cellA1() {
 	for _, r := range recs {
 		words = append(words, r.Words)
 	}
-	if d, ok := l98FirstRecordAfter(recs, reloadAt); ok {
+	d, foundFirst := l98FirstRecordAfter(recs, reloadAt)
+	if foundFirst {
 		o.FirstRecordIn = d
 	}
 	o.StateOK, _ = l98InventoryProved("in", words)
-	v.n.fact(fmt.Sprintf("A1: the first port49 record for the router came %s after port49d was listening again (0 means none; the harness waited up to %s); the pasting session was then %s; port49 saw the pasting session as user %q.",
-		o.FirstRecordIn.Round(time.Second), l98FirstRec, o.PasteSession, o.PasteUser))
+	v.n.fact(fmt.Sprintf("A1: %s; the pasting session was then %s; port49 saw the pasting session as user %q.",
+		l98FirstRecordWords(o.FirstRecordIn, foundFirst, l98FirstRec), o.PasteSession, o.PasteUser))
 	v.add(o)
 }
 
@@ -1461,7 +1470,15 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	con := v.held
 	// Wake it and read what it shows. "Press RETURN" and a first silence are woken again, with each line ending.
 	shape, tail := "", ""
-	for try := 0; try < 4; try++ {
+	stepFrom := len(con.transcript()) // what this step saw is the text after here, and the line it began on
+	typedUser := false                // this step typed the user name at a login prompt
+	if tr := con.transcript(); !v.xe && (l96EndKind(v.node, tr) == "login" || l96EndKind(v.node, tr) == "password") {
+		// EOS after a refused login stands at `login:` with no new text to come. Waiting for some and pressing Enter would send
+		// an empty user name, which EOS answers with a password prompt: the name is typed here, at the prompt it stands at.
+		// A console that stands at a password prompt this step did not raise gets nothing typed at all (below).
+		shape, tail = "question", tr[max(0, len(tr)-300):]
+	}
+	for try := 0; try < 4 && shape == ""; try++ {
 		from := len(con.transcript())
 		if try > 0 {
 			if try == 2 {
@@ -1476,6 +1493,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			break
 		}
 	}
+	v.n.fact(fmt.Sprintf("%s: before anything was typed the console showed %q (%s).", label, v.n.mask(l98PromptBefore(v.node, tail)), shape))
 	switch shape {
 	case "open_user", "open_priv":
 		// A prompt with no question asked, on a line that was just reset: the console is open. Its level is read; the next
@@ -1497,7 +1515,14 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			if con.send(user) != nil {
 				return s
 			}
+			typedUser = true
 		case "password":
+			// Only at a password prompt just read at the end of the console's output and, on EOS, one that follows the name
+			// this step typed: a password prompt that was there already, or that an empty name raised, is not its question.
+			if !l98MaySendPassword(v.node, tail) || (!v.xe && !typedUser) {
+				v.x.words(label+": a password prompt this step did not raise, so no password was typed", tail)
+				return s
+			}
 			if con.send(pw) != nil {
 				return s
 			}
@@ -1513,7 +1538,14 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 				lvl, _ := v.x.readLevel(con)
 				s.Result, s.Level = "in", lvl
 			case "refused":
+				// On EOS a refusal counts only if this step's own text shows the user name at the login prompt.
+				if !v.xe && !l98ShowsUserTyped(con.transcript(), stepFrom, user) {
+					v.x.words(label+": a login that showed no user name typed at the prompt, so it is not a refusal", tail)
+					return s
+				}
 				s.Result = "refused"
+				// The console's own words, masked, in every state: they are the evidence of what refused it.
+				v.x.words(label+", the console's words after the refusal", tail)
 			default:
 				v.x.words(label+": after the password", tail)
 			}
@@ -1690,6 +1722,9 @@ func (v *l98Env) cellDstop() {
 		sshKind := ""
 		if sc, _, kind, err := v.x.sshOpen(breakglassUser, breakglassPassword); err == nil {
 			step.Result = "in"
+			if lvl, ok := v.x.readLevel(sc); ok {
+				step.Level = lvl // what an operator asks first: how far in does it get
+			}
 			sc.Close()
 		} else {
 			sshKind = kind

@@ -169,5 +169,6 @@ func l98SaveSentence(as []l98SaveAttempt) string {
 		}
 		parts = append(parts, s)
 	}
-	return "`write memory`: " + strings.Join(parts, "; ") + "."
+	// No full stop: the sentence is joined into a longer one, where the next part follows a semicolon.
+	return "`write memory`: " + strings.Join(parts, "; ")
 }

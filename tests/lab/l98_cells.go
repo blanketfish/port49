@@ -914,6 +914,39 @@ func l98ConsoleShape(node, text string) string {
 	return "unreadable"
 }
 
+// l98MaySendPassword is true only when the output the harness just waited for ENDS at a password prompt. Nothing else is a
+// reason to type a console password: not a login prompt, not a banner that holds the word, not a prompt higher up.
+func l98MaySendPassword(node, tail string) bool { return l96EndKind(node, tail) == "password" }
+
+// l98PromptBefore is the last line the console showed before anything was typed, for the note.
+func l98PromptBefore(node, tail string) string {
+	if l := l96LastLine(tail); l != "" {
+		return l
+	}
+	return "nothing"
+}
+
+// l98FirstRecordWords says when the first port49 record came after port49d was listening again: "under 1 s" for a record that
+// came at once, never "0 s", and "none within <wait>" when no record came.
+func l98FirstRecordWords(d time.Duration, found bool, wait time.Duration) string {
+	switch {
+	case !found:
+		return fmt.Sprintf("no port49 record for the router came within %s of port49d listening again", wait)
+	case d < time.Second:
+		return "the first port49 record for the router came under 1 s after port49d was listening again"
+	}
+	return fmt.Sprintf("the first port49 record for the router came %s after port49d was listening again", d.Round(time.Second))
+}
+
+// l98ShowsUserTyped is true when the user name was typed at a login prompt in the step's own text: from the start of the
+// line the console stood at when the step began (transcript offset from) to the end, a login or username prompt is followed
+// by user. A login that stood at `login:` and got an empty line shows no name.
+func l98ShowsUserTyped(transcript string, from int, user string) bool {
+	from = min(max(from, 0), len(transcript))
+	start := strings.LastIndex(transcript[:from], "\n") + 1
+	return regexp.MustCompile(`(?i)(?:login|username):\s*` + regexp.QuoteMeta(user) + `\b`).MatchString(l96Clean(transcript[start:]))
+}
+
 func l98StepWords(s l98Step) string {
 	if s.Result == "no_prompt" {
 		return "no prompt (the switch gave none; port49 recorded store_unavailable)"
