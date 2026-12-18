@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -387,25 +386,18 @@ func TestGradeL98A1NeedsThePort49UsersCommand(t *testing.T) {
 }
 
 // EOS run 1 (A1, D, F): the port49 user's command was never recorded and the note did not say where the user arrived.
-// A user at the user prompt is raised with its port49 enable token, and the grade says so.
+// EOS lands a port49 user in enable mode where port49 answers priv-lvl=15 (L3); an arrival at the user prompt is not
+// explained here, so it is NOT MEASURED and never a FAIL from an `enable` this cell would have to guess.
 func TestGradeL98A1PortUserAtTheUserPrompt(t *testing.T) {
 	r := l98Run{Platform: "eos", Cells: []l98Obs{linesObs("C", []string{"x"}, "in")}}
-	a1 := l98Obs{ID: "A1", Platform: "eos", StateOK: true, PortUser: "in", PortArrival: ">"}
-	if c := gradeL98Cell(a1, r); c.Outcome != "PASS" || !strings.Contains(c.How, "raised it with `enable` and its port49 enable token") {
-		t.Errorf("%+v", c)
-	}
-	a1.PortUser = "in_enable_refused"
-	if c := gradeL98Cell(a1, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "`enable` with its port49 enable token did not raise it") {
-		t.Errorf("%+v", c)
-	}
-	a1.PortUser = "in_user_mode"
-	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_at_user_prompt_no_enable_token" {
+	a1 := l98Obs{ID: "A1", Platform: "eos", StateOK: true, PortUser: "in_user_mode"}
+	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_arrived_at_the_user_prompt" {
 		t.Errorf("%+v", c)
 	}
 }
 
-// EOS run 1 (Dstop): with port49d answering ERROR, break-glass logs in and the switch then closes the session (L96,
-// s-new-error). That is "no session" where port49 recorded store_unavailable, and unclear anywhere else.
+// EOS run 1 (Dstop): with port49d answering ERROR, break-glass got no prompt (L96, s-new-error: no session). That is
+// "no_prompt" only for a timeout where port49 recorded store_unavailable, and unclear anywhere else, a drop included.
 func TestL98SSHResult(t *testing.T) {
 	for _, tc := range []struct {
 		kind, need string
@@ -413,44 +405,19 @@ func TestL98SSHResult(t *testing.T) {
 		want       string
 	}{
 		{"refused", "stopped", false, "refused"},
-		{"dropped", "port49_error", true, "no_session"},
-		{"timeout", "port49_error", true, "no_session"},
-		{"dropped", "port49_error", false, "unknown"},
-		{"dropped", "port49_up", true, "unknown"},
+		{"timeout", "port49_error", true, "no_prompt"},
+		{"dropped", "port49_error", true, "unknown"},
+		{"timeout", "port49_error", false, "unknown"},
+		{"timeout", "port49_up", true, "unknown"},
 		{"other", "port49_error", true, "unknown"},
 	} {
 		if got := l98SSHResult(tc.kind, tc.need, tc.proved); got != tc.want {
 			t.Errorf("%+v: %s", tc, got)
 		}
 	}
-	o := l98Obs{ID: "Dstop", Platform: "eos", Steps: []l98Step{{Label: "SSH, port49d answering ERROR", Result: "no_session", Need: "port49_error", Proved: true}}}
-	if c := gradeL98Steps(o, l96Cell{}); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "the switch then closed the session") {
+	o := l98Obs{ID: "Dstop", Platform: "eos", Steps: []l98Step{{Label: "SSH, port49d answering ERROR", Result: "no_prompt", Need: "port49_error", Proved: true}}}
+	if c := gradeL98Steps(o, l96Cell{}); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "the switch gave none") {
 		t.Errorf("%+v", c)
-	}
-}
-
-// The lab's own seeds give a login token only; the router's nine port49 users also get an enable token.
-func TestL98EnableSeeds(t *testing.T) {
-	raw, err := os.ReadFile("port49d-lab.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, node := range []string{"leaf1", "xe1"} {
-		out, err := l98EnableSeeds(string(raw), node)
-		if err != nil {
-			t.Fatalf("%s: %v", node, err)
-		}
-		for n := 1; n <= 9; n++ {
-			if want := fmt.Sprintf("{nas: %s, username: alice%02d, enable: true}", node, n); !strings.Contains(out, want) {
-				t.Errorf("%s: no %s", node, want)
-			}
-		}
-		if !strings.Contains(out, fmt.Sprintf("{nas: %s, username: alice10}", node)) {
-			t.Errorf("%s: alice10 changed", node)
-		}
-	}
-	if _, err := l98EnableSeeds("seed_tokens:\n", "leaf1"); err == nil {
-		t.Error("a config with no seeds must be an error, not a silent no-op")
 	}
 }
 

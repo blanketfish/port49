@@ -124,14 +124,12 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if !strings.Contains(string(src), "the console line has `login local` and `exec-timeout 0 0`") {
 		t.Error("the IOS XE note no longer says what the console line had before the paste")
 	}
-	if b := body("accessChecks"); !strings.Contains(b, "v.l.enableToken(user)") || !strings.Contains(b, "v.x.enableAt(c, tok, nil)") {
-		t.Error("accessChecks no longer raises a port49 user that arrives at the user prompt")
+	if b := body("accessChecks"); !strings.Contains(b, `"in_user_mode"`) || !strings.Contains(b, `c.sendExpect("terminal length 0"`) ||
+		!strings.Contains(b, "words = c.transcript()[from:]") || strings.Contains(b, "enableAt(") {
+		t.Error("accessChecks must stop at the user prompt, turn the pager off, and keep the bytes when no prompt comes back")
 	}
 	if b := body("cellDstop"); !strings.Contains(b, "l98SSHResult(sshKind, st.need, step.Proved)") {
-		t.Error("Dstop no longer reads a closed session from port49's own record")
-	}
-	if b := body("writeConfig"); !strings.Contains(b, "l98EnableSeeds(") {
-		t.Error("the port49 users have no enable token")
+		t.Error("Dstop no longer reads a missing prompt from port49's own record")
 	}
 	if b := body("dAfter"); !strings.Contains(b, "case deny:") {
 		t.Error("dAfter no longer lets port49's denial decide the last command")

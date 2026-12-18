@@ -280,9 +280,6 @@ func (v *l98Env) writeConfig() error {
 		}
 		out = strings.Replace(out, r[0], r[1], 1)
 	}
-	if out, err = l98EnableSeeds(out, v.node); err != nil {
-		return err
-	}
 	if out, err = stagePrivateFiles(out); err != nil {
 		return err
 	}
@@ -1071,7 +1068,7 @@ func (v *l98Env) cellB1() {
 // accessChecks: a port49 user over SSH, retried for the window in which the router answers by itself after it failed to
 // reach port49, and on IOS XE break-glass on the console.
 func (v *l98Env) accessChecks(o *l98Obs) {
-	o.PortUser, o.PortArrival = "unknown", ""
+	o.PortUser = "unknown"
 	kept := false // the device's words for a command that did not work are kept once
 	first := true // the arrival and the enable answer go in the note once, not at every retry
 	deadline := time.Now().Add(l98FirstRec)
@@ -1095,35 +1092,32 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 			// A port49 user must also be able to work: after the last line only that user can finish and save. The command
 			// must be one port49 recorded as permitted for this user, so a local answer cannot count.
 			o.PortUser = "in_command_unproved"
-			o.PortArrival = arrival
 			if first {
 				v.n.fact(fmt.Sprintf("%s: the port49 user %s arrived at %q over SSH.", o.ID, user, arrival))
 			}
 			if arrival == ">" {
-				// EOS lands a port49 user at the user prompt. What the user needs to work and to finish and save is the
-				// enable list's group port49, so the check raises it with the user's own port49 enable token, as an
-				// operator would.
-				tok, terr := v.l.enableToken(user)
-				if terr != nil {
-					v.n.fact(fmt.Sprintf("%s: the port49 user arrived at the user prompt and the lab has no enable token for it: %v", o.ID, terr))
-					o.PortUser = "in_user_mode"
-					c.Close()
-					break
-				}
-				outcome, _ := v.x.enableAt(c, tok, nil)
-				if first {
-					v.n.fact(fmt.Sprintf("%s: `enable` for the port49 user, answered with its port49 enable token: %s.", o.ID, outcome))
-				}
-				if outcome != "raised" {
-					o.PortUser = "in_enable_refused"
-					c.Close()
-					break
-				}
+				// A port49 user lands in enable mode already where port49 answers priv-lvl=15 (L3, EOS). At the user
+				// prompt the grant did not take, which this cell does not explain: it is NOT MEASURED, with the arrival
+				// in the note.
+				o.PortUser = "in_user_mode"
+				c.Close()
+				break
 			}
 			first = false
+			// A pager would hold the command's answer back from the prompt.
+			_, _ = c.sendExpect("terminal length 0", 30*time.Second, v.node+"#")
 			from := len(c.transcript())
 			if c.send("show running-config | include hostname") == nil {
 				said, _, ok := v.waitPrompt(c, from, 60*time.Second)
+				words := said
+				if !ok {
+					// No prompt came back: the bytes the switch did send are the evidence (said stays empty, so the
+					// echoed command can never be read as an answer).
+					words = c.transcript()[from:]
+					if !kept {
+						v.n.fact(o.ID + ": no prompt came back within 60 s of the port49 user's command.")
+					}
+				}
 				time.Sleep(l98Settle)
 				permitted, denied := false, false
 				for _, r := range v.recs(off) {
@@ -1142,7 +1136,7 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 				}
 				if o.PortUser != "in" && !kept {
 					kept = true
-					v.x.words(o.ID+", the port49 user's command", said)
+					v.x.words(o.ID+", the port49 user's command", words)
 				}
 			}
 			c.Close()
@@ -1594,7 +1588,7 @@ func (v *l98Env) cellDstop() {
 		step.Proved = v.stepProof(st.need, stepOff)
 		if sshKind != "" {
 			step.Result = l98SSHResult(sshKind, st.need, step.Proved)
-			v.n.fact(fmt.Sprintf("Dstop, SSH, %s: break-glass did not get a session (%s).", st.label, sshKind))
+			v.n.fact(fmt.Sprintf("Dstop, SSH, %s: break-glass did not open a session: the SSH error was %q.", st.label, sshKind))
 		}
 		o.Steps = append(o.Steps, step)
 		stepOff = v.l.mark()
