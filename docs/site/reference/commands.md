@@ -1503,29 +1503,39 @@ Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet
 
 ## port49-inventory
 
-The inventory service. With no subcommand it runs.
+The inventory service, an optional program that collects your devices from several sources for every port49d. With no command it runs the service.
 
 | Command | What it does |
 |---|---|
-| [`port49-inventory`](#port49-inventory) | Run the inventory service. |
-| [`port49-inventory healthcheck`](#port49-inventory-healthcheck) | Probe a running inventory service: /healthz, or /readyz with --ready. |
+| [`port49-inventory`](#port49-inventory) | The inventory service, which collects your devices and publishes one signed inventory. |
+| [`port49-inventory healthcheck`](#port49-inventory-healthcheck) | Check that the inventory service is running, for a container's health check. |
 
 ### Running port49-inventory {#port49-inventory-running}
 
-Run the inventory service.
+The inventory service, which collects your devices and publishes one signed inventory.
 
 ```text
-port49-inventory [--config FILE] [--version]
+port49-inventory [--config FILE]
+port49-inventory --version
+port49-inventory healthcheck [FLAGS]
 ```
+
+It runs until you stop it. Make its signing key once with `port49d key inventory`. To make it read its sources now, use `port49 inventory sync`.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-inventory.yaml Default: /etc/port49-inventory/port49-inventory.yaml. |
-| `--version` | nothing | print the version and exit |
+| `--config` | `FILE` | The config file. Default: /etc/port49-inventory/port49-inventory.yaml. |
+| `--version` | nothing | Print the version and exit. |
+
+Example:
+
+```sh
+port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
+```
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 
-Probe a running inventory service: /healthz, or /readyz with --ready.
+Check that the inventory service is running, for a container's health check.
 
 ```text
 port49-inventory healthcheck [--ready] [--config FILE]
@@ -1536,4 +1546,10 @@ port49-inventory healthcheck [--ready] [--config FILE]
 | `--config` | `FILE` | The config file port49-inventory starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49-inventory/port49-inventory.yaml. |
 | `--ready` | nothing | Check that it can do its work now (/readyz), and not only that it is running (/healthz). |
 
-Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.
+Example:
+
+```sh
+port49-inventory healthcheck --ready
+```
+
+Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.

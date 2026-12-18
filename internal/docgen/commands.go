@@ -81,7 +81,8 @@ func binaries() []binary {
 			Names: func(string) ([]string, error) {
 				return []string{"port49-inventory", "port49-inventory healthcheck"}, nil
 			},
-			Intro: "The inventory service. With no subcommand it runs."},
+			Intro: "The inventory service, an optional program that collects your devices from several sources for every port49d. " +
+				"With no command it runs the service."},
 	}
 }
 
