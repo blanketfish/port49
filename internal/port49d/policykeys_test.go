@@ -300,3 +300,15 @@ func TestTheBaselineHoldsNoSecret(t *testing.T) {
 		t.Errorf("mode %v, %v", fi.Mode(), err)
 	}
 }
+
+// Someone undoes a planned change while port49d is down. That start gives the old keys back, so there is nothing to say.
+func TestAStartThatUndoesAChangeSaysNothing(t *testing.T) {
+	rig := splitRig(t, sitePolicy, 20)
+	rig.write(t, roomToCore(moveEntry(20, "planned")))
+	rig.pollTwice()
+	rig.now = rig.now.Add(time.Hour)
+	rig = rig.startAgain(t, sitePolicy, siteFile(atSite("room", 1, 20)...))
+	if rig.keyOf("sw1") != "k" || startGauge(rig) != 0 || strings.Contains(rig.out.String(), "keys: since the last run") {
+		t.Fatalf("gauge %v: %s", startGauge(rig), rig.out.String())
+	}
+}
