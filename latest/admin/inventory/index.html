@@ -2063,6 +2063,45 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#synced-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS for synced devices
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TLS for synced devices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#move-one-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move one device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#transport-field-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What port49 does with the field
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3868,6 +3907,45 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#synced-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS for synced devices
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TLS for synced devices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#move-one-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move one device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#transport-field-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What port49 does with the field
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4145,11 +4223,16 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 </tr>
 <tr>
 <td>TLS instead of a shared key</td>
-<td>Not possible yet for a synced device (<a href="https://github.com/blanketfish/port49/issues/141">#141</a>)</td>
-<td>No</td>
+<td><code>transport: tls</code> on the source, or a field you name in <code>transport_field</code> (<a href="#synced-transport">how</a>)</td>
+<td>No, or one text field if you move over gradually</td>
 </tr>
 </tbody>
 </table>
+<div class="admonition warning">
+<p class="admonition-title">Nautobot 2.x and 3.x: two locations with the same name are one <code>site</code></p>
+<p>If two sites each have a location named "Room 1", devices in both get <code>site: Room 1</code>. A scope for that <code>site</code> then
+gives access to both rooms. Give each such location its own name, or set <code>site</code> from a custom field.</p>
+</div>
 <p><strong>Check these first.</strong> Each device needs a name without spaces, a platform and a primary IP.</p>
 <ul>
 <li>A device without a usable name or platform is left out, and the service's log names it or gives its position.</li>
@@ -4193,6 +4276,107 @@ scope that matches <code>cisco_iosxe</code> leaves them out.</p>
 <p>Restart the service after you change its configuration.</p>
 <p>Custom fields decide access here, so limit who can edit them
 (<a href="#who-may-write-the-inventory">Who may write the inventory</a>).</p>
+<h4 id="synced-transport">TLS for synced devices<a class="headerlink" href="#synced-transport" title="Permanent link">&para;</a></h4>
+<p>Synced devices use a shared key unless you say otherwise. To move a fleet to <a href="../../operate/tls/">TLS</a> one device at a
+time:</p>
+<ol>
+<li>In NetBox or Nautobot, make a <strong>text</strong> custom field on devices, such as <code>tacacs_transport</code>. Leave it empty.
+   port49 has not been tested with a selection field.</li>
+<li>
+<p>Name it in the source, and restart <code>port49-inventory</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">transport_field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.tacacs_transport</span>
+</code></pre></div>
+<p>Nothing changes yet. The service's log says <code>no device has a value in custom_fields.tacacs_transport</code>, which is
+expected while the field is empty everywhere.</p>
+</li>
+<li>
+<p>Move one device, as described <a href="#move-one-device">below</a>. Every device with an empty field stays on its shared key.</p>
+</li>
+<li>When nearly all have moved, add <code>transport: tls</code> to the source. Empty then means TLS. First write <code>tcp</code> on each device
+   that must keep its shared key, because this moves every device with an empty field at once.</li>
+</ol>
+<p>A fleet that is all on TLS needs only <code>transport: tls</code>, with no custom field.</p>
+<h5 id="move-one-device">Move one device<a class="headerlink" href="#move-one-device" title="Permanent link">&para;</a></h5>
+<p>Logins to the device can fail during the move, so keep a local account and the console at hand. What a device does when
+one of its two servers declines it, and whether it tries the other, has not been measured for this move.</p>
+<ol>
+<li>Give the device its certificate, start the TLS listener, and add the TLS server on the device beside the old one, as in
+   <a href="../../operate/tls/#migrating-a-device-from-tcp-to-tls">steps 1 to 3 of the TLS page</a>. Until step 3 below is done,
+   port49d declines the device on the TLS port.</li>
+<li>Write <code>tls</code> in the device's field.</li>
+<li>Wait for the next sync, which can take up to
+   <a href="../../reference/config/port49-inventory/#interval"><code>interval</code></a> (10 minutes by default), and then for port49d's next
+   poll (30 seconds by default). To start the sync at once, run <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> with
+   <a href="#the-inventory-service">its flags</a>. From then on port49d declines the device on the old port, and the
+   <a href="../../reference/alerts/#port49_inventory_transport_changed"><code>transport_changed</code></a> alert opens a ticket for the move.</li>
+<li>Log in. The login's record in the decision log names the device and has <code>device.transport: tls</code>. Then remove the old
+   server, and log in once more before you close the console.</li>
+</ol>
+<p>If the device stays on its shared key, check the spelling of the field's key in <code>transport_field</code>. The service's log says
+<code>no device has a value in</code> once after each start, so a misspelled key shows no new line when you write <code>tls</code>.</p>
+<h5 id="transport-field-values">What port49 does with the field<a class="headerlink" href="#transport-field-values" title="Permanent link">&para;</a></h5>
+<table>
+<thead>
+<tr>
+<th>The field says</th>
+<th>The device</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tls</code> or <code>tcp</code>, in lower case</td>
+<td>uses that</td>
+</tr>
+<tr>
+<td>nothing</td>
+<td>uses the source's <code>transport</code>, which is <code>tcp</code> unless you set it</td>
+</tr>
+<tr>
+<td>nothing, but the device was on TLS and the source's <code>transport</code> is <code>tcp</code></td>
+<td>is refused until you write <code>tls</code> or <code>tcp</code></td>
+</tr>
+<tr>
+<td>anything else</td>
+<td>is refused until you write <code>tls</code> or <code>tcp</code></td>
+</tr>
+</tbody>
+</table>
+<p>Spaces around the value are ignored.</p>
+<p>Emptying the field never moves a device off TLS, since that would replace its certificate with a shared key. Neither does
+removing <code>transport: tls</code> or <code>transport_field</code> from the configuration. Only a written <code>tcp</code> does. While a device is
+refused, its logins through port49 fail. The service's log and port49d's name the device and what to write.</p>
+<p>If one sync would refuse more devices than <a href="#the-removal-bound-max_removed_percent"><code>max_removed_percent</code></a> allows, the
+sync is refused and they all keep working. While a sync is refused, no other change arrives either. While only a few
+devices are on TLS, the limit isn't reached, and all of them are refused.</p>
+<div class="admonition warning">
+<p class="admonition-title">Deleting the field or changing it in bulk can move many devices at once</p>
+<p><code>max_removed_percent</code> doesn't count a device that moves between TCP and TLS. Once the source's <code>transport</code> is <code>tls</code>,
+deleting the field, or removing <code>transport_field</code>, moves every device that said <code>tcp</code> to TLS. Their logins fail until
+you put it back. A bulk edit that writes <code>tls</code> does the same.</p>
+<p>Before either, run <a href="../../reference/commands/#port49-inventory-export"><code>port49 inventory export</code></a> and look at the file: a device with no <code>transport</code> line is on TCP. Each one
+that comes from this source would move. After the sync, <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff --service URL ... --from SEQUENCE</code></a>
+lists each device that moved. It compares published inventories, so it can't show an edit before a sync takes it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">When a device can still move off TLS with an empty field</p>
+<p>In the first three cases port49 can't tell that the device was on TLS, because it compares with the last inventory it
+published:</p>
+<ul>
+<li><strong>The service lost its state,</strong> both <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> and <a href="../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>, or got a copy back from before the device moved.
+  port49d still has the old inventory, so it records <code>transport_changed</code> and its
+  <a href="../../reference/alerts/#port49_inventory_transport_changed">alert</a> fires.</li>
+<li><strong>You renamed the device and emptied its field.</strong> port49d sees a new device at an old address, so the
+  <a href="../../reference/alerts/#port49_inventory_address_moved">address moved</a> alert pages, and nothing says
+  <code>transport_changed</code>.</li>
+<li><strong>The device left the inventory and came back</strong> with an empty field.</li>
+<li><strong>You moved the device to a file source.</strong> There, an entry without <code>transport</code> means <code>tcp</code>.</li>
+<li><strong>You wrote <code>transport: tcp</code> and removed <code>transport_field</code>.</strong> That moves every device of the source at once, and
+  <code>max_removed_percent</code> doesn't count it. Leave <code>transport: tcp</code> out of the file: without it, losing
+  <code>transport_field</code> can't move a device off TLS.</li>
+</ul>
+<p>A field that says <code>tls</code> is safe in the first three cases, so write it on every TLS device while the source's
+<code>transport</code> is <code>tcp</code>.</p>
+</div>
 <h3 id="making-the-signing-key">Making the signing key<a class="headerlink" href="#making-the-signing-key" title="Permanent link">&para;</a></h3>
 <p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key-inventory"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
 <code>signing.key</code> (0600, the service's <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>) and <code>signing.pub</code> (copy it to each port49d's

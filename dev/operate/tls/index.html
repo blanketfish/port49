@@ -3891,9 +3891,8 @@ rotate. port49 can listen on two ports: 49 for classic TACACS+ with a shared key
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Devices from NetBox or Nautobot</p>
-<p>A synced device can't use TLS yet. <a href="https://github.com/blanketfish/port49/issues/141">#141</a> tracks it.
-Until then, list the device in a source of <code>type: file</code> with <code>transport: tls</code>, and keep it out of the synced source
-(<a href="../../admin/inventory/#custom-fields">how</a>).</p>
+<p>To move one device at a time, use a custom field. To move all devices of a source at once, set <code>transport: tls</code> on
+the source (<a href="../../admin/inventory/#synced-transport">how</a>).</p>
 </div>
 <table>
 <thead>
@@ -4008,9 +4007,17 @@ no alert, recorded <code>certificate_revoked</code>.</p>
 <li>Start the TLS listener beside the RFC 8907 one.</li>
 <li>On the device, add the TLS server with its port set explicitly: the platforms differ with none set
    (table below).</li>
-<li>Change the device's inventory <code>transport</code> to <code>tls</code>. The device is then declined on 49 and served on 300.</li>
+<li>Change the device's inventory <code>transport</code> to <code>tls</code>. The device is then declined on 49 and served on 300. If the
+   device comes from NetBox or Nautobot, write <code>tls</code> in its <a href="../../admin/inventory/#synced-transport">transport field</a>.</li>
 <li>Remove the shared-key server from the device.</li>
 </ol>
+<div class="admonition note">
+<p class="admonition-title">The name in NetBox or Nautobot must match the certificate</p>
+<p>port49 uses the device name exactly as the source gives it. The certificate must carry that name, that name plus one
+of your <code>device_identity.dns_suffixes</code>, or one of the device's addresses. For example, a device named <code>leaf-01</code> with
+a certificate for <code>leaf-01.example.com</code> needs <code>dns_suffixes: [example.com]</code>. Renaming the device in the source can
+therefore stop its logins until it has a new certificate.</p>
+</div>
 <p>Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
 A sync that flips a device from <code>tls</code> to <code>tcp</code> is recorded <code>transport_changed</code>; port49 does not block it
 (<a href="../../reference/alerts/#port49_inventory_transport_changed">alert</a>).</p>

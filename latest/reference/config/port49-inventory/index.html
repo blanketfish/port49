@@ -3952,7 +3952,7 @@ a list.</p>
 <tr>
 <td><a id="sync-map"></a><code>sync.[].map</code></td>
 <td>map of string</td>
-<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code>. An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
+<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code> or <code>transport</code> (see <code>transport_field</code>). An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
 </tr>
 <tr>
 <td><a id="sync-addresses-primary"></a><code>sync.[].addresses.primary</code></td>
@@ -3973,6 +3973,16 @@ a list.</p>
 <td><a id="sync-platform_aliases"></a><code>sync.[].platform_aliases</code></td>
 <td>map of string</td>
 <td>Maps the product's platform slug to the platform name the policy uses, <code>slug: platform_name</code>. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings. <code>port49_inventory_generic_platform_devices</code> counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file.</td>
+</tr>
+<tr>
+<td><a id="sync-transport"></a><code>sync.[].transport</code></td>
+<td>string</td>
+<td><code>netbox</code> and <code>nautobot</code> only: how every device of this source speaks TACACS+. <code>tcp</code> (default) uses a shared key, and <code>tls</code> uses mutual TLS with no shared key. A change moves all its devices at once, except those with a value in <code>transport_field</code>, and <code>max_removed_percent</code> does not count a move. With <code>transport_field</code> set, a device with an empty field isn't moved off TLS: it is refused until its field says <code>tls</code> or <code>tcp</code>. Removing the line doesn't move a device off TLS either: without <code>transport_field</code>, only a written <code>transport: tcp</code> does.</td>
+</tr>
+<tr>
+<td><a id="sync-transport_field"></a><code>sync.[].transport_field</code></td>
+<td>string</td>
+<td><code>netbox</code> and <code>nautobot</code> only: a custom field that gives one device its own transport, as <code>custom_fields.&lt;key&gt;</code>. Use a text field. <code>tcp</code> or <code>tls</code> in it wins over <code>transport</code>, and an empty field means <code>transport</code>. port49d refuses a device whose field says anything else, and a device that was on TLS whose field was emptied while <code>transport</code> is <code>tcp</code>, until the field says <code>tls</code> or <code>tcp</code>. <a href="../../../admin/inventory/#synced-transport">How to move a fleet to TLS</a>.</td>
 </tr>
 </tbody>
 </table>
