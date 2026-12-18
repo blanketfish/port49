@@ -598,7 +598,7 @@ func TestAFreshPort49dWithNothingWaitsForTheService(t *testing.T) {
 
 // Final review I1, the rotation as the operator notes give it: port49d lists
 // both keys, the service restarts on the new key, and on a stable fleet it
-// re-seals the bundle in force as the next sequence, which port49d takes as
+// signs the same devices as the next sequence at its first sync, which port49d takes as
 // the same devices and persists. Then the old key is dropped: port49d
 // restarts, the service down, from its persisted copy and serves.
 func TestARotationOnAStableFleetLetsTheOldKeyBeDropped(t *testing.T) {
@@ -615,7 +615,7 @@ func TestARotationOnAStableFleetLetsTheOldKeyBeDropped(t *testing.T) {
 	svc.stop(t)
 	svc = startServiceSigning(t, dir, svc.addr, newKey)
 	if cur := svc.syncer.Current(); cur.Doc.Sequence != 2 {
-		t.Fatalf("the service serves bundle %d after the rotation, want 2 re-sealed; it said %s", cur.Doc.Sequence,
+		t.Fatalf("the service serves bundle %d after the rotation, want 2 under the new key; it said %s", cur.Doc.Sequence,
 			svc.log.String())
 	}
 	poke(t)

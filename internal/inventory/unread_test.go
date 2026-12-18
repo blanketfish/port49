@@ -2,6 +2,8 @@ package inventory
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -414,5 +416,31 @@ func TestTheDocumentNamesTheUnreadSources(t *testing.T) {
 	}
 	if res := rig.sync(t); res.Outcome != OutcomeUnchanged {
 		t.Fatalf("%+v", res)
+	}
+}
+
+// With a new signing key and one source down, the inventory is signed again with the others' answers, and names that source, so
+// that port49d refuses it after a restore.
+func TestARotatedKeyNamesTheUnreadSource(t *testing.T) {
+	rig := newUnreadRig(t)
+	old, sources := rig.s, rig.s.Sources
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig.s = rig.syncer(key)
+	rig.s.VerifyKeys, rig.s.Now, rig.s.Sources = rig.pubs(), old.Now, sources
+	rig.later(time.Hour)
+	if err := rig.s.Restore(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	seq := rig.s.Current().Doc.Sequence
+	rig.src.err = errors.New("a is down")
+	if res := rig.sync(t); res.Sequence != seq+1 || !slices.Equal(rig.s.Current().Doc.UnreadSources, []string{"a"}) {
+		t.Fatalf("%+v names %v", res, rig.s.Current().Doc.UnreadSources)
+	}
+	rig.src.err = nil
+	if res := rig.sync(t); res.Sequence != seq+2 || len(rig.s.Current().Doc.UnreadSources) != 0 {
+		t.Fatalf("%+v names %v", res, rig.s.Current().Doc.UnreadSources)
 	}
 }

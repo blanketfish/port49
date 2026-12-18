@@ -466,51 +466,22 @@ func (s *Syncer) Restore(ctx context.Context) error {
 	s.publish(best)
 	fmt.Fprintf(s.Log, "port49-inventory: serving bundle %d (%s), published %s\n", best.Doc.Sequence,
 		best.Doc.Bundle, best.Doc.PublishedAt.Format(time.RFC3339))
-	if _, err := s.reseal(); err != nil {
-		// Serving the old key's bundle is safe while port49d still lists
-		// that key; the next sync tries again.
-		fmt.Fprintf(s.Log, "port49-inventory: %s; serving it as it is, and the next sync tries again\n", oneLine(err))
+	if s.otherKey(best) {
+		// Not signed again here: it may come from an old backup, and with today's date port49d would take it (spec §13,
+		// decision 30).
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is signed by another key than the signing key %s. The first sync that "+
+			"works signs the inventory with the new key. Until then, keep the old key in every verify_key_files, or port49d "+
+			"refuses the inventory. If you restored state_dir from a backup, don't add the old key to port49d again: it keeps "+
+			"its own inventory until then\n", best.Doc.Sequence, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
 	}
 	s.mirror(ctx) // a mirror behind the state is brought level at once (M7)
 	return nil
 }
 
-// reseal re-seals the bundle published under the signing key when another
-// key signed it — a rotation — as the next sequence, published now, the
-// fleet unchanged (final review I1). Without it a stable fleet keeps the old
-// key's signature in force, and dropping that key from port49d's
-// verify_key_files leaves every restarting port49d with no copy it can open.
-// port49d takes the result as the same devices under a new sequence, and
-// persists it. It says what it did, and whether it did anything.
-func (s *Syncer) reseal() (bool, error) {
-	cur := s.current.Load()
-	if cur == nil {
-		return false, nil
-	}
-	own := s.Key.Public().(ed25519.PublicKey)
-	if _, _, err := bundle.Open(cur.Raw, []ed25519.PublicKey{own}); !errors.Is(err, bundle.ErrUnknownKey) {
-		return false, nil
-	}
-	doc := cur.Doc
-	seq, err := s.nextSequence(cur)
-	doc.Sequence = seq
-	doc.PublishedAt = s.publishedAt(cur, s.Now()).UTC()
-	var raw []byte
-	if err == nil {
-		raw, err = bundle.Seal(doc, s.Key)
-	}
-	if err == nil {
-		err = s.State.Save(Published{Raw: raw, Doc: doc, Inv: cur.Inv})
-	}
-	if err != nil {
-		return false, fmt.Errorf("bundle %d is signed by another key than the signing key %s, and its re-sealing "+
-			"could not be kept: state_dir %s: %s", cur.Doc.Sequence, bundle.KeyIDOf(own), s.State.Dir, oneLine(err))
-	}
-	s.publish(&Published{Raw: raw, Doc: doc, Inv: cur.Inv})
-	fmt.Fprintf(s.Log, "port49-inventory: bundle %d is signed by another key than the signing key %s; re-sealed as "+
-		"bundle %d, the fleet unchanged; once every port49d's port49_inventory_bundle_sequence shows %d, the old "+
-		"key can leave verify_key_files\n", cur.Doc.Sequence, bundle.KeyIDOf(own), doc.Sequence, doc.Sequence)
-	return true, nil
+// otherKey is whether p is signed by another key than the signing key: a rotation.
+func (s *Syncer) otherKey(p *Published) bool {
+	_, _, err := bundle.Open(p.Raw, []ed25519.PublicKey{s.Key.Public().(ed25519.PublicKey)})
+	return errors.Is(err, bundle.ErrUnknownKey)
 }
 
 func (s *Syncer) publish(p *Published) {
@@ -548,17 +519,6 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	if res.Outcome == OutcomeFailed && ctx.Err() != nil {
 		s.unsourced = true // a source may have recovered, and no gauge says so yet: the next Retry judges what was read
 		return res, true
-	}
-	// A sync that did not publish leaves the bundle published as it was: if
-	// a rotation left it under the old key, it is re-sealed now (I1).
-	if res.Outcome != OutcomePublished {
-		if resealed, err := s.reseal(); err != nil && res.Outcome == OutcomeUnchanged {
-			res = Result{Outcome: OutcomeFailed, Sequence: res.Sequence, Bundle: res.Bundle, Reason: oneLine(err)}
-		} else if err != nil {
-			res.Reason += "; and " + oneLine(err) // the refusal or failure stays the sync's outcome
-		} else if resealed {
-			res.Sequence = s.current.Load().Doc.Sequence
-		}
 	}
 	s.Metrics.Syncs.WithLabelValues(trigger, res.Outcome).Inc()
 	if res.Outcome != OutcomeFailed { // which judged nothing, so an earlier refusal stands
@@ -736,7 +696,10 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	// After a restore, port49d refuses a document that names a source filled in, so one that was read since is published anew.
 	readSince := prev != nil && slices.ContainsFunc(prev.Doc.UnreadSources, func(name string) bool { return s.unread[name] == nil })
-	if prev != nil && !readSince && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
+	// After a rotation the same fleet is published once more, under the new key. Without it a fleet that doesn't change keeps
+	// the old key in force, and a port49d that starts without that key has no copy it can open.
+	rotated := prev != nil && s.otherKey(prev)
+	if prev != nil && !readSince && !rotated && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		if err := countChanges(); err != nil {
 			return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 		}
@@ -773,6 +736,11 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 	}
 	s.publish(p)
+	if rotated {
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is the first one signed with the signing key %s. Before you "+
+			"remove the old key from verify_key_files, check that every port49d and broker has taken this bundle: the docs have the "+
+			"steps on the page Key rotation\n", seq, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
+	}
 	countGeneric()
 	if prevPol == nil {
 		return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,

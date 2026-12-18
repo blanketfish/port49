@@ -786,8 +786,8 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.inForce, r.seq, r.inForceAt, r.latestRaw = d.etag, d.pub.Doc.Sequence, d.pub.Doc.PublishedAt, d.raw
 		r.docRefused, r.docPolicy, r.latestAhead = "", d.pub.Doc.PolicySHA256, false
 		r.metrics.InventoryBundleRefused.Set(0)
+		r.persist(d.raw) // before the gauge: once it shows this sequence, the key that signed the copy before may go
 		r.metrics.InventoryBundleSequence.Set(float64(r.seq))
-		r.persist(d.raw)
 		r.setWentBack(0)
 	} else {
 		r.inventory, r.invRefused, r.invPending, r.invChanging = iv, "", "", 0
@@ -1044,8 +1044,8 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(d.raw), pub.Doc.Sequence, pub.Doc.PublishedAt, d.raw
 	r.docPolicy = pub.Doc.PolicySHA256
 	r.invSeen.Store(r.now().UnixNano())
+	r.persist(d.raw) // before the gauge, as in loadBoth
 	r.metrics.InventoryBundleSequence.Set(float64(r.seq))
-	r.persist(d.raw)
 	r.setWentBack(0)
 	if pol.Bundle == old.Bundle {
 		// The same devices under a new sequence: nothing to swap.
