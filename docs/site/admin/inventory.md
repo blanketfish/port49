@@ -693,7 +693,7 @@ previous inventory.
 
     ```yaml
     inventory:
-      allow_changes: 7f3a91c2
+      allow_changes: 7f3a91c2d4e5b608
     ```
 
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the

@@ -6222,7 +6222,7 @@ may change so.
   copy at a start. A start with an `inventory_file` compares with nothing and counts nothing.
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
-- **Allowed by its ID.** The line ends with the first 8 hex digits of the SHA-256 of the list: each device with its
+- **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
   transport and key, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
   keys, let exactly that list through, and a line says so. Another edit makes another ID.
 - **The service comes first.** After a `sequence` that went back, the devices may have changed key since the service's state

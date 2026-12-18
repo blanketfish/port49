@@ -718,7 +718,7 @@ func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
 	return inventoryLimits(f.InventoryOpts)
 }
 
-var changeID = regexp.MustCompile(`^[0-9a-f]{8}$`)
+var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: 3}
@@ -737,7 +737,7 @@ func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 	if id := o.AllowChanges; id != nil {
 		if *id != "" && !changeID.MatchString(*id) {
 			return InventoryLimits{}, errors.New("config: inventory.allow_changes must be the ID that port49d or " +
-				"`port49 inventory diff` printed for the change: 8 characters, 0-9 and a-f")
+				"`port49 inventory diff` printed for the change: 16 characters, 0-9 and a-f")
 		}
 		l.AllowChanges = *id
 	}

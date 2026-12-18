@@ -88,7 +88,7 @@ func TestAChangeThePolicyMakesAloneIsNotTheInventorys(t *testing.T) {
 
 func TestChangeIDNamesExactlyOneList(t *testing.T) {
 	a := []ConnectionChange{{"sw1", "key room", "key core"}, {"sw2", "key room", "key core"}}
-	const want = "6bf86b10"
+	const want = "6bf86b109e655762"
 	if got := ChangeID(a); got != want {
 		t.Errorf("the ID is %s, want %s: an ID that an operator wrote down no longer fits", got, want)
 	}

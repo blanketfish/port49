@@ -928,16 +928,16 @@ func TestInventoryMaxRemovedPercent(t *testing.T) {
 // is an error rather than the default, and an explicit 0 is not the default.
 func TestInventoryLimitsOf(t *testing.T) {
 	for body, want := range map[string]InventoryLimits{"": {10, 3, ""},
-		"inventory: {max_removed_percent: 0}\n":     {0, 3, ""},
-		"inventory: {max_removed_percent: 35}\n":    {35, 3, ""},
-		"inventory: {max_connection_changes: 0}\n":  {10, 0, ""},
-		"inventory: {max_connection_changes: 50}\n": {10, 50, ""},
-		"inventory: {allow_changes: 7f3a91c2}\n":    {10, 3, "7f3a91c2"},
+		"inventory: {max_removed_percent: 0}\n":          {0, 3, ""},
+		"inventory: {max_removed_percent: 35}\n":         {35, 3, ""},
+		"inventory: {max_connection_changes: 0}\n":       {10, 0, ""},
+		"inventory: {max_connection_changes: 50}\n":      {10, 50, ""},
+		"inventory: {allow_changes: 7f3a91c2d4e5b608}\n": {10, 3, "7f3a91c2d4e5b608"},
 		// Written without quotes, YAML reads these as numbers.
-		"inventory: {allow_changes: 00000012}\n": {10, 3, "00000012"},
-		"inventory: {allow_changes: 12345678}\n": {10, 3, "12345678"},
-		"inventory: {allow_changes: 1234e567}\n": {10, 3, "1234e567"},
-		"inventory: {allow_changes: }\n":         {10, 3, ""},
+		"inventory: {allow_changes: 0000000000000012}\n": {10, 3, "0000000000000012"},
+		"inventory: {allow_changes: 1234567890123456}\n": {10, 3, "1234567890123456"},
+		"inventory: {allow_changes: 12345678901e4567}\n": {10, 3, "12345678901e4567"},
+		"inventory: {allow_changes: }\n":                 {10, 3, ""},
 	} {
 		if got, err := InventoryLimitsOf([]byte(body)); err != nil || got != want {
 			t.Fatalf("%q: %+v, %v", body, got, err)
@@ -945,7 +945,7 @@ func TestInventoryLimitsOf(t *testing.T) {
 	}
 	for _, body := range []string{"inventory: {max_removed_percnt: 35}\n", "inventory: {max_removed_percent: -1}\n",
 		"inventory: {max_connection_changes: -1}\n", "inventory: {allow_changes: yes}\n",
-		"inventory: {allow_changes: 7F3A91C2}\n", "inventory: {allow_changes: [7f3a91c2]}\n"} {
+		"inventory: {allow_changes: 7F3A91C2D4E5B608}\n", "inventory: {allow_changes: [7f3a91c2d4e5b608]}\n"} {
 		if _, err := InventoryLimitsOf([]byte(body)); err == nil {
 			t.Fatalf("%q read", body)
 		}
@@ -1622,7 +1622,7 @@ func TestKeySecretRefsOfReadsTheAllowanceAlone(t *testing.T) {
 // port49d.yaml's own references, or the broker's bind password, names the
 // variable (plan 6a Task 15; Task 9 re-review I1).
 func TestAPastedSecretAsAnEnvNameIsNeverPrinted(t *testing.T) {
-	const pasted = "FAKEtoken0123456789abcdef0123456789abcdef"
+	const pasted = "FAKEtoken012345678901234569abcdef012345678901234569abcdef"
 	c := Config{Secrets: secretref.New(), secrets: map[string]secretref.Secret{}}
 	for name, err := range map[string]error{
 		"resolveInto": func() error {
