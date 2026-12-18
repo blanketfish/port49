@@ -605,3 +605,9 @@ Results notes: [L95-cisco_xrd.md](https://github.com/blanketfish/port49/blob/mai
 **Closed**, measured 2026-12-18. The reference configuration's enable list ending in a local method (OLD) against ending at `group port49` (NEW), with port49d up, stopped, and answering ERROR.
 
 Results notes: [L96-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_ceos.md), [L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md), [L96-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md), [L96-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md)
+
+### [L99](#l99): NetBox and Nautobot tenants, sites, VMs and view-only tokens {#l99}
+
+**Closed**, measured 2026-12-18. What NetBox and Nautobot return beyond [L27](#l27) and [L30](#l30)'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …
+
+Results notes: [L99-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md), [L99-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md)

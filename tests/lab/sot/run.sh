@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh: record one L27 stack (spec §15 L27, plan 6a Task 2). See README.md.
 #
-#   tests/lab/sot/run.sh <stack> [legacy|l30|l32|l33|e2e]
+#   tests/lab/sot/run.sh <stack> [legacy|l30|l32|l33|e2e|fields|limits]
 #   stack: netbox-3.7 | netbox-4 | nautobot-1.6 | nautobot-2 | nautobot-3
 #
 # l30 (spec §15 L30, plan 6b Task 2) also seeds 120 devices, reads the list
@@ -12,6 +12,15 @@
 # the l32 profile's three TLS proxies, and run one Go test against the stack:
 # TestL32Connector, TestL33Webhooks or TestSoTDeviceEndToEnd.
 #
+# fields (spec §15 L99) records tenants, the location tree, virtual machines
+# and what a token that can only view gets, into tests/lab/sot/fields/<stack>/.
+# The recording goes to tests/lab/logs first and replaces that directory only
+# when the run succeeds and holds none of the run's credentials.
+#
+# limits (L99 too) is shorter: permissions limited to some objects, a token that
+# can view devices alone, and a wrong token, into tests/lab/sot/limits/<stack>/
+# in the same way.
+#
 # Generates fresh random lab credentials into a 0600 env file outside the
 # repository, brings the stack up, waits (10 minute deadline) for
 # /api/status/, runs the recorder (10 minute deadline) with the stack's auth
@@ -21,7 +30,7 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-3.7|netbox-4|nautobot-1.6|nautobot-2|nautobot-3> [legacy|l30|l32|l33|e2e]}
+stack=${1:?usage: run.sh <netbox-3.7|netbox-4|nautobot-1.6|nautobot-2|nautobot-3> [legacy|l30|l32|l33|e2e|fields|limits]}
 legacy=${2:-}
 case $stack in
 netbox-3.7) product=netbox port=18037 project=port49-l27-netbox37 ;;
@@ -32,8 +41,8 @@ nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
 *) echo "run.sh: unknown stack $stack" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | legacy | l30 | l32 | l33 | e2e) ;;
-*) echo "run.sh: second argument is 'legacy', 'l30', 'l32', 'l33', 'e2e' or nothing" >&2; exit 64 ;;
+"" | legacy | l30 | l32 | l33 | e2e | fields | limits) ;;
+*) echo "run.sh: second argument is 'legacy', 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits' or nothing" >&2; exit 64 ;;
 esac
 
 root=$(pwd)
@@ -58,6 +67,7 @@ bin=$tmp/sot-record
 hdr=$tmp/auth-header
 
 scheme=Token
+limit=600
 flags=()
 case $stack in
 netbox-4) scheme=Bearer; flags+=(-probe-v1-token) ;;
@@ -92,6 +102,13 @@ l32 | l33 | e2e)
 	flags+=(-devices 120 -page-limit 50)
 	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	profile=(--profile l32)
+	;;
+fields | limits)
+	out=$root/tests/lab/logs/$legacy-$stack
+	log=$root/tests/lab/logs/$legacy-$stack.log
+	flags=("-$legacy")
+	limit=1800 # about 20 permission runs of every read
+	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	;;
 esac
 
@@ -149,6 +166,9 @@ umask 077
 		# A v1 token: 40 hex, sent as "Authorization: Token <token>".
 		echo "L27_TOKEN=$(openssl rand -hex 20)"
 	fi
+	# The view-only user's token. NetBox issues its own over the API, to the
+	# recorder; Nautobot's API gives a token only to its own user.
+	if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
 } >"$envf"
 set -a
 . "$envf"
@@ -175,12 +195,55 @@ done
 echo "run.sh: status answered at $(date -u +%FT%TZ)" | tee -a "$log"
 # The worker reaches the recorder on the stack network's gateway.
 gw=$(docker network inspect "${project}_default" --format '{{(index .IPAM.Config 0).Gateway}}')
+if [ -n "${L99_VIEW_TOKEN:-}" ]; then
+	# The token goes in on stdin, so it is on no command line. The output could
+	# quote a value, so only view-user.py's own line is shown, or else the last
+	# exception's class. It is --command and not -c, which nautobot-server takes
+	# for its own configuration file.
+	code=0
+	printf '%s\n' "$L99_VIEW_TOKEN" | dc exec -T nautobot nautobot-server shell \
+		--command "$(cat "$root/tests/lab/sot/view-user.py")" >"$tmp/view-user.out" 2>"$tmp/view-user.err" || code=$?
+	said=$(grep -E '^view-user: [A-Za-z0-9 _.,;:()-]+$' "$tmp/view-user.out" | tail -1 || true)
+	if [ "$code" != 0 ] || [ "$said" != "view-user: made" ]; then
+		[ -n "$said" ] || said="nautobot-server shell gave no reason; the last exception: $(
+			grep -ohE '^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Exit|DoesNotExist)\b' "$tmp/view-user.out" "$tmp/view-user.err" | tail -1 || true)"
+		echo "run.sh: the view-only user or its token could not be made in Nautobot; nothing is recorded" | tee -a "$log"
+		echo "run.sh: exit status $code; $said" | tee -a "$log"
+		exit 1
+	fi
+	echo "run.sh: view-only user and token made" | tee -a "$log"
+fi
 rm -rf "$out"
 rc=0
-timeout 600 "$bin" -product "$product" -url "http://127.0.0.1:$port" -out "$out" \
+timeout "$limit" "$bin" -product "$product" -url "http://127.0.0.1:$port" -out "$out" \
 	-webhook-listen "$gw:18999" -auth-scheme "$scheme" "${flags[@]}" >>"$log" 2>&1 || rc=$?
 echo "run.sh: recorder exit $rc at $(date -u +%FT%TZ)" | tee -a "$log"
-grep -E '^sot-record: (netbox|nautobot) at ' "$log" || true
+grep -E '^sot-record: ((netbox|nautobot) at |LOOK AT: )' "$log" || true
+if [ "$rc" != 0 ]; then
+	# Why it stopped, and the last step before that. The recorder redacts both, and a line that holds a
+	# value of this run is left out all the same.
+	(umask 077; cut -d= -f2- "$envf" | grep . >"$tmp/values")
+	[ "$rc" = 124 ] && echo "run.sh: the recorder did not finish in $limit seconds"
+	grep -E '^(sot-record: |panic: )' "$log" | grep -vFf "$tmp/values" >"$tmp/said" || true
+	grep -vE '^(sot-record: STOPPED: |panic: )' "$tmp/said" | tail -1 | sed 's/^sot-record: /run.sh: the last step was: /' || true
+	grep -E '^(sot-record: STOPPED: |panic: )' "$tmp/said" || echo "run.sh: the recorder gave no reason; see $log"
+fi
+if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$rc" = 0 ]; then
+	# The recorder redacts; this checks it, by count alone. The patterns are in a
+	# 0600 file, and no match is printed.
+	(umask 077; cut -d= -f2- "$envf" >"$tmp/values")
+	found=$(cat "$out"/*.json "$log" | grep -cFf "$tmp/values" || true)
+	if [ "$found" != 0 ]; then
+		echo "run.sh: $found line(s) of the recording or its log hold a credential of this run; both are deleted" >&2
+		rm -rf "$out" "$log"
+		exit 4
+	fi
+	final=$root/tests/lab/sot/$legacy/$stack
+	mkdir -p "$(dirname "$final")"
+	rm -rf "$final"
+	mv "$out" "$final"
+	echo "run.sh: recorded in tests/lab/sot/$legacy/$stack" | tee -a "$log"
+fi
 case $legacy in l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; *) test="" ;; esac
 if [ "$rc" = 0 ] && [ -n "$test" ]; then
 	# The host's docker0 address: host-gateway, as the worker resolves

@@ -1,0 +1,1274 @@
+{
+  "calls": [
+    {
+      "step": "webhook",
+      "method": "POST",
+      "path": "/api/extras/webhooks/",
+      "request": {
+        "content_types": [
+          "virtualization.virtualmachine"
+        ],
+        "enabled": true,
+        "http_content_type": "application/json",
+        "http_method": "POST",
+        "name": "l27",
+        "payload_url": "http://172.19.0.1:18999/",
+        "secret": "l27-lab-webhook-secret",
+        "type_create": true,
+        "type_delete": true,
+        "type_update": true
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "2.4",
+        "Content-Length": "748",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18020/api/extras/webhooks/3266a5ee-54fc-41df-92bf-34a2257f6b77/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "3266a5ee-54fc-41df-92bf-34a2257f6b77",
+        "object_type": "extras.webhook",
+        "display": "l27",
+        "url": "http://127.0.0.1:18020/api/extras/webhooks/3266a5ee-54fc-41df-92bf-34a2257f6b77/",
+        "natural_slug": "l27_3266",
+        "content_types": [
+          "virtualization.virtualmachine"
+        ],
+        "name": "l27",
+        "type_create": true,
+        "type_update": true,
+        "type_delete": true,
+        "payload_url": "http://172.19.0.1:18999/",
+        "enabled": true,
+        "http_method": "POST",
+        "http_content_type": "application/json",
+        "additional_headers": "",
+        "body_template": "",
+        "secret": "l27-lab-webhook-secret",
+        "ssl_verification": true,
+        "ca_file_path": "",
+        "created": "2026-12-18T14:46:55.054923Z",
+        "last_updated": "2026-12-18T14:46:55.054932Z",
+        "notes_url": "http://127.0.0.1:18020/api/extras/webhooks/3266a5ee-54fc-41df-92bf-34a2257f6b77/notes/"
+      }
+    },
+    {
+      "step": "vm_update",
+      "method": "PATCH",
+      "path": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/",
+      "request": {
+        "custom_fields": {
+          "os_version": "10.3"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "2.4",
+        "Content-Length": "2097",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "0fef042b-db75-4cb9-baca-6d07e3ad812d",
+        "object_type": "virtualization.virtualmachine",
+        "display": "fw-01",
+        "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/",
+        "natural_slug": "cluster-dc1_blue_fw-01_0fef",
+        "local_config_context_data": null,
+        "local_config_context_data_owner_object_id": null,
+        "name": "fw-01",
+        "vcpus": null,
+        "memory": null,
+        "disk": null,
+        "comments": "",
+        "local_config_context_schema": null,
+        "local_config_context_data_owner_content_type": null,
+        "cluster": {
+          "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+          "object_type": "virtualization.cluster",
+          "url": "http://127.0.0.1:18020/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/"
+        },
+        "tenant": {
+          "id": "6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52",
+          "object_type": "tenancy.tenant",
+          "url": "http://127.0.0.1:18020/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/"
+        },
+        "platform": {
+          "id": "7f697e00-7e50-4787-bac9-0880873c6a68",
+          "object_type": "dcim.platform",
+          "url": "http://127.0.0.1:18020/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/"
+        },
+        "status": {
+          "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+          "object_type": "extras.status",
+          "url": "http://127.0.0.1:18020/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/"
+        },
+        "role": {
+          "id": "64fe5d48-734c-447b-9963-82fec786845d",
+          "object_type": "extras.role",
+          "url": "http://127.0.0.1:18020/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/"
+        },
+        "primary_ip4": {
+          "id": "0c4fdeea-4755-4db3-af59-47e290f8a5fa",
+          "object_type": "ipam.ipaddress",
+          "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/"
+        },
+        "primary_ip6": null,
+        "software_version": null,
+        "software_image_files": [],
+        "created": "2026-12-18T14:46:05.373370Z",
+        "last_updated": "2026-12-18T14:46:55.110568Z",
+        "tags": [
+          {
+            "id": "031cc43e-ba7a-44e8-ab48-64ee8168038d",
+            "object_type": "extras.tag",
+            "url": "http://127.0.0.1:18020/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/"
+          }
+        ],
+        "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/notes/",
+        "custom_fields": {
+          "os_version": "10.3"
+        },
+        "computed_fields": {},
+        "relationships": {},
+        "config_context": {}
+      }
+    },
+    {
+      "step": "vm_create",
+      "method": "POST",
+      "path": "/api/virtualization/virtual-machines/",
+      "request": {
+        "cluster": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+        "name": "fw-09",
+        "status": "Active"
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "2.4",
+        "Content-Length": "1296",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Location": "http://127.0.0.1:18020/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": {
+        "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+        "object_type": "virtualization.virtualmachine",
+        "display": "fw-09",
+        "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+        "natural_slug": "cluster-dc1__fw-09_8d48",
+        "local_config_context_data": null,
+        "local_config_context_data_owner_object_id": null,
+        "name": "fw-09",
+        "vcpus": null,
+        "memory": null,
+        "disk": null,
+        "comments": "",
+        "local_config_context_schema": null,
+        "local_config_context_data_owner_content_type": null,
+        "cluster": {
+          "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+          "object_type": "virtualization.cluster",
+          "url": "http://127.0.0.1:18020/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/"
+        },
+        "tenant": null,
+        "platform": null,
+        "status": {
+          "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+          "object_type": "extras.status",
+          "url": "http://127.0.0.1:18020/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/"
+        },
+        "role": null,
+        "primary_ip4": null,
+        "primary_ip6": null,
+        "software_version": null,
+        "software_image_files": [],
+        "created": "2026-12-18T14:46:55.157443Z",
+        "last_updated": "2026-12-18T14:46:55.157452Z",
+        "tags": [],
+        "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+        "custom_fields": {
+          "os_version": null
+        },
+        "computed_fields": {},
+        "relationships": {},
+        "config_context": {}
+      }
+    },
+    {
+      "step": "vm_delete",
+      "method": "DELETE",
+      "path": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+      "status": 204,
+      "headers": {
+        "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "2.4",
+        "Content-Length": "0",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Referrer-Policy": "same-origin",
+        "Vary": "Accept, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      },
+      "body": ""
+    }
+  ],
+  "deliveries": [
+    {
+      "at": "2026-12-18T14:46:55.189819022Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "17021",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.8.0",
+        "X-Hook-Signature": "24387a56650310b0c9b4a10aa7ee8808a0f5b2e7329300eadf9e8bc7b56c50ad802acf2d15143d8aa726d5ff39c2563fce8f278b94337d5bfe872d7eccea859a"
+      },
+      "body": {
+        "event": "updated",
+        "timestamp": "2026-12-18 14:46:55.144372+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "ce520492-9552-4905-9f53-893f95ecea1d",
+        "data": {
+          "id": "0fef042b-db75-4cb9-baca-6d07e3ad812d",
+          "url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/",
+          "disk": null,
+          "name": "fw-01",
+          "role": {
+            "id": "64fe5d48-734c-447b-9963-82fec786845d",
+            "url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/",
+            "name": "leaf",
+            "color": "9e9e9e",
+            "weight": null,
+            "created": "2026-12-18T14:46:03.846119Z",
+            "display": "leaf",
+            "notes_url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/notes/",
+            "description": "",
+            "object_type": "extras.role",
+            "last_updated": "2026-12-18T14:46:03.846128Z",
+            "natural_slug": "leaf_64fe",
+            "custom_fields": {}
+          },
+          "tags": [
+            {
+              "id": "031cc43e-ba7a-44e8-ab48-64ee8168038d",
+              "url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/",
+              "name": "port49",
+              "color": "9e9e9e",
+              "created": "2026-12-18T14:46:03.903894Z",
+              "display": "port49",
+              "notes_url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/notes/",
+              "description": "",
+              "object_type": "extras.tag",
+              "last_updated": "2026-12-18T14:46:03.903903Z",
+              "natural_slug": "port49_031c",
+              "custom_fields": {}
+            }
+          ],
+          "vcpus": null,
+          "memory": null,
+          "status": {
+            "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+            "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+            "name": "Active",
+            "color": "4caf50",
+            "created": "2026-12-18T00:00:00Z",
+            "display": "Active",
+            "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+            "description": "Unit is active",
+            "object_type": "extras.status",
+            "last_updated": "2026-12-18T14:44:03.807678Z",
+            "natural_slug": "active_f588",
+            "custom_fields": {}
+          },
+          "tenant": {
+            "id": "6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52",
+            "url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/",
+            "name": "blue",
+            "created": "2026-12-18T14:46:04.852102Z",
+            "display": "blue",
+            "comments": "",
+            "notes_url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/notes/",
+            "description": "",
+            "object_type": "tenancy.tenant",
+            "last_updated": "2026-12-18T14:46:04.852110Z",
+            "natural_slug": "blue_6fe2",
+            "tenant_group": null,
+            "custom_fields": {}
+          },
+          "cluster": {
+            "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+            "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+            "name": "cluster-dc1",
+            "tenant": null,
+            "created": "2026-12-18T14:46:05.320307Z",
+            "display": "cluster-dc1",
+            "comments": "",
+            "location": {
+              "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+              "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+              "object_type": "dcim.location"
+            },
+            "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+            "object_type": "virtualization.cluster",
+            "cluster_type": {
+              "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+              "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+              "object_type": "virtualization.clustertype"
+            },
+            "last_updated": "2026-12-18T14:46:05.320317Z",
+            "natural_slug": "cluster-dc1_9b32",
+            "cluster_group": null,
+            "custom_fields": {}
+          },
+          "created": "2026-12-18T14:46:05.373370Z",
+          "display": "fw-01",
+          "comments": "",
+          "platform": {
+            "id": "7f697e00-7e50-4787-bac9-0880873c6a68",
+            "url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/",
+            "name": "eos",
+            "created": "2026-12-18T14:46:03.876247Z",
+            "display": "eos",
+            "notes_url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/notes/",
+            "description": "",
+            "napalm_args": null,
+            "object_type": "dcim.platform",
+            "last_updated": "2026-12-18T14:46:03.876256Z",
+            "manufacturer": null,
+            "natural_slug": "eos_7f69",
+            "custom_fields": {},
+            "napalm_driver": "",
+            "network_driver": "arista_eos",
+            "network_driver_mappings": {
+              "nist": "arista:eos",
+              "pyntc": "arista_eos_eapi",
+              "napalm": "eos",
+              "aerleon": "arista",
+              "ansible": "arista.eos.eos",
+              "capirca": "arista",
+              "netmiko": "arista_eos",
+              "scrapli": "arista_eos",
+              "librenms": "arista_eos",
+              "hier_config": "eos",
+              "ntc_templates": "arista_eos",
+              "netutils_parser": "arista_eos",
+              "forward_networks": "ARISTA_EOS"
+            }
+          },
+          "notes_url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/notes/",
+          "object_type": "virtualization.virtualmachine",
+          "primary_ip4": {
+            "id": "0c4fdeea-4755-4db3-af59-47e290f8a5fa",
+            "url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/",
+            "host": "10.0.2.5",
+            "role": null,
+            "type": "host",
+            "parent": {
+              "id": "bc53c15b-60c3-4d08-b534-bb2deb41b5af",
+              "url": "/api/ipam/prefixes/bc53c15b-60c3-4d08-b534-bb2deb41b5af/",
+              "object_type": "ipam.prefix"
+            },
+            "status": {
+              "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+              "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+              "object_type": "extras.status"
+            },
+            "tenant": null,
+            "address": "10.0.2.5/32",
+            "created": "2026-12-18T14:46:05.529184Z",
+            "display": "10.0.2.5/32",
+            "dns_name": "",
+            "notes_url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/notes/",
+            "interfaces": [],
+            "ip_version": 4,
+            "nat_inside": null,
+            "description": "",
+            "mask_length": 32,
+            "object_type": "ipam.ipaddress",
+            "last_updated": "2026-12-18T14:46:05.529192Z",
+            "natural_slug": "global_10-0-2-5_0c4f",
+            "custom_fields": {},
+            "vm_interfaces": [
+              {
+                "id": "0bc4fa87-9ca8-4795-a91a-c797d09d4e29",
+                "url": "/api/virtualization/interfaces/0bc4fa87-9ca8-4795-a91a-c797d09d4e29/",
+                "object_type": "virtualization.vminterface"
+              }
+            ],
+            "nat_outside_list": []
+          },
+          "primary_ip6": null,
+          "last_updated": "2026-12-18T14:46:55.110568Z",
+          "natural_slug": "cluster-dc1_blue_fw-01_0fef",
+          "custom_fields": {
+            "os_version": "10.3"
+          },
+          "software_version": null,
+          "software_image_files": [],
+          "local_config_context_data": null,
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_object_id": null,
+          "local_config_context_data_owner_content_type": null
+        },
+        "snapshots": {
+          "prechange": {
+            "id": "0fef042b-db75-4cb9-baca-6d07e3ad812d",
+            "url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/",
+            "disk": null,
+            "name": "fw-01",
+            "role": {
+              "id": "64fe5d48-734c-447b-9963-82fec786845d",
+              "url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/",
+              "name": "leaf",
+              "color": "9e9e9e",
+              "weight": null,
+              "created": "2026-12-18T14:46:03.846119Z",
+              "display": "leaf",
+              "notes_url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/notes/",
+              "description": "",
+              "object_type": "extras.role",
+              "last_updated": "2026-12-18T14:46:03.846128Z",
+              "natural_slug": "leaf_64fe",
+              "custom_fields": {}
+            },
+            "tags": [
+              {
+                "id": "031cc43e-ba7a-44e8-ab48-64ee8168038d",
+                "url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/",
+                "name": "port49",
+                "color": "9e9e9e",
+                "created": "2026-12-18T14:46:03.903894Z",
+                "display": "port49",
+                "notes_url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/notes/",
+                "description": "",
+                "object_type": "extras.tag",
+                "last_updated": "2026-12-18T14:46:03.903903Z",
+                "natural_slug": "port49_031c",
+                "custom_fields": {}
+              }
+            ],
+            "vcpus": null,
+            "memory": null,
+            "status": {
+              "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+              "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+              "name": "Active",
+              "color": "4caf50",
+              "created": "2026-12-18T00:00:00Z",
+              "display": "Active",
+              "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+              "description": "Unit is active",
+              "object_type": "extras.status",
+              "last_updated": "2026-12-18T14:44:03.807678Z",
+              "natural_slug": "active_f588",
+              "custom_fields": {}
+            },
+            "tenant": {
+              "id": "6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52",
+              "url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/",
+              "name": "blue",
+              "created": "2026-12-18T14:46:04.852102Z",
+              "display": "blue",
+              "comments": "",
+              "notes_url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/notes/",
+              "description": "",
+              "object_type": "tenancy.tenant",
+              "last_updated": "2026-12-18T14:46:04.852110Z",
+              "natural_slug": "blue_6fe2",
+              "tenant_group": null,
+              "custom_fields": {}
+            },
+            "cluster": {
+              "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+              "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+              "name": "cluster-dc1",
+              "tenant": null,
+              "created": "2026-12-18T14:46:05.320307Z",
+              "display": "cluster-dc1",
+              "comments": "",
+              "location": {
+                "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                "object_type": "dcim.location"
+              },
+              "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+              "object_type": "virtualization.cluster",
+              "cluster_type": {
+                "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                "object_type": "virtualization.clustertype"
+              },
+              "last_updated": "2026-12-18T14:46:05.320317Z",
+              "natural_slug": "cluster-dc1_9b32",
+              "cluster_group": null,
+              "custom_fields": {}
+            },
+            "created": "2026-12-18T14:46:05.373370Z",
+            "display": "fw-01",
+            "comments": "",
+            "platform": {
+              "id": "7f697e00-7e50-4787-bac9-0880873c6a68",
+              "url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/",
+              "name": "eos",
+              "created": "2026-12-18T14:46:03.876247Z",
+              "display": "eos",
+              "notes_url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/notes/",
+              "description": "",
+              "napalm_args": null,
+              "object_type": "dcim.platform",
+              "last_updated": "2026-12-18T14:46:03.876256Z",
+              "manufacturer": null,
+              "natural_slug": "eos_7f69",
+              "custom_fields": {},
+              "napalm_driver": "",
+              "network_driver": "arista_eos",
+              "network_driver_mappings": {
+                "nist": "arista:eos",
+                "pyntc": "arista_eos_eapi",
+                "napalm": "eos",
+                "aerleon": "arista",
+                "ansible": "arista.eos.eos",
+                "capirca": "arista",
+                "netmiko": "arista_eos",
+                "scrapli": "arista_eos",
+                "librenms": "arista_eos",
+                "hier_config": "eos",
+                "ntc_templates": "arista_eos",
+                "netutils_parser": "arista_eos",
+                "forward_networks": "ARISTA_EOS"
+              }
+            },
+            "notes_url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/notes/",
+            "object_type": "virtualization.virtualmachine",
+            "primary_ip4": {
+              "id": "0c4fdeea-4755-4db3-af59-47e290f8a5fa",
+              "url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/",
+              "host": "10.0.2.5",
+              "role": null,
+              "type": "host",
+              "parent": {
+                "id": "bc53c15b-60c3-4d08-b534-bb2deb41b5af",
+                "url": "/api/ipam/prefixes/bc53c15b-60c3-4d08-b534-bb2deb41b5af/",
+                "object_type": "ipam.prefix"
+              },
+              "status": {
+                "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+                "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+                "object_type": "extras.status"
+              },
+              "tenant": null,
+              "address": "10.0.2.5/32",
+              "created": "2026-12-18T14:46:05.529184Z",
+              "display": "10.0.2.5/32",
+              "dns_name": "",
+              "notes_url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/notes/",
+              "interfaces": [],
+              "ip_version": 4,
+              "nat_inside": null,
+              "description": "",
+              "mask_length": 32,
+              "object_type": "ipam.ipaddress",
+              "last_updated": "2026-12-18T14:46:05.529192Z",
+              "natural_slug": "global_10-0-2-5_0c4f",
+              "custom_fields": {},
+              "vm_interfaces": [
+                {
+                  "id": "0bc4fa87-9ca8-4795-a91a-c797d09d4e29",
+                  "url": "/api/virtualization/interfaces/0bc4fa87-9ca8-4795-a91a-c797d09d4e29/",
+                  "object_type": "virtualization.vminterface"
+                }
+              ],
+              "nat_outside_list": []
+            },
+            "primary_ip6": null,
+            "last_updated": "2026-12-18T14:46:05.762944Z",
+            "natural_slug": "cluster-dc1_blue_fw-01_0fef",
+            "custom_fields": {
+              "os_version": "10.2"
+            },
+            "software_version": null,
+            "software_image_files": [],
+            "local_config_context_data": null,
+            "local_config_context_schema": null,
+            "local_config_context_data_owner_object_id": null,
+            "local_config_context_data_owner_content_type": null
+          },
+          "postchange": {
+            "id": "0fef042b-db75-4cb9-baca-6d07e3ad812d",
+            "url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/",
+            "disk": null,
+            "name": "fw-01",
+            "role": {
+              "id": "64fe5d48-734c-447b-9963-82fec786845d",
+              "url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/",
+              "name": "leaf",
+              "color": "9e9e9e",
+              "weight": null,
+              "created": "2026-12-18T14:46:03.846119Z",
+              "display": "leaf",
+              "notes_url": "/api/extras/roles/64fe5d48-734c-447b-9963-82fec786845d/notes/",
+              "description": "",
+              "object_type": "extras.role",
+              "last_updated": "2026-12-18T14:46:03.846128Z",
+              "natural_slug": "leaf_64fe",
+              "custom_fields": {}
+            },
+            "tags": [
+              {
+                "id": "031cc43e-ba7a-44e8-ab48-64ee8168038d",
+                "url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/",
+                "name": "port49",
+                "color": "9e9e9e",
+                "created": "2026-12-18T14:46:03.903894Z",
+                "display": "port49",
+                "notes_url": "/api/extras/tags/031cc43e-ba7a-44e8-ab48-64ee8168038d/notes/",
+                "description": "",
+                "object_type": "extras.tag",
+                "last_updated": "2026-12-18T14:46:03.903903Z",
+                "natural_slug": "port49_031c",
+                "custom_fields": {}
+              }
+            ],
+            "vcpus": null,
+            "memory": null,
+            "status": {
+              "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+              "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+              "name": "Active",
+              "color": "4caf50",
+              "created": "2026-12-18T00:00:00Z",
+              "display": "Active",
+              "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+              "description": "Unit is active",
+              "object_type": "extras.status",
+              "last_updated": "2026-12-18T14:44:03.807678Z",
+              "natural_slug": "active_f588",
+              "custom_fields": {}
+            },
+            "tenant": {
+              "id": "6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52",
+              "url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/",
+              "name": "blue",
+              "created": "2026-12-18T14:46:04.852102Z",
+              "display": "blue",
+              "comments": "",
+              "notes_url": "/api/tenancy/tenants/6fe2e8ef-c9c3-42be-ab5d-ab2fd4229a52/notes/",
+              "description": "",
+              "object_type": "tenancy.tenant",
+              "last_updated": "2026-12-18T14:46:04.852110Z",
+              "natural_slug": "blue_6fe2",
+              "tenant_group": null,
+              "custom_fields": {}
+            },
+            "cluster": {
+              "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+              "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+              "name": "cluster-dc1",
+              "tenant": null,
+              "created": "2026-12-18T14:46:05.320307Z",
+              "display": "cluster-dc1",
+              "comments": "",
+              "location": {
+                "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                "object_type": "dcim.location"
+              },
+              "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+              "object_type": "virtualization.cluster",
+              "cluster_type": {
+                "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                "object_type": "virtualization.clustertype"
+              },
+              "last_updated": "2026-12-18T14:46:05.320317Z",
+              "natural_slug": "cluster-dc1_9b32",
+              "cluster_group": null,
+              "custom_fields": {}
+            },
+            "created": "2026-12-18T14:46:05.373370Z",
+            "display": "fw-01",
+            "comments": "",
+            "platform": {
+              "id": "7f697e00-7e50-4787-bac9-0880873c6a68",
+              "url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/",
+              "name": "eos",
+              "created": "2026-12-18T14:46:03.876247Z",
+              "display": "eos",
+              "notes_url": "/api/dcim/platforms/7f697e00-7e50-4787-bac9-0880873c6a68/notes/",
+              "description": "",
+              "napalm_args": null,
+              "object_type": "dcim.platform",
+              "last_updated": "2026-12-18T14:46:03.876256Z",
+              "manufacturer": null,
+              "natural_slug": "eos_7f69",
+              "custom_fields": {},
+              "napalm_driver": "",
+              "network_driver": "arista_eos",
+              "network_driver_mappings": {
+                "nist": "arista:eos",
+                "pyntc": "arista_eos_eapi",
+                "napalm": "eos",
+                "aerleon": "arista",
+                "ansible": "arista.eos.eos",
+                "capirca": "arista",
+                "netmiko": "arista_eos",
+                "scrapli": "arista_eos",
+                "librenms": "arista_eos",
+                "hier_config": "eos",
+                "ntc_templates": "arista_eos",
+                "netutils_parser": "arista_eos",
+                "forward_networks": "ARISTA_EOS"
+              }
+            },
+            "notes_url": "/api/virtualization/virtual-machines/0fef042b-db75-4cb9-baca-6d07e3ad812d/notes/",
+            "object_type": "virtualization.virtualmachine",
+            "primary_ip4": {
+              "id": "0c4fdeea-4755-4db3-af59-47e290f8a5fa",
+              "url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/",
+              "host": "10.0.2.5",
+              "role": null,
+              "type": "host",
+              "parent": {
+                "id": "bc53c15b-60c3-4d08-b534-bb2deb41b5af",
+                "url": "/api/ipam/prefixes/bc53c15b-60c3-4d08-b534-bb2deb41b5af/",
+                "object_type": "ipam.prefix"
+              },
+              "status": {
+                "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+                "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+                "object_type": "extras.status"
+              },
+              "tenant": null,
+              "address": "10.0.2.5/32",
+              "created": "2026-12-18T14:46:05.529184Z",
+              "display": "10.0.2.5/32",
+              "dns_name": "",
+              "notes_url": "/api/ipam/ip-addresses/0c4fdeea-4755-4db3-af59-47e290f8a5fa/notes/",
+              "interfaces": [],
+              "ip_version": 4,
+              "nat_inside": null,
+              "description": "",
+              "mask_length": 32,
+              "object_type": "ipam.ipaddress",
+              "last_updated": "2026-12-18T14:46:05.529192Z",
+              "natural_slug": "global_10-0-2-5_0c4f",
+              "custom_fields": {},
+              "vm_interfaces": [
+                {
+                  "id": "0bc4fa87-9ca8-4795-a91a-c797d09d4e29",
+                  "url": "/api/virtualization/interfaces/0bc4fa87-9ca8-4795-a91a-c797d09d4e29/",
+                  "object_type": "virtualization.vminterface"
+                }
+              ],
+              "nat_outside_list": []
+            },
+            "primary_ip6": null,
+            "last_updated": "2026-12-18T14:46:55.110568Z",
+            "natural_slug": "cluster-dc1_blue_fw-01_0fef",
+            "custom_fields": {
+              "os_version": "10.3"
+            },
+            "software_version": null,
+            "software_image_files": [],
+            "local_config_context_data": null,
+            "local_config_context_schema": null,
+            "local_config_context_data_owner_object_id": null,
+            "local_config_context_data_owner_content_type": null
+          },
+          "differences": {
+            "removed": {
+              "custom_fields": {
+                "os_version": "10.2"
+              }
+            },
+            "added": {
+              "custom_fields": {
+                "os_version": "10.3"
+              }
+            }
+          }
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    },
+    {
+      "at": "2026-12-18T14:46:55.233574559Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "6906",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.8.0",
+        "X-Hook-Signature": "2045b9f07be38c38e93e960d9f7ebd3dc675318a767b4798993c239588246c41588295547ebd089c3aadf71505bafe37af53581e522b20316f8f3acbb9e06fd0"
+      },
+      "body": {
+        "event": "created",
+        "timestamp": "2026-12-18 14:46:55.183252+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "a1f138c1-33bd-4bbc-bb30-a5f8dda9d8db",
+        "data": {
+          "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+          "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+          "disk": null,
+          "name": "fw-09",
+          "role": null,
+          "tags": [],
+          "vcpus": null,
+          "memory": null,
+          "status": {
+            "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+            "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+            "name": "Active",
+            "color": "4caf50",
+            "created": "2026-12-18T00:00:00Z",
+            "display": "Active",
+            "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+            "description": "Unit is active",
+            "object_type": "extras.status",
+            "last_updated": "2026-12-18T14:44:03.807678Z",
+            "natural_slug": "active_f588",
+            "custom_fields": {}
+          },
+          "tenant": null,
+          "cluster": {
+            "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+            "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+            "name": "cluster-dc1",
+            "tenant": null,
+            "created": "2026-12-18T14:46:05.320307Z",
+            "display": "cluster-dc1",
+            "comments": "",
+            "location": {
+              "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+              "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+              "object_type": "dcim.location"
+            },
+            "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+            "object_type": "virtualization.cluster",
+            "cluster_type": {
+              "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+              "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+              "object_type": "virtualization.clustertype"
+            },
+            "last_updated": "2026-12-18T14:46:05.320317Z",
+            "natural_slug": "cluster-dc1_9b32",
+            "cluster_group": null,
+            "custom_fields": {}
+          },
+          "created": "2026-12-18T14:46:55.157443Z",
+          "display": "fw-09",
+          "comments": "",
+          "platform": null,
+          "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+          "object_type": "virtualization.virtualmachine",
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "last_updated": "2026-12-18T14:46:55.157452Z",
+          "natural_slug": "cluster-dc1__fw-09_8d48",
+          "custom_fields": {
+            "os_version": null
+          },
+          "software_version": null,
+          "software_image_files": [],
+          "local_config_context_data": null,
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_object_id": null,
+          "local_config_context_data_owner_content_type": null
+        },
+        "snapshots": {
+          "prechange": null,
+          "postchange": {
+            "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+            "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+            "disk": null,
+            "name": "fw-09",
+            "role": null,
+            "tags": [],
+            "vcpus": null,
+            "memory": null,
+            "status": {
+              "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+              "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+              "name": "Active",
+              "color": "4caf50",
+              "created": "2026-12-18T00:00:00Z",
+              "display": "Active",
+              "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+              "description": "Unit is active",
+              "object_type": "extras.status",
+              "last_updated": "2026-12-18T14:44:03.807678Z",
+              "natural_slug": "active_f588",
+              "custom_fields": {}
+            },
+            "tenant": null,
+            "cluster": {
+              "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+              "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+              "name": "cluster-dc1",
+              "tenant": null,
+              "created": "2026-12-18T14:46:05.320307Z",
+              "display": "cluster-dc1",
+              "comments": "",
+              "location": {
+                "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                "object_type": "dcim.location"
+              },
+              "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+              "object_type": "virtualization.cluster",
+              "cluster_type": {
+                "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                "object_type": "virtualization.clustertype"
+              },
+              "last_updated": "2026-12-18T14:46:05.320317Z",
+              "natural_slug": "cluster-dc1_9b32",
+              "cluster_group": null,
+              "custom_fields": {}
+            },
+            "created": "2026-12-18T14:46:55.157443Z",
+            "display": "fw-09",
+            "comments": "",
+            "platform": null,
+            "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+            "object_type": "virtualization.virtualmachine",
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "last_updated": "2026-12-18T14:46:55.157452Z",
+            "natural_slug": "cluster-dc1__fw-09_8d48",
+            "custom_fields": {
+              "os_version": null
+            },
+            "software_version": null,
+            "software_image_files": [],
+            "local_config_context_data": null,
+            "local_config_context_schema": null,
+            "local_config_context_data_owner_object_id": null,
+            "local_config_context_data_owner_content_type": null
+          },
+          "differences": {
+            "removed": null,
+            "added": {
+              "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+              "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+              "disk": null,
+              "name": "fw-09",
+              "role": null,
+              "tags": [],
+              "vcpus": null,
+              "memory": null,
+              "status": {
+                "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+                "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+                "name": "Active",
+                "color": "4caf50",
+                "created": "2026-12-18T00:00:00Z",
+                "display": "Active",
+                "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+                "description": "Unit is active",
+                "object_type": "extras.status",
+                "last_updated": "2026-12-18T14:44:03.807678Z",
+                "natural_slug": "active_f588",
+                "custom_fields": {}
+              },
+              "tenant": null,
+              "cluster": {
+                "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+                "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+                "name": "cluster-dc1",
+                "tenant": null,
+                "created": "2026-12-18T14:46:05.320307Z",
+                "display": "cluster-dc1",
+                "comments": "",
+                "location": {
+                  "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                  "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                  "object_type": "dcim.location"
+                },
+                "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+                "object_type": "virtualization.cluster",
+                "cluster_type": {
+                  "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                  "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                  "object_type": "virtualization.clustertype"
+                },
+                "last_updated": "2026-12-18T14:46:05.320317Z",
+                "natural_slug": "cluster-dc1_9b32",
+                "cluster_group": null,
+                "custom_fields": {}
+              },
+              "created": "2026-12-18T14:46:55.157443Z",
+              "display": "fw-09",
+              "comments": "",
+              "platform": null,
+              "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+              "object_type": "virtualization.virtualmachine",
+              "primary_ip4": null,
+              "primary_ip6": null,
+              "last_updated": "2026-12-18T14:46:55.157452Z",
+              "natural_slug": "cluster-dc1__fw-09_8d48",
+              "custom_fields": {
+                "os_version": null
+              },
+              "software_version": null,
+              "software_image_files": [],
+              "local_config_context_data": null,
+              "local_config_context_schema": null,
+              "local_config_context_data_owner_object_id": null,
+              "local_config_context_data_owner_content_type": null
+            }
+          }
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    },
+    {
+      "at": "2026-12-18T14:46:55.268095804Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "6906",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.8.0",
+        "X-Hook-Signature": "89f183d417c029fe6d86c4618eb4f59c201f2d36c7f30d317c19915c6f33486b5442a05eb017383a5bf64cb5e66e65544e1a84b545fa98f6f31282caf447266f"
+      },
+      "body": {
+        "event": "deleted",
+        "timestamp": "2026-12-18 14:46:55.248462+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "8b6658af-5a9c-481b-939a-e0080ee72695",
+        "data": {
+          "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+          "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+          "disk": null,
+          "name": "fw-09",
+          "role": null,
+          "tags": [],
+          "vcpus": null,
+          "memory": null,
+          "status": {
+            "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+            "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+            "name": "Active",
+            "color": "4caf50",
+            "created": "2026-12-18T00:00:00Z",
+            "display": "Active",
+            "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+            "description": "Unit is active",
+            "object_type": "extras.status",
+            "last_updated": "2026-12-18T14:44:03.807678Z",
+            "natural_slug": "active_f588",
+            "custom_fields": {}
+          },
+          "tenant": null,
+          "cluster": {
+            "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+            "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+            "name": "cluster-dc1",
+            "tenant": null,
+            "created": "2026-12-18T14:46:05.320307Z",
+            "display": "cluster-dc1",
+            "comments": "",
+            "location": {
+              "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+              "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+              "object_type": "dcim.location"
+            },
+            "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+            "object_type": "virtualization.cluster",
+            "cluster_type": {
+              "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+              "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+              "object_type": "virtualization.clustertype"
+            },
+            "last_updated": "2026-12-18T14:46:05.320317Z",
+            "natural_slug": "cluster-dc1_9b32",
+            "cluster_group": null,
+            "custom_fields": {}
+          },
+          "created": "2026-12-18T14:46:55.157443Z",
+          "display": "fw-09",
+          "comments": "",
+          "platform": null,
+          "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+          "object_type": "virtualization.virtualmachine",
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "last_updated": "2026-12-18T14:46:55.157452Z",
+          "natural_slug": "cluster-dc1__fw-09_8d48",
+          "custom_fields": {
+            "os_version": null
+          },
+          "software_version": null,
+          "software_image_files": [],
+          "local_config_context_data": null,
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_object_id": null,
+          "local_config_context_data_owner_content_type": null
+        },
+        "snapshots": {
+          "prechange": {
+            "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+            "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+            "disk": null,
+            "name": "fw-09",
+            "role": null,
+            "tags": [],
+            "vcpus": null,
+            "memory": null,
+            "status": {
+              "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+              "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+              "name": "Active",
+              "color": "4caf50",
+              "created": "2026-12-18T00:00:00Z",
+              "display": "Active",
+              "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+              "description": "Unit is active",
+              "object_type": "extras.status",
+              "last_updated": "2026-12-18T14:44:03.807678Z",
+              "natural_slug": "active_f588",
+              "custom_fields": {}
+            },
+            "tenant": null,
+            "cluster": {
+              "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+              "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+              "name": "cluster-dc1",
+              "tenant": null,
+              "created": "2026-12-18T14:46:05.320307Z",
+              "display": "cluster-dc1",
+              "comments": "",
+              "location": {
+                "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                "object_type": "dcim.location"
+              },
+              "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+              "object_type": "virtualization.cluster",
+              "cluster_type": {
+                "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                "object_type": "virtualization.clustertype"
+              },
+              "last_updated": "2026-12-18T14:46:05.320317Z",
+              "natural_slug": "cluster-dc1_9b32",
+              "cluster_group": null,
+              "custom_fields": {}
+            },
+            "created": "2026-12-18T14:46:55.157443Z",
+            "display": "fw-09",
+            "comments": "",
+            "platform": null,
+            "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+            "object_type": "virtualization.virtualmachine",
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "last_updated": "2026-12-18T14:46:55.157452Z",
+            "natural_slug": "cluster-dc1__fw-09_8d48",
+            "custom_fields": {
+              "os_version": null
+            },
+            "software_version": null,
+            "software_image_files": [],
+            "local_config_context_data": null,
+            "local_config_context_schema": null,
+            "local_config_context_data_owner_object_id": null,
+            "local_config_context_data_owner_content_type": null
+          },
+          "postchange": null,
+          "differences": {
+            "removed": {
+              "id": "8d482352-d779-4e47-9c9a-4e331d406090",
+              "url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/",
+              "disk": null,
+              "name": "fw-09",
+              "role": null,
+              "tags": [],
+              "vcpus": null,
+              "memory": null,
+              "status": {
+                "id": "f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5",
+                "url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/",
+                "name": "Active",
+                "color": "4caf50",
+                "created": "2026-12-18T00:00:00Z",
+                "display": "Active",
+                "notes_url": "/api/extras/statuses/f588a94c-d4ca-4f1e-9f70-f7e5fa9cbed5/notes/",
+                "description": "Unit is active",
+                "object_type": "extras.status",
+                "last_updated": "2026-12-18T14:44:03.807678Z",
+                "natural_slug": "active_f588",
+                "custom_fields": {}
+              },
+              "tenant": null,
+              "cluster": {
+                "id": "9b320dce-55ee-44c5-807e-2d424eac6b04",
+                "url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/",
+                "name": "cluster-dc1",
+                "tenant": null,
+                "created": "2026-12-18T14:46:05.320307Z",
+                "display": "cluster-dc1",
+                "comments": "",
+                "location": {
+                  "id": "9c097724-cf40-41ee-897c-5b8fdac1738d",
+                  "url": "/api/dcim/locations/9c097724-cf40-41ee-897c-5b8fdac1738d/",
+                  "object_type": "dcim.location"
+                },
+                "notes_url": "/api/virtualization/clusters/9b320dce-55ee-44c5-807e-2d424eac6b04/notes/",
+                "object_type": "virtualization.cluster",
+                "cluster_type": {
+                  "id": "83eab41e-a5dd-4320-adc8-1b35836deaaf",
+                  "url": "/api/virtualization/cluster-types/83eab41e-a5dd-4320-adc8-1b35836deaaf/",
+                  "object_type": "virtualization.clustertype"
+                },
+                "last_updated": "2026-12-18T14:46:05.320317Z",
+                "natural_slug": "cluster-dc1_9b32",
+                "cluster_group": null,
+                "custom_fields": {}
+              },
+              "created": "2026-12-18T14:46:55.157443Z",
+              "display": "fw-09",
+              "comments": "",
+              "platform": null,
+              "notes_url": "/api/virtualization/virtual-machines/8d482352-d779-4e47-9c9a-4e331d406090/notes/",
+              "object_type": "virtualization.virtualmachine",
+              "primary_ip4": null,
+              "primary_ip6": null,
+              "last_updated": "2026-12-18T14:46:55.157452Z",
+              "natural_slug": "cluster-dc1__fw-09_8d48",
+              "custom_fields": {
+                "os_version": null
+              },
+              "software_version": null,
+              "software_image_files": [],
+              "local_config_context_data": null,
+              "local_config_context_schema": null,
+              "local_config_context_data_owner_object_id": null,
+              "local_config_context_data_owner_content_type": null
+            },
+            "added": null
+          }
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    }
+  ]
+}

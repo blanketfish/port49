@@ -1,0 +1,748 @@
+{
+  "calls": [
+    {
+      "step": "webhook",
+      "method": "POST",
+      "path": "/api/extras/webhooks/",
+      "request": {
+        "enabled": true,
+        "http_content_type": "application/json",
+        "http_method": "POST",
+        "name": "l27",
+        "payload_url": "http://172.19.0.1:18999/",
+        "secret": "l27-lab-webhook-secret"
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "444",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Location": "http://127.0.0.1:18037/api/extras/webhooks/1/",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "6960633e-3ddc-4d4c-aac1-d270ee3510d6"
+      },
+      "body": {
+        "id": 1,
+        "url": "http://127.0.0.1:18037/api/extras/webhooks/1/",
+        "display": "l27",
+        "name": "l27",
+        "description": "",
+        "payload_url": "http://172.19.0.1:18999/",
+        "http_method": "POST",
+        "http_content_type": "application/json",
+        "additional_headers": "",
+        "body_template": "",
+        "secret": "l27-lab-webhook-secret",
+        "ssl_verification": true,
+        "ca_file_path": null,
+        "custom_fields": {},
+        "tags": [],
+        "created": "2026-12-18T14:26:00.338236Z",
+        "last_updated": "2026-12-18T14:26:00.338244Z"
+      }
+    },
+    {
+      "step": "event_rule",
+      "method": "POST",
+      "path": "/api/extras/event-rules/",
+      "request": {
+        "action_object_id": 1,
+        "action_object_type": "extras.webhook",
+        "action_type": "webhook",
+        "enabled": true,
+        "event_types": [
+          "object_created",
+          "object_updated",
+          "object_deleted"
+        ],
+        "name": "l27",
+        "object_types": [
+          "virtualization.virtualmachine"
+        ]
+      },
+      "status": 400,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "45",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "6c4cfe6e-e205-491e-8a67-624c647ebb6f"
+      },
+      "body": {
+        "content_types": [
+          "This field is required."
+        ]
+      }
+    },
+    {
+      "step": "webhook_v3",
+      "method": "POST",
+      "path": "/api/extras/webhooks/",
+      "request": {
+        "content_types": [
+          "virtualization.virtualmachine"
+        ],
+        "enabled": true,
+        "http_content_type": "application/json",
+        "http_method": "POST",
+        "name": "l27",
+        "payload_url": "http://172.19.0.1:18999/",
+        "secret": "l27-lab-webhook-secret",
+        "type_create": true,
+        "type_delete": true,
+        "type_update": true
+      },
+      "status": 400,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "51",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "ae2dbf95-1b3e-42ab-b969-f9f582b57d72"
+      },
+      "body": {
+        "name": [
+          "webhook with this name already exists."
+        ]
+      }
+    },
+    {
+      "step": "event_rule_v3",
+      "method": "POST",
+      "path": "/api/extras/event-rules/",
+      "request": {
+        "action_object_id": 1,
+        "action_object_type": "extras.webhook",
+        "action_type": "webhook",
+        "content_types": [
+          "virtualization.virtualmachine"
+        ],
+        "enabled": true,
+        "name": "l27",
+        "type_create": true,
+        "type_delete": true,
+        "type_update": true
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "628",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Location": "http://127.0.0.1:18037/api/extras/event-rules/1/",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "39cd6e50-04f9-4910-9947-a32044c0f00c"
+      },
+      "body": {
+        "id": 1,
+        "url": "http://127.0.0.1:18037/api/extras/event-rules/1/",
+        "display": "l27",
+        "content_types": [
+          "virtualization.virtualmachine"
+        ],
+        "name": "l27",
+        "type_create": true,
+        "type_update": true,
+        "type_delete": true,
+        "type_job_start": false,
+        "type_job_end": false,
+        "enabled": true,
+        "conditions": null,
+        "action_type": {
+          "value": "webhook",
+          "label": "Webhook"
+        },
+        "action_object_type": "extras.webhook",
+        "action_object_id": 1,
+        "action_object": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/extras/webhooks/1/",
+          "display": "l27",
+          "name": "l27"
+        },
+        "description": "",
+        "custom_fields": {},
+        "tags": [],
+        "created": "2026-12-18T14:26:00.365367Z",
+        "last_updated": "2026-12-18T14:26:00.365374Z"
+      }
+    },
+    {
+      "step": "vm_update",
+      "method": "PATCH",
+      "path": "/api/virtualization/virtual-machines/1/",
+      "request": {
+        "custom_fields": {
+          "os_version": "10.3"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "1487",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "bfd7b7af-4b06-4d99-9c2a-020ec07170f5"
+      },
+      "body": {
+        "id": 1,
+        "url": "http://127.0.0.1:18037/api/virtualization/virtual-machines/1/",
+        "display": "fw-01",
+        "name": "fw-01",
+        "status": {
+          "value": "active",
+          "label": "Active"
+        },
+        "site": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/dcim/sites/1/",
+          "display": "dc1",
+          "name": "dc1",
+          "slug": "dc1"
+        },
+        "cluster": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/virtualization/clusters/1/",
+          "display": "cluster-dc1",
+          "name": "cluster-dc1"
+        },
+        "device": null,
+        "role": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/dcim/device-roles/1/",
+          "display": "leaf",
+          "name": "leaf",
+          "slug": "leaf"
+        },
+        "tenant": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/tenancy/tenants/1/",
+          "display": "blue",
+          "name": "blue",
+          "slug": "blue"
+        },
+        "platform": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/dcim/platforms/1/",
+          "display": "eos",
+          "name": "eos",
+          "slug": "eos"
+        },
+        "primary_ip": {
+          "id": 3,
+          "url": "http://127.0.0.1:18037/api/ipam/ip-addresses/3/",
+          "display": "10.0.2.5/32",
+          "family": 4,
+          "address": "10.0.2.5/32"
+        },
+        "primary_ip4": {
+          "id": 3,
+          "url": "http://127.0.0.1:18037/api/ipam/ip-addresses/3/",
+          "display": "10.0.2.5/32",
+          "family": 4,
+          "address": "10.0.2.5/32"
+        },
+        "primary_ip6": null,
+        "vcpus": null,
+        "memory": null,
+        "disk": null,
+        "description": "",
+        "comments": "",
+        "config_template": null,
+        "local_context_data": null,
+        "tags": [
+          {
+            "id": 1,
+            "url": "http://127.0.0.1:18037/api/extras/tags/1/",
+            "display": "port49",
+            "name": "port49",
+            "slug": "port49",
+            "color": "9e9e9e"
+          }
+        ],
+        "custom_fields": {
+          "os_version": "10.3"
+        },
+        "config_context": {},
+        "created": "2026-12-18T14:25:48.161309Z",
+        "last_updated": "2026-12-18T14:26:00.597525Z",
+        "interface_count": 2,
+        "virtual_disk_count": 0
+      }
+    },
+    {
+      "step": "vm_create",
+      "method": "POST",
+      "path": "/api/virtualization/virtual-machines/",
+      "request": {
+        "cluster": 1,
+        "name": "fw-09",
+        "status": "active"
+      },
+      "status": 201,
+      "headers": {
+        "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "818",
+        "Content-Type": "application/json",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Location": "http://127.0.0.1:18037/api/virtualization/virtual-machines/125/",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "97219fd0-81dd-44f7-a9b3-d684d3d9bcef"
+      },
+      "body": {
+        "id": 125,
+        "url": "http://127.0.0.1:18037/api/virtualization/virtual-machines/125/",
+        "display": "fw-09",
+        "name": "fw-09",
+        "status": {
+          "value": "active",
+          "label": "Active"
+        },
+        "site": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/dcim/sites/1/",
+          "display": "dc1",
+          "name": "dc1",
+          "slug": "dc1"
+        },
+        "cluster": {
+          "id": 1,
+          "url": "http://127.0.0.1:18037/api/virtualization/clusters/1/",
+          "display": "cluster-dc1",
+          "name": "cluster-dc1"
+        },
+        "device": null,
+        "role": null,
+        "tenant": null,
+        "platform": null,
+        "primary_ip": null,
+        "primary_ip4": null,
+        "primary_ip6": null,
+        "vcpus": null,
+        "memory": null,
+        "disk": null,
+        "description": "",
+        "comments": "",
+        "config_template": null,
+        "local_context_data": null,
+        "tags": [],
+        "custom_fields": {
+          "os_version": null
+        },
+        "config_context": {},
+        "created": "2026-12-18T14:26:00.627057Z",
+        "last_updated": "2026-12-18T14:26:00.627067Z",
+        "interface_count": 0,
+        "virtual_disk_count": 0
+      }
+    },
+    {
+      "step": "vm_delete",
+      "method": "DELETE",
+      "path": "/api/virtualization/virtual-machines/125/",
+      "status": 204,
+      "headers": {
+        "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+        "Api-Version": "3.7",
+        "Content-Length": "0",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Date": "Fri, 18 Dec 2026 14:26:00 GMT",
+        "Referrer-Policy": "same-origin",
+        "Server": "Unit/1.31.1",
+        "Vary": "HX-Request, Cookie, origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Request-Id": "320fc4ec-ba7a-4c07-b600-01c46cd57ae7"
+      },
+      "body": ""
+    }
+  ],
+  "deliveries": [
+    {
+      "at": "2026-12-18T14:26:00.650534632Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "2541",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.2.1",
+        "X-Hook-Signature": "6b04abaca1b341ae1de94b22b7dbe1616872eef8180b9744d35b5ddc564ca5adca15ace844c7e86fac3ccaa5cb6fcbcedddf3902419780667addd75219623a08"
+      },
+      "body": {
+        "event": "updated",
+        "timestamp": "2026-12-18T14:26:00.611502+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "bfd7b7af-4b06-4d99-9c2a-020ec07170f5",
+        "data": {
+          "id": 1,
+          "url": "/api/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "site": {
+            "id": 1,
+            "url": "/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1"
+          },
+          "cluster": {
+            "id": 1,
+            "url": "/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1"
+          },
+          "device": null,
+          "role": {
+            "id": 1,
+            "url": "/api/dcim/device-roles/1/",
+            "display": "leaf",
+            "name": "leaf",
+            "slug": "leaf"
+          },
+          "tenant": {
+            "id": 1,
+            "url": "/api/tenancy/tenants/1/",
+            "display": "blue",
+            "name": "blue",
+            "slug": "blue"
+          },
+          "platform": {
+            "id": 1,
+            "url": "/api/dcim/platforms/1/",
+            "display": "eos",
+            "name": "eos",
+            "slug": "eos"
+          },
+          "primary_ip": {
+            "id": 3,
+            "url": "/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": 4,
+            "address": "10.0.2.5/32"
+          },
+          "primary_ip4": {
+            "id": 3,
+            "url": "/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": 4,
+            "address": "10.0.2.5/32"
+          },
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "comments": "",
+          "config_template": null,
+          "local_context_data": null,
+          "tags": [
+            {
+              "id": 1,
+              "url": "/api/extras/tags/1/",
+              "display": "port49",
+              "name": "port49",
+              "slug": "port49",
+              "color": "9e9e9e"
+            }
+          ],
+          "custom_fields": {
+            "os_version": "10.3"
+          },
+          "created": "2026-12-18T14:25:48.161309Z",
+          "last_updated": "2026-12-18T14:26:00.597525Z",
+          "interface_count": 2,
+          "virtual_disk_count": 0
+        },
+        "snapshots": {
+          "prechange": {
+            "created": "2026-12-18T14:25:48.161Z",
+            "description": "",
+            "comments": "",
+            "local_context_data": null,
+            "config_template": null,
+            "site": 1,
+            "cluster": 1,
+            "device": null,
+            "tenant": 1,
+            "platform": 1,
+            "name": "fw-01",
+            "status": "active",
+            "role": 1,
+            "primary_ip4": 3,
+            "primary_ip6": null,
+            "vcpus": null,
+            "memory": null,
+            "disk": null,
+            "interface_count": 2,
+            "virtual_disk_count": 0,
+            "custom_fields": {
+              "os_version": "10.2"
+            },
+            "tags": [
+              "port49"
+            ]
+          },
+          "postchange": {
+            "created": "2026-12-18T14:25:48.161Z",
+            "last_updated": "2026-12-18T14:26:00.597Z",
+            "description": "",
+            "comments": "",
+            "local_context_data": null,
+            "config_template": null,
+            "site": 1,
+            "cluster": 1,
+            "device": null,
+            "tenant": 1,
+            "platform": 1,
+            "name": "fw-01",
+            "status": "active",
+            "role": 1,
+            "primary_ip4": 3,
+            "primary_ip6": null,
+            "vcpus": null,
+            "memory": null,
+            "disk": null,
+            "interface_count": 2,
+            "virtual_disk_count": 0,
+            "custom_fields": {
+              "os_version": "10.3"
+            },
+            "tags": [
+              "port49"
+            ]
+          }
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    },
+    {
+      "at": "2026-12-18T14:26:00.688132143Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "1518",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.2.1",
+        "X-Hook-Signature": "107e0877a340a75a724152f0b1a7c864b7ec5b1bffdc0883943efec2d9f1f6bf6c891d1e26be35e7d32a9a4b9d94a8f15cb0669a76851dd26b70353ea92855e8"
+      },
+      "body": {
+        "event": "created",
+        "timestamp": "2026-12-18T14:26:00.648035+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "97219fd0-81dd-44f7-a9b3-d684d3d9bcef",
+        "data": {
+          "id": 125,
+          "url": "/api/virtualization/virtual-machines/125/",
+          "display": "fw-09",
+          "name": "fw-09",
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "site": {
+            "id": 1,
+            "url": "/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1"
+          },
+          "cluster": {
+            "id": 1,
+            "url": "/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1"
+          },
+          "device": null,
+          "role": null,
+          "tenant": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "comments": "",
+          "config_template": null,
+          "local_context_data": null,
+          "tags": [],
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T14:26:00.627057Z",
+          "last_updated": "2026-12-18T14:26:00.627067Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0
+        },
+        "snapshots": {
+          "prechange": null,
+          "postchange": {
+            "created": "2026-12-18T14:26:00.627Z",
+            "last_updated": "2026-12-18T14:26:00.627Z",
+            "description": "",
+            "comments": "",
+            "local_context_data": null,
+            "config_template": null,
+            "site": 1,
+            "cluster": 1,
+            "device": null,
+            "tenant": null,
+            "platform": null,
+            "name": "fw-09",
+            "status": "active",
+            "role": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "vcpus": null,
+            "memory": null,
+            "disk": null,
+            "interface_count": 0,
+            "virtual_disk_count": 0,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": []
+          }
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    },
+    {
+      "at": "2026-12-18T14:26:00.738971949Z",
+      "headers": {
+        "Accept-Encoding": "identity",
+        "Content-Length": "1474",
+        "Content-Type": "application/json",
+        "User-Agent": "python-urllib3/2.2.1",
+        "X-Hook-Signature": "e5e6eec7fe603c2c126dd1513f737eb4c4ac46066873bd627a1401580a846356f0c7852b08074165ca33cb7ac3fb1a3bb86a29b420df7e881ae64a8434af12d7"
+      },
+      "body": {
+        "event": "deleted",
+        "timestamp": "2026-12-18T14:26:00.709915+00:00",
+        "model": "virtualmachine",
+        "username": "admin",
+        "request_id": "320fc4ec-ba7a-4c07-b600-01c46cd57ae7",
+        "data": {
+          "id": 125,
+          "url": "/api/virtualization/virtual-machines/125/",
+          "display": "fw-09",
+          "name": "fw-09",
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "site": {
+            "id": 1,
+            "url": "/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1"
+          },
+          "cluster": {
+            "id": 1,
+            "url": "/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1"
+          },
+          "device": null,
+          "role": null,
+          "tenant": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "comments": "",
+          "config_template": null,
+          "local_context_data": null,
+          "tags": [],
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T14:26:00.627057Z",
+          "last_updated": "2026-12-18T14:26:00.627067Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0
+        },
+        "snapshots": {
+          "prechange": {
+            "created": "2026-12-18T14:26:00.627Z",
+            "description": "",
+            "comments": "",
+            "local_context_data": null,
+            "config_template": null,
+            "site": 1,
+            "cluster": 1,
+            "device": null,
+            "tenant": null,
+            "platform": null,
+            "name": "fw-09",
+            "status": "active",
+            "role": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "vcpus": null,
+            "memory": null,
+            "disk": null,
+            "interface_count": 0,
+            "virtual_disk_count": 0,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": []
+          },
+          "postchange": null
+        }
+      },
+      "signature_is_hmac_sha512_of_body": true
+    }
+  ]
+}

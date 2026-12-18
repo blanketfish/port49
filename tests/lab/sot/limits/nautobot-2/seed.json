@@ -1,0 +1,3923 @@
+[
+  {
+    "step": "type_region",
+    "method": "POST",
+    "path": "/api/dcim/location-types/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Region"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "608",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/location-types/bbddabed-d721-4ef5-9e7c-70bbb84cce75/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "bbddabed-d721-4ef5-9e7c-70bbb84cce75",
+      "object_type": "dcim.locationtype",
+      "display": "Region",
+      "url": "http://127.0.0.1:18020/api/dcim/location-types/bbddabed-d721-4ef5-9e7c-70bbb84cce75/",
+      "natural_slug": "region_bbdd",
+      "tree_depth": null,
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Region",
+      "description": "",
+      "nestable": false,
+      "parent": null,
+      "created": "2026-12-18T16:07:37.999504Z",
+      "last_updated": "2026-12-18T16:07:37.999520Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/location-types/bbddabed-d721-4ef5-9e7c-70bbb84cce75/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "location_type",
+    "method": "POST",
+    "path": "/api/dcim/location-types/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Site",
+      "parent": "bbddabed-d721-4ef5-9e7c-70bbb84cce75"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "781",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "57cde13a-d899-4060-8440-bfa62094302d",
+      "object_type": "dcim.locationtype",
+      "display": "Region → Site",
+      "url": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/",
+      "natural_slug": "site_57cd",
+      "tree_depth": null,
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Site",
+      "description": "",
+      "nestable": false,
+      "parent": {
+        "id": "bbddabed-d721-4ef5-9e7c-70bbb84cce75",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/bbddabed-d721-4ef5-9e7c-70bbb84cce75/"
+      },
+      "created": "2026-12-18T16:07:38.071029Z",
+      "last_updated": "2026-12-18T16:07:38.071038Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "type_building",
+    "method": "POST",
+    "path": "/api/dcim/location-types/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Building",
+      "parent": "57cde13a-d899-4060-8440-bfa62094302d"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "802",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+      "object_type": "dcim.locationtype",
+      "display": "Region → Site → Building",
+      "url": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/",
+      "natural_slug": "building_47de",
+      "tree_depth": null,
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Building",
+      "description": "",
+      "nestable": false,
+      "parent": {
+        "id": "57cde13a-d899-4060-8440-bfa62094302d",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/"
+      },
+      "created": "2026-12-18T16:07:38.103762Z",
+      "last_updated": "2026-12-18T16:07:38.103771Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "type_room",
+    "method": "POST",
+    "path": "/api/dcim/location-types/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Room",
+      "parent": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "803",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/location-types/13dca989-51eb-4e15-8647-99adf48abcf4/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "13dca989-51eb-4e15-8647-99adf48abcf4",
+      "object_type": "dcim.locationtype",
+      "display": "Region → Site → Building → Room",
+      "url": "http://127.0.0.1:18020/api/dcim/location-types/13dca989-51eb-4e15-8647-99adf48abcf4/",
+      "natural_slug": "room_13dc",
+      "tree_depth": null,
+      "content_types": [
+        "dcim.device",
+        "virtualization.cluster"
+      ],
+      "name": "Room",
+      "description": "",
+      "nestable": false,
+      "parent": {
+        "id": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/"
+      },
+      "created": "2026-12-18T16:07:38.137273Z",
+      "last_updated": "2026-12-18T16:07:38.137283Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/location-types/13dca989-51eb-4e15-8647-99adf48abcf4/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "region",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "bbddabed-d721-4ef5-9e7c-70bbb84cce75",
+      "name": "emea",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1090",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+      "object_type": "dcim.location",
+      "display": "emea",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/",
+      "natural_slug": "emea_a66d",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "emea",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": null,
+      "location_type": {
+        "id": "bbddabed-d721-4ef5-9e7c-70bbb84cce75",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/bbddabed-d721-4ef5-9e7c-70bbb84cce75/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.191217Z",
+      "last_updated": "2026-12-18T16:07:38.191227Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "location",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "57cde13a-d899-4060-8440-bfa62094302d",
+      "name": "dc1",
+      "parent": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1260",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "object_type": "dcim.location",
+      "display": "emea → dc1",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/",
+      "natural_slug": "dc1_emea_9f09",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "dc1",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/"
+      },
+      "location_type": {
+        "id": "57cde13a-d899-4060-8440-bfa62094302d",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.310254Z",
+      "last_updated": "2026-12-18T16:07:38.310275Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "site_2",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "57cde13a-d899-4060-8440-bfa62094302d",
+      "name": "dc2",
+      "parent": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1260",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/4b1c4353-dcec-4c8b-9be9-74f9d2b370c8/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "4b1c4353-dcec-4c8b-9be9-74f9d2b370c8",
+      "object_type": "dcim.location",
+      "display": "emea → dc2",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/4b1c4353-dcec-4c8b-9be9-74f9d2b370c8/",
+      "natural_slug": "dc2_emea_4b1c",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "dc2",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/"
+      },
+      "location_type": {
+        "id": "57cde13a-d899-4060-8440-bfa62094302d",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/57cde13a-d899-4060-8440-bfa62094302d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.414849Z",
+      "last_updated": "2026-12-18T16:07:38.414858Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/4b1c4353-dcec-4c8b-9be9-74f9d2b370c8/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "building_1",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+      "name": "Building A",
+      "parent": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1293",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/09ef10a5-e0d7-439e-b46a-74119d00d04f/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "09ef10a5-e0d7-439e-b46a-74119d00d04f",
+      "object_type": "dcim.location",
+      "display": "emea → dc1 → Building A",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/09ef10a5-e0d7-439e-b46a-74119d00d04f/",
+      "natural_slug": "building-a_dc1_emea_09ef",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "Building A",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "location_type": {
+        "id": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.450857Z",
+      "last_updated": "2026-12-18T16:07:38.450865Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/09ef10a5-e0d7-439e-b46a-74119d00d04f/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "building_2",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+      "name": "Building B",
+      "parent": "4b1c4353-dcec-4c8b-9be9-74f9d2b370c8",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1293",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/c8613aad-38db-428f-8f91-35f2792674cc/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "c8613aad-38db-428f-8f91-35f2792674cc",
+      "object_type": "dcim.location",
+      "display": "emea → dc2 → Building B",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/c8613aad-38db-428f-8f91-35f2792674cc/",
+      "natural_slug": "building-b_dc2_emea_c861",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "Building B",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "4b1c4353-dcec-4c8b-9be9-74f9d2b370c8",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/4b1c4353-dcec-4c8b-9be9-74f9d2b370c8/"
+      },
+      "location_type": {
+        "id": "47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/47de2d5c-ce0e-42c2-9a75-cdf6e9acf82a/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.492682Z",
+      "last_updated": "2026-12-18T16:07:38.492691Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/c8613aad-38db-428f-8f91-35f2792674cc/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "room_1",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "13dca989-51eb-4e15-8647-99adf48abcf4",
+      "name": "Room 1",
+      "parent": "09ef10a5-e0d7-439e-b46a-74119d00d04f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1307",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/47686c42-1765-49bb-9e70-9e06ae990d85/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "47686c42-1765-49bb-9e70-9e06ae990d85",
+      "object_type": "dcim.location",
+      "display": "emea → dc1 → Building A → Room 1",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/47686c42-1765-49bb-9e70-9e06ae990d85/",
+      "natural_slug": "room-1_building-a_dc1_emea_4768",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "Room 1",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "09ef10a5-e0d7-439e-b46a-74119d00d04f",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/09ef10a5-e0d7-439e-b46a-74119d00d04f/"
+      },
+      "location_type": {
+        "id": "13dca989-51eb-4e15-8647-99adf48abcf4",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/13dca989-51eb-4e15-8647-99adf48abcf4/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.530709Z",
+      "last_updated": "2026-12-18T16:07:38.530718Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/47686c42-1765-49bb-9e70-9e06ae990d85/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "room_2",
+    "method": "POST",
+    "path": "/api/dcim/locations/",
+    "request": {
+      "location_type": "13dca989-51eb-4e15-8647-99adf48abcf4",
+      "name": "Room 1",
+      "parent": "c8613aad-38db-428f-8f91-35f2792674cc",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1307",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/locations/b14975a0-5d84-48ba-8c70-fe7976c89e56/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "b14975a0-5d84-48ba-8c70-fe7976c89e56",
+      "object_type": "dcim.location",
+      "display": "emea → dc2 → Building B → Room 1",
+      "url": "http://127.0.0.1:18020/api/dcim/locations/b14975a0-5d84-48ba-8c70-fe7976c89e56/",
+      "natural_slug": "room-1_building-b_dc2_emea_b149",
+      "tree_depth": null,
+      "time_zone": null,
+      "name": "Room 1",
+      "description": "",
+      "facility": "",
+      "asn": null,
+      "physical_address": "",
+      "shipping_address": "",
+      "latitude": null,
+      "longitude": null,
+      "contact_name": "",
+      "contact_phone": "",
+      "contact_email": "",
+      "comments": "",
+      "parent": {
+        "id": "c8613aad-38db-428f-8f91-35f2792674cc",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/c8613aad-38db-428f-8f91-35f2792674cc/"
+      },
+      "location_type": {
+        "id": "13dca989-51eb-4e15-8647-99adf48abcf4",
+        "object_type": "dcim.locationtype",
+        "url": "http://127.0.0.1:18020/api/dcim/location-types/13dca989-51eb-4e15-8647-99adf48abcf4/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "tenant": null,
+      "created": "2026-12-18T16:07:38.571020Z",
+      "last_updated": "2026-12-18T16:07:38.571032Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/locations/b14975a0-5d84-48ba-8c70-fe7976c89e56/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "site_v1",
+    "method": "POST",
+    "path": "/api/dcim/sites/",
+    "request": {
+      "name": "dc1",
+      "slug": "dc1",
+      "status": "active"
+    },
+    "status": 404,
+    "headers": {
+      "Content-Length": "24",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "detail": "Not found."
+    }
+  },
+  {
+    "step": "manufacturer",
+    "method": "POST",
+    "path": "/api/dcim/manufacturers/",
+    "request": {
+      "name": "Arista",
+      "slug": "arista"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "500",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/manufacturers/66b62e70-f3f1-4267-904a-7a4db228232b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "66b62e70-f3f1-4267-904a-7a4db228232b",
+      "object_type": "dcim.manufacturer",
+      "display": "Arista",
+      "url": "http://127.0.0.1:18020/api/dcim/manufacturers/66b62e70-f3f1-4267-904a-7a4db228232b/",
+      "natural_slug": "arista_66b6",
+      "name": "Arista",
+      "description": "",
+      "created": "2026-12-18T16:07:38.609075Z",
+      "last_updated": "2026-12-18T16:07:38.609085Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/manufacturers/66b62e70-f3f1-4267-904a-7a4db228232b/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "device_type",
+    "method": "POST",
+    "path": "/api/dcim/device-types/",
+    "request": {
+      "manufacturer": "66b62e70-f3f1-4267-904a-7a4db228232b",
+      "model": "vEOS",
+      "slug": "veos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "856",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "object_type": "dcim.devicetype",
+      "display": "Arista vEOS",
+      "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/",
+      "natural_slug": "arista_veos_dc52",
+      "subdevice_role": null,
+      "front_image": null,
+      "rear_image": null,
+      "model": "vEOS",
+      "part_number": "",
+      "u_height": 1,
+      "is_full_depth": true,
+      "comments": "",
+      "manufacturer": {
+        "id": "66b62e70-f3f1-4267-904a-7a4db228232b",
+        "object_type": "dcim.manufacturer",
+        "url": "http://127.0.0.1:18020/api/dcim/manufacturers/66b62e70-f3f1-4267-904a-7a4db228232b/"
+      },
+      "device_family": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:38.637477Z",
+      "last_updated": "2026-12-18T16:07:38.637486Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "role",
+    "method": "POST",
+    "path": "/api/extras/roles/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "name": "leaf"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "571",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "object_type": "extras.role",
+      "display": "leaf",
+      "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/",
+      "natural_slug": "leaf_3956",
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "name": "leaf",
+      "color": "9e9e9e",
+      "description": "",
+      "weight": null,
+      "created": "2026-12-18T16:07:38.675033Z",
+      "last_updated": "2026-12-18T16:07:38.675044Z",
+      "notes_url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "role_v1",
+    "method": "POST",
+    "path": "/api/dcim/device-roles/",
+    "request": {
+      "name": "leaf",
+      "slug": "leaf"
+    },
+    "status": 404,
+    "headers": {
+      "Content-Length": "24",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "detail": "Not found."
+    }
+  },
+  {
+    "step": "platform",
+    "method": "POST",
+    "path": "/api/dcim/platforms/",
+    "request": {
+      "name": "eos",
+      "network_driver": "arista_eos",
+      "slug": "eos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "903",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "object_type": "dcim.platform",
+      "display": "eos",
+      "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/",
+      "natural_slug": "eos_ed90",
+      "network_driver_mappings": {
+        "aerleon": "arista",
+        "ansible": "arista.eos.eos",
+        "capirca": "arista",
+        "forward_networks": "ARISTA_EOS",
+        "hier_config": "eos",
+        "librenms": "arista_eos",
+        "napalm": "eos",
+        "netmiko": "arista_eos",
+        "netutils_parser": "arista_eos",
+        "nist": "arista:eos",
+        "ntc_templates": "arista_eos",
+        "pyntc": "arista_eos_eapi",
+        "scrapli": "arista_eos"
+      },
+      "name": "eos",
+      "network_driver": "arista_eos",
+      "napalm_driver": "",
+      "napalm_args": null,
+      "description": "",
+      "manufacturer": null,
+      "created": "2026-12-18T16:07:38.711801Z",
+      "last_updated": "2026-12-18T16:07:38.711810Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "tag",
+    "method": "POST",
+    "path": "/api/extras/tags/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "name": "port49",
+      "slug": "port49"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "560",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+      "object_type": "extras.tag",
+      "display": "port49",
+      "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/",
+      "natural_slug": "port49_7963",
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "name": "port49",
+      "color": "9e9e9e",
+      "description": "",
+      "created": "2026-12-18T16:07:38.744266Z",
+      "last_updated": "2026-12-18T16:07:38.744276Z",
+      "notes_url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "custom_field",
+    "method": "POST",
+    "path": "/api/extras/custom-fields/",
+    "request": {
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "key": "os_version",
+      "label": "os_version",
+      "name": "os_version",
+      "type": "text"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "783",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/extras/custom-fields/7952116b-c2d7-4b48-9b10-b02bbea0afb1/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "7952116b-c2d7-4b48-9b10-b02bbea0afb1",
+      "object_type": "extras.customfield",
+      "display": "os_version",
+      "url": "http://127.0.0.1:18020/api/extras/custom-fields/7952116b-c2d7-4b48-9b10-b02bbea0afb1/",
+      "natural_slug": "os-version_7952",
+      "content_types": [
+        "dcim.device",
+        "virtualization.virtualmachine"
+      ],
+      "type": {
+        "value": "text",
+        "label": "Text"
+      },
+      "filter_logic": {
+        "value": "loose",
+        "label": "Loose"
+      },
+      "label": "os_version",
+      "grouping": "",
+      "key": "os_version",
+      "description": "",
+      "required": false,
+      "default": null,
+      "weight": 100,
+      "validation_minimum": null,
+      "validation_maximum": null,
+      "validation_regex": "",
+      "advanced_ui": false,
+      "created": "2026-12-18T16:07:38.775761Z",
+      "last_updated": "2026-12-18T16:07:38.775771Z",
+      "notes_url": "http://127.0.0.1:18020/api/extras/custom-fields/7952116b-c2d7-4b48-9b10-b02bbea0afb1/notes/"
+    }
+  },
+  {
+    "step": "device",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "name": "leaf-01",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active",
+      "tags": [
+        "79630701-91da-4b1e-8094-f6cd28bbc2d6"
+      ]
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2140",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "object_type": "dcim.device",
+      "display": "leaf-01",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+      "natural_slug": "leaf-01__dc1_emea_2ea5",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-01",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:38.885970Z",
+      "last_updated": "2026-12-18T16:07:38.885979Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/notes/",
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_v1",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "device_role": null,
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "name": "leaf-01",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "site": null,
+      "status": "active",
+      "tags": [
+        "79630701-91da-4b1e-8094-f6cd28bbc2d6"
+      ]
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "163",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "status": [
+        "Related object not found using the provided attributes: {'name': 'active'}"
+      ],
+      "role": [
+        "This field is required."
+      ],
+      "location": [
+        "This field is required."
+      ]
+    }
+  },
+  {
+    "step": "mgmt",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "name": "Management1",
+      "status": "Active",
+      "type": "virtual"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "2.4",
+      "Content-Length": "1326",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+      "object_type": "dcim.interface",
+      "display": "Management1",
+      "url": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/",
+      "cable_peer_type": null,
+      "cable_peer": null,
+      "natural_slug": "leaf-01__dc1_emea____management1_1b03",
+      "connected_endpoint_type": null,
+      "connected_endpoint": null,
+      "connected_endpoint_reachable": null,
+      "type": {
+        "value": "virtual",
+        "label": "Virtual"
+      },
+      "mode": null,
+      "mac_address": "",
+      "speed": null,
+      "duplex": null,
+      "name": "Management1",
+      "label": "",
+      "description": "",
+      "enabled": true,
+      "mtu": null,
+      "mgmt_only": false,
+      "device": {
+        "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+        "object_type": "dcim.device",
+        "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/"
+      },
+      "module": null,
+      "cable": null,
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent_interface": null,
+      "bridge": null,
+      "lag": null,
+      "untagged_vlan": null,
+      "vrf": null,
+      "tagged_vlans": [],
+      "ip_addresses": [],
+      "created": "2026-12-18T16:07:39.145114Z",
+      "last_updated": "2026-12-18T16:07:39.145147Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "mgmt_v1",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "name": "Management1",
+      "status": "active",
+      "type": "virtual"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "2.4",
+      "Content-Length": "89",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "status": [
+        "Related object not found using the provided attributes: {'name': 'active'}"
+      ]
+    }
+  },
+  {
+    "step": "loopback",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "name": "Loopback0",
+      "status": "Active",
+      "type": "virtual"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "2.4",
+      "Content-Length": "1320",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/interfaces/2cb14b47-2fcd-415d-8ca4-13108dcad5f7/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "2cb14b47-2fcd-415d-8ca4-13108dcad5f7",
+      "object_type": "dcim.interface",
+      "display": "Loopback0",
+      "url": "http://127.0.0.1:18020/api/dcim/interfaces/2cb14b47-2fcd-415d-8ca4-13108dcad5f7/",
+      "cable_peer_type": null,
+      "cable_peer": null,
+      "natural_slug": "leaf-01__dc1_emea____loopback0_2cb1",
+      "connected_endpoint_type": null,
+      "connected_endpoint": null,
+      "connected_endpoint_reachable": null,
+      "type": {
+        "value": "virtual",
+        "label": "Virtual"
+      },
+      "mode": null,
+      "mac_address": "",
+      "speed": null,
+      "duplex": null,
+      "name": "Loopback0",
+      "label": "",
+      "description": "",
+      "enabled": true,
+      "mtu": null,
+      "mgmt_only": false,
+      "device": {
+        "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+        "object_type": "dcim.device",
+        "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/"
+      },
+      "module": null,
+      "cable": null,
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent_interface": null,
+      "bridge": null,
+      "lag": null,
+      "untagged_vlan": null,
+      "vrf": null,
+      "tagged_vlans": [],
+      "ip_addresses": [],
+      "created": "2026-12-18T16:07:39.354997Z",
+      "last_updated": "2026-12-18T16:07:39.355014Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/interfaces/2cb14b47-2fcd-415d-8ca4-13108dcad5f7/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "loopback_v1",
+    "method": "POST",
+    "path": "/api/dcim/interfaces/",
+    "request": {
+      "device": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "name": "Loopback0",
+      "status": "active",
+      "type": "virtual"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+      "Api-Version": "2.4",
+      "Content-Length": "89",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "status": [
+        "Related object not found using the provided attributes: {'name': 'active'}"
+      ]
+    }
+  },
+  {
+    "step": "prefix",
+    "method": "POST",
+    "path": "/api/ipam/prefixes/",
+    "request": {
+      "prefix": "10.0.0.0/8",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1113",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+      "object_type": "ipam.prefix",
+      "display": "10.0.0.0/8: Global",
+      "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/",
+      "natural_slug": "global_10-0-0-0_8_103f",
+      "prefix": "10.0.0.0/8",
+      "type": {
+        "value": "network",
+        "label": "Network"
+      },
+      "network": "10.0.0.0",
+      "broadcast": "10.255.255.255",
+      "prefix_length": 8,
+      "ip_version": 4,
+      "date_allocated": null,
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": null,
+      "namespace": {
+        "id": "f30ae54c-b237-4e22-a461-62b626ef09d4",
+        "object_type": "ipam.namespace",
+        "url": "http://127.0.0.1:18020/api/ipam/namespaces/f30ae54c-b237-4e22-a461-62b626ef09d4/"
+      },
+      "tenant": null,
+      "vlan": null,
+      "rir": null,
+      "locations": [],
+      "created": "2026-12-18T16:07:39.464126Z",
+      "last_updated": "2026-12-18T16:07:39.464142Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "vrfs": []
+    }
+  },
+  {
+    "step": "mgmt_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.5/32",
+      "status": "Active"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "59",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "__all__": [
+        "One of parent or namespace must be provided"
+      ]
+    }
+  },
+  {
+    "step": "mgmt_ip_v1",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.5/32",
+      "assigned_object_id": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+      "assigned_object_type": "dcim.interface",
+      "status": "active"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "89",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "status": [
+        "Related object not found using the provided attributes: {'name': 'active'}"
+      ]
+    }
+  },
+  {
+    "step": "loop_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.6/32",
+      "status": "Active"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "59",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "__all__": [
+        "One of parent or namespace must be provided"
+      ]
+    }
+  },
+  {
+    "step": "loop_ip_v1",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.6/32",
+      "assigned_object_id": "2cb14b47-2fcd-415d-8ca4-13108dcad5f7",
+      "assigned_object_type": "dcim.interface",
+      "status": "active"
+    },
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "89",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "status": [
+        "Related object not found using the provided attributes: {'name': 'active'}"
+      ]
+    }
+  },
+  {
+    "step": "mgmt_ip_parent",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.5/32",
+      "parent": "103fd79c-d156-4411-8ffb-e238ef30318b",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1050",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+      "object_type": "ipam.ipaddress",
+      "display": "10.0.1.5/32",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/",
+      "natural_slug": "global_10-0-1-5_0b94",
+      "address": "10.0.1.5/32",
+      "host": "10.0.1.5",
+      "mask_length": 32,
+      "type": "host",
+      "ip_version": 4,
+      "dns_name": "",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:39.575568Z",
+      "last_updated": "2026-12-18T16:07:39.575577Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "loop_ip_parent",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.1.6/32",
+      "parent": "103fd79c-d156-4411-8ffb-e238ef30318b",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1050",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-addresses/ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b",
+      "object_type": "ipam.ipaddress",
+      "display": "10.0.1.6/32",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b/",
+      "natural_slug": "global_10-0-1-6_ba74",
+      "address": "10.0.1.6/32",
+      "host": "10.0.1.6",
+      "mask_length": 32,
+      "type": "host",
+      "ip_version": 4,
+      "dns_name": "",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:39.660680Z",
+      "last_updated": "2026-12-18T16:07:39.660694Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "mgmt_bind",
+    "method": "POST",
+    "path": "/api/ipam/ip-address-to-interface/",
+    "request": {
+      "interface": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+      "ip_address": "0b943eba-ba73-43ed-87bb-54b58770d9c7"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "823",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/c9495fc6-84e8-4dd3-b7a1-da5771777573/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "c9495fc6-84e8-4dd3-b7a1-da5771777573",
+      "object_type": "ipam.ipaddresstointerface",
+      "display": "10.0.1.5/32 leaf-01 Management1",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/c9495fc6-84e8-4dd3-b7a1-da5771777573/",
+      "natural_slug": "global_10-0-1-5_leaf-01__dc1_emea____management1_c949",
+      "is_source": false,
+      "is_destination": false,
+      "is_default": false,
+      "is_preferred": false,
+      "is_primary": false,
+      "is_secondary": false,
+      "is_standby": false,
+      "ip_address": {
+        "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/"
+      },
+      "interface": {
+        "id": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+        "object_type": "dcim.interface",
+        "url": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/"
+      },
+      "vm_interface": null
+    }
+  },
+  {
+    "step": "loop_bind",
+    "method": "POST",
+    "path": "/api/ipam/ip-address-to-interface/",
+    "request": {
+      "interface": "2cb14b47-2fcd-415d-8ca4-13108dcad5f7",
+      "ip_address": "ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "819",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/db8d84c3-0340-4b4d-bd86-b0afa9bae0a0/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "db8d84c3-0340-4b4d-bd86-b0afa9bae0a0",
+      "object_type": "ipam.ipaddresstointerface",
+      "display": "10.0.1.6/32 leaf-01 Loopback0",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/db8d84c3-0340-4b4d-bd86-b0afa9bae0a0/",
+      "natural_slug": "global_10-0-1-6_leaf-01__dc1_emea____loopback0_db8d",
+      "is_source": false,
+      "is_destination": false,
+      "is_default": false,
+      "is_preferred": false,
+      "is_primary": false,
+      "is_secondary": false,
+      "is_standby": false,
+      "ip_address": {
+        "id": "ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/ba74f0b8-8e4e-4076-a46e-bffcb1ae2e6b/"
+      },
+      "interface": {
+        "id": "2cb14b47-2fcd-415d-8ca4-13108dcad5f7",
+        "object_type": "dcim.interface",
+        "url": "http://127.0.0.1:18020/api/dcim/interfaces/2cb14b47-2fcd-415d-8ca4-13108dcad5f7/"
+      },
+      "vm_interface": null
+    }
+  },
+  {
+    "step": "primary",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+    "request": {
+      "primary_ip4": "0b943eba-ba73-43ed-87bb-54b58770d9c7"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2303",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "object_type": "dcim.device",
+      "display": "leaf-01",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+      "natural_slug": "leaf-01__dc1_emea_2ea5",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-01",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": {
+        "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/"
+      },
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:38.885970Z",
+      "last_updated": "2026-12-18T16:07:40.107231Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/notes/",
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "tenant",
+    "method": "POST",
+    "path": "/api/tenancy/tenants/",
+    "request": {
+      "name": "blue",
+      "slug": "blue"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "529",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+      "object_type": "tenancy.tenant",
+      "display": "blue",
+      "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/",
+      "natural_slug": "blue_5425",
+      "name": "blue",
+      "description": "",
+      "comments": "",
+      "tenant_group": null,
+      "created": "2026-12-18T16:07:40.186359Z",
+      "last_updated": "2026-12-18T16:07:40.186369Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "leaf_tenant",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+    "request": {
+      "tenant": "5425a442-cd17-486e-abfc-8eeefd932bf6"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2468",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "object_type": "dcim.device",
+      "display": "leaf-01",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+      "natural_slug": "leaf-01_blue_dc1_emea_2ea5",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-01",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": {
+        "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+        "object_type": "tenancy.tenant",
+        "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/"
+      },
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": {
+        "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/"
+      },
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:38.885970Z",
+      "last_updated": "2026-12-18T16:07:40.322031Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/notes/",
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_2",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "name": "leaf-02",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1978",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "9766899f-b5a5-41c2-9af4-8b8ae008ec1b",
+      "object_type": "dcim.device",
+      "display": "leaf-02",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/",
+      "natural_slug": "leaf-02__dc1_emea_9766",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-02",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.419846Z",
+      "last_updated": "2026-12-18T16:07:40.419861Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_bare",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "name": "pdu-01",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1816",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/983ab49c-3c6d-4119-a1ac-3a8b4c000329/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "983ab49c-3c6d-4119-a1ac-3a8b4c000329",
+      "object_type": "dcim.device",
+      "display": "pdu-01",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/983ab49c-3c6d-4119-a1ac-3a8b4c000329/",
+      "natural_slug": "pdu-01__dc1_emea_983a",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "pdu-01",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": null,
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.698972Z",
+      "last_updated": "2026-12-18T16:07:40.698986Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/983ab49c-3c6d-4119-a1ac-3a8b4c000329/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_room_1",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "47686c42-1765-49bb-9e70-9e06ae990d85",
+      "name": "room-a",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1993",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/42eef52e-4f2f-4778-b36f-5bea91b1fe7f/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "42eef52e-4f2f-4778-b36f-5bea91b1fe7f",
+      "object_type": "dcim.device",
+      "display": "room-a",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/42eef52e-4f2f-4778-b36f-5bea91b1fe7f/",
+      "natural_slug": "room-a__room-1_building-a_dc1_emea_42ee",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "room-a",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "47686c42-1765-49bb-9e70-9e06ae990d85",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/47686c42-1765-49bb-9e70-9e06ae990d85/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.765686Z",
+      "last_updated": "2026-12-18T16:07:40.765695Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/42eef52e-4f2f-4778-b36f-5bea91b1fe7f/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_room_2",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "b14975a0-5d84-48ba-8c70-fe7976c89e56",
+      "name": "room-b",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1993",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/ed4bfe2b-f9aa-4163-b206-05950ddbf20f/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "ed4bfe2b-f9aa-4163-b206-05950ddbf20f",
+      "object_type": "dcim.device",
+      "display": "room-b",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/ed4bfe2b-f9aa-4163-b206-05950ddbf20f/",
+      "natural_slug": "room-b__room-1_building-b_dc2_emea_ed4b",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "room-b",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "b14975a0-5d84-48ba-8c70-fe7976c89e56",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/b14975a0-5d84-48ba-8c70-fe7976c89e56/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.851745Z",
+      "last_updated": "2026-12-18T16:07:40.851756Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/ed4bfe2b-f9aa-4163-b206-05950ddbf20f/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "device_region",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+      "name": "region-a",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1977",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/1a30d619-941e-4adf-b905-b8d2034d587b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "1a30d619-941e-4adf-b905-b8d2034d587b",
+      "object_type": "dcim.device",
+      "display": "region-a",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/1a30d619-941e-4adf-b905-b8d2034d587b/",
+      "natural_slug": "region-a__emea_1a30",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "region-a",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "a66d417a-bda1-4091-9233-a14463ea2dc7",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/a66d417a-bda1-4091-9233-a14463ea2dc7/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.920035Z",
+      "last_updated": "2026-12-18T16:07:40.920044Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/1a30d619-941e-4adf-b905-b8d2034d587b/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "cluster_type",
+    "method": "POST",
+    "path": "/api/virtualization/cluster-types/",
+    "request": {
+      "name": "kvm",
+      "slug": "kvm"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "520",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+      "object_type": "virtualization.clustertype",
+      "display": "kvm",
+      "url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/",
+      "natural_slug": "kvm_cd4d",
+      "name": "kvm",
+      "description": "",
+      "created": "2026-12-18T16:07:40.982104Z",
+      "last_updated": "2026-12-18T16:07:40.982114Z",
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "cluster",
+    "method": "POST",
+    "path": "/api/virtualization/clusters/",
+    "request": {
+      "cluster_type": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+      "location": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "name": "cluster-dc1"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "953",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+      "object_type": "virtualization.cluster",
+      "display": "cluster-dc1",
+      "url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/",
+      "natural_slug": "cluster-dc1_0513",
+      "name": "cluster-dc1",
+      "comments": "",
+      "cluster_type": {
+        "id": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+        "object_type": "virtualization.clustertype",
+        "url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/"
+      },
+      "cluster_group": null,
+      "tenant": null,
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "created": "2026-12-18T16:07:41.010042Z",
+      "last_updated": "2026-12-18T16:07:41.010051Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "cluster_bare",
+    "method": "POST",
+    "path": "/api/virtualization/clusters/",
+    "request": {
+      "cluster_type": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+      "name": "cluster-nowhere"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "806",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+      "object_type": "virtualization.cluster",
+      "display": "cluster-nowhere",
+      "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/",
+      "natural_slug": "cluster-nowhere_8a75",
+      "name": "cluster-nowhere",
+      "comments": "",
+      "cluster_type": {
+        "id": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+        "object_type": "virtualization.clustertype",
+        "url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/"
+      },
+      "cluster_group": null,
+      "tenant": null,
+      "location": null,
+      "created": "2026-12-18T16:07:41.041418Z",
+      "last_updated": "2026-12-18T16:07:41.041426Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "vm",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "name": "fw-01",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active",
+      "tags": [
+        "79630701-91da-4b1e-8094-f6cd28bbc2d6"
+      ],
+      "tenant": "5425a442-cd17-486e-abfc-8eeefd932bf6"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1934",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "7c42392d-3d9f-4aed-b1d4-d0086cd05431",
+      "object_type": "virtualization.virtualmachine",
+      "display": "fw-01",
+      "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/",
+      "natural_slug": "cluster-dc1_blue_fw-01_7c42",
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "fw-01",
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "cluster": {
+        "id": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+        "object_type": "virtualization.cluster",
+        "url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/"
+      },
+      "tenant": {
+        "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+        "object_type": "tenancy.tenant",
+        "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/"
+      },
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "software_version": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:41.073521Z",
+      "last_updated": "2026-12-18T16:07:41.073530Z",
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/notes/",
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_bare",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+      "name": "fw-02",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1300",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+      "object_type": "virtualization.virtualmachine",
+      "display": "fw-02",
+      "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+      "natural_slug": "cluster-nowhere__fw-02_cb2d",
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "fw-02",
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "cluster": {
+        "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+        "object_type": "virtualization.cluster",
+        "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+      },
+      "tenant": null,
+      "platform": null,
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "software_version": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:41.148935Z",
+      "last_updated": "2026-12-18T16:07:41.148949Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_same_name",
+    "method": "POST",
+    "path": "/api/virtualization/virtual-machines/",
+    "request": {
+      "cluster": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+      "name": "leaf-01",
+      "platform": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1461",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/virtual-machines/de5bd415-ad36-4382-af88-8c04a2b15c0d/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "de5bd415-ad36-4382-af88-8c04a2b15c0d",
+      "object_type": "virtualization.virtualmachine",
+      "display": "leaf-01",
+      "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/de5bd415-ad36-4382-af88-8c04a2b15c0d/",
+      "natural_slug": "cluster-dc1__leaf-01_de5b",
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-01",
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "cluster": {
+        "id": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+        "object_type": "virtualization.cluster",
+        "url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "software_version": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:41.191739Z",
+      "last_updated": "2026-12-18T16:07:41.191750Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/de5bd415-ad36-4382-af88-8c04a2b15c0d/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "config_context": {}
+    }
+  },
+  {
+    "step": "vm_mgmt",
+    "method": "POST",
+    "path": "/api/virtualization/interfaces/",
+    "request": {
+      "name": "mgmt",
+      "status": "Active",
+      "virtual_machine": "7c42392d-3d9f-4aed-b1d4-d0086cd05431"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1112",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/interfaces/363ef79a-d962-4c2f-9c80-e5aa288e8932/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "363ef79a-d962-4c2f-9c80-e5aa288e8932",
+      "object_type": "virtualization.vminterface",
+      "display": "mgmt",
+      "url": "http://127.0.0.1:18020/api/virtualization/interfaces/363ef79a-d962-4c2f-9c80-e5aa288e8932/",
+      "natural_slug": "cluster-dc1_blue_fw-01_mgmt_363e",
+      "mode": null,
+      "mac_address": "",
+      "enabled": true,
+      "mtu": null,
+      "name": "mgmt",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent_interface": null,
+      "bridge": null,
+      "virtual_machine": {
+        "id": "7c42392d-3d9f-4aed-b1d4-d0086cd05431",
+        "object_type": "virtualization.virtualmachine",
+        "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/"
+      },
+      "untagged_vlan": null,
+      "vrf": null,
+      "tagged_vlans": [],
+      "ip_addresses": [],
+      "created": "2026-12-18T16:07:41.238336Z",
+      "last_updated": "2026-12-18T16:07:41.238358Z",
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/interfaces/363ef79a-d962-4c2f-9c80-e5aa288e8932/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "vm_mgmt_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.2.5/32",
+      "parent": "103fd79c-d156-4411-8ffb-e238ef30318b",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1050",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "08eccd0b-28d0-4425-8c30-543f0a8db04c",
+      "object_type": "ipam.ipaddress",
+      "display": "10.0.2.5/32",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/",
+      "natural_slug": "global_10-0-2-5_08ec",
+      "address": "10.0.2.5/32",
+      "host": "10.0.2.5",
+      "mask_length": 32,
+      "type": "host",
+      "ip_version": 4,
+      "dns_name": "",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:41.288261Z",
+      "last_updated": "2026-12-18T16:07:41.288271Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "vm_mgmt_bind",
+    "method": "POST",
+    "path": "/api/ipam/ip-address-to-interface/",
+    "request": {
+      "ip_address": "08eccd0b-28d0-4425-8c30-543f0a8db04c",
+      "vm_interface": "363ef79a-d962-4c2f-9c80-e5aa288e8932"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "803",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/4c86b048-96ce-4524-880b-20b05491feeb/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "4c86b048-96ce-4524-880b-20b05491feeb",
+      "object_type": "ipam.ipaddresstointerface",
+      "display": "10.0.2.5/32 fw-01 mgmt",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/4c86b048-96ce-4524-880b-20b05491feeb/",
+      "natural_slug": "global_10-0-2-5_4c86",
+      "is_source": false,
+      "is_destination": false,
+      "is_default": false,
+      "is_preferred": false,
+      "is_primary": false,
+      "is_secondary": false,
+      "is_standby": false,
+      "ip_address": {
+        "id": "08eccd0b-28d0-4425-8c30-543f0a8db04c",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/"
+      },
+      "interface": null,
+      "vm_interface": {
+        "id": "363ef79a-d962-4c2f-9c80-e5aa288e8932",
+        "object_type": "virtualization.vminterface",
+        "url": "http://127.0.0.1:18020/api/virtualization/interfaces/363ef79a-d962-4c2f-9c80-e5aa288e8932/"
+      }
+    }
+  },
+  {
+    "step": "vm_loopback",
+    "method": "POST",
+    "path": "/api/virtualization/interfaces/",
+    "request": {
+      "name": "loopback",
+      "status": "Active",
+      "virtual_machine": "7c42392d-3d9f-4aed-b1d4-d0086cd05431"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1124",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/virtualization/interfaces/27ecd4cf-5670-42a7-b1ec-654cd06f6e5b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "27ecd4cf-5670-42a7-b1ec-654cd06f6e5b",
+      "object_type": "virtualization.vminterface",
+      "display": "loopback",
+      "url": "http://127.0.0.1:18020/api/virtualization/interfaces/27ecd4cf-5670-42a7-b1ec-654cd06f6e5b/",
+      "natural_slug": "cluster-dc1_blue_fw-01_loopback_27ec",
+      "mode": null,
+      "mac_address": "",
+      "enabled": true,
+      "mtu": null,
+      "name": "loopback",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent_interface": null,
+      "bridge": null,
+      "virtual_machine": {
+        "id": "7c42392d-3d9f-4aed-b1d4-d0086cd05431",
+        "object_type": "virtualization.virtualmachine",
+        "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/"
+      },
+      "untagged_vlan": null,
+      "vrf": null,
+      "tagged_vlans": [],
+      "ip_addresses": [],
+      "created": "2026-12-18T16:07:41.394654Z",
+      "last_updated": "2026-12-18T16:07:41.394663Z",
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/interfaces/27ecd4cf-5670-42a7-b1ec-654cd06f6e5b/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "tags": []
+    }
+  },
+  {
+    "step": "vm_loopback_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.0.2.6/32",
+      "parent": "103fd79c-d156-4411-8ffb-e238ef30318b",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1050",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-addresses/8641c853-afd9-4b9c-b0eb-7409d86d8869/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "8641c853-afd9-4b9c-b0eb-7409d86d8869",
+      "object_type": "ipam.ipaddress",
+      "display": "10.0.2.6/32",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/8641c853-afd9-4b9c-b0eb-7409d86d8869/",
+      "natural_slug": "global_10-0-2-6_8641",
+      "address": "10.0.2.6/32",
+      "host": "10.0.2.6",
+      "mask_length": 32,
+      "type": "host",
+      "ip_version": 4,
+      "dns_name": "",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:41.433472Z",
+      "last_updated": "2026-12-18T16:07:41.433481Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/8641c853-afd9-4b9c-b0eb-7409d86d8869/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "vm_loopback_bind",
+    "method": "POST",
+    "path": "/api/ipam/ip-address-to-interface/",
+    "request": {
+      "ip_address": "8641c853-afd9-4b9c-b0eb-7409d86d8869",
+      "vm_interface": "27ecd4cf-5670-42a7-b1ec-654cd06f6e5b"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "807",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/47ec4e46-119d-487e-8b88-26ae7db281b3/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "47ec4e46-119d-487e-8b88-26ae7db281b3",
+      "object_type": "ipam.ipaddresstointerface",
+      "display": "10.0.2.6/32 fw-01 loopback",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/47ec4e46-119d-487e-8b88-26ae7db281b3/",
+      "natural_slug": "global_10-0-2-6_47ec",
+      "is_source": false,
+      "is_destination": false,
+      "is_default": false,
+      "is_preferred": false,
+      "is_primary": false,
+      "is_secondary": false,
+      "is_standby": false,
+      "ip_address": {
+        "id": "8641c853-afd9-4b9c-b0eb-7409d86d8869",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/8641c853-afd9-4b9c-b0eb-7409d86d8869/"
+      },
+      "interface": null,
+      "vm_interface": {
+        "id": "27ecd4cf-5670-42a7-b1ec-654cd06f6e5b",
+        "object_type": "virtualization.vminterface",
+        "url": "http://127.0.0.1:18020/api/virtualization/interfaces/27ecd4cf-5670-42a7-b1ec-654cd06f6e5b/"
+      }
+    }
+  },
+  {
+    "step": "vm_primary",
+    "method": "PATCH",
+    "path": "/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/",
+    "request": {
+      "primary_ip4": "08eccd0b-28d0-4425-8c30-543f0a8db04c"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2097",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "7c42392d-3d9f-4aed-b1d4-d0086cd05431",
+      "object_type": "virtualization.virtualmachine",
+      "display": "fw-01",
+      "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/",
+      "natural_slug": "cluster-dc1_blue_fw-01_7c42",
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "fw-01",
+      "vcpus": null,
+      "memory": null,
+      "disk": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "cluster": {
+        "id": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+        "object_type": "virtualization.cluster",
+        "url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/"
+      },
+      "tenant": {
+        "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+        "object_type": "tenancy.tenant",
+        "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/"
+      },
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "primary_ip4": {
+        "id": "08eccd0b-28d0-4425-8c30-543f0a8db04c",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/"
+      },
+      "primary_ip6": null,
+      "software_version": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:41.073521Z",
+      "last_updated": "2026-12-18T16:07:41.565894Z",
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/notes/",
+      "custom_fields": {
+        "os_version": "10.2"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "config_context": {}
+    }
+  },
+  {
+    "step": "ipv4_described",
+    "method": "PATCH",
+    "path": "/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/",
+    "request": {
+      "description": "v4"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1217",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+      "object_type": "ipam.ipaddress",
+      "display": "10.0.1.5/32",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/",
+      "natural_slug": "global_10-0-1-5_0b94",
+      "address": "10.0.1.5/32",
+      "host": "10.0.1.5",
+      "mask_length": 32,
+      "type": "host",
+      "ip_version": 4,
+      "dns_name": "",
+      "description": "v4",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "103fd79c-d156-4411-8ffb-e238ef30318b",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/103fd79c-d156-4411-8ffb-e238ef30318b/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:39.575568Z",
+      "last_updated": "2026-12-18T16:07:41.641049Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [
+        {
+          "id": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+          "object_type": "dcim.interface",
+          "url": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/"
+        }
+      ],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "prefix_v6",
+    "method": "POST",
+    "path": "/api/ipam/prefixes/",
+    "request": {
+      "prefix": "2001:db8::/32",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1147",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/prefixes/bd117c67-39d6-464b-afed-563068afe17a/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "bd117c67-39d6-464b-afed-563068afe17a",
+      "object_type": "ipam.prefix",
+      "display": "2001:db8::/32: Global",
+      "url": "http://127.0.0.1:18020/api/ipam/prefixes/bd117c67-39d6-464b-afed-563068afe17a/",
+      "natural_slug": "global_2001-db8_32_bd11",
+      "prefix": "2001:db8::/32",
+      "type": {
+        "value": "network",
+        "label": "Network"
+      },
+      "network": "2001:db8::",
+      "broadcast": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+      "prefix_length": 32,
+      "ip_version": 6,
+      "date_allocated": null,
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": null,
+      "namespace": {
+        "id": "f30ae54c-b237-4e22-a461-62b626ef09d4",
+        "object_type": "ipam.namespace",
+        "url": "http://127.0.0.1:18020/api/ipam/namespaces/f30ae54c-b237-4e22-a461-62b626ef09d4/"
+      },
+      "tenant": null,
+      "vlan": null,
+      "rir": null,
+      "locations": [],
+      "created": "2026-12-18T16:07:41.682160Z",
+      "last_updated": "2026-12-18T16:07:41.682172Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/prefixes/bd117c67-39d6-464b-afed-563068afe17a/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "vrfs": []
+    }
+  },
+  {
+    "step": "ipv6",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "2001:db8::5/128",
+      "parent": "bd117c67-39d6-464b-afed-563068afe17a",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1064",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-addresses/029ce85c-1020-4581-aa9c-3a21333c1eab/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "029ce85c-1020-4581-aa9c-3a21333c1eab",
+      "object_type": "ipam.ipaddress",
+      "display": "2001:db8::5/128",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/029ce85c-1020-4581-aa9c-3a21333c1eab/",
+      "natural_slug": "global_2001-db8-5_029c",
+      "address": "2001:db8::5/128",
+      "host": "2001:db8::5",
+      "mask_length": 128,
+      "type": "host",
+      "ip_version": 6,
+      "dns_name": "",
+      "description": "",
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": null,
+      "parent": {
+        "id": "bd117c67-39d6-464b-afed-563068afe17a",
+        "object_type": "ipam.prefix",
+        "url": "http://127.0.0.1:18020/api/ipam/prefixes/bd117c67-39d6-464b-afed-563068afe17a/"
+      },
+      "tenant": null,
+      "nat_inside": null,
+      "created": "2026-12-18T16:07:41.724134Z",
+      "last_updated": "2026-12-18T16:07:41.724143Z",
+      "tags": [],
+      "notes_url": "http://127.0.0.1:18020/api/ipam/ip-addresses/029ce85c-1020-4581-aa9c-3a21333c1eab/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {},
+      "nat_outside_list": [],
+      "interfaces": [],
+      "vm_interfaces": []
+    }
+  },
+  {
+    "step": "ipv6_bind",
+    "method": "POST",
+    "path": "/api/ipam/ip-address-to-interface/",
+    "request": {
+      "interface": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+      "ip_address": "029ce85c-1020-4581-aa9c-3a21333c1eab"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "833",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/646c980c-0cde-4b65-bf47-5758cf5dd67b/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "646c980c-0cde-4b65-bf47-5758cf5dd67b",
+      "object_type": "ipam.ipaddresstointerface",
+      "display": "2001:db8::5/128 leaf-01 Management1",
+      "url": "http://127.0.0.1:18020/api/ipam/ip-address-to-interface/646c980c-0cde-4b65-bf47-5758cf5dd67b/",
+      "natural_slug": "global_2001-db8-5_leaf-01_blue_dc1_emea____management1_646c",
+      "is_source": false,
+      "is_destination": false,
+      "is_default": false,
+      "is_preferred": false,
+      "is_primary": false,
+      "is_secondary": false,
+      "is_standby": false,
+      "ip_address": {
+        "id": "029ce85c-1020-4581-aa9c-3a21333c1eab",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/029ce85c-1020-4581-aa9c-3a21333c1eab/"
+      },
+      "interface": {
+        "id": "1b03d6ab-b5f6-4866-97d8-d748ced1bcec",
+        "object_type": "dcim.interface",
+        "url": "http://127.0.0.1:18020/api/dcim/interfaces/1b03d6ab-b5f6-4866-97d8-d748ced1bcec/"
+      },
+      "vm_interface": null
+    }
+  },
+  {
+    "step": "ipv6_primary",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+    "request": {
+      "primary_ip6": "029ce85c-1020-4581-aa9c-3a21333c1eab"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2631",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "2ea509f7-4db6-4c8b-bba9-03e98e888586",
+      "object_type": "dcim.device",
+      "display": "leaf-01",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/",
+      "natural_slug": "leaf-01_blue_dc1_emea_2ea5",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-01",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": {
+        "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+        "object_type": "tenancy.tenant",
+        "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/"
+      },
+      "platform": {
+        "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": {
+        "id": "0b943eba-ba73-43ed-87bb-54b58770d9c7",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/0b943eba-ba73-43ed-87bb-54b58770d9c7/"
+      },
+      "primary_ip6": {
+        "id": "029ce85c-1020-4581-aa9c-3a21333c1eab",
+        "object_type": "ipam.ipaddress",
+        "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/029ce85c-1020-4581-aa9c-3a21333c1eab/"
+      },
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:38.885970Z",
+      "last_updated": "2026-12-18T16:07:41.929575Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/2ea509f7-4db6-4c8b-bba9-03e98e888586/notes/",
+      "custom_fields": {
+        "os_version": "4.31.2F"
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "platform_3",
+    "method": "POST",
+    "path": "/api/dcim/platforms/",
+    "request": {
+      "name": "no-driver",
+      "slug": "no-driver"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "604",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/platforms/fb5fc40f-04ac-4f87-88f5-62eb6e80ded9/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "fb5fc40f-04ac-4f87-88f5-62eb6e80ded9",
+      "object_type": "dcim.platform",
+      "display": "no-driver",
+      "url": "http://127.0.0.1:18020/api/dcim/platforms/fb5fc40f-04ac-4f87-88f5-62eb6e80ded9/",
+      "natural_slug": "no-driver_fb5f",
+      "network_driver_mappings": {},
+      "name": "no-driver",
+      "network_driver": "",
+      "napalm_driver": "",
+      "napalm_args": null,
+      "description": "",
+      "manufacturer": null,
+      "created": "2026-12-18T16:07:41.991124Z",
+      "last_updated": "2026-12-18T16:07:41.991132Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/platforms/fb5fc40f-04ac-4f87-88f5-62eb6e80ded9/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "device_3",
+    "method": "POST",
+    "path": "/api/dcim/devices/",
+    "request": {
+      "device_type": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+      "location": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+      "name": "leaf-03",
+      "platform": "fb5fc40f-04ac-4f87-88f5-62eb6e80ded9",
+      "role": "395608b9-b33c-46e0-8287-293993b6f25f",
+      "status": "Active"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1978",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/devices/b54444e4-63a4-45c9-836f-e361544da621/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "b54444e4-63a4-45c9-836f-e361544da621",
+      "object_type": "dcim.device",
+      "display": "leaf-03",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/b54444e4-63a4-45c9-836f-e361544da621/",
+      "natural_slug": "leaf-03__dc1_emea_b544",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-03",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "fb5fc40f-04ac-4f87-88f5-62eb6e80ded9",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/fb5fc40f-04ac-4f87-88f5-62eb6e80ded9/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:42.021670Z",
+      "last_updated": "2026-12-18T16:07:42.021679Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/b54444e4-63a4-45c9-836f-e361544da621/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  },
+  {
+    "step": "platform_2",
+    "method": "POST",
+    "path": "/api/dcim/platforms/",
+    "request": {
+      "name": "junos",
+      "network_driver": "juniper_junos",
+      "slug": "junos"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "977",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/dcim/platforms/913235b4-4d57-464a-8ea2-cc67f766732d/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "913235b4-4d57-464a-8ea2-cc67f766732d",
+      "object_type": "dcim.platform",
+      "display": "junos",
+      "url": "http://127.0.0.1:18020/api/dcim/platforms/913235b4-4d57-464a-8ea2-cc67f766732d/",
+      "natural_slug": "junos_9132",
+      "network_driver_mappings": {
+        "aerleon": "juniper",
+        "ansible": "junipernetworks.junos.junos",
+        "capirca": "juniper",
+        "forward_networks": "JUNOS",
+        "hier_config": "junos",
+        "librenms": "junos",
+        "napalm": "junos",
+        "ncclient": "junos",
+        "netmiko": "juniper_junos",
+        "netutils_parser": "juniper_junos",
+        "nist": "juniper:junos",
+        "ntc_templates": "juniper_junos",
+        "pyats": "junos",
+        "pyntc": "juniper_junos_netconf",
+        "scrapli": "juniper_junos"
+      },
+      "name": "junos",
+      "network_driver": "juniper_junos",
+      "napalm_driver": "",
+      "napalm_args": null,
+      "description": "",
+      "manufacturer": null,
+      "created": "2026-12-18T16:07:42.085376Z",
+      "last_updated": "2026-12-18T16:07:42.085385Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/platforms/913235b4-4d57-464a-8ea2-cc67f766732d/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "tag_2",
+    "method": "POST",
+    "path": "/api/extras/tags/",
+    "request": {
+      "content_types": [
+        "dcim.device"
+      ],
+      "name": "edge",
+      "slug": "edge"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "522",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Location": "http://127.0.0.1:18020/api/extras/tags/c43c7679-c627-4660-9646-7ad29871728e/",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "c43c7679-c627-4660-9646-7ad29871728e",
+      "object_type": "extras.tag",
+      "display": "edge",
+      "url": "http://127.0.0.1:18020/api/extras/tags/c43c7679-c627-4660-9646-7ad29871728e/",
+      "natural_slug": "edge_c43c",
+      "content_types": [
+        "dcim.device"
+      ],
+      "name": "edge",
+      "color": "9e9e9e",
+      "description": "",
+      "created": "2026-12-18T16:07:42.109400Z",
+      "last_updated": "2026-12-18T16:07:42.109409Z",
+      "notes_url": "http://127.0.0.1:18020/api/extras/tags/c43c7679-c627-4660-9646-7ad29871728e/notes/",
+      "custom_fields": {},
+      "computed_fields": {},
+      "relationships": {}
+    }
+  },
+  {
+    "step": "leaf_2",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/",
+    "request": {
+      "platform": "913235b4-4d57-464a-8ea2-cc67f766732d",
+      "tags": [
+        "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+        "c43c7679-c627-4660-9646-7ad29871728e"
+      ]
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2293",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "id": "9766899f-b5a5-41c2-9af4-8b8ae008ec1b",
+      "object_type": "dcim.device",
+      "display": "leaf-02",
+      "url": "http://127.0.0.1:18020/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/",
+      "natural_slug": "leaf-02__dc1_emea_9766",
+      "face": null,
+      "local_config_context_data": null,
+      "local_config_context_data_owner_object_id": null,
+      "name": "leaf-02",
+      "serial": "",
+      "asset_tag": null,
+      "position": null,
+      "device_redundancy_group_priority": null,
+      "vc_position": null,
+      "vc_priority": null,
+      "comments": "",
+      "local_config_context_schema": null,
+      "local_config_context_data_owner_content_type": null,
+      "device_type": {
+        "id": "dc52ac5d-016a-484d-8a97-2983b1aeb07d",
+        "object_type": "dcim.devicetype",
+        "url": "http://127.0.0.1:18020/api/dcim/device-types/dc52ac5d-016a-484d-8a97-2983b1aeb07d/"
+      },
+      "status": {
+        "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+        "object_type": "extras.status",
+        "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+      },
+      "role": {
+        "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+        "object_type": "extras.role",
+        "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+      },
+      "tenant": null,
+      "platform": {
+        "id": "913235b4-4d57-464a-8ea2-cc67f766732d",
+        "object_type": "dcim.platform",
+        "url": "http://127.0.0.1:18020/api/dcim/platforms/913235b4-4d57-464a-8ea2-cc67f766732d/"
+      },
+      "location": {
+        "id": "9f09ce3f-26bd-4b74-8e9b-cb318682297c",
+        "object_type": "dcim.location",
+        "url": "http://127.0.0.1:18020/api/dcim/locations/9f09ce3f-26bd-4b74-8e9b-cb318682297c/"
+      },
+      "rack": null,
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "cluster": null,
+      "virtual_chassis": null,
+      "device_redundancy_group": null,
+      "software_version": null,
+      "secrets_group": null,
+      "controller_managed_device_group": null,
+      "software_image_files": [],
+      "created": "2026-12-18T16:07:40.419846Z",
+      "last_updated": "2026-12-18T16:07:42.240571Z",
+      "notes_url": "http://127.0.0.1:18020/api/dcim/devices/9766899f-b5a5-41c2-9af4-8b8ae008ec1b/notes/",
+      "custom_fields": {
+        "os_version": null
+      },
+      "computed_fields": {},
+      "relationships": {},
+      "tags": [
+        {
+          "id": "c43c7679-c627-4660-9646-7ad29871728e",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/c43c7679-c627-4660-9646-7ad29871728e/"
+        },
+        {
+          "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+          "object_type": "extras.tag",
+          "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+        }
+      ],
+      "parent_bay": null,
+      "config_context": {}
+    }
+  }
+]

@@ -12,6 +12,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -33,6 +34,7 @@ type recorder struct {
 	ids                               map[string]any
 	secrets                           []string
 	hosts                             []string // -url's and -proxy's host:port, the only hosts callURL dials
+	mayDrop                           bool     // the next call may get no answer, which is recorded and ends nothing
 }
 
 // exchange is one recorded call: what was asked, and everything the server
@@ -71,7 +73,18 @@ func (r *recorder) callAs(step, method, path string, body any, auth string, lear
 	req.Header.Set("Accept", "application/json")
 	resp, err := r.client.Do(req)
 	if err != nil {
-		fail("%s: %v", step, err)
+		// The error's own text has the whole URL before the cause.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		why := string(r.redact([]byte("no answer: " + err.Error())))
+		shown := string(r.redact([]byte(path)))
+		if !r.mayDrop {
+			fail("%s: %s %s: %s", step, method, shown, why)
+		}
+		body, _ := json.Marshal(why)
+		return exchange{Step: step, Method: method, Path: shown, Headers: map[string]string{}, Body: body}, nil
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
@@ -92,7 +105,7 @@ func (r *recorder) callAs(step, method, path string, body any, auth string, lear
 	raw = r.redact(raw)
 	x := exchange{Step: step, Method: method, Path: path, Status: resp.StatusCode, Headers: map[string]string{}}
 	if reqBody != nil {
-		x.Request = reqBody
+		x.Request = r.redact(reqBody)
 	}
 	for k, vs := range resp.Header {
 		if k != "Set-Cookie" {
@@ -269,7 +282,7 @@ func (r *recorder) write(name string, v any) {
 }
 
 func fail(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "sot-record: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "sot-record: STOPPED: "+format+"\n", args...)
 	os.Exit(1)
 }
 
@@ -294,6 +307,8 @@ func main() {
 	devices := flag.Int("devices", 1, "L30: create this many devices in all (leaf-01 and leaf-002..), to make a list page")
 	pageLimit := flag.Int("page-limit", 50, "L30: the REST limit and the GraphQL page size")
 	proxy := flag.String("proxy", "", "L30: a reverse proxy's base URL in front of -url, to read one page through")
+	fields := flag.Bool("fields", false, "L99: record tenants, the location tree, virtual machines and a view-only token instead")
+	limits := flag.Bool("limits", false, "L99: record a view-only token whose permissions are limited, and a wrong token, instead")
 	flag.Parse()
 	token, secret := os.Getenv("L27_TOKEN"), os.Getenv("L27_WEBHOOK_SECRET")
 	if *product == "" || *base == "" || *out == "" || *listen == "" || token == "" || secret == "" {
@@ -334,8 +349,50 @@ func main() {
 		fmt.Printf("sot-record: webhook delivery, signature verified %t\n", h.SignatureOK)
 	}))
 
+	// NetBox serves GraphQL at /graphql/, Nautobot at /api/graphql/; a 404
+	// here is recorded like any other answer.
+	gqlPath := "/graphql/"
+	if *product == "nautobot" {
+		gqlPath = "/api/graphql/"
+	}
+	// deliveries waits for the worker, which delivers asynchronously, and writes what arrived.
+	deliveries := func(calls []exchange) int {
+		time.Sleep(*wait)
+		mu.Lock()
+		defer mu.Unlock()
+		for i := range hooks {
+			hooks[i].Body = r.redact(hooks[i].Body)
+			for k, v := range hooks[i].Headers {
+				hooks[i].Headers[k] = string(r.redact([]byte(v)))
+			}
+		}
+		r.write("webhooks.json", map[string]any{"calls": calls, "deliveries": hooks})
+		return len(hooks)
+	}
+
+	// lookAt says each problem. Each is an answer to read, and no reason to throw the recording away.
+	lookAt := func(problems []string) {
+		for _, p := range problems {
+			fmt.Printf("sot-record: LOOK AT: %s\n", p)
+		}
+		r.write("look-at.json", append([]string{}, problems...))
+		fmt.Printf("sot-record: %s at %s: recorded, %d thing(s) to look at\n", *product, *base, len(problems))
+	}
+
 	r.write("status.json", r.call("status", "GET", "/api/status/", nil))
 	r.write("api-root.json", r.call("api_root", "GET", "/api/", nil))
+	if *fields {
+		problems, calls := r.fields(gqlPath, "http://"+*listen+"/", secret)
+		if n := deliveries(calls); n != 3 {
+			problems = append(problems, fmt.Sprintf("%d webhook deliveries for virtual machines arrived, not 3", n))
+		}
+		lookAt(problems)
+		return
+	}
+	if *limits {
+		lookAt(r.limits(gqlPath))
+		return
+	}
 	if *probeV1 {
 		// Whether NetBox 4 still takes a v1 token: issue one for the admin
 		// (user 1, the only user) and read /api/status/ with "Token <it>".
@@ -364,12 +421,6 @@ func main() {
 		r.write("rest-device-depth1.json", r.call("rest_device_depth1", "GET", "/api/dcim/devices/?name=leaf-01&depth=1", nil))
 	}
 	r.write("rest-page.json", r.call("rest_page", "GET", "/api/dcim/devices/?limit=1", nil))
-	// NetBox serves GraphQL at /graphql/, Nautobot at /api/graphql/; a 404
-	// here is recorded like any other answer.
-	gqlPath := "/graphql/"
-	if *product == "nautobot" {
-		gqlPath = "/api/graphql/"
-	}
 	var gql []exchange
 	for i, q := range graphQLCandidates(*product) {
 		x := r.call(fmt.Sprintf("graphql_%d", i), "POST", gqlPath, map[string]any{"query": q})
@@ -393,16 +444,7 @@ func main() {
 		hookCalls = append(hookCalls, x)
 		fmt.Printf("sot-record: webhook step %s %s %s: %d\n", s.step, s.method, x.Path, x.Status)
 	}
-	time.Sleep(*wait) // the worker delivers asynchronously
-	mu.Lock()
-	for i := range hooks {
-		hooks[i].Body = r.redact(hooks[i].Body)
-		for k, v := range hooks[i].Headers {
-			hooks[i].Headers[k] = string(r.redact([]byte(v)))
-		}
-	}
-	r.write("webhooks.json", map[string]any{"calls": hookCalls, "deliveries": hooks})
-	mu.Unlock()
+	delivered := deliveries(hookCalls)
 	fmt.Printf("sot-record: %s at %s: %d seed calls, %d GraphQL candidates, %d webhook deliveries\n",
-		*product, *base, len(seeded), len(gql), len(hooks))
+		*product, *base, len(seeded), len(gql), delivered)
 }

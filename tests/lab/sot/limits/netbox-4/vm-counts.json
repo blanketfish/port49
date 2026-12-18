@@ -1,0 +1,983 @@
+[
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026platform_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026platform_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1060",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "2a796e19-4a5d-4196-b84b-7d1e010d7dac"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026platform_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tenant_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tenant_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1058",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "62359971-3730-4b08-9dff-53438df355a9"
+    },
+    "body": {
+      "count": 3,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026tenant_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026role_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026role_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1056",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "0ad0f0aa-7a5c-4c44-9b31-5e79a1fe32ec"
+    },
+    "body": {
+      "count": 3,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026role_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026cluster_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026cluster_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "945",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "3930e4c2-49d1-4466-9f6f-aa1d594d5737"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/4/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/4/",
+          "display": "fw-03",
+          "name": "fw-03",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1",
+            "description": ""
+          },
+          "cluster": null,
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.731302Z",
+          "last_updated": "2026-12-18T16:22:34.731311Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip4_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip4_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1063",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "66e19999-c7ae-4636-8535-c71e1901f883"
+    },
+    "body": {
+      "count": 3,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026primary_ip4_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip6_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip6_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2233",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "6bce4ee1-f154-4e08-855d-1a528739ccef"
+    },
+    "body": {
+      "count": 4,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026primary_ip6_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "virtual_machine_type": null,
+          "role": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+            "display": "leaf",
+            "name": "leaf",
+            "slug": "leaf",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1",
+            "description": ""
+          },
+          "cluster": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1",
+            "description": ""
+          },
+          "device": null,
+          "platform": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+            "display": "eos",
+            "name": "eos",
+            "slug": "eos",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "primary_ip": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip4": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+            "display": "blue",
+            "name": "blue",
+            "slug": "blue",
+            "description": ""
+          },
+          "owner": null,
+          "comments": "",
+          "tags": [
+            {
+              "id": 1,
+              "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+              "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+              "display": "port49",
+              "name": "port49",
+              "slug": "port49",
+              "color": "9e9e9e"
+            }
+          ],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": "10.2"
+          },
+          "created": "2026-12-18T16:22:34.593072Z",
+          "last_updated": "2026-12-18T16:22:34.932153Z",
+          "interface_count": 2,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026site_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026site_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "969",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "5367d9ef-53fd-4b06-8d61-a94ae7b1c035"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026has_primary_ip=false",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026has_primary_ip=false",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "1064",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "175b5965-a69f-42a2-80e5-4fef77ddf798"
+    },
+    "body": {
+      "count": 3,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?has_primary_ip=false\u0026limit=1\u0026offset=1",
+      "previous": null,
+      "results": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/2/",
+          "display": "fw-02",
+          "name": "fw-02",
+          "virtual_machine_type": null,
+          "role": null,
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": null,
+          "cluster": {
+            "id": 2,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
+            "display": "cluster-nowhere",
+            "name": "cluster-nowhere",
+            "description": ""
+          },
+          "device": null,
+          "platform": null,
+          "primary_ip": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": null,
+          "owner": null,
+          "comments": "",
+          "tags": [],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": null
+          },
+          "created": "2026-12-18T16:22:34.647373Z",
+          "last_updated": "2026-12-18T16:22:34.647383Z",
+          "interface_count": 0,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026interfaces=false",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026interfaces=false",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2230",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "62dee8ca-41a2-4d96-ae53-cc3017511a41"
+    },
+    "body": {
+      "count": 4,
+      "next": "http://127.0.0.1:18080/api/virtualization/virtual-machines/?interfaces=false\u0026limit=1\u0026offset=1",
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "virtual_machine_type": null,
+          "role": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+            "display": "leaf",
+            "name": "leaf",
+            "slug": "leaf",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1",
+            "description": ""
+          },
+          "cluster": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1",
+            "description": ""
+          },
+          "device": null,
+          "platform": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+            "display": "eos",
+            "name": "eos",
+            "slug": "eos",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "primary_ip": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip4": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+            "display": "blue",
+            "name": "blue",
+            "slug": "blue",
+            "description": ""
+          },
+          "owner": null,
+          "comments": "",
+          "tags": [
+            {
+              "id": 1,
+              "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+              "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+              "display": "port49",
+              "name": "port49",
+              "slug": "port49",
+              "color": "9e9e9e"
+            }
+          ],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": "10.2"
+          },
+          "created": "2026-12-18T16:22:34.593072Z",
+          "last_updated": "2026-12-18T16:22:34.932153Z",
+          "interface_count": 2,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tag=port49",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tag=port49",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2139",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 16:22:35 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "de18be28-6712-4044-ad84-b6ad5534c745"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
+          "display_url": "http://127.0.0.1:18080/virtualization/virtual-machines/1/",
+          "display": "fw-01",
+          "name": "fw-01",
+          "virtual_machine_type": null,
+          "role": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+            "display": "leaf",
+            "name": "leaf",
+            "slug": "leaf",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "status": {
+            "value": "active",
+            "label": "Active"
+          },
+          "start_on_boot": {
+            "value": "off",
+            "label": "Off"
+          },
+          "site": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+            "display": "dc1",
+            "name": "dc1",
+            "slug": "dc1",
+            "description": ""
+          },
+          "cluster": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
+            "display": "cluster-dc1",
+            "name": "cluster-dc1",
+            "description": ""
+          },
+          "device": null,
+          "platform": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+            "display": "eos",
+            "name": "eos",
+            "slug": "eos",
+            "description": "",
+            "device_count": 0,
+            "virtualmachine_count": 0,
+            "_depth": 0
+          },
+          "primary_ip": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip4": {
+            "id": 3,
+            "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
+            "display": "10.0.2.5/32",
+            "family": {
+              "value": 4,
+              "label": "IPv4"
+            },
+            "address": "10.0.2.5/32",
+            "nat_inside": null,
+            "nat_outside": [],
+            "dns_name": "",
+            "description": ""
+          },
+          "primary_ip6": null,
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "description": "",
+          "serial": "",
+          "tenant": {
+            "id": 1,
+            "url": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
+            "display": "blue",
+            "name": "blue",
+            "slug": "blue",
+            "description": ""
+          },
+          "owner": null,
+          "comments": "",
+          "tags": [
+            {
+              "id": 1,
+              "url": "http://127.0.0.1:18080/api/extras/tags/1/",
+              "display_url": "http://127.0.0.1:18080/extras/tags/1/",
+              "display": "port49",
+              "name": "port49",
+              "slug": "port49",
+              "color": "9e9e9e"
+            }
+          ],
+          "local_context_data": null,
+          "config_template": null,
+          "custom_fields": {
+            "os_version": "10.2"
+          },
+          "created": "2026-12-18T16:22:34.593072Z",
+          "last_updated": "2026-12-18T16:22:34.932153Z",
+          "interface_count": 2,
+          "virtual_disk_count": 0,
+          "config_context": {}
+        }
+      ]
+    }
+  }
+]

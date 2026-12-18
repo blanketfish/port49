@@ -1,0 +1,1216 @@
+[
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026platform__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026platform__isnull=true",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1292",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026platform_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026platform_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1292",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026platform=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026platform=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1292",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tenant__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tenant__isnull=true",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1386",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026tenant__isnull=true",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tenant_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tenant_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1381",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026tenant_id=null",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tenant=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tenant=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1378",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026tenant=null",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026role__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026role__isnull=true",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1384",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026role__isnull=true",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026role_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026role_id=null",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "36",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "role_id": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026role=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026role=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1376",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?limit=1\u0026offset=1\u0026role=null",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026cluster__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026cluster__isnull=true",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "44",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "cluster__isnull": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026cluster_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026cluster_id=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "52",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 0,
+      "next": null,
+      "previous": null,
+      "results": []
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026cluster=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026cluster=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "52",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 0,
+      "next": null,
+      "previous": null,
+      "results": []
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip4__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip4__isnull=true",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "48",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "primary_ip4__isnull": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip4_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip4_id=null",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "43",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "primary_ip4_id": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip4=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip4=null",
+    "status": 500,
+    "headers": {
+      "Content-Length": "126",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "error": "invalid IPNetwork null",
+      "exception": "AddrFormatError",
+      "nautobot_version": "2.4.43",
+      "python_version": "3.12.14"
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip6__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip6__isnull=true",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "48",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "primary_ip6__isnull": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip6_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip6_id=null",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "43",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "primary_ip6_id": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026primary_ip6=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026primary_ip6=null",
+    "status": 500,
+    "headers": {
+      "Content-Length": "126",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "error": "invalid IPNetwork null",
+      "exception": "AddrFormatError",
+      "nautobot_version": "2.4.43",
+      "python_version": "3.12.14"
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026location__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026location__isnull=true",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1292",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026location_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026location_id=null",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "40",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "location_id": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026location=null",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026location=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1292",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026has_primary_ip=false",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026has_primary_ip=false",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1387",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?has_primary_ip=false\u0026limit=1\u0026offset=1",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026has_interfaces=false",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026has_interfaces=false",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "1387",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 2,
+      "next": "http://127.0.0.1:18020/api/virtualization/virtual-machines/?has_interfaces=false\u0026limit=1\u0026offset=1",
+      "previous": null,
+      "results": [
+        {
+          "id": "cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-02",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/",
+          "natural_slug": "cluster-nowhere__fw-02_cb2d",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-02",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/"
+          },
+          "tenant": null,
+          "platform": null,
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": null,
+          "primary_ip4": null,
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.148935Z",
+          "last_updated": "2026-12-18T16:07:41.148949Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/cb2d7040-7c21-4c4a-93e3-a6c4e9b085b7/notes/",
+          "custom_fields": {
+            "os_version": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/virtual-machines/?limit=1\u0026tags=port49",
+    "method": "GET",
+    "path": "/api/virtualization/virtual-machines/?limit=1\u0026tags=port49",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "2089",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "7c42392d-3d9f-4aed-b1d4-d0086cd05431",
+          "object_type": "virtualization.virtualmachine",
+          "display": "fw-01",
+          "url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/",
+          "natural_slug": "cluster-dc1_blue_fw-01_7c42",
+          "local_config_context_data": null,
+          "local_config_context_data_owner_object_id": null,
+          "name": "fw-01",
+          "vcpus": null,
+          "memory": null,
+          "disk": null,
+          "comments": "",
+          "local_config_context_schema": null,
+          "local_config_context_data_owner_content_type": null,
+          "cluster": {
+            "id": "051364e4-7d36-4c5e-9c02-96d78e347f6f",
+            "object_type": "virtualization.cluster",
+            "url": "http://127.0.0.1:18020/api/virtualization/clusters/051364e4-7d36-4c5e-9c02-96d78e347f6f/"
+          },
+          "tenant": {
+            "id": "5425a442-cd17-486e-abfc-8eeefd932bf6",
+            "object_type": "tenancy.tenant",
+            "url": "http://127.0.0.1:18020/api/tenancy/tenants/5425a442-cd17-486e-abfc-8eeefd932bf6/"
+          },
+          "platform": {
+            "id": "ed90b084-b8a0-4902-a2c8-d1f62164b0cf",
+            "object_type": "dcim.platform",
+            "url": "http://127.0.0.1:18020/api/dcim/platforms/ed90b084-b8a0-4902-a2c8-d1f62164b0cf/"
+          },
+          "status": {
+            "id": "2320a54c-5d30-4dea-a17b-3d937ff0b771",
+            "object_type": "extras.status",
+            "url": "http://127.0.0.1:18020/api/extras/statuses/2320a54c-5d30-4dea-a17b-3d937ff0b771/"
+          },
+          "role": {
+            "id": "395608b9-b33c-46e0-8287-293993b6f25f",
+            "object_type": "extras.role",
+            "url": "http://127.0.0.1:18020/api/extras/roles/395608b9-b33c-46e0-8287-293993b6f25f/"
+          },
+          "primary_ip4": {
+            "id": "08eccd0b-28d0-4425-8c30-543f0a8db04c",
+            "object_type": "ipam.ipaddress",
+            "url": "http://127.0.0.1:18020/api/ipam/ip-addresses/08eccd0b-28d0-4425-8c30-543f0a8db04c/"
+          },
+          "primary_ip6": null,
+          "software_version": null,
+          "software_image_files": [],
+          "created": "2026-12-18T16:07:41.073521Z",
+          "last_updated": "2026-12-18T16:07:41.565894Z",
+          "tags": [
+            {
+              "id": "79630701-91da-4b1e-8094-f6cd28bbc2d6",
+              "object_type": "extras.tag",
+              "url": "http://127.0.0.1:18020/api/extras/tags/79630701-91da-4b1e-8094-f6cd28bbc2d6/"
+            }
+          ],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/virtual-machines/7c42392d-3d9f-4aed-b1d4-d0086cd05431/notes/",
+          "custom_fields": {
+            "os_version": "10.2"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/clusters/?limit=1\u0026location__isnull=true",
+    "method": "GET",
+    "path": "/api/virtualization/clusters/?limit=1\u0026location__isnull=true",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "860",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+          "object_type": "virtualization.cluster",
+          "display": "cluster-nowhere",
+          "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/",
+          "natural_slug": "cluster-nowhere_8a75",
+          "device_count": 0,
+          "virtualmachine_count": 1,
+          "name": "cluster-nowhere",
+          "comments": "",
+          "cluster_type": {
+            "id": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+            "object_type": "virtualization.clustertype",
+            "url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/"
+          },
+          "cluster_group": null,
+          "tenant": null,
+          "location": null,
+          "created": "2026-12-18T16:07:41.041418Z",
+          "last_updated": "2026-12-18T16:07:41.041426Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/notes/",
+          "custom_fields": {}
+        }
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/clusters/?limit=1\u0026location_id=null",
+    "method": "GET",
+    "path": "/api/virtualization/clusters/?limit=1\u0026location_id=null",
+    "status": 400,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "40",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "location_id": [
+        "Unknown filter field"
+      ]
+    }
+  },
+  {
+    "step": "count /api/virtualization/clusters/?limit=1\u0026location=null",
+    "method": "GET",
+    "path": "/api/virtualization/clusters/?limit=1\u0026location=null",
+    "status": 200,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "2.4",
+      "Content-Length": "860",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "8a75e10d-d563-4fc2-a539-408efa1aa9ff",
+          "object_type": "virtualization.cluster",
+          "display": "cluster-nowhere",
+          "url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/",
+          "natural_slug": "cluster-nowhere_8a75",
+          "device_count": 0,
+          "virtualmachine_count": 1,
+          "name": "cluster-nowhere",
+          "comments": "",
+          "cluster_type": {
+            "id": "cd4da394-3433-4bb7-aa65-4837850cfebd",
+            "object_type": "virtualization.clustertype",
+            "url": "http://127.0.0.1:18020/api/virtualization/cluster-types/cd4da394-3433-4bb7-aa65-4837850cfebd/"
+          },
+          "cluster_group": null,
+          "tenant": null,
+          "location": null,
+          "created": "2026-12-18T16:07:41.041418Z",
+          "last_updated": "2026-12-18T16:07:41.041426Z",
+          "tags": [],
+          "notes_url": "http://127.0.0.1:18020/api/virtualization/clusters/8a75e10d-d563-4fc2-a539-408efa1aa9ff/notes/",
+          "custom_fields": {}
+        }
+      ]
+    }
+  }
+]
