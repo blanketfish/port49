@@ -4056,7 +4056,8 @@
 <li><a href="./#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> and <a href="./#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>, at SIGHUP</li>
 <li>the <code>tls_listener</code> certificate, key and CA files, every <code>reload_interval</code> and at SIGHUP</li>
 </ul>
-<p><strong>port49d reads a device key's secret file (<code>secret_ref</code>) once</strong>: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.</p>
+<p>A port49d with no <code>broker:</code> or <code>policy:</code> block re-reads only the <code>tls_listener</code> files. Everything else needs a restart.</p>
+<p><strong>port49d reads a device key's secret file (<code>secret_ref</code>) once</strong>: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. Without a <code>broker:</code> or <code>policy:</code> block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.</p>
 <p>port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.</p>
 <p>Durations are written with a unit (<code>30s</code>, <code>15m</code>, <code>12h</code>). A bare number is refused, except where an entry says <code>0</code> is allowed.</p>
 <p>Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.</p>
@@ -4106,7 +4107,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory_file"></a><code>inventory_file</code></td>
 <td>string</td>
-<td>Path of the device inventory. Exactly one of <code>inventory_file</code> and <code>inventory.service</code> is required. Without a policy the file is read once, at start. With a policy, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory.</td>
+<td>Path of the device inventory. Exactly one of <code>inventory_file</code> and <code>inventory.service</code> is required. Without a <code>broker:</code> or <code>policy:</code> block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory.</td>
 </tr>
 <tr>
 <td><a id="receipt_idle_ttl"></a><code>receipt_idle_ttl</code></td>
@@ -5118,7 +5119,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-max_removed_percent"></a><code>inventory.max_removed_percent</code></td>
 <td>integer</td>
-<td>The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default <code>10</code>; <code>0</code> refuses every removal; <code>100</code> turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again.</td>
+<td>The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default <code>10</code>; <code>0</code> refuses every removal; <code>100</code> turns the limit off. An empty inventory is always refused. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a <code>broker:</code> or <code>policy:</code> block port49d never reloads the inventory, and this key does nothing.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-url"></a><code>inventory.service.url</code></td>
