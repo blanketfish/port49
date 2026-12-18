@@ -61,7 +61,10 @@
   "keys": {
     "accounting.spool_capacity": "reference/config/port49d.md#accounting-spool_capacity",
     "accounting.spool_path": "reference/config/port49d.md#accounting-spool_path",
+    "acknowledge.[].devices": "reference/config/policy.md#acknowledge-devices",
     "acknowledge.[].field": "reference/config/policy.md#acknowledge-field",
+    "acknowledge.[].key_from": "reference/config/policy.md#acknowledge-key_from",
+    "acknowledge.[].key_to": "reference/config/policy.md#acknowledge-key_to",
     "acknowledge.[].platform": "reference/config/policy.md#acknowledge-platform",
     "acknowledge.[].reason": "reference/config/policy.md#acknowledge-reason",
     "acknowledge.[].role": "reference/config/policy.md#acknowledge-role",

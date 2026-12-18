@@ -2295,3 +2295,54 @@ func grepLines(s, prefix string) string {
 	}
 	return b.String()
 }
+
+// An edit of key_groups: that gives many devices another shared key fails the diff until the policy acknowledges it.
+func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
+	write, _ := policyKeysFixture(t)
+	inventory := func(n int) string {
+		s := "devices:\n"
+		for i := range n {
+			s += fmt.Sprintf("  - {name: leaf-%02d, platform: arista_eos, addresses: [10.20.0.%d]}\n", i+1, i+1)
+		}
+		return write(fmt.Sprintf("inventory-%d.yaml", n), s)
+	}
+	two := keysPolicy + "  core_key: {current: {version: 1, secret_ref: env:PORT49_KEY_NEVER_READ_CORE}}\n"
+	old := write("old-keys.yaml", two)
+	moved := strings.Replace(two, "key_ref: prod_key}]", "key_ref: core_key}]", 1)
+	const entry = `acknowledge: [{key_from: prod_key, key_to: core_key, devices: 4, reason: "new keys"}]` + "\n"
+	cfg := write("port49d-keys.yaml", "inventory: {max_connection_changes: 4}\n")
+	for name, c := range map[string]struct {
+		new     string
+		devices int
+		args    []string
+		code    int
+		want    string
+	}{
+		"three devices": {moved, 3, nil, 0, "keys: 3 devices get another shared key: prod_key → core_key (leaf-01, leaf-02, leaf-03). " +
+			"Their logins fail until you change the devices\n"},
+		"four devices": {moved, 4, nil, 1, `If it is meant, add {key_from: prod_key, key_to: core_key, devices: 4, reason: "..."} under acknowledge: in the ` +
+			"same edit. If this undoes an edit of the last 24 hours, port49d takes it without an entry. If the devices already have the new key, their logins fail\n"},
+		"four with a limit of four": {moved, 4, []string{"--config", cfg}, 0, "keys: 4 devices get"},
+		"acknowledged":              {moved + entry, 4, nil, 0, "keys (acknowledged: new keys): 4 devices get"},
+		"one more than the entry":   {moved + entry, 5, nil, 1, "covers 4 devices, and this moves 5"},
+		"an entry for far more": {moved + strings.Replace(entry, "devices: 4", "devices: 9999", 1), 4, nil, 0,
+			"The entry allows 9999 devices, and this edit moves 4\n"},
+		"an entry for nothing": {two + entry, 4, nil, 0, "report: acknowledge_stale: key prod_key → core_key, at most 4 devices (new keys): this edit doesn't move"},
+		"a version dropped at once": {strings.Replace(two, "{version: 1, secret_ref: env:PORT49_KEY_NEVER_READ_CORE}",
+			"{version: 2, secret_ref: env:PORT49_KEY_NEVER_READ_CORE2}", 1), 4, nil, 0, "0 commands changed"},
+	} {
+		var out, errOut bytes.Buffer
+		args := append([]string{"policy", "diff", "--old", old, "--new", write("new-keys.yaml", c.new), "--inventory", inventory(c.devices)}, c.args...)
+		if code := run(args, &out, &errOut); code != c.code || !strings.Contains(out.String(), c.want) {
+			t.Errorf("%s: exit %d, want %d:\n%s%s", name, code, c.code, out.String(), errOut.String())
+		}
+	}
+
+	// A key set that drops its version at once is shown, and doesn't fail.
+	dropped := strings.NewReplacer("version: 3", "version: 4", "NEVER_READ_V3", "NEVER_READ_V4").Replace(two)
+	var out, errOut bytes.Buffer
+	code := run([]string{"policy", "diff", "--old", old, "--new", write("dropped.yaml", dropped), "--inventory", inventory(4)}, &out, &errOut)
+	if want := "keys: prod_key no longer accepts version 3, and 4 devices may still have it"; code != 0 || !strings.Contains(out.String(), want) {
+		t.Errorf("a version dropped at once: exit %d, want 0 and %q:\n%s%s", code, want, out.String(), errOut.String())
+	}
+}

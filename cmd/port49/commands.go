@@ -69,11 +69,13 @@ var commandNotes = map[string]string{
 		"`port49 policy diff`.\n\n" +
 		"Give --policy and --inventory only when a record can't be checked because the log hides part of it. They must " +
 		"be the files that were in use then.",
-	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.",
+	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.\n\n" +
+		"It also fails if many devices would get another shared key, because their logins fail until you change the devices. If " +
+		"that is planned, it prints the line to add to the policy.",
 	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers.\n\n" +
-		"If many devices would get another shared key or move between TCP and TLS, the service holds that back and prints an " +
+		"If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an " +
 		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
 	"inventory export": "The other commands can then use the file as --inventory. Nothing is written if the " +
 		"signature doesn't match --verify-key.",

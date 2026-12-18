@@ -27,8 +27,9 @@ type Metrics struct {
 	// WithoutAddress is how many devices the last sync read that have no
 	// address: published, and never able to log in.
 	WithoutAddress prometheus.Gauge
-	// DevicesHeld is how many devices keep their old record, because a change of their key or transport is held.
-	DevicesHeld prometheus.Gauge
+	// DevicesHeld is how many devices keep their old record, because a change of their key, transport or address is held, and
+	// AddressesClaimed how many of their old addresses the sources give to another device.
+	DevicesHeld, AddressesClaimed prometheus.Gauge
 	// ServedLost counts devices a bundle stopped serving, because they lost
 	// their address or were left out. Only a device the bundle before it
 	// served raises it, so a new device never does.
@@ -69,7 +70,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		SourceErrors: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_source_errors_total",
 			Help: "Failed fetches from an inventory source, by source."}, []string{"source"}),
 		LeftOut: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_left_out",
-			Help: "Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on."}),
+			Help: "Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on, or because they have the old address of a device whose change is held."}),
 		Published: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_published_sequence",
 			Help: "The sequence number of the published inventory."}),
 		PublishedAt: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_published_timestamp_seconds",
@@ -92,7 +93,9 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
 		Help: "Devices in the last sync that have no address, so port49 can't serve them."})
 	m.DevicesHeld = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_held",
-		Help: "Devices whose new shared key or transport the service holds back until someone allows or undoes the change. They keep working as before."})
+		Help: "Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before."})
+	m.AddressesClaimed = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
+		Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."})
 	m.ServedLost = prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_inventory_served_devices_lost_total",
 		Help: "Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts."})
 	m.Webhooks = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_webhooks_total",
@@ -102,6 +105,6 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
 		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.SourceHung, m.GenericDevices,
-		m.WithoutAddress, m.DevicesHeld, m.ServedLost, m.Webhooks)
+		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.ServedLost, m.Webhooks)
 	return m
 }

@@ -100,7 +100,7 @@ the previous inventory serving and raises [port49_inventory_file_refused](../ref
 Ed25519 key. port49d polls it (`inventory.service.poll_interval`, 30 seconds by default), verifies every bundle against
 `inventory.service.verify_key_files` and applies one only when it is newer than the one in force. The service speaks
 mutual TLS. `readers` may fetch the bundle. `syncers` may also start a sync and
-[allow a held change of a key or transport](#held-changes), so check which automation accounts are in that list. Their names are exact: `user:<email>` in
+[allow a held change of a key, transport or address](#held-changes), so check which automation accounts are in that list. Their names are exact: `user:<email>` in
 lower case, or a certificate's URI SAN such as `spiffe://...`. `*` is not a wildcard. It re-reads its configuration only
 at a restart; a SIGHUP starts a sync.
 
@@ -602,7 +602,7 @@ devices in force out of service: removed, newly refused admission, or left with 
 the service (`safety.max_removed_percent`, or a source's own `safety:`) and in port49d (`inventory.max_removed_percent`).
 `0` refuses every removal and `100` turns the bound off.
 
-It doesn't count a device that gets another shared key or transport. Those are [held](#held-changes).
+It doesn't count a device that gets another shared key, transport or address. Those are [held](#held-changes).
 
 A refused change keeps the last good snapshot serving and raises `port49_inventory_sync_refused` on the service, or
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
@@ -644,15 +644,15 @@ Keep the default at 10, not 100. A service's first sync after its state is lost 
 port49d's bound is then the only thing between a partial NetBox page and most of the fleet leaving admission. Do a
 deliberate removal in daytime, with the source's owner reachable.
 
-## Held changes of a key or transport {#held-changes}
+## Held changes of a key, transport or address {#held-changes}
 
-A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. One edit
-in NetBox or Nautobot can do that to many devices, for example a new `site` that a key group matches. So port49-inventory
+A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the device too.
+One edit in NetBox or Nautobot can do that to many devices, for example a new `site` that a key group matches, or wrong primary IPs. So port49-inventory
 lets 3 devices through in an hour
 ([`safety.max_connection_changes`](../reference/config/port49-inventory.md#safety-max_connection_changes)) and holds the change if more would come:
 
 - **A held device goes on working.** It keeps its old key, transport, platform and attributes, and the same people may log in
-  to it.
+  to it. If only its address changed, it keeps the old address, and the rest of the edit applies at once.
 - Everything else is published at once, also the removal of a stolen device.
 - All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change,
   however long that takes, and later changes are held with them.
@@ -661,8 +661,14 @@ lets 3 devices through in an hour
 [port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
 !!! warning "A held device also keeps its old access"
-    If the edit should take people's access away, they keep it while the device is held. If the new `site` has a deny, it
-    doesn't apply yet either. To cut access at once, change the policy, or run `port49 revoke` for a person.
+    If the edit also changes the key or transport and should take people's access away, they keep it while the device is held.
+    If the new `site` has a deny, it doesn't apply yet either. To cut access at once, change the policy, or run `port49 revoke` for a person.
+
+!!! danger "A held address that another device has now"
+    Three or fewer such changes in an hour go straight through, so you can swap two devices as usual. While a change is held, the address stays with the old device. If `edge-09` has the old address of the held
+    `leaf-01` now, port49 still treats it as `leaf-01`: with the same shared key, whoever may log in to `leaf-01` gets into `edge-09`. The page
+    [port49_inventory_held_address_claimed](../reference/alerts.md#port49_inventory_held_address_claimed) fires at once. Allow or undo such a
+    change first.
 
 **If nobody planned it,** undo the edit in NetBox or Nautobot. The next sync ends the hold.
 
@@ -702,10 +708,18 @@ A script that changes a device before step 3 locks port49 out of it until then. 
 **One urgent device behind many held ones:** add `--device NAME` in step 3. Only that device's change goes through. Or undo the
 big edit, or allow all of it.
 
+**If a device stays held although you named it,** its new address still belongs to another held device. The command names every
+device to allow with it, and exits 1.
+
+**Example: renumber 200 devices.** If you can, give port49 both addresses first, for example with `addresses.interfaces`: a device
+that keeps one of its addresses isn't held, so nobody loses a login. Otherwise the 200 are held. Let a few through with
+`--device`, change them, and go on with the next. A range that moves within itself goes through as a whole, or from its free end.
+
 **Keep the key groups for the old values** until the change is allowed or undone, and don't delete them from the policy first.
-If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
-publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
-by address range, the devices get that group's key, and their logins fail.
+If one is gone, port49-inventory can't hold that device any longer. It then
+publishes the new record, and the log names the device. If another group matches the old values, for example
+by address range, the devices get that group's key, and their logins fail. port49-inventory logs these devices, and port49d
+[refuses that policy](policy.md#changed-keys) if there are more than 3.
 
 **Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
 `secret_ref`. So you can move a site without failed logins: list the old key under `accept` in the new key set first
@@ -723,24 +737,32 @@ and keeps its own until the source answers. But a port49d that was down during t
 takes the removed devices back until then.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
-key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
+key, transport or address is held, even of one device. It stays held until you allow it with `--allow-changes`.
 
-An edit of `key_groups:` in the policy can change many keys too, and this limit doesn't count it. Check it with
-`port49 inventory diff` and `--new-policy` first.
+An edit of `key_groups:` in the policy can change many keys too. This limit doesn't count it, but `port49 policy diff` and port49d
+[refuse it](policy.md#changed-keys).
 
-**Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
-a bulk edit of addresses.
+**When an address counts:** a device had IPv4 addresses and keeps none of them, or the same for IPv6. So if someone added
+wrong IPv6 addresses to devices with IPv4, taking them away again is held too, and needs the ID. Two cases don't count, so check
+them yourself before a bulk edit:
 
-## Changed keys in port49d: `max_connection_changes` {#changed-keys}
+- The device keeps an address, but loses the one it connects from. Its logins fail. port49 can't tell which of its addresses a
+  device connects from, so it can't warn you.
+- The device gets one more address that sorts before the others. `port49 ssh` then connects to that one.
 
-A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. So port49d
+## Changed keys and addresses in port49d: `max_connection_changes` {#changed-keys}
+
+A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the device too. So port49d
 refuses a reload that does this to more than 3 devices
 ([`inventory.max_connection_changes`](../reference/config/port49d.md#inventory-max_connection_changes)). Logins go on with the
 previous inventory.
 
 !!! warning "Removals wait too"
     port49d refuses the whole inventory. While it does, a stolen device that you remove stays in port49. To let the removal
-    through, undo the change of the keys, or allow it.
+    through, undo the change, or allow it.
+
+If the refused inventory gives a device's address to another one, port49d still treats whoever connects from there as the old device. The page
+[port49_inventory_held_address_claimed](../reference/alerts.md#port49_inventory_held_address_claimed) fires at once, and the log names both.
 
 **With `inventory_file`,** port49d checks every reload. If nobody planned the change, undo the edit. If it is planned:
 
@@ -760,6 +782,8 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
+If it was wrong, put the old file back. For 24 hours port49d takes it without an ID.
+
 `port49 inventory diff` exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
 so that it uses your limit and the ID in `inventory.allow_changes`.
 
@@ -767,15 +791,17 @@ The ID fits only that list of devices. After another edit, port49d prints a new 
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
 the other, and can print a different one.
 
-Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
+After a restart, port49d goes on with the previous inventory if the file on disk is still exactly the one it refused. If the file changed
+while port49d was down, port49d takes it as it is. It then logs the devices, and
+[port49_connection_changes_unconfirmed](../reference/alerts.md#port49_connection_changes_unconfirmed) fires.
 
 **With `inventory.service`,** port49d checks this only when it can't rely on the service's own count. Its log line says which case
 it is:
 
 - **The service's sequence went back.** It lost its state, or someone restored it from an old copy. Its new inventory can then
-  give devices **a key they no longer have**. Run `port49 inventory sync --dry-run` there. If that shows
+  give devices **a key or an address they no longer have**. Run `port49 inventory sync --dry-run` there. If that shows
   [held changes](#held-changes), let them through with `port49 inventory sync --allow-changes ID`. Only if it holds nothing, or
-  you can't use the service, compare port49d's list with the devices. If the new keys are right, use
+  you can't use the service, compare port49d's list with the devices. If the new values are right, use
   `inventory.allow_changes` as above.
 - **The service's sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back
   in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.
