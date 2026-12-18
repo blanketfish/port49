@@ -51,13 +51,10 @@ func storeStatusText(s string) string {
 func storeStatusCmd(bin, defMetrics string, args []string, stdout, stderr io.Writer) int {
 	name := bin + " store-status"
 	fs := flag.NewFlagSet(bin+" store-status", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	addr := fs.String("metrics", defMetrics, "the metrics_listen address of "+bin+" (host:port)")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "usage: %s [--metrics ADDR]\n", name)
+	setHelp(fs, stderr)
+	addr := fs.String("metrics", defMetrics, "The address to ask. Set it if metrics_listen in the config is not the "+
+		"default.")
+	if !parseAll(fs, args) {
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), storeStatusWait)

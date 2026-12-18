@@ -2449,6 +2449,18 @@ data or argument, and an `unvalidated` record never carries it (decision 52 ruli
 when it was token-shaped or near-token-shaped (a 20+ character base62 run with a digit, an
 uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10).
 
+`purpose` is on a `mint` record, permit or deny, whose request gave one (`POST /v1/tokens`, `port49
+workload token --purpose`): the caller's own words for what the tokens are for. It is recorded and
+never consulted: no policy input, no metric label. It is read only once the caller is authenticated
+and the request decodes, so a request refused before then leaves none, and the revocation re-check's
+records after the mint do not carry it, as they carry no `sweep`. It is cleaned, never refused,
+because a label must not stop a job: one line of at most 200 bytes, cut between two characters and
+marked `…`, with each control, format and line-separator character as `?`. A purpose that holds a
+token, or a run near one as `session.username` judges it, is `«redacted»` whole, judged before the
+cut and with every control and non-ASCII character left out, so that none inside a token hides it. A
+URL's password and its credential parameters are `«redacted»` too. Any other secret in it cannot be
+recognized, and is logged.
+
 `session.privilege` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
 the request's header: the level the device asked at. `session.held_privilege` is the context's
 level when the request arrived, before any raise the request makes — the number `privilege_exceeded`
@@ -4837,7 +4849,9 @@ one, that set ships Junos unprojected, which fails closed, rather than send a re
 may ignore or read otherwise. **A
 policy that pins none renders with 1.0.0, the first set, on every binary** — so a policy
 written before pinning existed never changes on upgrade, and moves forward only by pinning a
-newer set. A set the binary does not ship is refused at load, by name. Upgrading the binary
+newer set. A start, a reload, `check-config` and `policy test` print a notice that such a policy
+pins none, and how many Junos devices its rules are not sent to. The policies port49 ships pin the
+newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
 `system_users`). They are built in and in no set, so they are unpinned; plan 6a's bundle does not carry them. A release
@@ -5870,6 +5884,33 @@ devices. An attribute a device does not give — a null custom field, or one tha
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
+**A synced device's transport.** A `netbox` or `nautobot` source's `transport` (`tcp`, the default, or
+`tls`) is every device's, and `transport_field: custom_fields.<key>` names a custom field that wins over
+it per device. A field holding `tcp` or `tls`, with any white space around it dropped, is used. Any other
+value refuses that device (`refused_transport`), as in the inventory file: it is published with
+`transport: invalid`, and the service's note names the device and the field, never the value. A field that is null, missing or blank
+gives the source's `transport`, with one exception, since a device must not move from mutual TLS to a
+shared key because a field was emptied. Where that default is `tcp` and the last bundle published, from
+any source, holds the device on TLS, the device is refused and published with `transport:
+tls_unconfirmed`. So is a device on TLS whose field holds another value, or a typo and then an empty
+field would move it. `tls_unconfirmed` reads as "on TLS" at the next sync, so the device stays refused
+until its field says `tls` or `tcp`. The same holds for a source with neither key written: a `transport:
+tls` or `transport_field` line lost from the configuration refuses the source's devices on TLS, and only
+a written `tcp`, in the configuration or in the field, moves one to the shared key.
+Such a device is newly refused, so it counts against `max_removed_percent`: a field deleted for a whole fleet refuses the sync, and the fleet stays in
+service. A device that was never on TLS needs no field, so a fleet moves one device at a time.
+
+Known limits. The default applies to a device the last bundle does not hold: a first sync, a service
+that lost its state or got an older copy back, a renamed device, or one removed and added back. A device
+that moves to a `file` source is `tcp` where its entry names no `transport`. After a lost state port49d still
+compares with the inventory it has in force, so a device that moved is recorded `transport_changed`. A
+rename is another device to port49d: `device_added` and, where the address is kept, `address_moved`,
+with no `transport_changed`. With `transport: tcp` written and no
+`transport_field`, the source's whole fleet moves to the shared key. No bound counts a device that moves
+between `tcp` and `tls`: under `transport: tls`, a deleted field moves every device that said `tcp`.
+`map` refuses an attribute named `transport`, which would only be a policy attribute and would leave the device's transport as it was;
+a `file` source refuses both keys, since its file carries `transport`.
+
 **Every `Fetch` returns within `sync_timeout`.** Each request is under the sync's deadline, and a
 connector that has not returned 5 s past it is abandoned: the sync fails, the source is marked
 (`port49_inventory_source_hung{source}`), and it is not asked again until the abandoned call
@@ -5911,6 +5952,8 @@ sync:
     map: {platform: platform.slug, site: site.slug, role: role.slug, os_version: custom_fields.os_version}
     addresses: {primary: true, interfaces: [Loopback0]}
     platform_aliases: {eos-lab: arista_eos}
+    # transport: tls              # every device of this source; default tcp
+    transport_field: custom_fields.tacacs_transport   # optional: wins over transport per device
 ```
 
 A device whose name is not 1–253 bytes of printable ASCII without a space
@@ -6412,7 +6455,7 @@ added here before any code emits it:
 
 | Code | What it says | Fails `policy test` / `policy diff` |
 |---|---|---|
-| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8) | no |
+| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8), and the length of the reply's body on the wire, placeholders filled with the longest value known offline ("at least" where one is not), with what more than 255 bytes may do on hardware (L78) | no |
 | `projection_refused` | a composition that gets the fail-closed reply, with the subject, every device and the reason (decision 26); for `argument_deny`, "Junos can't deny by argument: `<word>` in `deny <rule>`; deny the whole command (`<keywords>`) or drop the rule", and for `configuration_deny`, that the deny names a configuration statement deny-commands never reaches (decision 27) | yes |
 | `projection_overflow` | a reply attribute past RFC 8907's length, with the class line for an overflowing deny set only (§8) | yes |
 | `projection_argument_allow` | a permit whose allow is left off because Junos would not match it as port49 does: it names an argument, or an argument may be typed among its words (decision 27); the device refuses what port49 permits there | no, a warning |
@@ -6753,7 +6796,11 @@ exchange used a version other than `current`, with when, lists inventory devices
 lists sources whose packets validated against nothing — separating a retired version, unknown
 material, an unadmitted source, a refused device, and traffic that is not TACACS+ at all (§10).
 A device on an old version that the inventory no longer holds is marked so, and one it has on `transport: tls`
-is marked `set to TLS in the inventory` (#132). `--list` prints only the
+is marked `set to TLS in the inventory` (#132). A record with a part of the name hidden may be from a device on TLS
+too (#135): while only such devices may have sent it, the version is shown as used by them, marked, and no login is
+asked for, since one over TLS uses no key. A device on TLS may also have been renamed and renumbered since, so such a
+record from an address no device has keeps its version in use while one may have sent it; `--list` then says that it
+can't name the device. `--list` prints only the
 devices whose version the log does not settle, one name a line, for a script that logs in to each once. Its note of
 the devices still on an old version counts those on TLS apart and says to check that they connect over TLS before the
 key is retired: one needs no new key once every port49d has loaded that inventory, but one set back to `tcp` needs a
@@ -7719,7 +7766,9 @@ device twice, follow `next` only on the source's `url` (rebuilding it there othe
 redirect at all, filter in the service, take primary addresses, and interface addresses only where
 named, leave an attribute a device does not give unset, and pass an unrecognized platform through,
 said. A device left with no address counts against the bound in
-the service and in port49d. A source of truth is `https` with a named CA, its token and
+the service and in port49d. *Amended 2026-12-18 (#141):* a source gives its devices a transport, by
+`transport` and `transport_field`, where every synced device was `tcp` before; a device on TLS whose
+field is emptied is refused, never moved to `tcp` (§10, "A synced device's transport"). A source of truth is `https` with a named CA, its token and
 webhook secret named by `token_secret_ref` and `webhook_secret_ref` (decision 53), and never
 printed.
 A webhook arrives on its own TLS listener, since no product can present a client certificate, and

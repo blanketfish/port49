@@ -50,6 +50,10 @@ type Server struct {
 	Auth string
 	// Status is device i's status, lower case; absent or empty is "active".
 	Status map[int]string
+	// CustomFields are set on device i beside the recorded one, where the
+	// stack puts custom fields. A filled text field is recorded on every
+	// stack; a null or an object is not (no L27 or L30 run set one).
+	CustomFields map[int]map[string]any
 	// DeleteAfterPage, nonzero, deletes the list's first device once that
 	// many list pages (unfiltered: GraphQL, or REST with a limit other than 1)
 	// have been served, so every later page shifts left by one: a model of offset
@@ -704,6 +708,13 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 	}
 	if _, ok := d["url"]; ok {
 		d["url"] = fmt.Sprintf("%s/api/dcim/devices/%v/", s.URL, id)
+	}
+	for _, at := range []string{"custom_fields", "_custom_field_data"} {
+		if cf, ok := d[at].(map[string]any); ok {
+			for k, v := range s.CustomFields[i] {
+				cf[k] = v
+			}
+		}
 	}
 	p, _ := d["primary_ip4"].(map[string]any)
 	if p != nil {

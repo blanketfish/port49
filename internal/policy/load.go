@@ -99,8 +99,9 @@ type Policy struct {
 	// set is the platform set the policy pins (spec §8), and adapters its
 	// platforms: the built-in set, the file's `platforms:` blocks over it,
 	// Env.Dialects over those. overrides are the blocks as written, for the
-	// drift report.
+	// drift report. unpinned is a file that names no set.
 	set       string
+	unpinned  bool
 	adapters  map[string]platform.Dialect
 	overrides map[string]filePlatform
 	// projected memoizes project, keyed by what a projection reads.
@@ -564,7 +565,7 @@ func (p *Policy) buildDefaults(f file) error {
 func (p *Policy) buildPlatforms(f file) error {
 	p.set = f.PlatformSet
 	if p.set == "" {
-		p.set = platform.UnpinnedSet
+		p.set, p.unpinned = platform.UnpinnedSet, true
 	}
 	set, ok := p.builtinSet(p.set)
 	if !ok {

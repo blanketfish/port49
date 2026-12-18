@@ -123,6 +123,9 @@ func (p Profile) paths() []string {
 // customKey is a custom field's key as a map path may name it.
 var customKey = regexp.MustCompile(`^custom_fields\.[A-Za-z0-9_]{1,64}$`)
 
+// CustomField is whether path names a custom field.
+func CustomField(path string) bool { return customKey.MatchString(path) }
+
 // ValidPath is whether some profile can read path: a field one records,
 // status, or custom_fields.<key>. Which profile reads it is known only once
 // the release is (Mapping.check).

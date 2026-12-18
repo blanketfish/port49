@@ -17,6 +17,8 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // maxCertFile bounds the --cert file read: a certificate is a few KiB, and
@@ -29,59 +31,68 @@ const maxCertFile = 1 << 20
 // --mine needs a press of your security key, bound to that one request.
 func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 revoke", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	principal := fs.String("principal", "", "the principal, as the log names it: user:alice@example.com")
-	certFile := fs.String("cert", "", "a file holding the one certificate (PEM or DER); its issuer and serial are read from it")
-	issuer := fs.String("cert-issuer", "", "the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)")
-	serial := fs.String("cert-serial", "", "the certificate's serial, in hex")
-	lift := fs.Bool("lift", false, "lift the revocation instead")
-	list := fs.Bool("list", false, "list the revocations in force")
-	mine := fs.Bool("mine", false, "end your own sessions and delete your own unspent tokens; leaves no mark, asks for no touch")
-	device := fs.String("device", "", "one device, by its inventory name, with --username (and --mine for your own session there)")
-	username := fs.String("username", "", "with --device: the device-facing username")
-	sid := fs.String("sid", "", "end one OIDC session by its sid, as a back-channel logout does; with --sid-issuer")
-	sidIssuer := fs.String("sid-issuer", "", "with --sid: the provider's issuer URL, as the broker's log names it")
-	yes := fs.Bool("yes", false, "with --principal: do not ask before revoking")
-	if err := fs.Parse(args); err != nil {
+	setHelp(fs, stderr)
+	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone lifts it. Your own "+
+		"is not locked. Name them as the log does, such as user:alice@example.com.")
+	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its "+
+		"owner's other certificates keep working.")
+	issuer := fs.String("cert-issuer", "", "The same without the file: the certificate's issuer, spelled as in the log, "+
+		"such as \"CN=Example CA,O=Example\". Needs --cert-serial.")
+	serial := fs.String("cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
+	lift := fs.Bool("lift", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
+		"the person logs in to the device again.")
+	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
+	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
+		"to end just one. Your next login to a device also lets back in any session still open there under your user "+
+		"name. If someone else used your token, close their session on the device first.")
+	device := fs.String("device", "", "End one session: the device, by its name in the inventory. Needs --username. If the "+
+		"session is still open on the device, its owner's next login there lets it back in.")
+	username := fs.String("username", "", "With --device: the user name on the device.")
+	sid := fs.String("sid", "", "End what one sign-in at the identity provider started: its session ID (sid), from the "+
+		"log. Needs --sid-issuer.")
+	sidIssuer := fs.String("sid-issuer", "", "With --sid: the identity provider's issuer URL, as the log names it.")
+	yes := fs.Bool("yes", false, "With --principal: don't ask before revoking. It asks only at a terminal.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
+	const which = "say what to revoke: --principal, --cert, --device with --username, or --sid. --mine ends your own " +
+		"sessions"
 	if fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		who := fs.Arg(0)
+		switch {
+		case *principal != "" || *certFile != "" || *issuer != "" || *serial != "" || *device != "" || *username != "" ||
+			*sid != "" || *sidIssuer != "" || *list || *mine:
+			return noWords(fs)
+		case strings.HasPrefix(who, "user:") || strings.HasPrefix(who, "spiffe://") ||
+			strings.HasPrefix(who, "system:serviceaccount:"):
+			return cmdhelp.Wrong(fs, "put --principal before %q", printsafe.Line(who, 200))
+		}
+		return cmdhelp.Wrong(fs, which)
 	}
 	byCert := *certFile != "" || *issuer != "" || *serial != ""
 	byKey := *device != "" || *username != ""
 	bySid := *sid != "" || *sidIssuer != ""
 	switch {
 	case *yes && (*principal == "" || *lift || *list || *mine):
-		fmt.Fprintln(stderr, "port49 revoke: --yes goes with --principal, the one form that asks")
-		return 2
+		return cmdhelp.Wrong(fs, "--yes goes with --principal, the one form that asks")
 	case bySid && (*sid == "" || *sidIssuer == ""):
-		fmt.Fprintln(stderr, "port49 revoke: a session is named by --sid and --sid-issuer, both")
-		return 2
+		return cmdhelp.Wrong(fs, "a session is named by --sid and --sid-issuer, both")
 	case bySid && (*principal != "" || byCert || byKey || *lift || *mine || *list):
-		fmt.Fprintln(stderr, "port49 revoke: --sid names one session; it takes no principal, certificate, key, "+
-			"--lift, --list or --mine")
-		return 2
+		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --lift, --list or "+
+			"--mine")
 	case *list && (*principal != "" || byCert || byKey || *lift || *mine):
-		fmt.Fprintln(stderr, "port49 revoke: --list takes no principal, certificate, key, --lift or --mine")
-		return 2
+		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --lift or --mine")
 	case *mine && (*principal != "" || byCert || *lift):
-		fmt.Fprintln(stderr, "port49 revoke: --mine names yourself (with --device and --username, your own session "+
-			"there); use --principal, --cert, or --device and --username alone for another")
-		return 2
+		return cmdhelp.Wrong(fs, "--mine names yourself (with --device and --username, your own session there); use "+
+			"--principal, --cert, or --device and --username alone for another")
 	case byKey && (*device == "") != (*username == ""):
-		fmt.Fprintln(stderr, "port49 revoke: --device and --username go together")
-		return 2
+		return cmdhelp.Wrong(fs, "--device and --username go together")
 	case *certFile != "" && (*issuer != "" || *serial != ""):
-		fmt.Fprintln(stderr, "port49 revoke: --cert, or --cert-issuer and --cert-serial; not both")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert, or --cert-issuer and --cert-serial; not both")
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
-		fmt.Fprintln(stderr, "port49 revoke: a certificate is named by --cert-issuer and --cert-serial, both")
-		return 2
+		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
 	case byKey && *lift:
-		fmt.Fprintln(stderr, "port49 revoke: --lift names a principal or a certificate; a key (a session) has no mark to lift")
-		return 2
+		return cmdhelp.Wrong(fs, "--lift names a principal or a certificate; a key (a session) has no mark to lift")
 	}
 	if *mine {
 		return revokeMine(api.RevokeRequest{Mine: true, Device: *device, Username: *username}, stdout, stderr)
@@ -95,11 +106,14 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 			forms++
 		}
 	}
-	if forms != 1 {
-		fmt.Fprintln(stderr, "port49 revoke: name a principal (--principal), a certificate (--cert, or "+
-			"--cert-issuer and --cert-serial), a key (--device and --username), or a session (--sid and --sid-issuer); one of the four. Your own "+
-			"sessions are --mine")
-		return 2
+	if forms == 0 && *lift {
+		return cmdhelp.Wrong(fs, "say which revocation to lift: --principal or --cert")
+	}
+	if forms == 0 {
+		return cmdhelp.Wrong(fs, which)
+	}
+	if forms > 1 {
+		return cmdhelp.Wrong(fs, "revoke one thing at a time: --principal, a certificate, or --device with --username")
 	}
 	var rev api.RevokeRequest
 	switch {

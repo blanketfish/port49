@@ -804,3 +804,22 @@ func TestAMoveKeepsTheAddressAddedAndRemoved(t *testing.T) {
 		}
 	}
 }
+
+// What a port49d sees when the inventory service could not keep a device on
+// TLS (spec §10, "A synced device's transport"): after a lost service state,
+// transport_changed; after a rename that keeps the address, another device.
+func TestWhatARenamedTLSDeviceLeaves(t *testing.T) {
+	tls := dev("leaf-01", "10.0.1.1", nil)
+	tls.Transport = admission.TransportTLS
+	var got []string
+	for _, c := range Diff(mustBundle(t, tls), mustBundle(t, dev("leaf-09", "10.0.1.1", nil)), time.Now()).Changes {
+		if c.Device == "leaf-01" || c.Device == "leaf-09" {
+			got = append(got, c.Kind+" "+c.Device)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{AddressMoved + " leaf-09", DeviceAdded + " leaf-09", DeviceRemoved + " leaf-01",
+		ScopeJoined + " leaf-09", ScopeLeft + " leaf-01"}; !slices.Equal(got, want) {
+		t.Fatalf("%v, want %v", got, want)
+	}
+}

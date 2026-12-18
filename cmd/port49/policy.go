@@ -19,6 +19,7 @@ import (
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/engine"
@@ -35,8 +36,9 @@ import (
 type policyFiles struct{ policy, inventory string }
 
 func (f *policyFiles) register(fs *flag.FlagSet) {
-	fs.StringVar(&f.policy, "policy", "", "the policy file")
-	fs.StringVar(&f.inventory, "inventory", "", "the inventory file port49d uses (inventory_file)")
+	fs.StringVar(&f.policy, "policy", "", "The policy file to read.")
+	fs.StringVar(&f.inventory, "inventory", "", "The inventory file to read. If you run the inventory service, save one "+
+		"with `port49 inventory export`.")
 }
 
 // missing reports a usage error: a policy tool needs both files.
@@ -63,16 +65,21 @@ func diffFault(side string, err error) string {
 // the output, and an error is a policy or a name that did not load.
 func explainCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 explain", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	subject := fs.String("subject", "", "the subject, by its name in the policy")
-	principal := fs.String("principal", "", "or the principal, e.g. user:alice@example.com")
-	device := fs.String("device", "", "the device, by its inventory name")
-	command := fs.String("command", "", "the command line, quoted; omit it to see the session")
-	attrs := fs.Bool("show-attributes", false, "show the session attributes and where each came from")
+	subject := fs.String("subject", "", "Who to ask about, by the subject's name in the policy. Use this or --principal. "+
+		"It needs --policy and --inventory.")
+	principal := fs.String("principal", "", "Who to ask about, as port49 names them, such as user:alice@example.com. "+
+		"Default when asking the broker: yourself.")
+	device := fs.String("device", "", "The device, by its name in the inventory.")
+	command := fs.String("command", "", "One command to ask about, in quotes. Without it, you see whether they may log in "+
+		"and what they get.")
+	attrs := fs.Bool("show-attributes", false, "With --command: also show what port49d sends the device at login, and which "+
+		"part of the policy each value comes from. Without --command you see that anyway. It needs --policy and "+
+		"--inventory.")
 	socket := agent.SocketPath()
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	// With neither file it asks the broker, through the agent, from the policy
@@ -81,15 +88,14 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 	if files.policy == "" && files.inventory == "" {
 		switch {
 		case *subject != "":
-			fmt.Fprintln(stderr, "port49 explain: --subject needs --policy and --inventory; over the broker name a "+
-				"--principal, or nobody for yourself")
-			return 2
+			return cmdhelp.Wrong(fs, "--subject needs --policy and --inventory; over the broker name a --principal, or "+
+				"nobody for yourself")
 		case *attrs:
-			fmt.Fprintln(stderr, "port49 explain: --show-attributes needs --policy and --inventory")
-			return 2
-		case *device == "" || fs.NArg() != 0:
-			fmt.Fprint(stderr, usage)
-			return 2
+			return cmdhelp.Wrong(fs, "--show-attributes needs --policy and --inventory")
+		case *device == "":
+			return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "device"))
+		case fs.NArg() != 0:
+			return noWords(fs)
 		}
 		e, err := agent.NewClient(socket).Explain(context.Background(),
 			api.ExplainRequest{Device: *device, Command: *command, Principal: *principal})
@@ -109,9 +115,16 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, e.Text)
 		return 0
 	}
-	if (*subject == "") == (*principal == "") || *device == "" || files.missing() || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "device"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	switch {
+	case *subject == "" && *principal == "":
+		return cmdhelp.Wrong(fs, "say who to ask about with --subject or --principal")
+	case *subject != "" && *principal != "":
+		return cmdhelp.Wrong(fs, "use --subject or --principal, not both")
+	case fs.NArg() != 0:
+		return noWords(fs)
 	}
 	// What explain prints may be kept: every rule and command it names is
 	// redacted as the daemon's records are (spec §5.8).
@@ -134,24 +147,6 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// policyCmd runs `port49 policy SUBCOMMAND`.
-func policyCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
-	}
-	switch args[0] {
-	case "test":
-		return policyTest(args[1:], stdout, stderr)
-	case "replay":
-		return policyReplay(args[1:], stdout, stderr)
-	case "diff":
-		return policyDiff(args[1:], stdout, stderr)
-	}
-	fmt.Fprint(stderr, usage)
-	return 2
-}
-
 // policyTest is the CI gate (spec §11, §12): it loads the policy against the
 // inventory — every load-time check is a failure here — prints what CI must
 // report, the shadowed-deny report, then runs the file's tests. It exits 1 if
@@ -165,17 +160,19 @@ func policyCmd(args []string, stdout, stderr io.Writer) int {
 // none the allowance is the default one).
 func policyTest(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 policy test", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	cfgPath := fs.String("config", "", "port49d.yaml, for its key_secret_refs alone (the default allowance without it): "+
-		"this is not a port49d.yaml validator; no secret is read")
-	if err := fs.Parse(args); err != nil {
+	cfgPath := fs.String("config", "", "Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may "+
+		"live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if files.missing() {
+		return needsFiles(fs)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// CI keeps what this prints: every rule and command it quotes is
 	// redacted as the daemon's records are (spec §5.8).
@@ -205,6 +202,9 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// The set the policy renders with, first: a reviewer reading a rendering
 	// change needs to know which adapters produced it (spec §8).
 	fmt.Fprintf(stdout, "platform_set: %s\n", p.PlatformSet())
+	if n := p.PlatformSetNotice(); n != "" {
+		fmt.Fprintf(stdout, "notice: %s\n", n)
+	}
 	// A quarantined device fails the gate: the daemon still loads the policy
 	// and serves the rest (decision 20), but CI refuses to ship one. An entry
 	// an expiry will bring on fails it too, so CI sees it before it lands.
@@ -478,16 +478,19 @@ func rekeyed(before, after *policy.Policy) []string {
 // compare.
 func policyDiff(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 policy diff", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	oldPath := fs.String("old", "", "the policy file as it is")
-	newPath := fs.String("new", "", "the policy file as the change would leave it")
-	inventory := fs.String("inventory", "", "the inventory file port49d uses (inventory_file)")
-	if err := fs.Parse(args); err != nil {
+	setHelp(fs, stderr)
+	oldPath := fs.String("old", "", "The policy file before the change.")
+	newPath := fs.String("new", "", "The policy file after the change.")
+	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
+		"one with `port49 inventory export`.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *oldPath == "" || *newPath == "" || *inventory == "" || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if why := cmdhelp.Missing(fs, "old", "new", "inventory"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// CI keeps what this prints: every rule and command it quotes is
 	// redacted as the daemon's records are (spec §5.8).
@@ -840,22 +843,24 @@ func orNone(s string) string {
 // are checked only where they shaped the answer, a session's attributes.
 func policyReplay(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 policy replay", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	only := fs.Int("line", 0, "replay only the record on this line of the log")
+	setHelp(fs, stderr)
+	only := fs.Int("line", 0, "Check only the record on this line of the log, and print it even if it agrees. Default: "+
+		"every record.")
 	var files policyFiles
 	files.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if fs.NArg() == 0 {
+		return cmdhelp.Wrong(fs, "name the decision log to check, or - for standard input")
+	}
+	if fs.NArg() > 1 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	var src replay.Source
 	if files.policy != "" || files.inventory != "" {
 		if files.missing() {
-			fmt.Fprint(stderr, usage)
-			return 2
+			return cmdhelp.Wrong(fs, "--policy and --inventory go together: give both, or neither")
 		}
 		// The files carry what a redacted blob event hid: every line is
 		// redacted as explain's and policy test's are, beside replay never
@@ -984,16 +989,18 @@ func blobSource(p *policy.Policy) replay.Source {
 // remove` is what acts on it.
 func accessReview(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 access review", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	subject := fs.String("subject", "", "the subject, by its name in the policy")
-	if err := fs.Parse(args); err != nil {
+	subject := fs.String("subject", "", "The subject to list, by its name in the policy.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *subject == "" || files.missing() || fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "subject"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	p, err := files.load()
 	if err != nil {
@@ -1063,20 +1070,26 @@ func accessReview(args []string, stdout, stderr io.Writer) int {
 // inventory before anything is written. What it removed goes to stderr.
 func grantsRemove(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 grants remove", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	subject := fs.String("subject", "", "the subject to offboard, by its name in the policy")
-	write := fs.Bool("write", false, "replace the policy file instead of printing the result")
-	pr := fs.Bool("pr", false, "open a pull request that carries the removal, leaving the checkout alone")
-	remote := fs.String("remote", "origin", "the remote --pr pushes its branch to")
-	base := fs.String("base", "main", "the branch --pr asks to merge into")
-	if err := fs.Parse(args); err != nil {
+	subject := fs.String("subject", "", "The subject to remove, by its name in the policy.")
+	write := fs.Bool("write", false, "Change the policy file itself instead of printing the new one.")
+	pr := fs.Bool("pr", false, "Push the change to a new branch and open a GitHub pull request for it. Your own files stay "+
+		"as they are. It needs git and the gh command.")
+	remote := fs.String("remote", "origin", "With --pr: the git remote to push the branch to.")
+	base := fs.String("base", "main", "With --pr: the branch to merge into.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if *subject == "" || files.missing() || fs.NArg() != 0 || (*write && *pr) {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if why := cmdhelp.Missing(fs, "policy", "inventory", "subject"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
+	}
+	if *write && *pr {
+		return cmdhelp.Wrong(fs, "use --write or --pr, not both")
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	raw, err := os.ReadFile(files.policy)
 	if err != nil {

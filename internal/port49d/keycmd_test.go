@@ -647,11 +647,11 @@ func TestKeyUsage(t *testing.T) {
 	k := newKT(t)
 	for _, args := range [][]string{
 		{}, {"nope"}, {"sealing", "extra"}, {"device"}, {"device", "a", "b"}, {"sealing", "--no-such-flag"},
-		{"device", "core-v2", "--import", "x"}, {"sealing", "--import"}, {"sealing", "--help"},
+		{"device", "core-v2", "--import", "x"}, {"sealing", "--import"},
 	} {
 		_, errs, code := k.run(args...)
-		if code != 2 || !strings.Contains(errs, "usage: port49d key") {
-			t.Errorf("%v: exit %d, stderr %q, want 2 and the usage line", args, code, errs)
+		if code != 2 || !strings.HasPrefix(errs, "port49d key") || !strings.HasSuffix(errs, "--help\" for the flags.\n") {
+			t.Errorf("%v: exit %d, stderr %q, want 2 and where the flags are", args, code, errs)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -27,16 +28,17 @@ import (
 // device, 2 on usage.
 func keysDiagnoseCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49d keys-diagnose", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "path to port49d.yaml")
-	device := fs.String("device", "", "the device's name in the inventory")
-	capture := fs.String("capture", "", "a classic pcap file taken at the device's side, or - for standard input")
-	if err := fs.Parse(args); err != nil {
+	setHelp(fs, stderr)
+	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "The config file port49d starts with. Every key its policy "+
+		"names is tried, old versions too.")
+	device := fs.String("device", "", "The device that sent the packet, by its name in the inventory file (inventory_file).")
+	capture := fs.String("capture", "", "The capture file, as tcpdump -w writes it, or - for standard input. pcapng files "+
+		"are refused.")
+	if !parseAll(fs, args) {
 		return 2
 	}
-	if fs.NArg() != 0 || *device == "" || *capture == "" {
-		fmt.Fprintln(stderr, "usage: port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]")
-		return 2
+	if why := cmdhelp.Missing(fs, "device", "capture"); why != "" {
+		return cmdhelp.Wrong(fs, "%s", why)
 	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {

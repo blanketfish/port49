@@ -53,7 +53,7 @@ func TestWorkloadHarnessFaults(t *testing.T) {
 		{"fence refusal", 2, "port49 workload token: keyfile: the directory $HOME/git is mode drwxrwxr-x", true},
 		{"exit 2 alone", 2, "", true},
 		{"the fence text at another exit", 1, "keyfile: the directory /x is mode drwxrwxr-x", true},
-		{"a usage error", 2, "port49 workload token: flag provided but not defined: -socket", true},
+		{"a usage error", 2, "port49 workload token: there is no flag --socket", true},
 		{"the broker did not answer", 75, "port49 workload token: the broker did not answer", true},
 		{"a wrong broker CA", 77, "port49 workload token: the broker's certificate does not verify against --broker-ca", true},
 		{"the CRL answer", 77, "port49 workload token: credential_status_unavailable: 503", false},

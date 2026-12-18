@@ -303,7 +303,7 @@ func TestKeysCommandsHaveNoConfigFlag(t *testing.T) {
 		{"keys", "show", "--policy", pol, "--inventory", inv, "--config", "x.yaml", "leaf-19"},
 	} {
 		var out, errOut bytes.Buffer
-		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "flag provided but not defined: -config") {
+		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "there is no flag --config") {
 			t.Errorf("%v: exit %d: %s%s", args[:2], code, out.String(), errOut.String())
 		}
 	}

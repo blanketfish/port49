@@ -227,8 +227,8 @@ func TestAssignRefusesATieOnTheDevice(t *testing.T) {
 	groups := []KeyGroup{{Attributes: map[string]string{"site": "campus"}, KeyRef: "a"},
 		{Attributes: map[string]string{"role": "leaf"}, KeyRef: "b"}}
 	both := Device{Name: "both", Attributes: map[string]string{"site": "campus", "role": "leaf"}}
-	if _, err := Assign(both, groups); err == nil || !strings.Contains(err.Error(), "attribute tier") {
-		t.Fatalf("want the attribute-tier tie, got %v", err)
+	if _, err := Assign(both, groups); err == nil || !strings.Contains(err.Error(), "matches two key groups by its attributes") {
+		t.Fatalf("want the tie, got %v", err)
 	}
 }
 
@@ -346,7 +346,7 @@ func TestResolveRefusesATieAndANoMatch(t *testing.T) {
 	groups := []KeyGroup{{Attributes: map[string]string{"site": "campus"}, KeyRef: "a"},
 		{Attributes: map[string]string{"role": "leaf"}, KeyRef: "b"}}
 	both := Device{Name: "both", Attributes: map[string]string{"site": "campus", "role": "leaf"}}
-	if r := Resolve(both, groups); r.Refusal != RefusedTie || r.KeyRef != "" || !strings.Contains(r.Refused, "attribute tier") {
+	if r := Resolve(both, groups); r.Refusal != RefusedTie || r.KeyRef != "" || !strings.Contains(r.Refused, "two key groups by its attributes") {
 		t.Errorf("tie: %+v", r)
 	}
 	if r := Resolve(Device{Name: "none"}, groups); r.Refusal != RefusedNoGroup || r.KeyRef != "" || r.Refused == "" {
@@ -430,7 +430,7 @@ func TestANameGroupPinsTheDeviceAtTierOne(t *testing.T) {
 func TestTwoNameGroupsForOneDeviceTie(t *testing.T) {
 	d := Device{Name: "leaf-01"}
 	if _, err := Assign(d, []KeyGroup{{Name: "leaf-01", KeyRef: "a"}, {Name: "leaf-01", KeyRef: "b"}}); err == nil ||
-		!strings.Contains(err.Error(), "in the pin tier") {
+		!strings.Contains(err.Error(), "two key groups name device \"leaf-01\"") || strings.Contains(err.Error(), "tier") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -439,8 +439,10 @@ func TestTwoNameGroupsForOneDeviceTie(t *testing.T) {
 // keys refuse the device; the same key is no conflict.
 func TestARecordPinAndANameGroupMustAgree(t *testing.T) {
 	groups := []KeyGroup{{Name: "leaf-01", KeyRef: "b"}}
-	if _, err := Assign(Device{Name: "leaf-01", KeyRef: "a"}, groups); err == nil {
-		t.Fatal("a disagreement was not refused")
+	if _, err := Assign(Device{Name: "leaf-01", KeyRef: "a"}, groups); err == nil ||
+		!strings.Contains(err.Error(), "the inventory gives device \"leaf-01\" one key_ref") ||
+		!strings.Contains(err.Error(), "name leaf-01 → b") || strings.Contains(err.Error(), "tier") {
+		t.Fatalf("a disagreement: %v", err)
 	}
 	// The record's key_ref is not printed: a pin is where a secret gets pasted.
 	if _, err := Assign(Device{Name: "leaf-01", KeyRef: "sx9qt4vlm2pr7zk0wyh5"}, groups); err == nil ||
@@ -550,5 +552,22 @@ func TestAZonedMappedFileAddressIsRefusedAndOtherZonesStillLoad(t *testing.T) {
 	}
 	if _, err := ParseFile([]byte("devices:\n  - {name: leaf-01, addresses: ['fe80::1%eth0']}\n"), "inv.yaml"); err != nil {
 		t.Fatalf("a zone on a link-local address must still load: %v", err)
+	}
+}
+
+// The two words an inventory source gives a device it cannot place say what
+// to write, and where.
+func TestASyncedDevicesRefusalSaysWhatToWrite(t *testing.T) {
+	for transport, want := range map[string]string{
+		TransportInvalid: "has a transport that is not tcp or tls: write one of them, in lower case and with " +
+			"nothing else, in its transport field in your source of truth",
+		TransportTLSUnconfirmed: "was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml " +
+			"changed, put its transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in the " +
+			"device's transport field, or tcp to move it to the shared key",
+	} {
+		r := Resolve(Device{Name: "leaf-01", Transport: transport}, nil)
+		if r.Refusal != RefusedTransport || r.Refused != want {
+			t.Errorf("%s: %+v", transport, r)
+		}
 	}
 }

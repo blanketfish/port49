@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"sync"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -45,6 +46,9 @@ type Source struct {
 	// last is the names of the devices the last successful read kept, nil
 	// before one: what a read that lacks one of them must confirm is gone.
 	last map[string]bool
+	// onTLS is the devices the last bundle published holds on TLS, set whole
+	// (WasOnTLS) and never written to.
+	onTLS map[string]bool
 }
 
 // New is the source cfg describes. It reads the CA file once, so a missing
@@ -138,6 +142,15 @@ func (s *Source) ConfirmAgainst(names []string) {
 	s.mu.Lock()
 	s.last = set
 	s.mu.Unlock()
+}
+
+// WasOnTLS gives the source the names of the devices the last bundle
+// published holds on TLS, whichever source they came from (spec §10, "A synced
+// device's transport"). The syncer gives them before each Fetch.
+func (s *Source) WasOnTLS(names map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onTLS = maps.Clone(names)
 }
 
 // accept remembers the names l kept, for the next read to confirm against,
@@ -249,17 +262,31 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	}
 	s.show(v, p, api)
 	l := listing{p: p, names: make(map[string]bool, len(raws))}
+	m := s.cfg.Mapping
+	s.mu.Lock()
+	m.onTLS = s.onTLS
+	s.mu.Unlock()
+	filled := m.TransportField == ""
 	for _, raw := range raws {
 		if n, _ := raw["name"].(string); n != "" {
 			l.names[n] = true
 		}
-		d, keep, notes := s.cfg.Mapping.device(p, api, raw)
+		d, keep, notes := m.device(p, api, raw)
 		for _, n := range notes {
 			s.deviceNote(n)
 		}
 		if keep {
 			l.inv.Devices = append(l.inv.Devices, d)
+			filled = filled || !blank(m.transportValue(p, api, raw))
 		}
+	}
+	if !filled && len(l.inv.Devices) > 0 {
+		who := "Every device"
+		if m.defaultTransport() == admission.TransportTCP {
+			who = "A device that wasn't on TLS"
+		}
+		s.note(fmt.Sprintf("no device has a value in %s. %s gets the source's transport, %s. If you filled it in, check "+
+			"the field's key", m.TransportField, who, m.defaultTransport()))
 	}
 	// Pre-flight M14: a default path many installations leave empty
 	// (Nautobot's platform.network_driver) leaves every device out, one line

@@ -5,6 +5,10 @@ on:
   push: {branches: [main]}
   pull_request:
 permissions: {contents: read}
+# as test.yml: only a pull request's older run is cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   mocks:
     runs-on: ubuntu-24.04

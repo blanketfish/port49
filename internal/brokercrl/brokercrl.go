@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -34,7 +35,8 @@ const (
 	ModeOff     Mode = "off"
 )
 
-// ParseMode reads broker_crl: empty is the default, check.
+// ParseMode reads broker_crl: empty is the default, check. A value it refuses can be a command's
+// argument (--broker-crl), so it is not said back.
 func ParseMode(s string) (Mode, error) {
 	switch Mode(s) {
 	case "":
@@ -42,7 +44,7 @@ func ParseMode(s string) (Mode, error) {
 	case ModeCheck, ModeRequire, ModeOff:
 		return Mode(s), nil
 	}
-	return "", fmt.Errorf("broker_crl %q: it is check, require or off", printsafe.Line(s, 40))
+	return "", errors.New("broker_crl must be check, require or off")
 }
 
 const (

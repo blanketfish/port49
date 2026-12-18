@@ -99,7 +99,7 @@ func TestRevokeHasNoSocketFlag(t *testing.T) {
 		{"directory", "import", "--socket", "/tmp/x.sock"},
 	} {
 		code, _, se := cli(args...)
-		if code != 2 || !strings.Contains(se, "flag provided but not defined") {
+		if code != 2 || !strings.Contains(se, "there is no flag --") {
 			t.Errorf("%v: exit %d %q", args, code, se)
 		}
 	}

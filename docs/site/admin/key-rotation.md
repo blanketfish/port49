@@ -141,7 +141,11 @@ It infers the version from each device's latest validated login. A device marked
 renamed, and its old records are still in the logs you passed. One marked `(set to TLS in the inventory)` needs no new
 key once every port49d has loaded that inventory, since port49d then refuses its shared key. The mark doesn't say that
 the device has connected over TLS. Before you retire the old key, check that it has, or give it the new key: if you have
-to set it back to `tcp`, it needs a key that is still accepted.
+to set it back to `tcp`, it needs a key that is still accepted. When the log hides part of a name, the mark can be on
+two or more devices, such as `A or B (set to TLS in the inventory)`. Check each of them.
+
+The mark stays while you pass the old logs, because a login over TLS uses no key. To check a device, look in the decision
+log for a login on it with `device.transport: tls`. When each marked device has one, you can retire the key.
 
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.
@@ -286,7 +290,9 @@ re-sealed by the broker's scheduled directory pass (every `refresh_interval`); t
 !!! warning "Step 3 is the only step that loses data"
     Records still under the old key after step 3 do not open. A token is dropped and counted in
     `port49_crypt_open_failures_total{record="token"}`, a session's context is denied `store_unavailable`, and a
-    second factor is never treated as "not enrolled": run `port49 directory reset-second-factor` for it.
+    second factor is never treated as "not enrolled", so its owner can't sign in with a password. Put the old key back
+    as `previous` and restart the broker. Only if the key is gone, run `port49 directory reset-second-factor` for each
+    person. That replaces the record for good.
 
 ??? info "Second factors"
     With directory password sign-in, second-factor records and the enrollment mark are re-sealed by the scheduled pass.
@@ -347,7 +353,8 @@ This applies only when the broker issues certificates (`broker.identity.issuance
 must issue from the same CA: two files in `broker.state_dir`, `issuing-ca.pem` and `issuing-ca.key`. The store records
 the CA's fingerprint, never its key. First install is a step in each install guide: run `init-issuer` **once**, on one
 broker, then copy both files to the others and never run `init-issuer` on a second broker, which would make a different
-CA. Each broker's start prints `issuing as <subject> (sha256:<fingerprint>), valid until <date>`; the fingerprints must
+CA. If the CA was lost, don't run it either: restore both files from another broker or a backup, because certificates
+from the old CA don't work with a new one. Each broker's start prints `issuing as <subject> (sha256:<fingerprint>), valid until <date>`; the fingerprints must
 match on every broker.
 
 A broker whose CA does not match the record refuses to start, and the line, from `issuance:` in the broker's journal or

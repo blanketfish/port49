@@ -43,6 +43,9 @@ type Record struct {
 	// Sweep names the sweep a mint record's device came from, when the
 	// request was by scope (spec §13 decision 42 ruling 4).
 	Sweep *Sweep `json:"sweep,omitempty"`
+	// Purpose is what a mint's caller said its tokens are for, cleaned (spec
+	// §5.7). Nothing is decided by it.
+	Purpose string `json:"purpose,omitempty"`
 	// Revocation is the revoke record's body (spec §5.7).
 	Revocation *Revocation `json:"revocation,omitempty"`
 	// Explain is an explain record's own (spec §5.7): who asked, and whether

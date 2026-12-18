@@ -95,7 +95,7 @@ func TestAKeyGroupTieOnOneDeviceRefusesThatDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := p.Admitted("both"); !strings.Contains(r.Refused, "attribute tier") || r.Refusal != admission.RefusedTie {
+	if r, _ := p.Admitted("both"); !strings.Contains(r.Refused, "two key groups by its attributes") || r.Refusal != admission.RefusedTie {
 		t.Fatalf("both: %+v", r)
 	}
 	if r, _ := p.Admitted("campus-sw-7"); r.KeyRef != "a" || r.Refused != "" {

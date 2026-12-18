@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/keystatus"
 )
@@ -15,21 +16,6 @@ import (
 // keysNow is the clock the key commands read a version's state by; tests
 // fix it.
 var keysNow = time.Now
-
-// keysCmd is `port49 keys` (spec §12): status and show read files and the
-// log offline.
-func keysCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
-		switch args[0] {
-		case "status":
-			return keysStatus(args[1:], stdout, stderr)
-		case "show":
-			return keysShow(args[1:], stdout, stderr)
-		}
-	}
-	fmt.Fprint(stderr, usage)
-	return 2
-}
 
 // statusKeys is each key's versions in the roles they hold at now.
 func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
@@ -55,18 +41,18 @@ func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
 // keysStatus is `port49 keys status` (spec §10, §12).
 func keysStatus(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 keys status", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
-	list := fs.Bool("list", false, "print only the names of the devices to log in to once, one a line: each one whose "+
-		"key version the log does not settle; an empty list does not mean the rotation is done")
-	if err := fs.Parse(args); err != nil {
+	since := fs.Duration("since", 0, "Read only this much of the log, counted back from its newest record, such as 24h. "+
+		"Default: all of it.")
+	list := fs.Bool("list", false, "Print only the names of the devices whose key version the log doesn't show, one a "+
+		"line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() == 0 || *since < 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if code := needsLog(fs, &files, *since); code != 0 {
+		return code
 	}
 	p, err := files.load()
 	if err != nil {
@@ -96,7 +82,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, d.Name)
+			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses})
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
@@ -150,6 +136,10 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "port49 keys status: %s %s set to TLS in the inventory. Check that %s over TLS before you "+
 			"retire the key.\n", who, are, they)
 	}
+	if rep.Unnamed {
+		fmt.Fprintln(stderr, "port49 keys status: an old key version counts as in use by a device this list can't name. "+
+			"Run this without --list to see it.")
+	}
 	return 0
 }
 
@@ -158,15 +148,19 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 // the secret.
 func keysShow(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 keys show", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || fs.NArg() != 1 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	switch {
+	case files.missing():
+		return needsFiles(fs)
+	case fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the device")
+	case fs.NArg() > 1:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	p, err := files.load()
 	if err != nil {

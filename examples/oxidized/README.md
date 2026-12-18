@@ -15,8 +15,10 @@ host. Three files fit together:
   out so that its schedule tries as few nodes as possible with an expired token. A try with a
   spent token cost one authentication, refused `token_spent`, on each of the five platforms ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49),
   phase B); how often Oxidized's own schedule still tries is not measured.
-- `policy.yaml` is the port49 policy: a `config_backup` role that confines the Oxidized host to
-  `show` commands where port49 authorizes commands (see §5a).
+- `policy.yaml` is the port49 policy: a `config_backup` role for Arista and Cisco and a
+  `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands; on Junos
+  that needs platform set 1.1.0 or newer (see §5a). A device on another platform gets no grant until
+  you add its platform to a scope.
 
 ## 1. What runs where
 
@@ -107,8 +109,8 @@ The anchor is the CA that issues the workload certificates (on step-ca, its inte
 
 ## 5a. What `port49 policy test` says about this snippet
 
-Merged as shipped, `port49 policy test` prints two reports. Neither fails the run, and both are
-true.
+Merged as shipped, `port49 policy test` prints the reports below for this user. None fails the run,
+and all are true.
 
 - **`fallback_exposure` on `arista_eos` and `cisco_nxos`.** `config_backup` is at `admin`, which
   those platforms render as `network-admin`. port49's rules confine the session to the permits in
@@ -120,14 +122,27 @@ true.
   each Oxidized model is unmeasured: [L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49) ran at `admin`. Until it is, the exposure belongs to
   whoever holds a session opened with this run's tokens. Keep `router.db` and the workload key the Oxidized
   user's alone, and keep `PORT49_TTL` to one sweep.
-- **`unenforced_rules` on `juniper_junos`.** A policy that pins no `platform_set` renders with
-  set 1.0.0. Under 1.0.0, Junos neither asks port49 about a command nor receives the role's rules
-  in its session reply, so on Junos the permits above decide nothing: the session gets what the
-  device's own login class gives the port49 username. Set 1.1.0 renders them into the session
-  reply (spec §8), but the permits here name no Junos command. [L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49) measured it on vJunos-router
-  23.4R2-S2.1 and vSRX: a full backup under set 1.0.0 sent port49 no command at all, so the
-  device's login class for `svc-oxidized` is what limits a Junos backup. Which permits a Junos
-  backup would need under set 1.1.0 is not measured.
+- **`projection` and `projection_netconf_closed` on `juniper_junos`**, with platform set 1.1.0 or
+  newer, which the starter policies use. port49 sends Junos the rules of `config_backup_junos` at
+  login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
+  [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size).
+  The user has no NETCONF session, which Oxidized does not need.
+- **`unenforced_rules` on `juniper_junos`**, with platform set 1.0.0, which a policy that names no
+  `platform_set` gets. There the rules of `config_backup_junos` are not sent, and the device's own
+  login class for `svc-oxidized` limits the backup. Read
+  [Junos and the platform set](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0)
+  before you change the set.
+
+**A Junos backup on set 1.3.0 hasn't been tried.** One has run only under set 1.0.0 ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49), vJunos-router
+23.4R2-S2.1 and vSRX), where port49 was asked about no command.
+
+- **A long backup may be cut short.** The newer set refuses `set cli screen-length 0`, the command that
+  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
+  the configuration on the device, to its last line.
+- **Passwords may be missing from it**, since port49 does not send Junos's `secret` permission for this
+  role.
+- Which commands Oxidized's `junos` model sends isn't measured either. Once you know them, you can
+  replace `show **` with them.
 
 ## 6. Check before cron
 
@@ -264,7 +279,7 @@ Measured on all five platforms (`tests/lab/results/L49-oxidized-<platform>.md`):
 - the wrapper's REST calls answered 200, and the models `eos`, `ios`, `nxos` and `junos` loaded
   their nodes and backed them up;
 - one authentication per run, and a stale token refused in one (`retries: 0`);
-- the commands each model sends: `policy.yaml` permits every one port49 was asked about
+- the commands the `eos`, `ios` and `nxos` models send: `policy.yaml` permits every one port49 was asked about
   (`show vtp status` on IOS-XE and `show inventory all` on NX-OS were added from it);
 - no token in Oxidized's log.
 

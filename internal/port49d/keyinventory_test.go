@@ -98,7 +98,7 @@ func TestKeyInventoryRemovesThePairWhenTheDirectoryWontSync(t *testing.T) {
 func TestKeyInventoryNeedsADirectory(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := keyCmd([]string{"inventory"}, &out, &errOut); code != 2 ||
-		!strings.Contains(errOut.String(), "usage: port49d key") || out.Len() != 0 {
+		!strings.Contains(errOut.String(), "port49d key inventory: it needs --dir") || out.Len() != 0 {
 		t.Fatalf("exit %d, out %q, err %q", code, out.String(), errOut.String())
 	}
 }

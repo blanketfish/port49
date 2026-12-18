@@ -258,7 +258,7 @@ func TestIssuerCmdSaysWhatARestartCosts(t *testing.T) {
 func TestIssuerCmdUsage(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", nil, []string{"extra"}, &out,
-		&errb); code != 2 || !strings.Contains(errb.String(), "usage: port49d init-issuer [--config FILE]") {
+		&errb); code != 2 || !strings.Contains(errb.String(), "port49d init-issuer: it takes flags and no other words") {
 		t.Fatalf("%d %q", code, errb.String())
 	}
 }

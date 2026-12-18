@@ -18,7 +18,7 @@ func TestCheckConfigUsage(t *testing.T) {
 		if code := checkConfigCmd("port49d", config.RoleDaemon, "/nonexistent", args, &out, &errw); code != 2 {
 			t.Errorf("%q: exit %d", args, code)
 		}
-		if !strings.Contains(errw.String(), "usage: port49d check-config [--config FILE] [--as-root]") || out.Len() != 0 {
+		if !strings.Contains(errw.String(), `Run "port49d check-config --help" for the flags.`) || out.Len() != 0 {
 			t.Errorf("%q: stderr %q, stdout %q", args, errw.String(), out.String())
 		}
 	}
@@ -39,7 +39,7 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 		"port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
 		"port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved " +
 			"revocation lists, and what changed since its last run\n",
-		"port49d check-config: 0 refusals, 1 notice, 5 not checked; the offline checks pass\n",
+		"port49d check-config: 0 refusals, 2 notices, 5 not checked; the offline checks pass\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())

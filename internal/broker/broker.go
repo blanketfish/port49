@@ -28,6 +28,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/bundle"
@@ -419,6 +420,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", "the body is not a mint request: "+err.Error())
 		return
 	}
+	req.Purpose = loggedPurpose(req.Purpose) // every record below carries it as it is here
 	if req.Scope != "" || req.After != "" {
 		// devices beside a scope is refused whatever it holds, [] included:
 		// the key is what ruling 1 refuses, not its length.
@@ -465,7 +467,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ref := directoryRefusal(err)
 		b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny, Reason: ref.Reason,
-			Principal: principal, Auth: c.auth(), Sweep: sweepOf(req)})
+			Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
 		b.answerRefusal(w, r, ref)
 		return
 	}
@@ -477,7 +479,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		ocancel()
 		if err != nil {
 			b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-				Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req)})
+				Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
 			writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 				"the broker could not record your session for a logout to find, so it minted nothing; try again")
 			return
@@ -501,7 +503,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 				Reason: decision.NoGrantsMatched, Principal: principal,
 				Auth: &decision.Auth{Method: c.cred.Method, Directory: directoryAuth(answer), OIDC: ca.OIDC,
 					K8s: ca.K8s, DirectoryPassword: ca.DirectoryPassword},
-				Policy: &decision.Policy{Bundle: pol.Bundle}, Sweep: sweepOf(req)})
+				Policy: &decision.Policy{Bundle: pol.Bundle}, Sweep: sweepOf(req), Purpose: req.Purpose})
 			resp := api.MintResponse{Principal: principal, Results: []api.MintItem{}}
 			resp.Subject, resp.Subjects = subjectNames(pol, m)
 			writeJSON(w, http.StatusOK, resp)
@@ -529,7 +531,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		b.Metrics.BrokerIdempotency.WithLabelValues("store_error").Inc()
 		b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req)})
+			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 			"the broker could not reserve the Idempotency-Key, so it minted nothing; retry under the same key")
 		return
@@ -576,7 +578,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		release()
 		ref := directoryRefusal(directory.ErrUsernameTaken)
 		b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny, Reason: ref.Reason,
-			Principal: principal, Auth: c.auth(), Sweep: sweepOf(req)})
+			Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
 		b.answerRefusal(w, r, ref)
 		return
 	}
@@ -721,7 +723,7 @@ func (b *Broker) mintGateRefuses(w http.ResponseWriter, pol *policy.Policy, now 
 		detail = held.Reason + ", so it minted nothing; retry shortly"
 	}
 	b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-		Reason: decision.StoreUnavailable, Principal: c.principal, Auth: c.auth(), Sweep: sweepOf(req)})
+		Reason: decision.StoreUnavailable, Principal: c.principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
 	w.Header().Set("Retry-After", "5")
 	writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable), detail)
 	return true
@@ -758,6 +760,35 @@ func sweepOf(req api.MintRequest) *decision.Sweep {
 		return nil
 	}
 	return &decision.Sweep{Scope: req.Scope, After: req.After}
+}
+
+// maxPurpose bounds a mint's purpose in the log, in bytes. maxPurposeRead is
+// how much of it is read for a URL's credentials, which a cut at maxPurpose
+// could leave without the `@` that shows them.
+const (
+	maxPurpose     = 200
+	maxPurposeRead = 4096
+)
+
+// loggedPurpose is a caller's purpose as the decision log may carry it: one
+// line of at most maxPurpose bytes, cut between two characters and marked, or
+// «redacted» where it holds a token or most of one. A URL's password and
+// credential parameters are «redacted» alone. Both are judged before the cut.
+// It is cleaned and never refused: a label must not stop a job.
+func loggedPurpose(s string) string {
+	if token.HoldsToken(s) {
+		return "«redacted»"
+	}
+	s = printsafe.Line(strings.TrimSpace(s), maxPurposeRead)
+	s = platform.RedactProse(nil, s) // no rules: a URL's credentials alone
+	if len(s) <= maxPurpose {
+		return s
+	}
+	n := maxPurpose
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
 }
 
 // authenticate is the first step of every authenticated endpoint but the
@@ -1397,7 +1428,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		rec := decision.Record{TS: b.Now(), Event: decision.EventMint, Verdict: decision.VerdictDeny, Reason: reason,
 			Principal: principal, Auth: &decision.Auth{Method: c.cred.Method, Directory: directoryAuth(answer),
 				OIDC: ca.OIDC, K8s: ca.K8s, DirectoryPassword: ca.DirectoryPassword},
-			Device: &decision.Device{Name: name, Platform: platform}, Sweep: sweepOf(req), PerLoginMFA: mfaRec}
+			Device: &decision.Device{Name: name, Platform: platform}, Sweep: sweepOf(req), Purpose: req.Purpose, PerLoginMFA: mfaRec}
 		rec.Policy = &decision.Policy{Bundle: pol.Bundle, Subjects: res.Subjects}
 		b.emitTo(buf, rec)
 		return api.MintItem{Device: name, Verdict: decision.VerdictDeny, Reason: string(reason)}
@@ -1544,7 +1575,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 			Reservation: hold, BodyHash: bodyHash, SupersededAt: supersededAt, ReplayOnly: replayOnly,
 			Policy:    &decision.Policy{Bundle: pol.Bundle, Subject: res.Subject, Subjects: res.Subjects, Grants: res.Grants},
 			Directory: directoryAuth(answer), OIDC: ca.OIDC, K8s: ca.K8s, DirectoryPassword: ca.DirectoryPassword,
-			Log: buf, Sweep: sweepOf(req), PerLoginMFA: perLogin})
+			Log: buf, Sweep: sweepOf(req), Purpose: req.Purpose, PerLoginMFA: perLogin})
 	}
 	out, err := mint(replays)
 	if errors.Is(err, token.ErrReplayLapsed) {

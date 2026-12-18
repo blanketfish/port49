@@ -19,6 +19,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/hwkey/pkcs11"
 	"github.com/blanketfish/port49/internal/hwkey/serialmask"
@@ -44,9 +45,6 @@ func (m maskWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-const hwkeyUsage = "usage: port49 hwkey setup  [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]\n" +
-	"       port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]\n"
-
 const notOnAToken = "`hardware_key_touch` needs the session key and the touch key on one YubiKey; this login's session key is not on a token. " +
 	"Your site's other per-login factor is `idp_mfa`."
 
@@ -55,29 +53,36 @@ const notOnAToken = "`hardware_key_touch` needs the session key and the touch ke
 // with a PIN and writes no object.
 func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || (args[0] != "setup" && args[0] != "status") {
-		fmt.Fprint(stderr, hwkeyUsage)
-		return 2
+		return noCommand(append([]string{"hwkey"}, args...), stderr)
 	}
 	setup := args[0] == "setup"
+	raw := stderr
 	stdout, stderr = maskWriter{stdout}, maskWriter{stderr}
 	fs := flag.NewFlagSet("port49 hwkey "+args[0], flag.ContinueOnError)
+	setHelp(fs, raw) // the help names no serial, and the mask would take the number in PKCS#11 for one
 	fs.SetOutput(stderr)
-	module := fs.String("module", "", "the PKCS#11 module (libykcs11); found on this system when left out")
-	tokenN := fs.Int("token", 0, "which token, by its number in the list, when the module shows more than one")
-	sessionSlot := fs.String("session-slot", "9a", "the PIV slot of the session key: 9a, or 9e where a site keeps it")
-	rootsFile := fs.String("roots", "", "the attestation roots (PEM), in place of the broker's")
-	broker := fs.String("broker", "", "the broker to fetch the attestation roots from (the config's broker by default)")
-	asJSON := fs.Bool("json", false, "status: print the report as JSON")
-	if err := fs.Parse(args[1:]); err != nil {
+	module := fs.String("module", "", "The PKCS#11 library that talks to your security key (libykcs11). Default: the one "+
+		"your config file's keys name, or one found on this computer.")
+	tokenN := fs.Int("token", 0, "Which security key to check, when more than one is plugged in. Run without it to see "+
+		"their numbers.")
+	sessionSlot := fs.String("session-slot", "9a", "The slot on the security key that holds the key you sign in with. The "+
+		"key you touch is always in slot 9c.")
+	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
+		"keys were made on the device. Default: the broker's copy.")
+	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
+		"broker in your config file.")
+	asJSON := fs.Bool("json", false, "Print the result as JSON.")
+	if err := cmdhelp.Parse(fs, args[1:]); err != nil {
 		return 2
 	}
-	if fs.NArg() != 0 || (setup && *asJSON) {
-		fmt.Fprint(stderr, hwkeyUsage)
-		return 2
+	if fs.NArg() != 0 {
+		return noWords(fs)
+	}
+	if setup && *asJSON {
+		return cmdhelp.Wrong(fs, "--json is for port49 hwkey status")
 	}
 	if _, ok := hwkeysetup.SlotIDs[*sessionSlot]; !ok || *sessionSlot == "9c" {
-		fmt.Fprintf(stderr, "port49: --session-slot %q: use 9a, or 9e where a site keeps the session key\n", *sessionSlot)
-		return 2
+		return cmdhelp.Wrong(fs, "--session-slot must be 9a, or 9e if your site keeps the key you sign in with there")
 	}
 	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot}
 

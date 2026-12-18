@@ -33,7 +33,18 @@ type Confirmer interface {
 	ConfirmAgainst(names []string)
 }
 
-var _ Confirmer = (*sot.Source)(nil)
+// TLSKeeper is a Source that never moves a device off TLS because its
+// transport field was emptied (sot.Source; spec §10, "A synced device's
+// transport"). Before each Fetch the syncer gives it the names of the devices
+// the bundle in force holds on TLS, from every source; none before the first.
+type TLSKeeper interface {
+	WasOnTLS(names map[string]bool)
+}
+
+var (
+	_ Confirmer = (*sot.Source)(nil)
+	_ TLSKeeper = (*sot.Source)(nil)
+)
 
 // maxSourceFile bounds a file source's read as inventory_file's is bounded.
 const maxSourceFile = 64 << 20

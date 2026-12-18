@@ -38,7 +38,8 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
     sits beside it. An OIDC-only broker is valid.
 
 3. Make the issuing CA once, on one broker: `port49-broker init-issuer`. Your deployment's install page has the step, and
-   [key rotation](../key-rotation.md#the-issuing-ca) covers copying it to other brokers.
+   [key rotation](../key-rotation.md#the-issuing-ca) covers copying it to other brokers. If the CA was lost,
+   restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
 4. Restart the broker, then sign in from a test account. On a workstation, run:
 

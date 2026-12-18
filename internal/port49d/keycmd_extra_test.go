@@ -180,7 +180,7 @@ func TestKeySealingImportRefusesASymlink(t *testing.T) {
 	k.wantNames("a symlink import")
 }
 
-// The next step names the one file to copy, and the usage says what a number means.
+// The next step names the one file to copy, and the help says what a number means.
 func TestKeySealingSaysWhichFileToCopyAndWhatANumberIs(t *testing.T) {
 	for id, want := range map[string]string{"": "copy encryption.key ", "e2": "copy encryption-e2.key "} {
 		k := newKT(t, goodKey(t))
@@ -193,8 +193,8 @@ func TestKeySealingSaysWhichFileToCopyAndWhatANumberIs(t *testing.T) {
 			t.Errorf("--id %q: exit %d, output %q, want it to say %q", id, code, out, want)
 		}
 	}
-	_, errs, _ := newKT(t).run()
-	if !strings.Contains(errs, "a number is both uid and gid") {
-		t.Errorf("the usage does not say what a number means: %q", errs)
+	_, errs, _ := newKT(t).run("sealing", "--help")
+	if !strings.Contains(strings.Join(strings.Fields(errs), " "), "A number is used as both the user and the group ID.") {
+		t.Errorf("the help does not say what a number means: %q", errs)
 	}
 }

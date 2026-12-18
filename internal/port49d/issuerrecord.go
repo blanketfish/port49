@@ -12,6 +12,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/blanketfish/port49/internal/advice"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/issuer"
@@ -126,13 +127,16 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 // next broker start records its own.
 func forgetIssuer(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49-broker forget-issuer", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "path to port49-broker.yaml")
-	current := fs.String("current", "", "the fingerprint of the issuing CA to forget, sha256:<hex>")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *current == "" {
-		fmt.Fprintln(stderr, "usage: port49-broker forget-issuer --current sha256:<hex> [--config FILE]  (the "+
-			"issuing CA the store records, which a broker's start prints)")
+	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "The config file the broker starts with.")
+	current := fs.String("current", "", "The fingerprint of the old CA. A broker that can't start without that CA prints "+
+		"it. If the store has another CA, nothing is removed.")
+	setHelp(fs, stderr)
+	if !parseAll(fs, args) {
 		return 2
+	}
+	if *current == "" {
+		return cmdhelp.Wrong(fs, "it needs --current, the fingerprint of the old CA. A broker that can't start without "+
+			"that CA prints it")
 	}
 	cfg, err := config.LoadBroker(*cfgPath)
 	if err != nil {
