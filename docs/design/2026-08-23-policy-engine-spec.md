@@ -2757,7 +2757,9 @@ Alert at half the ceiling,
 `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2`:
 at the ceiling every live session denies `context_stale` from a reachable port49d, and the
 escapes are `session.staleness_ceiling: 0s` with a port49d restart, or stopping port49d so
-break-glass applies (L4). `session_expired` is a further category: expected, and a signal
+break-glass applies (L4). `0s` is no escape while the directory store is unreachable: a restarted
+port49d serves from its snapshot and closes its listeners once that is 4h old, `0s` or not
+(§13 decision 51, the snapshot). `session_expired` is a further category: expected, and a signal
 that the re-authentication warning is not reaching operators (§5.6).
 `per_login_mfa_refused` MUST be alertable on its own: a run of them is someone trying another
 token or another person's sign-in, and `admin_touch_refused` likewise: someone with a stolen
@@ -8430,8 +8432,8 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   `broker.directory.grace` 4h and `broker.refresh_interval` 5m: approved by Ryan (2026-10-06), as
   OR-1. The runbook line: at the ceiling live sessions deny `context_stale` from a reachable
   port49d, so break-glass does not help on them; the escapes are `session.staleness_ceiling: 0s`
-  with a port49d restart, or stopping port49d so devices fall back to break-glass (L4). Alert at
-  half the ceiling (§5.7). Upgrade every broker before port49d: a new port49d beside an old
+  with a port49d restart (not while the directory store is unreachable, §5.7), or stopping port49d
+  so devices fall back to break-glass (L4). Alert at half the ceiling (§5.7). Upgrade every broker before port49d: a new port49d beside an old
   broker that never stamps `refreshed_at` denies every session at the ceiling after its login.
   Design §9's "MUST be explicit configuration" is amended to match (Task 1); Task 15 builds the
   default.
