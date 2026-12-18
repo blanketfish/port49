@@ -127,7 +127,7 @@ func TestPlainSaysAdviceKeepsTheOperatorsOwnAccess(t *testing.T) {
 		// The console finding says to set the password and never to take the console lines off first: that could cut
 		// break-glass off the console.
 		`^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`: {"Set the switch's own enable password",
-			"keep a session open while you do"},
+			"keep it with your break-glass credentials", "keep a session open while you do"},
 		`authentication-order .*\bpassword\b`: {"`delete system authentication-order` and then `set system " +
 			"authentication-order tacplus`, in one commit", "has a password set", "If it is another list",
 			"see what logs in through it", "take password out of it too", "you can ignore this finding for that line"},

@@ -261,8 +261,8 @@ var plainSays = map[string]string{
 		"Remove none from the list",
 	`^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`: "the console's enable list contains local and " +
 		"no enable password is set. Anyone who can log in on the console gets full access without being asked " +
-		"for a password. Set the switch's own enable password, with a value only you know, and keep a session " +
-		"open while you do",
+		"for a password. Set the switch's own enable password, keep it with your break-glass credentials, and " +
+		"keep a session open while you do",
 	`^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. " +
 		"none means no authentication, so anyone who can reach the login gets in without a password. Remove none " +
 		"from the list",

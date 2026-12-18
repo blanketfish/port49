@@ -512,12 +512,36 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 		if strings.Index(body, "no aaa authentication login console local") > strings.Index(body, "no aaa authentication enable console local") {
 			t.Errorf("arista_eos %s: the login line comes off first", transport)
 		}
+		// The password is kept with the break-glass credentials, which a team shares: never "a value only you know".
+		if !strings.Contains(body, "keep it with the break-glass credentials") || strings.Contains(body, "enable password, by hand, with a value only you know") {
+			t.Errorf("arista_eos %s: the enable password's custody is wrong", transport)
+		}
+		if !strings.Contains(body, "on every server this switch uses") {
+			t.Errorf("arista_eos %s: stopping port49d must say on every server this switch uses", transport)
+		}
+		// The Why paragraph is short: the README carries the detail.
+		raw := raw(t, "arista_eos", transport, ".cfg")
+		if i := strings.Index(raw, "\n! Why:"); i < 0 {
+			t.Errorf("arista_eos %s: no Why paragraph", transport)
+		} else {
+			rest := raw[i+1:]
+			end := len(rest)
+			for _, stop := range []string{"\n!\n", "\n! aaa "} {
+				if k := strings.Index(rest, stop); k >= 0 && k < end {
+					end = k
+				}
+			}
+			if n := strings.Count(rest[:end], "\n") + 1; n > 6 {
+				t.Errorf("arista_eos %s: the Why paragraph is %d lines, want at most 6", transport, n)
+			}
+		}
 		if i, j := strings.Index(body, "include ^enable password"), strings.Index(body, "Why:"); i < 0 || j < 0 || i > j {
 			t.Errorf("arista_eos %s: the steps must come before the reasons (Why:)", transport)
 		}
 	}
 	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
-	for _, want := range []string{"while port49d is stopped", "answering ERROR", "stop port49d and log in over SSH"} {
+	for _, want := range []string{"while port49d is stopped", "answering ERROR", "stop port49d on every server this switch uses and log in over SSH",
+		"starts failing while `enable` is waiting for the password"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("arista_eos.cfg lacks %q", want)
 		}
