@@ -22,6 +22,26 @@ type l98SaveAttempt struct {
 	Words         string
 }
 
+// l98EraseCommands are the commands that erase the startup config, in the order the check tries them. IOS XE has one; EOS
+// documents two, and the switch takes whichever it takes.
+func l98EraseCommands(xe bool) []string {
+	if xe {
+		return []string{"erase startup-config"}
+	}
+	return []string{"write erase", "erase startup-config"}
+}
+
+// l98EraseTook says whether the words a switch printed for an erase command are not a refusal.
+func l98EraseTook(words string) bool {
+	lower := strings.ToLower(words)
+	for _, no := range []string{"invalid input", "incomplete command", "ambiguous command", "authorization denied", "authorization failed"} {
+		if strings.Contains(lower, no) {
+			return false
+		}
+	}
+	return true
+}
+
 // l98AAALines are the file's AAA commands: the lines that decide who gets in, which the check looks for in startup-config.
 func l98AAALines(file []string) []string {
 	var out []string

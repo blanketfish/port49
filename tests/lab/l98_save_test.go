@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -123,19 +124,28 @@ func (v *l98Env) writeMemory(c *cliConn, send func(string) error) (ran, words st
 
 // eraseStartup erases the startup config through the reader's session, answering the confirmation with Enter.
 func (v *l98Env) eraseStartup(rc *cliConn) {
-	cmd := "erase startup-config"
-	if !v.xe {
-		cmd = "write erase"
-	}
-	from := len(rc.transcript())
-	if rc.send(cmd) != nil {
-		return
-	}
-	out, err := rc.expectFrom(from, 30*time.Second, "[confirm]", v.node+"#")
-	if err != nil {
-		return
-	}
-	if strings.Contains(out, "[confirm]") && rc.send("") == nil {
-		_, _ = rc.expectFrom(from, 60*time.Second, v.node+"#")
+	for _, cmd := range l98EraseCommands(v.xe) {
+		from := len(rc.transcript())
+		if rc.send(cmd) != nil {
+			return
+		}
+		out, err := rc.expectFrom(from, 30*time.Second, "[confirm]", v.node+"#")
+		if err == nil && strings.Contains(out, "[confirm]") && rc.send("") == nil {
+			out, err = rc.expectFrom(from, 60*time.Second, v.node+"#")
+		}
+		words := v.n.mask(rc.transcript()[from:])
+		took := err == nil && l98EraseTook(words)
+		// The switch's words, once per command and answer: which command it takes is a finding, not an assumption.
+		if note := fmt.Sprintf("save check, `%s` took: %v; the device's words: %s", cmd, took, oneLineWords(words)); !v.eraseNoted[note] {
+			if v.eraseNoted == nil {
+				v.eraseNoted = map[string]bool{}
+			}
+			v.eraseNoted[note] = true
+			v.n.fact(note)
+		}
+		_ = out
+		if took {
+			return
+		}
 	}
 }

@@ -162,6 +162,8 @@ type l98Env struct {
 	exitShown        bool         // EOS: the console's words after the first `exit` are in the note
 	arrivalShown     bool         // the note says where break-glass arrived over SSH, once
 	guard            func() error // the lab's stop file and free-disk rule, taken before each cell
+
+	eraseNoted map[string]bool // the save check's notes about the erase command, each once
 }
 
 func newL98Env(e *l88Env) *l98Env {
@@ -1620,6 +1622,7 @@ func (v *l98Env) cellDstop() {
 			o.Missing = "state_" + st.state + "_not_entered"
 			break
 		}
+		stateOff := v.l.mark() // the state's own records, over both of its steps
 		stepOff := v.l.mark()
 		step := l98Step{Label: "SSH, " + st.label, Result: "unknown", Need: st.need}
 		sshKind := ""
@@ -1644,6 +1647,9 @@ func (v *l98Env) cellDstop() {
 		time.Sleep(l98Settle)
 		step.Need, step.Proved = st.need, v.stepProof(st.need, stepOff)
 		o.Steps = append(o.Steps, step)
+		// The console uses a local list and never asks port49d, so it leaves no record of the state on its own; the SSH
+		// login in the same state does. The state is shown by the records of both steps together.
+		l98ShareProof(o.Steps[len(o.Steps)-2:], st.need, v.stepProof(st.need, stateOff))
 	}
 	v.x.faultOn = false
 	v.x.toBase()

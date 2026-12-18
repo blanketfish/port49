@@ -242,6 +242,17 @@ func l98SSHResult(kind, need string, proved bool) string {
 	return "unknown"
 }
 
+// l98ShareProof marks the steps that claim the state need as proved when the state's records, taken over all of its steps
+// together, show it. A console that uses a local list never asks port49d, so on its own it leaves no record of the state; the
+// SSH login in the same state does. A step that was proved on its own stays proved.
+func l98ShareProof(steps []l98Step, need string, stateProved bool) {
+	for i := range steps {
+		if steps[i].Need == need && stateProved {
+			steps[i].Proved = true
+		}
+	}
+}
+
 // l98StepProved says whether the state a console or SSH step claims was shown: port49 recorded something of the right
 // kind (up: a decision on this router, never an unadmitted source; error: store_unavailable), or nothing was listening.
 func l98StepProved(need string, recs []string, listening bool) bool {

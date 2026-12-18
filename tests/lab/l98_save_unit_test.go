@@ -107,6 +107,34 @@ func TestL98SaveSentenceIsInTheCellOnce(t *testing.T) {
 	}
 }
 
+// EOS documents `write erase` and `erase startup-config`; the check tries them in turn and takes whichever the switch
+// accepts. A refusal is the switch's own (invalid input, ambiguous, incomplete, or port49's denial), never a guess.
+func TestL98EraseCommands(t *testing.T) {
+	if got := l98EraseCommands(true); len(got) != 1 || got[0] != "erase startup-config" {
+		t.Errorf("IOS XE: %v", got)
+	}
+	got := l98EraseCommands(false)
+	if len(got) != 2 || got[0] != "write erase" || got[1] != "erase startup-config" {
+		t.Errorf("EOS: %v", got)
+	}
+	for _, tc := range []struct {
+		words string
+		took  bool
+	}{
+		{"", true},
+		{"Erasing the nvram filesystem will remove all configuration files! Continue? [confirm][OK]Erase of nvram: complete", true},
+		{"% Invalid input", false},
+		{"% Incomplete command", false},
+		{"% Ambiguous command", false},
+		{"Authorization denied for command 'write erase': port49: not allowed", false},
+		{"Command authorization failed.", false},
+	} {
+		if got := l98EraseTook(tc.words); got != tc.took {
+			t.Errorf("%q: %v", tc.words, got)
+		}
+	}
+}
+
 // The lab part is read from its source: where the check runs, in which order, and that it erases first when lines are held.
 func TestL98SaveCheckHarnessKeepsItsRules(t *testing.T) {
 	read := func(name string) string {

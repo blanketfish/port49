@@ -431,6 +431,38 @@ func TestL98PromptOfReadsAPromptBehindTerminalCodes(t *testing.T) {
 	}
 }
 
+// EOS run 2 (Dstop): the console never asks port49d, so with port49d answering ERROR its step has no store_unavailable record
+// of its own; the SSH login in the same state has. The state is shown by the records of the state's steps together.
+func TestL98ShareProofAcrossTheStatesSteps(t *testing.T) {
+	steps := []l98Step{
+		{Label: "SSH, port49d answering ERROR", Result: "no_prompt", Need: "port49_error", Proved: true},
+		{Label: "console, port49d answering ERROR", Result: "in", Need: "port49_error"},
+		{Label: "SSH, port49d up", Result: "refused", Need: "port49_up"},
+	}
+	// The state's records, taken over both of its steps, show the state: the console step is proved too.
+	l98ShareProof(steps[:2], "port49_error", l98StepProved("port49_error", []string{"authorize_session deny store_unavailable"}, true))
+	if !steps[1].Proved {
+		t.Error("the console step in the state was not proved by the state's records")
+	}
+	// A state the records do not show proves nothing, for either step, and a step already proved stays proved.
+	other := []l98Step{{Need: "port49_up", Proved: true}, {Need: "port49_up"}}
+	l98ShareProof(other, "port49_up", false)
+	if !other[0].Proved || other[1].Proved {
+		t.Errorf("%+v", other)
+	}
+	// Only steps that claim the state are touched.
+	mixed := []l98Step{{Need: "port49_error"}, {Need: "stopped"}}
+	l98ShareProof(mixed, "port49_error", true)
+	if !mixed[0].Proved || mixed[1].Proved {
+		t.Errorf("%+v", mixed)
+	}
+	// And the cell then grades.
+	o := l98Obs{ID: "Dstop", Platform: "eos", Steps: steps[:2]}
+	if c := gradeL98Steps(o, l96Cell{}); c.Outcome != "OBSERVED" {
+		t.Errorf("%+v", c)
+	}
+}
+
 // EOS run 1 (Dstop): with port49d answering ERROR, break-glass got no prompt (L96, s-new-error: no session). That is
 // "no_prompt" only for a timeout where port49 recorded store_unavailable, and unclear anywhere else, a drop included.
 func TestL98SSHResult(t *testing.T) {
