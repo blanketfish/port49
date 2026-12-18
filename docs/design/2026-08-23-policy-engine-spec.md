@@ -4837,7 +4837,9 @@ one, that set ships Junos unprojected, which fails closed, rather than send a re
 may ignore or read otherwise. **A
 policy that pins none renders with 1.0.0, the first set, on every binary** — so a policy
 written before pinning existed never changes on upgrade, and moves forward only by pinning a
-newer set. A set the binary does not ship is refused at load, by name. Upgrading the binary
+newer set. A start, a reload, `check-config` and `policy test` print a notice that such a policy
+pins none, and how many Junos devices its rules are not sent to. The policies port49 ships pin the
+newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
 `system_users`). They are built in and in no set, so they are unpinned; plan 6a's bundle does not carry them. A release

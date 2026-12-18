@@ -1210,10 +1210,13 @@ func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 					continue
 				}
 				seen[name+"\x00"+d.Platform] = true
-				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: fmt.Sprintf("subject %q on %s "+
-					"(supports: %s): its roles carry %d command rules, and %s neither asks port49 about a command nor "+
-					"has them rendered into its session reply, so they decide nothing there (spec §9)", name,
-					d.Platform, strings.Join(dialect.Supports, ", "), len(res.Blob.Rules), d.Platform)})
+				msg := fmt.Sprintf("subject %q on %s: the device never asks port49 about a command, and port49 does not "+
+					"send %s of its roles (%d) there: %s", name, d.Platform, rulesNotSent, len(res.Blob.Rules), deviceRules)
+				if p.newestSends(d.Platform) {
+					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them", p.set,
+						platform.DefaultSet)
+				}
+				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: msg})
 				break
 			}
 		}

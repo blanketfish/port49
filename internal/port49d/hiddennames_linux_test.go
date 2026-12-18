@@ -69,7 +69,7 @@ key_groups:
 			t.Errorf("check-config does not say once\n%s\nit says\n%s", want, strings.Join(linesWith(check, "is hidden in"), "\n"))
 		}
 	}
-	if !strings.Contains(check, "0 refusals, ") || !strings.Contains(check, ", 3 notices, ") {
+	if !strings.Contains(check, "0 refusals, ") || !strings.Contains(check, ", 4 notices, ") {
 		t.Errorf("the total:\n%s", check)
 	}
 	for _, l := range linesWith(start+check, "is hidden in") {
