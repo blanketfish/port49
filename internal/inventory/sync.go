@@ -526,8 +526,8 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	defer s.mu.Unlock()
 	if len(only) > 0 {
 		only = slices.DeleteFunc(slices.Clone(only), func(name string) bool { return s.waits(name, trigger) })
-		if len(only) == 0 { // Retry reads it once the time is over
-			return Result{}, true
+		if len(only) == 0 { // Retry reads it once the time is over. The mirror doesn't wait for that
+			return Result{}, false
 		}
 	}
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
@@ -861,8 +861,10 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
-		s.read[name] = s.Now() // after the fetch, which may take as long as Retry's pause
-		delete(s.notBefore, name)
+		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
+		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
+			delete(s.notBefore, name)
+		}
 		if err == nil {
 			worked++
 			s.worked(name)
@@ -876,13 +878,14 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			return reads{failed: reason}
 		}
 		s.Metrics.SourceErrors.WithLabelValues(name).Inc()
-		key := localAddr.ReplaceAllString(reason, "") // without the time, which is another at each try
-		if wait := min(sot.RetryAfter(err), maxWait); wait > 0 {
+		key := localAddr.ReplaceAllString(reason, "")                      // without the time, which is another at each try
+		if wait := min(sot.RetryAfter(err), maxWait); wait > 0 && !s.dry { // the service doesn't keep the wait of a dry run
 			if s.notBefore == nil {
 				s.notBefore = map[string]time.Time{}
 			}
 			s.notBefore[name] = s.read[name].Add(wait)
-			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339)
+			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339) +
+				". If it asks again then, port49-inventory waits again and doesn't log it. `port49 inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
 		if !cached && !all && s.fills(name, prev) {

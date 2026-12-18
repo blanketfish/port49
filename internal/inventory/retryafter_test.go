@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -134,5 +135,55 @@ func TestTheWaitOfAnUnreadSourceIsSaidOnce(t *testing.T) {
 	}
 	if n := strings.Count(rig.out.String(), "too many requests"); n != 1 || rig.src.reads < 4 {
 		t.Errorf("said %d times in %d reads:\n%s", n, rig.src.reads, rig.out)
+	}
+}
+
+// A command in the middle of the wait finds the source down. What it asked for before still holds.
+func TestAnotherFailureDoesNotEndTheWait(t *testing.T) {
+	rig := newUnreadRig(t)
+	ctx := context.Background()
+	rig.src.err = limited(t, "3600")
+	rig.s.Sync(ctx, "schedule", "a")
+	rig.later(10 * time.Minute)
+	rig.src.err = errors.New("connection refused")
+	rig.s.Sync(ctx, "api")
+	rig.src.reads = 0
+	for range 9 { // 45 minutes
+		rig.later(5 * time.Minute)
+		rig.s.Retry(ctx)
+	}
+	if rig.src.reads != 0 {
+		t.Fatalf("read %d times before the end", rig.src.reads)
+	}
+	// After the end it is a failure as any other.
+	for range 3 {
+		rig.later(5 * time.Minute)
+		rig.s.Retry(ctx)
+	}
+	if rig.src.reads != 3 {
+		t.Fatalf("read %d times after the end", rig.src.reads)
+	}
+}
+
+// The service keeps no wait of a dry run, so the dry run names no time.
+func TestADryRunNamesNoTimeToWait(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.src.err = limited(t, "1800")
+	if res := rig.s.Preview(context.Background()); !strings.Contains(res.Reason, "too many requests") || strings.Contains(res.Reason, "next read") {
+		t.Errorf("%+v", res)
+	}
+}
+
+// A copy in mirror_dir that is behind is tried again though the only source that is due asks to wait.
+func TestTheMirrorDoesNotWaitForTheSource(t *testing.T) {
+	rig := newUnreadRig(t)
+	ctx := context.Background()
+	rig.src.err = limited(t, "3600")
+	rig.s.Sync(ctx, "schedule", "a")
+	rig.s.State.MirrorDir = t.TempDir()
+	rig.later(5 * time.Minute)
+	rig.s.Sync(ctx, "schedule", "a")
+	if m, err := rig.s.State.Mirror(rig.s.keys()); err != nil || m == nil || m.Doc.Sequence != rig.s.Current().Doc.Sequence {
+		t.Errorf("%+v, %v", m, err)
 	}
 }

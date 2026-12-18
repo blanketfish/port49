@@ -5916,7 +5916,7 @@ minutes, so a short fault opens no ticket. The healthy sources keep to their own
 source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
 those two. Each failing source is read again in a sync of its own, so that one that hangs doesn't use up the next one's time.
 
-A source that answers 429, or 503 with `Retry-After`, is not read again before the time it asks for, at most one hour (#157). Its
+A source that answers 429, or 503 with `Retry-After`, is not read again before the time it asks for, at most one hour (#157). Another failure meanwhile does not end that time. Its
 `interval`, a webhook and the retry wait; `port49 inventory sync`, SIGHUP and a start read it. The first retry after the
 wait reads it, so a webhook's change is not lost. A time is read against the answer's own `Date`. 429 without the header waits
 5 minutes as above, and a shorter time doesn't bring the retry forward. A restart forgets the wait.
