@@ -133,6 +133,12 @@ func sameKept(a, b listing) error {
 // readMachines is the source's virtual machines, added to l. Either list failing fails the read: half of it would look
 // like removals.
 func (s *Source) readMachines(ctx context.Context, p Profile, api string, l listing) (listing, error) {
+	// A published name that the list of devices keeps is that device's, and no machine loses anything of it.
+	s.machines.mu.Lock()
+	for _, d := range l.inv.Devices {
+		delete(s.machines.published, d.Name)
+	}
+	s.machines.mu.Unlock()
 	m, err := s.machines.readList(ctx, p.virtualMachines(), api)
 	if err != nil {
 		return listing{}, err

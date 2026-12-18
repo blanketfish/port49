@@ -286,3 +286,33 @@ func TestIDsAreComparedWithinOneList(t *testing.T) {
 		t.Errorf("%d, %v", n, err)
 	}
 }
+
+// A served device and a machine without the tag have one name. A check of the machines that fails takes nothing from the
+// device.
+func TestAFailedCheckOfMachinesLeavesADeviceAlone(t *testing.T) {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
+		f := readFields(t, stack)
+		f.only, f.failQuery = tagged49(), true
+		f.vms, f.restVMs, f.vmsDepth1 = drop(f.vms, "fw-01"), drop(f.restVMs, "fw-01"), drop(f.vmsDepth1, "fw-01")
+		src, _ := f.source(t, "graphql", 50, vmMap(stack))
+		src.LastPublished([]admission.Device{{Name: "leaf-01", Platform: "arista_eos"}})
+		if n, err := fetch(src); n != len(f.graphql) || err != nil {
+			t.Errorf("%s: %d, %v", stack, n, err)
+		}
+	}
+}
+
+// The way out names the filter of the machines: the source's own is for devices, and an edit there would take devices out.
+func TestTheWayOutForAMachineIsItsOwnFilter(t *testing.T) {
+	f := readFields(t, "netbox-4")
+	f.only = tagged49()
+	for _, vm := range f.vms {
+		vm["platform"] = nil
+	}
+	src, _ := f.source(t, "graphql", 50, vmMap("netbox-4"))
+	_, err := fetch(src)
+	want(t, "new", err, "keep these virtual machines out with this source's virtual_machines.filter, for example by status")
+	src.LastPublished([]admission.Device{{Name: "fw-01", Platform: "arista_eos"}})
+	_, err = fetch(src)
+	want(t, "served", err, "port49 serves 1 of them now, so don't take them out with this source's virtual_machines.filter")
+}

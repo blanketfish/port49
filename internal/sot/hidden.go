@@ -684,11 +684,15 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 	text := fmt.Sprintf("the token can't see %s. If port49 went on, %s, so this sync changed nothing. A device removed from "+
 		"%s also stays in port49 until this is fixed. In %[3]s, give the token's user view permission on %[4]s",
 		strings.Join(what, "; "), strings.Join(effects, ", and "), product, strings.Join(permissions, ", "))
+	filter := "this source's filter"
+	if p.machines {
+		filter = "this source's " + p.kind().filter // its filter is for devices alone
+	}
 	switch {
 	case wayOut && len(served) > 0:
-		text += fmt.Sprintf(". port49 serves %d of them now, so don't take them out with this source's filter", len(served))
+		text += fmt.Sprintf(". port49 serves %d of them now, so don't take them out with %s", len(served), filter)
 	case wayOut:
-		text += ". If you can't do that now, keep these " + p.kind().many + " out with this source's filter, for example by status"
+		text += ". If you can't do that now, keep these " + p.kind().many + " out with " + filter + ", for example by status"
 	}
 	err := &hiddenError{text}
 	if !p.machines && len(found) == 1 && len(found[0].devices) > 0 && found[0].key != "interfaces" && raws != nil {

@@ -33,7 +33,8 @@ type recordedFields struct {
 	// only is the filter on virtual machines a source reads them with; nil reads none.
 	only *Filter
 	// failing is the paths that answer 500.
-	failing []string
+	failing   []string
+	failQuery bool
 	// refused is the paths that answer 403 as for a missing permission.
 	refused []string
 	// added is locations that appear once the list was read.
@@ -118,6 +119,10 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
 			json.NewEncoder(w).Encode(body)
+		}
+		if f.failQuery && r.URL.Path == "/api/virtualization/virtual-machines/" && len(q) > 1 {
+			answer(500, nil)
+			return
 		}
 		if slices.Contains(f.failing, r.URL.Path) {
 			answer(http.StatusInternalServerError, nil)
