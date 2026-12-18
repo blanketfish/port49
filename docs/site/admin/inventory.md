@@ -78,6 +78,16 @@ at load.
 `attributes:` are the free keys that policy scopes match on, such as `site` and `role`. A scope that matches an
 attribute the device lacks is decided by the scope's `on_missing:` ([Policy](policy.md)).
 
+??? info "When port49 hides part of a device's name"
+    A word such as `key`, `psk` or `bearer` inside a name often comes before a secret, so port49 prints what follows it
+    as `«redacted»`: `PSK modem rack 1` reads `PSK «redacted» «redacted» «redacted»`. The device works as before.
+    `check-config` and a start name each such device or platform and its line, ten at most. With `port49-inventory` there
+    is no line, so they give the device's address. A reload names only the new ones. The policy's scopes, roles, subjects
+    and privilege levels get the same notice.
+
+    If the name holds no secret, do nothing. If it does, change that secret first, then rename the device: the log can
+    still hold the whole name.
+
 port49d re-reads the file at SIGHUP and on the policy watch ticker (`broker.policy_watch_interval`, or
 `policy.watch_interval` with no `broker:` block; 5s by default). A change loads once two reads in a row agree, so an
 edit takes effect within two intervals. Write the file to a new name, then rename it. A file that does not load, or is

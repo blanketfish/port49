@@ -138,7 +138,10 @@ port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log
 ```
 
 It infers the version from each device's latest validated login. A device marked `(not in the inventory)` was removed or
-renamed, and its old records are still in the logs you passed.
+renamed, and its old records are still in the logs you passed. One marked `(set to TLS in the inventory)` needs no new
+key once every port49d has loaded that inventory, since port49d then refuses its shared key. The mark doesn't say that
+the device has connected over TLS. Before you retire the old key, check that it has, or give it the new key: if you have
+to set it back to `tcp`, it needs a key that is still accepted.
 
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.

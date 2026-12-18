@@ -94,6 +94,7 @@ func offlineLines(cfg config.Config, in startInputs, inventoryFrom string, set *
 	}
 	add(faults(configWarnings(cfg, in.pol, inventoryFrom, now)))
 	add(faults(platformWarnings(cfg, in.pol)))
+	add(notices(startHiddenNames(cfg, in.pol)))
 	if in.broker != nil {
 		add(faults(brokerWarnings(cfg, in.broker, now)))
 		add(faults(bundleFault(cfg.Broker)))

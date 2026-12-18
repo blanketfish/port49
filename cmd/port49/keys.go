@@ -96,7 +96,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.NoKey = append(opt.NoKey, d.Name)
+			opt.TLS = append(opt.TLS, d.Name)
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
@@ -132,6 +132,23 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	case old > 1:
 		fmt.Fprintf(stderr, "port49 keys status: %d devices are still on an old key version and are not in this list, "+
 			"because they need the new key first. Run this without --list to see them.\n", old)
+	}
+	// One whose TLS does not work may have to go back to tcp, and then needs
+	// a key that is still accepted.
+	if n := rep.OldTLS; n > 0 {
+		are, they := "is", "it connects"
+		if n > 1 {
+			are, they = "are", "they connect"
+		}
+		who := fmt.Sprintf("%d more", n)
+		switch {
+		case old == 0 && n == 1:
+			who = "1 device on an old key version"
+		case old == 0:
+			who = fmt.Sprintf("%d devices on an old key version", n)
+		}
+		fmt.Fprintf(stderr, "port49 keys status: %s %s set to TLS in the inventory. Check that %s over TLS before you "+
+			"retire the key.\n", who, are, they)
 	}
 	return 0
 }

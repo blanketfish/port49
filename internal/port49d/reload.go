@@ -769,7 +769,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.after(ctx, "policy and inventory", rep, base, pol, now)
+	r.after(ctx, "policy and inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	return true
 }
@@ -999,7 +999,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	rep, base := swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.after(ctx, "inventory", rep, base, pol, now)
+	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	r.retryKeys(ctx, "inventory reloaded")
 }
@@ -1157,7 +1157,7 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 	r.sayf("policy reloaded (%s): %s replaces %s (bundle %s); %d device(s) quarantined now, %d before\n",
 		trigger, pol.Source, old.Source, pol.Bundle, quarantinedAt(pol, now), quarantinedAt(old, now))
 	rep, base := swapDiff(old, pol, now)
-	r.after(ctx, "policy", rep, base, pol, now)
+	r.after(ctx, "policy", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	return true
 }
@@ -1218,7 +1218,7 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", trigger, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now),
 		len(pol.AdmissionRefusals()))
-	r.after(ctx, "inventory", rep, base, pol, now)
+	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.retryKeys(ctx, "inventory reloaded")
 }
 
@@ -1310,9 +1310,9 @@ func (r *reloader) swap(pol *policy.Policy, kb keyBuild) time.Time {
 // record for each security change it made, the lines a start would print, and
 // the refresh that carries the bundle into live contexts. file, "policy" or
 // "inventory", names the file whose swap it was: the security line's prefix
-// says which file changed access.
+// says which file changed access. old is the policy pol replaced.
 func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, base bundle.Baseline,
-	pol *policy.Policy, now time.Time) {
+	old, pol *policy.Policy, now time.Time) {
 	if n := r.securityEvents(rep, now); n > 0 {
 		r.sayf("%s: %d security change(s) written as inventory_change records "+
 			"(spec §10)\n", file, n)
@@ -1340,6 +1340,8 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 			r.sayf("%s\n", line)
 		}
 	}
+	// Last: it reads the inventory file again, for the lines it names.
+	sayHiddenNames(stderr, r.cfg, r.procName(), old, pol)
 }
 
 // securityEvents writes one inventory_change record for each security change

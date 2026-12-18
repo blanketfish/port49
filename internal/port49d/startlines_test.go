@@ -36,7 +36,7 @@ var startWriters = map[string]struct {
 	"announceTransports": {3, "sayUnserved is shared; left out: what the listeners opened, and RFC 9887's advice on " +
 		"running two"},
 	"tlsListener.apply": {5, "sayExpired and sayUnidentifiable are shared; the rest says what was loaded"},
-	"preflight":         {4, "shared"},
+	"preflight":         {5, "shared"},
 	"buildBrokerFrom": {13, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
 		"the admin touch and the roots file; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},

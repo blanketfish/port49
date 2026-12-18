@@ -151,6 +151,9 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 		for _, w := range warnings {
 			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
 		}
+		for _, l := range startHiddenNames(cfg, in.pol) {
+			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), l)
+		}
 	}
 	var errs []error
 	if cfg.Broker != nil {
