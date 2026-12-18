@@ -51,6 +51,11 @@ func (tr *legTrace_) event(ev string, leg, gen int, detail string) {
 	switch ev {
 	case "together":
 		tr.apart, tr.last = false, detail
+	case "watch": // ended: the next one places both legs anew
+		tr.apart = false
+		for i := range tr.placed {
+			tr.placed[i].on, tr.placed[i].other = "", ""
+		}
 	case "open": // "on A, the other on B"
 		if a, b, ok := strings.Cut(strings.TrimPrefix(detail, "on "), ", the other on "); ok {
 			tr.placed[leg] = placement{n: tr.placed[leg].n + 1, on: a, other: b}
@@ -88,6 +93,15 @@ func TestLegTraceSeesTheLegsApartInEitherOrder(t *testing.T) {
 			t.Errorf("%s: apart = %v, want %v", c.name, tr.apart, c.want)
 		}
 	}
+	// A watch begun again: the old one's other leg doesn't count for it.
+	tr := &legTrace_{begun: time.Now()}
+	tr.event("open", first.leg, 1, first.detail)
+	tr.event("open", second.leg, 1, second.detail)
+	tr.event("watch", 0, 0, "ended")
+	tr.event("open", first.leg, 1, first.detail)
+	if tr.apart {
+		t.Error("after a restart, one leg placed: apart = true, want false")
+	}
 }
 
 func (tr *legTrace_) note(format string, args ...any) {
@@ -104,7 +118,8 @@ func (tr *legTrace_) waitApart(t *testing.T, d time.Duration) {
 	t.Helper()
 	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		tr.mu.Lock()
-		ok := tr.apart
+		// Both reported: a caller reads where each leg is.
+		ok := tr.apart && tr.placed[0].on != "" && tr.placed[1].on != ""
 		tr.mu.Unlock()
 		if ok {
 			tr.note("legs apart")
