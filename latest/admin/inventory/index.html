@@ -2111,6 +2111,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Do I need a custom field?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#site-above-a-room" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The site above a room (Nautobot 2 and 3)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tenant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tenant
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#own-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A field of your own
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4005,6 +4044,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Do I need a custom field?">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#site-above-a-room" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The site above a room (Nautobot 2 and 3)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tenant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tenant
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#own-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A field of your own
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4308,6 +4386,18 @@ on in both cases, and
 <td><code>extras.tag</code></td>
 <td><code>extras.tag</code></td>
 </tr>
+<tr>
+<td>The tenant in <code>map</code></td>
+<td><code>tenancy.tenant</code></td>
+<td><code>tenancy.tenant</code></td>
+<td><code>tenancy.tenant</code></td>
+</tr>
+<tr>
+<td><code>location_type.</code> in <code>map</code></td>
+<td>none</td>
+<td>none</td>
+<td><code>dcim.locationtype</code>, and <code>dcim.location</code> for every location</td>
+</tr>
 </tbody>
 </table>
 <p>If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
@@ -4384,6 +4474,12 @@ and 3.x.</p>
 <p>port49 reads only active devices unless you set <code>filter.status</code>. The service honors <code>HTTPS_PROXY</code> and <code>NO_PROXY</code>
 for each source. Every key is in the <a href="../../reference/config/port49-inventory/">service reference</a>.</p>
 <h4 id="custom-fields">Do I need a custom field?<a class="headerlink" href="#custom-fields" title="Permanent link">&para;</a></h4>
+<p>Only in two cases:</p>
+<ul>
+<li>Your policy matches on something port49 can't read from a built-in field, such as <code>pci</code>, a rack, or NetBox's region.</li>
+<li>You move devices from a shared key to TLS one by one.</li>
+</ul>
+<p>The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none:</p>
 <table>
 <thead>
 <tr>
@@ -4414,8 +4510,23 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 <td>No</td>
 </tr>
 <tr>
+<td>The site above a room or a building (Nautobot 2 and 3)</td>
+<td>The nearest location of a type you name, with <code>location_type.Site</code> in <code>map</code> (<a href="#site-above-a-room">how</a>)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>The tenant</td>
+<td>NetBox and Nautobot 1.6: <code>tenant.slug</code> in <code>map</code>. Nautobot 2 and 3: <code>tenant.name</code> (<a href="#tenant">how</a>)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>The region (NetBox and Nautobot 1.6) or NetBox's site group</td>
+<td>port49 can't read them yet</td>
+<td><strong>Yes</strong>, a copy of the value</td>
+</tr>
+<tr>
 <td>Anything else a policy scope matches, such as <code>pci</code></td>
-<td>A custom field you name in <code>map</code>. The built-in tenant can't be read yet: copy it to a custom field.</td>
+<td>A custom field you name in <code>map</code> (<a href="#own-field">how</a>)</td>
 <td><strong>Yes</strong></td>
 </tr>
 <tr>
@@ -4433,7 +4544,8 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 <div class="admonition warning">
 <p class="admonition-title">Nautobot 2.x and 3.x: two locations with the same name are one <code>site</code></p>
 <p>If two sites each have a location named "Room 1", devices in both get <code>site: Room 1</code>. A scope for that <code>site</code> then
-gives access to both rooms. Give each such location its own name, or set <code>site</code> from a custom field.</p>
+gives access to both rooms. <a href="#site-above-a-room">Read the site above the room</a> instead, or give each room its own
+name.</p>
 </div>
 <p><strong>Check these first.</strong> Each device needs a name without spaces, a platform and a primary IP.</p>
 <ul>
@@ -4450,7 +4562,103 @@ address, list the device in a <code>type: file</code> source with it. <a href=".
 accept SSH there.</p>
 <p>One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
 keep: give a tag to every device you want synced, leave it off this one, and set <code>filter.tags</code>.</p>
-<p><strong>To match on something of your own,</strong> make a custom field on devices in NetBox or Nautobot (text, number or
+<h5 id="site-above-a-room">The site above a room (Nautobot 2 and 3)<a class="headerlink" href="#site-above-a-room" title="Permanent link">&para;</a></h5>
+<p>By default <code>site</code> is the location the device is in. If your devices are in rooms or buildings, name the type of location
+you want as the site. In <code>port49-inventory.yaml</code>, add a <code>map</code> to the source, beside its <code>url</code>, and restart
+port49-inventory. A <code>map</code> replaces the built-in one, so name <code>platform</code>, <code>site</code> and <code>role</code> too:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location_type.Site</span>
+<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span>
+</code></pre></div>
+<p>port49 starts at the device's own location and goes up to the nearest one of the type <code>Site</code>. Use the type's name as
+Nautobot shows it, with the same upper and lower case. Example:</p>
+<table>
+<thead>
+<tr>
+<th>The device is in</th>
+<th><code>site: location.name</code> (default)</th>
+<th><code>site: location_type.Site</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Room 1</code>, in <code>Building A</code>, in the site <code>dc1</code></td>
+<td><code>Room 1</code></td>
+<td><code>dc1</code></td>
+</tr>
+<tr>
+<td><code>Room 1</code>, in <code>Building B</code>, in the site <code>dc2</code></td>
+<td><code>Room 1</code>: <strong>the same site as the line above</strong></td>
+<td><code>dc2</code></td>
+</tr>
+<tr>
+<td>the site <code>dc1</code> itself</td>
+<td><code>dc1</code></td>
+<td><code>dc1</code></td>
+</tr>
+<tr>
+<td>the region <code>emea</code></td>
+<td><code>emea</code></td>
+<td>not set</td>
+</tr>
+</tbody>
+</table>
+<p>A policy scope can then name the real site:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">scopes</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dc1_switches</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="nv">dc1</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">on_missing</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">exclude</span>
+</code></pre></div>
+<ul>
+<li>The last device in the table has no site above it. The log names such devices, and the scope's <code>on_missing:</code> decides
+  about them (<a href="../policy-rules/#on_missing">Policy</a>).</li>
+<li>If Nautobot has no type of that name, the sync fails, and the log lists the types there are.</li>
+<li>Two sites with the same name are still one <code>site</code>.</li>
+<li>The token needs two more permissions: every location, and the location types
+  (<a href="#token-permissions">The token's permissions</a>).</li>
+</ul>
+<p><strong>On a running system, don't change <code>site</code> first.</strong> Scopes and key groups that match the old values stop matching. People
+lose access, a deny on such a scope no longer holds, and devices can get another shared key, so their logins fail. Do this
+instead:</p>
+<ol>
+<li>Add the new value under another name, such as <code>main_site: location_type.Site</code>, and <strong>keep <code>site</code> as it is</strong>. Restart
+   port49-inventory.</li>
+<li>Run <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> with <a href="#the-inventory-service">its flags</a>, and wait until every port49d uses the inventory it
+   names (<a href="../../reference/metrics/"><code>port49_inventory_bundle_sequence</code></a>). If the policy changes before that, its scopes
+   match no device. Then save the inventory with
+   <a href="../../reference/commands/#port49-inventory-export"><code>port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml</code></a>.</li>
+<li>In a copy of the policy, change the scopes to match <code>main_site</code>. If the rooms of a scope are in two sites, name both:
+   <code>main_site: [dc1, dc2]</code>. <strong>Leave <code>key_groups:</code> as they are:</strong> they go on matching <code>site</code>, and the devices keep their
+   keys.</li>
+<li>
+<p>Check the copy with both commands before you use it:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w"> </span>--old<span class="w"> </span>policy.yaml<span class="w"> </span>--new<span class="w"> </span>policy-new.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
+port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--new-policy<span class="w"> </span>policy-new.yaml<span class="w"> </span>inventory.yaml<span class="w"> </span>inventory.yaml
+</code></pre></div>
+<p>The first lists who gains or loses access. A site is wider than a room, so people can gain devices: read the lines that
+begin with <code>access:</code>, since a gain there doesn't make the command fail. The second must not say <code>key_ref_changed</code>: such
+a device would get another shared key, and its logins would fail.</p>
+</li>
+</ol>
+<h5 id="tenant">The tenant<a class="headerlink" href="#tenant" title="Permanent link">&para;</a></h5>
+<p>Add the tenant to the source's <code>map</code>, beside its <code>url</code> in <code>port49-inventory.yaml</code>, and restart port49-inventory. A <code>map</code>
+replaces the built-in one, so name the others too:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span><span class="w">   </span><span class="c1"># NetBox: platform.slug</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: site.slug</span>
+<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span><span class="w">                     </span><span class="c1"># NetBox and Nautobot 1.6: role.slug</span>
+<span class="w">      </span><span class="nt">tenant</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: tenant.slug</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nt">scopes</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">blue_devices</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tenant</span><span class="p">:</span><span class="w"> </span><span class="nv">blue</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">on_missing</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">exclude</span>
+</code></pre></div>
+<p>A device without a tenant is not in this scope. The token must be allowed to view tenants
+(<a href="#token-permissions">The token's permissions</a>).</p>
+<h5 id="own-field">A field of your own<a class="headerlink" href="#own-field" title="Permanent link">&para;</a></h5>
+<p>Make a custom field on devices in NetBox or Nautobot (text, number or
 true/false), then add its key to <code>map</code>. A <code>map</code> replaces the built-in one. It must have <code>platform</code>, and <code>site</code> and
 <code>role</code> too if your policy uses them:</p>
 <div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
@@ -4460,10 +4668,17 @@ true/false), then add its key to <code>map</code>. A <code>map</code> replaces t
 <span class="w">      </span><span class="nt">pci</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.pci</span>
 </code></pre></div>
 <ul>
-<li>Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. A misspelled key gives no error,
-  only an attribute that is never set.</li>
-<li>Values must match exactly, including upper and lower case. For a true/false field, write <code>pci: true</code> or <code>pci: false</code>
-  in the policy.</li>
+<li>
+<p>Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. If no device has a field with that
+  key, the log says so once, and the attribute is never set:</p>
+<div class="highlight"><pre><span></span><code>no device has a custom field pcl, so the attribute pci is never set. Compare map.pci in port49-inventory.yaml with the
+field's Key in Nautobot, which is not its label, and check that the field is for devices
+</code></pre></div>
+</li>
+<li>
+<p>Values must match exactly, including upper and lower case. For a true/false field, write <code>pci: true</code> or <code>pci: false</code>
+  in the policy.</p>
+</li>
 <li>Fields that hold a list or link to another record don't work.</li>
 </ul>
 <p>A policy scope can then match <code>pci</code>. If the field is empty on a device, the attribute is unset there, and the scope's

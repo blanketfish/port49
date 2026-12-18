@@ -3952,7 +3952,7 @@ a list.</p>
 <tr>
 <td><a id="sync-map"></a><code>sync.[].map</code></td>
 <td>map of string</td>
-<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code> or <code>transport</code> (see <code>transport_field</code>). An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
+<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>, or <code>site: location_type.Site</code> for the nearest location of that type on Nautobot 2 and 3. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code> or <code>transport</code> (see <code>transport_field</code>). An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
 </tr>
 <tr>
 <td><a id="sync-addresses-primary"></a><code>sync.[].addresses.primary</code></td>
