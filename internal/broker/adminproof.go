@@ -151,7 +151,7 @@ func (b *Broker) AdminTouchUnavailable() string {
 	}
 	return "no attestation roots are loaded, so every admin operation will be refused until they are. " +
 		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file, " +
-		"or fix the file it names (a line before this one says what is wrong with it)"
+		"or fix the file it names (the broker's log from its start says what is wrong with it)"
 }
 
 // AdminTouchLine is AdminTouchUnavailable's line for pol, or "" when roots are
