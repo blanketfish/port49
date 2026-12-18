@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -75,6 +76,33 @@ func l98StagedHash(staged []byte) string {
 		}
 	}
 	return ""
+}
+
+// l98TearDown puts a lab down and only then removes its staged files: the destroy reads the staged topology, so removing
+// it first would leave the switch up and the next run refusing to start.
+func l98TearDown(down, remove func()) {
+	down()
+	remove()
+}
+
+var l98HashRE = regexp.MustCompile(`\$(?:aes1|14|1|5|6|8|9)\$\S*`)
+
+// l98MaskHashes hides every crypt hash in text: the switch's launcher logs each startup line it types, the enable password's
+// hash among them, and a failed deploy prints that log.
+func l98MaskHashes(text string) string { return l98HashRE.ReplaceAllString(text, "<hash>") }
+
+// l98CommentFact is the note's sentence about comment lines in the one-write paste, "" when no comment follows the last
+// command (IOS XE's file ends on its last command). Nothing else is typed in the window, so at most one record can be the
+// line that turned command authorization on; more than one means the device asked port49 about a comment.
+func l98CommentFact(trailing, asked, denied int) string {
+	if trailing == 0 {
+		return ""
+	}
+	verdict := "the device did NOT ask port49 about the comment lines"
+	if asked > 1 {
+		verdict = "the device ASKED port49 about comment lines, so the file we ship must end at the line that turns command authorization on"
+	}
+	return fmt.Sprintf("F, comment lines: %d comment lines follow the file's last command, the line that turns command authorization on. port49 recorded %d command authorizations in the paste's window, %d of them not permitted; one of them may be that line itself, so %s.", trailing, asked, denied, verdict)
 }
 
 // l98TrailingComments counts the comment lines after the last command of a file (blank lines are not counted).

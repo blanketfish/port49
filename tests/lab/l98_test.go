@@ -200,8 +200,9 @@ func newL98Env(e *l88Env) *l98Env {
 		} else {
 			e.t.Fatal("INVALID: the staged startup file has no hash line")
 		}
-		// Removed at the end of the run, also when it fails.
-		e.t.Cleanup(func() { _ = os.Remove(startup); _ = os.Remove(topoPath) })
+		// Removed by teardown, after the lab is destroyed (the destroy reads the staged topology), also when the run fails or
+		// is interrupted.
+		e.l.stagedFiles = append(e.l.stagedFiles, startup, topoPath)
 		if err := os.WriteFile(startup, staged, 0o600); err != nil {
 			e.t.Fatal(err)
 		}
@@ -1528,7 +1529,9 @@ func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
 			}
 		}
 	}
-	v.n.fact(fmt.Sprintf("F, comment lines: the file has %d comment lines after its last command (the line that turns command authorization on). port49 recorded %d command authorizations in the window of the one-write paste, %d of them not permitted. A number above 0 means the device asks port49 about comment lines, and the file we ship must then end at that line.", l98TrailingComments(raw), asked, denied))
+	if f := l98CommentFact(l98TrailingComments(raw), asked, denied); f != "" {
+		v.n.fact(f)
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -173,13 +173,13 @@ func TestL98TrailingComments(t *testing.T) {
 		t.Errorf("%d", n)
 	}
 	// The real files: the notes quote these numbers.
-	for _, ref := range []string{"cisco_iosxe", "arista_eos"} {
+	for ref, want := range map[string]int{"cisco_iosxe": 0, "arista_eos": 47} {
 		d, err := l98OrderDWithComments(l98WithComments(t, ref))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := l98TrailingComments(d); n < 0 {
-			t.Errorf("%s: %d", ref, n)
+		if n := l98TrailingComments(d); n != want {
+			t.Errorf("%s: %d comment lines after the last command, want %d (the shipped file changed, or the count is wrong)", ref, n, want)
 		}
 	}
 }

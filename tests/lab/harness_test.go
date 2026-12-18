@@ -322,7 +322,8 @@ type lab struct {
 	// is the port49d config every start of the daemon uses (a private inventory, a wildcard listener).
 	noTACACSGate bool
 	cfgOverride  string
-	topoOverride string // L98 EOS: a private copy of the topology whose startup-config is the staged file
+	topoOverride string   // L98 EOS: a private copy of the topology whose startup-config is the staged file
+	stagedFiles  []string // files a test staged for this lab, removed by teardown after the destroy
 
 	once sync.Once
 	skip string // image absent: every test skips this platform
@@ -1546,7 +1547,8 @@ func (l *lab) diagnose() {
 	ids, _ := exec.Command("docker", "ps", "-a", "--filter", "name="+l.p.node, "--format", "{{.Names}}").Output()
 	for _, n := range strings.Fields(string(ids)) {
 		logs, _ := exec.Command("docker", "logs", "--tail", "50", n).CombinedOutput()
-		fmt.Fprintf(os.Stderr, "lab: %s: docker logs --tail 50 %s:\n%s\n", l.p.name, n, logs)
+		// The launcher logs each startup line it types, a crypt hash among them: masked.
+		fmt.Fprintf(os.Stderr, "lab: %s: docker logs --tail 50 %s:\n%s\n", l.p.name, n, l98MaskHashes(string(logs)))
 	}
 }
 
@@ -1554,8 +1556,17 @@ func teardown() {
 	labsMu.Lock()
 	defer labsMu.Unlock()
 	for _, l := range labs {
-		l.down()
+		l98TearDown(l.down, l.removeStaged)
 	}
+}
+
+// removeStaged deletes the files a test staged for this lab (L98's startup config with its run-time hash, and the topology
+// that names it). It runs after down, never before: the destroy reads the staged topology.
+func (l *lab) removeStaged() {
+	for _, f := range l.stagedFiles {
+		_ = os.Remove(f)
+	}
+	l.stagedFiles = nil
 }
 
 // stopDaemon stops port49d and leaves the topology running, so a test can
