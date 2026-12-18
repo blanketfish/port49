@@ -182,7 +182,8 @@ When devices are added to the list, the line names the new ones. To see every de
 
 A device whose name can't be printed is shown by its ID: a number in NetBox, such as `ID 1234`, and a longer one in
 Nautobot, such as `ID 2f1c7a3e-0000-4000-8000-00000000000a`. To find it, open `dcim/devices/<ID>/` under the source's
-`url`. A device from a file source is shown by its place in the file, counted from 0, such as `#3`.
+`url`. For `ID 7 (virtual machine)`, open `virtualization/virtual-machines/7/` instead. A device from a file source is
+shown by its place in the file, counted from 0, such as `#3`.
 
 When a device that port49 served loses its address or is left out, the log names it and the ticket alert
 [port49_inventory_served_device_lost](../reference/alerts.md#port49_inventory_served_device_lost) fires.
@@ -368,8 +369,14 @@ To log in to a virtual firewall or router that NetBox or Nautobot holds as a vir
         tags: [port49]
 ```
 
+Before you restart port49-inventory, filter the list of virtual machines in NetBox or Nautobot by the same tag. It must
+show only the machines you log in to through port49.
+
 - **The tags are required**, because most virtual machines are servers that port49 has nothing to do with. `tags: []` reads
   every one. `status` and `has_primary_ip` work as in the source's `filter`, which is for devices only.
+- **Keep ordinary servers out.** `max_removed_percent` is a share of everything the source gives. With 3,000 servers beside
+  100 network devices, a sync that loses all 100 devices isn't refused. Taking the servers out again is refused until you
+  [raise the limits](#a-deliberate-large-removal).
 - In Nautobot, a tag is made for certain content types. Virtual machines need one that has them among its content types.
 - The source's `map`, `addresses`, `platform_aliases` and transport settings apply to virtual machines too. Each one needs
   a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.
@@ -379,8 +386,13 @@ To log in to a virtual firewall or router that NetBox or Nautobot holds as a vir
 - If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
   Rename one, or take the tag off.
 - If the list of virtual machines can't be read, the whole source fails, so that they don't look removed.
-- If you listed virtual machines in a `type: file` source, turn this on first. The sync then stops, because each name is
-  there twice, and logins go on. Then take them out of the file. The other way round, they lose their logins in between.
+- If you listed virtual machines in a `type: file` source:
+    1. Compare each one's address, platform, `site`, `role` and transport in the file with what port49 will read. If a
+       value that `key_groups` matches on differs, the virtual machine would get another shared key and its logins would
+       fail. Name it in the policy's `key_groups:` with the key it has now, such as
+       `{match: {name: fw-01}, key_ref: dc1_key}`, for port49d and for port49-inventory.
+    2. Turn `virtual_machines` on. The sync then stops, because each name is there twice, and logins go on.
+    3. Take them out of the file. If you do this before step 2, they lose their logins in between.
 - The token needs more permissions ([The token's permissions](#token-permissions)).
 - For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.
 - With `api: rest` on Nautobot 2 and 3, `site: location.name` can't be read for virtual machines. Use
