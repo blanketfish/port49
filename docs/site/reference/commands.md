@@ -1009,11 +1009,9 @@ Create the CA the broker signs people's certificates with. Run it once.
 port49d init-issuer [--config FILE]
 ```
 
-For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d. If the CA is already there, it changes nothing.
+For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d (with the memory store, a restart ends every session). If the CA is already there, it changes nothing.
 
 If the CA was lost, restore it from a backup instead: certificates from the old CA don't work with a new one.
-
-A port49d that runs the broker keeps its sessions in memory, so the restart ends everyone's session.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -1429,7 +1427,7 @@ Create the CA the broker signs people's certificates with. Run it once.
 port49-broker init-issuer [--config FILE]
 ```
 
-Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers. If the CA is already there, it changes nothing.
+Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, after checking that the store is reachable, because a start waits for it. If the CA is already there, it changes nothing.
 
 If the CA was lost, restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
@@ -1486,7 +1484,7 @@ Replace the CA the broker signs people's certificates with, in two steps.
 port49-broker rotate-issuer [--config FILE]
 ```
 
-Run it twice, on the same broker. After each run, copy the files the output names to every other broker and restart every broker, this one too, before you go on. Otherwise some brokers refuse certificates that others signed.
+Run it twice, on the same broker. After each run, copy the files the output names to every other broker. Then restart every broker, this one too, after checking that the store is reachable, because a start waits for it. Do that before you go on, or some brokers refuse certificates that others signed.
 
 First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.
 

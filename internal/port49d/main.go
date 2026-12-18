@@ -665,6 +665,9 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
 	}
+	if n := pol.PlatformSetNotice(); n != "" {
+		add(notice, "policy: %s", n)
+	}
 	return out
 }
 

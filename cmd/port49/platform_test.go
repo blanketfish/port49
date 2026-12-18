@@ -823,7 +823,7 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 		`report: projection_refused: subject "ops" on juniper_junos gets the fail-closed reply (refused_shape): `,
 		"; on 1 device: srx-01\n",
 		`report: projection: subject "noc" on juniper_junos: narrow shape, bits view view-configuration; ` +
-			"deny-commands: everything; allow-commands: show **\n",
+			"deny-commands: everything; allow-commands: show **; the reply is 94 bytes\n",
 		"; 0 quarantined, 1 projection refusals\n",
 	} {
 		if !strings.Contains(out.String(), want) {

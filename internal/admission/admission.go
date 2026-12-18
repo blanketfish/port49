@@ -218,15 +218,16 @@ func Assign(d Device, groups []KeyGroup) (Assignment, error) {
 		}
 	}
 	if len(named) > 1 {
-		return Assignment{}, fmt.Errorf("admission: device %q matches key groups %s and %s in the pin tier", d.Name,
-			named[0], named[1])
+		return Assignment{}, fmt.Errorf("admission: two key groups name device %q (%s, and %s), and port49 doesn't "+
+			"choose between them: keep the one whose key the device has", d.Name, named[0], named[1])
 	}
 	if d.KeyRef != "" {
 		if len(named) == 1 && named[0].KeyRef != d.KeyRef {
 			// The record's key_ref is not printed: a pin is where a secret
 			// gets pasted.
-			return Assignment{}, fmt.Errorf("admission: device %q is pinned on its record and by key group %s, "+
-				"to different keys, in the pin tier", d.Name, named[0])
+			return Assignment{}, fmt.Errorf("admission: the inventory gives device %q one key_ref, and a key group "+
+				"gives it another (%s), and port49 doesn't choose between them: keep the one whose key the device has, and "+
+				"remove the other", d.Name, named[0])
 		}
 		return Assignment{KeyRef: d.KeyRef, Tier: TierPin, Group: "key_ref pinned on the device record"}, nil
 	}
@@ -240,7 +241,9 @@ func Assign(d Device, groups []KeyGroup) (Assignment, error) {
 		}
 	}
 	if len(attrHits) > 1 {
-		return Assignment{}, fmt.Errorf("admission: device %q matches key groups %s and %s in the attribute tier", d.Name, attrHits[0], attrHits[1])
+		return Assignment{}, fmt.Errorf("admission: device %q matches two key groups by its attributes (%s, and %s), "+
+			"and port49 doesn't choose between them: change one so that it no longer matches, or add a key group that "+
+			"names the device, with the key the device has", d.Name, attrHits[0], attrHits[1])
 	}
 	if len(attrHits) == 1 {
 		return Assignment{KeyRef: attrHits[0].KeyRef, Tier: TierAttribute, Group: attrHits[0].String()}, nil // tier 2
@@ -260,7 +263,9 @@ func Assign(d Device, groups []KeyGroup) (Assignment, error) {
 			continue
 		}
 		if len(hits) > 1 && hits[0].CIDR.Bits() == hits[1].CIDR.Bits() {
-			return Assignment{}, fmt.Errorf("admission: device %q address %s matches key groups %s and %s at equal prefix length", d.Name, a, hits[0], hits[1])
+			return Assignment{}, fmt.Errorf("admission: address %s of device %q is in two key groups for the same "+
+				"network (%s, and %s), and port49 doesn't choose between them: keep the one whose key the device has", a, d.Name,
+				hits[0], hits[1])
 		}
 		winners = append(winners, hits[0])
 	}

@@ -202,6 +202,9 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// The set the policy renders with, first: a reviewer reading a rendering
 	// change needs to know which adapters produced it (spec §8).
 	fmt.Fprintf(stdout, "platform_set: %s\n", p.PlatformSet())
+	if n := p.PlatformSetNotice(); n != "" {
+		fmt.Fprintf(stdout, "notice: %s\n", n)
+	}
 	// A quarantined device fails the gate: the daemon still loads the policy
 	// and serves the rest (decision 20), but CI refuses to ship one. An entry
 	// an expiry will bring on fails it too, so CI sees it before it lands.

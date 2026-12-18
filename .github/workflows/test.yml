@@ -8,6 +8,11 @@ on:
   push: {branches: [main]}
   pull_request:
 permissions: {contents: read}
+# A new push to a pull request cancels the older push's unfinished checks. A run on main is alone in its
+# group, so nothing cancels it (tests/ci/concurrency_test.go).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   vet:
     runs-on: ubuntu-24.04
