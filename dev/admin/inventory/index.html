@@ -2041,6 +2041,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#when-a-sync-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a source fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#left-out-devices" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3913,6 +3924,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#when-a-sync-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a source fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#left-out-devices" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4226,6 +4248,16 @@ a <code>webhook_secret_ref</code>, and on demand with <a href="../../reference/c
 at its defaults (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md">NetBox</a>,
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md">Nautobot</a>). When a webhook is lost,
 a newly racked device cannot be admitted for up to one <code>interval</code>.</p>
+<h3 id="when-a-sync-fails">When a source fails<a class="headerlink" href="#when-a-sync-fails" title="Permanent link">&para;</a></h3>
+<p>If a source fails, port49-inventory reads it again after 5 minutes, or at its <code>interval</code> if that is shorter, until it
+works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
+because a device may have moved from one to another. If two sources have the same device name, it reads those two.
+With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests.</p>
+<p><strong>If one of several sources fails,</strong> port49 keeps the devices it last read from that source and goes on updating from the
+others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
+once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
+on in both cases, and
+<a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1.</p>
 <h3 id="left-out-devices">Devices port49 can't serve<a class="headerlink" href="#left-out-devices" title="Permanent link">&para;</a></h3>
 <p>port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
 print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The

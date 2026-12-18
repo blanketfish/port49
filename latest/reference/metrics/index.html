@@ -5318,14 +5318,14 @@
 <td><code>port49_inventory_sync_failing</code></td>
 <td>gauge</td>
 <td></td>
-<td>1 while the last sync failed: a source, the policy file or the state directory did not answer.</td>
+<td>1 while any source's last read failed, or the policy file or the state directory did not work at the last sync.</td>
 <td><a href="../alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_sync_refused</code></td>
 <td>gauge</td>
 <td></td>
-<td>1 while the last sync was refused, so the service still publishes an older inventory.</td>
+<td>1 while the last sync that could read its sources was refused, so the service still publishes an older inventory.</td>
 <td><a href="../alerts/#port49_inventory_sync_refused">port49_inventory_sync_refused</a></td>
 </tr>
 <tr>

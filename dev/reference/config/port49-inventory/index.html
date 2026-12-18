@@ -3843,7 +3843,7 @@ a list.</p>
 <tr>
 <td><a id="interval"></a><code>interval</code></td>
 <td>duration</td>
-<td>How often each source is synced unless it sets its own. Default <code>10m</code>; <code>1m</code> to <code>24h</code>.</td>
+<td>How often each source is synced unless it sets its own. Default <code>10m</code>; <code>1m</code> to <code>24h</code>. After a failure or a refused sync, sources are <a href="../../../admin/inventory/#when-a-sync-fails">read again</a> after 5 minutes, if <code>interval</code> is longer.</td>
 </tr>
 </tbody>
 </table>
