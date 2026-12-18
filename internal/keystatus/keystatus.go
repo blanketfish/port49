@@ -45,9 +45,9 @@ type Key struct {
 // Options bound the report. A zero From reads every record.
 type Options struct {
 	From, Now time.Time
-	// NoKey is the inventory devices with no key to phase out. One may have
-	// used a key before.
-	NoKey []string
+	// TLS is the inventory devices with no key to phase out. One may have used
+	// a key before, and may not have connected over TLS yet.
+	TLS []string
 }
 
 // Row is one key version: the devices whose latest validated exchange used
@@ -79,9 +79,11 @@ type Report struct {
 	// counts as in use until each device it may be from is known to have used
 	// a key since.
 	Unclear []Unclear
-	// Gone is the devices in Rows that the inventory does not hold.
-	Gone map[string]bool
-	// Old is each device known to be on a version that is not current.
+	// Marks is what the inventory says of a device in Rows that needs no new
+	// key: it does not hold it, or has it on TLS.
+	Marks map[string]string
+	// Old is each device known to be on a version that is not current, but for
+	// one the inventory has on TLS.
 	Old []string
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
@@ -262,17 +264,18 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 	for _, d := range devices {
 		held[d.Name] = true
 	}
-	for _, name := range opt.NoKey {
-		held[name] = true
-	}
-	rep.Gone = map[string]bool{}
+	rep.Marks = map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(last)) {
 		use(name, last[name])
+		onTLS := slices.Contains(opt.TLS, name)
+		switch {
+		case onTLS:
+			rep.Marks[name] = "set to TLS in the inventory"
 		// A name with a part hidden may be a device's that the inventory holds.
-		if !held[name] && !strings.Contains(name, platform.Redacted) {
-			rep.Gone[name] = true
+		case !held[name] && !strings.Contains(name, platform.Redacted):
+			rep.Marks[name] = "not in the inventory"
 		}
-		if l := last[name]; rep.Rows[rows[verKey{l.ref, l.version}]].State != "current" {
+		if l := last[name]; !onTLS && rep.Rows[rows[verKey{l.ref, l.version}]].State != "current" {
 			rep.Old = append(rep.Old, name)
 		}
 	}
@@ -414,8 +417,8 @@ func (r Report) Write(w io.Writer, now time.Time) {
 				switch {
 				case strings.Contains(n, platform.Redacted):
 					unknown = append(unknown, n)
-				case r.Gone[n]:
-					named = append(named, n+" (not in the inventory)")
+				case r.Marks[n] != "":
+					named = append(named, n+" ("+r.Marks[n]+")")
 				default:
 					named = append(named, n)
 				}

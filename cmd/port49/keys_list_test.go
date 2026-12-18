@@ -95,7 +95,8 @@ const oneOld = "port49 keys status: 1 device is still on an old key version and 
 func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	const devices = "  - {name: a, platform: arista_eos, addresses: [10.20.0.1]}\n" +
-		"  - {name: b, platform: arista_eos, addresses: [10.20.0.2]}\n"
+		"  - {name: b, platform: arista_eos, addresses: [10.20.0.2]}\n" +
+		"  - {name: tls-7, platform: arista_eos, addresses: [10.20.0.70], transport: tls}\n"
 	hidden := platform.HideSecrets("Key West 1")
 	for _, c := range []struct {
 		what       string
@@ -109,6 +110,9 @@ func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 				"key first. Run this without --list to see them.\n"},
 		{"one is, and is in the list", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
 			keyUse(at.Add(time.Minute), hidden, "10.20.0.1", 2)}, "a\n", ""},
+		{"one moved to TLS", []decision.Record{keyUse(at, "a", "", 3), keyUse(at, "b", "", 3), keyUse(at, "tls-7", "", 2)}, "", ""},
+		{"one is, and one moved to TLS", []decision.Record{keyUse(at, "a", "", 2), keyUse(at, "b", "", 3),
+			keyUse(at, "tls-7", "", 2)}, "", oneOld},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(slices.Insert(keysFleet(t, devices, c.recs...), 2, "--list"), &out, &errOut); code != 0 ||
@@ -118,7 +122,8 @@ func TestKeysStatusListSaysWhoIsStillOnAnOldKey(t *testing.T) {
 	}
 }
 
-// A device that is gone is marked, so nobody looks for it. One that moved to TLS is in the inventory.
+// A device that is gone is marked, so nobody looks for it, and so is one the inventory has on TLS, which needs no new
+// key. The inventory says nothing of whether it has connected over TLS yet, so the mark doesn't either.
 func TestKeysStatusMarksARemovedDevice(t *testing.T) {
 	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	args := keysFleet(t, "  - {name: leaf-01, platform: arista_eos, addresses: [10.20.0.7]}\n"+
@@ -127,8 +132,8 @@ func TestKeysStatusMarksARemovedDevice(t *testing.T) {
 		keyUse(at, platform.HideSecrets("Key West 1"), "10.9.9.9", 2))
 	var out, errOut bytes.Buffer
 	if code := run(args, &out, &errOut); code != 0 ||
-		!strings.Contains(out.String(), "rotation not finished: leaf-01, old-switch (not in the inventory), tls-7") ||
-		strings.Count(out.String(), "(not in the inventory)") != 1 {
+		!strings.Contains(out.String(), "rotation not finished: leaf-01, old-switch (not in the inventory), "+
+			"tls-7 (set to TLS in the inventory) (retire_after ") || strings.Count(out.String(), "in the inventory)") != 2 {
 		t.Errorf("exit %d\n%s%s", code, out.String(), errOut.String())
 	}
 }

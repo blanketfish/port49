@@ -6744,8 +6744,10 @@ diff — which is the only form of that question a reviewer can actually check.
 exchange used a version other than `current`, with when, lists inventory devices never seen, and
 lists sources whose packets validated against nothing — separating a retired version, unknown
 material, an unadmitted source, a refused device, and traffic that is not TACACS+ at all (§10).
-A device on an old version that the inventory no longer holds is marked so. `--list` prints only the
-devices whose version the log does not settle, one name a line, for a script that logs in to each once.
+A device on an old version that the inventory no longer holds is marked so, and one it has on `transport: tls`
+is marked `set to TLS in the inventory` (#132). `--list` prints only the
+devices whose version the log does not settle, one name a line, for a script that logs in to each once. Its note of
+the devices still on an old version leaves out those on TLS, which need no new key.
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53
 ruling 3); a port49d with no policy has no `keys status`. It is the instrument a
 rotation is driven by, and its output belongs in the pull request that retires a version.
