@@ -330,6 +330,7 @@ func bsCells(lock string) []l96Obs {
 			out = append(out, pasteObs("p-"+st+"-"+state, true, true, 15))
 		}
 	}
+	out = append(out, freshCells()...)
 	for i := range out {
 		if out[i].ID == lock {
 			out[i].Session = false
@@ -808,5 +809,213 @@ func TestGradeL97NewAloneAndLoginFirst(t *testing.T) {
 	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{login}, ctl...)})
 	if !strings.Contains(g.Login, "login console local") || !strings.Contains(g.Login, "break-glass on the console") {
 		t.Fatalf("login sentence: %q", g.Login)
+	}
+}
+
+// freshCells is a whole fresh-device run: a device with neither console login line, the state before the paste in
+// three states (break-glass works with port49d stopped and is refused with it up or answering ERROR, as the default
+// login list gives), each stage in three states, and the level-1 account after the last stage.
+func freshCells() []l96Obs {
+	var out []l96Obs
+	states := []string{"stopped", "up", "error"}
+	for _, state := range states {
+		o := pasteObs("f0-"+state, state == "stopped", true, 1)
+		if state == "stopped" {
+			o.Config = "refused"
+		}
+		out = append(out, o)
+	}
+	for _, st := range l97FreshStages {
+		for _, state := range states {
+			o := pasteObs("fb-"+st+"-"+state, true, true, 1)
+			o.Config = "refused"
+			if st == l97FreshStages[len(l97FreshStages)-1] {
+				o.Level, o.Config = 15, "entered"
+			}
+			out = append(out, o)
+		}
+	}
+	for _, state := range states {
+		low := pasteObs("fl-"+state, true, true, 1)
+		low.Config = "refused"
+		out = append(out, low)
+	}
+	return out
+}
+
+// The fresh-device stages, in the order the file is pasted on a device with neither login line: the login list; the
+// exec and command lists; `line con 0` with `login authentication CONSOLE` alone; the rest of the block; and
+// `aaa authorization console` last. Each extends the one before and has an undo that leaves none of its lines.
+func TestL97FreshStages(t *testing.T) {
+	if !slices.Equal(l97FreshStages, []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5"}) {
+		t.Fatalf("stages %q", l97FreshStages)
+	}
+	full, _ := l96CandidateLines("B")
+	var prev []string
+	for i, id := range l97FreshStages {
+		set, undo := l96CandidateLines(id)
+		if len(set) == 0 || len(undo) == 0 {
+			t.Fatalf("%s has no lines or no undo", id)
+		}
+		if i != 2 && i != 3 && len(set) <= len(prev) {
+			t.Fatalf("%s does not extend the stage before it", id)
+		}
+		prev = set
+		if set[0] != "aaa authentication login CONSOLE local" {
+			t.Fatalf("%s: the login list comes first, got %q", id, set[0])
+		}
+		if slices.Contains(set, "aaa authorization console") != (i == len(l97FreshStages)-1) {
+			t.Fatalf("%s: `aaa authorization console` belongs to the last stage alone", id)
+		}
+		if set[len(set)-1] != "exit" && set[len(set)-1] != "aaa authorization console" && i != 0 && i != 1 {
+			t.Fatalf("%s ends at %q, inside a block", id, set[len(set)-1])
+		}
+		// A stage that names the console line's login names it before any authorization line of the block.
+		in := slices.Index(set, " login authentication CONSOLE")
+		if i >= 2 && in < 0 {
+			t.Fatalf("%s lacks ` login authentication CONSOLE`", id)
+		}
+		if i < 2 && in >= 0 {
+			t.Fatalf("%s has `login authentication CONSOLE` before its stage", id)
+		}
+		if a := slices.Index(set, " authorization exec CONSOLE"); a >= 0 && a < in {
+			t.Fatalf("%s: the block authorizes before it logs in locally", id)
+		}
+	}
+	// Fs3 is the moment inside the block, after the login line and before any authorization line.
+	set3, _ := l96CandidateLines("Fs3")
+	if !slices.Equal(set3[len(set3)-3:], []string{"line con 0", " login authentication CONSOLE", "exit"}) {
+		t.Fatalf("Fs3 ends %q", set3[len(set3)-3:])
+	}
+	for _, l := range set3 {
+		if strings.Contains(l, " authorization ") && strings.HasPrefix(l, " ") {
+			t.Fatalf("Fs3 holds an authorization line of the block: %q", l)
+		}
+	}
+	// Fs5 is every line of B, plus the login list and the line's login, nothing else.
+	last, _ := l96CandidateLines("Fs5")
+	norm := func(s []string) []string {
+		var out []string
+		for _, l := range s {
+			out = append(out, strings.TrimSpace(l))
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	want := norm(append(slices.Clone(full), "aaa authentication login CONSOLE local", "login authentication CONSOLE"))
+	if !slices.Equal(norm(last), want) {
+		t.Fatalf("Fs5:\n%q\nwant\n%q", norm(last), want)
+	}
+	// An undo removes what its stage added, the block's lines first, and never touches the list of the default login.
+	_, undo5 := l96CandidateLines("Fs5")
+	if undo5[0] != "no aaa authorization console" {
+		t.Fatalf("Fs5 undo starts %q", undo5[0])
+	}
+	for _, u := range undo5 {
+		if strings.Contains(u, "login default") {
+			t.Fatalf("undo touches the default login: %q", u)
+		}
+	}
+}
+
+// A fresh device (neither login line) is graded against what it gave before the paste. A stage may not leave
+// break-glass worse off; after the last stage it reaches configuration mode in every state; the level-1 account stays
+// at level 1.
+func TestGradeL97FreshCellRules(t *testing.T) {
+	base := func(state string, session bool, level int) l96Obs {
+		o := pasteObs("f0-"+state, session, true, level)
+		return o
+	}
+	stage := func(st, state string, session bool, level int, config string) l96Obs {
+		o := pasteObs("fb-"+st+"-"+state, session, true, level)
+		o.Config = config
+		return o
+	}
+	grade := func(o l96Obs, bases ...l96Obs) l96Cell {
+		return gradeL97Cell(o, l97Run{Platform: "iosxe", Cells: append(slices.Clone(bases), o)})
+	}
+	works, refused := base("stopped", true, 1), base("up", false, -1)
+	if c := grade(works); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "level") {
+		t.Fatalf("baseline that works: %+v", c)
+	}
+	if c := grade(refused); c.Outcome != "OBSERVED" {
+		t.Fatalf("baseline refused: %+v", c)
+	}
+	nmBase := base("error", true, -1)
+	if c := grade(nmBase); c.Outcome != l96NotMeasured {
+		t.Fatalf("baseline with the level not read: %+v", c)
+	}
+	// A stage may not be worse than the baseline.
+	if c := grade(stage("Fs3", "stopped", false, -1, "not_tried"), works); c.Outcome != "FAIL" {
+		t.Fatalf("worked before, locked out after: %+v", c)
+	}
+	if c := grade(stage("Fs3", "stopped", true, 1, "refused"), works); c.Outcome != "PASS" {
+		t.Fatalf("worked before, works after: %+v", c)
+	}
+	if c := grade(stage("Fs3", "up", false, -1, "not_tried"), refused); c.Outcome != "PASS" || !strings.Contains(c.How, "no worse") {
+		t.Fatalf("refused before, refused after is no worse: %+v", c)
+	}
+	if c := grade(stage("Fs3", "up", true, 1, "refused"), refused); c.Outcome != "PASS" {
+		t.Fatalf("refused before, in after: %+v", c)
+	}
+	every := stage("Fs4", "up", true, -1, "refused")
+	every.CommandsRefused = true
+	if c := grade(every, refused); c.Outcome != "FAIL" || !strings.Contains(c.How, "refused") {
+		t.Fatalf("a session whose commands are all refused is never fine: %+v", c)
+	}
+	if c := grade(stage("Fs2", "up", true, -1, "not_tried"), refused); c.Outcome != l96NotMeasured || c.Why != "level_not_read" {
+		t.Fatalf("level not read: %+v", c)
+	}
+	// No baseline, or one that was not measured, makes a stage NOT MEASURED.
+	if c := gradeL97Cell(stage("Fs3", "stopped", true, 1, "refused"), l97Run{Platform: "iosxe"}); c.Outcome != l96NotMeasured || c.Why != "baseline_not_measured" {
+		t.Fatalf("no baseline: %+v", c)
+	}
+	if c := grade(stage("Fs3", "error", true, 1, "refused"), nmBase); c.Outcome != l96NotMeasured || c.Why != "baseline_not_measured" {
+		t.Fatalf("unmeasured baseline: %+v", c)
+	}
+	// The last stage is judged by itself: configuration mode in every state, whatever the baseline was.
+	last := l97FreshStages[len(l97FreshStages)-1]
+	if c := grade(stage(last, "up", true, 15, "entered"), refused); c.Outcome != "PASS" {
+		t.Fatalf("last stage, configuration mode: %+v", c)
+	}
+	if c := grade(stage(last, "up", true, 1, "refused"), works); c.Outcome != "FAIL" {
+		t.Fatalf("last stage, level 1 only: %+v", c)
+	}
+	if c := grade(stage(last, "up", false, -1, "not_tried"), refused); c.Outcome != "FAIL" {
+		t.Fatalf("last stage, no session: %+v", c)
+	}
+	// The level-1 account after the last stage.
+	low := pasteObs("fl-up", true, true, 1)
+	low.Config = "refused"
+	if c := grade(low); c.Outcome != "PASS" {
+		t.Fatalf("level-1 account stays: %+v", c)
+	}
+	raised := pasteObs("fl-up", true, true, 15)
+	raised.Config = "entered"
+	if c := grade(raised); c.Outcome != "FAIL" {
+		t.Fatalf("level-1 account raised: %+v", c)
+	}
+}
+
+func TestGradeL97FreshRow(t *testing.T) {
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")})
+	if g.Verdict != "PASS" || !strings.Contains(g.Fresh, "fresh device") || !strings.Contains(g.Fresh, "f0-up: refused") {
+		t.Fatalf("whole run: %+v", g)
+	}
+	for _, id := range []string{"fb-Fs3-stopped", "fb-Fs5-up", "fl-error"} {
+		g = gradeL97(l97Run{Platform: "iosxe", Cells: bsCells(id)})
+		if g.Verdict != "FAIL" || g.Why != id {
+			t.Fatalf("locked at %s: %+v", id, g)
+		}
+	}
+	// A fresh device whose first stage is already worse than the baseline is a FAIL, by its own sentence.
+	var noFresh []l96Obs
+	for _, o := range bsCells("") {
+		if !strings.HasPrefix(o.ID, "f") {
+			noFresh = append(noFresh, o)
+		}
+	}
+	if g = gradeL97(l97Run{Platform: "iosxe", Cells: noFresh}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_fresh_device_cell") {
+		t.Fatalf("no fresh cell: %+v", g)
 	}
 }

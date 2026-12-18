@@ -126,6 +126,9 @@ type l96Env struct {
 	recordRefusals bool
 	// helpTexts holds what each `?` question of helpFor answered, by question (L97 reads the method words from it).
 	helpTexts map[string]string
+	// s0Off is set while L97's fresh-device pass has the console's login list and its `login authentication CONSOLE`
+	// off the device; teardown puts them back.
+	s0Off bool
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -1366,7 +1369,11 @@ func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return a + "\n" + b, nil
+	d, err := run("show running-config | include aaa authentication login")
+	if err != nil {
+		return "", err
+	}
+	return a + "\n" + b + "\n" + d, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1541,7 +1548,7 @@ func (x *l96Env) teardown() {
 	if x.cur == "faults" {
 		x.faults.set(x.t, "")
 	}
-	if !x.lineChanged() && !x.secretSet && !x.accountAdded && x.candidate == "" && !x.scaffolded {
+	if !x.lineChanged() && !x.secretSet && !x.accountAdded && x.candidate == "" && !x.scaffolded && !x.s0Off {
 		x.toBase()
 		return
 	}
@@ -1553,6 +1560,9 @@ func (x *l96Env) teardown() {
 				x.n.fact("teardown: candidate " + x.candidate + " undone with " + form)
 			}
 			errs = append(errs, uerr)
+		}
+		if x.s0Off {
+			errs = append(errs, x.push(c, l97RestoreLines...))
 		}
 		if x.lineChanged() {
 			errs = append(errs, x.push(c, l96EnableLine(x.sel, "old")))

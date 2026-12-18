@@ -69,7 +69,7 @@ func l97Cells(e *l88Env) {
 	defer stopCap()
 
 	e.n.fact(l97ReadingNote)
-	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row, with a pass on a first install, a device that has neither console login line, whose state before the paste is measured first). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
 	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
 
 	x.scaffold()
@@ -335,7 +335,111 @@ func (x *l96Env) l97Paste() []l96Obs {
 		cur = below
 	}
 	x.l97Revert(cur)
+	if x.undoBad == "" && x.halt == "" {
+		cells = append(cells, x.l97Fresh()...)
+	}
 	return cells
+}
+
+// l97RestoreLines put the console's login list and its use back, as the lab device's startup config has them.
+var l97RestoreLines = []string{l97LoginList, "line con 0", l97LoginLine, "exit"}
+
+// l97Fresh measures a first install: a device with neither console login line. It takes both off, reads the state
+// before the paste (f0-*), pastes the file in order with the login lines in their places (fb-*; fl-* the level-1
+// account after the last stage), takes the paste off and puts the two lines back. If they cannot be shown back,
+// x.undoBad says so and nothing runs after.
+func (x *l96Env) l97Fresh() []l96Obs {
+	var cells []l96Obs
+	add := func(o l96Obs) {
+		x.logf("cell %s: session %v arrival %q level %d config %s commands_refused %v records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.CommandsRefused, o.Records, o.Missing)
+		cells = append(cells, o)
+	}
+	all := []string{"stopped", "up", "error"}
+	missing := x.l97FreshOff()
+	for _, state := range all {
+		add(x.l97Arrive("f0-"+state, "fresh", state, breakglassUser, breakglassPassword, "breakglass", missing))
+	}
+	last := l97FreshStages[len(l97FreshStages)-1]
+	for _, st := range l97FreshStages {
+		m := missing
+		if m == "" {
+			m = x.l97Apply(st)
+		}
+		for _, state := range all {
+			add(x.l97Arrive("fb-"+st+"-"+state, "fresh+"+st, state, breakglassUser, breakglassPassword, "breakglass", m))
+		}
+		if st == last {
+			for _, state := range all {
+				add(x.l97Arrive("fl-"+state, "fresh+"+st, state, l88DenyUser, x.pw, "low", m))
+			}
+		}
+	}
+	if missing == "" {
+		x.l97Revert(last)
+	}
+	x.l97FreshOn()
+	return cells
+}
+
+// l97FreshOff takes the console's `login authentication CONSOLE` and the list off the device and reads them back as
+// gone. missing is why the cells cannot be graded, "" when the device has neither.
+func (x *l96Env) l97FreshOff() (missing string) {
+	if x.halt != "" {
+		return x.halt
+	}
+	x.s0Off = true // before the push: a push that fails halfway is still put back
+	err := x.admin(func(c *cliConn) error {
+		if err := x.push(c, "line con 0", " no login authentication CONSOLE", "exit", "no "+l97LoginList); err != nil {
+			if strings.Contains(err.Error(), "was refused") {
+				missing = "fresh_state_refused"
+				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
+				return nil
+			}
+			return err
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if _, none := l97Has(raw, []string{l97LoginList, l97LoginLine}); !none {
+			missing = "fresh_state_not_reached"
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return x.halt
+	}
+	x.n.fact(fmt.Sprintf("fresh device: the console's login list and its `login authentication CONSOLE` were taken off and read back as gone: %v (%s). The lab's startup config carries them; teardown puts them back.", missing == "", orWhy(missing)))
+	return missing
+}
+
+// l97FreshOn puts the two lines back and reads them back. When they cannot be shown back the run is INVALID: the
+// device must be redeployed.
+func (x *l96Env) l97FreshOn() {
+	if x.halt != "" || !x.s0Off {
+		return
+	}
+	ok := false
+	err := x.admin(func(c *cliConn) error {
+		if err := x.push(c, l97RestoreLines...); err != nil {
+			return err
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		ok, _ = l97Has(raw, []string{l97LoginList, l97LoginLine})
+		return nil
+	})
+	if err != nil || !ok {
+		x.undoBad = "login_lines_not_restored"
+		x.n.fact("fresh device: the console's login list and its `login authentication CONSOLE` could not be shown back on the device; the run is INVALID and the device must be redeployed.")
+		x.t.Errorf("INVALID: L97 could not put the console's login lines back; redeploy the device")
+		return
+	}
+	x.s0Off = false
+	x.n.fact("fresh device: the console's login list and its `login authentication CONSOLE` were put back and read back.")
 }
 
 // ---------------------------------------------------------------------------
@@ -633,6 +737,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	}
 	if g.Login != "" {
 		x.n.fact("Answer, the login line alone: " + g.Login)
+	}
+	if g.Fresh != "" {
+		x.n.fact("Answer, a device with neither console login line: " + g.Fresh)
 	}
 	if g.OldOrder != "" {
 		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)

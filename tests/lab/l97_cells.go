@@ -81,6 +81,8 @@ func l97CandidateLines(id string) (set, undo []string) {
 		return []string{"aaa authentication login console local"}, []string{"no aaa authentication login console local"}
 	case "Bs1", "Bs2", "Bs3", "Bs4":
 		return l97BsSet(id)
+	case "Fs1", "Fs2", "Fs3", "Fs4", "Fs5":
+		return l97FreshSet(id)
 	case "ELA":
 		// EL, and the exec list applies to the console (L96's ES on top of EL).
 		set, undo = l96CandidateLines("EL")
@@ -156,6 +158,8 @@ type l97Grade struct {
 	// Limited and Login are EOS only: what the console does with NEW alone, and with the login line alone, and no
 	// enable password. They can make the row a FAIL, but are not EL's finding.
 	Limited, Login string
+	// Fresh is IOS XE's sentence for a device that has neither console login line.
+	Fresh string
 	// OldOrder is IOS XE only: what the first paste order did, the evidence for the order the files ship in. It never
 	// moves the row's verdict.
 	OldOrder string
@@ -206,6 +210,9 @@ func gradeL97Cell(o l96Obs, r l97Run) l96Cell {
 	}
 	if l97IsConsoleCell(o.ID) {
 		return gradeL97Console(o, c)
+	}
+	if l97IsFreshCell(o.ID) {
+		return gradeL97Fresh(o, c, r)
 	}
 	if strings.HasPrefix(o.ID, "v1-") {
 		// The run's own enable password is set: what the login-first line does is observed, and only an enable that
@@ -360,6 +367,13 @@ func gradeL97(r l97Run) l97Grade {
 		if !safer && g.Verdict == "PASS" {
 			// The old order alone says nothing about the order the files should ship in.
 			g.Verdict, g.Why = l96NotMeasured, "no_safer_order_cell"
+		}
+		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "fb-") }) {
+			// A first install has neither login line: the order is not shown safe until it is measured there.
+			g.Verdict, g.Why = l96NotMeasured, "no_fresh_device_cell"
+		}
+		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-"); fresh != "" {
+			g.Fresh = "fresh device (neither login line present; the login list, then the exec and command lists, then `line con 0` with its login line alone, then the rest of the block, then `aaa authorization console`): " + fresh
 		}
 		g.Summary = "safer order (the lists, the console line's block, then `aaa authorization console`): " +
 			l97PasteSummary(r.Cells, g.Cells, "b-", "bl-", "r-")
@@ -647,8 +661,14 @@ func l97PasteSummary(obs []l96Obs, cells []l96Cell, prefixes ...string) string {
 			continue
 		}
 		switch cells[i].Outcome {
+		case "OBSERVED":
+			if !o.Session {
+				parts = append(parts, o.ID+": refused")
+			} else {
+				parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
+			}
 		case "PASS":
-			if strings.HasPrefix(o.ID, "bl-") {
+			if strings.HasPrefix(o.ID, "bl-") || strings.HasPrefix(o.ID, "fl-") {
 				parts = append(parts, fmt.Sprintf("%s: stays at level %s", o.ID, l97LevelWords(o.Level)))
 			} else {
 				parts = append(parts, fmt.Sprintf("%s: in at level %s", o.ID, l97LevelWords(o.Level)))
@@ -696,6 +716,47 @@ func l97BsSet(id string) (set, undo []string) {
 		return slices.Concat([]string{exec}, cmds, block), slices.Concat(undoBlock, undoLists)
 	case "Bs4":
 		return slices.Concat([]string{exec}, cmds, block, []string{console}),
+			slices.Concat([]string{no(console)}, undoBlock, undoLists)
+	}
+	return nil, nil
+}
+
+// l97FreshStages are the pastes of the file on a device that has neither console login line (a first install), each
+// cumulative: the login list; the exec and command lists; `line con 0` with `login authentication CONSOLE` alone (a
+// paste can stop there); the rest of the block; and `aaa authorization console` last.
+var l97FreshStages = []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5"}
+
+const (
+	l97LoginList = "aaa authentication login CONSOLE local"
+	l97LoginLine = " login authentication CONSOLE"
+)
+
+// l97FreshSet is the lines of a fresh-device stage and the lines that take it off, from L96's B.
+func l97FreshSet(id string) (set, undo []string) {
+	full, _ := l96CandidateLines("B")
+	if len(full) != 11 {
+		return nil, nil
+	}
+	console := full[0]
+	lists := full[1:5] // exec, then commands 1, 7, 15
+	no := func(l string) string { return "no " + strings.TrimSpace(l) }
+	undoLists := []string{no(lists[3]), no(lists[2]), no(lists[1]), no(lists[0]), no(l97LoginList)}
+	two := slices.Concat([]string{l97LoginList}, lists)
+	undoBlock := []string{"line con 0", " no authorization exec CONSOLE", " no authorization commands 1 CONSOLE",
+		" no authorization commands 7 CONSOLE", " no authorization commands 15 CONSOLE", " no login authentication CONSOLE", "exit"}
+	switch id {
+	case "Fs1":
+		return []string{l97LoginList}, []string{no(l97LoginList)}
+	case "Fs2":
+		return two, undoLists
+	case "Fs3":
+		return slices.Concat(two, []string{"line con 0", l97LoginLine, "exit"}),
+			slices.Concat([]string{"line con 0", " no login authentication CONSOLE", "exit"}, undoLists)
+	case "Fs4":
+		return slices.Concat(two, []string{"line con 0", l97LoginLine}, full[6:10], []string{"exit"}),
+			slices.Concat(undoBlock, undoLists)
+	case "Fs5":
+		return slices.Concat(two, []string{"line con 0", l97LoginLine}, full[6:10], []string{"exit", console}),
 			slices.Concat([]string{no(console)}, undoBlock, undoLists)
 	}
 	return nil, nil
@@ -790,6 +851,99 @@ func l97IsConsoleCell(id string) bool {
 		}
 	}
 	return false
+}
+
+// l97IsFreshCell is true for the fresh-device cells: f0-<state> (the device before the paste), fb-<stage>-<state>
+// (break-glass after a stage) and fl-<state> (the level-1 account after the last stage).
+func l97IsFreshCell(id string) bool {
+	for _, p := range []string{"f0-", "fb-", "fl-"} {
+		if strings.HasPrefix(id, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// l97FreshWorks reads a console cell as a fresh device's break-glass: works when the session had a level or entered
+// configuration mode; known is false when that could not be told.
+func l97FreshWorks(o l96Obs) (works, known bool) {
+	switch {
+	case o.Missing != "" || !o.StateOK:
+		return false, false
+	case !o.Session:
+		return false, true
+	case o.Level >= 0 || o.Config == "entered":
+		return true, true
+	case o.CommandsRefused:
+		return false, true
+	}
+	return false, false
+}
+
+// gradeL97Fresh grades a fresh-device cell. The baseline f0-* is an observation. A stage cell is PASS when break-glass
+// is no worse off than before the paste in that state; the last stage must reach configuration mode in every state;
+// fl-* is the level-1 account after it.
+func gradeL97Fresh(o l96Obs, c l96Cell, r l97Run) l96Cell {
+	nm := func(why string) l96Cell {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c
+	}
+	words := fmt.Sprintf("arrival %q, level %s", o.Arrival, l97LevelWords(o.Level))
+	switch {
+	case strings.HasPrefix(o.ID, "f0-"):
+		works, known := l97FreshWorks(o)
+		switch {
+		case !known:
+			return nm("level_not_read")
+		case works:
+			c.Outcome, c.How = "OBSERVED", "on a device with neither login line, break-glass is in ("+words+")"
+		case !o.Session:
+			c.Outcome, c.How = "OBSERVED", "on a device with neither login line, the console refused break-glass"
+		default:
+			c.Outcome, c.How = "OBSERVED", "on a device with neither login line, the session opened and every command is refused"
+		}
+		return c
+	case strings.HasPrefix(o.ID, "fl-"):
+		o.ID = "bl-" + strings.TrimPrefix(o.ID, "fl-")
+		return gradeL97Console(o, c)
+	}
+	// fb-<stage>-<state>
+	parts := strings.SplitN(strings.TrimPrefix(o.ID, "fb-"), "-", 2)
+	if len(parts) != 2 {
+		return nm("unknown_cell")
+	}
+	stage, state := parts[0], parts[1]
+	if stage == l97FreshStages[len(l97FreshStages)-1] {
+		o.ID = "b-" + l97BsStages[len(l97BsStages)-1] + "-" + state
+		return gradeL97Console(o, c)
+	}
+	var base *l96Obs
+	for i := range r.Cells {
+		if r.Cells[i].ID == "f0-"+state {
+			base = &r.Cells[i]
+		}
+	}
+	if base == nil {
+		return nm("baseline_not_measured")
+	}
+	bw, bknown := l97FreshWorks(*base)
+	if !bknown {
+		return nm("baseline_not_measured")
+	}
+	works, known := l97FreshWorks(o)
+	switch {
+	case !o.Session && bw:
+		c.Outcome, c.How = "FAIL", "break-glass worked before the paste and the console now refuses it"
+	case !o.Session:
+		c.Outcome, c.How = "PASS", "no worse than before the paste: the console refused break-glass before and refuses it now"
+	case o.CommandsRefused && !works:
+		c.Outcome, c.How = "FAIL", "the session opened and every command is refused"
+	case works:
+		c.Outcome, c.How = "PASS", "break-glass has a working console ("+words+")"
+	case !known:
+		return nm("level_not_read")
+	}
+	return c
 }
 
 // gradeL97Console grades one IOS XE console cell by the rules in the file's header.
