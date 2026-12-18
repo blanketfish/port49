@@ -2457,7 +2457,9 @@ records after the mint do not carry it, as they carry no `sweep`. It is cleaned,
 because a label must not stop a job: one line of at most 200 bytes, cut between two characters and
 marked `…`, with each control, format and line-separator character as `?`. A purpose that holds a
 token, or a run near one as `session.username` judges it, is `«redacted»` whole, judged before the
-cut. Any other secret in it cannot be recognized, and is logged.
+cut and with every control and non-ASCII character left out, so that none inside a token hides it. A
+URL's password and its credential parameters are `«redacted»` too. Any other secret in it cannot be
+recognized, and is logged.
 
 `session.privilege` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
 the request's header: the level the device asked at. `session.held_privilege` is the context's

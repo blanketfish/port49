@@ -192,11 +192,13 @@ func LoggedUsername(raw string) (name string, redacted bool) {
 }
 
 // HoldsToken reports whether free text holds a token or most of one, as
-// LoggedUsername judges a username. Control and format characters are left
-// out first, so one inside a token does not hide it.
+// LoggedUsername judges a username. Control characters and every character
+// outside ASCII, which no token has, are left out first, so one inside a token
+// does not hide it. It is for a log line only, where hiding too much costs a
+// label: it decides nothing.
 func HoldsToken(text string) bool {
 	clean := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+		if unicode.IsControl(r) || r > unicode.MaxASCII {
 			return -1
 		}
 		return r

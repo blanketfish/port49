@@ -2,6 +2,7 @@ package broker
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/policy"
+	"github.com/blanketfish/port49/internal/token"
 )
 
 // purposeBody is a mint request with purpose as its purpose.
@@ -58,7 +60,12 @@ func TestThePurposeIsOnTheMintRecords(t *testing.T) {
 
 // A purpose is the caller's text: it is cleaned, and never a reason to refuse.
 func TestThePurposeIsCleanedForTheLog(t *testing.T) {
-	const tok = "aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1"
+	// Made at run time, so that no secret scanner reads one in this file.
+	tok, err := token.New(rand.Reader, []byte("a tag key for this test only"), "leaf1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := strings.ToLower(rand.Text()[:8])
 	for _, c := range []struct {
 		name, purpose string
 		want          any
@@ -75,6 +82,21 @@ func TestThePurposeIsCleanedForTheLog(t *testing.T) {
 		{"a token in a sentence", "login " + tok + " for backup", "«redacted»"},
 		{"a token split by a line break", tok[:15] + "\n" + tok[15:], "«redacted»"},
 		{"a token split by an invisible character", tok[:15] + "\u200b" + tok[15:], "«redacted»"},
+		{"a token split by a line separator", tok[:15] + "\u2028" + tok[15:], "«redacted»"},
+		{"a token split by a no-break space", tok[:15] + "\u00a0" + tok[15:], "«redacted»"},
+		{"a token split by a variation selector", tok[:15] + "\ufe0f" + tok[15:], "«redacted»"},
+		{"a token split by a joiner", tok[:15] + "\u034f" + tok[15:], "«redacted»"},
+		{"a token split by a blank letter", tok[:15] + "\u3164" + tok[15:], "«redacted»"},
+		{"a token split by a replacement character", tok[:15] + "\ufffd" + tok[15:], "«redacted»"},
+		{"a long name in mixed case", "NightlyBackupCoreRouters", "«redacted»"},
+		{"a URL's password", "https://bob:" + pass + "@ci.example.com/job/7", "https://bob:«redacted»@ci.example.com/job/7"},
+		{"a URL's token", "job https://ci.example.com/7?token=" + pass + " nightly",
+			"job https://ci.example.com/7?token=«redacted» nightly"},
+		{"a URL's signature", "https://ci.example.com/7?sig=" + pass, "https://ci.example.com/7?sig=«redacted»"},
+		{"a URL's password across the limit", strings.Repeat("a ", 90) + "https://bob:" + pass + "@ci.example.com/",
+			strings.Repeat("a ", 90) + "https://bob:«redact…"},
+		{"French and Chinese", "sauvegarde prévue à minuit, 每晚备份", "sauvegarde prévue à minuit, 每晚备份"},
+		{"ordinary words", "password rotation for a key server", "password rotation for a key server"},
 		{"a token across the limit", strings.Repeat("a ", 95) + tok, "«redacted»"},
 		{"a token past the limit", strings.Repeat("a ", 150) + tok, "«redacted»"},
 		{"a job id", "job 3f2504e0-4f89-11d3-9a0c-0305e82c3301", "job 3f2504e0-4f89-11d3-9a0c-0305e82c3301"},
@@ -91,8 +113,8 @@ func TestThePurposeIsCleanedForTheLog(t *testing.T) {
 			if len(mints) != 1 || mints[0]["purpose"] != c.want {
 				t.Fatalf("purpose %q, want %q, in %d records", mints[0]["purpose"], c.want, len(mints))
 			}
-			if strings.Contains(f.log.String(), tok[15:]) {
-				t.Error("the log holds part of the token")
+			if log := f.log.String(); strings.Contains(log, tok[15:]) || strings.Contains(log, pass) {
+				t.Error("the log holds part of the secret")
 			}
 		})
 	}

@@ -26,7 +26,8 @@ signs in as the first row. port49 does not issue workload identities itself. It 
 
 `port49 workload token --purpose "nightly backup"` adds those words to the decision log, in `purpose` on each `mint`
 record. They help you tell one job's requests from another's, and they don't affect access. The purpose is written to
-the log, so don't put a secret in it. Anything after 200 bytes is cut.
+the log, so don't put a secret in it. Anything after 200 bytes is cut. Write words with spaces: a long name in mixed
+case, such as `NightlyBackupCoreRouters`, looks like a token and is hidden.
 
 ## Workload certificates and step-ca
 

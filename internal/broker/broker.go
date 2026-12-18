@@ -762,26 +762,33 @@ func sweepOf(req api.MintRequest) *decision.Sweep {
 	return &decision.Sweep{Scope: req.Scope, After: req.After}
 }
 
-// maxPurpose bounds a mint's purpose in the log, in bytes.
-const maxPurpose = 200
+// maxPurpose bounds a mint's purpose in the log, in bytes. maxPurposeRead is
+// how much of it is read for a URL's credentials, which a cut at maxPurpose
+// could leave without the `@` that shows them.
+const (
+	maxPurpose     = 200
+	maxPurposeRead = 4096
+)
 
 // loggedPurpose is a caller's purpose as the decision log may carry it: one
 // line of at most maxPurpose bytes, cut between two characters and marked, or
-// «redacted» where it holds a token or most of one, judged before the cut. It
-// is cleaned and never refused: a label must not stop a job.
+// «redacted» where it holds a token or most of one. A URL's password and
+// credential parameters are «redacted» alone. Both are judged before the cut.
+// It is cleaned and never refused: a label must not stop a job.
 func loggedPurpose(s string) string {
 	if token.HoldsToken(s) {
 		return "«redacted»"
 	}
-	s = strings.TrimSpace(s)
+	s = printsafe.Line(strings.TrimSpace(s), maxPurposeRead)
+	s = platform.RedactProse(nil, s) // no rules: a URL's credentials alone
 	if len(s) <= maxPurpose {
-		return printsafe.Line(s, maxPurpose)
+		return s
 	}
 	n := maxPurpose
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--
 	}
-	return printsafe.Line(s[:n], maxPurpose) + "…"
+	return s[:n] + "…"
 }
 
 // authenticate is the first step of every authenticated endpoint but the
