@@ -225,11 +225,21 @@ The order cannot change:
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
-??? info "A process that starts without the session store's key"
-    The start goes on: port49d (and `port49-broker`, in its own name) says so, sessions sealed under that key are
-    denied `store_unavailable`, none is revoked, and `port49_crypt_store_key_unknown` is 1
-    ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)). If the key was retired by mistake, set it as
-    `previous` again and restart. Two store blocks reaching one etcd cluster at one prefix are refused.
+??? info "A process without the session store's key"
+    If port49d or `port49-broker` starts without the key the session store was last written with, the start goes on. If
+    a broker changes the store's key to one a running process lacks, that process keeps running and notices within
+    seconds. Either way it says so once, sessions sealed under that key are denied `store_unavailable`, none is revoked,
+    and `port49_crypt_store_key_unknown` is 1 ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)).
+
+    The three steps in order never cause this. Step 2 before step 1 is done everywhere does, and so does step 3 before
+    step 2 is.
+
+    - The key is right: set it as `previous` on the process that lacks it, and restart that process.
+    - The key is wrong: correct it on the broker that set it, and restart that broker. The other processes clear by
+      themselves, with no restart. Sessions saved under the wrong key stay refused; their users log in again. The
+      corrected broker itself pages for those sessions until its next restart.
+
+    Two store blocks reaching one etcd cluster at one prefix are refused.
 
 ### Before step 3
 

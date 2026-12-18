@@ -109,7 +109,7 @@ Every metric port49d and port49-broker export on `/metrics`, with its type, labe
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
 | `port49_crypt_open_failures_total` | counter | `record` | Stored records that would not decrypt, by record kind. | [port49_crypt_token_open_failures](alerts.md#port49_crypt_token_open_failures) |
-| `port49_crypt_store_key_unknown` | gauge |  | 1 when port49d started on a store last written under a current key its encryption window does not hold. | [port49_crypt_store_key_unknown](alerts.md#port49_crypt_store_key_unknown) |
+| `port49_crypt_store_key_unknown` | gauge |  | 1 while the store's current encryption key is one this process does not hold, so it refuses sessions saved under that key; also 1 when a start could not read which key that is. A store that does not answer leaves it as it was. | [port49_crypt_store_key_unknown](alerts.md#port49_crypt_store_key_unknown) |
 
 ## decision
 

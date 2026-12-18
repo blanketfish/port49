@@ -746,15 +746,15 @@ port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 **Severity:** page. **For:** none.
 
-port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. Never give a new key an old key's id.
+This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. The log says which key, if it can tell. If that key is right, set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. If it is wrong, correct it on the port49-broker that set it. Never give a new key an old key's id.
 
 ```promql
 port49_crypt_store_key_unknown == 1
 ```
 
-**Source:** port49d started on a store written under a key its encryption window does not hold: `port49_crypt_store_key_unknown` at 1
+**Source:** The store's current encryption key is one this port49d or port49-broker does not hold, at its start or changed while it runs: `port49_crypt_store_key_unknown` at 1
 
-**Why this threshold:** Records written under the missing key cannot open; fix the key and start again.
+**Why this threshold:** Sessions saved under the missing key are being refused. A key rotation done in order never raises it, and a store that does not answer leaves it as it was. It clears by itself when the store's key is again one the process holds, except on a broker that took over the store's upkeep without the key: that one stays at 1 until it restarts.
 
 ### port49_crypt_token_open_failures {#port49_crypt_token_open_failures}
 
