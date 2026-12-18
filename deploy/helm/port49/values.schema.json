@@ -149,6 +149,7 @@
         },
         "signingPublicKey": {"type": "string"},
         "backupSigningPublicKey": {"type": "string"},
+        "url": {"type": "string", "pattern": "^(https://.+)?$"},
         "resources": {"type": "object"},
         "state": {"type": "object"}
       }

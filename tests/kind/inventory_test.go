@@ -100,7 +100,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	writeFile(t, home("../port49-inventory-tls/tls.key"), readFile(t, s.pkiFile("etcd/port49-inventory-new-key.pem")))
 	page.run("create secret tls port49-inventory-tls --dry-run")
 	page.run("'^port49_inventory_persist_failed'\ndone")
-	page.run("config.port49d.inventory.service.url=")
+	page.run("inventoryService.url=")
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
 	// Only an answer under the new name brings port49d a newer inventory.
 	nb.SetAddr(6, "10.5.9.6/32")

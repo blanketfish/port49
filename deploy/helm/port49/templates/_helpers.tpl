@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -157,9 +157,10 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- define "port49.inventorySource" -}}
 {{- include "port49.inventoryCheck" .root -}}
 {{- if include "port49.inventoryUsed" .root -}}
+{{- $url := (include "port49.inventoryValues" .root | fromYaml).url -}}
 inventory:
   service:
-    url: https://{{ .root.Release.Name }}-inventory.{{ .root.Release.Namespace }}.svc:8443
+    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8443" .root.Release.Name .root.Release.Namespace) | toJson }}
     verify_key_files:
       - /etc/port49/config/inventory-signing.pub
     {{- if .stateDir }}
@@ -168,6 +169,14 @@ inventory:
 {{- else -}}
 inventory_file: /etc/port49/config/inventory.yaml
 {{- end }}
+{{- end }}
+
+{{/*
+A config with the file and a service: port49d and the broker refuse to start with it, so the upgrade stops before a pod does.
+Called with (dict "name" "port49d" "config" its config).
+*/}}
+{{- define "port49.inventoryOneSource" -}}
+{{- if and (index .config "inventory_file") (index (index .config "inventory" | default dict) "service") }}{{ fail (printf "config.%s.inventory.service is set while %s takes its devices from the inventory file, and it doesn't start with both. Take it out with --set config.%s.inventory.service=null. If it was for another name of port49-inventory, set inventoryService.url instead" .name .name .name) }}{{ end }}
 {{- end }}
 
 {{/* The public key as a file of a ConfigMap: public, unlike the Secret that only the service's pod mounts. */}}

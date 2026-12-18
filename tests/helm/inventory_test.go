@@ -85,14 +85,20 @@ func checkInventoryService(t *testing.T, r renderer) {
 		}
 	}
 
-	// Another name for the service, after its certificate leaked, as the page about its keys sets it: the rest stays.
+	// Another name for the service, after its certificate leaked, as the page about its keys sets it.
 	const other = "https://t-inventory.port49.svc.cluster.local:8443"
 	renamed := newTree(t)
-	d2, b2 := renamed.load(render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": pub})+
-		"config: {port49d: {inventory: {service: {url: '"+other+"'}}}, broker: {inventory: {service: {url: '"+other+"'}}}}\n"))
+	d2, b2 := renamed.load(render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": pub, "url": other})))
 	if d2.InventoryService.URL != other || b2.InventoryService.URL != other || len(d2.InventoryService.VerifyKeyFiles) != 1 ||
 		len(b2.InventoryService.VerifyKeyFiles) != 1 || strings.TrimPrefix(b2.InventoryService.StateDir, renamed.dir) != "/var/lib/port49-broker/inventory" {
 		t.Errorf("another name for the service: port49d %+v, the broker %+v", d2.InventoryService, b2.InventoryService)
+	}
+	// --reuse-values keeps the name. Back on the file, or with the service started alone, port49d and the broker refused to start with both.
+	for name, more := range map[string]map[string]any{"sync is empty again": {"sync": []any{}}, "startOnly": {"startOnly": true}} {
+		d, b := newTree(t).load(render(t, r, inventoryValues(t, mergeInto(map[string]any{"signingPublicKey": pub, "url": other}, more))))
+		if d.InventoryService != nil || b.InventoryService != nil || d.InventoryFile == "" || b.InventoryFile == "" {
+			t.Errorf("another name for the service, and %s: port49d and the broker must be on the file alone", name)
+		}
 	}
 
 	for name, body := range map[string]string{"inventory/signing.key": key, "inventory/netbox-token": "not-a-real-token",
@@ -254,14 +260,18 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		return inventoryValues(t, mergeInto(v, more))
 	}
 	return map[string]inventoryRefusal{
-		"no Secret":         {on(map[string]any{"existingSecret": ""}), "inventoryService.existingSecret"},
-		"no certificate":    {on(map[string]any{"tls": map[string]any{"existingSecret": ""}}), "inventoryService.tls.existingSecret"},
-		"no public key":     {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
-		"the private key":   {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
-		"both keys":         {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
-		"a path":            {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
-		"a file beside it":  {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
-		"the broker's file": {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
+		"no Secret":                            {on(map[string]any{"existingSecret": ""}), "inventoryService.existingSecret"},
+		"no certificate":                       {on(map[string]any{"tls": map[string]any{"existingSecret": ""}}), "inventoryService.tls.existingSecret"},
+		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
+		"the private key":                      {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
+		"both keys":                            {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
+		"a path":                               {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
+		"a file beside it":                     {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
+		"the broker's file":                    {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
+		"port49d's service beside the file":    {"config: {port49d: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.port49d.inventory.service=null"},
+		"the broker's service beside the file": {"config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.broker.inventory.service=null"},
+		"a service of one's own, with startOnly": {on(map[string]any{"startOnly": true}) + "config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n",
+			"--set config.broker.inventory.service=null"},
 	}
 }
 
@@ -279,5 +289,16 @@ func TestAHalfFilledInventoryServiceIsRefused(t *testing.T) {
 	for name, c := range inventoryRefusals(t) {
 		_, err := goRenderErr(t, baseValues(t, c.values)...)
 		checkRefused(t, name, c.want, fmt.Sprint(err), err)
+	}
+}
+
+// port49d and the brokers can ask a port49-inventory that runs elsewhere, if the values take the file out.
+func TestAnInventoryServiceElsewhereStillRenders(t *testing.T) {
+	const own = "{inventory_file: '', inventory: {service: {url: 'https://x:8443'}}}"
+	docs := render(t, goRender, "config: {port49d: "+own+", broker: "+own+"}\n")
+	for cm, file := range map[string]string{"t-port49d": "port49d.yaml", "t-broker": "port49-broker.yaml"} {
+		if got := str(at(one(t, docs, "ConfigMap", cm), "data", file)); !strings.Contains(got, "url: https://x:8443") {
+			t.Errorf("%s has no service: %s", file, got)
+		}
 	}
 }
