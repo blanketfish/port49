@@ -233,8 +233,12 @@ func TestInventorySyncPrintsAGenericPlatform(t *testing.T) {
 	var out, errOut bytes.Buffer
 	args := []string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key}
 	if code := run(args, &out, &errOut); code != 0 ||
-		!strings.Contains(out.String(), "  platform eos-lab (1 device(s)) has no adapter in the policy and is served "+
-			"by the generic one, priv-lvl only (spec §8)") {
+		!strings.Contains(out.String(), "  "+inventory.GenericPlatform{Platform: "eos-lab", Devices: 1}.Line()+"\n") {
+		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
+	}
+	// A second sync changes nothing, and says it again to whoever asked.
+	out.Reset()
+	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), `  platform "eos-lab" (1 device) is unknown`) {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
 	}
 }
