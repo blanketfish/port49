@@ -390,14 +390,7 @@ func TestADeviceAddedBetweenTheReadsStaysOut(t *testing.T) {
 	src.LastPublished(published(3))
 	s.View.Hidden = hides("platform", 2) // a published one, so the list is read again
 	s.Status = map[int]string{5: "planned"}
-	lists := 0
-	s.View.Before = func(r sottest.Request) {
-		if strings.Contains(r.Query, "device_list") {
-			if lists++; lists == 2 {
-				s.View.Hidden, s.Status = hides("platform", 5), nil
-			}
-		}
-	}
+	s.View.Before = atSecondList(func() { s.View.Hidden, s.Status = hides("platform", 5), nil })
 	out := leftOut(t, "added", src, 4)
 	if namesIn(out) != "leaf-005:platform" || !strings.Contains(out[0].Cause, "added or changed while port49 was reading") {
 		t.Errorf("%+v", out)
@@ -406,4 +399,51 @@ func TestADeviceAddedBetweenTheReadsStaysOut(t *testing.T) {
 	if out = leftOut(t, "next", src, 4); namesIn(out) != "leaf-005:platform" || out[0].Cause != "" {
 		t.Errorf("%+v", out)
 	}
+}
+
+// atSecondList calls then just before the whole list is read for the second time.
+func atSecondList(then func()) func(sottest.Request) {
+	lists := 0
+	return func(r sottest.Request) {
+		if strings.Contains(r.Query, "device_list") {
+			if lists++; lists == 2 {
+				then()
+			}
+		}
+	}
+}
+
+// leaf-005 is hidden in both reads, and the filter keeps it in the second alone, so nobody checked it: it stays out, or a deny on its
+// tenant would miss it.
+func TestADeviceThatBecomesActiveBetweenTheReadsStaysOut(t *testing.T) {
+	m := activeOnly
+	m.Map = map[string]string{"platform": "role.slug", "tenant": "platform.slug"}
+	src, s, _ := source(t, "netbox-4", 5, "graphql", m)
+	fleet := published(4)
+	fleet[1].Attributes = map[string]string{"tenant": "blue"}
+	src.PublishedAnywhere(fleet, true)
+	s.View.Hidden, s.Status = hides("platform", 2, 5), map[int]string{5: "planned"} // the 2nd is published, so the list is read again
+	s.View.Before = atSecondList(func() { s.View.Hidden, s.Status = hides("platform", 5), nil })
+	out := leftOut(t, "active by now", src, 4)
+	if namesIn(out) != "leaf-005:platform" || !strings.Contains(out[0].Cause, "added or changed while port49 was reading") {
+		t.Errorf("%+v", out)
+	}
+}
+
+// The token loses sight of a served device's tenant between the reads: the sync fails, and doesn't publish the device without it.
+func TestAServedDeviceThatLosesItsTenantBetweenTheReadsFailsTheSync(t *testing.T) {
+	m := activeOnly
+	m.Map = map[string]string{"platform": "role.slug", "tenant": "platform.slug"}
+	src, s, _ := source(t, "netbox-4", 5, "graphql", m)
+	fleet := published(5)
+	for i := range fleet {
+		fleet[i].Attributes = map[string]string{"tenant": "blue"}
+	}
+	src.LastPublished(fleet)
+	src.PublishedAnywhere(fleet, true)
+	s.View.Hidden = hides("platform", 2)
+	s.View.Before = atSecondList(func() { s.View.Hidden = hides("platform", 3) })
+	_, err := fetch(src)
+	want(t, "lost between the reads", err, "the platform of leaf-003 is gone, and port49 could not check", "added or changed while port49 was reading",
+		"This sync changed nothing")
 }

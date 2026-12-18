@@ -333,8 +333,14 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 		for _, w := range uses {
 			late := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool {
 				was := before[keyOf(raw, "id")]
-				return broken[w.label] != nil || was != nil && w.none(p, was)
+				return broken[w.label] != nil || was != nil && w.none(p, was) && (w.byFilter || s.cfg.Mapping.keeps(p, "graphql", was))
 			})
+			for _, raw := range without(p, w, s.within(p, w, late)) {
+				if s.loses(p, w, raw) && len(found) == 0 {
+					return nil, nil, fmt.Errorf("the %s of %s is gone, and port49 could not check whether the token may see it: %w. This sync "+
+						"changed nothing, and the next one tries again", w.label, namesOf(p, []map[string]any{raw}), errLate)
+				}
+			}
 			if err := s.leaveUnchecked(p, w, late, errLate, out); err != nil && len(found) == 0 {
 				return nil, nil, err
 			}
