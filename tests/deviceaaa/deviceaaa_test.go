@@ -488,7 +488,6 @@ func TestTheIOSXEPasteOrder(t *testing.T) {
 		}
 		text, at := flat(body), -1
 		for _, step := range []string{"Check that an enable secret is set", enable + " enable", "no aaa authorization console",
-			"no authorization exec CONSOLE", "no aaa authorization exec CONSOLE local",
 			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`"} {
 			i := strings.Index(text, step)
 			if i <= at {
@@ -496,9 +495,81 @@ func TestTheIOSXEPasteOrder(t *testing.T) {
 			}
 			at = max(at, i)
 		}
-		for _, w := range []string{"four times", "Keep pasting", "Paste over SSH", "until you have logged in on the console with break-glass"} {
+		for _, w := range []string{"four times", "Keep pasting", "Paste over SSH", "until you have logged in on the console with break-glass",
+			// What was measured: a router with aaa new-model on, and a default login list in.
+			"With `aaa new-model` on and no `aaa authentication enable` line", "Once `aaa authentication login default` is in"} {
 			if !strings.Contains(text, w) {
 				t.Errorf("%s: the comments lack %q", transport, w)
+			}
+		}
+	}
+}
+
+// iosxeBackOut is every command of the IOS XE back-out, in the order L97 typed them: typed as printed they must work, so
+// `line con 0` and `exit` are part of it.
+var iosxeBackOut = []string{
+	"aaa authentication enable default group port49 enable",
+	"no aaa authorization console",
+	"line con 0",
+	" no authorization exec CONSOLE",
+	" no authorization commands 1 CONSOLE",
+	" no authorization commands 7 CONSOLE",
+	" no authorization commands 15 CONSOLE",
+	"exit",
+	"no aaa authorization commands 15 CONSOLE local",
+	"no aaa authorization commands 7 CONSOLE local",
+	"no aaa authorization commands 1 CONSOLE local",
+	"no aaa authorization exec CONSOLE local",
+}
+
+// The back-out an operator copies is complete and in the measured order, in both files and on the device page.
+func TestTheIOSXEBackOutIsWhatTheLabTyped(t *testing.T) {
+	commandLine := regexp.MustCompile(`^(aaa |no aaa |line con 0$| no authorization |exit$)`)
+	check := func(where, text, indent string) {
+		t.Helper()
+		_, text, ok := strings.Cut(text, "Then, in this order:")
+		if !ok {
+			t.Errorf("%s: no back-out", where)
+			return
+		}
+		text, _, _ = strings.Cut(text, "Keep `aaa authentication login CONSOLE local`")
+		var got []string
+		for _, l := range strings.Split(text, "\n") {
+			if c, ok := strings.CutPrefix(l, indent); ok && commandLine.MatchString(c) {
+				got = append(got, c)
+			}
+		}
+		if !slices.Equal(got, iosxeBackOut) {
+			t.Errorf("%s: the back-out is\n%s\nwant\n%s", where, strings.Join(got, "\n"), strings.Join(iosxeBackOut, "\n"))
+		}
+	}
+	for _, transport := range []string{"tcp", "tls"} {
+		check(transport, raw(t, "cisco_iosxe", transport, ".cfg"), "!        ")
+	}
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("cisco-ios-xe.md", string(page), "")
+}
+
+// Who may paste is a paragraph of its own, before the first command. While port49d runs, it refuses break-glass's
+// commands once command authorization is in, so a paste by break-glass can stop halfway.
+func TestTheReferencesSayWhichLoginPastes(t *testing.T) {
+	for _, p := range []struct{ name, device string }{{"cisco_iosxe", "router"}, {"arista_eos", "switch"}} {
+		for _, transport := range []string{"tcp", "tls"} {
+			body := raw(t, p.name, transport, ".cfg")
+			at := strings.Index(body, "\n!\n! Paste with a port49 login that may configure this "+p.device+", and keep port49d")
+			if at < 0 {
+				t.Errorf("%s %s: no separate paragraph on which login pastes", p.name, transport)
+				continue
+			}
+			if first := commands(t, p.name, transport, ".cfg")[0]; at > strings.Index(body, "\n"+first+"\n") {
+				t.Errorf("%s %s: the paragraph comes after the first command", p.name, transport)
+			}
+			para, _, _ := strings.Cut(body[at+3:], "\n!\n")
+			if want := "stop port49d on every server this " + p.device + " uses first"; !strings.Contains(flat("\n"+para), want) {
+				t.Errorf("%s %s: the paragraph lacks %q", p.name, transport, want)
 			}
 		}
 	}

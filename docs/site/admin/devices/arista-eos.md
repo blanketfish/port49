@@ -32,6 +32,10 @@ tacacs-server tls ssl-profile port49-tacacs
 tacacs-server host <PORT49_1> tls vrf <MGMT_VRF> single-connection port <TLS_PORT>
 ```
 
+## Which login to paste with
+
+Paste with a port49 login that may configure this switch, and keep port49d running. If you use break-glass instead, stop port49d on every server this switch uses first. While port49d runs, it refuses break-glass's commands, so the lines after `aaa authorization commands all` probably won't go in. That was not measured on EOS.
+
 ## What the lab measured
 
 - A deny port49 answers is never tried locally ([L4-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)).
@@ -50,7 +54,7 @@ tacacs-server host <PORT49_1> tls vrf <MGMT_VRF> single-connection port <TLS_POR
 ## Turn on the console lines
 
 1. Set the switch's own enable password by hand, and keep it with the break-glass credentials. Without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password. Check it is there: `show running-config | include ^enable password` must print a line. `show running-config sanitized` still shows that an enable password is set, without showing its value.
-2. Paste the two lines over SSH, not the console, and keep that session open: `aaa authentication login console local` first, then `aaa authentication enable console local`. If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused. The enable line by itself opens the console if no password is set.
+2. Paste the two lines over SSH, not the console, with [the right login](#which-login-to-paste-with), and keep that session open: `aaa authentication login console local` first, then `aaa authentication enable console local`. If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused. While port49d is stopped, the enable line by itself also opens the console if no password is set.
 3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once, the enable line first: `no aaa authentication enable console local`, then `no aaa authentication login console local`.
 
 Break-glass then logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store.

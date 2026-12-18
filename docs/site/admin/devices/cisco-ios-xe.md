@@ -39,19 +39,38 @@ tacacs server port49-1
 
 ## Paste the console and enable lines
 
-1. Set an enable secret by hand, and keep it with the break-glass credentials. Until the `aaa authentication enable` line is in, anyone who can log in on the console can type `enable` and get full control without a password. With a secret set, `enable` asks for it and refuses a wrong or empty answer.
-2. Paste the file over SSH, in its order, and keep that session open. While port49d is running, or can't reach its store, break-glass can't log in on the console until `login authentication CONSOLE` is in.
+Paste with a port49 login that may configure this router, and keep port49d running. If you use break-glass instead, stop port49d on every server this router uses first. While port49d runs, it refuses break-glass's commands once the `aaa authorization commands` lines are in, and the paste can't finish.
+
+1. Set an enable secret by hand, and keep it with the break-glass credentials. With `aaa new-model` on and no `aaa authentication enable` line, anyone who can log in on the console can type `enable` and get full control without a password. With a secret set, `enable` asks for it and refuses a wrong or empty answer.
+2. Paste the file over SSH, in its order, and keep that session open. Once `aaa authentication login default` is in, and while port49d is running or can't reach its store, break-glass can't log in on the console until `login authentication CONSOLE` is in.
 3. The router prints `%Authorization without the global command 'aaa authorization console' is useless` four times. That is expected. Keep pasting. The paste isn't finished until the last line, `aaa authentication enable default group port49`, is in.
 4. Log in on the console with break-glass before you close the SSH session. Break-glass gets full control there with port49d running, stopped, or unable to reach its store. A level-1 account stays at level 1 when it logs in.
 
 If the paste stops anywhere in the console block or the enable line, break-glass is no worse off on the console than before, as long as the enable secret is set.
 
-To back it out, check that an enable secret is set. Then, in this order:
+To back it out, use a port49 login that may configure this router, and keep port49d running. If you use break-glass instead, stop port49d on every server this router uses first: while port49d runs, it refuses break-glass's commands.
 
-1. Put the old enable line back: `aaa authentication enable default group port49 enable`.
+Work over SSH. Check that an enable secret is set. Then, in this order:
+
+1. Put the old enable line back.
 2. Remove `aaa authorization console`.
 3. Remove the `authorization` lines under `line con 0`.
 4. Remove the CONSOLE authorization lists.
+
+```text
+aaa authentication enable default group port49 enable
+no aaa authorization console
+line con 0
+ no authorization exec CONSOLE
+ no authorization commands 1 CONSOLE
+ no authorization commands 7 CONSOLE
+ no authorization commands 15 CONSOLE
+exit
+no aaa authorization commands 15 CONSOLE local
+no aaa authorization commands 7 CONSOLE local
+no aaa authorization commands 1 CONSOLE local
+no aaa authorization exec CONSOLE local
+```
 
 Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped.
 
