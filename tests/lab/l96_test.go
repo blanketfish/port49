@@ -416,7 +416,7 @@ func (x *l96Env) enableAt(s l96Sess, secret string, onPrompt func()) (outcome st
 	from := len(s.transcript())
 	outcome, prompts = l96EnableFlow(s, x.node, secret, onPrompt, 90*time.Second)
 	switch outcome {
-	case "unknown", "timeout", "no_prompt_error", "command_refused":
+	case "unknown", "timeout", "no_prompt_error", "command_refused", "refused_silently":
 		// Keep the device's words: with no password asked no secret was typed, and anything else is masked.
 		t := s.transcript()
 		x.words("enable, "+outcome, t[min(from, len(t)):])

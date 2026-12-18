@@ -176,11 +176,19 @@ func TestL96EnableWithNoPromptNeedsEvidence(t *testing.T) {
 		// Invented: IOS XE's text when no method is left is general knowledge.
 		{"auth_error", "\r\n% Error in authentication.\r\n\r\nxe1>", "no_prompt_error"},
 		{"bare_prompt", "\r\nxe1>", "unknown"},
+		// From the EOS 4.x run note, c-new-stopped: the device's words were "enable leaf1>", the echo and the prompt.
+		{"eos_silent", "enable\r\nleaf1>", "refused_silently"},
+		{"eos_silent_paged", "\x1b[?1h\x1b=enable\r\nleaf1>\x1b[?1l\x1b>", "refused_silently"},
+		// Any other word keeps it "unknown".
+		{"eos_silent_with_words", "enable\r\n% Something new\r\nleaf1>", "unknown"},
+		{"eos_silent_other_command", "enable now\r\nleaf1>", "unknown"},
 	}
 	for _, tc := range cases {
 		f := &l96FakeSess{replies: []string{tc.reply}}
 		node := "xe1"
-		if strings.HasPrefix(tc.name, "eos") {
+		if strings.HasPrefix(tc.name, "eos_silent") {
+			node = "leaf1"
+		} else if strings.HasPrefix(tc.name, "eos") {
 			node = "eos1"
 		}
 		out, n := l96EnableFlow(f, node, "SECRET-VALUE", nil, time.Second)
@@ -200,6 +208,16 @@ func TestGradeL96EnableAnswersWithoutAPrompt(t *testing.T) {
 	o.Prompts = 0
 	if c := gradeL96Cell(o, l96Control{}, l96Control{}); c.Outcome != "refused_without_prompt" {
 		t.Fatalf("no_prompt_error: %+v, want refused_without_prompt", c)
+	}
+	o.Enable = "refused_silently"
+	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != "refused_without_prompt" {
+		t.Fatalf("refused_silently user: %+v, want refused_without_prompt", c)
+	}
+	// Break-glass: silent refusal at level 1 with configuration mode refused is unprivileged, like no_prompt_error.
+	sb := l96BG("c-new-stopped", "new", "stopped", "console")
+	sb.Arrival, sb.Level, sb.Config, sb.Enable = ">", 1, "refused", "refused_silently"
+	if c := gradeL96Cell(sb, l96GoodControl, l96GoodControl); c.Outcome != "unprivileged" || c.How != "enable refused_silently" {
+		t.Fatalf("refused_silently break-glass: %+v, want unprivileged", c)
 	}
 	o.Enable = "unknown"
 	if c := gradeL96Cell(o, l96GoodControl, l96GoodControl); c.Outcome != l96NotMeasured || c.Why != "enable_answer_unknown" {

@@ -32,7 +32,8 @@ type l96Obs struct {
 	Config    string // "entered", "refused", "not_tried"
 	// Enable is "not_tried", "raised", "refused" (a password was asked and the device went back to '>'),
 	// "command_refused" (the device's own authorization-refused words), "no_prompt_error" (its own
-	// authentication-error words, no password asked), "unknown" (back at '>' with neither), "timeout".
+	// authentication-error words, no password asked), "refused_silently" (back at '>' with only the echo and the
+	// prompt), "unknown" (back at '>' with neither), "timeout".
 	Enable     string
 	Prompts    int      // password prompts answered
 	LevelAfter int      // show privilege after a raised enable; 0 when not read
@@ -377,8 +378,16 @@ func l96EnableAnswer(tail string) string {
 	case strings.Contains(tail, "% Error in authentication") || strings.Contains(tail, "% Authentication failed"):
 		return "no_prompt_error"
 	}
+	// EOS refuses a break-glass `enable` with nothing at all: the echo and the '>' prompt. That, and only that,
+	// is "refused_silently"; any other word stays unknown.
+	if l96SilentEnable.MatchString(tail) {
+		return "refused_silently"
+	}
 	return "unknown"
 }
+
+// l96SilentEnable matches a cleaned tail that is the echoed `enable` and a node prompt ending in '>' and nothing else.
+var l96SilentEnable = regexp.MustCompile(`^\s*enable\s+[A-Za-z0-9_.-]+>\s*$`)
 
 // l96EnableFlow types `enable` and answers at most three password prompts with secret. The secret is typed only
 // when the output ends at a password prompt, so a refusal that holds the letters "assword" ("% Bad passwords")
@@ -595,7 +604,7 @@ func gradeL96Cell(o l96Obs, first, last l96Control) l96Cell {
 			c.Outcome = "secret_refused"
 		case "command_refused":
 			c.Outcome = "stopped_at_authorization"
-		case "no_prompt_error":
+		case "no_prompt_error", "refused_silently":
 			c.Outcome = "refused_without_prompt"
 		default:
 			return nm("enable_not_tried")
