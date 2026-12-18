@@ -280,6 +280,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
 | `port49_start_connection_changes` | gauge |  | Devices that got another shared key, or moved between TCP and TLS, when port49d started. 0 if they are no more than inventory.max_connection_changes, or once the change is undone or allowed. | [port49_start_connection_changes](alerts.md#port49_start_connection_changes) |
+| `port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
 
 ## store
 

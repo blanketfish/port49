@@ -150,10 +150,10 @@ file until it holds the key you intend.
 already running keeps the previous policy, and a broker that has just started issues no tokens: fix the file or its
 directory's mode.
 
-**Don't:** restart port49d or a broker while `port49_policy_file_refused` is firing. port49d does not start on a file it
-cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
-at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
-and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
+**Don't:** restart a broker while `port49_policy_file_refused` is firing. Some checks run only on a reload, such as the one
+that stops a file refusing too many of your devices at once. A restarted port49d goes on with the previous policy if the file is
+still the one it refused. But if the file changed since, port49d loads it without those checks, and it doesn't start on a file it
+can't read. A restarted broker repeats the check on devices and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
 took effect".
 
 #### Stores
@@ -202,8 +202,8 @@ Do not use `0s` while `port49_store_directory_unreachable` is firing. If the dir
 port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
 with `0s`. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
 etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or
-`port49_inventory_persist_failed` is firing either: it may not start, or may start with the wrong policy or an older
-device list.
+`port49_inventory_persist_failed` is firing either, unless the log says that it goes on with its policy after a restart: it may not
+start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
@@ -441,7 +441,7 @@ port49_policy_fail_closed_compositions > 0
 
 **Severity:** ticket. **For:** 5m.
 
-port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with `port49 policy test`.
+port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart a broker until it is fixed: it may issue no tokens, or may load the rejected policy. A restarted port49d keeps the previous policy if the file is still the one it rejected. It does not start if it cannot read the file. The log says what is wrong. Fix the file, and check it with `port49 policy test`.
 
 ```promql
 port49_policy_file_refused == 1
@@ -1137,7 +1137,7 @@ port49_inventory_bundle_refused == 1
 
 **Severity:** ticket. **For:** 5m.
 
-A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start.
+A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file. A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start.
 
 ```promql
 port49_inventory_file_refused == 1
@@ -1156,6 +1156,18 @@ port49_start_connection_changes > 0
 ```
 
 **Why this threshold:** port49d checks no limit at a start, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.
+
+### port49_start_took_refused_file {#port49_start_took_refused_file}
+
+**Severity:** ticket. **For:** 5m.
+
+port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start.
+
+```promql
+port49_start_took_refused_file == 1
+```
+
+**Why this threshold:** It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 

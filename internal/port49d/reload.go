@@ -140,6 +140,8 @@ type reloader struct {
 	// atStart is the changes of this start that port49_start_connection_changes counts (connections.go).
 	keysBefore bundle.KeysBefore
 	atStart    startChanges
+	// lastRun keeps what is in force and what was refused, for the next start (lastrun.go). Nil keeps nothing.
+	lastRun *lastRunKeeper
 	// cfgPath is port49d.yaml, whose inventory limits SIGHUP
 	// re-reads (plan 6a, I1); run sets it.
 	cfgPath string
@@ -475,6 +477,7 @@ func arm(timer *time.Timer, due, now time.Time) {
 // poll reads both files, the policy first; in service mode there is no
 // inventory file to read.
 func (r *reloader) poll(ctx context.Context) {
+	defer r.keepLastRun()
 	r.retryKeys(ctx, "")
 	if now := r.now(); !now.Before(r.keyFilesNext) {
 		r.keyFilesNext = now.Add(keyRetryInterval)
@@ -499,9 +502,10 @@ func (r *reloader) pollPolicy(ctx context.Context) {
 		// not add up to the never-settles alarm.
 		alarmed := r.changing >= stillChangingAfter
 		r.pending, r.changing = "", 0
+		// Set whatever was said: a start on the copy of this file raised it too.
+		r.metrics.PolicyFileRefused.Set(0)
 		if r.refused != "" || alarmed {
 			r.refused = ""
-			r.metrics.PolicyFileRefused.Set(0)
 			r.sayf("policy: %s %s is the policy in force again (%s, bundle %s)\n", policyKey(r.cfg),
 				r.cfg.Policy.File, v, r.live.Load().Bundle)
 			r.retryInventory(ctx, "policy file put back")
@@ -591,6 +595,7 @@ func (r *reloader) pollInventory(ctx context.Context) {
 // alone, with its own fault, and the inventory is loaded as it would be
 // without it.
 func (r *reloader) reload(ctx context.Context, trigger string) {
+	defer r.keepLastRun()
 	r.rereadLimits()
 	r.rereadVerifyKeys()
 	r.rereadKeyFiles(trigger)
@@ -689,6 +694,7 @@ func (r *reloader) newInventory() (admission.Inventory, string, *received, bool)
 	if err != nil {
 		return admission.Inventory{}, "", nil, false
 	}
+	r.lastRun.sawInventory(raw, v)
 	return inv, v, nil, true
 }
 
@@ -758,6 +764,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 			}
 			r.metrics.PolicyFileRefused.Set(1)
 			r.refused, r.pending = v, ""
+			r.lastRun.refusedPolicy(v, redactedLine(err, []*policy.Policy{old, pol}))
 		}
 		// A service document not in force was tried alone when it arrived.
 		if d != nil || from != fromPolicy || iv == r.invRefused {
@@ -768,17 +775,20 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 			} else {
 				r.invRefused, r.invPending = iv, ""
 				r.metrics.InventoryFileRefused.Set(1)
+				r.lastRun.refusedInventory(iv, redactedLine(err, []*policy.Policy{old, pol}))
 			}
 		}
 		if pair := v + " " + iv; say && (pair != r.together || note != "") {
 			r.together = pair
 			r.sayf("policy and inventory reload (%s) refused together; still serving %s "+
 				"(bundle %s): %s%s\n", trigger, old.Source, old.Bundle,
-				refusalLine(r.procName(), err, d == nil, old, pol), note)
+				r.atRestart(refusalLine(r.procName(), err, d == nil, old, pol)), note)
 		}
 		return false
 	}
 	r.refused, r.changing, r.pending, r.together = "", 0, "", ""
+	r.lastRun.refusedPolicy("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	r.metrics.PolicyFileRefused.Set(0)
 	r.metrics.PolicyReloads.WithLabelValues("applied").Inc()
 	r.metrics.InventoryReloads.WithLabelValues("applied").Inc()
@@ -795,6 +805,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.setWentBack(0)
 	} else {
 		r.inventory, r.invRefused, r.invPending, r.invChanging = iv, "", "", 0
+		r.lastRun.refusedInventory("", "")
 		r.metrics.InventoryFileRefused.Set(0)
 	}
 	r.invSeen.Store(r.now().UnixNano())
@@ -891,6 +902,7 @@ func (r *reloader) receive(ctx context.Context, d received) {
 		}
 		return
 	}
+	defer r.keepLastRun() // a policy that waits may go through with it
 	r.latest = &d
 	if d.etag == rejudged && d.etag == r.docRefused {
 		return
@@ -1204,10 +1216,11 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 		say, note := r.waitForKeys(v, trigger, err)
 		r.metrics.PolicyFileRefused.Set(1)
 		r.refused = v
+		r.lastRun.refusedPolicy(v, redactedLine(err, []*policy.Policy{old, pol}))
 		if say {
 			r.metrics.PolicyReloads.WithLabelValues("refused").Inc()
 			r.sayf("policy reload (%s) refused; still serving %s (bundle %s): %s%s\n", trigger,
-				old.Source, old.Bundle, refusalLine(r.procName(), err, false, old, pol), note)
+				old.Source, old.Bundle, r.atRestart(refusalLine(r.procName(), err, false, old, pol)), note)
 		}
 		return false
 	}
@@ -1220,6 +1233,8 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 		return false
 	}
 	r.metrics.PolicyReloads.WithLabelValues("applied").Inc()
+	r.lastRun.refusedPolicy("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	now := r.swap(pol, kb)
 	// An inventory edit refused against the policy replaced — the key-group
 	// move done in the wrong order, say — is tried again against this one at
@@ -1242,6 +1257,7 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 // is put back.
 func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte, v string, err error) {
 	r.invChanging = 0
+	r.lastRun.sawInventory(raw, v)
 	old := r.live.Load()
 	var pol *policy.Policy
 	var inv admission.Inventory
@@ -1268,11 +1284,14 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 		r.metrics.InventoryReloads.WithLabelValues("refused").Inc()
 		r.metrics.InventoryFileRefused.Set(1)
 		r.invRefused = v
+		r.lastRun.refusedInventory(v, oneLine(err))
 		r.sayf("inventory reload (%s) refused; still serving bundle %s: %s\n", trigger,
-			old.Bundle, oneLine(err))
+			old.Bundle, r.atRestart(oneLine(err)))
 		return
 	}
 	r.inventory, r.invRefused = v, ""
+	r.lastRun.refusedInventory("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	r.invSeen.Store(r.now().UnixNano())
 	r.metrics.InventoryFileRefused.Set(0)
 	if pol.Bundle == old.Bundle {

@@ -705,8 +705,8 @@ read on a timer and on `SIGHUP`, and a change is handled in four steps:
    revert does not bring them back. A quarantine a grant
    expiry brings on later is not judged at the reload (`port49 policy diff` fails on it). A refused
    file also keeps any grant it withdrew: `port49 revoke` cuts a principal off whatever the file. A
-   refused file stays on disk, and a start has no policy in force to bound against, so a restart
-   would load it unguarded: port49d's refusal line says so, redacted as its other policy lines are
+   refused file stays on disk. port49d keeps what it has in force for its next start (§10, decision 65), and where it
+   can't, a restart would load the refused file unguarded: the refusal line says which, redacted as its other policy lines are
    (§5.8). Nothing is
    half-applied. The timer is
    `broker.policy_watch_interval` (default 5s, 1s to 5m). A change it finds is loaded once
@@ -6348,6 +6348,17 @@ count. A policy refused alone for its keys is tried with the waiting inventory, 
   `port49_start_connection_changes` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
   list's ID in `inventory.allow_changes` and `SIGHUP`, and at the next start. An entry that the policy of the last run had doesn't count.
   Changes by the service's document count as at a reload.
+- **A restart doesn't take a file that port49d refused.** port49d keeps the policy and the `inventory_file` in force, byte for byte, and the
+  sha256 of the file it refused last, with the reason: `<accounting.spool_path>.last_policy.yaml`, `.last_inventory.yaml` and
+  `.last_run.json`, mode 0600, read only if its own user or root owns them and nobody else can write them. If the file on disk at a start is exactly a
+  refused one, whatever it was refused for, port49d starts with the copy. A line says which is in force, why, and how to let the other one in, and
+  `port49_policy_file_refused` or `port49_inventory_file_refused` is 1. The watch then judges the file again as any new one.
+  Any other file, one byte more included, is taken as at every start.
+- **It always starts.** A copy that is missing, isn't the one the record names, or doesn't load with today's keys and inventory isn't used. The start
+  then takes the files on disk, says why, and `port49_start_took_refused_file` is 1 until another file is taken or the next start. A copy or record
+  that can't be written is said once, and the old record is removed, so that it can't bring an older policy back.
+- `port49-broker` judges its start by the bundle last judged and keeps no such copy. The service's document isn't covered: `state_dir` has the
+  persisted one.
 - The baseline holds each key set's `secret_ref`s, the entries for keys, and the earlier keys: names, never a secret or a hash of one.
 
 **The inventory file is privilege-granting, and read as the policy file is.** Its attributes and
@@ -8176,8 +8187,8 @@ the design was silent, each the option that denies more.*
   force over the new inventory; a quarantine the inventory change causes stays decision 20's
   (task 10 review I1, M1; amended 2026-10-02). The refusal is
   printed redacted (§5.8), says to lower the bound again after a deliberate raise (it bounds
-  inventory syncs too), and says the refused file is still on disk and a restart would load it
-  unguarded: a start has no policy in force to bound against. An inventory-only reload stays
+  inventory syncs too), and says what a restart does with the refused file, which is still on
+  disk (§10, decision 65). An inventory-only reload stays
   decision 20's.
 - **The revocations file.** A start never creates it (decision 32, amended the same day), and
   `port49d init-revocations` runs once, as the directory's owner, never on a start path. On
@@ -12729,7 +12740,9 @@ and reaches every port49d in the same file. Ruling 2: an entry names the two key
 it, so one that is left behind lets nothing through and nothing has to remember that it was used. Ruling 3: port49d refuses the whole
 policy at a reload. Holding only the keys would put a policy in force that is in no file. Ruling 4: a start refuses nothing, because a
 host that reboots at night would otherwise serve nobody. Ruling 5: undoing a change needs no leave for 24 hours, also for an
-`inventory_file`: the first repair that everybody tries is to put the old file back.
+`inventory_file`: the first repair that everybody tries is to put the old file back. Ruling 6: a restart goes on with the last policy and
+inventory where the file on disk is exactly one that port49d refused. Otherwise the limit would only delay the lockout to the next
+restart, far from the edit.
 
 ## 14. Required test assertions
 

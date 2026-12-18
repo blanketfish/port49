@@ -754,7 +754,8 @@ The ID fits only that list of devices. After another edit, port49d prints a new 
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
 the other, and can print a different one.
 
-Don't restart port49d while it refuses the file. A start takes the file as it is. port49d then logs the devices, and
+After a restart, port49d goes on with the previous inventory if the file on disk is still exactly the one it refused. If the file changed
+while port49d was down, port49d takes it as it is. It then logs the devices, and
 [port49_start_connection_changes](../reference/alerts.md#port49_start_connection_changes) fires.
 
 **With `inventory.service`,** port49d checks this only when it can't rely on the service's own count. Its log line says which case

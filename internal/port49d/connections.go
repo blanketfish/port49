@@ -49,7 +49,7 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		return "", errors.New("nothing in this file applies now, so a stolen device that you remove from it stays in port49. " +
 			"Logins go on as before. The reason: " + tooMany + ". If nobody planned this, undo the edit. If it is planned, check " +
 			"the file with `port49 inventory diff`, then " + allow + ", and change the devices: their logins fail until they " +
-			"match. A port49d that starts now takes the file without this check")
+			"match. " + startsUnchecked)
 	case d.wentBack > 0:
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key they no longer "+

@@ -259,6 +259,9 @@ const (
 type PolicyConfig struct {
 	File          string
 	WatchInterval time.Duration
+	// Start is the policy to start with in place of File's, nil for File's: port49d's copy from its last run, where it
+	// refused what File still has.
+	Start []byte
 }
 
 // policyYAML is policy:, the policy a port49d with no broker admits from.

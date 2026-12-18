@@ -537,6 +537,9 @@ type Metrics struct {
 	// port49_start_connection_changes: how many devices have another shared key or transport since this start, over the limit
 	// and allowed by nobody yet (spec §10, decision 65).
 	StartConnectionChanges prometheus.Gauge
+	// port49_start_took_refused_file: 1 where this start had to take a policy or inventory file that port49d had refused,
+	// since its copy of the one before can't be used (spec §10, decision 65).
+	StartTookRefusedFile prometheus.Gauge
 	// port49_inventory_snapshot_age_seconds: how long since the inventory
 	// snapshot in force was last confirmed or loaded (spec §10) — inventory_file
 	// read and found in force, or the service confirming its document; a start
@@ -1016,6 +1019,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing."}),
 		StartConnectionChanges: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_connection_changes",
 			Help: "Devices that got another shared key, or moved between TCP and TLS, when port49d started. 0 if they are no more than inventory.max_connection_changes, or once the change is undone or allowed."}),
+		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
+			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
 			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
@@ -1138,6 +1143,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.InventoryReloads,
 		m.InventoryFileRefused,
 		m.StartConnectionChanges,
+		m.StartTookRefusedFile,
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,
