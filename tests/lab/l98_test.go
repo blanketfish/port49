@@ -132,6 +132,8 @@ type l98Env struct {
 	cells            []l98Obs
 	halted           string
 	refusedB         bool // B had a refused line
+	portLogins       int  // port49 users used since the router was deployed; each login takes a new one
+	exitShown        bool // EOS: the console's words after the first `exit` are in the note
 }
 
 func newL98Env(e *l88Env) *l98Env {
@@ -190,6 +192,16 @@ func newL98Env(e *l88Env) *l98Env {
 			e.t.Fatalf("INVALID: %v", terr)
 		}
 		topoPath := filepath.Join(dir, "l98-eos.clab.yml")
+		// The hash is a run secret before the first deploy: the session transcript carries the whole config, and the note and
+		// the evidence step both check for it.
+		if h := l98StagedHash(staged); h != "" {
+			addRunSecret(h)
+			e.n.addSecret(h)
+		} else {
+			e.t.Fatal("INVALID: the staged startup file has no hash line")
+		}
+		// Removed at the end of the run, also when it fails.
+		e.t.Cleanup(func() { _ = os.Remove(startup); _ = os.Remove(topoPath) })
 		if err := os.WriteFile(startup, staged, 0o600); err != nil {
 			e.t.Fatal(err)
 		}
@@ -207,7 +219,7 @@ func newL98Env(e *l88Env) *l98Env {
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
-		map[bool]string{true: ", G and F", false: " and Dstop"}[v.xe] + ", and the config is never saved.")
+		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is never saved.")
 	e.n.fact("Taking a router out of the inventory is tried first with port49d's default `inventory.max_removed_percent` (10): port49d refuses a reload that removes more than that share of the devices, and the lab has seven. When it refuses, the harness raises the limit to 100 in port49d's config and sends SIGHUP again, which is what a small site has to do; each refusal and each reload line is in the note. A site whose only device is the router cannot take it out at all (port49d never loads an inventory with no device), and has to stop port49d instead.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. Order D is the alternative order: %s.", len(v.lines), "servers and group; console block; enable line; login and exec lists; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
 	return v
@@ -357,6 +369,7 @@ func (v *l98Env) fresh(in bool) bool {
 	}
 	v.closePaste()
 	v.closeHeld()
+	v.portLogins = 0 // the daemon starts again with new tokens
 	v.l.down()
 	v.l.resetForRedeploy()
 	if err := v.writeConfig(false); err != nil {
@@ -581,6 +594,19 @@ func (v *l98Env) holdConsole() bool {
 
 // clearConsoleLine resets the console line from an SSH session: `clear line console 0` and its confirmation.
 func (v *l98Env) clearConsoleLine(c *cliConn) bool {
+	// An exec command: leave configuration mode first, and type it only where the exec prompt shows.
+	if !l98AtExecPrompt(v.node, c.transcript()) {
+		from := len(c.transcript())
+		if c.send("end") != nil {
+			return false
+		}
+		if _, err := c.expectFrom(from, 30*time.Second, v.node+"#"); err != nil {
+			return false
+		}
+	}
+	if !l98AtExecPrompt(v.node, c.transcript()) {
+		return false
+	}
 	from := len(c.transcript())
 	if c.send("clear line console 0") != nil {
 		return false
@@ -619,7 +645,8 @@ func (v *l98Env) resetConsole(label string, via *cliConn) bool {
 		}
 	default:
 		if !v.xe {
-			// EOS asks for the name and password in its login program and consults AAA only after the password.
+			// A waiting `login:` on EOS counts as new only because nothing in the switch's config changes between Dstop's
+			// steps, so an older prompt cannot have been decided under another config; nothing here depends on when EOS asks AAA.
 			v.resetOK = kind == "login"
 			return v.resetOK
 		}
@@ -647,6 +674,11 @@ func (v *l98Env) resetConsole(label string, via *cliConn) bool {
 	if !l98ConsoleWasReset(v.node, before, after) {
 		v.x.words(label+": the console did not show a reset", after[len(before):])
 		return false
+	}
+	if !v.xe && !v.exitShown {
+		// The run itself tells whether a login prompt after `exit` is a new login: the switch's words are kept once.
+		v.exitShown = true
+		v.x.words(label+": what the EOS console showed after `exit` (the first time)", after[len(before):])
 	}
 	v.resetOK = true
 	return true
@@ -925,10 +957,17 @@ func (v *l98Env) cellB1() {
 // accessChecks: a port49 user over SSH, retried for the window in which the router answers by itself after it failed to
 // reach port49, and on IOS XE break-glass on the console.
 func (v *l98Env) accessChecks(o *l98Obs) {
-	user := "alice01"
 	o.PortUser = "unknown"
 	deadline := time.Now().Add(l98FirstRec)
 	for {
+		// Every login is a new user with a token not used before: a token port49 has spent is refused the second time, and
+		// that would read as a refusal of a login that worked.
+		user, ok := l98PortUserFor(v.portLogins)
+		if !ok {
+			v.n.fact("the lab's nine port49 users for this router were used up before port49 recorded a command; the port49 login stays as it was last read")
+			break
+		}
+		v.portLogins++
 		tok, err := v.l.loginToken(user)
 		if err != nil {
 			v.halt("no_seed_token", err)
@@ -1269,19 +1308,28 @@ func (v *l98Env) cellG() {
 		v.add(o)
 		return
 	}
-	c.Close()
+	// This first SSH session stays open for the whole cell. It was opened before `aaa new-model`, so it is at level 15;
+	// a session opened afterwards may arrive at level 1 (no `aaa authorization exec` line), and with the default login list
+	// in force and port49d running break-glass is not let in over SSH at all. Every console reset goes through it, from the
+	// exec prompt.
+	defer c.Close()
 	wrong := v.x.wrong
-	o.Steps = append(o.Steps,
-		v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, wrong),
-		v.consoleStep("after `aaa new-model` alone, a name that is no account with a wrong password on the console", "l98-nobody", wrong))
+	if !v.resetConsole("after `aaa new-model` alone", c) {
+		o.Steps = append(o.Steps, l98Step{Label: "after `aaa new-model` alone, break-glass with a wrong password on the console", Result: "unknown"})
+		v.add(o)
+		return
+	}
+	o.Steps = append(o.Steps, v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, wrong))
+	if !v.resetConsole("after `aaa new-model` alone, a second login", c) {
+		o.Steps = append(o.Steps, l98Step{Label: "after `aaa new-model` alone, a name that is no account with a wrong password on the console", Result: "unknown"})
+		v.add(o)
+		return
+	}
+	o.Steps = append(o.Steps, v.consoleStep("after `aaa new-model` alone, a name that is no account with a wrong password on the console", "l98-nobody", wrong))
 
-	// The servers and the group, then the default login list.
-	c, err = v.open()
-	if err != nil || !v.config(c) {
-		if c != nil {
-			c.Close()
-		}
-		o.Missing = "no_session_for_the_default_login_list"
+	// The servers and the group, then the default login list, over the same session.
+	if !v.config(c) {
+		o.Missing = "no_configuration_mode_for_the_default_login_list"
 		v.add(o)
 		return
 	}
@@ -1294,20 +1342,16 @@ func (v *l98Env) cellG() {
 	}
 	v.paste(c, setup, &o)
 	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
-		c.Close()
 		o.Missing = "the_default_login_list_was_not_accepted"
 		v.add(o)
 		return
 	}
-	// Reset the console line while this session is open: with the default list in force and port49d running, break-glass
-	// is not let in over SSH any more.
+	// The line is reset from exec mode over the open session (resetConsole leaves configuration mode first).
 	if !v.resetConsole("with the default login list in force and port49d running", c) {
-		c.Close()
 		o.Steps = append(o.Steps, l98Step{Label: "with the default login list in force and port49d running, a wrong password on the console", Result: "unknown", Need: "port49_up"})
 		v.add(o)
 		return
 	}
-	c.Close()
 	stepOff := v.l.mark()
 	step := v.consoleStep("with the default login list in force and port49d running, a wrong password on the console", breakglassUser, wrong)
 	time.Sleep(l98Settle)
@@ -1316,6 +1360,11 @@ func (v *l98Env) cellG() {
 	if err := v.l.stopDaemon(); err != nil {
 		v.halt("port49d_not_controllable", err)
 		o.Missing = v.halted
+		v.add(o)
+		return
+	}
+	if !v.resetConsole("with the default login list in force and port49d stopped", c) {
+		o.Steps = append(o.Steps, l98Step{Label: "with the default login list in force and port49d stopped, a wrong password on the console", Result: "unknown", Need: "stopped"})
 		v.add(o)
 		return
 	}
@@ -1422,17 +1471,26 @@ func (v *l98Env) cellF() {
 
 // pasteOneWrite sends raw (the file with its comments) in a single write and reads what the device did with all of it.
 func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
+	pasteOff := v.l.mark()
 	from := len(c.transcript())
 	t0 := time.Now()
 	if _, err := fmt.Fprint(c.in, strings.Join(raw, "\n")+"\n"); err != nil {
 		o.Lines = []l98Line{{N: 1, Text: "the whole file in one write", Verdict: "no_answer"}}
 		return
 	}
-	// Done when the transcript ends at a prompt and has stopped growing: the console's own words, not a timer, end it.
+	// The last command of the file: the device must have echoed it, or it has not read the whole write yet.
+	lastCmd := ""
+	for i := len(raw) - 1; i >= 0 && lastCmd == ""; i-- {
+		if t := strings.TrimSpace(raw[i]); t != "" && !strings.HasPrefix(t, "!") && !strings.HasPrefix(t, "#") {
+			lastCmd = t
+		}
+	}
+	// Done when the last command has been echoed, the transcript ends at a prompt and has stopped growing: the device's own
+	// words, not a timer, end it.
 	deadline, last, still := time.Now().Add(l98OneWrite), -1, 0
 	for time.Now().Before(deadline) && still < 30 {
 		seg := c.transcript()[from:]
-		if ln := l96LastLine(seg); len(seg) == last && strings.HasPrefix(ln, v.node) && strings.HasSuffix(strings.TrimSpace(ln), "#") {
+		if ln := l96LastLine(seg); len(seg) == last && strings.Contains(seg, lastCmd) && strings.HasPrefix(ln, v.node) && strings.HasSuffix(strings.TrimSpace(ln), "#") {
 			still++
 		} else {
 			still = 0
@@ -1457,6 +1515,20 @@ func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
 		l.Said = strings.Join(refused, " / ")
 	}
 	o.Lines = []l98Line{l}
+	// Does the device ask port49 about comment lines? port49 never records the command, so it is counted: the file ends with
+	// comments after the line that turns command authorization on, and every authorize_command record in the window is one
+	// of them (that line itself is not asked about, being the one that turns it on).
+	time.Sleep(l98Settle)
+	asked, denied := 0, 0
+	for _, r := range v.recs(pasteOff) {
+		if strings.HasPrefix(r.Words, "authorize_command") {
+			asked++
+			if !strings.HasPrefix(r.Words, "authorize_command permit") {
+				denied++
+			}
+		}
+	}
+	v.n.fact(fmt.Sprintf("F, comment lines: the file has %d comment lines after its last command (the line that turns command authorization on). port49 recorded %d command authorizations in the window of the one-write paste, %d of them not permitted. A number above 0 means the device asks port49 about comment lines, and the file we ship must then end at that line.", l98TrailingComments(raw), asked, denied))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

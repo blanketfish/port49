@@ -57,3 +57,45 @@ func l98StageTopology(topo []byte, startup string) ([]byte, error) {
 	}
 	return []byte(strings.Join(lines, "\n")), nil
 }
+
+// l98PortUserFor is the port49 user for the n-th login on one deployed router (n from 0): the lab seeds alice01 to alice09
+// for each router, and each login spends its user's token, so no two logins share one. It says false when they are used up.
+func l98PortUserFor(n int) (string, bool) {
+	if n < 0 || n >= 9 {
+		return "", false
+	}
+	return fmt.Sprintf("alice%02d", n+1), true
+}
+
+// l98StagedHash is the crypt hash on the staged file's enable-password line, "" when there is none.
+func l98StagedHash(staged []byte) string {
+	for _, ln := range strings.Split(string(staged), "\n") {
+		if h, ok := strings.CutPrefix(ln, "enable password sha512 "); ok && strings.HasPrefix(h, "$6$") {
+			return h
+		}
+	}
+	return ""
+}
+
+// l98TrailingComments counts the comment lines after the last command of a file (blank lines are not counted).
+func l98TrailingComments(raw []string) int {
+	n := 0
+	for i := len(raw) - 1; i >= 0; i-- {
+		t := strings.TrimSpace(raw[i])
+		switch {
+		case t == "":
+		case strings.HasPrefix(t, "!") || strings.HasPrefix(t, "#"):
+			n++
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+// l98AtExecPrompt is whether the text ends at node's exec prompt (`xe1#`): the one place an exec command such as
+// `clear line console 0` can be typed. A configuration prompt (`xe1(config)#`) and the user prompt (`xe1>`) are not it.
+func l98AtExecPrompt(node, text string) bool {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r", ""), " \n"), "\n")
+	return strings.TrimSpace(lines[len(lines)-1]) == node+"#" || strings.HasSuffix(strings.TrimSpace(lines[len(lines)-1]), node+"#") && !strings.Contains(lines[len(lines)-1], "(")
+}

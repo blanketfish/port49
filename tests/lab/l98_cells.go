@@ -1082,12 +1082,20 @@ func l98Answer(r l98Run, g l98Grade) string {
 	}
 	switch {
 	case pass("B1"):
-		out = append(out, "Locked out partway? Take the router out of the inventory on every port49d it uses and send SIGHUP (on a site with fewer than 10 devices, raise `inventory.max_removed_percent` first; a router that is the only device cannot be taken out, so stop port49d instead), then log in with break-glass and paste the whole file again: measured (B1).")
+		out = append(out, "Locked out partway? Take the router out of the inventory and send SIGHUP, then log in with break-glass and paste the whole file again: measured (B1). Do it on every port49d the router uses. With fewer than 10 devices, raise `inventory.max_removed_percent` first. If the router is the only device, stop port49d instead.")
 	case is("B1", "NOT NEEDED"):
 		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}
 	if pass("D") {
 		out = append(out, "Order D finished with the router in the inventory from the start, a port49 user could log in, and the finished state held ("+byID["D"].How+"); where a paste can stop in it is measured separately.")
+	}
+	switch {
+	case pass("F"):
+		out = append(out, "Pasting the whole file as it ships, comments included, in one write with the router in the inventory and port49d running, in order D, finished: every line is in the configuration, a port49 user could log in and the last command worked ("+byID["F"].How+").")
+	case is("F", "FAIL"):
+		out = append(out, "Pasting the whole file in one write, with its comments, in order D, with the router in the inventory and port49d running, did not finish cleanly: "+byID["F"].How+".")
+	case is("F", l96NotMeasured):
+		out = append(out, "The one-write paste (F) is not measured ("+byID["F"].Why+").")
 	}
 	return strings.Join(out, " ")
 }

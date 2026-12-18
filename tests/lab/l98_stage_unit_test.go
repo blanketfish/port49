@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -110,5 +111,105 @@ func TestL98StagedTopologyPointsAtTheStagedFile(t *testing.T) {
 	}
 	if _, err := l98StageTopology([]byte("name: x\n"), "/p"); err == nil {
 		t.Error("a topology with no startup-config was staged")
+	}
+}
+
+// An exec command (`clear line console 0`) is typed only at the exec prompt: not in configuration mode, not at ">".
+func TestL98AtExecPrompt(t *testing.T) {
+	for text, want := range map[string]bool{
+		"xe1#": true, "show x\r\nxe1#": true, "xe1(config)#": false, "xe1(config-line)#": false, "xe1>": false,
+		"xe1(config)#end\r\nxe1#": true, "xe1#configure terminal\r\nxe1(config)#": false, "": false,
+	} {
+		if got := l98AtExecPrompt("xe1", text); got != want {
+			t.Errorf("%q: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// The note's answer has a sentence for F, and the B1 sentence says only what was measured.
+func TestL98AnswerSaysWhatFAndB1Showed(t *testing.T) {
+	lines := l98Rendered(t, "cisco_iosxe")
+	mk := func(f l98Obs) string {
+		r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in"), f}}
+		return l98Answer(r, gradeL98(r))
+	}
+	good := l98Obs{ID: "F", Platform: "iosxe", Port49d: "running", Inventory: "in", StateOK: true, Want: 1, ReadBack: "all", PortUser: "in", Console: "config", LastCmd: "worked",
+		Lines: []l98Line{{N: 1, Text: "the whole file", Verdict: "accepted"}}}
+	if got := mk(good); !strings.Contains(got, "one write") || !strings.Contains(got, "every line is in the configuration") {
+		t.Errorf("a clean F: %q", got)
+	}
+	bad := good
+	bad.ReadBack, bad.NotShown, bad.NotShownText = "missing", []int{3}, []string{"tacacs server port49-2"}
+	if got := mk(bad); !strings.Contains(got, "tacacs server port49-2") || !strings.Contains(got, "did not finish cleanly") {
+		t.Errorf("a lost line: %q", got)
+	}
+	bad = good
+	bad.Lines = []l98Line{{N: 1, Text: "the whole file", Verdict: "refused"}}
+	bad.PasteRefused = []l98Refusal{{Cmd: "ip http server", Words: "% Invalid input"}}
+	if got := mk(bad); !strings.Contains(got, "ip http server") {
+		t.Errorf("a refused command: %q", got)
+	}
+	b := linesObs("B", lines, "in")
+	b.Lines[len(b.Lines)-1].Verdict = "refused"
+	b.Lines[len(b.Lines)-1].Records = []string{"authorize_command deny command_denied"}
+	i := slices.IndexFunc(lines, func(s string) bool { return strings.HasPrefix(s, "aaa authorization commands 15 default") })
+	for j := i + 1; j < len(lines)-1; j++ {
+		b.Lines[j].Records = []string{"authorize_command permit command_permitted"}
+	}
+	b1o := linesObs("B1", lines, "out")
+	b1o.LockoutSSH, b1o.LockoutConsole = "commands_refused", "level1"
+	r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in"), b, b1o}}
+	b1 := l98Answer(r, gradeL98(r))
+	if !strings.Contains(b1, "measured (B1). Do it on every port49d the router uses.") || strings.Contains(b1, "send SIGHUP (") {
+		t.Errorf("the B1 sentence: %q", b1)
+	}
+}
+
+func TestL98TrailingComments(t *testing.T) {
+	if n := l98TrailingComments([]string{"! a", "cmd", "! b", "", "! c", "#d"}); n != 3 {
+		t.Errorf("%d", n)
+	}
+	if n := l98TrailingComments([]string{"! a", "cmd"}); n != 0 {
+		t.Errorf("%d", n)
+	}
+	// The real files: the notes quote these numbers.
+	for _, ref := range []string{"cisco_iosxe", "arista_eos"} {
+		d, err := l98OrderDWithComments(l98WithComments(t, ref))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := l98TrailingComments(d); n < 0 {
+			t.Errorf("%s: %d", ref, n)
+		}
+	}
+}
+
+// Every login takes its own port49 user: a token port49 has spent is refused the second time.
+func TestL98PortUsersAreNeverReused(t *testing.T) {
+	seen := map[string]bool{}
+	for n := 0; ; n++ {
+		u, ok := l98PortUserFor(n)
+		if !ok {
+			if n != 9 {
+				t.Errorf("ran out after %d users, the lab seeds nine", n)
+			}
+			break
+		}
+		if seen[u] {
+			t.Errorf("%s was handed out twice", u)
+		}
+		seen[u] = true
+	}
+	if _, ok := l98PortUserFor(-1); ok {
+		t.Error("a negative login count")
+	}
+}
+
+func TestL98StagedHashIsFoundAndAbsentWhenNot(t *testing.T) {
+	if h := l98StagedHash([]byte("a\nenable password sha512 $6$salt$abc\nb\n")); h != "$6$salt$abc" {
+		t.Errorf("%q", h)
+	}
+	if h := l98StagedHash([]byte("enable password sha512 " + l98HashPlaceholder + "\n")); h != "" {
+		t.Errorf("the placeholder is no hash: %q", h)
 	}
 }
