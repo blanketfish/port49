@@ -137,11 +137,12 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 // by sending a probe and waiting for it to reach the file. Packets are written
 // in the order they arrive, so a probe that is on disk means every earlier
 // packet is too. It is called both before the capture is stopped and before a
-// results note quotes the capture, and is safe to call repeatedly.
-func (l *lab) flushCapture(t *testing.T) {
+// results note quotes the capture, and is safe to call repeatedly. It says whether the file grew after the probe; most callers
+// ignore that, a caller that counts from the file does not (a file that did not grow may be short).
+func (l *lab) flushCapture(t *testing.T) bool {
 	t.Helper()
 	if l.capAbs == "" {
-		return
+		return false
 	}
 	before := pcapSize(l.capAbs)
 	deadline := time.Now().Add(15 * time.Second)
@@ -151,12 +152,13 @@ func (l *lab) flushCapture(t *testing.T) {
 			if pcapSize(l.capAbs) > before {
 				// A short settle: the probe's own RST follows its SYN.
 				time.Sleep(200 * time.Millisecond)
-				return
+				return true
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	t.Logf("WARNING: the capture %s did not grow when probed, so its tail may be short", l.capAbs)
+	return false
 }
 
 // waitCaptureLive blocks until a probe packet has reached the capture file,
