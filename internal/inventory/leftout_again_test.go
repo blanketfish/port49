@@ -67,8 +67,8 @@ func TestTheLineNamesTheNewDevices(t *testing.T) {
 	rig.src.inv = inv
 	rig.out.Reset()
 	res := rig.sync(t)
-	want := "source a: 501 devices have no address, so port49 can't serve them. 1 of them is new: zleaf-new (port49 " +
-		"inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others an address in the source"
+	want := "source a: 501 devices have no address, so port49 can't serve them. 1 of them is new: zleaf-new (port49-inventory " +
+		"sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others an address in the source"
 	if len(linesWith(rig.out.String(), want)) != 1 || !slices.Equal(res.LeftOutSummary, []string{want}) {
 		t.Fatalf("want %q in:\n%s\nsummary %q", want, rig.out, res.LeftOutSummary)
 	}
