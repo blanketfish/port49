@@ -608,9 +608,9 @@ Results notes: [L96-arista_ceos.md](https://github.com/blanketfish/port49/blob/m
 
 ### [L97](#l97): Console lines with no enable secret, and a partial paste {#l97}
 
-**Open.** The console lines [L96](#l96) measured (IOS XE candidate B, EOS candidates EC and EL), pasted badly.
+**Closed**, measured 2026-12-18. The console lines [L96](#l96) measured (IOS XE candidate B, EOS candidates EC and EL), pasted badly.
 
-No results note yet.
+Results notes: [L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md), [L97-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md), [L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md)
 
 ### [L98](#l98): The first paste onto a router with no AAA {#l98}
 

@@ -47,3 +47,5 @@
 | [L94 (open)](../../reference/lab-register.md#l94) | cisco_iosxe | Catalyst 8000V 17.18.02 | 2026-12-06 | [L94-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md) |
 | [L96 (closed)](../../reference/lab-register.md#l96) | cisco_iosxe | Catalyst 8000V 17.18.02 | 2026-12-18 | [L96-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md) |
 | [L96 (closed)](../../reference/lab-register.md#l96) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-18 | [L96-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md) |
+| [L97 (closed)](../../reference/lab-register.md#l97) | cisco_iosxe | Catalyst 8000V 17.18.02 | 2026-12-18 | [L97-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md) |
+| [L97 (closed)](../../reference/lab-register.md#l97) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-18 | [L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md) |

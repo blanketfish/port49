@@ -374,6 +374,35 @@ entries:
     env: {PORT49_LAB_REMEASURE: L96}
     timeout_minutes: 120
     notes: [tests/lab/results/L96-arista_ceos.md]
+  # TestL97 runs one image at a time. Its notes end in FAIL cells on purpose (the rejected paste orders and the routers with no
+  # enable secret are the finding); the test passes when every cell is graded as the harness expects.
+  - id: L97-iosxe
+    measured_minutes: 67.1
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: iosxe
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-cisco_iosxe.md]
+  - id: L97-iosxe1718
+    measured_minutes: 70.4
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: iosxe1718
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-cisco_iosxe-iosxe1718.md]
+  - id: L97-eos
+    measured_minutes: 10.5
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: eos
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-arista_eos.md]
   # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
   # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59
