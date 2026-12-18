@@ -135,6 +135,10 @@ type l96Env struct {
 	// routedState and routedAt are the last proof of the router using port49, reused for a cell that follows at once.
 	routedState string
 	routedAt    time.Time
+	// deadline is the test's deadline (zero without one): no cell starts within l97StopBeforeEnd of it. proofGate gives
+	// a state up when its proof failed twice in a row.
+	deadline  time.Time
+	proofGate l97ProofGate
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -255,6 +259,7 @@ func (x *l96Env) toBase() {
 	if x.cur == "base" {
 		return
 	}
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		x.daemonFailed("stopping port49d", err)
 		return
@@ -272,6 +277,7 @@ func (x *l96Env) toBase() {
 
 // toFaults restarts port49d with the fault switch (l87Daemon's steps, returning an error instead of Fatal).
 func (x *l96Env) toFaults() {
+	x.l97Forget()
 	err := x.l.stopDaemon()
 	var base string
 	if err == nil {
@@ -311,6 +317,7 @@ func (x *l96Env) toFaults() {
 }
 
 func (x *l96Env) toStopped() {
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		x.daemonFailed("stopping port49d", err)
 		return
@@ -342,6 +349,7 @@ func (x *l96Env) enter(state string) bool {
 		if x.halt != "" {
 			return false
 		}
+		x.l97Forget()
 		x.faults.set(x.t, "store_unavailable")
 		return l96Accepts()
 	case "stopped":
@@ -641,6 +649,7 @@ func (x *l96Env) openAdmin() (*cliConn, error) {
 
 // admin stops port49d, opens the admin session, runs fn, and starts port49d again on the standing config.
 func (x *l96Env) admin(fn func(c *cliConn) error) error {
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		return err
 	}
@@ -663,6 +672,7 @@ func (x *l96Env) admin(fn func(c *cliConn) error) error {
 
 // push types configuration lines. A refused line is an error. Nothing is read back here.
 func (x *l96Env) push(c *cliConn, lines ...string) error {
+	x.l97Forget()
 	_, err := l73CiscoRun(c, l73Lines(lines...), nil, false, l73ExtraMarks(l88Family(x.l.p))...)
 	return err
 }
@@ -762,6 +772,9 @@ func (x *l96Env) setLines(lines string) (accepted bool, raw string, ok bool) {
 // ---------------------------------------------------------------------------
 
 func (x *l96Env) newObs(id, lines, state, who, path string) l96Obs {
+	if x.halt == "" && l97OutOfTime(time.Now(), x.deadline) {
+		x.haltRun("out_of_time", fmt.Errorf("fewer than %d minutes remain before the test deadline, so no new cell starts; teardown runs", int(l97StopBeforeEnd.Minutes())))
+	}
 	return l96Obs{ID: id, Lines: lines, State: state, Who: who, Path: path, LineShown: x.shown,
 		Level: -1, Config: "not_tried", Enable: "not_tried"}
 }
@@ -937,25 +950,53 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 	start := time.Now()
 	tries := 0
 	for {
-		o = x.newObs(id, lines, state, who, "console")
-		o.StateOK = ok
-		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
-		// EOS under EL logs in locally too (`aaa authentication login console local`).
-		o.ConsoleLocal = x.xe || l97ConsoleLocal(lines)
+		fresh := func() {
+			o = x.newObs(id, lines, state, who, "console")
+			o.StateOK = ok
+			// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
+			// EOS under EL logs in locally too (`aaa authentication login console local`).
+			o.ConsoleLocal = x.xe || l97ConsoleLocal(lines)
+		}
+		fresh()
 		// L97: a cell the router answers by itself must show the router was using port49 at that moment, on both sides.
 		prove := x.l97Proof && o.ConsoleLocal && (state == "up" || state == "error")
+		pass := func() { x.consolePass(&o, id, lines, state, user, pw, who) }
 		if prove {
-			if !x.l97RoutedBefore(id, state) {
-				o.Missing = "router_not_proved_using_port49"
-				return o
+			x.l97Proved(id, state, &o, fresh, pass)
+			if o.Enable == "unknown" && x.enableDenied {
+				o.Enable = "command_refused"
 			}
-			o.RoutedBefore = true
+			return o
 		}
+		if pass(); o.Missing != "" {
+			return o
+		}
+		if o.Enable == "unknown" && x.enableDenied {
+			o.Enable = "command_refused"
+		}
+		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
+		tries++
+		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
+			if x.l97Proof && state != "stopped" && !o.ConsoleLocal {
+				x.n.fact(fmt.Sprintf("%s: port49's record of the login appeared: %v (%d tries, waited %d s).", id, len(o.Records) > 0, tries, int(time.Since(start).Seconds())))
+			}
+			return o
+		}
+		time.Sleep(10 * time.Second)
+	}
+}
+
+// consolePass is one pass of a local account on the console: the login, what the account can do, an enable typed once when
+// the list asks for one, and port49's records of it. It reads into o.
+func (x *l96Env) consolePass(op *l96Obs, id, lines, state, user, pw, who string) {
+	o := *op
+	defer func() { *op = o }()
+	{
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
 			o.Missing = missing
-			return o
+			return
 		}
 		o.Session, o.Arrival = session, arrival
 		if session {
@@ -983,21 +1024,6 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			con.Close()
 		}
 		o.Records = x.settle(off, user, state)
-		if prove {
-			o.RoutedAfter = x.l97RoutedAfter(id, state)
-		}
-		if o.Enable == "unknown" && x.enableDenied {
-			o.Enable = "command_refused"
-		}
-		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
-		tries++
-		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
-			if x.l97Proof && state != "stopped" && !o.ConsoleLocal {
-				x.n.fact(fmt.Sprintf("%s: port49's record of the login appeared: %v (%d tries, waited %d s).", id, len(o.Records) > 0, tries, int(time.Since(start).Seconds())))
-			}
-			return o
-		}
-		time.Sleep(10 * time.Second)
 	}
 }
 
@@ -1089,6 +1115,9 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 	}
 	x.l.flushCapture(x.t)
 	x.n.fact(fmt.Sprintf("%s, the wire during the enable (headers only): %s", id, x.say(l88Wire(x.l, t0.Add(-time.Second), time.Now()))))
+	if x.l97Proof && state == "error" {
+		x.n.fact(fmt.Sprintf("%s: the level (%d) was read BEFORE `enable` was typed, while port49 still answered; the fault switch was turned to ERROR when the password prompt appeared, so the level after the enable is the one that shows what the ERROR allowed.", id, o.Level))
+	}
 	return o
 }
 
@@ -1368,22 +1397,24 @@ func (x *l96Env) candidates() {
 	x.candMissing = ""
 }
 
+// readCmd types a show command and returns its answer. Each answer is waited for to a prompt that has stood still: a
+// pty redraws the prompt while the command is echoed, and a wait for the prompt alone returns before the lines.
+func (x *l96Env) readCmd(c *cliConn, cmd string) (string, error) {
+	from := len(c.transcript())
+	if err := c.send(cmd); err != nil {
+		return "", err
+	}
+	kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second)
+	if kind != "#" && kind != ">" {
+		return "", fmt.Errorf("%q did not end at a prompt within 60s", cmd)
+	}
+	return tail, nil
+}
+
 // candidateReadback is the lines a candidate changes, read from the device: the console line's block and the
 // AAA authorization lines.
 func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
-	// Each answer is waited for to a prompt that has stood still: a pty redraws the prompt while the command is
-	// echoed, and a wait for the prompt alone returns before the lines.
-	run := func(cmd string) (string, error) {
-		from := len(c.transcript())
-		if err := c.send(cmd); err != nil {
-			return "", err
-		}
-		kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second)
-		if kind != "#" && kind != ">" {
-			return "", fmt.Errorf("%q did not end at a prompt within 60s", cmd)
-		}
-		return tail, nil
-	}
+	run := func(cmd string) (string, error) { return x.readCmd(c, cmd) }
 	if !x.xe {
 		// EOS: the candidates are AAA lines, authorization (ES) and authentication (EC, EL).
 		return run("show running-config | include aaa")

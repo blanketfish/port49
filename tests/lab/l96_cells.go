@@ -403,7 +403,7 @@ func l96ConsoleLoginResult(node, tail string) string {
 			return "refused"
 		}
 	case "login":
-		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid", "port49: authentication failed"} {
+		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid", "port49: authentication failed", "port49: store unavailable"} {
 			if strings.Contains(tail, w) {
 				return "refused"
 			}

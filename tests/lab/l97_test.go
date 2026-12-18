@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"slices"
@@ -64,6 +66,9 @@ func TestL97(t *testing.T) {
 func l97Cells(e *l88Env) {
 	x := newL96Env(e)
 	x.sessionRecords, x.l97Proof = true, true
+	if d, ok := e.t.Deadline(); ok {
+		x.deadline = d // no cell starts within l97StopBeforeEnd of it (run with -timeout 170m; make lab-l97 does)
+	}
 	defer x.l97ReadBack() // registered first, so it runs after teardown
 	defer x.teardown()
 	stopCap := e.l.capture(e.t, l97CaptureName(x.sel))
@@ -269,35 +274,37 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 	start := time.Now()
 	tries := 0
 	for {
-		o = x.newObs(id, lines, state, who, "console")
-		o.StateOK = ok
 		// A login the console answers by itself needs no record from port49; the others do, and are tried again until
 		// port49 saw the device ask (the router may answer locally for 30 to 39 s after a stop, L88).
-		o.ConsoleLocal = l97ArriveLocal(id)
-		prove := o.ConsoleLocal && (state == "up" || state == "error")
-		if prove {
-			if !x.l97RoutedBefore(id, state) {
-				o.Missing = "router_not_proved_using_port49"
-				return o
-			}
-			o.RoutedBefore = true
+		fresh := func() {
+			o = x.newObs(id, lines, state, who, "console")
+			o.StateOK = ok
+			o.ConsoleLocal = l97ArriveLocal(id)
 		}
-		off := x.l.mark()
-		con, arrival, session, miss := x.consoleLogin(user, pw, &off)
-		if miss != "" {
-			o.Missing = miss
+		fresh()
+		prove := o.ConsoleLocal && (state == "up" || state == "error")
+		pass := func() {
+			off := x.l.mark()
+			con, arrival, session, miss := x.consoleLogin(user, pw, &off)
+			if miss != "" {
+				o.Missing = miss
+				return
+			}
+			o.Session, o.Arrival = session, arrival
+			if session {
+				x.look(con, &o)
+				x.logout(con)
+			} else {
+				con.Close()
+			}
+			o.Records = x.settle(off, user, state)
+		}
+		if prove {
+			x.l97Proved(id, state, &o, fresh, pass)
 			return o
 		}
-		o.Session, o.Arrival = session, arrival
-		if session {
-			x.look(con, &o)
-			x.logout(con)
-		} else {
-			con.Close()
-		}
-		o.Records = x.settle(off, user, state)
-		if prove {
-			o.RoutedAfter = x.l97RoutedAfter(id, state)
+		if pass(); o.Missing != "" {
+			return o
 		}
 		tries++
 		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
@@ -615,7 +622,7 @@ func (x *l96Env) l97FreshOn() {
 
 // l97ProveNoSecret reads the running config for an enable secret. The answer holds a hash if one is set, so it is
 // parsed and thrown away: only the verdict is kept, and an error is reported without the device's words.
-func (x *l96Env) l97ProveNoSecret() (absent bool, why string) {
+func (x *l96Env) l97ProveNoSecret(when string) (absent bool, why string) {
 	x.curID = "n0"
 	var raw string
 	err := x.admin(func(c *cliConn) error {
@@ -628,7 +635,7 @@ func (x *l96Env) l97ProveNoSecret() (absent bool, why string) {
 		return false, "admin_path_lost"
 	}
 	absent, why = l97SecretAbsent(raw)
-	x.n.fact(fmt.Sprintf("n0: the running config was read for an enable secret before any cell, and the answer was not kept: no enable secret or password line and a hostname line present: %v%s.", absent, orWhy(why)))
+	x.n.fact(fmt.Sprintf("n0: the running config was read for an enable secret %s, and the answer was not kept: no enable secret or password line and a hostname line present: %v%s.", when, absent, orWhy(why)))
 	return absent, why
 }
 
@@ -690,11 +697,23 @@ func (x *l96Env) l97EOS() l97Run {
 		run.AbsentWhy = x.halt
 		return run
 	}
-	absent, why := x.l97ProveNoSecret()
+	absent, why := x.l97ProveNoSecret("before any cell")
 	run.SecretAbsent, run.AbsentWhy = absent, why
 	if !absent {
 		// Nothing more is run: with a secret present the cells would say nothing about the missing-secret case, and
 		// the control would replace the secret the lab had.
+		return run
+	}
+	// The device starts as the shipped reference leaves it: its enable list, no console candidate line, no level-1 account.
+	raw, users, err := x.l97ReadDevice()
+	ok, swhy := false, "readback_failed"
+	if err == nil {
+		ok, swhy = l97EOSRestored(raw, users, l96EnableLine(x.sel, "old"), l88DenyUser)
+	}
+	x.n.fact(fmt.Sprintf("n0: before any cell the AAA lines and the usernames were read back (the answers are not kept): the enable list is the shipped one, no console candidate's line is on the device and the level-1 account is not: %v%s.", ok, orWhy(swhy)))
+	if !ok {
+		x.haltRun("start_state_not_clean", fmt.Errorf("the device did not start as the shipped reference leaves it (%s): redeploy it", swhy))
+		run.AbsentWhy = x.halt
 		return run
 	}
 	x.helpFor([]string{"aaa authentication enable console ", "aaa authentication login console ", "aaa authorization policy ", "aaa authorization commands ", "enable "})
@@ -759,6 +778,13 @@ func (x *l96Env) l97EOS() l97Run {
 				cells = append(cells,
 					x.cellConsole("k-bg", "new+EL", "stopped", breakglassUser, breakglassPassword, "breakglass"),
 					x.cellConsole("k-low", "new+EL", "stopped", l88DenyUser, x.pw, "low"))
+				// The setup the EOS file tells operators to use (EL with the enable password set), with port49 up and with its
+				// store down. The router answers by itself, so each cell is proved on both sides (k-*-up, k-*-error).
+				for _, st := range []string{"up", "error"} {
+					cells = append(cells,
+						x.cellConsole("k-bg-"+st, "new+EL", st, breakglassUser, breakglassPassword, "breakglass"),
+						x.cellConsole("k-low-"+st, "new+EL", st, l88DenyUser, x.pw, "low"))
+				}
 				x.l97SanitizedFact()
 			}
 			x.l97Revert("EL")
@@ -942,23 +968,13 @@ func (x *l96Env) l97XEPreflight() bool {
 		return false
 	}
 	x.curID = "n0"
-	var raw string
-	err := x.admin(func(c *cliConn) error {
-		r, err := x.candidateReadback(c)
-		raw = r
-		return err
-	})
+	raw, users, err := x.l97ReadDevice()
 	if err != nil {
 		x.haltRun("admin_path_lost", fmt.Errorf("the start-state readback failed (its words are not kept)"))
 		return false
 	}
-	ok, why := l97XEStartClean(raw)
-	if ok {
-		if shown, _ := l96ReadLine(l96EnableLine(x.sel, "old"), raw); !shown {
-			ok, why = false, "enable_list_not_the_shipped_one"
-		}
-	}
-	x.n.fact(fmt.Sprintf("n0: before any cell the device was read back: the console login list and `login authentication CONSOLE` are on it and none of the console block's lines is: %v%s.", ok, orWhy(why)))
+	ok, why := l97XERestored(raw, users, x.sel)
+	x.n.fact(fmt.Sprintf("n0: before any cell the device was read back: the console login list and `login authentication CONSOLE` are on it, none of the console block's lines is, the enable list is the shipped one and the level-1 account is not on the device: %v%s.", ok, orWhy(why)))
 	if !ok {
 		x.haltRun("start_state_not_clean", fmt.Errorf("the device did not start as the earlier reference leaves it (%s): redeploy it", why))
 	}
@@ -974,76 +990,141 @@ func (x *l96Env) l97ReadBack() {
 	}
 	x.curID = "teardown"
 	if x.xe {
-		var raw string
-		err := x.admin(func(c *cliConn) error {
-			r, err := x.candidateReadback(c)
-			raw = r
-			return err
-		})
+		raw, users, err := x.l97ReadDevice()
 		ok, why := false, "readback_failed"
 		if err == nil {
-			ok, why = l97XEStartClean(raw)
-			if shown, _ := l96ReadLine(l96EnableLine(x.sel, "old"), raw); ok && !shown {
-				ok, why = false, "enable_list_not_the_shipped_one"
-			}
+			ok, why = l97XERestored(raw, users, x.sel)
 		}
 		if !ok {
 			x.n.fact("teardown read-back: the device is NOT restored (" + why + "); redeploy it before the next run.")
 			x.t.Errorf("INVALID: L97 teardown read-back: the device is not restored (%s); redeploy it", why)
 			return
 		}
-		x.n.fact("teardown read-back: the console login list and `login authentication CONSOLE` are on the device and none of the console block's lines is: the device is restored.")
+		x.n.fact("teardown read-back: the console login list and `login authentication CONSOLE` are on the device, none of the console block's lines is, the enable list is the shipped one and the level-1 account is gone: the device is restored.")
 		return
 	}
-	absent, why := x.l97ProveNoSecret()
-	var raw string
-	err := x.admin(func(c *cliConn) error {
-		r, err := x.candidateReadback(c)
-		raw = r
-		return err
-	})
-	clean := err == nil
-	for _, id := range []string{"EL", "EC", "EV", "ELG", "ELA"} {
-		if _, none := l96CandidatePresent(id, raw); !none {
-			clean = false
-		}
+	absent, why := x.l97ProveNoSecret("after teardown")
+	raw, users, err := x.l97ReadDevice()
+	ok, rwhy := false, "readback_failed"
+	if err == nil {
+		ok, rwhy = l97EOSRestored(raw, users, l96EnableLine(x.sel, "old"), l88DenyUser)
 	}
-	if !absent || !clean {
-		x.n.fact(fmt.Sprintf("teardown read-back: the device is NOT restored (enable secret absent: %v%s; console candidates gone: %v); redeploy it.", absent, orWhy(why), clean))
+	if !absent || !ok {
+		x.n.fact(fmt.Sprintf("teardown read-back: the device is NOT restored (enable secret absent: %v%s; enable list, console lines and level-1 account as shipped: %v%s); redeploy it.", absent, orWhy(why), ok, orWhy(rwhy)))
 		x.t.Errorf("INVALID: L97 teardown read-back: the device is not restored; redeploy it")
 		return
 	}
-	x.n.fact("teardown read-back: no enable secret or password line and none of the console candidates' lines are on the device: the device is restored.")
+	x.n.fact("teardown read-back: no enable secret or password line is on the device, the enable list is the shipped one, none of the console candidates' lines is and the level-1 account is gone: the device is restored.")
 }
 
-// l97Routed shows the router is using port49 right now, in up or error: an SSH login of a port49 user, tried again every
-// 10 s on the same token until port49 records the answer for the state, within l96SeenWithin. The router may answer
-// locally for 30 to 39 s after port49d restarts (L88), so a local console cell is only evidence while it is not doing
-// that. tries and waited go in the note.
+// l97ReadDevice reads the AAA lines (candidateReadback) and the usernames, in one admin session. The answers may hold a
+// hash, so the caller keeps a verdict and never the text.
+func (x *l96Env) l97ReadDevice() (aaa, users string, err error) {
+	err = x.admin(func(c *cliConn) error {
+		var rerr error
+		if aaa, rerr = x.candidateReadback(c); rerr != nil {
+			return rerr
+		}
+		users, rerr = x.readCmd(c, "show running-config | include ^username")
+		return rerr
+	})
+	return aaa, users, err
+}
+
+// l97XERestored is l97EOSRestored for IOS XE: the console login lines are on the device, none of the console block's is,
+// the enable list is the shipped one and the level-1 account is gone.
+func l97XERestored(aaa, users, sel string) (ok bool, why string) {
+	if ok, why = l97XEStartClean(aaa); !ok {
+		return false, why
+	}
+	if shown, _ := l96ReadLine(l96EnableLine(sel, "old"), aaa); !shown {
+		return false, "enable_list_not_the_shipped_one"
+	}
+	if !strings.Contains(l96Clean(users), "username ") {
+		return false, "no_answer"
+	}
+	if l97HasAccount(users, l88DenyUser) {
+		return false, "level1_account_left"
+	}
+	return true, ""
+}
+
+// l97ProbeUser is the made-up username the proof logs in as. No account, token or context exists for it.
+const l97ProbeUser = "l97-probe"
+
+// l97Probe is the proof's login: an SSH login of l97ProbeUser with a wrong password made at run time. It spends no token
+// from the seeded pool. port49 answers token_not_found when it is up and store_unavailable when its store is down, and
+// either answer proves the router asked port49. Neither is a strike: port49d counts only malformed packets and
+// declined connections against a source, and the lab sets no login block on the router.
+type l97Probe struct {
+	x           *l96Env
+	state, user string
+	pw          string
+}
+
+func (p *l97Probe) Try() bool {
+	x := p.x
+	off := x.l.mark()
+	cc, _, _, err := x.sshOpen(p.user, p.pw)
+	if err == nil {
+		cc.Close()
+	}
+	recs := x.l.waitForRecords(off, 12*time.Second, func(rs []map[string]any) bool { return len(x.records(rs, p.user)) > 0 })
+	return l97ProbeRecordsOK(p.state, x.records(recs, p.user))
+}
+func (p *l97Probe) Now() time.Time        { return time.Now() }
+func (p *l97Probe) Sleep(d time.Duration) { time.Sleep(d) }
+
+// l97Routed shows the router is using port49 right now, in up or error: the probe login, tried again every 10 s until
+// port49 records the answer for the state, within l96SeenWithin. The router may answer locally for 30 to 39 s after
+// port49d restarts (L88), so a local console cell is only evidence while it is not doing that. tries and waited go in
+// the note.
 func (x *l96Env) l97Routed(state string) (ok bool, tries int, waited time.Duration) {
 	if state != "up" && state != "error" {
 		return true, 0, 0
 	}
 	start := time.Now()
-	user, secret := x.l.nextLogin(x.t)
-	x.n.addSecret(secret)
-	addRunSecret(secret)
-	for {
-		tries++
-		off := x.l.mark()
-		cc, _, _, err := x.sshOpen(user, secret)
-		if err == nil {
-			cc.Close()
+	b := make([]byte, 6)
+	if _, err := rand.Read(b); err != nil {
+		x.t.Fatalf("no random bytes for the proof login: %v", err)
+	}
+	pw := hex.EncodeToString(b) // 12 characters: not token-shaped, so port49 answers token_not_found, not device_mismatch
+	x.n.addSecret(pw)
+	addRunSecret(pw)
+	ok, tries = l97ProofLoop(&l97Probe{x: x, state: state, user: l97ProbeUser, pw: pw}, l96SeenWithin, 10*time.Second)
+	return ok, tries, time.Since(start)
+}
+
+// l97Forget drops the saved proof: the daemon, the fault switch or the device's config changed, so it no longer stands.
+func (x *l96Env) l97Forget() { x.routedState, x.routedAt = "", time.Time{} }
+
+// l97Proved runs one local console cell between its two proofs. fresh makes a clean observation, run does the console
+// pass into it. A failed after-proof throws the pass away and does the cell again, up to l97MaxRedos times; the number
+// of redos goes in the note. A pass that ends with o.Missing set needs no after-proof.
+func (x *l96Env) l97Proved(id, state string, o *l96Obs, fresh, run func()) {
+	s := &l97FuncCell{now: time.Now, run: run,
+		before: func() bool {
+			fresh()
+			o.RoutedBefore = x.l97RoutedBefore(id, state)
+			return o.RoutedBefore
+		},
+		after: func() bool {
+			if o.Missing != "" {
+				return true
+			}
+			o.RoutedAfter = x.l97RoutedAfter(id, state)
+			return o.RoutedAfter
+		}}
+	r := l97ProvedCellRun(s, x.deadline)
+	if r.Redos > 0 {
+		x.n.fact(fmt.Sprintf("%s: the proof after the console pass failed %d time(s), so the whole cell was done again (%d redo(s) allowed).", id, r.Redos, l97MaxRedos))
+	}
+	if r.Missing != "" {
+		if r.Missing == "out_of_time" {
+			x.haltRun("out_of_time", fmt.Errorf("fewer than %d minutes remain before the test deadline", int(l97StopBeforeEnd.Minutes())))
 		}
-		recs := x.l.waitForRecords(off, 12*time.Second, func(rs []map[string]any) bool { return len(x.records(rs, user)) > 0 })
-		rs := x.records(recs, user)
-		if len(rs) > 0 && l96StateProved(l96Obs{StateOK: true, State: state, Records: rs}) {
-			return true, tries, time.Since(start)
-		}
-		if time.Since(start) > l96SeenWithin {
-			return false, tries, time.Since(start)
-		}
-		time.Sleep(10 * time.Second)
+		fresh()
+		o.Missing = r.Missing
 	}
 }
 
@@ -1060,8 +1141,14 @@ func (x *l96Env) l97RoutedBefore(id, state string) bool {
 func (x *l96Env) l97RoutedAfter(id, state string) bool { return x.l97RoutedNow(id, state, "after") }
 
 func (x *l96Env) l97RoutedNow(id, state, side string) bool {
+	if x.proofGate.Blocked(state) {
+		x.n.fact(fmt.Sprintf("%s: no proof tried %s this cell: the proof for the state `%s` failed %d times in a row, so the state is given up and its cells are NOT MEASURED.", id, side, state, l97GiveUpAfterMiss))
+		x.routedState = ""
+		return false
+	}
 	ok, tries, waited := x.l97Routed(state)
-	x.n.fact(fmt.Sprintf("%s: port49 drew a record of an SSH login %s this cell, showing the router was using port49 for the state `%s`: %v (%d tries, waited %d s).", id, side, state, ok, tries, int(waited.Seconds())))
+	x.n.fact(fmt.Sprintf("%s: port49 drew a record of a login of a made-up user with a wrong password %s this cell, showing the router was using port49 for the state `%s`: %v (%d tries, waited %d s).", id, side, state, ok, tries, int(waited.Seconds())))
+	x.proofGate.Record(state, ok)
 	if ok {
 		x.routedState, x.routedAt = state, time.Now()
 	} else {

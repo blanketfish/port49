@@ -380,7 +380,7 @@ lab-l96: build
 # per run (cEOS has no console): make lab-l97 PLATFORM=eos|iosxe|iosxe1718
 lab-l97: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l97 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL97$$' -count=1 -v -timeout 120m
+	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL97$$' -count=1 -v -timeout 170m
 
 lab-oxidized:
 	@set -e; \

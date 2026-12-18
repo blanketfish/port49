@@ -393,16 +393,26 @@ func l97LevelWords(l int) string {
 // (a wrong secret is typed by the level-1 account and must be refused). It does not need the control to grade itself.
 func gradeL97Control(o l96Obs) l96Cell {
 	c := l96Cell{ID: o.ID}
+	if o.Missing == "" && o.ConsoleLocal && (o.State == "up" || o.State == "error") {
+		// The k-*-up and k-*-error cells: the router answers by itself, so the router must be shown using port49 on both sides.
+		switch {
+		case len(o.Records) > 0:
+			o.Missing = "port49_record_on_a_local_cell"
+		case !o.RoutedBefore || !o.RoutedAfter:
+			o.Missing = "router_not_proved_using_port49"
+		}
+	}
 	if o.Missing != "" || !l96StateProved(o) || !o.Session {
 		c.Outcome, c.Why = l96NotMeasured, orDefault(o.Missing, "no_session_or_state_not_proved")
 		return c
 	}
+	bg, low := strings.HasPrefix(o.ID, "k-bg"), strings.HasPrefix(o.ID, "k-low")
 	switch {
-	case o.ID == "k-bg" && o.Enable == "raised":
+	case bg && o.Enable == "raised":
 		c.Outcome, c.How = "PASS", "the run's secret raised `enable` for break-glass on the console"
-	case o.ID == "k-low" && o.Enable == "refused":
+	case low && o.Enable == "refused":
 		c.Outcome, c.How = "PASS", "a wrong secret was refused for the level-1 account"
-	case o.ID == "k-low" && o.Enable == "raised":
+	case low && o.Enable == "raised":
 		c.Outcome, c.How = "FAIL", "a wrong secret raised `enable` for the level-1 account"
 	case o.Enable == "raised" || o.Enable == "refused":
 		c.Outcome, c.How = "FAIL", "the control did not behave as expected: enable "+o.Enable
@@ -1012,7 +1022,7 @@ func l97Has(raw string, lines []string) (all, none bool) {
 // l97RefusalWords is true when s holds words the device or port49 uses to refuse a session or a command.
 func l97RefusalWords(s string) bool {
 	s = l96Clean(s)
-	for _, w := range []string{"not authenticated by port49", "% Authorization failed", "Authorization denied", "% Authentication failed", "port49: authentication failed"} {
+	for _, w := range []string{"not authenticated by port49", "% Authorization failed", "Authorization denied", "% Authentication failed", "port49: authentication failed", "port49: store unavailable"} {
 		if strings.Contains(s, w) {
 			return true
 		}
@@ -1237,4 +1247,36 @@ func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
 		return fail("the session opened and every command is refused")
 	}
 	return nm("level_not_read")
+}
+
+// l97HasAccount is true when the answer to `show running-config | include ^username` holds a line for user.
+func l97HasAccount(raw, user string) bool {
+	for _, ln := range strings.Split(l96Clean(raw), "\n") {
+		if f := strings.Fields(ln); len(f) >= 2 && f[0] == "username" && f[1] == user {
+			return true
+		}
+	}
+	return false
+}
+
+// l97EOSRestored reads an EOS device back after the run, or before it: aaa is the answer to `show running-config |
+// include aaa`, users the answer to `... | include ^username`, shipped the enable line the device starts with. It is
+// restored when the enable list is that line, none of the console candidates' lines is on it and the level-1 account is
+// gone. The answers hold a hash (the account's secret), so only the verdict is kept.
+func l97EOSRestored(aaa, users, shipped, user string) (ok bool, why string) {
+	if strings.TrimSpace(l96Clean(aaa)) == "" || !strings.Contains(l96Clean(users), "username ") {
+		return false, "no_answer"
+	}
+	if shown, _ := l96ReadLine(shipped, aaa); !shown {
+		return false, "enable_list_not_the_shipped_one"
+	}
+	for _, id := range []string{"EL", "EC", "EV", "ELG", "ELA"} {
+		if _, none := l96CandidatePresent(id, aaa); !none {
+			return false, "console_lines_left"
+		}
+	}
+	if l97HasAccount(users, user) {
+		return false, "level1_account_left"
+	}
+	return true, ""
 }

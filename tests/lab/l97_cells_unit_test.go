@@ -1642,3 +1642,107 @@ func TestGradeL97EnableLastCells(t *testing.T) {
 		t.Fatalf("enable-last sentence: %q", g.EnableLast)
 	}
 }
+
+// With the store down port49 answers "port49: store unavailable" and IOS XE asks for the username again: a refused login,
+// in the console reader and in the refusal words. Bare silence stays unclassified.
+func TestL96ConsoleLoginResultReadsStoreUnavailableAsRefused(t *testing.T) {
+	const words = "\r\nport49: store unavailable\r\n\r\nUsername: "
+	if got := l96ConsoleLoginResult("xe1", words); got != "refused" {
+		t.Fatalf("store unavailable and a new username prompt: %q", got)
+	}
+	if got := l96ConsoleLoginResult("xe1", "\r\nport49: store unavailable\r\n"); got != "" {
+		t.Fatalf("the words and no prompt: %q", got)
+	}
+	if got := l96ConsoleLoginResult("xe1", "\r\nUsername: "); got != "" {
+		t.Fatalf("a bare prompt: %q", got)
+	}
+	if !l97RefusalWords(words) {
+		t.Fatal("store unavailable is a refusal word")
+	}
+}
+
+// The control in up and error: EL with the enable password set, which is the setup the EOS file tells operators to use.
+// The router answers by itself, so a cell counts only with the router proved using port49 on both sides.
+func TestGradeL97ControlInUpAndError(t *testing.T) {
+	obs := func(id, state, enable string, before, after bool, recs ...string) l96Obs {
+		return l96Obs{ID: id, State: state, Session: true, StateOK: true, ConsoleLocal: true, Enable: enable,
+			RoutedBefore: before, RoutedAfter: after, Records: recs}
+	}
+	cases := []struct {
+		o    l96Obs
+		want string
+	}{
+		{obs("k-bg-up", "up", "raised", true, true), "PASS"},
+		{obs("k-low-up", "up", "refused", true, true), "PASS"},
+		{obs("k-bg-error", "error", "raised", true, true), "PASS"},
+		{obs("k-low-error", "error", "refused", true, true), "PASS"},
+		{obs("k-low-error", "error", "raised", true, true), "FAIL"},
+		{obs("k-bg-up", "up", "refused", true, true), "FAIL"},
+		{obs("k-bg-up", "up", "raised", false, true), l96NotMeasured},
+		{obs("k-low-error", "error", "refused", true, false), l96NotMeasured},
+		{obs("k-bg-up", "up", "raised", true, true, "deny token_not_found"), l96NotMeasured},
+	}
+	for _, tc := range cases {
+		if got := gradeL97Control(tc.o).Outcome; got != tc.want {
+			t.Errorf("%s %s enable %s proof %v/%v records %v: %s, want %s", tc.o.ID, tc.o.State, tc.o.Enable, tc.o.RoutedBefore, tc.o.RoutedAfter, tc.o.Records, got, tc.want)
+		}
+	}
+}
+
+func TestL97HasAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw string
+		want      bool
+	}{
+		{"on the device", "username l88deny privilege 1 secret sha512 xxxx\r\nusername other secret x\r\n", true},
+		{"not on the device", "username other secret x\r\nusername l88denyish secret y\r\n", false},
+		{"no answer", "", false},
+	} {
+		if got := l97HasAccount(tc.raw, "l88deny"); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}
+
+// What the note may call restored on EOS: the enable list is the shipped one, no console candidate line is left and the
+// level-1 account is gone.
+func TestL97EOSRestored(t *testing.T) {
+	const shipped = "aaa authentication enable default group port49 local"
+	acct := "username other secret x\r\n"
+	for _, tc := range []struct {
+		name, aaa, users, why string
+	}{
+		{"restored", shipped + "\r\naaa authentication login default group port49 local\r\n", acct, ""},
+		{"no answer", "", acct, "no_answer"},
+		{"enable list is NEW", "aaa authentication enable default group port49\r\n", acct, "enable_list_not_the_shipped_one"},
+		{"candidate left", shipped + "\r\naaa authentication login console local\r\n", acct, "console_lines_left"},
+		{"account left", shipped + "\r\n", acct + "username l88deny privilege 1 secret x\r\n", "level1_account_left"},
+		{"account list not read", shipped + "\r\n", "", "no_answer"},
+	} {
+		ok, why := l97EOSRestored(tc.aaa, tc.users, shipped, "l88deny")
+		if ok != (tc.why == "") || why != tc.why {
+			t.Errorf("%s: ok=%v why=%q, want why %q", tc.name, ok, why, tc.why)
+		}
+	}
+}
+
+// What the note may call restored on IOS XE: the start state of the console lines, the shipped enable list, and no level-1
+// account.
+func TestL97XERestored(t *testing.T) {
+	good := "line con 0\r\n login authentication CONSOLE\r\naaa authentication login CONSOLE local\r\naaa authentication enable default group port49 enable\r\n"
+	users := "username other secret x\r\n"
+	if ok, why := l97XERestored(good, users, "iosxe"); !ok {
+		t.Fatalf("the shipped state: %s", why)
+	}
+	for name, tc := range map[string]struct{ aaa, users, why string }{
+		"enable list NEW":    {strings.Replace(good, "group port49 enable", "group port49", 1), users, "enable_list_not_the_shipped_one"},
+		"no enable list":     {strings.Replace(good, "aaa authentication enable default group port49 enable\r\n", "", 1), users, "enable_list_not_the_shipped_one"},
+		"block line left":    {good + "aaa authorization console\r\n", users, "console_block_lines_present"},
+		"account left":       {good, users + "username l88deny privilege 1 secret x\r\n", "level1_account_left"},
+		"usernames not read": {good, "", "no_answer"},
+	} {
+		if ok, why := l97XERestored(tc.aaa, tc.users, "iosxe"); ok || why != tc.why {
+			t.Errorf("%s: ok=%v why=%q, want %q", name, ok, why, tc.why)
+		}
+	}
+}
