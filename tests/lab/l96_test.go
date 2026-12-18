@@ -41,6 +41,17 @@ var l96Notes = map[string]string{
 	"ceos436":   "L96-arista_ceos.md",
 }
 
+// l96CaptureName is the capture's name before the platform: capture() adds "-<platform>.pcap". The evidence file
+// and the note's Capture: line take it from there.
+// An opt-in image shares its platform's name with the default row's (iosxe1718 and iosxe are both cisco_iosxe), so
+// it carries its selector, as L88's capName does; the default platforms keep the committed names.
+func l96CaptureName(sel string) string {
+	if optInPlatforms[sel] {
+		return "L96-" + sel
+	}
+	return "L96"
+}
+
 const (
 	l96SeenWithin = 5 * time.Minute // an "up" cell's limit for port49 to log the attempt (IOS XE's 30 to 39 s window)
 	l96Step       = 45 * time.Second
@@ -169,7 +180,7 @@ func l96Cells(e *l88Env) {
 	}
 
 	defer x.teardown()
-	stopCap := e.l.capture(e.t, "L96")
+	stopCap := e.l.capture(e.t, l96CaptureName(x.sel))
 	e.n.capture(e.l.evidencePath)
 	defer stopCap()
 
