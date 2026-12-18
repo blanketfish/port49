@@ -1192,15 +1192,15 @@ port49_start_took_refused_file == 1
 
 ### port49_start_took_unchecked_inventory {#port49_start_took_unchecked_inventory}
 
-**Severity:** ticket. **For:** 5m.
+**Severity:** ticket. **For:** none.
 
-port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. The alert ends at the next start.
+port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem.
 
 ```promql
 port49_start_took_unchecked_inventory == 1
 ```
 
-**Why this threshold:** It is rare: the saved inventory of the last run must be missing or unusable. A first installation never raises it.
+**Why this threshold:** The next start ends the alert and not the problem, so it fires at once. It is rare: the saved inventory of the last run must be missing or unusable. A first installation never raises it.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
