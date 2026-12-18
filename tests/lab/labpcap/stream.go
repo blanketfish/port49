@@ -74,6 +74,10 @@ type Stream struct {
 func (s *Stream) add(seq uint32, rec, payloadOff int, payload []byte) {
 	if !s.started {
 		s.started, s.baseSeq = true, seq
+		if s.hasSyn {
+			// The stream starts one past the SYN, so a segment seen first is not taken for the start.
+			s.baseSeq = s.synSeq + 1
+		}
 	}
 	off := int(int32(seq - s.baseSeq))
 	s.Segments = append(s.Segments, Segment{
@@ -83,6 +87,9 @@ func (s *Stream) add(seq uint32, rec, payloadOff int, payload []byte) {
 		return
 	}
 	switch {
+	case off < 0:
+		// Before the stream's start: nothing would frame it, so nothing would overwrite it.
+		s.Gap = true
 	case off == len(s.Payload):
 		s.Payload = append(s.Payload, payload...)
 	case off < len(s.Payload):

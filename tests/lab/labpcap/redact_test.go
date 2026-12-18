@@ -229,6 +229,61 @@ func TestRedactRefusesASequenceGap(t *testing.T) {
 	}
 }
 
+// reorderedLogins is two logins on one connection, the second one's segment first. Its sequence number is the higher
+// one; the first login's segment, with the lower one, arrives after it. Whatever the first segment held was never
+// framed, so nothing would have overwritten it.
+func reorderedLogins(withSyn bool, syn uint32) []byte {
+	s := newSynth()
+	c1 := wire.AuthenContinue{UserMsg: []byte(synthToken)}
+	c2 := wire.AuthenContinue{UserMsg: []byte(synthToken2)}
+	p1 := tacacs(0x71111111, wire.TypeAuthen, 3, c1.Encode())
+	p2 := tacacs(0x72222222, wire.TypeAuthen, 3, c2.Encode())
+	if withSyn {
+		s.segment(synthDevice, synthServer, 50008, Port, syn, flagSYN, nil, false)
+	}
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1+uint32(len(p1)), flagACK, p2, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1, flagACK, p1, false)
+	return s.buf
+}
+
+// TestRedactRefusesASegmentBeforeTheStreamsStart: the first segment seen used to become the start of the stream, so
+// an earlier one that arrived later got a negative offset, was never framed or patched, and Verify passed with the
+// password still in the output. It is a gap, with the SYN seen or not, and across a sequence-number wrap.
+func TestRedactRefusesASegmentBeforeTheStreamsStart(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		syn  bool
+		seq  uint32
+	}{{"with a SYN", true, 1000}, {"without a SYN", false, 1000}, {"with a SYN, near the wrap", true, 0xFFFFFFF0}, {"without a SYN, near the wrap", false, 0xFFFFFFF0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := reorderedLogins(tc.syn, tc.seq)
+			_, _, err := Redact(in, synthOptions())
+			if err == nil || !strings.Contains(err.Error(), "gap") {
+				t.Fatalf("Redact must refuse the capture and say why, got: %v", err)
+			}
+			if _, err := AuditEvidence(in, Options{Key: synthKey}); err == nil || !strings.Contains(err.Error(), "gap") {
+				t.Fatalf("AuditEvidence must refuse the capture too, so a committed file cannot hide one, got: %v", err)
+			}
+		})
+	}
+}
+
+// TestRedactAcceptsInOrderSegmentsAcrossASequenceWrap: the check above must not refuse a stream whose numbers wrap.
+func TestRedactAcceptsInOrderSegmentsAcrossASequenceWrap(t *testing.T) {
+	s := newSynth()
+	c1 := wire.AuthenContinue{UserMsg: []byte(synthToken)}
+	c2 := wire.AuthenContinue{UserMsg: []byte(synthToken2)}
+	p1 := tacacs(0x71111111, wire.TypeAuthen, 3, c1.Encode())
+	p2 := tacacs(0x72222222, wire.TypeAuthen, 3, c2.Encode())
+	syn := uint32(0xFFFFFFF0)
+	s.segment(synthDevice, synthServer, 50008, Port, syn, flagSYN, nil, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1, flagACK, p1, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1+uint32(len(p1)), flagACK, p2, false)
+	if _, _, err := Redact(s.buf, synthOptions()); err != nil {
+		t.Fatalf("an in-order stream across the wrap was refused: %v", err)
+	}
+}
+
 // TestRedactChecksums: a patched packet whose checksum was right is made right
 // again; one whose checksum was already wrong is left exactly as it was found.
 //
