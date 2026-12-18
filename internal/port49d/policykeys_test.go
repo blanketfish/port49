@@ -367,11 +367,11 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 		tmp, old int // devices that the policy moves, and that the inventory gives the old key
 		says     []string
 	}{
-		"the inventory alone is over": {1, 50, []string{"gives 50 devices another shared key", "restored from an older copy", "`port49 inventory sync --dry-run`",
+		"the inventory alone is over": {1, 50, []string{"gives 50 devices another shared key", "restored from an older copy", "`port49-inventory sync --dry-run`",
 			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, gives 1 device another shared key too"}},
 		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another shared key", "restored from an older copy",
-			"`port49 inventory sync --dry-run` before"}},
-		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49 inventory sync --dry-run` before"}},
+			"`port49-inventory sync --dry-run` there before"}},
+		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49-inventory sync --dry-run` there before"}},
 	} {
 		rig := newServiceRig(t, groups("k"))
 		rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device

@@ -923,7 +923,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				mustEnd = true
 			case cached:
 				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
-					"The next sync reads "+name+" first, so run `port49 inventory sync` to have it read now"))
+					"The next sync reads "+name+" first, so run `port49-inventory sync` to have it read now"))
 			case s.unread[name] == nil:
 				s.unread[name] = &unread{why: "not asked, because " + why}
 			}
@@ -958,7 +958,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			}
 			s.notBefore[name] = s.read[name].Add(wait)
 			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339) +
-				". If it asks again then, port49-inventory waits again and doesn't log it. `port49 inventory sync` reads it sooner"
+				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
 		if !cached && !all && s.fills(name, prev) {
@@ -989,7 +989,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 	if mustEnd || r.nothing && len(r.faults) > 0 {
 		r.failed, r.old = strings.Join(reasons, "; "), nil
 		if len(unasked) > 0 {
-			r.failed += ". Run `port49 inventory sync` again: it reads " + strings.Join(unasked, ", ") + " first"
+			r.failed += ". Run the sync again: it reads " + strings.Join(unasked, ", ") + " first"
 		}
 	}
 	return r

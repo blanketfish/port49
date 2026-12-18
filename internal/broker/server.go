@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/platform"
 )
@@ -258,10 +259,40 @@ func LoadTLSAnchor(certFile, keyFile, anchorFile string) (tls.Certificate, *x509
 	return cert, anchor, nil
 }
 
+// LoadInventoryTLS is port49-inventory's server certificate and the CAs its callers' certificates are from: client_ca_file and,
+// where it is set, syncer_ca_file.
+func LoadInventoryTLS(certFile, keyFile, clientCAFile, syncerCAFile string) (tls.Certificate, *inventory.ClientCAs, error) {
+	cert, err := keyfile.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return tls.Certificate{}, nil, fmt.Errorf("tls_cert_file %s, tls_key_file %s: %w", certFile, keyFile, err)
+	}
+	clients, err := readAnchors(clientCAFile, inventory.MaxClientCAs)
+	if err != nil {
+		return tls.Certificate{}, nil, fmt.Errorf("client_ca_file: %w", err)
+	}
+	var syncer *x509.Certificate
+	if syncerCAFile != "" {
+		if syncer, err = ReadAnchor(syncerCAFile); err != nil {
+			return tls.Certificate{}, nil, fmt.Errorf("syncer_ca_file: %w", err)
+		}
+	}
+	cas, err := inventory.NewClientCAs(clients, syncer)
+	return cert, cas, err
+}
+
 // ReadAnchor reads a trust anchor file: exactly one certificate, a CA's, as
 // client_ca_file and each trust_anchor_file must hold (design §19 step 3;
 // plan 8 for the workload anchor).
 func ReadAnchor(path string) (*x509.Certificate, error) {
+	anchors, err := readAnchors(path, 1)
+	if err != nil {
+		return nil, err
+	}
+	return anchors[0], nil
+}
+
+// readAnchors is ReadAnchor for a file that may hold up to most certificates.
+func readAnchors(path string, most int) ([]*x509.Certificate, error) {
 	raw, err := fence.Read(path, fence.TrustFileMax, "trust anchor")
 	if err != nil {
 		return nil, err
@@ -285,13 +316,20 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 		return nil, fmt.Errorf("%s holds no PEM certificate; put there the one CA certificate that signs the "+
 			"certificates checked against this file", path)
 	}
-	if len(anchors) > 1 {
-		return nil, fmt.Errorf("%s holds %d certificates, and port49 trusts exactly one here; keep only the CA "+
-			"certificate that signs the certificates checked against this file", path, len(anchors))
+	if len(anchors) > most {
+		trusts := "exactly one"
+		if most > 1 {
+			trusts = fmt.Sprintf("at most %d", most)
+		}
+		return nil, fmt.Errorf("%s holds %d certificates, and port49 trusts %s here; keep only the CA "+
+			"certificate that signs the certificates checked against this file", path, len(anchors), trusts)
 	}
 	// Go lets a version 1 root sign for others, though it cannot say it is a
 	// CA: the holder of an old server's key could sign in as anyone.
-	if c := anchors[0]; !c.BasicConstraintsValid || !c.IsCA {
+	for _, c := range anchors {
+		if c.BasicConstraintsValid && c.IsCA {
+			continue
+		}
 		why := ""
 		if c.Version < 3 {
 			why = fmt.Sprintf(" (it is an X.509 version %d certificate, which cannot say it is one)", c.Version)
@@ -299,7 +337,7 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 		return nil, fmt.Errorf("%s: %s is not a CA certificate%s; put the CA that issues the client certificates in this file",
 			path, platform.Subject(c), why)
 	}
-	return anchors[0], nil
+	return anchors, nil
 }
 
 // readTimeout is Server's ReadTimeout, swapped in tests. A mint request is a

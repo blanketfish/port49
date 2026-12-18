@@ -328,7 +328,7 @@ not add the key to `inventory.service.verify_key_files`. For `port49_inventory_p
 device: review it.
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
-`port49 inventory sync --dry-run` with the flags of a sync. It lists each address with both devices. For port49d, the line about the
+`port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
 devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
 

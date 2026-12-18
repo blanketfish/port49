@@ -52,13 +52,15 @@ type Config struct {
 	// /metrics, /healthz and /readyz in plain HTTP, and no fleet data.
 	Listen, MetricsListen                 string
 	TLSCertFile, TLSKeyFile, ClientCAFile string
+	// SyncerCAFile is the CA whose certificates may sync, as people and automation; empty is none (decision 69).
+	SyncerCAFile string
 	// WebhookListen is where NetBox's and Nautobot's deliveries arrive (plan
 	// 6c, decision 31): TLS under the API's certificate, or under
 	// WebhookTLSCertFile's, and no client certificate, since no product can
 	// present one. Empty is no webhook.
 	WebhookListen                         string
 	WebhookTLSCertFile, WebhookTLSKeyFile string
-	// Readers may read; Syncers may read and POST /v1/sync (design §17).
+	// Readers may read; Syncers may read and POST /v1/sync (design §17). Readers is DefaultReaders where the file has none.
 	Readers, Syncers           []string
 	SigningKeyFile, PolicyFile string
 	// VerifyKeyFiles are further public keys the service accepts for its own
@@ -156,6 +158,7 @@ type fileConfig struct {
 	TLSCertFile        string        `yaml:"tls_cert_file"`
 	TLSKeyFile         string        `yaml:"tls_key_file"`
 	ClientCAFile       string        `yaml:"client_ca_file"`
+	SyncerCAFile       string        `yaml:"syncer_ca_file"`
 	Readers            []string      `yaml:"readers"`
 	Syncers            []string      `yaml:"syncers"`
 	SigningKeyFile     string        `yaml:"signing_key_file"`
@@ -169,10 +172,13 @@ type fileConfig struct {
 	Sync               []sourceYAML  `yaml:"sync"`
 }
 
-// identityShape is a caller as CallerOf names one: `user:` and an email, or a
+// DefaultReaders is port49d and port49-broker, by the common names of the certificates they have for etcd.
+var DefaultReaders = []string{"cn:port49d", "cn:port49-broker"}
+
+// identityShape is a caller as CallerOf names one: `user:` and an email, `cn:` and a common name, or a
 // URI with a scheme; printable ASCII, no space, no control character, so a
 // matched identity is safe to print.
-var identityShape = regexp.MustCompile(`^(user:[!-?A-~]+@[!-?A-~]+|` + uriIdentity + `)$`)
+var identityShape = regexp.MustCompile(`^(user:[!-?A-~]+@[!-?A-~]+|cn:[!-~]+|` + uriIdentity + `)$`)
 
 // FileSchema is the zero value of the type Load strict-decodes port49-inventory.yaml into. It exists
 // for the docs generator (internal/docgen), which reads the schema from its fields.
@@ -233,9 +239,12 @@ func Load(path string) (Config, error) {
 	}
 	c := Config{Listen: f.Listen, MetricsListen: f.MetricsListen, WebhookListen: f.WebhookListen,
 		WebhookTLSCertFile: f.WebhookTLSCertFile, WebhookTLSKeyFile: f.WebhookTLSKeyFile, TLSCertFile: f.TLSCertFile, TLSKeyFile: f.TLSKeyFile,
-		ClientCAFile: f.ClientCAFile, Readers: f.Readers, Syncers: f.Syncers, SigningKeyFile: f.SigningKeyFile,
+		ClientCAFile: f.ClientCAFile, SyncerCAFile: f.SyncerCAFile, Readers: f.Readers, Syncers: f.Syncers, SigningKeyFile: f.SigningKeyFile,
 		VerifyKeyFiles: f.VerifyKeyFiles, PolicyFile: f.PolicyFile, StateDir: f.StateDir, MirrorDir: f.MirrorDir,
 		Interval: f.Interval, SyncTimeout: f.SyncTimeout}
+	if c.Readers == nil {
+		c.Readers = DefaultReaders
+	}
 	if c.SyncTimeout == 0 {
 		c.SyncTimeout = 5 * time.Minute
 	}
@@ -263,7 +272,7 @@ func Load(path string) (Config, error) {
 	if c.MirrorDir != "" {
 		paths = append(paths, struct{ key, v string }{"mirror_dir", c.MirrorDir})
 	}
-	for _, p := range []struct{ key, v string }{{"webhook_tls_cert_file", c.WebhookTLSCertFile},
+	for _, p := range []struct{ key, v string }{{"syncer_ca_file", c.SyncerCAFile}, {"webhook_tls_cert_file", c.WebhookTLSCertFile},
 		{"webhook_tls_key_file", c.WebhookTLSKeyFile}} {
 		if p.v != "" {
 			paths = append(paths, p)
@@ -305,13 +314,26 @@ func Load(path string) (Config, error) {
 				// The index, not the value: a list of names is where a
 				// token gets pasted.
 				return Config{}, fmt.Errorf("port49-inventory: %s[%d] is not an identity: `user:` and an email, "+
-					"or a certificate's URI SAN such as spiffe://...", l.key, i)
+					"`cn:` and a certificate's common name, or its URI SAN such as spiffe://...", l.key, i)
 			}
 			// CallerOf lower-cases a caller's email, and a match is exact:
 			// an entry with a capital would match nobody, silently.
 			if strings.HasPrefix(id, "user:") && id != strings.ToLower(id) {
 				return Config{}, fmt.Errorf("port49-inventory: %s[%d] has an upper-case letter; write a user: "+
 					"address in lower case, as a caller's certificate email is matched in lower case", l.key, i)
+			}
+			person, cn := strings.HasPrefix(id, "user:"), strings.HasPrefix(id, "cn:")
+			const local = "To start a sync or allow a held change without a certificate, run `port49-inventory sync` on this host"
+			switch {
+			case l.key == "syncers" && cn:
+				return Config{}, fmt.Errorf("port49-inventory: syncers[%d] is a common name (cn:), which may only read. Name a "+
+					"person (user:) or a URI. %s", i, local)
+			case l.key == "syncers" && c.SyncerCAFile == "":
+				return Config{}, fmt.Errorf("port49-inventory: syncers needs syncer_ca_file, the CA that issues these callers' "+
+					"certificates. It can't be the CA in client_ca_file. %s, and leave syncers out", local)
+			case person && c.SyncerCAFile == "":
+				return Config{}, fmt.Errorf("port49-inventory: readers[%d] is a person (user:), who needs a certificate of "+
+					"syncer_ca_file, and that isn't set. Set it to the CA that issues people's certificates, or remove the entry", i)
 			}
 		}
 	}
@@ -666,4 +688,23 @@ func (c Config) WebhookSecrets() map[string]sot.Secret {
 		}
 	}
 	return out
+}
+
+// StateDirOf is state_dir in the config file at path, and nothing else of it. `port49-inventory sync` runs as root, who may not
+// read a secret file that belongs to the service's user, and it has to work while someone edits another part of the file.
+func StateDirOf(path string) (string, error) {
+	raw, err := config.ReadConfigFile(path)
+	if err != nil {
+		return "", err
+	}
+	var f struct {
+		StateDir string `yaml:"state_dir"`
+	}
+	if err := yaml.Unmarshal(raw, &f); err != nil {
+		return "", fmt.Errorf("%s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
+	}
+	if !filepath.IsAbs(f.StateDir) {
+		return "", fmt.Errorf("%s: state_dir must be set to an absolute path", path)
+	}
+	return f.StateDir, nil
 }

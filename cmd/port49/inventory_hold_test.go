@@ -119,7 +119,7 @@ func TestInventorySyncToAnOlderServicePublishesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	published := 0
-	url := serveTLS(t, pki, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // today's API at these paths
+	url := serveAny(t, pki, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // today's API at these paths
 		if r.URL.Path == "/v1/sync" {
 			published++
 			w.Write([]byte(`{"outcome":"published","sequence":2}`))

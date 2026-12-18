@@ -1005,8 +1005,8 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	if !doc.PublishedAt.After(r.inForceAt) && !(doc.PublishedAt.Equal(r.inForceAt) && doc.Sequence > r.seq) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
-			"again. If it was restored, run `port49 inventory sync --dry-run`, and if that shows held changes, let them through "+
-			"with `port49 inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
+			"again. If it was restored, run `port49-inventory sync --dry-run` on its host, and if that shows held changes, let them through "+
+			"with `port49-inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
 	}

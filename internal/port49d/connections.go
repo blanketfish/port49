@@ -63,7 +63,7 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 	case d.wentBack > 0:
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key or an address they no longer "+
-			"have. Run `port49 inventory sync --dry-run`. If that shows held changes, let them through with `port49 inventory "+
+			"have. On port49-inventory's host, run `port49-inventory sync --dry-run`. If that shows held changes, let them through with `port49-inventory "+
 			"sync --allow-changes` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
 			"with the devices. If the new values are right, %s. If they are old ones, that stops those logins", tooMany,
 			d.wentBack, allow)
@@ -274,7 +274,7 @@ func (r *reloader) policyMovesKeys(old, pol *policy.Policy, moves []bundle.KeyMo
 	}
 	if d.wentBack > 0 {
 		except += ". port49-inventory was restored from an older copy, so its inventory may give devices a key or an address they no longer have. Run " +
-			"`port49 inventory sync --dry-run` before you let anything through"
+			"`port49-inventory sync --dry-run` there before you let anything through"
 	}
 	return bundle.Over("Logins go on with the previous policy. %s. Their logins would fail, so nothing of this policy applies here. %s. Other key changes, devices that it takes out of service, and "+
 		"redaction wait. If nobody planned the new keys, undo the edit of key_groups. If this edit is itself an undo, add the entry named here. %s%s", what, access,

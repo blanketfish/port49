@@ -5055,9 +5055,10 @@ connection would make the syncer a hot-path dependency and rebuild the problem t
 exists to prevent.
 
 **The API is mutual TLS on every path** (plan 6b). The service verifies each client certificate
-against one trust anchor and names the caller by the leaf's one URI SAN, verbatim, a workload's
+against `client_ca_file` and `syncer_ca_file` (§13, decision 69) and names the caller by the leaf's one URI SAN, verbatim, a workload's
 identity (design document §7), or, where there is none, `user:` and its one email SAN,
-lower-cased; a certificate with several of either is refused, since ambiguity fails closed. Two
+lower-cased, or, with neither, `cn:` and its common name; a certificate with several of either is refused, since ambiguity fails closed. The
+CA decides what it may do at most: one of `client_ca_file` only reads. Two
 lists in the service's configuration decide what a caller may do: `readers` may read the bundle,
 its version, a diff and one device; `syncers` may do all of that and every `POST`, so a syncer may
 also allow a held change of a key or transport (below)
@@ -5066,7 +5067,7 @@ also allow a held change of a key or transport (below)
 
 **Four triggers are built in two plans.** The schedule (each source's `interval`, default the
 top-level `interval`, default 10 minutes; a sync of one source rebuilds the merged bundle from every
-source's latest fetch), startup, and `port49 inventory sync` are plan 6b's, with the file connector;
+source's latest fetch), startup, and a sync command are plan 6b's, with the file connector;
 the NetBox and Nautobot connectors and their webhooks are plan 6c's, written against the fixtures
 L27 and L30 recorded (§13, decision 31).
 
@@ -5805,7 +5806,7 @@ Four triggers, not one (the webhook is plan 6c's, with the connectors):
   ticket.
 - **Webhook-driven refresh.** Both products emit outbound webhooks on device create and
   update, giving seconds for the common case without polling harder.
-- **`port49 inventory sync`** on demand.
+- **`port49-inventory sync`** on the service's host, and `port49 inventory sync` from elsewhere, on demand.
 - **Full sync at startup**, refusing to serve with no snapshot at all.
 
 Four requirements, as plan 6c builds them (§13, decision 31):
@@ -6093,8 +6094,9 @@ webhook_listen: ":8444"           # plan 6c: needed when a source has webhook_se
 tls_cert_file: /etc/port49-inventory/server.pem
 tls_key_file: /etc/port49-inventory/server-key.pem
 # webhook_tls_cert_file, webhook_tls_key_file: the webhook's own; default the API's
-client_ca_file: /etc/port49-inventory/clients-ca.pem
-readers: ["spiffe://example.com/port49d"]
+client_ca_file: /etc/port49-inventory/clients-ca.pem   # the CA of port49d's and the broker's etcd certificates
+# readers: ["cn:port49d", "cn:port49-broker"]          # the default
+syncer_ca_file: /etc/port49-inventory/people-ca.pem     # optional: only for syncers on other computers
 syncers: ["user:alice@example.com", "spiffe://example.com/policy-ci"]
 signing_key_file: /etc/port49-inventory/signing.key
 policy_file: /etc/port49-inventory/policy.yaml
@@ -7517,7 +7519,8 @@ every such device. Held changes (§10) are printed with their ID. It exits 0 on 
 those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
 and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
-so, and it publishes nothing. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
+so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
+flags, output and exit codes, and without a certificate (§13, decision 69). **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
 
@@ -12125,7 +12128,7 @@ shapes; Kubernetes is native and never required.
 
   | Field | Reader |
   |---|---|
-  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` | `broker.ReadAnchor` |
+  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` (two at most, through `readAnchors`) and `syncer_ca_file` | `broker.ReadAnchor` |
   | `identity` OIDC and Kubernetes verifiers' `ca_file` | `readLimited` (`fence.Read`) |
   | `attestation_roots_file` | `loadPerLoginMFA`, `reloadAttestationRoots` |
   | `stores.*.etcd.ca_file` | `caCerts` |
@@ -12820,6 +12823,21 @@ port49d and the broker start on the file they used last, and judge the service's
 answers at once. Ruling 2: the limits are the ones that exist, and so are the ways to allow a change. Ruling 3: a first installation has no earlier
 inventory and goes straight through. Ruling 4: a copy from an earlier time with the service doesn't win over a file used since.
 The price: until the first inventory passes, removals in the source of truth wait. The line and the alert say so.
+
+**69. What a caller of port49-inventory may do hangs on the CA of its certificate** (#177, 2026-12-18). Nobody has to issue certificates for port49d and
+the broker again: they read with the ones they have for etcd. etcd takes every certificate of its CA as a client, so that CA must never issue one for a
+person, and a host's certificate must never allow a held change. Ruling 1: a certificate of `client_ca_file` can only read, whatever the lists say. Its
+names are `cn:` and a URI SAN. `readers` is `cn:port49d` and `cn:port49-broker` by default. Ruling 2: a certificate of `syncer_ca_file` may do what the
+lists say. Its names are `user:` and a URI SAN. Every entry under `syncers`, and a `user:` entry under `readers`, needs `syncer_ca_file`, and `cn:` under
+`syncers` is refused, all at load. Ruling 3: the start refuses the two files if a CA of one has the key of a CA of the other, or signed it. A CA further
+away can still join them, if the caller sends it along. So each call looks at every chain the handshake found, and refuses a caller whose chains have
+keys of both files. Ruling 4: `client_ca_file` may hold two CAs, for a change of etcd's CA, and the start says that there are two. Ruling 5: a URI SAN of
+the scheme `cn` is refused, as `user` is, so that no two kinds of name can be equal. Ruling 6: on the service's host, `port49-inventory sync` needs no
+certificate. It asks over a socket in `state_dir`, with a handler of its own that has the three sync paths and no other. The service makes the socket only if `state_dir` has mode 0700 and is its
+own, and takes a connection only from root and its own user, by `SO_PEERCRED`. If it can't make the socket, it says so and goes on. The command reads `state_dir` alone from the
+config, since root may not read a secret file of another user. Ruling 7: this gives nobody on the host a new right, because root and that user can read
+the signing key. On Kubernetes it does: the image has no shell, so whoever may run `kubectl exec` in this pod can now allow held changes. They can let
+through only what the source of truth has. The log has `local` and the user's number, and the person's name is in the cluster's audit log, if that is on.
 
 ## 14. Required test assertions
 

@@ -492,11 +492,11 @@ func claimsLine(claims, said []AddressClaim, id string) string {
 	more := ""
 	switch n := len(claims) - 1; {
 	case n == 1:
-		more = ". The same goes for 1 more address: `port49 inventory sync --dry-run` lists both"
+		more = ". The same goes for 1 more address: `port49-inventory sync --dry-run` lists both"
 	case n > 1:
-		more = fmt.Sprintf(". The same goes for %d more addresses: `port49 inventory sync --dry-run` lists them all", n)
+		more = fmt.Sprintf(". The same goes for %d more addresses: `port49-inventory sync --dry-run` lists them all", n)
 	}
-	return fmt.Sprintf("%s%s. Planned? Allow the held change with `port49 inventory sync --allow-changes %s`. Not planned? Undo the edit "+
+	return fmt.Sprintf("%s%s. Planned? Allow the held change on port49-inventory's host with `port49-inventory sync --allow-changes %s`. Not planned? Undo the edit "+
 		"in your source of truth", first.Line(), more, id)
 }
 
@@ -538,8 +538,8 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 		}
 		n = "1 device keeps its old " + what + ", and its logins go on. The source of truth now gives it " + other
 	}
-	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? Run `port49 inventory sync "+
-		"--dry-run` to see every device, then `port49 inventory sync --allow-changes %s`, then change the devices. Until then the "+
+	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? On port49-inventory's host, run `port49-inventory sync "+
+		"--dry-run` to see every device, then `port49-inventory sync --allow-changes %s`, then change the devices. Until then the "+
 		"same people may log in to them, a device you already changed can't log in, and the policy must keep the key groups for "+
 		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held))
 }

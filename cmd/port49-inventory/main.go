@@ -36,6 +36,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
 )
 
@@ -47,6 +48,35 @@ var subcommands = map[string]func(args []string) int{
 	"healthcheck": func(args []string) int {
 		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args, os.Stderr)
 	},
+	"sync": syncCommand,
+}
+
+// syncCommand is `port49-inventory sync`: the service that runs on this host syncs now. It asks over the local socket, so it
+// needs no certificate, and it reads nothing of the config but state_dir.
+func syncCommand(args []string) int {
+	const name = "port49-inventory sync"
+	fs := flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.Usage = func() { helpFor(name).Print(os.Stderr, fs) }
+	cfgPath := fs.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The service's config file. Only state_dir is read from it.")
+	f := synccmd.Register(fs)
+	if err := cmdhelp.Parse(fs, args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0))
+	}
+	if wrong := f.Wrong(fs); wrong != "" {
+		return cmdhelp.Wrong(fs, "%s", wrong)
+	}
+	dir, err := inventory.StateDirOf(*cfgPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, name+":", err)
+		return 1
+	}
+	return f.Run(inventory.NewLocalClient(dir), name, "its log says what it did", os.Stdout, os.Stderr)
 }
 
 func main() {
@@ -148,11 +178,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return fmt.Errorf("signing_key_file %s: %w", cfg.SigningKeyFile, err)
 	}
-	cert, anchor, err := broker.LoadTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile)
+	cert, cas, err := broker.LoadInventoryTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile, cfg.SyncerCAFile)
 	if err != nil {
-		// LoadTLS's errors name the file at fault; its prefix is the broker's.
-		return fmt.Errorf("TLS files (tls_cert_file %s, tls_key_file %s, client_ca_file %s): %s", cfg.TLSCertFile,
-			cfg.TLSKeyFile, cfg.ClientCAFile, strings.TrimPrefix(err.Error(), "broker: "))
+		return err // it names the file at fault
+	}
+	if n := cas.Clients(); n > 1 {
+		fmt.Fprintf(stderr, prefix+"client_ca_file holds %d CAs, and certificates of both are accepted. Take the old one out once "+
+			"port49d and port49-broker have certificates of the new one\n", n)
 	}
 	// The webhook's certificate: the API's, or its own (decision 31), read
 	// before any listener opens.
@@ -188,9 +220,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}
-	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, Now: time.Now, Log: stderr, Metrics: m}
+	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, CAs: cas, Now: time.Now, Log: stderr, Metrics: m}
 	var reqs inflight
-	srv, err := inventory.Server(cfg.Listen, cert, anchor, reqs.wrap(api.Handler()),
+	srv, err := inventory.Server(cfg.Listen, cert, cas, reqs.wrap(api.Handler()),
 		stdlog.New(stderr, prefix+"api: ", 0))
 	if err != nil {
 		return err
@@ -201,6 +233,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+	lsrv := inventory.LocalServer(reqs.wrap(api.LocalHandler()), stdlog.New(stderr, prefix+"local socket: ", 0))
+	lsrv.BaseContext = srv.BaseContext
 	// A sync is never started once a shutdown has begun.
 	syncNow := func(trigger string, only ...string) {
 		if ctx.Err() == nil {
@@ -260,6 +294,31 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	apiErr := make(chan error, 1)
 	go func() { apiErr <- srv.ServeTLS(broker.Limit(ln, maxConns), "", "") }()
 
+	// The local socket is a convenience: without it the service goes on, and a listed syncer can still ask over the network.
+	var localDone chan struct{}
+	if lln, err := inventory.ListenLocal(cfg.StateDir, stderr); err != nil {
+		fmt.Fprintf(stderr, prefix+"`port49-inventory sync` won't work until the next start, and everything else goes on. It has no "+
+			"local socket: %s\n", err)
+	} else {
+		localDone = make(chan struct{})
+		go func() {
+			defer close(localDone)
+			if err := lsrv.Serve(lln); !errors.Is(err, http.ErrServerClosed) {
+				fmt.Fprintf(stderr, prefix+"`port49-inventory sync` won't work until the next start, and everything else goes on. The "+
+					"local socket failed: %s\n", err)
+			}
+		}()
+	}
+	stopLocal := func(shut context.Context) {
+		if localDone == nil {
+			return
+		}
+		if err := lsrv.Shutdown(shut); err != nil {
+			lsrv.Close()
+		}
+		<-localDone
+	}
+
 	// Webhooks (decision 31): a TLS listener of their own, asking no client
 	// certificate, and a debouncer per source, joined with the tickers.
 	var webhookErr chan error // nil, so never ready, with no webhook source
@@ -273,6 +332,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		if err != nil {
 			srv.Close()
 			<-apiErr
+			lsrv.Close()
+			stopLocal(ctx)
 			stopMetrics()
 			return listenfault.Refused("port49-inventory", "webhook_listen", cfg.WebhookListen, err)
 		}
@@ -310,6 +371,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 				wsrv.Close()
 			}
 		}
+		stopLocal(shut)
 		reqs.wait()
 		hookReqs.wait()
 		if !apiDone {

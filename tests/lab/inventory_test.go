@@ -112,13 +112,14 @@ metrics_listen: %s
 tls_cert_file: %s/%s
 tls_key_file: %s/%s
 client_ca_file: %s/%s
+syncer_ca_file: %s/%s
 readers: [%q]
 syncers: ["user:alice@slice.port49.test"]
 signing_key_file: %s/signing.key
 policy_file: %s
 state_dir: %s/state
 `, inventoryAddr, inventoryMetricsAddr, li.pki, testpki.InvServerCert, li.pki, testpki.InvServerKey, li.pki,
-		testpki.InvCA, testpki.InvDaemonID, keys, li.policy, li.dir) + syncYAML
+		testpki.InvCA, li.pki, testpki.InvSyncerCA, testpki.InvDaemonID, keys, li.policy, li.dir) + syncYAML
 	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}

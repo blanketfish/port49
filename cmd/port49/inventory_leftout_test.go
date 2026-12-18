@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/synccmd"
 )
 
 // The summary is printed by default, after a published sync and an unchanged one; the whole list
@@ -36,8 +37,8 @@ func TestPrintResultShowsTheDevicesPort49CannotServe(t *testing.T) {
 		WithoutAddress: []string{"source a: device pdu-001\nforged"}, LeftOutSummary: []string{"source a: 1 device\u2028 has"},
 		LostDevices: []string{"leaf-07 lost its address\x1b, so port49 no longer serves it"}}
 	var brief, full bytes.Buffer
-	printResult(&brief, res, false)
-	printResult(&full, res, true)
+	synccmd.PrintResult(&brief, res, false)
+	synccmd.PrintResult(&full, res, true)
 	if strings.Count(brief.String(), "\n") != 3 || strings.Count(full.String(), "\n") != 5 ||
 		!strings.Contains(full.String(), "  no address: source a: device pdu-001") ||
 		strings.ContainsAny(full.String(), "\x1b\u2028") {

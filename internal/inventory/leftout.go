@@ -119,7 +119,7 @@ func (g unserved) withheldLine() string {
 		named = fmt.Sprintf("%s (new on this list: %s)", named, firstOf(g.fresh))
 	}
 	if n > namedInSummary {
-		named += ". port49 inventory sync --show-left-out lists them"
+		named += ". port49-inventory sync --show-left-out lists them"
 	}
 	return fmt.Sprintf("source %s: %s%s: %s. %s. %s. The other devices go on as usual", g.source, devices, text, named, logins, do)
 }
@@ -145,7 +145,7 @@ func (g *unserved) compare(said map[string][]string) {
 // line is the one line that says g. It names the new devices where some are, since those are what
 // changed, and otherwise the first. It offers no filter: the page says what one can break.
 func (g unserved) line() string {
-	const list = "port49 inventory sync --show-left-out lists them"
+	const list = "port49-inventory sync --show-left-out lists them"
 	if g.withheld != nil {
 		return g.withheldLine()
 	}
@@ -254,7 +254,7 @@ func lost(old, new *policy.Policy, source map[string]string, problems map[string
 		out = append(out, line[name])
 	}
 	if more := len(names) - maxLostNamed; more > 0 {
-		out = append(out, fmt.Sprintf("and %d more devices that port49 served before: port49 inventory sync "+
+		out = append(out, fmt.Sprintf("and %d more devices that port49 served before: port49-inventory sync "+
 			"--show-left-out lists every device it can't serve", more))
 	}
 	return out, len(names)

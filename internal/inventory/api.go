@@ -2,7 +2,6 @@ package inventory
 
 import (
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,12 +38,13 @@ type DiffResult struct {
 }
 
 // API is the service's HTTP API (spec §10), behind Server's mutual TLS. Every
-// path names its caller (CallerOf); Readers may read, Syncers may read and
-// sync. It has no health path: /healthz and /readyz are on metrics_listen,
+// path names its caller (ClientCAs.CallerOf); Readers may read, Syncers may read and,
+// with a certificate of syncer_ca_file, sync. It has no health path: /healthz and /readyz are on metrics_listen,
 // where a probe needs no client certificate.
 type API struct {
 	Syncer           *Syncer
 	Readers, Syncers []string
+	CAs              *ClientCAs
 	Now              func() time.Time
 	Log              io.Writer
 	Metrics          *Metrics
@@ -95,7 +95,7 @@ func (a *API) canonical(next http.Handler) http.Handler {
 type handler func(w http.ResponseWriter, r *http.Request, caller string)
 
 // gate names the caller and refuses one without the right: a sync needs
-// syncers, anything else readers or syncers. The name matches an entry
+// syncers and a certificate of syncer_ca_file, anything else readers or syncers. The name matches an entry
 // exactly: `*` and globs are only text. No path reads a request body, so it
 // is bounded to nothing.
 func (a *API) gate(sync bool, h handler) http.HandlerFunc {
@@ -105,16 +105,21 @@ func (a *API) gate(sync bool, h handler) http.HandlerFunc {
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 0)
-		caller, err := CallerOf(r.TLS, a.Now())
+		caller, err := a.CAs.CallerOf(r.TLS, a.Now())
 		if err != nil {
 			a.refuse(w, "untrusted", "an unnamed caller ("+err.Error()+")", right)
 			return
 		}
-		if !slices.Contains(a.Syncers, caller) && (sync || !slices.Contains(a.Readers, caller)) {
-			a.refuse(w, "forbidden", caller, right)
+		listed := slices.Contains(a.Syncers, caller.Name)
+		switch {
+		case sync && listed && !caller.MaySync:
+			a.refuse(w, "forbidden", caller.Name+", whose certificate is from client_ca_file and may only read,", right)
+			return
+		case !listed && (sync || !slices.Contains(a.Readers, caller.Name)):
+			a.refuse(w, "forbidden", caller.Name, right)
 			return
 		}
-		h(w, r, caller)
+		h(w, r, caller.Name)
 	}
 }
 
@@ -288,13 +293,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 // Server serves h over mutual TLS on addr (spec §10): a client certificate
-// is required on every path and verified against anchor, the one trust
-// anchor. A nil anchor is refused: crypto/tls would verify a client against
+// is required on every path and verified against cas. No cas is refused: crypto/tls would verify a client against
 // the host's system roots. HTTP/1.1 only (a non-nil TLSNextProto).
 // WriteTimeout covers a POST /v1/sync waiting for a slow source.
-func Server(addr string, cert tls.Certificate, anchor *x509.CertPool, h http.Handler, errLog *log.Logger) (*http.Server, error) {
-	if anchor == nil {
-		return nil, errors.New("port49-inventory: api: no client trust anchor; client_ca_file names the one CA " +
+func Server(addr string, cert tls.Certificate, cas *ClientCAs, h http.Handler, errLog *log.Logger) (*http.Server, error) {
+	if cas == nil {
+		return nil, errors.New("port49-inventory: api: no client trust anchor; client_ca_file names the CA " +
 			"that issues callers' certificates")
 	}
 	return &http.Server{Addr: addr, Handler: h, ErrorLog: errLog,
@@ -303,7 +307,7 @@ func Server(addr string, cert tls.Certificate, anchor *x509.CertPool, h http.Han
 		// OPTIONS * goes to h, which refuses it (bad_path), not to net/http's
 		// ungated 200.
 		DisableGeneralOptionsHandler: true,
-		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}, ClientCAs: anchor,
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}, ClientCAs: cas.Pool(),
 			ClientAuth: tls.RequireAndVerifyClientCert},
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}, nil
 }

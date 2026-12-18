@@ -96,6 +96,7 @@ metrics_listen: 127.0.0.1:0
 tls_cert_file: %[1]s/%[2]s
 tls_key_file: %[1]s/%[3]s
 client_ca_file: %[1]s/%[4]s
+syncer_ca_file: %[1]s/%[10]s
 readers: [%[5]q]
 syncers: ["user:alice@slice.port49.test"]
 signing_key_file: %[6]s
@@ -103,7 +104,7 @@ policy_file: %[7]s
 state_dir: %[8]s
 sync: [{name: lab_file, type: file, path: %[9]s}]
 `, f.pki, testpki.InvServerCert, testpki.InvServerKey, testpki.InvCA, testpki.InvDaemonID, key,
-		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source)), 0o600); err != nil {
+		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source, testpki.InvSyncerCA)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -907,5 +908,96 @@ func TestARefusedClientCAFileEndsTheStartWithAnError(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not return: a refused CA file must end the start")
+	}
+}
+
+// The command of the service's own host: no certificate, and no file that only the service's user may read.
+func TestLocalSync(t *testing.T) {
+	f := newFixture(t, 0o600)
+	var out syncBuffer
+	start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "port49-inventory: sync (startup): published bundle 1 ")
+	f.writeSource(t, 2)
+	if said, code := runMain("sync", "--dry-run", "--config", f.cfg); code != 0 || !strings.Contains(said, "dry run, nothing was published") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+	// The config is being edited, and the token and the keys are out of reach: the command reads state_dir alone.
+	raw, err := os.ReadFile(f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.cfg, append(raw, "half_an_edit: 1\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(f.dir, "signing.key")); err != nil {
+		t.Fatal(err)
+	}
+	if said, code := runMain("sync", "--config", f.cfg); code != 0 || !strings.Contains(said, "published bundle 2 ") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+	waitFor(t, &out, fmt.Sprintf("port49-inventory: sync requested by local (user %d)", os.Geteuid()))
+	for args, want := range map[string]string{
+		"--dry-run --allow-changes 7f3a91c2d4e5b608": "give --dry-run or --allow-changes, not both",
+		"--allow-changes nope":                       "the ID that `port49-inventory sync --dry-run` prints",
+		"now":                                        "it takes flags and no other words",
+	} {
+		if said, code := runMain(append(strings.Fields("sync "+args), "--config", f.cfg)...); code != 2 || !strings.Contains(said, want) {
+			t.Errorf("%s: exit %d: %s", args, code, said)
+		}
+	}
+}
+
+// Without its socket the service runs as before, and says what doesn't work and why.
+func TestNoLocalSocket(t *testing.T) {
+	f := newFixture(t, 0o600)
+	state := filepath.Join(f.dir, "state")
+	if err := os.Mkdir(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(state, 0o770); err != nil {
+		t.Fatal(err)
+	}
+	var out syncBuffer
+	api, _, _ := start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "`port49-inventory sync` won't work until the next start, and everything else goes on")
+	waitFor(t, &out, "mode 0700")
+	waitFor(t, &out, "published bundle 1 ")
+	if code, _ := get(t, f.client(t, testpki.InvDaemonCert, testpki.InvDaemonKey), "https://"+api+"/v1/bundle/version"); code != 200 {
+		t.Fatal(code)
+	}
+	if said, code := runMain("sync", "--config", f.cfg); code != 1 || !strings.Contains(said, "stopped or still starting") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+}
+
+func TestTwoClientCAsAreSaidAndTheSyncersCAIsAnother(t *testing.T) {
+	f := newFixture(t, 0o600)
+	ca, people := filepath.Join(f.pki, testpki.InvCA), filepath.Join(f.pki, testpki.InvSyncerCA)
+	was, err := os.ReadFile(ca)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out syncBuffer
+	e := stderr
+	defer func() { stderr = e }()
+	stderr = &out
+	extra, err := testpki.NewCA("new etcd CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ca, append(was, extra.PEM()...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, f.cfg, nil); err != nil || !strings.Contains(out.String(), "client_ca_file holds 2 CAs") {
+		t.Fatalf("%v: %s", err, &out)
+	}
+	if err := os.WriteFile(people, was, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, f.cfg, nil); err == nil || !strings.Contains(err.Error(), "are the same CA") ||
+		!strings.Contains(err.Error(), "run `port49-inventory sync` on this host") {
+		t.Fatal(err)
 	}
 }
