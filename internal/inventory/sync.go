@@ -182,6 +182,8 @@ type Syncer struct {
 	tried     time.Time
 	// unasked is each source a sync didn't ask, because another one had used up the time.
 	unasked map[string]bool
+	// notBefore is until when each source asks to be left alone (Retry-After), at most maxWait from its answer.
+	notBefore map[string]time.Time
 	// mirrorMu guards the mirror's bookkeeping, never a read or write of it:
 	// mirrorOut is closed when the read or write last started returns, nil
 	// once it has, and mirrorAbandoned is set once it passed its deadline;
@@ -539,9 +541,15 @@ func (s *Syncer) Sync(ctx context.Context, trigger string, only ...string) Resul
 func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, allow *allowance) (Result, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(only) > 0 {
+		only = slices.DeleteFunc(slices.Clone(only), func(name string) bool { return s.waits(name, trigger) })
+		if len(only) == 0 { // Retry reads it once the time is over. The mirror doesn't wait for that
+			return Result{}, false
+		}
+	}
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
-	res := s.sync(bounded, ctx, only, allow)
+	res := s.sync(bounded, ctx, trigger, only, allow)
 	s.tried = s.Now()
 	if res.Outcome == OutcomeFailed && ctx.Err() != nil {
 		s.unsourced = true // a source may have recovered, and no gauge says so yet: the next Retry judges what was read
@@ -586,7 +594,7 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 
 // sync fetches under ctx, the bounded one; caller is Sync's own, whose end
 // (a shutdown) is no source's error. allow is the held changes an operator lets through, nil for none.
-func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowance) Result {
+func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string, allow *allowance) Result {
 	prev := s.current.Load()
 	s.judgeStart(s.Now())
 	var unreads []UnreadSource
@@ -614,7 +622,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	var kept []owned
 	var unserved []admission.Device
-	read = s.readSources(ctx, caller, only, prev, allow != nil || s.dry)
+	read = s.readSources(ctx, caller, trigger, only, prev, allow != nil || s.dry)
 	if read.failed != "" {
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
@@ -822,6 +830,17 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
 }
 
+// maxWait is the longest that a source's Retry-After keeps port49-inventory from reading it.
+const maxWait = time.Hour
+
+// askedFor is each trigger that a person is behind, or that has no read to go on with. They read a source that asks to be left alone.
+var askedFor = map[string]bool{"api": true, "signal": true, "startup": true}
+
+// waits is whether source name asks to be left alone, and trigger doesn't override that. Called under mu.
+func (s *Syncer) waits(name, trigger string) bool {
+	return !askedFor[trigger] && s.Now().Before(s.notBefore[name])
+}
+
 // fault is a source that failed in a sync, though it answered since the start. key is what its next failure is compared with, so
 // that each is said once, and line says what port49 goes on with.
 type fault struct{ source, key, line string }
@@ -842,7 +861,7 @@ type reads struct {
 // start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
 // source has neither, or if none answered and one of them had since the start. all is a sync that needs every source's answer.
 // The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
-func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *Published, all bool) reads {
+func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, all bool) reads {
 	if s.fetched == nil {
 		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
 	}
@@ -856,6 +875,12 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 		name := src.Name()
 		_, cached := s.fetched[name]
 		if (cached || s.unread[name] != nil) && len(only) > 0 && !slices.Contains(only, name) {
+			continue
+		}
+		if s.waits(name, trigger) { // with no last answer, or it would be skipped above
+			mustEnd = true
+			reasons = append(reasons, s.failing[name]+s.whyAllWait(name, prev, all))
+			r.faults = append(r.faults, fault{source: name, key: s.failing[name]})
 			continue
 		}
 		if last != "" && ctx.Err() != nil && caller.Err() == nil {
@@ -877,7 +902,10 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
-		s.read[name] = s.Now() // after the fetch, which may take as long as Retry's pause
+		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
+		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
+			delete(s.notBefore, name)
+		}
 		if err == nil {
 			worked++
 			s.worked(name)
@@ -891,15 +919,26 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 			return reads{failed: reason}
 		}
 		s.Metrics.SourceErrors.WithLabelValues(name).Inc()
+		key := localAddr.ReplaceAllString(reason, "")                      // without the time, which is another at each try
+		if wait := min(sot.RetryAfter(err), maxWait); wait > 0 && !s.dry { // the service doesn't keep the wait of a dry run
+			if s.notBefore == nil {
+				s.notBefore = map[string]time.Time{}
+			}
+			s.notBefore[name] = s.read[name].Add(wait)
+			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339) +
+				". If it asks again then, port49-inventory waits again and doesn't log it. `port49 inventory sync` reads it sooner"
+			reason = "source " + name + ": " + why
+		}
 		if !cached && !all && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
 			s.unread[name].why = why
-			s.fails(name, reason)
+			s.unread[name].key = key
+			s.fails(name, key)
 			continue
 		}
-		f := fault{source: name, key: localAddr.ReplaceAllString(reason, "")}
+		f := fault{source: name, key: key}
 		if all {
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
@@ -1156,6 +1195,9 @@ func (s *Syncer) Retry(ctx context.Context) {
 		every = 5 * time.Minute
 	}
 	due := func(name string) bool {
+		if until, waits := s.notBefore[name]; waits {
+			return !s.Now().Before(until) && s.Now().Sub(s.read[name]) >= every
+		}
 		interval := s.Intervals[name]
 		return (interval == 0 || interval > every) && s.Now().Sub(s.read[name]) >= every
 	}

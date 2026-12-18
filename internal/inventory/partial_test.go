@@ -99,7 +99,7 @@ func TestASourceThatWasNotAskedIsReadFirst(t *testing.T) {
 	ctx, over := context.WithCancel(context.Background())
 	rig.src.took = over
 	rig.s.mu.Lock()
-	res := rig.s.sync(ctx, context.Background(), nil, nil)
+	res := rig.s.sync(ctx, context.Background(), "api", nil, nil)
 	rig.s.mu.Unlock()
 	if res.Outcome != OutcomeUnchanged || rig.b.reads != 0 || len(rig.s.failing) != 0 || len(res.Unread) != 1 {
 		t.Fatalf("%+v, b read %d times", res, rig.b.reads)
@@ -133,7 +133,7 @@ func TestASourceThatWasNotAskedIsNamedAndReadSoon(t *testing.T) {
 	ctx, over := context.WithCancel(context.Background())
 	rig.src.err, rig.src.took = errors.New("a is down"), over
 	rig.s.mu.Lock()
-	res := rig.s.sync(ctx, context.Background(), nil, nil)
+	res := rig.s.sync(ctx, context.Background(), "api", nil, nil)
 	rig.s.mu.Unlock()
 	if res.Outcome != OutcomePublished || rig.has("spine-07") || c.reads != 0 || len(res.Unread) != 2 {
 		t.Fatalf("%+v, c read %d times", res, c.reads)

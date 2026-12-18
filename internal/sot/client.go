@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -244,6 +245,15 @@ func (c *client) do(ctx context.Context, method string, u *url.URL, body []byte,
 		return answer{}, clean(what(method, u), err)
 	}
 	defer resp.Body.Close()
+	wait := retryAfter(resp.Header, time.Now())
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable && wait > 0 {
+		// Whatever the body says, a caller must not go on with other requests.
+		text := fmt.Sprintf("%s answered HTTP %d", what(method, u), resp.StatusCode)
+		if resp.StatusCode == http.StatusTooManyRequests {
+			text += ": too many requests"
+		}
+		return answer{}, &statusErr{status: resp.StatusCode, text: text, wait: wait}
+	}
 	limit := int64(maxErrorBody)
 	if full || resp.StatusCode == http.StatusOK {
 		limit = maxResponse
@@ -285,9 +295,38 @@ type statusErr struct {
 	text   string
 	// denied is the product's own answer to a permission that is missing; a proxy's 403 is not.
 	denied bool
+	// wait is how long the source, or a proxy in front of it, asks to be left alone; 0 if it doesn't say.
+	wait time.Duration
 }
 
 func (e *statusErr) Error() string { return e.text }
+
+// RetryAfter is how long the source that gave err asks to be left alone; 0 if it doesn't.
+func RetryAfter(err error) time.Duration {
+	var e *statusErr
+	if errors.As(err, &e) {
+		return e.wait
+	}
+	return 0
+}
+
+// retryAfter is h's Retry-After, in seconds or as a time, which is read against the answer's own Date: the source's clock may be
+// another than this host's. 0 is none, one that is over, or one that can't be read.
+func retryAfter(h http.Header, now time.Time) time.Duration {
+	const most = 365 * 24 * time.Hour // so that no number overflows; the caller has its own limit
+	v := strings.TrimSpace(h.Get("Retry-After"))
+	if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+		return time.Duration(min(n, uint64(most/time.Second))) * time.Second
+	}
+	at, err := http.ParseTime(v)
+	if err != nil {
+		return 0
+	}
+	if date, err := http.ParseTime(h.Get("Date")); err == nil {
+		now = date
+	}
+	return min(max(at.Sub(now), 0), most)
+}
 
 // The texts limits/ recorded in a 403: NetBox and Nautobot answer one both for a token they don't know and for a permission that is
 // missing.
@@ -326,7 +365,7 @@ func refusal(method string, u *url.URL, a answer) error {
 	case a.status >= 300 && a.status < 400:
 		text += ", a redirect, which is not followed: set url to where it points"
 	}
-	return &statusErr{a.status, text, a.status == http.StatusForbidden && strings.Contains(string(a.body), notAllowed)}
+	return &statusErr{status: a.status, text: text, denied: a.status == http.StatusForbidden && strings.Contains(string(a.body), notAllowed)}
 }
 
 // printable is s, the source's text, as one line of at most maxPrinted
