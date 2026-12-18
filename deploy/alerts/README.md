@@ -109,10 +109,11 @@ with any value it can have, so leave them alone.
 | Decision log writes refused: the log must be complete, never sampled | `port49_decision_log_write_failures` | page | none | The log must be complete, so one failed write is too many. |
 | An inventory sync that failed: the service retains the previous bundle and alarms | `port49_inventory_sync_failing` | ticket | 10m | The service tries again every five minutes, so a short fault clears within ten minutes. |
 | An inventory sync that was refused: the service keeps the last good snapshot and alarms | `port49_inventory_sync_refused` | ticket | 10m | The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes. |
-| Changes of a key or transport that the service holds back: `port49_inventory_devices_held > 0` | `port49_inventory_changes_held` | ticket | 10m | The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes. |
+| Changes of a key, transport or address that the service holds back: `port49_inventory_devices_held > 0` | `port49_inventory_changes_held` | ticket | 10m | The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes. |
+| Old addresses of held devices that the source of truth gives to another device now: `port49_inventory_held_addresses_claimed > 0` | `port49_inventory_held_address_claimed` | page | none | A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already. |
 | An inventory document port49d refused: the fleet keeps the last good snapshot and alarms | `port49_inventory_bundle_refused` | ticket | 5m | A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes. |
 | An `inventory_file` port49d refused, or one that keeps changing | `port49_inventory_file_refused` | ticket | 5m | A ticket, because port49 keeps using the inventory it has. An edit still under way is done within five minutes. |
-| Devices that got another key or transport without anyone's leave, at a start or because a change was undone: `port49_connection_changes_unconfirmed > 0` | `port49_connection_changes_unconfirmed` | ticket | 5m | port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you. |
+| Devices that got another key, transport or address without anyone's leave, at a start or because a change was undone: `port49_connection_changes_unconfirmed > 0` | `port49_connection_changes_unconfirmed` | ticket | 5m | port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you. |
 | A start that had to take a file port49d had refused: `port49_start_took_refused_file == 1` | `port49_start_took_refused_file` | ticket | 5m | It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force. |
 | The inventory mirror behind the published bundle | `port49_inventory_mirror_behind` | ticket | 10m | Writing the copy takes seconds, so after ten minutes the write is failing. |
 | The inventory document in force not written to the state directory | `port49_inventory_persist_failed` | ticket | 5m | After five minutes, the directory is probably full or can't be written. |
@@ -323,6 +324,10 @@ gets one. port49-broker raises these alerts too, so check the `job` label before
 for its signing key, find out who replaced the key. If nobody did, someone else may have signed that device list: do
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
+
+For the page `port49_inventory_held_address_claimed`, run `port49 inventory sync --dry-run` with the flags of a sync. It lists each
+address with both devices. If someone planned the change, allow it and change the devices. If not, undo it in the source of truth. Do this before
+other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,

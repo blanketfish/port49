@@ -74,7 +74,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
+| `port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
 | `port49_connection_events_total` | counter | `event` | Connection lifecycle events by kind. |  |
 
 ## connections
@@ -165,12 +165,13 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_bundle_sequence` | gauge |  | The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file. |  |
 | `port49_inventory_changes_total` | counter | `kind` | Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. | [port49_inventory_transport_changed](alerts.md#port49_inventory_transport_changed), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) |
 | `port49_inventory_devices` | gauge |  | Devices in the published inventory. |  |
-| `port49_inventory_devices_held` | gauge |  | Devices whose new shared key or transport the service holds back until someone allows or undoes the change. They keep working as before. | [port49_inventory_changes_held](alerts.md#port49_inventory_changes_held) |
-| `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on. |  |
+| `port49_inventory_devices_held` | gauge |  | Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before. | [port49_inventory_changes_held](alerts.md#port49_inventory_changes_held) |
+| `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on, or because they have the old address of a device whose change is held. |  |
 | `port49_inventory_devices_without_address` | gauge |  | Devices in the last sync that have no address, so port49 can't serve them. |  |
 | `port49_inventory_fetches_total` | counter | `outcome` | Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, refused (the service still offers one port49d refused), invalid (it could not be verified) or failed (no answer). |  |
 | `port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. | [port49_inventory_file_refused](alerts.md#port49_inventory_file_refused) |
 | `port49_inventory_generic_platform_devices` | gauge |  | Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings. |  |
+| `port49_inventory_held_addresses_claimed` | gauge |  | Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device. | [port49_inventory_held_address_claimed](alerts.md#port49_inventory_held_address_claimed) |
 | `port49_inventory_last_good_sync_timestamp_seconds` | gauge |  | The Unix time of the last sync that worked, whether or not it found a change. |  |
 | `port49_inventory_mirror_behind` | gauge |  | 1 while the copy in the mirror directory differs from the published inventory. | [port49_inventory_mirror_behind](alerts.md#port49_inventory_mirror_behind) |
 | `port49_inventory_mirror_unreadable` | gauge |  | 1 when port49d could not read the inventory copy in inventory.service.mirror_dir at its start. It stays 1 until the next start. |  |

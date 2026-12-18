@@ -483,8 +483,14 @@ groups:
         for: 10m
         labels: {severity: ticket}
         annotations:
-          summary: "The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+          summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
+      - alert: port49_inventory_held_address_claimed
+        expr: "port49_inventory_held_addresses_claimed > 0"
+        labels: {severity: page}
+        annotations:
+          summary: "The source of truth gives the address of a held device to another device. port49 still treats whoever connects from that address as the held device. If the two share a TACACS+ key, people who may log in to the held device get into the other one with the same rights. `port49 inventory sync --dry-run` and the inventory service's log name both. If someone planned the change, allow it with `port49 inventory sync --allow-changes`. If not, undo it in your source of truth."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_held_address_claimed"
       - alert: port49_inventory_bundle_refused
         expr: "port49_inventory_bundle_refused == 1"
         for: 5m
@@ -504,7 +510,7 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "Many devices got another shared key or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
+          summary: "Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_connection_changes_unconfirmed"
       - alert: port49_start_took_refused_file
         expr: "port49_start_took_refused_file == 1"

@@ -241,6 +241,10 @@ for its signing key, find out who replaced the key. If nobody did, someone else 
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
+For the page `port49_inventory_held_address_claimed`, run `port49 inventory sync --dry-run` with the flags of a sync. It lists each
+address with both devices. If someone planned the change, allow it and change the devices. If not, undo it in the source of truth. Do this before
+other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
+
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
 `change.from` the device that held it and `change.to` the device that holds it now. Two separate edits, one that
@@ -1113,13 +1117,25 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
+The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
 
 ```promql
 port49_inventory_devices_held > 0
 ```
 
 **Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
+
+### port49_inventory_held_address_claimed {#port49_inventory_held_address_claimed}
+
+**Severity:** page. **For:** none.
+
+The source of truth gives the address of a held device to another device. port49 still treats whoever connects from that address as the held device. If the two share a TACACS+ key, people who may log in to the held device get into the other one with the same rights. `port49 inventory sync --dry-run` and the inventory service's log name both. If someone planned the change, allow it with `port49 inventory sync --allow-changes`. If not, undo it in your source of truth.
+
+```promql
+port49_inventory_held_addresses_claimed > 0
+```
+
+**Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 
 ### port49_inventory_bundle_refused {#port49_inventory_bundle_refused}
 
@@ -1149,7 +1165,7 @@ port49_inventory_file_refused == 1
 
 **Severity:** ticket. **For:** 5m.
 
-Many devices got another shared key or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
+Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 
 ```promql
 port49_connection_changes_unconfirmed > 0

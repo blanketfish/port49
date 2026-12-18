@@ -32,7 +32,7 @@ a list.
 | <a id="tls_key_file"></a>`tls_key_file` | string | Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write. |
 | <a id="client_ca_file"></a>`client_ca_file` | string | Required. The CA that issues the certificates of readers and syncers. |
 | <a id="readers"></a>`readers` | list of string | Identities that may read the bundle: `user:<email>` in lowercase or a certificate's URI SAN such as `spiffe://...`. `readers` or `syncers` must name someone. |
-| <a id="syncers"></a>`syncers` | list of string | Identities that may read the bundle, start a sync (`POST /v1/sync`), and [allow a held change](../../admin/inventory.md#held-changes) of a device's key or transport. Check which automation accounts are in the list. Same form as `readers`. |
+| <a id="syncers"></a>`syncers` | list of string | Identities that may read the bundle, start a sync (`POST /v1/sync`), and [allow a held change](../../admin/inventory.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Same form as `readers`. |
 | <a id="signing_key_file"></a>`signing_key_file` | string | Required. The private key that signs the bundle. |
 | <a id="verify_key_files"></a>`verify_key_files` | list of string | More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key. A change needs a restart; SIGHUP starts a sync and does not re-read this. |
 | <a id="sync_timeout"></a>`sync_timeout` | duration | How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`. |
@@ -46,7 +46,7 @@ a list.
 | Key | Type | Description |
 |---|---|---|
 | <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own. |
-| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | How many devices may get another shared key, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../admin/inventory.md#held-changes). Default `3`; `0` holds every change. |
+| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | How many devices may get another shared key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../admin/inventory.md#held-changes). Default `3`; `0` holds every change. |
 
 ## `sync`
 

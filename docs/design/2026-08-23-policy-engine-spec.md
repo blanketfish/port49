@@ -5865,8 +5865,8 @@ mistyped filter would otherwise silently deauthorize the fleet. Each port49d bou
 again by its own `inventory.max_removed_percent`, counting the same three: a deliberate large
 removal raises both.
 
-**Held changes of a key or transport** (decision 64, #145). A device that gets another key set, or moves between `tcp`
-and `tls`, refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
+**Held changes of a key, transport or address** (decisions 64 and 66, #145, #164). A device that gets another key set, moves between
+`tcp` and `tls`, or gets another address refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
 out of many devices. `safety.max_connection_changes` (default 3, 0 or more, for all sources together) is how many devices
 may change so in one hour.
 
@@ -5874,23 +5874,31 @@ may change so in one hour.
   effective transport or another `key_ref`. Another `key_ref` is not counted if every version that the old set admits
   (`current`, and `accept` before its `retire_after`) is admitted by the new set under the same `secret_ref`. A device
   counts once an hour. One that an operator allowed does not count.
-- **Over the limit, every such change of the sync is held.** A held device is published with the attributes, the platform
-  and the transport the bundle in force has for it. Its name is the source's, and its addresses are too, unless its key
-  comes from an address range and the new addresses give another key: then they stay. It is an ordinary record: the
+- **Another address counts per family:** a device that had IPv4 addresses and keeps none of them, or the same for IPv6. An address
+  added, or one of two removed, does not count, though a device may have connected from that one: the service can't know. A device left with no
+  address at all is in `max_removed_percent`.
+- **Over the limit, every such change of the sync is held.** If the key or the transport changes, the device is published with the
+  attributes, the platform and the transport the bundle in force has for it, and if the address changes, with the addresses. So a device held only for its
+  address gets its new attributes at once, also a deny. Where those give another key with the old address, or the old attributes give another
+  key with the new address, the whole old record stays. It is an ordinary record: the
   document has no field for it and assigns no key (decision 30). The device keeps the scopes it had, so access that the
   edit would take away stays until the change is allowed or undone, and a deny that the edit would bring waits too.
 - **Held until allowed or undone.** The clock releases nothing. While a device is held, every further change is held too.
   An edit undone in the source ends the hold at the next sync, as does a policy that gives both records the same key.
-- **A hold never makes the inventory invalid.** A held record must be admitted with the transport and key the bundle in
-  force has, both judged under the policy the service has now, and none of its addresses may be on another device. Otherwise
-  the device is released, with its new record, and a line names it with the reason. Of two devices with one address, the one
-  held on its old address is released. A released device counts for the hour. Releasing one can free another's old address or take it, so this is repeated until
-  it changes nothing.
+- **The address stays with the held device,** also when the same edit gives it to another one. If that one is in the bundle in force, it
+  keeps its old addresses too and is on the list, with all its addresses before and after, also if nothing else of it changed. If it is
+  new, it is left out, and `left_out` names it, the address and the held device. Keeping one can need the next, so this is repeated until
+  it changes nothing. Old records never share an address, so the inventory stays valid.
+- **That is said and paged at once.** `claimed_addresses` in the answer has each such address with both devices. The line says what it means:
+  port49 still treats whoever connects from there as the held device. `port49_inventory_held_addresses_claimed` (gauge, no label) is their number, and the
+  page `port49_inventory_held_address_claimed` has no delay. `port49_inventory_address_moved` can't say it, since no address has moved yet.
+- **Leave for one of them may not be enough.** If an allowed device's new address still belongs to a held one, it stays held. The answer has it in `still_held`, and
+  every device to allow with it in `allow_with`.
+- **A held device is released** only by the policy: if it no longer admits the old record, the new one is published, and a line names the device and the reason.
 - **A policy edit can take the old key away** (decision 65): it gives a held device's old values another key, and the document assigns none. The
   service goes on publishing, since stopping it would protect nothing and hold up removals, and says once which devices don't keep their
   key. port49d refuses such a policy where it is over its own limit.
 - The hold runs before the bound above, which judges what would be published.
-- **A changed address is not counted.** A device that gets a wrong one can't log in either, but its key and transport stay.
 
 `state_dir/connection_changes.json` keeps the changes of the last hour, the devices held and the lists shown with their IDs
 (the last 10, for a day, and the one in force). It is written before the bundle is published; a write that fails fails the
@@ -5898,8 +5906,8 @@ sync. Where it is missing or does not parse beside a published bundle, the hour 
 says so. A time in the future is rewritten to the present. A `state_dir` put back from an old backup holds devices on a key they
 may no longer have; port49d's own count catches it, since the sequence went back.
 
-**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport and key,
-before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
+**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
+address, before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
 still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
 read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
 it starts. An ID the service does not
@@ -6246,14 +6254,15 @@ read and found unchanged or loaded; `port49_inventory_file_refused` is 1 while t
 is one port49d refused. `SIGHUP` also re-reads `inventory.max_removed_percent` from port49d.yaml,
 so a deliberate large removal is: raise it, send `SIGHUP`, and lower it again.
 
-**A reload that changes the key or transport of many devices is refused too** (decision 64, #145). Such a device refuses its
+**A reload that changes the key, transport or address of many devices is refused too** (decisions 64 and 66, #145, #164). Such a device refuses its
 logins until someone changes it too. `inventory.max_connection_changes` (default 3, 0 or more) is how many devices one reload
 may change so.
 
 - **Counted:** a device that the bundle in force and the new one both admit, with another effective transport or another
   `key_ref`. Another `key_ref` is not counted if every version that the old set admits (`current`, and `accept` before its
   `retire_after`) is admitted by the new set under the same `secret_ref`. Where a policy is loaded together with the
-  inventory, a change that the policy makes to the old inventory by itself is not counted.
+  inventory, a change that the policy makes to the old inventory by itself is not counted. Another address counts as in the service, and is
+  always the inventory's change. A device whose key the policy changes and whose address the inventory changes is one device.
 - **For `inventory_file`, at every reload.** For the service's document only where the service's own count can't be trusted:
   a document since the one in force had a `sequence` that was not higher, so the service lost its state or got an older one back,
   or the document's `policy_sha256` is not the policy it is loaded with. The mirror's copy is judged so against the persisted
@@ -6265,7 +6274,7 @@ may change so.
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
-  transport and key, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
+  transport, key and address, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
   keys, let exactly that list through, and a line says so. Another edit makes another ID.
 - **The service comes first.** After a `sequence` that went back, the devices may have changed key since the service's state
   was written, and the new document may give them the old one. So the line sends the operator to the service's own list, and
@@ -6350,8 +6359,8 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
   with its own broker everything waits, and the line names `port49 revoke --principal`.
 - **Not for a device that the policy quarantines:** the broker leaves its open sessions as they are. The line names those devices and
   `port49 revoke --principal`.
-- **The way back is free for 24 hours.** port49d remembers the key or transport a device had before each change that it took from a policy or an
-  `inventory_file`, at a reload or a start, for 24 hours. A change back isn't counted. Once undone, the same change needs leave again. It
+- **The way back is free for 24 hours.** port49d remembers the key or transport, and with an `inventory_file` the addresses, that a device had before each change that it took from a policy or an
+  `inventory_file`, at a reload or a start, for 24 hours. A change back to a key and address that were in force together isn't counted. Once undone, the same change needs leave again. It
   never applies to what the service's document changes, since a restored service may give devices the keys of its backup. A time further away
   than 24 hours comes from a clock that was ahead, and isn't counted.
 - **An undo is said and alerted,** since it may undo a planned change by mistake, after the devices got the new key. The line says how to go
@@ -12766,6 +12775,14 @@ host that reboots at night would otherwise serve nobody. Ruling 5: undoing a cha
 `inventory_file`: the first repair that everybody tries is to put the old file back. Ruling 6: a restart goes on with the last policy and
 inventory where the file on disk is exactly one that port49d refused. Otherwise the limit would only delay the lockout to the next
 restart, far from the edit.
+
+**66. Another address counts as another key does** (#164, 2026-12-18). port49d knows a device by its address, so a wrong one fails every
+login. Ruling 1: the same limit, hold, ID and way back, and no setting of its own. Ruling 2: each address family counts by itself. In a fleet with both,
+wrong IPv4 addresses would otherwise count for nothing. Ruling 3: a device held only for its address gets its new attributes at once. Its key is the
+same, so ruling 7 of decision 64 holds, and an edit that takes access away isn't delayed. Ruling 4: while a change is held, the address stays with the
+old device, also when the same edit gives it to another one. Giving it away would be a way around the limit, and lock out many devices at once. The price:
+if both have the same shared key, whoever may log in to the old device gets into the one that has the address now, with the old one's rights, as before the edit. So
+that pages at once, and the line names both. Three devices or fewer go straight through, so an ordinary swap of two never gets there, unless something is held already.
 
 ## 14. Required test assertions
 
