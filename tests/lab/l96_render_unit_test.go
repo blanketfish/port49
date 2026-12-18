@@ -12,7 +12,7 @@ import (
 
 // l96ParseNote reads a committed L96 note back into a note: its facts, its captures and its cells. It is the proof
 // tool for the writer: the cells of a real run, rendered again, show whether a fresh note passes the checks that
-// read notes. A pipe inside an observation is kept whole (the committed d rows hold an unescaped one).
+// read notes. A pipe inside an observation is kept whole, escaped or not.
 func l96ParseNote(t *testing.T, raw string) *l88Note {
 	t.Helper()
 	m := regexp.MustCompile(`(?m)^Platform: (\S+)\. Image: (.+?)\. Transport: (\S+)\. Measured `).FindStringSubmatch(raw)
