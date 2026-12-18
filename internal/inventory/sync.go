@@ -124,8 +124,8 @@ type Syncer struct {
 	mirrorSaid      string
 	mirrorDeadline  time.Duration
 	// leftOutSaid is the devices port49 can't serve as last said, by source
-	// and reason, so each set is said when it changes.
-	leftOutSaid map[string]string
+	// and reason, so each set is said when it changes (unserved.keys).
+	leftOutSaid map[string][]string
 	// fetched is each source's latest fetch, which a sync of another source
 	// merges with (spec §10: each source on its own interval).
 	fetched map[string]admission.Inventory
@@ -526,15 +526,23 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
 			if why := bundle.DeviceProblem(d); why != "" {
-				label := deviceLabel(i, d.Name)
+				label, key := deviceLabel(i, d.Name), d.Name
+				switch {
+				case label == d.Name:
+				case d.SourceID != "":
+					label = "ID " + d.SourceID
+					key = label
+				default:
+					key = noKey
+				}
 				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, why))
-				groups = group(groups, src, why, label)
+				groups = group(groups, src, why, label, key)
 				problems[d.Name] = problem{src.Name(), why}
 				continue
 			}
 			if len(d.Addresses) == 0 {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
-				groups = group(groups, src, noAddress, d.Name)
+				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
 			kept = append(kept, owned{src.Name(), d})
 		}
@@ -542,6 +550,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	for i := range groups {
+		groups[i].compare(s.leftOutSaid)
+	}
 	withLists := func(r Result) Result {
 		r.LeftOut, r.WithoutAddress, r.LeftOutSummary, r.groups = leftOut, bare, summaries(groups), groups
 		return r

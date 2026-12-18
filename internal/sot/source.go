@@ -63,24 +63,22 @@ func New(cfg Config) (*Source, error) {
 
 func (s *Source) Name() string { return s.cfg.Name }
 
-// NoAddressAdvice is what to do about this source's devices that have no address.
-func (s *Source) NoAddressAdvice() string { return NoAddressAdvice(s.cfg.Mapping.Addresses) }
+// AddressWanted is the address this source's devices need.
+func (s *Source) AddressWanted() string { return s.cfg.Mapping.Addresses.Wanted() }
 
-// NoAddressAdvice is what to do about devices that have no address under a. It names
-// filter.has_primary_ip only where the primary IP is the one address read: with interfaces read
-// too, that filter would drop devices that work.
-func NoAddressAdvice(a Addresses) string {
+// Wanted is the address a device needs for a to find one.
+func (a Addresses) Wanted() string {
 	onInterface := "an IP address on an interface in addresses.interfaces"
 	if a.AllInterfaces {
 		onInterface = "an IP address on an interface"
 	}
 	switch {
 	case a.Primary && len(a.Interfaces) == 0 && !a.AllInterfaces:
-		return "Give each a primary IP, or leave them out with filter.tags or filter.has_primary_ip: true"
+		return "a primary IP"
 	case a.Primary:
-		return "Give each a primary IP or " + onInterface + ", or leave them out with filter.tags"
+		return "a primary IP or " + onInterface
 	}
-	return "Give each " + onInterface + ", or leave them out with filter.tags"
+	return onInterface
 }
 
 // listing is one read of the list: the devices kept, the profile read with,

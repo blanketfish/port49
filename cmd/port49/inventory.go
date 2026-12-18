@@ -317,7 +317,7 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	svc := serviceFlags(fs)
 	showLeftOut := fs.Bool("show-left-out", false, "also list every device that port49 can't serve, not only the first few: "+
-		"the ones left out, and the ones with no address")
+		"the ones left out, and the ones with no address. Nothing is listed when the sync is refused")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

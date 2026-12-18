@@ -331,7 +331,8 @@ other device then can't log in as them.
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
-address or its platform in the source of truth. The next sync brings it back.
+address or its platform in the source of truth. The next sync brings it back. The alert doesn't see a device that was
+deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that includes one that lost its primary IP.
 
 **Don't:** restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.
 

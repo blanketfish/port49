@@ -252,23 +252,20 @@ func TestADeviceThatMovedToAnotherSourceIsNotLost(t *testing.T) {
 	}
 }
 
-// A connector's advice names the filter it has; has_primary_ip is named only where the primary IP
-// is the one address a device can have, since elsewhere it would drop devices that work.
-func TestTheAdviceNamesAFilterThatIsSafe(t *testing.T) {
+// A connector says which address its mapping reads.
+func TestTheAdviceNamesTheAddressThatIsRead(t *testing.T) {
+	const listed = "an IP address on an interface in addresses.interfaces"
 	for _, c := range []struct {
-		addr     sot.Addresses
-		has, not string
+		addr sot.Addresses
+		want string
 	}{
-		{sot.Addresses{Primary: true}, "Give each a primary IP, or leave them out with filter.tags or filter.has_primary_ip: true", "interface"},
-		{sot.Addresses{Primary: true, Interfaces: []string{"Loopback0"}}, "filter.tags", "has_primary_ip"},
-		{sot.Addresses{Interfaces: []string{"Loopback0"}}, "filter.tags", "primary"},
+		{sot.Addresses{Primary: true}, "a primary IP"},
+		{sot.Addresses{Primary: true, Interfaces: []string{"Loopback0"}}, "a primary IP or " + listed},
+		{sot.Addresses{Primary: true, AllInterfaces: true}, "a primary IP or an IP address on an interface"},
+		{sot.Addresses{Interfaces: []string{"Loopback0"}}, listed},
 	} {
-		got := sot.NoAddressAdvice(c.addr)
-		if !strings.Contains(got, c.has) || strings.Contains(got, c.not) {
-			t.Errorf("%+v: %q", c.addr, got)
+		if got := c.addr.Wanted(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.addr, got, c.want)
 		}
-	}
-	if _, ok := any((*sot.Source)(nil)).(Adviser); !ok {
-		t.Error("sot.Source gives no advice")
 	}
 }

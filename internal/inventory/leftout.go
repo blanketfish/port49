@@ -5,17 +5,18 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/sot"
 )
 
-// Adviser is a Source with a filter of its own (sot.Source): NoAddressAdvice is what to do about
-// its devices that have no address, one sentence without its full stop.
-type Adviser interface {
-	NoAddressAdvice() string
+// Addresser is a Source that reads its devices' addresses from a place of its own (sot.Source):
+// AddressWanted is what a device needs there, such as "a primary IP".
+type Addresser interface {
+	AddressWanted() string
 }
 
-var _ Adviser = (*sot.Source)(nil)
+var _ Addresser = (*sot.Source)(nil)
 
 const (
 	// namedInSummary is how many devices a summary line names.
@@ -24,54 +25,103 @@ const (
 	maxLostNamed = 20
 	// noAddress is the group of the devices that are published with no address.
 	noAddress = ""
+	// noKey is the key of a device known only by its place in the list, which moves when another
+	// device comes or goes: such devices are counted, and not told apart.
+	noKey = ""
 )
 
 // unserved is the devices of one source that port49 can't serve for one reason: why is
 // bundle.DeviceProblem's text, or noAddress.
 type unserved struct {
 	source, why string
-	names       []string
-	adviser     Adviser
+	// names is how a line shows each device, and keys, in the same order, what tells it from another.
+	names, keys []string
+	// wanted is the address a device of the source needs.
+	wanted string
+	// changed is whether the devices are others than when last said, and fresh the names of the new
+	// ones: none when all are, as on the first sync after a start.
+	changed bool
+	fresh   []string
 }
 
-// group adds name to groups' entry for src and why, made when it is the first.
-func group(groups []unserved, src Source, why, name string) []unserved {
+// id is what the group is known by from one sync to the next.
+func (g unserved) id() string { return g.source + "\x00" + g.why }
+
+// group adds a device to groups' entry for src and why, made when it is the first.
+func group(groups []unserved, src Source, why, name, key string) []unserved {
 	i := slices.IndexFunc(groups, func(g unserved) bool { return g.source == src.Name() && g.why == why })
 	if i < 0 {
-		adviser, _ := src.(Adviser)
-		groups = append(groups, unserved{source: src.Name(), why: why, adviser: adviser})
+		wanted := "an address in the source"
+		if a, ok := src.(Addresser); ok {
+			wanted = a.AddressWanted()
+		}
+		groups = append(groups, unserved{source: src.Name(), why: why, wanted: wanted})
 		i = len(groups) - 1
 	}
 	groups[i].names = append(groups[i].names, name)
+	groups[i].keys = append(groups[i].keys, key)
 	return groups
 }
 
-// line is the one line that says g.
-func (g unserved) line() string {
-	n := len(g.names)
-	devices, them, each := fmt.Sprintf("%d devices", n), "them", "each"
-	are, have := "are", "have"
-	if n == 1 {
-		devices, them, each, are, have = "1 device", "it", "it", "is", "has"
+// compare sets changed and fresh against said, the sorted keys of each group last said. The order
+// of the devices doesn't count.
+func (g *unserved) compare(said map[string][]string) {
+	old, known := said[g.id()]
+	g.changed = !known || !slices.Equal(old, slices.Sorted(slices.Values(g.keys)))
+	if !known {
+		return
 	}
-	named := strings.Join(g.names[:min(n, namedInSummary)], ", ")
-	if n > namedInSummary {
-		named += fmt.Sprintf(" and %d more (port49 inventory sync --show-left-out lists them)", n-namedInSummary)
-	}
-	if g.why == noAddress {
-		advice := "Give each an address in the source, or take it out of the source"
-		if g.adviser != nil {
-			advice = g.adviser.NoAddressAdvice()
+	for i, key := range g.keys {
+		if _, was := slices.BinarySearch(old, key); !was && key != noKey {
+			g.fresh = append(g.fresh, g.names[i])
 		}
-		return fmt.Sprintf("source %s: %s %s no address, so port49 can't serve %s: %s. %s", g.source, devices, have, them,
-			named, advice)
 	}
-	advice := "Correct that in the source"
-	if g.adviser != nil {
-		advice += ", or leave them out with filter.tags"
+	if len(g.fresh) == len(g.keys) {
+		g.fresh = nil
 	}
-	return fmt.Sprintf("source %s: %s %s left out, so port49 can't serve %s, because %s %s: %s. %s", g.source, devices,
-		are, them, each, g.why, named, advice)
+}
+
+// line is the one line that says g. It names the new devices where some are, since those are what
+// changed, and otherwise the first. It offers no filter: the page says what one can break.
+func (g unserved) line() string {
+	const list = "port49 inventory sync --show-left-out lists them"
+	n := len(g.names)
+	devices, are, have, them, each, ignore, give := fmt.Sprintf("%d devices", n), "are", "have", "them", "each",
+		"If they never log in, ignore this", "give each"
+	if n == 1 {
+		devices, are, have, them, each, ignore, give = "1 device", "is", "has", "it", "it",
+			"If it never logs in, ignore this", "give it"
+	}
+	fault := fmt.Sprintf("%s no address, so port49 can't serve %s", have, them)
+	advice := give + " " + g.wanted
+	if g.why != noAddress {
+		fault = fmt.Sprintf("%s left out, so port49 can't serve %s, because %s %s", are, them, each, g.why)
+		advice = "correct that in the source"
+		if g.why == bundle.NoPlatform {
+			advice = give + " a platform"
+		}
+	}
+	named := ": " + firstOf(g.names)
+	if n > namedInSummary {
+		named += " (" + list + ")"
+	}
+	if f := len(g.fresh); f > 0 {
+		are := "are"
+		if f == 1 {
+			are = "is"
+		}
+		named = fmt.Sprintf(". %d of them %s new: %s (%s all)", f, are, firstOf(g.fresh), list)
+	}
+	return fmt.Sprintf("source %s: %s %s%s. %s. Otherwise %s", g.source, devices, fault, named, ignore, advice)
+}
+
+// firstOf is the first names of names, and how many more there are.
+func firstOf(names []string) string {
+	s := strings.Join(names[:min(len(names), namedInSummary)], ", ")
+	if more := len(names) - namedInSummary; more > 0 {
+		s += fmt.Sprintf(" and %d more", more)
+	}
+	return s
 }
 
 // summaries is each group's line.
@@ -83,14 +133,12 @@ func summaries(groups []unserved) []string {
 	return out
 }
 
-// sayLeftOut says each group whose devices changed since it was last said. A line names few of
-// them, so the whole set is compared.
+// sayLeftOut says each group whose devices changed since it was last said.
 func (s *Syncer) sayLeftOut(res Result) {
-	said := map[string]string{}
+	said := map[string][]string{}
 	for _, g := range res.groups {
-		key, set := g.source+"\x00"+g.why, strings.Join(g.names, "\x00")
-		said[key] = set
-		if s.leftOutSaid[key] != set {
+		said[g.id()] = slices.Sorted(slices.Values(g.keys))
+		if g.changed {
 			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, g.line())
 		}
 	}

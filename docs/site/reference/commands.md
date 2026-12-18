@@ -312,7 +312,7 @@ Waits up to 6 minutes for the service's answer.
 | `--cert` | string | the client certificate the service names you by |
 | `--key` | string | its private key (owner-only) |
 | `--service` | string | the inventory service, https://host[:port] |
-| `--show-left-out` | nothing | also list every device that port49 can't serve, not only the first few: the ones left out, and the ones with no address |
+| `--show-left-out` | nothing | also list every device that port49 can't serve, not only the first few: the ones left out, and the ones with no address. Nothing is listed when the sync is refused |
 
 Exit codes: 0 the service published, or found nothing changed; 1 otherwise.
 

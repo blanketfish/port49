@@ -117,20 +117,34 @@ a newly racked device cannot be admitted for up to one `interval`.
 
 port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
 print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
-service's log has one line for each reason, and repeats it only when the devices change:
+service's log has one line for each reason. It appears once after each restart, and again when the devices change:
 
 ```text
-source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Give each a primary IP, or leave them out with filter.tags or filter.has_primary_ip: true
+source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). If they never log in, ignore this. Otherwise give each a primary IP
 ```
 
-For PDUs and other devices that never log in, this is normal. To quiet the line, filter them out. `filter.tags` keeps
-only devices that have every tag you name, so tag the devices first. A device with no printable name is shown by its
-place in the list the source returned, counted from 0: `#3`.
+When devices are added to the list, the line names the new ones. To see every device, run
+`port49 inventory sync --show-left-out` with the same flags as above.
 
-To see every device, run `port49 inventory sync --show-left-out` with the same flags as above.
+A device whose name can't be printed is shown by its ID, such as `ID 1234`. To find it, open `/dcim/devices/1234/` in
+NetBox or Nautobot. A device from a file source is shown by its place in the file, counted from 0, such as `#3`.
 
 When a device that port49 served loses its address or is left out, the log names it and the ticket alert
 [port49_inventory_served_device_lost](../reference/alerts.md#port49_inventory_served_device_lost) fires.
+
+#### Keeping PDUs out of port49 {#filter-devices}
+
+For PDUs and other devices that never log in, the line is normal, and you can ignore it. To keep them out of port49, tag
+every device that port49 should serve, and then name that tag in `filter.tags`.
+
+!!! warning "A filter can take working devices out"
+    - **A device without the tag is removed.** A working device you forgot to tag loses its logins, and the log doesn't
+      name it.
+    - **A filter that removes many devices is refused,** and until you fix that, no other change arrives either. If it
+      removes more than `max_removed_percent` of the devices, raise the limit first, on the service and in port49d
+      ([how](#a-deliberate-large-removal)). Devices without an address count too.
+    - **`filter.has_primary_ip: true` hides a loss.** A device that loses its primary IP is then removed by the filter.
+      The log doesn't name it, and the alert above doesn't fire.
 
 ### A NetBox or Nautobot source
 

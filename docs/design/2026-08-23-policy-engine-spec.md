@@ -5948,8 +5948,14 @@ the sync, said and counted: it could not reach a record or a line safely, and th
 to mint for such a name anyway. So is a device with no platform. A device with no address stays in
 the bundle, where no login can reach it, since port49d admits by source address.
 
-The service says both kinds as one line for each source and reason, with the first three names and
-the count, when the set of devices changes and not at each sync. A device the bundle in force
+The service says both kinds as one line for each source and reason, with the count and up to three
+names: of the devices that are new since the line was last said, or else the first. It says a line
+at the first sync after a start and when the set of devices changes, whatever their order. A device
+whose name cannot be printed is shown by its ID in NetBox or Nautobot. One with no ID either, as in
+a file source, is shown by its place in the list, and such devices are compared by their count. The
+line offers no filter: a filter that drops many devices is refused by `max_removed_percent`, one by
+tag drops a working device nobody tagged, and `has_primary_ip` drops a device that loses its
+address before it can be named or counted as lost. A device the bundle in force
 served and the next one does not, because it has no address left or was left out, gets a line by
 name, at most 20 for one sync. `POST /v1/sync` answers with `left_out` and `without_address`, every
 device of each kind; `left_out_summary`, the lines; and `lost_devices`, the devices served until

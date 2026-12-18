@@ -244,6 +244,9 @@ func inventoryOf(raw []byte) (admission.Inventory, error) {
 	return inv, nil
 }
 
+// NoPlatform is DeviceProblem's text for a device with no platform.
+const NoPlatform = "has no platform"
+
 // DeviceProblem says why d cannot reach a record or a line safely, or "" when
 // it can (Decided 10; pre-flight M2). It is the one rule: the service leaves
 // out a device it names, and Open refuses a document carrying one, so
@@ -253,7 +256,7 @@ func DeviceProblem(d admission.Device) string {
 	case !DeviceNameOK(d.Name):
 		return "has a name that is not 1 to 253 bytes of printable ASCII without a space"
 	case d.Platform == "":
-		return "has no platform"
+		return NoPlatform
 	case !NameOK(d.Platform):
 		return "has a platform that is not 1 to 255 bytes of printable ASCII without a space"
 	case d.Transport != "" && !NameOK(d.Transport):
