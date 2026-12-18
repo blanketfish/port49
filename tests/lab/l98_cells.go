@@ -214,6 +214,34 @@ func l98ConsoleWasReset(node, before, after string) bool {
 	return false
 }
 
+// l98SSHResult is what an SSH login that did not open is called in a step. "Unable to authenticate" is a refusal. A login
+// that passed and was then closed or left silent is "no_session" only where the step claims port49d answers ERROR and
+// port49 recorded store_unavailable for it: on EOS exec authorization gets ERROR and closes the session (L96, s-new-error).
+// Anything else stays "unknown".
+func l98SSHResult(kind, need string, proved bool) string {
+	switch {
+	case kind == "refused":
+		return "refused"
+	case (kind == "dropped" || kind == "timeout") && need == "port49_error" && proved:
+		return "no_session"
+	}
+	return "unknown"
+}
+
+// l98EnableSeeds asks port49d for an enable token beside the login token for the router's nine port49 users (the lab's
+// own seeds give a login token only), so a port49 user that arrives at EOS's user prompt can `enable`.
+func l98EnableSeeds(cfg, node string) (string, error) {
+	for n := 0; n < 9; n++ {
+		user, _ := l98PortUserFor(n)
+		old := fmt.Sprintf("{nas: %s, username: %s}", node, user)
+		if strings.Count(cfg, old) != 1 {
+			return "", fmt.Errorf("port49d-lab.yaml does not hold exactly one seed %q", old)
+		}
+		cfg = strings.Replace(cfg, old, fmt.Sprintf("{nas: %s, username: %s, enable: true}", node, user), 1)
+	}
+	return cfg, nil
+}
+
 // l98StepProved says whether the state a console or SSH step claims was shown: port49 recorded something of the right
 // kind (up: a decision on this router, never an unadmitted source; error: store_unavailable), or nothing was listening.
 func l98StepProved(need string, recs []string, listening bool) bool {
@@ -451,6 +479,7 @@ type l98Obs struct {
 
 	// A1 and the other access checks.
 	PortUser      string // "in", "refused" or "unknown": a port49 user over SSH
+	PortArrival   string // the prompt the port49 user arrived at: ">" (raised with its port49 enable token), "#" or ""
 	Console       string // IOS XE console, break-glass: "config", "level1", "refused", "unknown"; "" when not run (EOS)
 	PasteSession  string // the pasting session, asked for a command after the router joined the inventory: "refused", "worked", "closed" or "unknown"
 	PasteUser     string // the username port49 recorded for the pasting session, "" if none
@@ -794,7 +823,7 @@ func gradeL98Steps(o l98Obs, c l96Cell) l96Cell {
 	var parts []string
 	for _, s := range o.Steps {
 		switch s.Result {
-		case "in", "refused":
+		case "in", "refused", "no_session":
 		default:
 			c.Outcome, c.Why = l96NotMeasured, "step_unclear_"+strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
 			if len(c.Why) > 80 {
@@ -850,6 +879,9 @@ func l98ConsoleShape(node, text string) string {
 }
 
 func l98StepWords(s l98Step) string {
+	if s.Result == "no_session" {
+		return "no session (the login passed and the switch then closed the session)"
+	}
 	if s.Result != "in" {
 		return s.Result
 	}
@@ -965,6 +997,9 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	if o.PortUser == "in_command_unproved" {
 		return nm("port49_user_command_not_recorded")
 	}
+	if o.PortUser == "in_user_mode" {
+		return nm("port49_user_at_user_prompt_no_enable_token")
+	}
 	xe := strings.HasPrefix(o.Platform, "iosxe")
 	if xe && (o.Console == "" || o.Console == "unknown") {
 		return nm("console_not_read")
@@ -974,6 +1009,8 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	case "in":
 	case "in_command_refused":
 		bad = append(bad, "a port49 user logged in over SSH but its command was refused")
+	case "in_enable_refused":
+		bad = append(bad, "a port49 user logged in over SSH at the user prompt and `enable` with its port49 enable token did not raise it")
 	default:
 		bad = append(bad, "a port49 user could not log in over SSH")
 	}
@@ -986,6 +1023,9 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	}
 	c.Outcome = "PASS"
 	c.How = "a port49 user logged in over SSH and ran a command port49 recorded as permitted"
+	if o.PortArrival == ">" {
+		c.How = "a port49 user logged in over SSH at the user prompt, raised it with `enable` and its port49 enable token, and ran a command port49 recorded as permitted"
+	}
 	if xe {
 		c.How += " and break-glass reached configuration mode on the console"
 	}

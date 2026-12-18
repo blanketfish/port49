@@ -124,6 +124,15 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if !strings.Contains(string(src), "the console line has `login local` and `exec-timeout 0 0`") {
 		t.Error("the IOS XE note no longer says what the console line had before the paste")
 	}
+	if b := body("accessChecks"); !strings.Contains(b, "v.l.enableToken(user)") || !strings.Contains(b, "v.x.enableAt(c, tok, nil)") {
+		t.Error("accessChecks no longer raises a port49 user that arrives at the user prompt")
+	}
+	if b := body("cellDstop"); !strings.Contains(b, "l98SSHResult(sshKind, st.need, step.Proved)") {
+		t.Error("Dstop no longer reads a closed session from port49's own record")
+	}
+	if b := body("writeConfig"); !strings.Contains(b, "l98EnableSeeds(") {
+		t.Error("the port49 users have no enable token")
+	}
 	if b := body("dAfter"); !strings.Contains(b, "case deny:") {
 		t.Error("dAfter no longer lets port49's denial decide the last command")
 	}
