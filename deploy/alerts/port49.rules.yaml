@@ -366,7 +366,7 @@ groups:
         for: 2m
         labels: {severity: page}
         annotations:
-          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored from a backup (`meta/witness`). Some devices, such as IOS XE, refuse their local accounts too while this lasts. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Its log gives the error. If you need local accounts now, stop port49d: no port49 login works until you start it again."
+          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored from a backup (`meta/witness`). Some devices, such as IOS XE, refuse their local accounts too while this lasts. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Its log gives the error. If you need local accounts now, first check that you have a working local login for your devices, then stop port49d. No port49 login works until you start it again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_redemption_restore_unjudged"
       - alert: port49_store_restore_detected
         expr: "(port49_store_restore_detected_timestamp_seconds > 0) and (time() - port49_store_restore_detected_timestamp_seconds < 86400)"
@@ -388,7 +388,7 @@ groups:
         for: 15m
         labels: {severity: page}
         annotations:
-          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), every session it could not check has its commands refused. Get the broker, the directory servers and the store working before then. If you cannot, either stop port49d, so devices use local accounts, or set `session.staleness_ceiling: 0s` and restart port49d one replica at a time. With 0s, someone removed from the directory can keep access, so undo it afterwards. With the memory store, a restart ends every session."
+          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), every session it could not check has its commands refused. Get the broker, the directory servers and the store working before then. If you cannot, either stop port49d, so devices use local accounts (first check that you have a working local login for them), or set `session.staleness_ceiling: 0s` and restart port49d one replica at a time. With 0s, someone removed from the directory can keep access, so undo it afterwards. With the memory store, a restart ends every session."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_half_ceiling"
       - alert: port49_directory_lookups_ambiguous
         expr: "increase(port49_directory_lookups_total{outcome=\"ambiguous\"}[10m]) > 0"

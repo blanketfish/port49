@@ -995,7 +995,7 @@ sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0
 
 **Severity:** page. **For:** 2m.
 
-port49d is refusing every token login because it cannot read the store record that shows whether the store was restored from a backup (`meta/witness`). Some devices, such as IOS XE, refuse their local accounts too while this lasts. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Its log gives the error. If you need local accounts now, stop port49d: no port49 login works until you start it again.
+port49d is refusing every token login because it cannot read the store record that shows whether the store was restored from a backup (`meta/witness`). Some devices, such as IOS XE, refuse their local accounts too while this lasts. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Its log gives the error. If you need local accounts now, first check that you have a working local login for your devices, then stop port49d. No port49 login works until you start it again.
 
 ```promql
 port49_redemption_restore_unjudged == 1
@@ -1037,7 +1037,7 @@ port49 has not managed to check everyone with an open session against the direct
 
 **Severity:** page. **For:** 15m.
 
-port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), every session it could not check has its commands refused. Get the broker, the directory servers and the store working before then. If you cannot, either stop port49d, so devices use local accounts, or set `session.staleness_ceiling: 0s` and restart port49d one replica at a time. With 0s, someone removed from the directory can keep access, so undo it afterwards. With the memory store, a restart ends every session.
+port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), every session it could not check has its commands refused. Get the broker, the directory servers and the store working before then. If you cannot, either stop port49d, so devices use local accounts (first check that you have a working local login for them), or set `session.staleness_ceiling: 0s` and restart port49d one replica at a time. With 0s, someone removed from the directory can keep access, so undo it afterwards. With the memory store, a restart ends every session.
 
 ```promql
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)
