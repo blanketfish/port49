@@ -11,6 +11,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/issuer"
@@ -35,6 +36,11 @@ func loadIssuer(cfg config.Config, now time.Time) *loadedIssuer {
 		return nil
 	}
 	ca, lines := issuer.Load(issuerFiles(brokerStateDir(cfg)), now)
+	if sessionsInMemory(cfg) {
+		for i := range lines {
+			lines[i] = advice.ForMemory(lines[i])
+		}
+	}
 	return &loadedIssuer{ca: ca, lines: lines}
 }
 
@@ -97,7 +103,7 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 				continue
 			}
 			fmt.Fprintf(out, "port49-broker: issuance: the store's issuing CA is now %s, promoted from %s on this "+
-				"broker; copy the files rotate-issuer named to every other broker, then restart each\n",
+				"broker; copy the files rotate-issuer named to every other broker, then restart each "+advice.StoreFirst+"\n",
 				held.current, held.previous)
 			return nil
 		default:

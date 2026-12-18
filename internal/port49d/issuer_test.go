@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -216,6 +217,40 @@ func TestABrokerWithNoIssuingCAStartsAndSaysSo(t *testing.T) {
 	}
 	if v := testutil.ToFloat64(m.IssuingCANotAfter); v != float64(b.Issuer.Cert.NotAfter.Unix()) {
 		t.Fatalf("the gauge: %v", v)
+	}
+}
+
+// What init-issuer and rotate-issuer say a restart costs follows the store the config names.
+func TestIssuerCmdSaysWhatARestartCosts(t *testing.T) {
+	for _, c := range []struct {
+		proc, backend string
+		role          config.Role
+		says, not     string
+	}{
+		{"port49d", config.BackendMemory, config.RoleDaemon, advice.EndsSessions, advice.StoreFirst},
+		{"port49-broker", config.BackendEtcd, config.RoleBroker, advice.StoreFirst, advice.EndsSessions},
+	} {
+		cfg := config.Config{Role: c.role, Broker: &config.BrokerConfig{StateDir: stateDir(t),
+			Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
+		cfg.Stores.Session.Backend = c.backend
+		load := func(string) (config.Config, error) { return cfg, nil }
+		for _, op := range []string{"init-issuer", "rotate-issuer"} {
+			var out, errb bytes.Buffer
+			if code := issuerCmd(c.proc, op, "/x", load, nil, &out, &errb); code != 0 {
+				t.Fatalf("%s %s: exit %d: %s", c.proc, op, code, errb.String())
+			}
+			if said := out.String(); !strings.Contains(said, c.says) || strings.Contains(said, c.not) {
+				t.Errorf("%s %s says:\n%s", c.proc, op, said)
+			}
+		}
+		// The start, of a CA file it cannot read.
+		if err := os.WriteFile(filepath.Join(cfg.Broker.StateDir, issuer.CertFile), []byte("junk\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if said := strings.Join(loadIssuer(cfg, time.Now()).lines, "\n"); !strings.Contains(said, c.says) ||
+			strings.Contains(said, c.not) {
+			t.Errorf("%s's start says:\n%s", c.proc, said)
+		}
 	}
 }
 

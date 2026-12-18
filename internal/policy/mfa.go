@@ -316,6 +316,24 @@ func levelsOf(levels []MFALevel) []string {
 	return names
 }
 
+// AsksMFA reports whether any level of the policy has a per_login_mfa.
+func (p *Policy) AsksMFA() bool {
+	if p.defaults.PerLoginMFA != nil {
+		return true
+	}
+	for _, r := range p.roles {
+		if r.PerLoginMFA != nil {
+			return true
+		}
+	}
+	for _, s := range p.scopes {
+		if s.PerLoginMFA != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // mfaFor is the requirement on d for c (decision 45 ruling 11): every
 // level that applies, the intersection of their accept lists, the least
 // reuse_for. A machine's composition reads only the levels that apply to

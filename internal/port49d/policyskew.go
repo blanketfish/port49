@@ -33,8 +33,10 @@ type bundleStore interface {
 // own broker.policy_file, and propagation can skew them past any settle
 // window. A mismatch is said once per pair of bundles. A store that does
 // not answer leaves the gauge as it was: the record lapses on its own.
+// readKeys is the round's last read, in what is left of its time
+// (keyWatch.read).
 func keepBundle(ctx context.Context, raw bundleStore, who string, live *policy.Live, ttl time.Duration,
-	swapped <-chan struct{}, m *metrics.Metrics, out io.Writer) {
+	swapped <-chan struct{}, m *metrics.Metrics, out io.Writer, readKeys func(context.Context)) {
 	t := time.NewTicker(ttl / 3)
 	defer t.Stop()
 	said := ""
@@ -44,6 +46,7 @@ func keepBundle(ctx context.Context, raw bundleStore, who string, live *policy.L
 		_ = raw.PutBundle(rctx, who, mine, ttl)
 		recs, err := raw.Bundles(rctx)
 		holder, held, herr := raw.Holder(rctx)
+		readKeys(rctx)
 		cancel()
 		if err == nil && herr == nil && held {
 			theirs, match := mine, true

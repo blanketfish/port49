@@ -38,11 +38,12 @@ It makes the start's own offline checks: the config, the inventory, the policy, 
 port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
+port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
 port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
-port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each refusal above
+port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 ```
 
-A clean tree ends `0 refusals, N not checked; the offline checks pass`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
+A clean tree ends `0 refusals, N not checked; the offline checks pass`. A `warning:` line is a fault the start goes on with, in the words the start uses: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify. A `notice:` line is advice that refuses nobody, such as an accepted key version with no `retire_after`. The total counts both, as in `0 refusals, 1 notice, 2 not checked; the offline checks pass`. With warnings and no refusal it ends `0 refusals, 1 warning, N not checked; a start would go on: read each warning above`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
 
 Run as root, the check refuses and prints the `sudo -u` line to run instead, because the owner and group of each file are judged by who runs it. Pass `--as-root` for a port49d that runs as root.
 
@@ -53,7 +54,7 @@ What the check cannot see, because it reads no secret:
 - a device key file that holds only a newline (`\n` or `\r\n`); an encryption key file of one newline is refused, in different words from the start's
 - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
-The check prints no policy notices, such as an accepted key version with no `retire_after`; the start prints them. If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
+If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
 
 ## Top-level keys
 
@@ -213,7 +214,7 @@ The check prints no policy notices, such as an accepted key version with no `ret
 | <a id="broker-identity-jwks_max_age"></a>`broker.identity.jwks_max_age` | duration | How long fetched keys are trusted without a successful refresh. Default `24h`; `10m` to `720h`; at least twice `jwks_refresh_interval`, so one missed refresh does not refuse every token. Needs a restart. |
 | <a id="broker-identity-issuance-certificate_lifetime"></a>`broker.identity.issuance.certificate_lifetime` | duration | Lifetime of the certificate the broker issues after a sign-in. Default `12h`; `1h` to `24h`. Writing `issuance: {}` turns issuance on with this default. Issuance needs a human `oidc` or `directory_password` verifier, and a `directory_password` sign-in needs it. Needs a restart. |
 | <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | The PEM roots a touch key's attestation chains to. Required when `hardware_key_touch` is present. SIGHUP re-reads it; a file that does not load keeps the roots in force. |
-| <a id="broker-identity-per_login_mfa-idp_mfa-amr"></a>`broker.identity.per_login_mfa.idp_mfa.amr` | list of string | Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`; none may be empty. Counts only beside an `x509` humans verifier. Needs a restart. |
+| <a id="broker-identity-per_login_mfa-idp_mfa-amr"></a>`broker.identity.per_login_mfa.idp_mfa.amr` | list of string | Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `x509` humans verifier. It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-acr_values"></a>`broker.identity.per_login_mfa.idp_mfa.acr_values` | string | The `acr_values` the sign-in sends to the provider. Needs a restart. |
 | <a id="broker-policy_file"></a>`broker.policy_file` | string | Path of the policy file this process admits from. Required. It is watched every `policy_watch_interval` and re-read at SIGHUP; a file that does not load is refused and the policy in force keeps serving. The file and its directory must be writable by port49's user or root alone. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | The most devices in one mint request; a larger sweep pages. Default `100`; `1` to `1000`. Needs a restart. |

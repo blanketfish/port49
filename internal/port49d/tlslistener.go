@@ -29,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/devicecert"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
@@ -386,10 +387,26 @@ func (l *tlsListener) sayUnidentifiable(unid map[string]string) {
 		if l.flagged[name] == unid[name] {
 			continue
 		}
-		l.say("tls_listener: device %s cannot be identified: %s; its connections are declined at Accept "+
-			"until that changes", printsafe.Line(name, 200), unid[name])
+		l.say("%s", unidentifiableLine(name, unid[name]))
 	}
 	l.flagged = unid
+}
+
+func unidentifiableLine(name, why string) string {
+	return fmt.Sprintf("tls_listener: device %s cannot be identified: %s; its connections are declined at Accept "+
+		"until that changes", platform.Name(name), why)
+}
+
+// tlsStatusConfig is tls_listener.certificate_status checked against trusted,
+// the CAs and intermediates in force: what a start refuses of it.
+func tlsStatusConfig(cs config.CertificateStatusConfig, trusted []*x509.Certificate, stateDir string) (certstatus.Config, error) {
+	ccfg, err := certStatusConfig(cs, trusted, stateDir, "tls_listener.client_ca_file or "+
+		"intermediates_file", "the TLS listener")
+	if err != nil {
+		return ccfg, fmt.Errorf("tls_listener.certificate_status.%w", err)
+	}
+	ccfg.Component = "tls_listener" // its lines' prefix and its metrics' component label
+	return ccfg, nil
 }
 
 // buildDesc describes a Material: all of it, and its anchors alone.
@@ -400,10 +417,7 @@ type buildDesc struct{ all, anchors string }
 func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Material, *x509.Certificate, buildDesc, error) {
 	cert, err := tls.X509KeyPair(f.cert, f.key)
 	if err != nil {
-		// crypto/tls's text names the fault, never the key's bytes.
-		return nil, nil, buildDesc{}, fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load: %w",
-			l.cfg.CertFile, l.cfg.KeyFile,
-			keyfile.PairError(l.cfg.CertFile, l.cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
+		return nil, nil, buildDesc{}, tlsPairFault(l.cfg, err)
 	}
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil {
@@ -448,10 +462,18 @@ func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Materia
 		buildDesc{all: desc, anchors: anchorList}, nil
 }
 
+// tlsPairFault is err, what crypto/tls said of cert_file and key_file: its text names the fault, never the
+// key's bytes.
+func tlsPairFault(cfg config.TLSListenerConfig, err error) error {
+	return fmt.Errorf("tls_listener.cert_file %s and key_file %s do not load: %w", cfg.CertFile, cfg.KeyFile,
+		keyfile.PairError(cfg.CertFile, cfg.KeyFile, errors.New(printsafe.Line(err.Error(), 200))))
+}
+
+// sayExpired says which of the files just put in force have expired.
 func (l *tlsListener) sayExpired(leaf *x509.Certificate) {
-	if now := l.now(); now.After(leaf.NotAfter) {
-		l.say("tls_listener: the server certificate expired at %s: devices that check it refuse this listener "+
-			"until cert_file is replaced", leaf.NotAfter.UTC().Format(time.RFC3339))
+	anchors, _, _ := trustOf(l.cfg, l.files) // they parsed in build
+	for _, w := range tlsWarnings(l.cfg, leaf, anchors, l.now()) {
+		l.say("%s", w)
 	}
 }
 
@@ -488,7 +510,7 @@ func tlsCACerts(key, path string, b []byte) ([]*x509.Certificate, error) {
 		}
 		if !c.BasicConstraintsValid || !c.IsCA {
 			return nil, fmt.Errorf("tls_listener.%s %s: %s is not a CA certificate", key, path,
-				printsafe.Line(c.Subject.String(), 200))
+				platform.Subject(c))
 		}
 		out = append(out, c)
 	}
@@ -502,7 +524,7 @@ func tlsCACerts(key, path string, b []byte) ([]*x509.Certificate, error) {
 // its SHA-256, as the start and reload lines name it.
 func describeCert(c *x509.Certificate) string {
 	sum := sha256.Sum256(c.Raw)
-	return printsafe.Line(c.Subject.String(), 120) + " (sha256 " + hex.EncodeToString(sum[:8]) + ")"
+	return platform.Subject(c) + " (sha256 " + hex.EncodeToString(sum[:8]) + ")"
 }
 
 // deviceStatus adapts the TLS listener's certstatus.Checker to devicecert:
@@ -564,13 +586,7 @@ func tlsListenerFrom(cfg config.Config, files tlsFiles, sum [32]byte, m *metrics
 			}
 		}
 		statusConfig := func(trusted []*x509.Certificate) (certstatus.Config, error) {
-			ccfg, err := certStatusConfig(*cs, trusted, stateDir, "tls_listener.client_ca_file or "+
-				"intermediates_file", "the TLS listener")
-			if err != nil {
-				return ccfg, fmt.Errorf("tls_listener.certificate_status.%w", err)
-			}
-			ccfg.Component = "tls_listener" // its lines' prefix and its metrics' component label
-			return ccfg, nil
+			return tlsStatusConfig(*cs, trusted, stateDir)
 		}
 		ccfg, err := statusConfig(append(slices.Clone(anchors), inters...))
 		if err != nil {
@@ -625,7 +641,7 @@ func followStatus(chk *certstatus.Checker, statusConfig func([]*x509.Certificate
 			say("tls_listener: certificate status: no source can answer for the new anchor %s (sha256 %s): devices "+
 				"under it are declined status_unavailable. Add a crls entry whose issuer_file is that CA, or an "+
 				"ocsp block, to tls_listener.certificate_status; that config edit takes effect at restart",
-				printsafe.Line(anchor.Subject.String(), 200), hex.EncodeToString(sum[:]))
+				platform.Subject(anchor), hex.EncodeToString(sum[:]))
 		}
 		known = a
 		return nil
@@ -756,7 +772,7 @@ func (r *refusalSayer) run(ctx context.Context) {
 // announceTransports is the start's lines about the RFC 9887 listener and
 // the devices each transport counts (decision 50 rulings 1 and 4).
 func announceTransports(w io.Writer, cfg config.Config, live *policy.Live, ln, tln net.Listener, chk *certstatus.Checker) {
-	n, names := transportCount(cfg, live)
+	n, _ := transportCount(cfg, live)
 	if tln != nil {
 		tc := cfg.TLSListener
 		status := "disabled (tls_listener.certificate_status.disabled)"
@@ -779,14 +795,21 @@ func announceTransports(w io.Writer, cfg config.Config, live *policy.Live, ln, t
 			"blocked); and this one process holds both the shared keys and the TLS key, so a compromise of "+
 			"this host exposes both\n", tln.Addr(), ln.Addr())
 	}
+	sayUnserved(w, cfg, live)
+}
+
+// sayUnserved names the admitted devices on a transport this port49d has no
+// listener for.
+func sayUnserved(w io.Writer, cfg config.Config, live *policy.Live) {
+	n, names := transportCount(cfg, live)
 	if !servesTLS(cfg) && n["tls"] > 0 {
 		fmt.Fprintf(w, "port49d: %d devices have transport tls and port49d serves no tls_listener; their "+
-			"connections here are declined transport_mismatch: %s\n", n["tls"], strings.Join(names["tls"], ", "))
+			"connections here are declined transport_mismatch: %s\n", n["tls"], platform.NameList(names["tls"]))
 	}
 	if cfg.Listen == "" && n["tcp"] > 0 {
 		fmt.Fprintf(w, "port49d: %d devices have transport tcp and port49d serves no RFC 8907 listener "+
 			"(listen: none); their connections here are declined transport_mismatch: %s\n", n["tcp"],
-			strings.Join(names["tcp"], ", "))
+			platform.NameList(names["tcp"]))
 	}
 }
 

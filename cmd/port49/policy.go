@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/bundle"
@@ -871,18 +872,16 @@ func policyReplay(args []string, stdout, stderr io.Writer) int {
 		errOut.learn(p)
 		src = blobSource(p)
 	}
-	in := io.Reader(os.Stdin)
-	if name := fs.Arg(0); name != "-" {
-		f, err := os.Open(name)
-		if err != nil {
-			fmt.Fprintln(stderr, "port49 policy replay:", err)
-			return 1
-		}
-		defer f.Close()
-		in = f
-	}
-	results, err := replay.ReplayWith(in, *only, src)
+	in, closeLog, err := openLog(fs.Arg(0))
 	if err != nil {
+		fmt.Fprintln(stderr, "port49 policy replay:", err)
+		return 1
+	}
+	defer closeLog()
+	results, err := replay.ReplayWith(in, *only, src)
+	if errors.Is(err, replay.ErrNoRecords) {
+		sayNoRecords(stderr, fs.Name(), fs.Arg(0))
+	} else if err != nil {
 		fmt.Fprintln(stderr, "port49 policy replay:", err)
 		return 1
 	}
@@ -919,6 +918,24 @@ func policyReplay(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// loggedDevice is the device a record names. The log hides a secret pasted
+// into a name, so a name the inventory does not hold is compared with each
+// device's as the log writes it; two that read the same there are neither.
+func loggedDevice(p *policy.Policy, name string) (admission.Device, bool) {
+	if d, ok := p.Device(name); ok || !strings.Contains(name, platform.Redacted) {
+		return d, ok
+	}
+	var found admission.Device
+	n := 0
+	for _, d := range p.Devices() {
+		if platform.HideSecrets(d.Name) == name {
+			found = d
+			n++
+		}
+	}
+	return found, n == 1
+}
+
 // blobSource recompiles a record's blob from the policy and inventory files,
 // for the record's principal on its device at the time the blob was compiled
 // (spec §5.8). It gives nothing where the files name another bundle: the blob
@@ -928,7 +945,7 @@ func blobSource(p *policy.Policy) replay.Source {
 		if rec.Policy == nil || rec.Policy.Bundle != p.Bundle || rec.Device == nil {
 			return nil, false
 		}
-		d, ok := p.Device(rec.Device.Name)
+		d, ok := loggedDevice(p, rec.Device.Name)
 		if !ok {
 			return nil, false
 		}

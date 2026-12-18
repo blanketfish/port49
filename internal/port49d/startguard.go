@@ -106,13 +106,15 @@ func passGuardAtStart(ctx context.Context, cfg config.Config, judged judgedReade
 				if saidRefused != "" || saidFile != "" {
 					m.PolicyFileRefused.Set(0)
 				}
-				if pol != live.Load() {
+				if was := live.Load(); pol != was {
 					live.Swap(pol)
+					linePolicy.Store(pol)
 					fmt.Fprintf(stderr, "port49-broker: policy: %s %s passes the guard at start (bundle %s); "+
 						"starting\n", policyKey(cfg), cfg.Policy.File, pol.Bundle)
 					now := time.Now()
 					sayPolicy(procOf(cfg), pol, now)
 					sayFailClosed(procOf(cfg), pol, now, m)
+					sayHiddenNames(stderr, cfg, procOf(cfg), was, pol)
 				}
 				return nil
 			case errors.As(refused, &sr):

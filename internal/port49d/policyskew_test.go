@@ -161,7 +161,7 @@ func TestAReplicaServingAnotherBundleSaysSo(t *testing.T) {
 	live := policy.NewLive(policyWithBundle(t, "b-old"))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go keepBundle(ctx, st, "replica-b", live, 300*time.Millisecond, nil, m, &out)
+	go keepBundle(ctx, st, "replica-b", live, 300*time.Millisecond, nil, m, &out, func(context.Context) {})
 	waitFor(t, &out, "this replica serves bundle b-old and the runner")
 	if v := testutil.ToFloat64(m.PolicyBundleMatchesRunner); v != 0 {
 		t.Fatalf("gauge %v with another bundle", v)
@@ -187,7 +187,7 @@ func TestASwapIsRecordedAtOnce(t *testing.T) {
 	swapped := make(chan struct{}, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go keepBundle(ctx, st, "replica-b", live, time.Hour, swapped, m, &syncBuffer{})
+	go keepBundle(ctx, st, "replica-b", live, time.Hour, swapped, m, &syncBuffer{}, func(context.Context) {})
 	waitUntil(t, "the first record", func() bool { return st.put("replica-b") == "b-old" })
 	live.Swap(policyWithBundle(t, "b-new"))
 	swapped <- struct{}{}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/oidc"
+	"github.com/blanketfish/port49/internal/plainwords"
 )
 
 // brokerWithIdentity is brokerBlock with client_ca_file replaced by an
@@ -467,6 +468,45 @@ func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
 	touch := twoLists + "    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /etc/port49/roots.pem}\n"
 	if _, err := loadWith(t, brokerWithIdentityRaw(touch)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("hardware_key_touch alone: got %v, want %q", err, want)
+	}
+}
+
+// A per_login_mfa block that can verify nothing is refused: an operator who wrote it would believe a second
+// factor is in place (spec §5.1.5). idp_mfa: {} beside an identity provider stays: it takes the defaults.
+func TestAPerLoginMFABlockThatDoesNothingIsRefused(t *testing.T) {
+	x509Only := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/clients-ca.pem}\n"
+	machineOIDC := x509Only + "    machines:\n      - type: oidc\n        issuer: https://sso.corp.example.com/realms/corp\n" +
+		"        audience: \"api://port49-svc\"\n        clients: [{client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}]\n"
+	const none = "broker.identity.per_login_mfa is empty, so it adds no second factor"
+	const noIdP = "broker.identity.per_login_mfa.idp_mfa: no identity provider for people is listed, so nobody can use it"
+	for name, c := range map[string]struct{ identity, want string }{
+		"{}":                           {x509Only + "    per_login_mfa: {}\n", none},
+		"{} beside a provider":         {twoLists + "    issuance: {}\n    per_login_mfa: {}\n", none},
+		"null":                         {x509Only + "    per_login_mfa:\n", none},
+		"~":                            {x509Only + "    per_login_mfa: ~\n", none},
+		"idp_mfa, no provider":         {x509Only + "    per_login_mfa:\n      idp_mfa: {}\n", noIdP},
+		"idp_mfa, a machines provider": {machineOIDC + "    per_login_mfa:\n      idp_mfa: {amr: [mfa]}\n", noIdP},
+		"idp_mfa null": {twoLists + "    issuance: {}\n    per_login_mfa:\n      idp_mfa:\n",
+			"broker.identity.per_login_mfa.idp_mfa has nothing under it, so it would be ignored"},
+		"hardware_key_touch null": {twoLists + "    per_login_mfa:\n      idp_mfa: {}\n      hardware_key_touch:\n",
+			"broker.identity.per_login_mfa.hardware_key_touch has nothing under it, so it would be ignored"},
+	} {
+		_, err := loadWith(t, brokerWithIdentityRaw(c.identity))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+			continue
+		}
+		if words := plainwords.Find(err.Error()); len(words) > 0 {
+			t.Errorf("%s: %v says %q", name, err, words)
+		}
+	}
+	for name, block := range map[string]string{
+		"idp_mfa: {}": "    per_login_mfa:\n      idp_mfa: {}\n",
+		"a touch":     "    issuance: {}\n    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /r.pem}\n",
+	} {
+		if _, err := loadWith(t, brokerWithIdentityRaw(twoLists+block)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

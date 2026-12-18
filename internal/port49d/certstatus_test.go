@@ -467,10 +467,10 @@ func TestRunRevokesACertificateANewListNames(t *testing.T) {
 // with neither says so once, and still starts (re-check R3).
 func TestRunSaysAnIntermediateNothingCovers(t *testing.T) {
 	now := time.Now()
-	const tail = ": nothing covers CN=status intermediate itself; name the root CA's CRL"
-	const refuse = "port49d: broker: certificate status: certificates issued by CN=status intermediate will be " +
+	const tail = ": nothing covers that CA's own certificate; name the root CA's CRL"
+	const refuse = "port49d: broker: certificate status: certificates issued by \"CN=status intermediate\" will be " +
 		"refused (503; final at port49 workload)" + tail
-	const allow = "port49d: broker: certificate status: certificates issued by CN=status intermediate will be " +
+	const allow = "port49d: broker: certificate status: certificates issued by \"CN=status intermediate\" will be " +
 		"admitted with their revocation status unchecked (on_unavailable: allow)" + tail
 	for name, c := range map[string]struct {
 		root, ocsp, allow bool

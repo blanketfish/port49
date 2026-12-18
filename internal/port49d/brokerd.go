@@ -81,6 +81,7 @@ func BrokerSubcommands() []string { return subcommandNames(brokerSubcommands) }
 // --config and nothing else, or the subcommands `revoke --offline`
 // (offlineRevoke; Ruling 13) and init-enrollments and export-enrollments.
 func BrokerMain(args []string) int {
+	logToStderr()
 	if len(args) > 0 {
 		if cmd, ok := brokerSubcommands[args[0]]; ok {
 			return cmd(args[1:])
@@ -107,7 +108,7 @@ func BrokerMain(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := runBroker(ctx, *cfgPath); err != nil {
-		fmt.Fprintln(os.Stderr, "port49-broker:", err)
+		sayExit("port49-broker", err)
 		return 1
 	}
 	return 0
@@ -465,6 +466,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	if err != nil {
 		return err
 	}
+	hideConfigValues(cfg)
 	ledger := crypt.NewLedger()
 	// A mark outlives any grace window a context is kept past its ceiling
 	// (crypt.DefaultLedgerKeep), as port49d's does.
@@ -556,7 +558,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
 	}
 
-	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
+	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
 	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
 	// ends the start at once rather than after start_timeout on etcd that does not answer.
 	in, ferrs := preflight(cfg, inventoryFrom, false, m)
@@ -699,13 +701,16 @@ func runBroker(parent context.Context, cfgPath string) error {
 		openAtJudged(ctx, bs.raw, gate, brk.Policy, 4*cfg.Stores.Session.Etcd.CallTimeout, startGateEvery, stderr, owes)
 	}()
 	swapped := make(chan struct{}, 1)
+	alarm := newKeyAlarm()
+	kw := &keyWatch{proc: procOf(cfg), keys: keys, m: m, out: stderr, alarm: alarm}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		keepBundle(ctx, bs.raw, who, brk.Policy, cfg.Stores.Session.Etcd.HoldTTL, swapped, m, stderr)
+		keepBundle(ctx, bs.raw, who, brk.Policy, cfg.Stores.Session.Etcd.HoldTTL, swapped, m, stderr,
+			func(ctx context.Context) { kw.read(ctx, bs.raw) })
 	}()
 	rn := &runner{cfg: cfg, brk: brk, raw: bs.raw, st: bs.st, meta: bs.raw, ledger: ledger, keys: keys, m: m,
-		judge: make(chan *policy.Policy, 1), alarm: newKeyAlarm(), who: who, copy: marksCopy, marks: marks,
+		judge: make(chan *policy.Policy, 1), alarm: alarm, who: who, copy: marksCopy, marks: marks,
 		marksReloaded: make(chan struct{}, 1), witness: wit,
 		holdMints: gate.purge, standby: func() { standby.Store(true) },
 		tookOver: func(carried *policy.Policy) {
@@ -782,10 +787,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 		brokerSay("broker: certificate status checking is disabled (broker.certificate_status.disabled): a " +
 			"certificate revoked at its CA keeps minting until `port49 revoke --cert`")
 	} else {
-		ccfg, err := certStatusConfig(*cs, certsOf(anchors), cfg.Broker.StateDir,
-			"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+		ccfg, err := brokerStatusConfig(cfg, anchors)
 		if err != nil {
-			return fmt.Errorf("broker.certificate_status.%w", err)
+			return err
 		}
 		checker = certstatus.New(ccfg, time.Now, m,
 			func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
@@ -793,14 +797,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 		for _, err := range checker.LoadPersisted() {
 			brokerSay("broker: certificate status: %s", briefLine(err, 300))
 		}
-		for _, a := range anchors {
-			if line := anchorCoverLine(a, ccfg, cs.OnUnavailable); line != "" {
-				brokerSay("%s", line)
-				continue
-			}
-			for _, subject := range uncoveredIssuers(ccfg, a.cert) { // re-check R3
-				brokerSay("%s", intermediateCoverLine(subject, cs.OnUnavailable))
-			}
+		for _, line := range coverLines(anchors, ccfg, cs.OnUnavailable) {
+			brokerSay("%s", line)
 		}
 		brk.CertStatus, brk.OnUnavailable = checker, cs.OnUnavailable
 	}

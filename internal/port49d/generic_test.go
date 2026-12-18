@@ -78,8 +78,7 @@ func TestGenericRecorderWritesOneRecordPerDevicePerBundle(t *testing.T) {
 		t.Errorf("a device with an adapter was recorded: %s", buf.String())
 	}
 	line := errs.String()
-	if !strings.Contains(line, "nokia_srlinux") || !strings.Contains(line, "2 device(s)") ||
-		!strings.Contains(line, "platform_unknown") || strings.Contains(line, "srl1") ||
+	if !strings.Contains(line, `platform "nokia_srlinux" (2 devices) is unknown, `) || strings.Contains(line, "srl1") ||
 		strings.Count(line, "\n") != 1 {
 		t.Errorf("the line: %q", line)
 	}

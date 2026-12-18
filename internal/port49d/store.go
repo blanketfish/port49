@@ -21,6 +21,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/crypt"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
@@ -144,9 +145,7 @@ func openStores(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// A run after a store gone shows the alarm a run before raised from
 	// its first scrape: the wait below is the outage, and a gauge at 0
 	// through it would resolve the alert (keyAlarm; re-review I-3).
-	if alarm.raised {
-		m.CryptStoreKeyUnknown.Set(1)
-	}
+	alarm.gauge(m)
 	rd.set(readyStore)
 	d, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, again, "the listeners stay closed")
 	if err != nil {
@@ -796,9 +795,9 @@ func unopenableSayer(prefix string, keys crypt.Keys, out io.Writer, now func() t
 				"corrupt, and is treated as unreadable\n", record, keyID)
 			return
 		}
-		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): a "+
-			"rotation retired that key while records it sealed were live; set encryption.previous to %q until they "+
-			"expire\n", record, keyID, window, keyID)
+		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): "+
+			"another port49 process has a key this one lacks, or a rotation retired that key while records it sealed "+
+			"were live. "+keyAdvice+"\n", record, keyID, window)
 	}
 }
 
@@ -823,37 +822,6 @@ func keyWindow(keys crypt.Keys) string {
 	return fmt.Sprintf("current %q, no previous", keys.Current.ID)
 }
 
-// keyAlarm is the start key check's memory for the process, kept across a
-// store gone as the ledger is (review m-1, m-4). A window once warned
-// keeps port49_crypt_store_key_unknown at 1 until port49d restarts: the
-// records sealed under the lost key are as live after this start writes
-// its own window over the store's, and a run after a store gone would
-// otherwise clear the alert with nothing fixed. The stored window last
-// said is not said again, through an outage's retries or a run after one.
-// One start uses it at a time.
-type keyAlarm struct {
-	raised bool
-	said   *storedWindow // nil before any is said
-}
-
-// storedWindow is a window the store held, as keyAlarm remembers it.
-type storedWindow struct {
-	undecodable       bool
-	current, previous string
-}
-
-func newKeyAlarm() *keyAlarm { return &keyAlarm{} }
-
-// warn raises the alarm for w and says it once per stored window.
-func (a *keyAlarm) warn(w storedWindow, say func()) {
-	a.raised = true
-	if a.said != nil && *a.said == w {
-		return
-	}
-	a.said = &w
-	say()
-}
-
 // checkSealKeys is the start's key check on etcd (Ruling 14): a store last
 // written under a current key this window lacks is said, and gauged, and
 // never refuses the start; then this window is recorded. A last window
@@ -862,7 +830,9 @@ func (a *keyAlarm) warn(w storedWindow, say func()) {
 // lockout of every start. Only an outage is returned, a call past bound
 // among them. alarm is the process's (keyAlarm). With write false it
 // writes nothing: port49d with no broker reads the record and warns, and
-// its role cannot write meta/ (plan 7e). Its lines are port49d's
+// its role cannot write meta/ (plan 7e). A record it can read again clears
+// the alarm there; one written over cannot (keyAlarm.overwrote). No record
+// at all leaves the alarm as it was. Its lines are port49d's
 // (checkSealKeysAs).
 func checkSealKeys(ctx context.Context, s *etcdstore.Store, keys crypt.Keys, m *metrics.Metrics, out io.Writer,
 	bound time.Duration, alarm *keyAlarm, write bool) error {
@@ -881,21 +851,23 @@ func checkSealKeysAs(ctx context.Context, proc string, s *etcdstore.Store, keys 
 	if err != nil && !undecodable {
 		return fmt.Errorf("store: reading the last start's key ids: %w", err)
 	}
-	held := !ok || last.Current == keys.Current.ID || keys.Previous != nil && last.Current == keys.Previous.ID
-	if undecodable {
+	switch {
+	case undecodable:
 		over := "; this start's are written over it"
 		if !write {
 			over = ""
 		}
-		alarm.warn(storedWindow{undecodable: true}, func() {
+		alarm.raise(storedKey{undecodable: true}, write, func() {
 			fmt.Fprintf(out, "%s: crypt: the last start's key ids are unreadable (meta/seal_keys does not "+
 				"decode), so records may be sealed under a key this %s does not hold (%s); any that are are "+
 				"denied store_unavailable, and %s says each key id as it meets one%s\n", proc, proc, keyWindow(keys),
 				proc, over)
 		})
-	} else if !held {
+	case ok && holds(keys, last.Current):
+		alarm.clear(func() {})
+	case ok:
 		id := crypt.LineKeyID(last.Current)
-		alarm.warn(storedWindow{current: last.Current, previous: last.Previous}, func() {
+		alarm.raise(storedKey{current: last.Current}, write, func() {
 			// Said before the start carries the policy into the kept contexts,
 			// which leaves every one under an unheld key unjudged, never
 			// revoked (refresh.go, ErrLeftUnderUnheldKey; spec, a start on
@@ -904,15 +876,11 @@ func checkSealKeysAs(ctx context.Context, proc string, s *etcdstore.Store, keys 
 			// every start on etcd, so none is named.
 			fmt.Fprintf(out, "%s: crypt: the store was last written by a port49 process whose current key is %q, "+
 				"which this configuration does not hold (%s); the live sessions sealed under %q cannot be read, "+
-				"and are denied store_unavailable until a start holds that key again; none is revoked for it: "+
-				"if %q was retired by mistake, set encryption.previous to %q and start %s again\n",
-				proc, id, keyWindow(keys), id, id, id, proc)
+				"and are denied store_unavailable until a start holds that key again; none is revoked for it. "+
+				keyAdvice+"\n", proc, id, keyWindow(keys), id)
 		})
 	}
-	m.CryptStoreKeyUnknown.Set(0)
-	if alarm.raised {
-		m.CryptStoreKeyUnknown.Set(1)
-	}
+	alarm.gauge(m)
 	if !write {
 		return nil
 	}
@@ -979,7 +947,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	}
 	m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leaf.NotAfter.Unix()))
 	fmt.Fprintf(out, "%s: %s: the %s's etcd certificate (CN=%s) is valid until %s (%d days)\n", procOf(cfg), ref.what(), name,
-		leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))
+		platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))
 	return s, nil
 }
 
@@ -1021,7 +989,7 @@ func etcdCA(at string, e *config.EtcdConfig, now time.Time) (*x509.CertPool, err
 	for _, ca := range cas {
 		if now.After(ca.NotAfter) || now.Before(ca.NotBefore) {
 			return nil, fmt.Errorf("%s.ca_file %s: CA %s is valid only from %s to %s; "+
-				"replace it", at, e.CAFile, ca.Subject, ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))
+				"replace it", at, e.CAFile, platform.Subject(ca), ca.NotBefore.UTC().Format(time.RFC3339), ca.NotAfter.UTC().Format(time.RFC3339))
 		}
 	}
 	return pool, nil
@@ -1090,10 +1058,10 @@ func leafOf(at string, id config.EtcdIdentity, der []byte, now time.Time) (*x509
 			etcdstore.RootUser)
 	case now.After(leaf.NotAfter):
 		return nil, fmt.Errorf("%s: certificate %s (CN=%s) expired at %s; renew it", at,
-			id.CertFile, leaf.Subject.CommonName, leaf.NotAfter.UTC().Format(time.RFC3339))
+			id.CertFile, platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339))
 	case now.Before(leaf.NotBefore):
 		return nil, fmt.Errorf("%s: certificate %s (CN=%s) is not valid until %s; check "+
-			"this host's clock", at, id.CertFile, leaf.Subject.CommonName, leaf.NotBefore.UTC().Format(time.RFC3339))
+			"this host's clock", at, id.CertFile, platform.Name(leaf.Subject.CommonName), leaf.NotBefore.UTC().Format(time.RFC3339))
 	}
 	return leaf, nil
 }
@@ -1101,31 +1069,12 @@ func leafOf(at string, id config.EtcdIdentity, der []byte, now time.Time) (*x509
 // checkIdentityAt is identityAt without the key's contents: the pair's files are checked (stat only), and the
 // public certificate is parsed and judged as identityAt judges it.
 func checkIdentityAt(at string, id config.EtcdIdentity, now time.Time) error {
-	if err := keyfile.CheckX509KeyPair(id.CertFile, id.KeyFile); err != nil {
-		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
-	}
-	certPEM, err := keyfile.ReadCertificate(id.CertFile)
+	leaf, err := keyfile.CheckX509KeyPair(id.CertFile, id.KeyFile)
 	if err != nil {
 		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
 	}
-	// The start's own words for a certificate file with no certificate in it: tls.X509KeyPair judges the
-	// certificate input first, and a key input is the next stage, which the check does not reach.
-	if _, err := tls.X509KeyPair(certPEM, nil); err != nil && strings.Contains(err.Error(), "certificate input") {
-		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile,
-			keyfile.PairError(id.CertFile, id.KeyFile, err))
-	}
-	// The leaf is the first CERTIFICATE block, as tls.X509KeyPair takes it; other blocks are skipped.
-	for rest := certPEM; ; {
-		var blk *pem.Block
-		blk, rest = pem.Decode(rest)
-		if blk == nil {
-			return fmt.Errorf("%s: certificate %s, for key_file %s, does not parse: no certificate in it", at, id.CertFile, id.KeyFile)
-		}
-		if blk.Type == "CERTIFICATE" {
-			_, err = leafOf(at, id, blk.Bytes, now)
-			return err
-		}
-	}
+	_, err = leafOf(at, id, leaf.Raw, now)
+	return err
 }
 
 // probeTLS completes a TLS handshake with each endpoint in turn as the
@@ -1206,16 +1155,16 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role); run 'port49d store-roles --config …' "+
 					"and apply its output as etcd's root",
-					at, leaves["daemon"].Subject.CommonName, err)
+					at, platform.Name(leaves["daemon"].Subject.CommonName), err)
 			}
-			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, leaves["daemon"].Subject.CommonName, err)
+			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, platform.Name(leaves["daemon"].Subject.CommonName), err)
 		}
 	}
 	if b == nil {
 		return nil
 	}
 	if err := b.CheckIdentityAt(cctx, true, ref.scope); err != nil {
-		return brokerRolesError(at, leaves["broker"].Subject.CommonName, err)
+		return brokerRolesError(at, platform.Name(leaves["broker"].Subject.CommonName), err)
 	}
 	return nil
 }

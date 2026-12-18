@@ -128,14 +128,44 @@ A policy edit that removes a version or moves it to `retired` resets connections
 strike. `port49 policy test` reports an `accept` version with no `retire_after` as indefinitely accepted, which is what
 rotation exists to prevent.
 
-To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
-each device and the version it last presented:
+To see who is still on the old version, run this wherever you have the policy, the inventory and the logs. Pass every
+port49d's log, rotated files too, from before the rotation began. A log left out can hide a device that is still on the
+old version. The command stops at a compressed file, so unpack those first. Look for each device and the version it last
+presented:
 
 ```sh
-port49 keys status --policy policy.yaml --inventory inventory.yaml /var/log/port49/port49d.log
+port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
 ```
 
-It infers the version from each device's latest validated login. The same fact is the gauge
+It infers the version from each device's latest validated login. A device marked `(not in the inventory)` was removed or
+renamed, and its old records are still in the logs you passed. One marked `(set to TLS in the inventory)` needs no new
+key once every port49d has loaded that inventory, since port49d then refuses its shared key. The mark doesn't say that
+the device has connected over TLS. Before you retire the old key, check that it has, or give it the new key: if you have
+to set it back to `tcp`, it needs a key that is still accepted.
+
+If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
+the old one. A live log's last line is often half written, so run the report again first.
+
+For a large fleet, add `--list`. It prints only the devices to log in to once, one name a line, for a script to read:
+those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
+old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.
+
+??? info "When the report can't tell which device a record is from"
+    The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
+    is in the log under its old name. The report then uses the device's address. Where that doesn't settle it, the
+    version the record used counts as in use, and the report says why:
+
+    - `cannot be told apart in the log`: any of the devices it lists may have sent it.
+    - `logged from its address under another name`: the device was probably renamed.
+    - `logged from an address that is not theirs in the inventory`: the device was probably renumbered.
+    - `logged by a device that was since removed, or renamed and given a new address`: it could be any device the log
+      never shows under its present name, or one that was added, given an address or moved to another platform after the
+      record.
+
+    Under each reason the report names the devices to log in to. Log in to each one once, then run the report again with
+    the new log added. The report names ten at most; `--list` prints every one.
+
+The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts
 [port49_key_retirement_within_7d](../reference/alerts.md#port49_key_retirement_within_7d) and
 [port49_key_retirement_within_1d](../reference/alerts.md#port49_key_retirement_within_1d) fire before a device is locked
@@ -220,11 +250,33 @@ The order cannot change:
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
-??? info "A process that starts without the session store's key"
-    The start goes on: port49d (and `port49-broker`, in its own name) says so, sessions sealed under that key are
-    denied `store_unavailable`, none is revoked, and `port49_crypt_store_key_unknown` is 1
-    ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)). If the key was retired by mistake, set it as
-    `previous` again and restart. Two store blocks reaching one etcd cluster at one prefix are refused.
+??? info "A process without the session store's key"
+    If port49d or `port49-broker` starts without the key the session store was last written with, the start goes on. If
+    a broker changes the store's key to one a running process lacks, that process keeps running and notices within
+    seconds. Either way it says so once, sessions sealed under that key are denied `store_unavailable`, none is revoked,
+    and `port49_crypt_store_key_unknown` is 1 ([alert](../reference/alerts.md#port49_crypt_store_key_unknown)).
+
+    The three steps in order never cause this. Step 2 before step 1 is done everywhere does, and so does step 3 before
+    step 2 is.
+
+    The process that pages may be the one with the wrong key, so look before you add a key to it. Its log line names the
+    store's key and its own. Compare its own with `encryption.current` on the other processes:
+
+    - **One process has a wrong key:** correct it on that process and restart it. Do not add the other key as `previous`
+      there instead. That clears the page, and every other process still refuses the sessions it saves.
+    - **A rotation is under way, or step 3 came too early:** give every process both keys, one as `current` and the other
+      as `previous`, and restart each one you change. Then go on from step 2.
+
+    After you correct a key, port49d clears by itself. One `port49-broker` can keep paging: the one that took over the
+    store's background work next, which may not be the one you corrected. Restart the broker that still pages. Sessions
+    saved under the wrong key stay refused either way; their users log in again.
+
+    **The page can miss one case:** a standby broker or a port49d that already has the new key as `current`, while others
+    do not hold it at all. The store doesn't name the new key until a broker that has it as `current` takes over. Until
+    then the ticket [port49_crypt_context_open_failures](../reference/alerts.md#port49_crypt_context_open_failures) fires
+    on each process that refuses those sessions. Finish step 1 everywhere.
+
+    Two store blocks reaching one etcd cluster at one prefix are refused.
 
 ### Before step 3
 

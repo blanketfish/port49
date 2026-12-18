@@ -987,6 +987,10 @@ func (p *Policy) PlatformNames() []string {
 	return sortedKeys(names)
 }
 
+// AdaptedPlatforms is every platform the policy has an adapter for, sorted: its
+// set's and its `platforms:` blocks'.
+func (p *Policy) AdaptedPlatforms() []string { return sortedKeys(p.adapters) }
+
 // PlatformSource says where a platform's adapter comes from, as `port49
 // platform list` prints it: `built-in`, `overridden` (a block over a built-in,
 // or one that replaced it), `variant` (based_on), `local` (a platform the set

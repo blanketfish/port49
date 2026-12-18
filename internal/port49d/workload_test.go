@@ -194,12 +194,12 @@ func TestCertificateStatusCoversBothAnchors(t *testing.T) {
 	// What the start says follows on_unavailable: refuse answers 503, allow
 	// admits the certificate unchecked.
 	line := anchorCoverLine(wa, ccfg, "refuse")
-	if !strings.Contains(line, "every certificate under CN=Workloads CA (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
 		"will be refused (503; final at port49 workload)") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, refuse: %q", line)
 	}
 	line = anchorCoverLine(wa, ccfg, "allow")
-	if !strings.Contains(line, "every certificate under CN=Workloads CA (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
 		"will be admitted with its revocation status unchecked (on_unavailable: allow)") ||
 		strings.Contains(line, "refused") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, allow: %q", line)
