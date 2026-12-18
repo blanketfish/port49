@@ -1,6 +1,9 @@
 package ci
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/policy"
 )
 
 // mergedPolicies are the files a reader merges into a policy of their own, whose platform_set stands: the key
@@ -25,31 +29,61 @@ var wantPolicies = []string{"deploy/compose/config/policy.yaml", "deploy/systemd
 
 var fencedYAML = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml[^\n]*\n(.*?)^[ \t]*```")
 
-// wholePolicy is a YAML text's top level when the text is a whole policy: it has roles and grants.
-func wholePolicy(text string) (map[string]any, bool) {
-	var top map[string]any
-	if yaml.Unmarshal([]byte(text), &top) != nil {
-		return nil, false // a template, or a fragment that is not YAML
+// wholePolicies is the top level of each document of a YAML text that is a whole policy: it has roles and grants.
+// A Helm values file holds the policy as text.
+func wholePolicies(text string) ([]map[string]any, error) {
+	var out []map[string]any
+	for dec := yaml.NewDecoder(strings.NewReader(text)); ; {
+		var doc any
+		if err := dec.Decode(&doc); errors.Is(err, io.EOF) {
+			return out, nil
+		} else if err != nil {
+			return out, err
+		}
+		top, _ := doc.(map[string]any)
+		if _, roles := top["roles"]; roles && top["grants"] != nil {
+			out = append(out, top)
+		}
+		if s, isText := top["policy"].(string); isText {
+			in, err := wholePolicies(s)
+			if out = append(out, in...); err != nil {
+				return out, fmt.Errorf("policy: %w", err)
+			}
+		}
 	}
-	_, roles := top["roles"]
-	_, grants := top["grants"]
-	return top, roles && grants
 }
 
-// shippedPolicies is each whole policy port49 ships or shows, by file, with the line it starts on in a page.
+// A file that is not YAML is an error, so that a broken policy is never passed over.
+func TestABrokenPolicyIsNotPassedOver(t *testing.T) {
+	for name, text := range map[string]string{
+		"a file":            "roles: [\ngrants: []\n",
+		"a second document": "a: 1\n---\nroles: [\n",
+		"a Helm value":      "policy: |\n  roles: [\n",
+	} {
+		if _, err := wholePolicies(text); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	if got, err := wholePolicies("a: 1\n---\nroles: []\ngrants: []\n"); err != nil || len(got) != 1 {
+		t.Errorf("a policy in a second document: %v %v", got, err)
+	}
+}
+
+// shippedPolicies is each whole policy port49 ships or shows, by file, with the line it starts on in a page. A
+// Helm template is no YAML until Helm renders it.
 func shippedPolicies(t *testing.T) map[string]map[string]any {
 	t.Helper()
 	out := map[string]map[string]any{}
 	add := func(at, text string) {
-		top, ok := wholePolicy(text)
-		if ok {
-			out[at] = top
+		got, err := wholePolicies(text)
+		if err != nil {
+			t.Errorf("%s is not valid YAML: %v", at, err)
 		}
-		// A Helm values file holds the policy as text.
-		if s, isText := top["policy"].(string); isText {
-			if p, ok := wholePolicy(s); ok {
-				out[at+" policy:"] = p
+		for i, top := range got {
+			if i > 0 {
+				at += " (another)"
 			}
+			out[at] = top
 		}
 	}
 	for _, root := range []string{"deploy", "examples", "docs/site", "README.md"} {
@@ -58,7 +92,7 @@ func shippedPolicies(t *testing.T) map[string]map[string]any {
 				return err
 			}
 			ext := filepath.Ext(p)
-			if ext != ".yaml" && ext != ".yml" && ext != ".md" {
+			if ext != ".yaml" && ext != ".yml" && ext != ".md" || filepath.Base(filepath.Dir(p)) == "templates" {
 				return nil
 			}
 			raw, err := os.ReadFile(p)
@@ -126,6 +160,14 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 	page, err := os.ReadFile(filepath.Join(docsRoot, "admin", "platform-sets.md"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The notice links to the steps, and the page names the newest set where it says what to move to.
+	_, anchor, _ := strings.Cut(policy.JunosSetSteps, "#")
+	for _, want := range []string{"{#" + anchor + "}", "the newest set, `" + platform.DefaultSet + "`",
+		"--to " + platform.DefaultSet + "\n"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page does not say %q", want)
+		}
 	}
 	oldest, _ := platform.Set(platform.UnpinnedSet)
 	newest, _ := platform.Set(platform.DefaultSet)

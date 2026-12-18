@@ -828,10 +828,13 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	patterns []platform.Redaction, secrets []string) []deviceFinding {
 	// What the device is told at each instant: a quarantine or a refused
 	// mint is none, reported as one.
-	replies := make([]*projection.Result, len(instants))
+	replies, sizes := make([]*projection.Result, len(instants)), make([]int, len(instants))
 	for i, at := range instants {
 		if res, err := p.resolve(p.subs[name], d, at); err == nil && res.Projection != nil {
 			replies[i] = res.Projection
+			for _, a := range res.Attributes {
+				sizes[i] += len(a.Attribute)
+			}
 		}
 	}
 	// What each reply reports: its composition, and a warning for each allow
@@ -844,7 +847,8 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 			continue
 		}
 		if pr.FailClosed == "" {
-			reports[i] = append(reports[i], item{FindingProjection, projectionMessage(*pr, patterns, secrets)})
+			reports[i] = append(reports[i], item{FindingProjection,
+				projectionMessage(*pr, patterns, secrets) + replySize(sizes[i])})
 		} else {
 			kind, msg := refusedMessage(*pr, patterns, secrets)
 			reports[i] = append(reports[i], item{kind, msg})
@@ -891,6 +895,17 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 		}
 	}
 	return out
+}
+
+// replySize says how long a reply's attributes are together. Over 255 bytes
+// hardware Junos has locked users out in production; the lab saw no lock-out
+// on two VM images (L78, open for hardware).
+func replySize(n int) string {
+	says := fmt.Sprintf("; the reply is %d bytes", n)
+	if n > 255 {
+		says += ": on Junos hardware more than 255 may lock the user out, so try this user on one device first"
+	}
+	return says
 }
 
 // text is g worded as `policy test` words it. lands is the devices each
@@ -1213,8 +1228,8 @@ func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 				msg := fmt.Sprintf("subject %q on %s: the device never asks port49 about a command, and port49 does not "+
 					"send %s of its roles (%d) there: %s", name, d.Platform, rulesNotSent, len(res.Blob.Rules), deviceRules)
 				if p.newestSends(d.Platform) {
-					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them", p.set,
-						platform.DefaultSet)
+					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them. Before you change "+
+						"it, read %s", p.set, platform.DefaultSet, JunosSetSteps)
 				}
 				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: msg})
 				break
