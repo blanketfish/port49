@@ -9,6 +9,8 @@
 - **Run:** `tests/lab/sot/run.sh netbox-3.7 fields` and `run.sh netbox-4 fields`, harness commit f21bbe6d. Both ended with
   exit 0 and an empty `look-at.json`.
 - **Capture pointer (the recordings):** `tests/lab/sot/fields/netbox-3.7/`, `tests/lab/sot/fields/netbox-4/`
+- **Second run, for limited permissions:** `run.sh netbox-3.7 limits` and `run.sh netbox-4 limits` at 57013083. Both ended
+  with exit 0 and an empty `look-at.json`. Recordings: `tests/lab/sot/limits/netbox-3.7/`, `tests/lab/sot/limits/netbox-4/`
 - **Credentials:** every password and token was random per run. `run.sh` found none of the values it made in either
   recording. The view-only token, which NetBox issues to the recorder, is `<redacted>` in both.
 - **Status:** L99 closed — measured 2026-12-18 (spec §15, row L99)
@@ -60,9 +62,44 @@ role, site, tenant and tags.
 
 With no permission at all, every GraphQL list is empty without an error, and every REST list answers 403.
 
+## Observation: limited permissions
+
+A permission can be limited to some objects. Without a word in the answer, GraphQL then hides the others:
+
+| the token may view | 3.7.8 | 4.7.1 |
+|---|---|---|
+| no interface, by a limit that matches none | `interfaces` is empty; the REST list is 200 and empty | the same |
+| no address, by a limit that matches none | both primary addresses are `null`; the REST list is 200 and empty | the same |
+| interfaces named `Management1` only | the other interface is missing | the same |
+| IPv4 addresses only | `primary_ip6` is `null` beside a visible `primary_ip4` | the same |
+| platform `eos` only | `platform` is `null` on the device with another platform | the same |
+| tag `edge` only | nothing is missing | the other tag is missing from the list |
+| device `leaf-01` only | the other devices are missing from GraphQL, REST and every count | the same |
+
+Without the permission at all, the REST lists of interfaces and of addresses answer 403. So a 403 means that the
+permission is missing, and an empty list proves nothing. With two permissions missing, role and site or role and platform,
+the list fails with one error, for the role.
+
+**Counting with `limit=1`.** Hiding platforms, addresses, interfaces or tags changes no count.
+
+| REST filter on devices | 3.7.8 | 4.7.1 |
+|---|---|---|
+| no platform, tenant, IPv4 or IPv6 address | `platform_id=null`, `tenant_id=null`, `primary_ip4_id=null`, `primary_ip6_id=null` | the same |
+| `primary_ip4=null`, `primary_ip6=null` | **ignored: counts every device** | as `primary_ip4_id=null` |
+| neither address | `has_primary_ip=false` | the same |
+| two filters together | both apply | the same |
+| one tag twice with different values | both tags | the same |
+| two statuses | either | the same |
+| a tag that doesn't exist | 400 | 400 |
+| an unknown filter | ignored: counts every device | the same |
+
+**Devices by id.** `?id=..&id=..` gives those that exist and leaves out the rest, also with 50 ids in one request.
+GraphQL's `device(id: 1)` gives one device, hidden fields included as `null`.
+
+**A wrong token** is 403 on every path, GraphQL included: `Invalid token` on 3.7.8, and `Invalid v1 token` or `Invalid v2
+token` on 4.7.1. A missing permission is 403 `You do not have permission to perform this action.` over REST, and an empty
+list over GraphQL.
+
 ### Not observed
 
-- A permission limited to some objects (a constraint). Each was given or taken away whole.
-- The REST lists of interfaces and addresses.
-- A wrong token, next to one without permissions.
 - A region or a site group. The test site has neither.
