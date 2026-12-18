@@ -12695,7 +12695,7 @@ break-glass no worse off on the console. The back-out runs the other way and kee
 (`TestTheIOSXEBackOutIsWhatTheLabTyped`). The whole file's order is L98's, measured over plain TCP on 17.13.01a and vEOS-lab
 4.31.2F and provisional until L98 closes: the servers and the group, the console block, the login and exec lists, the enable
 line, accounting, then command authorization with level 15 (EOS: `all`) last, so that nothing is left for port49 to refuse
-(`TestTheFilesAreInTheMeasuredOrder`). EOS: candidate EL (`aaa authentication enable console local` and
+(`TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder`). EOS: candidate EL (`aaa authentication enable console local` and
 `aaa authentication login console local`), **commented out**, under a comment that says to set the switch's own enable
 password first and then remove the `! `. L97 measured EOS with no enable password: `enable` on the console asks for
 nothing and gives privileged mode to break-glass and to a level-1 account, in all three states, and neither closer
