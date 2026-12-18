@@ -296,7 +296,7 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 		"Set it if your identity provider accepts only one. Default: any free port.")
 	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
 	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
-		"good. Stop the running agent first.")
+		"good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it.")
 	fs.StringVar(&s.broker, "broker", "", "The broker's address, https://HOST:PORT. Required here or in your config file.")
 	fs.StringVar(&s.cert, "cert", "", "Your own client certificate, a PEM file. Leave it out if it is on the security key "+
 		"that --key names.")

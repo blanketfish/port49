@@ -36,11 +36,13 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "forget", "unlock":
 	case "reset-second-factor":
-		all = fs.Bool("all", false, "Instead of one person, let everyone who has no working second factor set one up. If "+
-			"the broker's file of second factors is lost, this starts an empty one, so everyone must set up again.")
+		all = fs.Bool("all", false, "Instead of one person, let everyone who has no working second factor set one up. It "+
+			"also replaces, for good, every second factor that can't be decrypted. If an encryption key was removed from the "+
+			"config, put it back instead. If the broker's file of second factors is lost, this starts an empty one, so "+
+			"everyone must set up again.")
 	case "import":
 		replace = fs.Bool("replace", false, "Import even if someone set up or reset a second factor after the export was "+
-			"made. Their change is lost. Without it, the broker refuses such an export.")
+			"made. Their change is lost, and an authenticator that was reset since then works again. Without it, the broker refuses such an export.")
 	default:
 		return noCommand(append([]string{"directory"}, args...), stderr)
 	}

@@ -170,6 +170,9 @@ docker compose exec port49-broker port49-broker init-issuer
 docker compose restart port49-broker
 ```
 
+If the CA was lost later on, don't run this again. Restore `issuing-ca.pem` and `issuing-ca.key` from
+another broker or a backup: certificates from the old CA don't work with a new one.
+
 The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
 refuses to start. Copy both files into its volume, then restart it:
 

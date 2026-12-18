@@ -173,7 +173,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	cfgPath := fs.String("config", "", "Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may "+
-		"live. Nothing else in it is checked: use `port49d check-config` for that.")
+		"live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

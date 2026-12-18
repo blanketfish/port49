@@ -66,7 +66,9 @@ var commandNotes = map[string]string{
 		"that an earlier permit hides. It reads no secret. Run it in CI on every policy change.",
 	"policy replay": "Each command is decided by the rules the log recorded with it, so this finds a changed or " +
 		"damaged log, or a port49 version that decides differently. To see what a policy edit changes, use " +
-		"`port49 policy diff`.",
+		"`port49 policy diff`.\n\n" +
+		"Give --policy and --inventory only when a record can't be checked because the log hides part of it. They must " +
+		"be the files that were in use then.",
 	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.",
 	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
@@ -89,19 +91,22 @@ var commandNotes = map[string]string{
 	"revoke": "Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, " +
 		"--lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of " +
 		"your security key.\n\n" +
-		"Revoking a principal or a certificate locks it out until someone lifts it, and that includes your own. " +
-		"The other forms end sessions, and the person can sign in again.\n\n" +
+		"Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own " +
+		"principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has " +
+		"revoke_others. The other forms end sessions, and the person can sign in again.\n\n" +
+		"port49 can't close a session on a device. It refuses the next command, but a device that asks port49 only at " +
+		"login, such as Junos, lets the session go on. The output lists those sessions. Close them on the device.\n\n" +
 		"If every broker is down, use `port49-broker revoke --offline` on the broker's host.",
 	"directory forget": "Use it when someone's directory entry was deleted and made again, so port49 refuses the new " +
 		"one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry " +
 		"the directory returns. Needs the forget_principals right and a press of your security key.",
 	"directory reset-second-factor": "Their old authenticator stops working at once. Until they set up a new one, or " +
 		"the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is " +
-		"asking first. Needs the reset_second_factor right and a press of your security key.",
+		"asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.",
 	"directory unlock": "Needs the unlock_sign_in right and a press of your security key.",
 	"directory import": "It replaces every second factor the broker holds with those in the export. Make an export on " +
-		"the broker's host with `port49-broker export-enrollments`. Needs the import_enrollments right and a press of " +
-		"your security key.",
+		"the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs " +
+		"the broker). Needs the import_enrollments right and a press of your security key.",
 }
 
 // commandExamples is one command line a person would type. The names are made up.
@@ -146,7 +151,7 @@ var commandExits = map[string]string{
 	"login":                "0 signed in, or the running agent's session was refreshed; 1 not signed in; 2 the flags or the config file are wrong.",
 	"token":                "0 the token was printed; 1 there is no token; 2 the flags are wrong.",
 	"ssh":                  "ssh's own status; 255 the connection failed; 1 port49 stopped before it ran ssh; 2 the flags or the device name are wrong.",
-	"workload token":       "0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; 77 no device has a token, and running it again won't help.",
+	"workload token":       "0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.",
 	"explain":              "0 there is an answer, whether it is permit or deny; 1 there is none; 2 the flags are wrong.",
 	"policy test":          "0 no problem; 1 a problem, or the policy does not load; 2 the flags are wrong.",
 	"policy replay":        "0 every record agrees; 1 one does not, or the log can't be read; 2 the flags are wrong.",

@@ -97,7 +97,7 @@ If an agent is already running for the same broker and certificate, this refresh
 | `--oidc` | nothing | Sign in at your identity provider, in a browser. |
 | `--oidc-ca` | `FILE` | With --oidc: a PEM file with the CA that issued the identity provider's certificate. Needed only when this computer doesn't already trust it. |
 | `--redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Set it if your identity provider accepts only one. Default: any free port. |
-| `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Stop the running agent first. |
+| `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it. |
 | `--touch-key` | `REF` | The key to touch when a device asks for a second factor at each login: a pkcs11: reference on the same security key as --key. `port49 hwkey setup` finds it for you. |
 
 Example:
@@ -239,7 +239,7 @@ port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pe
   --cert backup.pem --key backup-key.pem --out tokens.tsv leaf1 leaf2
 ```
 
-Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; 77 no device has a token, and running it again won't help.
+Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
 
 ### port49 workload identity {#port49-workload-identity}
 
@@ -311,7 +311,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may live. Nothing else in it is checked: use `port49d check-config` for that. |
+| `--config` | `PORT49D_YAML` | Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 
@@ -332,6 +332,8 @@ port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
 ```
 
 Each command is decided by the rules the log recorded with it, so this finds a changed or damaged log, or a port49 version that decides differently. To see what a policy edit changes, use `port49 policy diff`.
+
+Give --policy and --inventory only when a record can't be checked because the log hides part of it. They must be the files that were in use then.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -386,7 +388,7 @@ Give two files, or use --service to compare an older published inventory with th
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
-| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name under readers or syncers. |
+| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--config` | `PORT49D_YAML` | Read that percent from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
@@ -414,7 +416,7 @@ It waits up to 6 minutes. The service must list your certificate's name under sy
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
-| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name under readers or syncers. |
+| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
 
@@ -441,7 +443,7 @@ The other commands can then use the file as --inventory. Nothing is written if t
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
-| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name under readers or syncers. |
+| `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--from` | `SEQUENCE` | The number of an older published inventory to save, 1 or more. Default: the current one. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--out` | `FILE` | The file to write. It must not exist yet, and only you can read it. Default: standard output. |
@@ -759,7 +761,9 @@ port49 revoke --mine [--device NAME --username NAME]
 
 Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, --lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of your security key.
 
-Revoking a principal or a certificate locks it out until someone lifts it, and that includes your own. The other forms end sessions, and the person can sign in again.
+Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has revoke_others. The other forms end sessions, and the person can sign in again.
+
+port49 can't close a session on a device. It refuses the next command, but a device that asks port49 only at login, such as Junos, lets the session go on. The output lists those sessions. Close them on the device.
 
 If every broker is down, use `port49-broker revoke --offline` on the broker's host.
 
@@ -768,11 +772,11 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 | `--cert` | `FILE` | Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its owner's other certificates keep working. |
 | `--cert-issuer` | `DN` | The same without the file: the certificate's issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
-| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. |
+| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. |
 | `--lift` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
 | `--list` | nothing | List the revocations in force. Only --principal and certificate revocations are on it. |
-| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. |
-| `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone lifts it. Name them as the log does, such as user:alice@example.com. |
+| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first. |
+| `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone lifts it. Your own is not locked. Name them as the log does, such as user:alice@example.com. |
 | `--sid` | `SID` | End what one sign-in at the identity provider started: its session ID (sid), from the log. Needs --sid-issuer. |
 | `--sid-issuer` | `ISSUER` | With --sid: the identity provider's issuer URL, as the log names it. |
 | `--username` | `NAME` | With --device: the user name on the device. |
@@ -813,11 +817,11 @@ Let someone who lost their authenticator set up a new one.
 port49 directory reset-second-factor (PRINCIPAL | --all)
 ```
 
-Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. Needs the reset_second_factor right and a press of your security key.
+Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--all` | nothing | Instead of one person, let everyone who has no working second factor set one up. If the broker's file of second factors is lost, this starts an empty one, so everyone must set up again. |
+| `--all` | nothing | Instead of one person, let everyone who has no working second factor set one up. It also replaces, for good, every second factor that can't be decrypted. If an encryption key was removed from the config, put it back instead. If the broker's file of second factors is lost, this starts an empty one, so everyone must set up again. |
 
 Example:
 
@@ -849,11 +853,11 @@ Restore people's second factors from an export.
 port49 directory import [--replace] < FILE
 ```
 
-It replaces every second factor the broker holds with those in the export. Make an export on the broker's host with `port49-broker export-enrollments`. Needs the import_enrollments right and a press of your security key.
+It replaces every second factor the broker holds with those in the export. Make an export on the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs the broker). Needs the import_enrollments right and a press of your security key.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--replace` | nothing | Import even if someone set up or reset a second factor after the export was made. Their change is lost. Without it, the broker refuses such an export. |
+| `--replace` | nothing | Import even if someone set up or reset a second factor after the export was made. Their change is lost, and an authenticator that was reset since then works again. Without it, the broker refuses such an export. |
 
 Example:
 
@@ -928,7 +932,7 @@ Example:
 sudo -u port49d port49d check-config
 ```
 
-Exit codes: 0 port49d could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
@@ -1006,6 +1010,10 @@ port49d init-issuer [--config FILE]
 
 For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d. If the CA is already there, it changes nothing.
 
+If the CA was lost, restore it from a backup instead: certificates from the old CA don't work with a new one.
+
+A port49d that runs the broker keeps its sessions in memory, so the restart ends everyone's session.
+
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--config` | `FILE` | The config file port49d starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49d.yaml. |
@@ -1071,7 +1079,7 @@ Records made with one key can't be read with another. Keep a safe copy, and don'
 | `--broker-user` | `USER` | The user the broker runs as, who will own broker-encryption.key. A number works as in --daemon-user. Default: port49-broker. |
 | `--daemon-user` | `USER` | The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d. |
 | `--dir` | `DIR` | The directory to write the files to. It must exist. Default: /etc/port49/secrets. |
-| `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. |
+| `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes the files: https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key says how to change keys without losing records. |
 | `--import` | `FILE` | Use the key in this file, copied from another host, instead of making a new one. Delete the copy afterward. |
 
 Example:
@@ -1090,7 +1098,9 @@ Make a shared key for your devices, in a file of its own.
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 ```
 
-NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). It never replaces a file, and needs root to give the file to its owner.
+NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs names in port49d.yaml (by default /run/port49/keys).
+
+It never replaces a file, and needs root to give the file to its owner.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -1114,7 +1124,7 @@ Make the key pair the inventory service signs its inventory with.
 port49d key inventory --dir DIR
 ```
 
-It writes signing.key, for the inventory service alone, and signing.pub, for every port49d (inventory.service.verify_key_files). Only the user who runs this can read signing.key, so run it as the user the service runs as. It never replaces a file.
+It writes signing.key, for the inventory service alone, and signing.pub, for every port49d (inventory.service.verify_key_files). Only the user who runs this can read signing.key. Use the user your service runs as, who must be able to write to the directory. It never replaces a file.
 
 If you make a new pair, give port49d the new signing.pub before the service uses the new key, or port49d refuses new inventories.
 
@@ -1125,7 +1135,7 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 Example:
 
 ```sh
-port49d key inventory --dir /etc/port49-inventory
+sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory
 ```
 
 Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
@@ -1193,7 +1203,13 @@ Replace the CA the broker signs people's certificates with, in two steps.
 port49d rotate-issuer [--config FILE]
 ```
 
-The first run makes the new CA and puts it beside the old one. The second run switches to it and overwrites the old CA's key. Restart port49d after each run, as the output says. Certificates from the old CA keep working until they expire, and the output says when to remove its certificate file.
+Restart port49d after each run, as the output says. A port49d that runs the broker keeps its sessions in memory, so each restart ends everyone's session.
+
+First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.
+
+Second run: it switches to the new CA and overwrites the old CA's key.
+
+Certificates from the old CA keep working until they expire. The output says when to remove its certificate file.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -1311,7 +1327,7 @@ Example:
 sudo -u port49-broker port49-broker check-config
 ```
 
-Exit codes: 0 the broker could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
@@ -1414,6 +1430,8 @@ port49-broker init-issuer [--config FILE]
 
 Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers. If the CA is already there, it changes nothing.
 
+If the CA was lost, restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
+
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--config` | `FILE` | The config file port49-broker starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49-broker.yaml. |
@@ -1438,6 +1456,8 @@ port49-broker revoke --offline [--config FILE] --list
 While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d follows it from there. Run it as the user the broker runs as.
 
 It locks the person or certificate out until someone lifts it, and that includes your own.
+
+After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it again with `port49 revoke --lift`.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -1465,7 +1485,13 @@ Replace the CA the broker signs people's certificates with, in two steps.
 port49-broker rotate-issuer [--config FILE]
 ```
 
-Run both steps on the same broker. The first run makes the new CA and puts it beside the old one. The second run switches to it and overwrites the old CA's key. After each run, copy the files the output names to every other broker and restart them all before you go on, or some brokers will refuse certificates that others signed. Certificates from the old CA keep working until they expire, and the output says when to remove its certificate file.
+Run it twice, on the same broker. After each run, copy the files the output names to every other broker and restart every broker, this one too, before you go on. Otherwise some brokers refuse certificates that others signed.
+
+First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.
+
+Second run: it switches to the new CA and overwrites the old CA's key.
+
+Certificates from the old CA keep working until they expire. The output says when to remove its certificate file.
 
 | Flag | Takes | Meaning |
 |---|---|---|

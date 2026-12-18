@@ -298,8 +298,8 @@ func serviceFlags(fs *flag.FlagSet) *service {
 	fs.StringVar(&s.url, "service", "", "The inventory service's address, https://HOST[:PORT].")
 	fs.StringVar(&s.ca, "ca", "", "A PEM file with the CA that issued the service's certificate. Needed even for a "+
 		"public CA.")
-	fs.StringVar(&s.cert, "cert", "", "Your client certificate, a PEM file. The service must list its name under "+
-		"readers or syncers.")
+	fs.StringVar(&s.cert, "cert", "", "Your client certificate, a PEM file. The service must list its name: under "+
+		"syncers for `port49 inventory sync`, under readers or syncers for the other commands.")
 	fs.StringVar(&s.key, "key", "", "The private key of --cert, a PEM file. It is refused if every user on this computer "+
 		"can read it.")
 	return s

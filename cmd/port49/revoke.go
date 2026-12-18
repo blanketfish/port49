@@ -30,8 +30,8 @@ const maxCertFile = 1 << 20
 func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 revoke", flag.ContinueOnError)
 	setHelp(fs, stderr)
-	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone lifts it. Name them "+
-		"as the log does, such as user:alice@example.com.")
+	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone lifts it. Your own "+
+		"is not locked. Name them as the log does, such as user:alice@example.com.")
 	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its "+
 		"owner's other certificates keep working.")
 	issuer := fs.String("cert-issuer", "", "The same without the file: the certificate's issuer, spelled as in the log, "+
@@ -41,8 +41,10 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		"the person logs in to the device again.")
 	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
 	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
-		"to end just one.")
-	device := fs.String("device", "", "End one session: the device, by its name in the inventory. Needs --username.")
+		"to end just one. Your next login to a device also lets back in any session still open there under your user "+
+		"name. If someone else used your token, close their session on the device first.")
+	device := fs.String("device", "", "End one session: the device, by its name in the inventory. Needs --username. If the "+
+		"session is still open on the device, its owner's next login there lets it back in.")
 	username := fs.String("username", "", "With --device: the user name on the device.")
 	sid := fs.String("sid", "", "End what one sign-in at the identity provider started: its session ID (sid), from the "+
 		"log. Needs --sid-issuer.")
