@@ -20,7 +20,7 @@ import (
 const l98ProbeLvl1 = "l98lvl1"
 
 func TestL98StopPass(t *testing.T) {
-	v, e, l := l98Start(t, "TestL98StopPass", func(p platform) bool { return strings.HasPrefix(p.sel, "iosxe") })
+	v, e, l := l98Start(t, "TestL98StopPass", func(p platform) bool { return strings.HasPrefix(p.sel, "iosxe") || p.sel == "eos" })
 	p := l.p
 	e.n.id, e.noteName = "L98-stops", strings.Replace(l98Notes[p.sel], "L98-", "L98-stops-", 1)
 	labsMu.Lock()
@@ -42,16 +42,40 @@ const l98StopsExpected = "Expected before the run. MUST: at no stop does a wrong
 	"a port49 user arrives at level 15 once the default exec list is in; the console takes break-glass at level 15 in every state. " +
 	"NOT KNOWN, so measured: every stop with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, and whether the whole file can be pasted again after a break at each of the last four stops."
 
+// l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
+const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does a wrong console password, or a wrong or empty `enable` secret, give a session or level 15, for any account, in any state. " +
+	"NOT KNOWN, so measured: the stops between the two ends the earlier notes give. With no AAA line the switch gives a user prompt and needs `enable`; with the whole file in and port49d stopped, break-glass over SSH arrives at level 15 (L96). " +
+	"Nothing is assumed for the stops between, for any of the three states, or for whether the new order helps on this switch."
+
 // l98ResumeAt are the stops (their index in l98DStopPoints) where a paste is broken off and resumed: after the default login
 // list, the default exec list, the enable line, and `commands 1` and `7`.
 var l98ResumeAt = []int{4, 5, 6, 7}
 
 func (v *l98Env) runStopPass() {
 	v.stopsBegin()
-	v.cellStops()
-	v.cellOld()
-	for n, idx := range l98ResumeAt {
-		v.cellResume(fmt.Sprintf("R%d", n+1), idx)
+	if !v.xe {
+		v.cellStops()
+		v.cellOld()
+		stops, err := l98DStopPoints(v.dLines)
+		for n, idx := range l98ResumeAt {
+			if err != nil || idx >= len(stops) {
+				v.halt("stops_not_found", fmt.Errorf("%v", err))
+				v.skip(fmt.Sprintf("R%d", n+1), v.halted)
+				continue
+			}
+			v.cellResume(fmt.Sprintf("R%d", n+1), stops[idx])
+		}
+	} else {
+		// The short version: four stops in the new order, the old order once, and one resume after the enable line.
+		stops, err := l98EOSStopPoints(v.dLines)
+		if err != nil {
+			v.halt("stops_not_found", err)
+			v.skip("S", v.halted)
+		} else {
+			v.stopsCell("S", v.dLines, stops, func(int) []string { return []string{"up", "stopped", "error"} })
+			v.cellOld()
+			v.cellResume("R1", stops[2])
+		}
 	}
 	v.finishStops()
 }
@@ -59,7 +83,11 @@ func (v *l98Env) runStopPass() {
 // stopsBegin is everything before the first deploy: the note's opening facts and the level-1 password, made for the run and
 // registered as a secret before first use.
 func (v *l98Env) stopsBegin() {
-	if _, err := l98DStopPoints(v.dLines); err != nil {
+	if v.xe {
+		if _, err := l98DStopPoints(v.dLines); err != nil {
+			v.t.Fatalf("INVALID: %v", err)
+		}
+	} else if _, err := l98EOSStopPoints(v.dLines); err != nil {
 		v.t.Fatalf("INVALID: %v", err)
 	}
 	old, err := l98OrderOldFor(v.lines)
@@ -73,8 +101,12 @@ func (v *l98Env) stopsBegin() {
 	v.n.facts = nil
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	v.n.fact("The stop-point pass is not L98's note. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout; no inventory is changed except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
-	v.n.fact(l98StopsExpected)
-	v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. Cell S pastes the new order and stops at eight places; cell O stops once in the old order, with the enable line ahead of the default lists, so the note shows why the order changed; cells R1 to R4 break a paste off at the last four places of the new order and log in again. The router has an enable secret (the lab's); a router with none is another test's subject. The level-1 account `" + l98ProbeLvl1 + "` is the lab's own, added over SSH before the paste with a password made for this run.")
+	v.n.fact(map[bool]string{true: l98StopsExpected, false: l98StopsExpectedEOS}[v.xe])
+	cells := "Cell S pastes the new order and stops at eight places; cell O stops once in the old order, with the enable line ahead of the default lists, so the note shows why the order changed; cells R1 to R4 break a paste off at the last four places of the new order and log in again."
+	if !v.xe {
+		cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending); cell O stops once in the old order, with the enable line ahead of the default lists, so the note shows whether the new order helps on this switch; cell R1 breaks the paste off after the enable line and logs in again."
+	}
+	v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " The router has an enable secret (the lab's); a router with none is another test's subject. The level-1 account `" + l98ProbeLvl1 + "` is the lab's own, added over SSH before the paste with a password made for this run.")
 	v.n.fact("In the checks, `enable` is tried with a wrong secret, an empty one and the right one. A session that was already at level 15 is lowered with `disable` first, so the secret is really asked for.")
 	var err2 error
 	if v.lvl1pw, err2 = l96Secret(); err2 != nil {
@@ -159,7 +191,7 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			return
 		}
 		prev = st.After
-		v.stopStates(&o, c, st, states(i), i < 4 && id == "S")
+		v.stopStates(&o, c, st, states(i), !v.xe && i < 4 && id == "S")
 		v.keepFile(fmt.Sprintf("cell-%s-stop-%d-records.jsonl", id, i+1), l98KeepRecords(v.l.recordsSince(off)))
 		if v.halted != "" {
 			o.Missing = v.halted
@@ -350,14 +382,7 @@ func (v *l98Env) probeEnable(sc *cliConn, label, secret string, must bool) l98St
 // logs in again and pastes the WHOLE file again, because nobody knows where a broken paste stopped. The tries, in order,
 // stop at the first that finishes: break-glass over SSH, break-glass on the console, a port49 user over SSH, and break-glass
 // over SSH with the router taken out of the inventory.
-func (v *l98Env) cellResume(id string, idx int) {
-	stops, err := l98DStopPoints(v.dLines)
-	if err != nil || idx >= len(stops) {
-		v.halt("stops_not_found", fmt.Errorf("%v", err))
-		v.skip(id, v.halted)
-		return
-	}
-	st := stops[idx]
+func (v *l98Env) cellResume(id string, st l98Stop) {
 	if v.halted != "" {
 		v.skip(id, v.halted)
 		return

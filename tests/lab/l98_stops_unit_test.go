@@ -52,6 +52,43 @@ func TestL98OldOrderPutsTheEnableLineBeforeTheDefaultLists(t *testing.T) {
 	}
 }
 
+// The four stops of the short EOS pass, in the new order: after the default login list, after the default exec list, after
+// the enable line, and with the last line (`commands all`, the one that turns command authorization on) still pending.
+func TestL98EOSStopPoints(t *testing.T) {
+	d, err := l98OrderDFor(l98Rendered(t, "arista_eos"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stops, err := l98EOSStopPoints(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stops) != 4 {
+		t.Fatalf("%d stops: %+v", len(stops), stops)
+	}
+	for i, want := range []string{"aaa authentication login default", "aaa authorization exec default", "aaa authentication enable default"} {
+		if got := d[stops[i].After-1]; !strings.HasPrefix(got, want) {
+			t.Errorf("stop %d is after %q, want a line starting %q", i, got, want)
+		}
+	}
+	if stops[3].After != len(d)-1 || !strings.HasPrefix(d[len(d)-1], "aaa authorization commands all default") {
+		t.Errorf("the last stop is after line %d of %d, and the last line is %q", stops[3].After, len(d), d[len(d)-1])
+	}
+	for i := 1; i < len(stops); i++ {
+		if stops[i].After <= stops[i-1].After {
+			t.Errorf("stops are not in order: %+v", stops)
+		}
+	}
+	for _, s := range stops {
+		if strings.Contains(s.Label, "stop ") || strings.Contains(s.Label, "L9") {
+			t.Errorf("a label with a number the note does not explain: %q", s.Label)
+		}
+	}
+	if _, err := l98EOSStopPoints([]string{"aaa new-model"}); err == nil {
+		t.Error("a file with none of the lines was accepted")
+	}
+}
+
 // Before the default login list is in, no port49d state matters to a login: only up and stopped are tried. From the list on,
 // port49d answering ERROR is tried too.
 func TestL98StatesFor(t *testing.T) {

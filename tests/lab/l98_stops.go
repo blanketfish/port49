@@ -30,6 +30,34 @@ func l98OldStop(lines []string) (l98Stop, error) {
 	return l98Stop{}, fmt.Errorf("the old order has no enable line")
 }
 
+// l98EOSStopPoints are the four stops of the short EOS pass, found by the lines themselves: after the default login list,
+// after the default exec list, after the enable line, and with the last line (the one that turns command authorization on)
+// still pending. EOS has no `aaa new-model` or console block, so the early stops of IOS XE have no counterpart.
+func l98EOSStopPoints(d []string) ([]l98Stop, error) {
+	var out []l98Stop
+	for _, s := range []struct{ prefix, label string }{
+		{"aaa authentication login default", "after the default login list"},
+		{"aaa authorization exec default", "after the default exec list"},
+		{"aaa authentication enable default", "after the enable line"},
+	} {
+		at := slices.IndexFunc(d, func(ln string) bool { return strings.HasPrefix(ln, s.prefix) })
+		if at < 0 {
+			return nil, fmt.Errorf("the new order has no line starting %q", s.prefix)
+		}
+		out = append(out, l98Stop{After: at + 1, Label: s.label})
+	}
+	if len(d) < 2 || !strings.HasPrefix(d[len(d)-1], "aaa authorization commands all default") {
+		return nil, fmt.Errorf("the new order does not end with the `commands all` line")
+	}
+	out = append(out, l98Stop{After: len(d) - 1, Label: "with the `commands all` line still pending"})
+	for i := 1; i < len(out); i++ {
+		if out[i].After <= out[i-1].After {
+			return nil, fmt.Errorf("%q does not come after %q", out[i].Label, out[i-1].Label)
+		}
+	}
+	return out, nil
+}
+
 // l98StatesFor are the port49d states tried at stop i of l98DStopPoints. Before the default login list is in (the first
 // four stops) no list asks port49d for a login, so only up and stopped are tried; from the list on, port49d answering ERROR
 // is tried too.

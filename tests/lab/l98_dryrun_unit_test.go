@@ -17,7 +17,7 @@ import (
 // (`root` and `labYAML` empty). No docker, no sudo, no setcap. It also checks the level-1 password is a run secret: it is
 // never in the note's words.
 func TestL98StopPassDryRunBeforeTheFirstDeploy(t *testing.T) {
-	for _, sel := range []string{"iosxe", "iosxe1718"} {
+	for _, sel := range []string{"iosxe", "iosxe1718", "eos"} {
 		t.Run(sel, func(t *testing.T) {
 			tmp := l98DryRoot(t)
 			t.Setenv("TMPDIR", t.TempDir())
