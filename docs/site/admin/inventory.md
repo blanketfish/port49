@@ -151,8 +151,13 @@ To read only your network devices, tag them and set `filter.tags`.
 
 **Virtual machines aren't read.** A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
 reaches port49 ([#144](https://github.com/blanketfish/port49/issues/144)). List it in a second source of `type: file`.
-Do the same for a device that reaches port49 from an address your source doesn't hold, such as one behind NAT, and keep
-that device out of the synced source with a filter: one name in two sources stops the sync.
+
+**Devices behind NAT** work only if each one has its own fixed address that port49 sees. If your source doesn't hold that
+address, list the device in a `type: file` source with it. `port49 ssh` connects to the same address, so the device must
+accept SSH there.
+
+One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
+keep: give a tag to every device you want synced, leave it off this one, and set `filter.tags`.
 
 **To match on something of your own,** make a custom field on devices in NetBox or Nautobot (text, number or
 true/false), then add its key to `map`. A `map` replaces the built-in one. It must have `platform`, and `site` and

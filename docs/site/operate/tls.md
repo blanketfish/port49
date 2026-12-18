@@ -19,6 +19,8 @@ devices:
 
 !!! note "Devices from NetBox or Nautobot"
     A synced device can't use TLS yet. [#141](https://github.com/blanketfish/port49/issues/141) tracks it.
+    Until then, list the device in a source of `type: file` with `transport: tls`, and keep it out of the synced source
+    ([how](../admin/inventory.md#custom-fields)).
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|

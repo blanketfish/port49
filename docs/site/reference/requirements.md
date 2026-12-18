@@ -12,7 +12,8 @@ that meets them.
 ## Device source address
 
 port49d admits a device by the address it sees, so nothing in front of port 49 may rewrite the
-device's source address. A NAT or a proxy in front of port 49 breaks admission.
+device's source address. A NAT or a proxy in front of port 49 breaks admission, unless each device
+keeps its own fixed address there and the inventory lists it.
 
 - On a host, this is the default.
 - In a container, a published port can change the address. See [Install with containers](../operate/containers/install.md).
