@@ -553,7 +553,8 @@ inventory:
 ```
 
 `state_dir` holds the last bundle port49d applied, so a restart needs no service
-([the other keys](../reference/config/port49d.md)). List two `verify_key_files` while the service's signing key
+([the other keys](../reference/config/port49d.md)). A file `sequence_went_back` there means that the service
+[was restored or lost its state](#changed-keys). port49d removes it. List two `verify_key_files` while the service's signing key
 rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
 
 If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
@@ -680,8 +681,8 @@ by address range, the devices get that group's key, and their logins fail.
 **After a restore:** if `state_dir` comes back from an old backup, port49-inventory compares with the inventory of that day. A
 change that was allowed since is held again, **with the key the devices had then**. port49d
 [refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
-`--dry-run`, and allow the list if the devices have the new keys. Do it at once, and don't restart port49d before: a port49d
-that was down or restarted meanwhile, or missed the first inventory after the restore, can take the old keys.
+`--dry-run`, and allow the list if the devices have the new keys. Do it at once: a port49d that was
+down during the restore may not notice it, and can then take the old keys.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
@@ -721,7 +722,9 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
-The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file.
+The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file. If
+you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
+the other, and can print a different one.
 
 Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
 

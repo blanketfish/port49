@@ -304,6 +304,12 @@ func (r *reloader) startDocument(p *inventory.Published, from string) {
 	}
 	r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(p.Raw), p.Doc.Sequence, p.Doc.PublishedAt, p.Raw
 	r.docPolicy = p.Doc.PolicySHA256
+	if r.cfg.InventoryService != nil {
+		r.wentBack = readWentBack(r.cfg.InventoryService.StateDir, r.seq)
+		if from != "the persisted copy" {
+			r.setWentBack(0) // a newer copy was judged and taken
+		}
+	}
 	// The persisted copy is state_dir's already; any other may not have
 	// been written there (cold start says so if it failed).
 	r.persistOwed = from != "the persisted copy"
@@ -771,10 +777,11 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 				"was reset; applying it (spec §10)\n", r.seq, d.pub.Doc.Sequence)
 		}
 		r.inForce, r.seq, r.inForceAt, r.latestRaw = d.etag, d.pub.Doc.Sequence, d.pub.Doc.PublishedAt, d.raw
-		r.docRefused, r.docPolicy, r.latestAhead, r.wentBack = "", d.pub.Doc.PolicySHA256, false, 0
+		r.docRefused, r.docPolicy, r.latestAhead = "", d.pub.Doc.PolicySHA256, false
 		r.metrics.InventoryBundleRefused.Set(0)
 		r.metrics.InventoryBundleSequence.Set(float64(r.seq))
 		r.persist(d.raw)
+		r.setWentBack(0)
 	} else {
 		r.inventory, r.invRefused, r.invPending, r.invChanging = iv, "", "", 0
 		r.metrics.InventoryFileRefused.Set(0)
@@ -898,7 +905,8 @@ func (r *reloader) confirmed() {
 			return
 		}
 	}
-	r.docRefused, r.wentBack = "", 0
+	r.docRefused = ""
+	r.setWentBack(0)
 	r.metrics.InventoryBundleRefused.Set(0)
 	if r.persistOwed && r.latestRaw != nil {
 		r.persist(r.latestRaw)
@@ -943,6 +951,10 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	if err := publishedInFuture(pub, r.now()); err != nil {
 		return pub, err
 	}
+	// Also one refused below for its date: the next document port49d sees may have a higher sequence again.
+	if doc.Sequence <= r.seq && bundle.ETag(raw) != r.inForce {
+		r.setWentBack(r.seq)
+	}
 	if !doc.PublishedAt.After(r.inForceAt) && !(doc.PublishedAt.Equal(r.inForceAt) && doc.Sequence > r.seq) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
@@ -950,9 +962,6 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 			"with `port49 inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
-	}
-	if doc.Sequence <= r.seq {
-		r.wentBack = r.seq
 	}
 	return pub, nil
 }
@@ -1023,10 +1032,11 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 			"reset; applying it (spec §10)\n", r.seq, pub.Doc.Sequence)
 	}
 	r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(d.raw), pub.Doc.Sequence, pub.Doc.PublishedAt, d.raw
-	r.docPolicy, r.wentBack = pub.Doc.PolicySHA256, 0
+	r.docPolicy = pub.Doc.PolicySHA256
 	r.invSeen.Store(r.now().UnixNano())
 	r.metrics.InventoryBundleSequence.Set(float64(r.seq))
 	r.persist(d.raw)
+	r.setWentBack(0)
 	if pol.Bundle == old.Bundle {
 		// The same devices under a new sequence: nothing to swap.
 		r.metrics.InventoryReloads.WithLabelValues("unchanged").Inc()

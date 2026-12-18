@@ -340,6 +340,115 @@ func TestAMirrorFromARestoredServiceIsNotTakenAtAStart(t *testing.T) {
 			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker) {
 				t.Errorf("%s, %s: started from %s: %s", name, procOf(cfg), got.from, rig.out.String())
 			}
+			if back := readWentBack(cfg.InventoryService.StateDir, 1); proc == config.RoleDaemon && (back == 41) != (name == "same sequence") {
+				t.Errorf("%s: the service's next document would be judged with %d", name, back)
+			}
+			os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
 		}
+	}
+}
+
+// A restored service writes its mirror too, and by the restart its sequence may be higher again. port49d still remembers.
+func TestARestartDoesNotTrustTheMirrorOfARestoredService(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	persisted := rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 20)...)
+	rig.receive(persisted)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...))
+	rig.now = rig.now.Add(time.Minute)
+	start := func(mirror received) coldPick {
+		t.Helper()
+		var got coldPick
+		var err error
+		rig.with(func() {
+			got, err = startCopy(rig.cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"},
+				{p: persisted.pub, from: "the persisted copy"}}, rig.m)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := start(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 20)...)); got.from != "the persisted copy" {
+		t.Fatalf("the mirror put the old key back: %s", rig.out.String())
+	}
+	// Repaired at the service, the mirror's copy is taken, and the service is trusted again.
+	got := start(rig.doc(t, 43, sitePolicy, 0, atSite("core", 1, 20)...))
+	if got.from != "the mirror's copy" {
+		t.Fatalf("started from %s: %s", got.from, rig.out.String())
+	}
+	rig.with(func() { rig.r.startDocument(got.p, got.from) })
+	if back := readWentBack(rig.cfg.InventoryService.StateDir, 1); back != 0 || rig.r.wentBack != 0 {
+		t.Fatalf("the service is still not trusted: %d, %d", back, rig.r.wentBack)
+	}
+}
+
+func TestARecordOfTheSequenceThatCannotBeReadCounts(t *testing.T) {
+	dir := safeDir(t)
+	if back := readWentBack(dir, 41); back != 0 {
+		t.Errorf("no file: %d", back)
+	}
+	for _, body := range []string{"", "x", "-1", "0"} {
+		if err := os.WriteFile(filepath.Join(dir, wentBackName), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if back := readWentBack(dir, 41); back != 41 {
+			t.Errorf("%q: %d", body, back)
+		}
+	}
+}
+
+// restart is port49d stopped and started on its own copy of the inventory, with what else is in state_dir.
+func (rig *serviceRig) restart(t *testing.T) {
+	t.Helper()
+	p, err := readPersisted(rig.cfg.InventoryService.StateDir, *rig.r.verifyKeys.Load())
+	if err != nil || p == nil {
+		t.Fatal(p, err)
+	}
+	rig.r.wentBack, rig.r.docRefused, rig.r.latest = 0, "", nil
+	rig.with(func() { rig.r.startDocument(p, "the persisted copy") })
+}
+
+// port49d refuses a restored service's inventory, and somebody restarts port49d. The devices keep the key they have.
+func TestARestartDoesNotTrustARestoredService(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 50)...))
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 50)...))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatal("not refused")
+	}
+	rig.restart(t)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 50)...))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("a restart put the old key back: %s", rig.out.String())
+	}
+	// Repaired at the service, it is trusted again, after another restart too.
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 43, sitePolicy, 0, atSite("core", 1, 50)...))
+	rig.restart(t)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 44, sitePolicy, 0, atSite("room", 1, 50)...))
+	if rig.keyOf("sw1") != "k" {
+		t.Fatalf("a repaired service is still counted: %s", rig.out.String())
+	}
+}
+
+// The older inventory a restored service serves first is refused for its date, and already says that the service can't be
+// trusted: the next one port49d sees may have a higher sequence.
+func TestAnOlderInventoryIsRememberedThoughItIsRefusedForItsDate(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	old := rig.doc(t, 40, sitePolicy, 0, atSite("room", 1, 50)...)
+	rig.now = rig.now.Add(time.Hour)
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 50)...))
+	rig.receive(old)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 50)...)) // 41 came and went between two polls
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("the old key is back: %s", rig.out.String())
 	}
 }
