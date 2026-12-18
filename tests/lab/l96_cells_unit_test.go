@@ -783,9 +783,9 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 
 // The IOS XE console block is pasted in the order L97 measured (a device with neither login line, and one with them): the
 // login list, the exec and command lists, the whole `line con 0` block with its login line first, and `aaa authorization
-// console` last. In L96's order, with it first, a console login was refused while port49d was up. The comment says the
-// router prints a warning four times inside the block, to keep pasting, and the back-out starts with
-// `no aaa authorization console`.
+// console` last of the block, with the enable line after it. In L96's order, with `aaa authorization console` first, a
+// console login was refused while port49d was up. The comment says the router prints a warning four times inside the
+// block and to keep pasting.
 func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
@@ -811,17 +811,16 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 				break
 			}
 		}
-		if slices.Index(cmds, "aaa authorization console") != len(cmds)-1 {
-			t.Errorf("%s: `aaa authorization console` is not the last command of the file", name)
+		// The enable line is the last command, straight after the block (L97).
+		if n := len(cmds); cmds[n-2] != "aaa authorization console" || cmds[n-1] != l96EnableLine("iosxe", "new") {
+			t.Errorf("%s: the file does not end in `aaa authorization console` and then the enable line", name)
 		}
-		for _, w := range []string{"is useless", "four times", "keep pasting", "no aaa authorization console", "with or without the console login lines already on the device", "refused while port49d is up until the `line con 0` lines are in",
+		for _, w := range []string{"is useless", "four times", "Keep pasting", "no aaa authorization console",
 			// The back-out leaves the console login lines (L97 measured it that way) and says why.
-			"Leave `aaa authentication login CONSOLE local` and `login authentication CONSOLE` in place",
-			"the console login goes to port49 and is refused while port49d is up",
-			// The comment is about this block, not the whole file.
-			"before this block",
-			// A paste that stops before the console block at the end of the file.
-			"stops before the console block"} {
+			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`",
+			"the console login goes to port49 and is refused while port49d is running",
+			// The claim about a paste that stops is about these lines, not the whole file.
+			"stops anywhere in these lines"} {
 			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
 				t.Errorf("%s: the comment lacks %q", name, w)
 			}
@@ -830,9 +829,10 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		if strings.Contains(flat, "then `no login authentication CONSOLE`") || strings.Contains(flat, "then the lists with `no`") {
 			t.Errorf("%s: the back-out still takes the console login lines off", name)
 		}
-		// The back-out starts with the line pasted last.
-		if i, j := strings.Index(flat, "no aaa authorization console"), strings.Index(flat, "no authorization exec CONSOLE"); i < 0 || (j >= 0 && j < i) {
-			t.Errorf("%s: the back-out must start with `no aaa authorization console`", name)
+		// The back-out puts the old enable line back, then takes `aaa authorization console` off, then the line's lists.
+		if h, i, j := strings.Index(flat, l96EnableLine("iosxe", "old")), strings.Index(flat, "no aaa authorization console"),
+			strings.Index(flat, "no authorization exec CONSOLE"); h < 0 || i < h || j < i {
+			t.Errorf("%s: the back-out must be the old enable line, `no aaa authorization console`, then the line's lists", name)
 		}
 	}
 }

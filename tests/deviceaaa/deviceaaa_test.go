@@ -462,6 +462,48 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 	}
 }
 
+// The IOS XE paste is safe to stop at the console lines only in this order. Until the enable line is in, `enable` on the
+// console asks for nothing on a router with no enable secret, so setting one comes before any aaa line. The console
+// block ends in `aaa authorization console`, and the enable line is the last of the file: with it in and the block out,
+// break-glass stays at level 1 on the console. The back-out undoes it from the other end and keeps the console login.
+func TestTheIOSXEPasteOrder(t *testing.T) {
+	const enable = "aaa authentication enable default group port49"
+	for _, transport := range []string{"tcp", "tls"} {
+		body := raw(t, "cisco_iosxe", transport, ".cfg")
+		secret, first := strings.Index(body, "\n!        enable secret ...\n"), strings.Index(body, "\naaa ")
+		if secret < 0 || first < 0 || secret > first {
+			t.Errorf("%s: the comment that sets an enable secret (a placeholder) must come before any aaa line", transport)
+		}
+		cmds := commands(t, "cisco_iosxe", transport, ".cfg")
+		want := []string{"line con 0", " login authentication CONSOLE", " authorization exec CONSOLE",
+			" authorization commands 1 CONSOLE", " authorization commands 7 CONSOLE", " authorization commands 15 CONSOLE",
+			"exit", "aaa authorization console", enable}
+		if len(cmds) < len(want) || !slices.Equal(cmds[len(cmds)-len(want):], want) {
+			t.Errorf("%s: the file must end\n%s", transport, strings.Join(want, "\n"))
+		}
+		for _, c := range cmds {
+			if strings.HasPrefix(strings.TrimSpace(c), "enable ") {
+				t.Errorf("%s: the file sets an enable secret itself", transport)
+			}
+		}
+		text, at := flat(body), -1
+		for _, step := range []string{"Check that an enable secret is set", enable + " enable", "no aaa authorization console",
+			"no authorization exec CONSOLE", "no aaa authorization exec CONSOLE local",
+			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`"} {
+			i := strings.Index(text, step)
+			if i <= at {
+				t.Errorf("%s: the back-out lacks %q, or has it out of order", transport, step)
+			}
+			at = max(at, i)
+		}
+		for _, w := range []string{"four times", "Keep pasting", "Paste over SSH", "until you have logged in on the console with break-glass"} {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s: the comments lack %q", transport, w)
+			}
+		}
+	}
+}
+
 // The two EOS console lines ship commented out (L97). With no enable password set, `enable` on the console asks for
 // nothing and gives full access to anyone who can log in there, so a file pasted as it stands must not carry them.
 // The commented-out lines stay in the file so an operator who has set the password can turn them on.
@@ -477,8 +519,8 @@ func TestTheEOSConsoleLinesShipOff(t *testing.T) {
 					t.Errorf("%q is not in the file as a commented-out line", l)
 				}
 			}
-			// The login line comes first, then the enable line (L97: the login line alone is safe; the enable line is not
-			// without the password), so a paste that stops after one line leaves the safe state.
+			// The login line comes first, then the enable line (L97: the login line alone does not open the console; the
+			// enable line does without the password), so a paste that stops after one line leaves it not open.
 			if off[0] >= 0 && off[1] >= 0 && off[0] > off[1] {
 				t.Error("the enable line comes before the login line")
 			}
@@ -521,10 +563,14 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 	for _, transport := range []string{"tcp", "tls"} {
 		body := flat(raw(t, "arista_eos", transport, ".cfg"))
 		for _, want := range []string{"include ^enable password", "must ASK for a password", "refuse a wrong one",
-			"no aaa authentication login console local", "no aaa authentication enable console local"} {
+			"no aaa authentication login console local", "no aaa authentication enable console local",
+			"If the paste stops after the login line, the console is not open"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("arista_eos %s lacks %q", transport, want)
 			}
+		}
+		if strings.Contains(body, "login line is safe") {
+			t.Errorf("arista_eos %s calls the half-done paste safe: break-glass has no full control there", transport)
 		}
 		if strings.Index(body, "no aaa authentication enable console local") > strings.Index(body, "no aaa authentication login console local") {
 			t.Errorf("arista_eos %s: the enable line comes off first, the reverse of the paste", transport)
@@ -557,8 +603,11 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 		}
 	}
 	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
-	for _, want := range []string{"while port49d is stopped", "answering ERROR", "stop port49d on every server this switch uses and log in over SSH",
-		"starts failing while `enable` is waiting for the password"} {
+	// The earlier enable list, with no password set, has two cases: the console one needs nothing to happen during
+	// `enable`; only the SSH one needs port49d to lose its store while the prompt is up.
+	for _, want := range []string{"hile port49d is stopped", "unable to reach its store", "stop port49d on every server this switch uses and log in over SSH",
+		"If port49d can't reach its store, the console asks for a password and accepts an empty one",
+		"If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("arista_eos.cfg lacks %q", want)
 		}
