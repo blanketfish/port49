@@ -1139,7 +1139,7 @@ func (r *reloader) rereadVerifyKeys() {
 	raw, err := config.ReadRegular(r.cfgPath, config.MaxConfigSize)
 	var svc *config.InventoryServiceConfig
 	if err == nil {
-		svc, err = config.InventoryServiceOf(raw)
+		svc, err = config.InventoryServiceOf(raw, r.cfg.Role)
 	}
 	if r.cfg.InventoryService == nil {
 		if err == nil && svc != nil {

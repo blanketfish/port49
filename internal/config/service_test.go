@@ -130,8 +130,10 @@ func TestTheServiceFilesMustBeNamedAndAbsolute(t *testing.T) {
 	block := serviceBlock(t)
 	for _, key := range []string{"ca_file", "tls_cert_file", "tls_key_file", "state_dir"} {
 		line := regexp.MustCompile(`(?m)^    ` + key + `: .*\n`)
-		if _, err := loadService(t, false, true, line.ReplaceAllString(block, "")); err == nil ||
-			!strings.Contains(err.Error(), "inventory.service."+key+" is required") {
+		want := map[string]string{"ca_file": "inventory.service.ca_file is required: the stores are in memory", "tls_cert_file": "set both, or neither",
+			"tls_key_file": "set both, or neither"}[key]
+		if _, err := loadService(t, false, true, line.ReplaceAllString(block, "")); want != "" &&
+			(err == nil || !strings.Contains(err.Error(), want)) || want == "" && err != nil {
 			t.Errorf("%s missing: got %v", key, err)
 		}
 		if _, err := loadService(t, false, true, line.ReplaceAllString(block, "    "+key+": relative/x\n")); err == nil ||
@@ -163,11 +165,11 @@ func TestAVerifyKeyOthersCouldWriteRefusesTheStart(t *testing.T) {
 
 // SIGHUP re-reads verify_key_files (Decided 12).
 func TestInventoryServiceOfReadsTheBlockAlone(t *testing.T) {
-	s, err := InventoryServiceOf([]byte(serviceBlock(t)))
+	s, err := InventoryServiceOf([]byte(serviceBlock(t)), RoleDaemon)
 	if err != nil || s == nil || len(s.VerifyKeyFiles) != 1 {
 		t.Fatalf("%+v %v", s, err)
 	}
-	if s, err := InventoryServiceOf([]byte("inventory: {max_removed_percent: 10}\n")); s != nil || err != nil {
+	if s, err := InventoryServiceOf([]byte("inventory: {max_removed_percent: 10}\n"), RoleDaemon); s != nil || err != nil {
 		t.Fatalf("no block: %v %v", s, err)
 	}
 }
@@ -177,14 +179,14 @@ func TestInventoryServiceOfReadsTheBlockAlone(t *testing.T) {
 func TestInventoryServiceDecodeErrorsEchoNothing(t *testing.T) {
 	const secret = "hunter2-do-not-echo"
 	raw := "inventory:\n  service:\n    url: [" + secret + "\n"
-	if _, err := InventoryServiceOf([]byte(raw)); err == nil || strings.Contains(err.Error(), secret) {
+	if _, err := InventoryServiceOf([]byte(raw), RoleDaemon); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    poll_interval: " + secret + "\n")); err == nil ||
+	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    poll_interval: " + secret + "\n"), RoleDaemon); err == nil ||
 		strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    url: https://" + secret + "@inv.example\n")); err == nil ||
+	if _, err := InventoryServiceOf([]byte("inventory:\n  service:\n    url: https://" + secret + "@inv.example\n"), RoleDaemon); err == nil ||
 		strings.Contains(err.Error(), secret) {
 		t.Fatalf("got %v", err)
 	}
@@ -227,6 +229,63 @@ func TestTheMirrorAndTheStateAreApart(t *testing.T) {
 		}
 		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%s: got %v, want %q", mirror, err, want)
+		}
+	}
+}
+
+// Without its own keys, the service's client takes the certificate and the CA of the session store, and a directory beside the
+// process's own state. A key that is set wins.
+func TestTheServicesDefaults(t *testing.T) {
+	const etcd = "{backend: etcd, etcd: {ca_file: CA, daemon: {cert_file: /d.pem, key_file: /d-key.pem}, broker: {cert_file: /b.pem, key_file: /b-key.pem}}}"
+	dir := strings.ReplaceAll(etcd, "CA", "/dir-ca.pem")
+	ses := strings.ReplaceAll(etcd, "CA", "/ses-ca.pem")
+	url := "inventory: {service: {url: \"https://inv.example:8443\", verify_key_files: [/signing.pub]}}\n"
+	for name, c := range map[string]struct {
+		role Role
+		raw  string
+		want [4]string // ca_file, tls_cert_file, tls_key_file, state_dir
+		err  string
+	}{
+		"port49d": {RoleDaemon, "stores: {directory: " + dir + "}\n" + url,
+			[4]string{"/dir-ca.pem", "/d.pem", "/d-key.pem", "/var/lib/port49/inventory"}, ""},
+		"the session store": {RoleDaemon, "stores: {directory: " + dir + ", session: " + ses + "}\n" + url,
+			[4]string{"/ses-ca.pem", "/d.pem", "/d-key.pem", "/var/lib/port49/inventory"}, ""},
+		"beside the spool": {RoleDaemon, "accounting: {spool_path: /data/p49/acct.jsonl}\nstores: {directory: " + dir + "}\n" + url,
+			[4]string{"/dir-ca.pem", "/d.pem", "/d-key.pem", "/data/p49/inventory"}, ""},
+		"the broker": {RoleBroker, "broker: {state_dir: /var/lib/port49-broker/}\nstores: {directory: " + dir + "}\n" + url,
+			[4]string{"/dir-ca.pem", "/b.pem", "/b-key.pem", "/var/lib/port49-broker-inventory"}, ""},
+		"a key that is set": {RoleDaemon, "stores: {directory: " + dir + "}\n" + strings.Replace(url, "url:", "ca_file: /own.pem, state_dir: /own, url:", 1),
+			[4]string{"/own.pem", "/d.pem", "/d-key.pem", "/own"}, ""},
+		"stores in memory": {RoleDaemon, url, [4]string{}, "inventory.service.ca_file is required: the stores are in memory"},
+		"a relative spool": {RoleDaemon, "accounting: {spool_path: acct.jsonl}\nstores: {directory: " + dir + "}\n" + url, [4]string{},
+			"set inventory.service.state_dir to an absolute path: without it port49 uses the directory of accounting.spool_path, which is a relative path"},
+		"an etcd block without its CA": {RoleDaemon, "stores: {directory: " + strings.Replace(dir, "ca_file: /dir-ca.pem, ", "", 1) + "}\n" + url, [4]string{},
+			"inventory.service.ca_file is required, because stores.directory.etcd.ca_file isn't set either"},
+	} {
+		var f fileConfig
+		if err := decodeFile([]byte(c.raw), &f); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		s := *f.InventoryOpts.Service
+		_, err := checkService(s, f, c.role)
+		if c.err != "" {
+			if err == nil || !strings.Contains(err.Error(), c.err) {
+				t.Errorf("%s: got %v, want %q", name, err, c.err)
+			}
+			continue
+		}
+		// The paths passed: only the verify key, which isn't there, is refused.
+		if err == nil || !strings.Contains(err.Error(), "verify_key_files[0]") {
+			t.Errorf("%s: got %v", name, err)
+		}
+		for i, d := range serviceDefaults(&s, f, c.role) {
+			got := *d.v
+			if got == "" {
+				got = d.path
+			}
+			if got != c.want[i] {
+				t.Errorf("%s: %s is %q, want %q", name, d.key, got, c.want[i])
+			}
 		}
 	}
 }

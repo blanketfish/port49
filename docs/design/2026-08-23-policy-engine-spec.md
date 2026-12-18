@@ -6229,6 +6229,11 @@ crash loop or a node replacement — precisely when capacity matters. Two mechan
    place needs nothing: port49d writes each document it applies to
    `inventory.service.state_dir/bundle.json`, atomically, mode 0600, and reads it at start behind
    the policy file's write fence.
+   `state_dir` defaults to `inventory` in the directory of `accounting.spool_path` for port49d, and
+   to `<broker.state_dir>-inventory` for the broker: beside the broker's own state, never in it.
+   `ca_file`, `tls_cert_file` and `tls_key_file` default to the session store's etcd CA and to the
+   certificate the process shows etcd; with the stores in memory they are required. `url` and
+   `verify_key_files` have no default: nothing else in the file says whom to trust for the inventory.
 2. **A shared object-store location** holds the most recent bundle, written by the inventory
    service and readable by daemons. A pod scheduled onto a fresh node reads that and serves. The
    location is a directory the deployment mounts (`mirror_dir` on both sides): port49 speaks no

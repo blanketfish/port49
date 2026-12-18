@@ -903,7 +903,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 				"devices, and the policy says which key each one uses; set policy.file, or broker.policy_file with a " +
 				"broker: block")
 		}
-		if c.InventoryService, err = checkService(*svc); err != nil {
+		if c.InventoryService, err = checkService(*svc, f, role); err != nil {
 			return Config{}, err
 		}
 	}
@@ -1617,7 +1617,7 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 // working directory is not a place its trust roots should depend on. ca_file
 // above all is required — without it RootCAs would be nil, which Go reads as
 // the host's roots, and any public CA could vouch for the service.
-func checkService(s InventoryServiceConfig) (*InventoryServiceConfig, error) {
+func checkService(s InventoryServiceConfig, f fileConfig, role Role) (*InventoryServiceConfig, error) {
 	// What the client (internal/inventory) refuses, refused at load: no
 	// user information, where a credential would sit, and no path, query or
 	// fragment, where a token would be pasted. None is printed.
@@ -1626,13 +1626,25 @@ func checkService(s InventoryServiceConfig) (*InventoryServiceConfig, error) {
 		return nil, fmt.Errorf("config: inventory.service.url must be https://host[:port], with no user " +
 			"information, path, query or fragment")
 	}
-	for _, req := range []struct{ key, v string }{{"ca_file", s.CAFile}, {"tls_cert_file", s.TLSCertFile},
-		{"tls_key_file", s.TLSKeyFile}, {"state_dir", s.StateDir}} {
-		if req.v == "" {
-			return nil, fmt.Errorf("config: inventory.service.%s is required", req.key)
+	if (s.TLSCertFile == "") != (s.TLSKeyFile == "") {
+		return nil, fmt.Errorf("config: inventory.service.tls_cert_file and tls_key_file belong together: set both, or neither")
+	}
+	for _, d := range serviceDefaults(&s, f, role) {
+		set := *d.v != ""
+		if !set {
+			*d.v = d.path
 		}
-		if !filepath.IsAbs(req.v) {
-			return nil, fmt.Errorf("config: inventory.service.%s must be an absolute path", req.key)
+		switch {
+		case *d.v == "" && d.from != "":
+			return nil, fmt.Errorf("config: inventory.service.%s is required, because %s isn't set either", d.key, d.from)
+		case *d.v == "":
+			return nil, fmt.Errorf("config: inventory.service.%s is required: the stores are in memory, so there is no etcd "+
+				"certificate to use in its place", d.key)
+		case !filepath.IsAbs(*d.v) && set:
+			return nil, fmt.Errorf("config: inventory.service.%s must be an absolute path", d.key)
+		case !filepath.IsAbs(*d.v):
+			return nil, fmt.Errorf("config: set inventory.service.%s to an absolute path: without it port49 uses %s, which is "+
+				"a relative path", d.key, d.from)
 		}
 	}
 	if s.MirrorDir != "" && !filepath.IsAbs(s.MirrorDir) {
@@ -1666,6 +1678,43 @@ func checkService(s InventoryServiceConfig) (*InventoryServiceConfig, error) {
 			s.PollInterval)
 	}
 	return &s, nil
+}
+
+// serviceDefault is a key of inventory.service with the path it takes when it isn't set, and the key that path comes from.
+type serviceDefault struct {
+	key, path, from string
+	v               *string
+}
+
+// serviceDefaults is what inventory.service takes from the rest of the file: the certificate that the process shows etcd and
+// the CA of etcd, and a directory beside the process's own state.
+func serviceDefaults(s *InventoryServiceConfig, f fileConfig, role Role) []serviceDefault {
+	ca := serviceDefault{key: "ca_file", v: &s.CAFile}
+	cert := serviceDefault{key: "tls_cert_file", v: &s.TLSCertFile}
+	key := serviceDefault{key: "tls_key_file", v: &s.TLSKeyFile}
+	at, store := "stores.directory", f.Stores.Directory
+	if f.Stores.Session != nil {
+		at, store = "stores.session", f.Stores.Session
+	}
+	if store != nil && store.Backend == BackendEtcd && store.Etcd != nil {
+		id, who := &store.Etcd.Daemon, "daemon"
+		if role == RoleBroker {
+			id, who = store.Etcd.Broker, "broker"
+		}
+		ca.path, ca.from = store.Etcd.CAFile, at+".etcd.ca_file"
+		cert.from, key.from = at+".etcd."+who+".cert_file", at+".etcd."+who+".key_file"
+		if id != nil {
+			cert.path, key.path = id.CertFile, id.KeyFile
+		}
+	}
+	state := serviceDefault{key: "state_dir", v: &s.StateDir, from: "the directory of accounting.spool_path"}
+	if role != RoleBroker {
+		state.path = filepath.Join(filepath.Dir(or(f.Accounting.SpoolPath, defaultSpoolPath)), "inventory")
+	} else if state.from = "broker.state_dir"; f.Broker != nil && f.Broker.StateDir != "" {
+		// Beside it and not in it: what the broker keeps there is its own.
+		state.path = filepath.Clean(f.Broker.StateDir) + "-inventory"
+	}
+	return []serviceDefault{ca, cert, key, state}
 }
 
 // ownRevocationsFile refuses a broker.revocations_file that is another path
@@ -1910,7 +1959,7 @@ func VerifyKeys(files []string) ([]ed25519.PublicKey, error) {
 // decoded as strictly as Load and checked as Load checks it, or nil when the
 // file has none: what SIGHUP re-reads verify_key_files from. It resolves no
 // secret.
-func InventoryServiceOf(raw []byte) (*InventoryServiceConfig, error) {
+func InventoryServiceOf(raw []byte, role Role) (*InventoryServiceConfig, error) {
 	var f fileConfig
 	if err := decodeFile(raw, &f); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
@@ -1918,7 +1967,7 @@ func InventoryServiceOf(raw []byte) (*InventoryServiceConfig, error) {
 	if f.InventoryOpts.Service == nil {
 		return nil, nil
 	}
-	return checkService(*f.InventoryOpts.Service)
+	return checkService(*f.InventoryOpts.Service, f, role)
 }
 
 // decodeFile decodes raw, a port49d.yaml, into f as strictly as Load does:

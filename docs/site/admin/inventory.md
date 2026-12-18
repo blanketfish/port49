@@ -646,14 +646,14 @@ Make the signing key once, on the service's host: `port49d key inventory --dir /
 inventory:
   service:
     url: https://port49-inventory.example.com:8443
-    ca_file: /etc/port49/inventory-ca.pem
-    tls_cert_file: /etc/port49/port49d.pem
-    tls_key_file: /etc/port49/port49d-key.pem
     verify_key_files: [/etc/port49/inventory-signing.pub]
-    state_dir: /var/lib/port49/inventory
 ```
 
-`state_dir` holds the last bundle port49d applied, so a restart needs no service
+port49d shows the service the certificate it shows etcd, and checks the service's certificate with etcd's CA. If your service uses
+another CA, or your stores are in memory, set `ca_file`, `tls_cert_file` and `tls_key_file` too. The broker takes the same two
+keys in `port49-broker.yaml`.
+
+`state_dir` (by default `/var/lib/port49/inventory`) holds the last bundle port49d applied, so a restart needs no service
 ([the other keys](../reference/config/port49d.md)). A file `sequence_went_back` there means that the service
 [was restored or lost its state](#changed-keys). port49d removes it. List two `verify_key_files` while the service's signing key
 rotates ([Key rotation](key-rotation.md#the-inventory-services-signing-key)).
