@@ -3,6 +3,9 @@
 package compose
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -100,7 +103,7 @@ func TestComposeInventory(t *testing.T) {
 	nb.Serve(2, gateway)
 	s.inventory = true
 	before := volumeSHA256(t, "port49d-etc", "port49d.yaml")
-	s.run("run", "--rm", "setup", "setup.sh", "inventory")
+	s.run("run", "--rm", "setup", "/usr/local/bin/setup.sh", "inventory")
 	s.run("run", "--rm", "--no-deps", "port49-inventory", "check-config")
 	s.run("up", "-d", "--no-deps", "port49-inventory")
 	shapetest.WaitFor(t, "the first sync", 2*time.Minute, func() bool {
@@ -109,6 +112,14 @@ func TestComposeInventory(t *testing.T) {
 	})
 	if volumeSHA256(t, "port49d-etc", "port49d.yaml") != before {
 		t.Fatal("port49d's config changed before the switch")
+	}
+
+	// Step 5 of the page: an edited policy is in port49d's copy before the comparison.
+	policy := read(s.config, "policy.yaml") + "# edited\n"
+	write(s.config, "policy.yaml", policy)
+	s.run("run", "--rm", "setup", "/usr/local/bin/setup.sh", "inventory")
+	if got := volumeSHA256(t, "port49d-etc", "policy.yaml"); got != fmt.Sprintf("%x", sha256.Sum256([]byte(policy))) {
+		t.Fatal("port49d doesn't have the edited policy")
 	}
 
 	// The comparison of the file with NetBox's two devices, which port49d would refuse.
@@ -135,8 +146,7 @@ func TestComposeInventory(t *testing.T) {
 	}
 	s.run("up", "-d")
 	m := shapetest.Move{NetBox: nb, Self: gateway, Daemon: daemon, Broker: broker, Login: login, Sync: sync}
-	m.Run(t, filtered)
-	m.Held(t, filtered)
+	seq := m.Held(t, m.Run(t, filtered), filtered)
 
 	// 3. The service may be down while the two restart. Another up keeps the signing key.
 	s.run("stop", "port49-inventory")
@@ -150,7 +160,44 @@ func TestComposeInventory(t *testing.T) {
 		t.Fatal("another up made another signing key")
 	}
 
-	// 4. The way back.
+	// 4. Another signing key. The broker's copy is from the old one until the service has signed with the new one.
+	setup := func(step string) { s.run("run", "--rm", "setup", "/usr/local/bin/setup.sh", step) }
+	setup("new-signing-key")
+	s.run("kill", "-s", "HUP", "port49d", "port49-broker")
+	s.run("restart", "port49-inventory")
+	shapetest.WaitFor(t, "the service to sign with the new key", 2*time.Minute, func() bool {
+		return strings.Contains(s.run("logs", "--no-color", "port49-inventory"), "is the first one signed with the signing key")
+	})
+	m.Taken(t, seq)
+	setup("forget-old-signing-key")
+	s.run("kill", "-s", "HUP", "port49d", "port49-broker")
+	s.run("restart", "port49d", "port49-broker")
+	s.ready(broker)
+	s.ready(daemon)
+	login("after a new signing key", "leaf-01")
+
+	// The key is lost, and comes back from the backup that the page makes.
+	backup, err := s.compose("cp", "port49-inventory:/etc/port49-inventory/signing", "-").Output()
+	if err != nil {
+		t.Fatalf("the backup of the signing key: %v", err)
+	}
+	key = volumeSHA256(t, "inventory-etc", "signing/signing.pub")
+	s.run("run", "--rm", "setup", "-c", "rm -r /vol/inventory-etc/signing")
+	if out, err := s.try("run", "--rm", "setup"); err == nil || !strings.Contains(out, "Restore the key from your backup") {
+		t.Fatalf("setup with a lost key (%v): %s", err, filtered(out))
+	}
+	restore := s.compose("run", "--rm", "-T", "setup", "-c", "tar x -C /vol/inventory-etc")
+	restore.Stdin = bytes.NewReader(backup)
+	if err := restore.Run(); err != nil {
+		t.Fatalf("restoring the signing key: %v", err)
+	}
+	s.run("up", "-d")
+	s.run("run", "--rm", "--no-deps", "port49-inventory", "check-config")
+	if volumeSHA256(t, "inventory-etc", "signing/signing.pub") != key {
+		t.Fatal("the restored signing key is another one")
+	}
+
+	// 5. The way back.
 	s.inventory = false
 	s.run("up", "-d", "--remove-orphans")
 	s.ready(broker)

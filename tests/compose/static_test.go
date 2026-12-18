@@ -279,56 +279,108 @@ func TestTheSmokePrintsTheComposeLogsThroughTheSecretFilter(t *testing.T) {
 	}
 }
 
-// setup.sh makes the key that signs the inventory once. A key that is gone while the service has state stops the stack: with a
-// new one, port49d and the broker would refuse every inventory.
-func TestSetupMakesTheSigningKeyOnce(t *testing.T) {
+// setup.sh makes the key that signs the inventory once, and replaces it only when it is told to, with the old public key beside
+// the new one. A key that is gone after it was in use stops the stack: with a new one, port49d and the broker would refuse every
+// inventory.
+func TestSetupKeepsTheSigningKey(t *testing.T) {
 	d := t.TempDir()
-	bin, keys, state := filepath.Join(d, "bin"), filepath.Join(d, "signing"), filepath.Join(d, "state")
-	for _, p := range []string{bin, state} {
-		if err := os.Mkdir(p, 0o700); err != nil {
+	at := func(name string) string { return filepath.Join(d, name) }
+	for _, name := range []string{"bin", "etc", "state", "copy", "port49d", "broker"} {
+		if err := os.Mkdir(at(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// port49d key inventory --dir DIR, with a new text at each call.
-	fake := "#!/bin/sh\necho x >> " + d + "/calls\nfor f in signing.key signing.pub; do cat " + d + "/calls > \"$4/$f\"; done\n"
-	if err := os.WriteFile(filepath.Join(bin, "port49d"), []byte(fake), 0o700); err != nil {
+	fake := "#!/bin/sh\necho x >> " + at("calls") + "\nfor f in signing.key signing.pub; do cat " + at("calls") + " > \"$4/$f\"; done\n"
+	if err := os.WriteFile(at("bin/port49d"), []byte(fake), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	run := func() (string, error) {
-		cmd := exec.Command("sh", "-c", "set -eu\nU=$(id -u)\n"+setupFunc(t, "signing")+`signing "$1" "$2"`, "sh", keys, state)
-		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	funcs := "pub() { cp \"$1\" \"$2\"; }\n"
+	for _, name := range []string{"signing", "newkey", "pubkeys", "replacekey", "forgetkey"} {
+		funcs += setupFunc(t, name)
+	}
+	run := func(script string) (string, error) {
+		cmd := exec.Command("sh", "-c", "set -eu\nU=$(id -u)\n"+funcs+script)
+		cmd.Dir, cmd.Env = d, append(os.Environ(), "PATH="+at("bin")+":"+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	key := func() string {
-		raw, err := os.ReadFile(filepath.Join(keys, "signing.key"))
+	ok := func(script string) {
+		t.Helper()
+		if out, err := run(script); err != nil {
+			t.Fatalf("%s: %v: %s", script, err, out)
+		}
+	}
+	read := func(name string) string {
+		t.Helper()
+		raw, err := os.ReadFile(at(name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(raw)
 	}
-	if out, err := run(); err != nil {
-		t.Fatalf("a first start: %v: %s", err, out)
+	// keys checks which key the service signs with, and which two each reader accepts.
+	keys := func(when, key, pub, old string) {
+		t.Helper()
+		if read("etc/signing/signing.key") != key {
+			t.Errorf("%s: another signing key", when)
+		}
+		for _, v := range []string{"port49d", "broker"} {
+			if read(v+"/inventory-signing.pub") != pub || read(v+"/inventory-signing-old.pub") != old {
+				t.Errorf("%s: %s has other public keys", when, v)
+			}
+		}
 	}
-	first := key()
-	if err := os.WriteFile(filepath.Join(state, "published.json"), []byte("{}"), 0o600); err != nil {
+	const (
+		up      = "signing etc/signing state copy port49d/inventory-signing.pub; pubkeys etc/signing port49d broker"
+		replace = "replacekey etc/signing port49d broker etc"
+		forget  = "forgetkey port49d broker"
+	)
+	if out, err := run(replace); err == nil || !strings.Contains(out, "no signing key to replace yet") {
+		t.Fatalf("a replacement before the first start: %v: %s", err, out)
+	}
+	ok(up)
+	first := read("etc/signing/signing.key")
+	ok(up)
+	keys("another up", first, first, first)
+
+	ok(replace)
+	second := read("etc/signing/signing.key")
+	if second == first || read("etc/signing-old.pub") != first {
+		t.Fatal("the replacement must make a new key and keep the old public one for the service")
+	}
+	ok(up)
+	keys("after the replacement", second, second, first)
+	if out, err := run(replace); err == nil || !strings.Contains(out, "run forget-old-signing-key first") {
+		t.Fatalf("a second replacement too early: %v: %s", err, out)
+	}
+	ok(forget)
+	ok(up)
+	keys("after the old key is forgotten", second, second, second)
+
+	// Anything that shows that a key was in use keeps setup from making another one.
+	if err := os.RemoveAll(at("etc/signing")); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := run(); err != nil || key() != first {
-		t.Fatalf("another up made another key: %v: %s", err, out)
-	}
-	if err := os.Remove(filepath.Join(keys, "signing.key")); err != nil {
+	if err := os.WriteFile(at("copy/bundle"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := run()
-	if _, gone := os.Stat(filepath.Join(keys, "signing.key")); err == nil || gone == nil || !strings.Contains(out, "restore signing.key and signing.pub from your backup") {
-		t.Fatalf("a lost key with state: %v: %s", err, out)
+	for _, sign := range []string{"port49d/inventory-signing.pub", "copy", "state port49d/none copy"} {
+		if out, err := run("signing etc/signing " + sign); err == nil || !strings.Contains(out, "Restore the key from your backup, or make a new one") {
+			t.Errorf("a lost key with %s: %v: %s", sign, err, out)
+		}
+	}
+	if _, err := os.Stat(at("etc/signing")); err == nil {
+		t.Error("setup made a key in place of a lost one")
 	}
 	// A start that ended before anything was published leaves at most the socket.
-	if err := os.Rename(filepath.Join(state, "published.json"), filepath.Join(state, "control.sock")); err != nil {
+	if err := os.WriteFile(at("state/control.sock"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := run(); err != nil || key() == first {
-		t.Fatalf("a lost key without state: %v: %s", err, out)
+	ok("signing etc/signing state port49d/none")
+	if err := os.RemoveAll(at("etc/signing")); err != nil {
+		t.Fatal(err)
 	}
+	ok(replace)
+	keys("a lost key is replaced", read("etc/signing/signing.key"), read("etc/signing/signing.pub"), second)
 }

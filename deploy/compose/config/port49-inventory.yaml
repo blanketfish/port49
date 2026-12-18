@@ -9,6 +9,8 @@ tls_key_file: /etc/port49-inventory/server-key.pem
 client_ca_file: /etc/port49-inventory/etcd-ca.pem
 # setup makes this key at the first start.
 signing_key_file: /etc/port49-inventory/signing/signing.key
+# The key before this one, for what the service saved with it. setup keeps the file.
+verify_key_files: [/etc/port49-inventory/signing-old.pub]
 # The same config/policy.yaml as port49d's. A change is used without a restart.
 policy_file: /etc/port49-inventory/policy.yaml
 state_dir: /var/lib/port49-inventory

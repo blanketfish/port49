@@ -66,20 +66,55 @@ need() { # file, what it is
   echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"First sync\" of the docs)" >&2
   exit 1
 }
-# The key that signs the inventory is made once. With a new one, port49d and the broker refuse
-# every inventory, and the service can't open its own saved ones.
-signing() { # the key's directory, the service's state
+# The key that signs the inventory is made once. With another one, the service can't open its saved
+# inventories, and port49d and the broker refuse its new ones, so a key that was in use is never
+# replaced here. new-signing-key does that, with the old public key beside the new one.
+signing() { # the key's directory, then the files and directories that show that a key was in use
   [ -e "$1/signing.key" ] && return 0
-  if [ -n "$(ls -A "$2" | grep -v -x control.sock || true)" ]; then
-    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume, but its state is there: restore signing.key and signing.pub from your backup to signing/ in that volume" >&2
+  at=$1
+  shift
+  for p in "$@"; do
+    [ -f "$p" ] || [ -n "$(ls -A "$p" 2>/dev/null | grep -v -x control.sock || true)" ] || continue
+    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume. The stack stays as it is. Restore the key from your backup, or make a new one: the page \"First sync\" of the docs has the commands under \"A lost or leaked signing key\"" >&2
     exit 1
-  fi
-  rm -rf "$1" "$1.new"
+  done
+  newkey "$at"
+}
+newkey() { # the key's directory
+  rm -rf "$1.new"
   install -d -o "$U" -g "$U" -m 0700 "$1.new"
   port49d key inventory --dir "$1.new" > /dev/null # its line names the directory before the mv
   chown "$U:$U" "$1.new/signing.key" "$1.new/signing.pub"
+  rm -rf "$1"
   mv "$1.new" "$1"
-  echo "setup: made the signing key of port49-inventory; save a copy with your other secrets (the page \"First sync\" of the docs)"
+  echo "setup: made a signing key for port49-inventory; save a copy with your other secrets (the page \"First sync\" of the docs)"
+}
+# port49d and the broker accept two public keys, the current one and the one before. They are the same
+# file except while the key is being replaced.
+pubkeys() { # the key's directory, port49d's volume, the broker's volume
+  for v in "$2" "$3"; do
+    [ -e "$v/inventory-signing-old.pub" ] || pub "$1/signing.pub" "$v/inventory-signing-old.pub"
+    pub "$1/signing.pub" "$v/inventory-signing.pub"
+  done
+}
+replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume
+  if [ ! -e "$2/inventory-signing.pub" ]; then
+    echo "setup: there is no signing key to replace yet; setup makes one when you start port49-inventory" >&2
+    exit 1
+  fi
+  if ! cmp -s "$2/inventory-signing.pub" "$2/inventory-signing-old.pub"; then
+    echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"First sync\" of the docs says" >&2
+    exit 1
+  fi
+  # the service keeps the old one for its saved inventories
+  pub "$2/inventory-signing.pub" "$4/signing-old.pub"
+  newkey "$1"
+  pubkeys "$1" "$2" "$3"
+}
+forgetkey() { # port49d's volume, the broker's volume
+  for v in "$1" "$2"; do
+    pub "$v/inventory-signing.pub" "$v/inventory-signing-old.pub"
+  done
 }
 if [ "${PORT49_INVENTORY:-}" = service ]; then
   I=/vol/inventory-etc
@@ -95,7 +130,17 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
     chown "$U:$U" "$d"
     chmod 0700 "$d"
   done
-  signing "$I/signing" /vol/inventory-state
+  dir /vol/port49d-etc /vol/broker-etc
+  case "${1:-}" in
+    new-signing-key)
+      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I"
+      exit 0 ;;
+    forget-old-signing-key)
+      forgetkey /vol/port49d-etc /vol/broker-etc
+      echo "setup: port49d and the broker accept only the new signing key after a SIGHUP"
+      exit 0 ;;
+  esac
+  signing "$I/signing" /vol/inventory-state /vol/broker-inventory /vol/port49d-etc/inventory-signing.pub
   pub "$C/port49-inventory.yaml" "$I/port49-inventory.yaml"
   pub "$C/policy.yaml" "$I/policy.yaml"
   pub "$L/etcd/ca.pem" "$I/etcd-ca.pem"
@@ -109,15 +154,18 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
       *) key "$f" "$I/$(basename "$f")" ;;
     esac
   done
-  dir /vol/port49d-etc /vol/broker-etc
-  pub "$I/signing/signing.pub" /vol/port49d-etc/inventory-signing.pub
-  pub "$I/signing/signing.pub" /vol/broker-etc/inventory-signing.pub
+  pubkeys "$I/signing" /vol/port49d-etc /vol/broker-etc
+  [ -e "$I/signing-old.pub" ] || pub /vol/port49d-etc/inventory-signing-old.pub "$I/signing-old.pub"
 fi
-# `docker compose run --rm setup setup.sh inventory` ends here: the configs that port49d and the
-# broker run with stay as they are, so a restart of one of them doesn't switch it.
-if [ "${1:-}" = inventory ]; then
+# `docker compose run --rm setup /usr/local/bin/setup.sh inventory` ends here: the configs that port49d
+# and the broker run with stay as they are, so a restart of one of them doesn't switch it. Both get the
+# policy, so that the operator can compare the devices with the policy they will have.
+if [ $# -gt 0 ]; then
   [ "${PORT49_INVENTORY:-}" = service ] || { echo "setup: compose.inventory.yaml isn't in use: put COMPOSE_FILE=compose.yaml:compose.inventory.yaml into .env" >&2; exit 1; }
-  echo "setup: the files of port49-inventory are written; port49d and the broker are unchanged"
+  [ "$1" = inventory ] || { echo "setup: $1 isn't something setup.sh does" >&2; exit 2; }
+  pub "$C/policy.yaml" /vol/port49d-etc/policy.yaml
+  pub "$C/policy.yaml" /vol/broker-etc/policy.yaml
+  echo "setup: wrote the files of port49-inventory and the policy; port49d and the broker still take their devices from where they did"
   exit 0
 fi
 

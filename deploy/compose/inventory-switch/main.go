@@ -11,10 +11,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const (
-	serviceURL = "https://port49-inventory:8443"
-	verifyKey  = "/etc/port49/inventory-signing.pub"
-)
+const serviceURL = "https://port49-inventory:8443"
+
+// setup.sh writes both: the current key, and the one before while the key is being replaced.
+var verifyKeys = []string{"/etc/port49/inventory-signing.pub", "/etc/port49/inventory-signing-old.pub"}
 
 func main() {
 	if len(os.Args) != 2 {
@@ -58,7 +58,7 @@ func use(raw []byte) ([]byte, error) {
 		if err := want.Encode(struct {
 			URL  string   `yaml:"url"`
 			Keys []string `yaml:"verify_key_files"`
-		}{serviceURL, []string{verifyKey}}); err != nil {
+		}{serviceURL, verifyKeys}); err != nil {
 			return nil, err
 		}
 		*svc = want

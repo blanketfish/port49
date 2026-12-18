@@ -74,7 +74,7 @@ func inventoryCell(t *testing.T, u stack) {
 		Sync: func(args ...string) (string, error) {
 			return b.exec("", append([]string{"sudo", "port49-inventory", "sync"}, args...)...)
 		}}
-	m.Run(t, filter)
+	seq := m.Run(t, filter)
 
 	// The comparison of the old file with NetBox's devices. Only port49d may read its key, so root can't export.
 	b.sh("sudo -u port49d port49 inventory export --service https://localhost:8445 --ca /etc/port49/etcd/ca.pem " +
@@ -83,7 +83,7 @@ func inventoryCell(t *testing.T, u stack) {
 	if !strings.Contains(diff, "device removed smoke1") || !strings.Contains(diff, "ok: port49d would take the new inventory") {
 		t.Fatalf("the diff must name smoke1 and accept the move: %s", filter(diff))
 	}
-	m.Held(t, filter)
+	m.Held(t, seq, filter)
 
 	// The service may be down while the two restart.
 	b.sh("systemctl stop port49-inventory && systemctl restart port49d port49-broker")

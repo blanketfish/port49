@@ -10,7 +10,7 @@ import (
 )
 
 func TestTheSwitchChangesOnlyWhereTheDevicesComeFrom(t *testing.T) {
-	service := map[string]any{"url": serviceURL, "verify_key_files": []any{verifyKey}}
+	service := map[string]any{"url": serviceURL, "verify_key_files": []any{verifyKeys[0], verifyKeys[1]}}
 	for name, c := range map[string]struct {
 		in   string
 		want map[string]any

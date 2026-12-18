@@ -122,18 +122,21 @@ type Move struct {
 	Sync func(args ...string) (string, error)
 }
 
-// Taken waits until port49d and the broker have the inventory seq.
-func (m Move) Taken(t *testing.T, seq float64) {
+// Taken waits until port49d and the broker have the same inventory, newer than number after, and returns its number.
+func (m Move) Taken(t *testing.T, after float64) float64 {
 	t.Helper()
-	for _, at := range []string{m.Daemon, m.Broker} {
-		WaitFor(t, fmt.Sprintf("the reader at %s to take inventory %v", at, seq), 2*time.Minute, func() bool {
-			return Gauge(t, at, "port49_inventory_bundle_sequence") == seq && Gauge(t, at, "port49_inventory_bundle_refused") == 0
-		})
-	}
+	var seq float64
+	WaitFor(t, fmt.Sprintf("port49d and the broker to take an inventory after %v", after), 2*time.Minute, func() bool {
+		seq = Gauge(t, m.Daemon, "port49_inventory_bundle_sequence")
+		return seq > after && Gauge(t, m.Broker, "port49_inventory_bundle_sequence") == seq &&
+			Gauge(t, m.Daemon, "port49_inventory_bundle_refused") == 0 && Gauge(t, m.Broker, "port49_inventory_bundle_refused") == 0
+	})
+	return seq
 }
 
-// Run takes the move from a NetBox that shows too few devices to one that shows them all. The inventory is number 2 then.
-func (m Move) Run(t *testing.T, filtered func(string) string) {
+// Run takes the move from a NetBox that shows too few devices to one that shows them all. It returns the
+// number of the inventory.
+func (m Move) Run(t *testing.T, filtered func(string) string) float64 {
 	t.Helper()
 	// Two devices in place of twelve: both readers refuse that inventory and go on.
 	for _, at := range []string{m.Daemon, m.Broker} {
@@ -148,13 +151,14 @@ func (m Move) Run(t *testing.T, filtered func(string) string) {
 	if out, err := m.Sync(); err != nil {
 		t.Fatalf("sync: %v: %s", err, filtered(out))
 	}
-	m.Taken(t, 2)
+	seq := m.Taken(t, 0)
 	m.Login("on a device that only NetBox has", "leaf-01")
+	return seq
 }
 
-// Held gives four devices another address, one more than the limit, so the service holds them until someone allows it. After
-// Run, the inventory is number 3 then.
-func (m Move) Held(t *testing.T, filtered func(string) string) {
+// Held gives four devices another address, one more than the limit, so the service holds them until someone allows it. seq is
+// the number of the inventory before, and Held returns the new one.
+func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) float64 {
 	t.Helper()
 	for i := 2; i <= 5; i++ {
 		m.NetBox.SetAddr(i, fmt.Sprintf("10.5.9.%d/32", i))
@@ -167,5 +171,5 @@ func (m Move) Held(t *testing.T, filtered func(string) string) {
 	if out, err := m.Sync("--allow-changes", id[1]); err != nil {
 		t.Fatalf("allowing the held changes: %v: %s", err, filtered(out))
 	}
-	m.Taken(t, 3)
+	return m.Taken(t, seq)
 }
