@@ -682,7 +682,7 @@ by address range, the devices get that group's key, and their logins fail.
 change that was allowed since is held again, **with the key the devices had then**. port49d
 [refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
 `--dry-run`, and allow the list if the devices have the new keys. Do it at once: a port49d that was
-down during the restore may not notice it, and can then take the old keys.
+down during the restore, or starts without its own saved inventory, can take the old keys.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
@@ -721,6 +721,9 @@ previous inventory.
 
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
+
+`port49 inventory diff` exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
+so that it uses your limit and the ID in `inventory.allow_changes`.
 
 The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file. If
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after

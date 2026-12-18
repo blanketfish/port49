@@ -305,7 +305,12 @@ func (r *reloader) startDocument(p *inventory.Published, from string) {
 	r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(p.Raw), p.Doc.Sequence, p.Doc.PublishedAt, p.Raw
 	r.docPolicy = p.Doc.PolicySHA256
 	if r.cfg.InventoryService != nil {
-		r.wentBack = readWentBack(r.cfg.InventoryService.StateDir, r.seq)
+		var err error
+		if r.wentBack, err = readWentBack(r.cfg.InventoryService.StateDir, r.seq); err != nil {
+			r.sayf("inventory: state_dir %s: %s; port49d starts and serves as usual. It can't tell whether port49-inventory was "+
+				"restored from an older copy, so it checks changes of keys itself until it applies an inventory\n",
+				r.cfg.InventoryService.StateDir, oneLine(err))
+		}
 		if from != "the persisted copy" {
 			r.setWentBack(0) // a newer copy was judged and taken
 		}
