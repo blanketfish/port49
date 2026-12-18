@@ -1105,7 +1105,7 @@ func l98Answer(r l98Run, g l98Grade) string {
 	}
 	switch {
 	case pass("B1"):
-		out = append(out, "Locked out partway? Take the router out of the inventory and restart port49d with the changed inventory, then log in with break-glass and paste the whole file again: measured (B1, with one port49d stopped and started again). Do it on every port49d the router uses.")
+		out = append(out, "Locked out partway? Take the router out of the inventory on every port49d it uses, and make sure each one has loaded the change. Then log in with break-glass and paste the whole file again: measured (B1, with one port49d, restarted to load the change). A port49d that has a policy also loads the file by itself or at SIGHUP, unless the change removes more than `inventory.max_removed_percent` of the devices (10 by default); that was not measured here. If the router is the only device, stop port49d instead (not measured in B1; cell C pastes the file with port49d stopped).")
 	case is("B1", "NOT NEEDED"):
 		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}

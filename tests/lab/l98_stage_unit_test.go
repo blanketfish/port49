@@ -160,8 +160,13 @@ func TestL98AnswerSaysWhatFAndB1Showed(t *testing.T) {
 	b1o.LockoutSSH, b1o.LockoutConsole = "commands_refused", "level1"
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in"), b, b1o}}
 	b1 := l98Answer(r, gradeL98(r))
-	if !strings.Contains(b1, "restart port49d with the changed inventory") || !strings.Contains(b1, "Do it on every port49d the router uses.") ||
-		strings.Contains(b1, "SIGHUP") || strings.Contains(b1, "max_removed_percent") {
+	for _, want := range []string{"on every port49d it uses", "measured (B1, with one port49d, restarted to load the change)",
+		"at SIGHUP", "`inventory.max_removed_percent`", "that was not measured here", "stop port49d instead", "not measured in B1"} {
+		if !strings.Contains(b1, want) {
+			t.Errorf("the B1 sentence lacks %q: %q", want, b1)
+		}
+	}
+	if strings.Contains(b1, "restart port49d with the changed inventory") || strings.Contains(b1, "Do it on every") {
 		t.Errorf("the B1 sentence: %q", b1)
 	}
 }

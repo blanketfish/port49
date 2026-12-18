@@ -327,11 +327,19 @@ func (v *l98Env) restartDaemon() (away time.Duration, admitted []string, err err
 	// Listening again: this is the moment A1's wait for the first record counts from.
 	v.reloadAt = time.Now()
 	away = v.reloadAt.Sub(stopped)
-	if buf, e := os.ReadFile(v.l.errPath); e == nil && int64(len(buf)) > off {
-		for _, ln := range strings.Split(string(buf[off:]), "\n") {
-			if strings.Contains(ln, "devices admitted") {
-				admitted = append(admitted, v.n.mask(strings.TrimSpace(ln)))
+	// port49d opens its listener before it prints the "devices admitted" line, so the line may come a moment after the
+	// health check passes: look for it for up to 5 s.
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		admitted = nil
+		if buf, e := os.ReadFile(v.l.errPath); e == nil && int64(len(buf)) > off {
+			for _, ln := range strings.Split(string(buf[off:]), "\n") {
+				if strings.Contains(ln, "devices admitted") {
+					admitted = append(admitted, v.n.mask(strings.TrimSpace(ln)))
+				}
 			}
+		}
+		if len(admitted) > 0 || time.Now().After(end) {
+			break
 		}
 	}
 	return away, admitted, nil
