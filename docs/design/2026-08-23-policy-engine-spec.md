@@ -5913,9 +5913,29 @@ failed sync, which judged nothing, leaves `port49_inventory_sync_refused` as it 
 failed is read again 5 minutes after that fetch ended, or at its `interval` if that is shorter: both alerts wait 10
 minutes, so a short fault opens no ticket. The healthy sources keep to their own `interval`. After a refusal every
 source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
-those two. After the service restarts it holds
-no fetch of any source, so until each has been read once no sync publishes: a bundle without a source's devices would be
-their removal.
+those two. Each failing source is read again in a sync of its own, so that one that hangs doesn't use up the next one's time.
+
+After the service restarts it holds no fetch of any source, and a bundle without a source's devices would be their removal.
+So a source that can't be read yet is filled in with the devices the bundle in force has from it, until it answers, and the
+others go on updating (#155).
+
+- **Only if its last good read was less than 24 hours before the start.** Otherwise a `state_dir` from an old backup would bring
+  back devices that were removed since. This is judged once, at the start: a source that is filled in stays so however long the
+  outage lasts, and a clock that moves later changes nothing. A read up to 5 minutes in the future is accepted, since a clock is
+  often corrected at a restart. Anything later counts as too old.
+- `state_dir/source_reads.json` keeps the time of each source's last good read that a sync published or found unchanged. A
+  source that is filled in keeps its old time, so restarts don't add up to more than 24 hours. A write that fails fails no
+  sync, and is said. Where the file is missing or does not parse, no source is filled in.
+- **Never filled in:** a source with no device in the bundle in force, one that left the configuration, and any source when
+  `connection_changes.json` is missing, does not parse or lacks the list it says is held. Then, and over the 24 hours, no sync
+  publishes until the source has been read, and the failure names the source, the reason and what to do.
+- A held device of such a source stays held with the change that was shown, under the same ID, and counts as still held for
+  every other change. `POST /v1/sync/allow` and `POST /v1/sync/preview` need every source's answer, and fail without it.
+- `max_removed_percent` and `tls_unconfirmed` work as if the source had given the same answer again. The source counts as failing
+  in `port49_inventory_sync_failing` and is read again as above. A sync in which no source could be read does not move
+  `port49_inventory_last_good_sync_timestamp_seconds`.
+- A line per source says since when its devices are unread, that a device removed in it since then is still in port49, and from
+  when on a restart would hold back every source. It is said again when the failure changes, and once a day.
 
 **Platform slug translation.** Real installations say `eos`, `arista-eos`, `arista_eos`, or
 `veos`. The connector ships an alias table (those, and the netutils drivers Nautobot reports in

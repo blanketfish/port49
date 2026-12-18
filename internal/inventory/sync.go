@@ -63,8 +63,12 @@ type Result struct {
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
 	Released []string     `json:"released,omitempty"`
+	// Unread is each source that has not been read since the service started, whose devices are the ones published before.
+	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
+	// nothingRead is whether every read of this sync failed, though it went on with the devices published before.
+	nothingRead bool
 	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
 	source string
 	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
@@ -175,6 +179,15 @@ type Syncer struct {
 	// fetched is each source's latest fetch, which a sync of another source
 	// merges with (spec §10: each source on its own interval).
 	fetched map[string]admission.Inventory
+	// readAt is when each of those fetches began. lastRead is source_reads.json: when each source was last read for what is
+	// published. unread is each source filled in from the bundle in force, and mayFill, noChanges and startedAt are what
+	// judgeStart decided, once judged is set. readsSaid is whether a failure to write the file was said.
+	readAt, lastRead  map[string]time.Time
+	unread            map[string]*unread
+	mayFill           map[string]bool
+	judged, noChanges bool
+	startedAt         time.Time
+	readsSaid         bool
 	// out is each source whose last fetch the sync it ran in stopped
 	// waiting for, by name, until that call returns. Guarded by mu.
 	out map[string]*fetchOut
@@ -554,11 +567,13 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	}
 	s.unsourced = res.Outcome == OutcomeFailed && res.source == "" || res.Outcome == OutcomeRefused && len(res.refusedBy) == 0
 	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed || len(s.failing) > 0))
-	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
+	if (res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged) && !res.nothingRead {
 		s.Metrics.LastGood.Set(float64(s.Now().Unix()))
 	}
 	s.say(trigger, res)
+	s.sayUnread(res, s.Now())
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
+		s.keepReads()
 		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
 		s.sayHeld(res, allow)
 	}
@@ -569,7 +584,10 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 // (a shutdown) is no source's error. allow is the held changes an operator lets through, nil for none.
 func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowance) Result {
 	prev := s.current.Load()
+	s.judgeStart(s.Now())
+	var unreads []UnreadSource
 	held := func(r Result) Result {
+		r.Unread = unreads
 		if prev != nil {
 			r.Sequence, r.Bundle = prev.Doc.Sequence, prev.Doc.Bundle
 		}
@@ -590,29 +608,19 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		d   admission.Device
 	}
 	var kept []owned
-	if s.fetched == nil {
-		s.fetched, s.read = map[string]admission.Inventory{}, map[string]time.Time{}
+	nothingRead, failed := s.readSources(ctx, caller, only, prev, allow != nil || s.dry)
+	if failed != nil {
+		return held(*failed)
 	}
+	unreads = s.unreadSources(prev, s.Now())
+	filled := map[string]bool{} // the devices of those sources
 	for _, src := range s.Sources {
-		got, cached := s.fetched[src.Name()]
-		if !cached || len(only) == 0 || slices.Contains(only, src.Name()) {
-			var err error
-			got, err = s.fetch(ctx, caller, src, prev)
-			s.read[src.Name()] = s.Now() // after the fetch, which may take as long as Retry's pause
-			if err != nil {
-				if caller.Err() == nil {
-					s.Metrics.SourceErrors.WithLabelValues(src.Name()).Inc()
-				}
-				reason := "source " + src.Name() + ": " + oneLine(err)
-				if !cached && len(s.Sources) > 1 {
-					// Published without it, its devices would be removed.
-					reason += ". It has not been read since the service started, so changes from the other sources wait for it too"
-				}
-				return held(Result{Outcome: OutcomeFailed, Reason: reason, source: src.Name()})
+		got, ok := s.fetched[src.Name()]
+		if !ok {
+			got.Devices = publishedFrom(prev, src.Name())
+			for _, d := range got.Devices {
+				filled[d.Name] = true
 			}
-			s.worked(src.Name())
-			// Kept only once fetched whole: a failed fetch leaves the last one.
-			s.fetched[src.Name()] = got
 		}
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
@@ -646,6 +654,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	withLists := func(r Result) Result {
 		r.LeftOut, r.WithoutAddress, r.LeftOutSummary, r.groups = leftOut, bare, summaries(groups), groups
+		r.Unread, r.nothingRead = unreads, nothingRead
 		return r
 	}
 	for _, k := range kept {
@@ -679,7 +688,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		}
 	}
 	s.loadChanges(s.Now())
-	v, err := s.hold(policyRaw, prev, prevPol, next, inv, allow, s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, filled, allow, s.Now())
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
@@ -771,6 +780,60 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	rep := bundle.Diff(prevPol, next, now)
 	return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
+}
+
+// readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
+// start. One that fails and may be filled in from prev doesn't end the sync, and nothingRead is whether no other was read.
+// failed is the sync's end, if it has one. all is a sync that needs every source's answer. Called under mu.
+func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *Published, all bool) (nothingRead bool, failed *Result) {
+	if s.fetched == nil {
+		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
+	}
+	worked := 0
+	for _, src := range s.Sources {
+		name := src.Name()
+		_, cached := s.fetched[name]
+		if (cached || s.unread[name] != nil) && len(only) > 0 && !slices.Contains(only, name) {
+			continue
+		}
+		began := s.Now()
+		got, err := s.fetch(ctx, caller, src, prev)
+		s.read[name] = s.Now() // after the fetch, which may take as long as Retry's pause
+		if err == nil {
+			worked++
+			s.worked(name)
+			// Kept only once fetched whole: a failed fetch leaves the last one.
+			s.fetched[name], s.readAt[name] = got, began
+			continue
+		}
+		if caller.Err() == nil {
+			s.Metrics.SourceErrors.WithLabelValues(name).Inc()
+		}
+		why := oneLine(err)
+		if !cached && !all && caller.Err() == nil && s.fills(name, prev) {
+			if s.unread[name] == nil {
+				s.unread[name] = &unread{}
+			}
+			s.unread[name].why = why
+			s.fails(name, "source "+name+": "+why)
+			nothingRead = true
+			continue
+		}
+		reason := "source " + name + ": " + why
+		if !cached || all {
+			reason += s.whyAllWait(name, prev, all)
+		}
+		return false, &Result{Outcome: OutcomeFailed, Reason: reason, source: name}
+	}
+	return nothingRead && worked == 0, nil
+}
+
+// fails keeps that source name failed, and why. Called under mu.
+func (s *Syncer) fails(name, why string) {
+	if s.failing == nil {
+		s.failing = map[string]string{}
+	}
+	s.failing[name] = localAddr.ReplaceAllString(why, "")
 }
 
 // nextSequence is the sequence the next bundle is published as: above the
@@ -951,21 +1014,34 @@ func (s *Syncer) Retry(ctx context.Context) {
 	if every == 0 {
 		every = 5 * time.Minute
 	}
-	now := s.Now()
-	var due []string
-	for _, name := range s.names() {
-		_, fails := s.failing[name]
+	due := func(name string) bool {
 		interval := s.Intervals[name]
-		if (fails || slices.Contains(s.refusedBy, name)) && (interval == 0 || interval > every) && now.Sub(s.read[name]) >= every {
-			due = append(due, name)
+		return (interval == 0 || interval > every) && s.Now().Sub(s.read[name]) >= every
+	}
+	var together, alone []string
+	for _, name := range s.names() {
+		switch _, fails := s.failing[name]; {
+		case !due(name):
+		case slices.Contains(s.refusedBy, name):
+			together = append(together, name) // a device may have moved from one to the other
+		case fails:
+			alone = append(alone, name) // one that hangs would take the next one's time
 		}
 	}
-	if len(due) == 0 && s.unsourced && now.Sub(s.tried) >= every {
-		due = []string{""} // no source has this name, so each one's last fetch is judged again
+	if len(together)+len(alone) == 0 && s.unsourced && s.Now().Sub(s.tried) >= every {
+		together = []string{""} // no source has this name, so each one's last fetch is judged again
 	}
 	s.mu.Unlock()
-	if len(due) > 0 {
-		s.Sync(ctx, "retry", due...)
+	if len(together) > 0 {
+		s.Sync(ctx, "retry", together...)
+	}
+	for _, name := range alone {
+		s.mu.Lock()
+		still := due(name) // a sync since may have read it
+		s.mu.Unlock()
+		if still && ctx.Err() == nil {
+			s.Sync(ctx, "retry", name)
+		}
 	}
 }
 
@@ -980,6 +1056,7 @@ func (s *Syncer) names() []string {
 
 // worked forgets that source name failed, and says so. Called under mu.
 func (s *Syncer) worked(name string) {
+	delete(s.unread, name)
 	if _, failed := s.failing[name]; !failed {
 		return
 	}
@@ -1037,10 +1114,7 @@ func (s *Syncer) say(trigger string, res Result) {
 			if res.source == "" {
 				s.said = key
 			} else {
-				if s.failing == nil {
-					s.failing = map[string]string{}
-				}
-				s.failing[res.source] = key
+				s.fails(res.source, res.Reason)
 			}
 			still := "no bundle is published yet"
 			if res.Sequence > 0 {

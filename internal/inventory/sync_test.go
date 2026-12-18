@@ -721,33 +721,6 @@ func TestASourceThatFailsDoesNotHideARefusal(t *testing.T) {
 	}
 }
 
-// After a restart port49 doesn't know the devices of a source it hasn't read, and publishing without them would
-// remove them. So no source's changes are published until each has been read once, and the line says so.
-func TestAfterARestartASourceThatFailsHoldsTheOthers(t *testing.T) {
-	rig, b, _, _ := twoSources(t)
-	rig.sync(t)
-	again := rig.syncer(rig.s.Key)
-	again.Sources = rig.s.Sources
-	if err := again.Restore(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	rig.out.Reset()
-	rig.src.err = errors.New("a is down")
-	b.inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.1.0.2")}
-	res := again.Sync(context.Background(), "schedule", "b")
-	if res.Outcome != OutcomeFailed || len(again.Current().Inv.Devices) != 3 || testutil.ToFloat64(again.Metrics.SyncFailing) != 1 {
-		t.Fatalf("%+v", res)
-	}
-	if want := "source a: a is down. It has not been read since the service started, so changes from the other sources " +
-		"wait for it too"; !strings.Contains(rig.out.String(), want) {
-		t.Errorf("want %q in:\n%s", want, rig.out)
-	}
-	rig.src.err = nil
-	if res := again.Sync(context.Background(), "schedule", "b"); res.Outcome != OutcomePublished {
-		t.Errorf("a is back: %+v", res)
-	}
-}
-
 // Spec §10: each source syncs on its own interval. A sync of one source
 // fetches it alone and rebuilds the bundle with the other's latest fetch.
 func TestASyncOfOneSourceKeepsTheOthersLatestFetch(t *testing.T) {

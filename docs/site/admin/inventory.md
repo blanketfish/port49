@@ -122,10 +122,25 @@ With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot 
 a second list, with requests of its own.
 
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
-others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
-once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
-on in both cases, and
-[port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1.
+others. Logins go on, and
+[port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1. This also holds after a
+restart of port49-inventory, if it last read the source less than 24 hours before.
+
+!!! warning "A device that you remove from the failing source stays in port49"
+    This includes a stolen one. port49 learns of the removal when the source answers.
+
+**Don't restart port49-inventory during a long outage.** If the last good read is more than 24 hours old at a start,
+port49-inventory publishes no change from any source until the failing one answers. The log says from when on that would happen.
+It also waits for the failing source if:
+
+- port49 has no device from that source yet
+- `source_reads.json` or `connection_changes.json` in `state_dir` is missing or damaged, for example after an update from a version without them
+
+Logins still go on. Get the source working again. If it is gone for good, take it out of `port49-inventory.yaml`. That removes
+its devices from port49, so it needs a [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent)
+of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.
+
+`port49 inventory sync` names each source that it couldn't read, and exits 1.
 
 ### The token's permissions {#token-permissions}
 
@@ -685,6 +700,9 @@ change that was allowed since is held again, **with the key the devices had then
 [refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
 `--dry-run`, and allow the list if the devices have the new keys. Do it at once: a port49d that was
 down during the restore, or starts without its own saved inventory, can take the old keys.
+
+Start port49-inventory after a restore only when every source can be read. If one can't be, and the backup is less than 24 hours
+old, port49-inventory uses that source's devices from the backup. A device that you removed since then comes back until the source answers.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
