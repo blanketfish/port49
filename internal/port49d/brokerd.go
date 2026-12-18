@@ -433,7 +433,8 @@ func announceBroker(w io.Writer, cfg *config.Config) {
 //  2. the metrics listener, with /healthz, /readyz (the broker's) and
 //     /metrics;
 //  3. the inventory service's cold start, when it names one;
-//  4. broker.state_dir's owner (ownStateDir), the keys and the tag key;
+//  4. broker.state_dir's owner (ownStateDir) and that this process can
+//     write it (writableStateDir), the keys and the tag key;
 //  5. the store, the ledger and the marks (openBroker), the context feed
 //     following at once; this replica's copy of the marks
 //     (broker.state_dir/marks.json), filled from the load, and every mark
@@ -543,6 +544,12 @@ func runBroker(parent context.Context, cfgPath string) error {
 	// anyone else owns it, before anything there is read or written.
 	if err := ownStateDir(cfg.Broker.StateDir); err != nil {
 		return fmt.Errorf("broker.state_dir: %w", err)
+	}
+	// Owned is not writable: a root-owned 0755 volume passes the check above
+	// and fails at the first write, after etcd. Refuse it now, unwrapped
+	// (the line already names broker.state_dir).
+	if err := writableStateDir(cfg.Broker.StateDir); err != nil {
+		return err
 	}
 	log := decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)
 	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
