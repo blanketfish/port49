@@ -762,6 +762,12 @@ old, port49-inventory uses that source's devices from the backup, with any that 
 and keeps its own until the source answers. But a port49d that was down during the restore, or starts without its own saved inventory,
 takes the removed devices back until then.
 
+**If both `state_dir` and the copy in `mirror_dir` are lost,** port49-inventory no longer knows which devices port49d serves. If it
+also [can't check what the token may see](#token-permissions) at that first sync, it leaves out every device with an empty field
+that `map` uses, such as a router that has no tenant. Logins through port49 fail on these devices until a check works. The log
+names them and the reason, and the alert `port49_inventory_devices_hidden` fires after 10 minutes. So before you start the
+service again, make sure that it can reach the REST API of NetBox or Nautobot.
+
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key, transport or address is held, even of one device. It stays held until you allow it with `--allow-changes`.
 
