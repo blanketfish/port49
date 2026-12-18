@@ -900,7 +900,8 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		o = x.newObs(id, lines, state, who, "console")
 		o.StateOK = ok
 		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
-		o.ConsoleLocal = x.xe
+		// EOS under EL logs in locally too (`aaa authentication login console local`).
+		o.ConsoleLocal = x.xe || lines == "new+EL"
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
@@ -910,10 +911,20 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		o.Session, o.Arrival = session, arrival
 		if session {
 			x.look(con, &o)
+			// An enable goes to port49 on both platforms, except under an EOS console enable list (EC, EL), which
+			// is local: there port49 hears of the login only under EC, and of nothing under EL.
+			enableList := lines == "new+EC" || lines == "new+EL"
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
-				o.ConsoleLocal = false // an enable goes to port49 on both platforms
+				o.ConsoleLocal = lines == "new+EL"
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
 				// A silent refusal is read again: the level and configuration mode are what the cell grades.
+				if o.Enable == "raised" || o.Enable == "refused_silently" {
+					x.look(con, &o)
+				}
+			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
+				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
+				o.WrongSecret, o.ConsoleLocal = true, lines == "new+EL"
+				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
 				if o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
 				}
@@ -970,6 +981,10 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 	o := x.newObs(id, lines, state, "port49_user", "ssh")
 	if x.halt != "" {
 		return x.skip(id, lines, state, "port49_user", "ssh")
+	}
+	if strings.HasPrefix(lines, "new+") && x.candMissing != "" {
+		o.Missing = x.candMissing // the candidate is not on the device as written
+		return o
 	}
 	x.curID = id
 	x.toBase()
@@ -1171,7 +1186,7 @@ func (x *l96Env) candidates() {
 	}
 	cands := []string{"A", "B"}
 	if !x.xe {
-		cands = []string{"ES", "EX"}
+		cands = l96EOSCandidateIDs
 		x.eosHelp()
 	}
 	add, _ := l88LocalAccount(x.l.p.name, l88DenyUser, x.hash)
@@ -1240,6 +1255,11 @@ func (x *l96Env) candidates() {
 			x.add(x.cellConsole("x-"+cand+"-"+state, lines, state, breakglassUser, breakglassPassword, "breakglass"))
 		}
 		x.add(x.cellConsole("x-"+cand+"-stopped-low", lines, "stopped", l88DenyUser, x.pw, "low"))
+		if cand == "EC" {
+			// The console's enable list must not reopen the hole over SSH: a port49 user tries the local secret while
+			// port49d answers ERROR, with EC on the device.
+			x.add(x.cellUser("u-EC-error", lines, "error"))
+		}
 		if x.undoBad != "" {
 			continue
 		}
@@ -1295,8 +1315,8 @@ func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
 		return tail, nil
 	}
 	if !x.xe {
-		// EOS: both candidates are AAA lines.
-		return run("show running-config | include aaa authorization")
+		// EOS: the candidates are AAA lines, authorization (ES) and authentication (EC, EL).
+		return run("show running-config | include aaa")
 	}
 	a, err := run("show running-config | section line con 0")
 	if err != nil {
