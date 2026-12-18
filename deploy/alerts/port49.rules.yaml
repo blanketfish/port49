@@ -473,7 +473,7 @@ groups:
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_sync_failing"
       - alert: port49_inventory_sync_refused
         expr: "port49_inventory_sync_refused == 1"
-        for: 5m
+        for: 10m
         labels: {severity: ticket}
         annotations:
           summary: "The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth."

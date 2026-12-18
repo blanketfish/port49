@@ -8,7 +8,7 @@ import (
 // Metrics is what the service exports on metrics_listen. No label names a
 // device; source names are configuration, not device identity.
 type Metrics struct {
-	// Syncs counts syncs by trigger (startup, schedule, api, signal,
+	// Syncs counts syncs by trigger (startup, schedule, retry, api, signal,
 	// webhook) and outcome (published, unchanged, refused, failed).
 	Syncs *prometheus.CounterVec
 	// SyncRefused is 1 while the last sync that read its sources was refused — over a bound,

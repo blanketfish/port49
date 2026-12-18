@@ -1095,11 +1095,11 @@ The inventory service cannot finish its updates, because a source, the policy fi
 port49_inventory_sync_failing == 1
 ```
 
-**Why this threshold:** The service tries again by itself, so a short fault clears within ten minutes.
+**Why this threshold:** The service tries again every five minutes, so a short fault clears within ten minutes.
 
 ### port49_inventory_sync_refused {#port49_inventory_sync_refused}
 
-**Severity:** ticket. **For:** 5m.
+**Severity:** ticket. **For:** 10m.
 
 The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
 
@@ -1107,7 +1107,7 @@ The inventory service rejected the latest device data, for example because two s
 port49_inventory_sync_refused == 1
 ```
 
-**Why this threshold:** The source gave something the service can't accept. That does not fix itself, and five minutes leaves time for a quick correction.
+**Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.
 
 ### port49_inventory_bundle_refused {#port49_inventory_bundle_refused}
 

@@ -200,6 +200,25 @@ func TestTheServiceStartsSyncsAndResyncsOnSIGHUP(t *testing.T) {
 }
 
 // No source, no bundle: the service is up and says why, and is not ready.
+// A source that fails is read again without waiting for its interval, which is ten minutes here.
+func TestAFailingSourceIsReadAgainBeforeItsInterval(t *testing.T) {
+	defer func(every, look time.Duration) { retryEvery, retryLook = every, look }(retryEvery, retryLook)
+	retryEvery, retryLook = 50*time.Millisecond, 10*time.Millisecond
+	f := newFixture(t, 0o600)
+	src := filepath.Join(f.dir, "inventory.yaml")
+	if err := os.Rename(src, src+".away"); err != nil {
+		t.Fatal(err)
+	}
+	var out syncBuffer
+	start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "sync (startup) failed")
+	if err := os.Rename(src+".away", src); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, &out, "can be read again")
+	waitFor(t, &out, "sync (retry): published bundle 1")
+}
+
 func TestAServiceWithNoBundleIsNotReady(t *testing.T) {
 	f := newFixture(t, 0o600)
 	os.Remove(f.source)

@@ -34,13 +34,15 @@ key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 
 // memSource is a source a test sets by hand.
 type memSource struct {
-	name string
-	inv  admission.Inventory
-	err  error
+	name  string
+	inv   admission.Inventory
+	err   error
+	reads int
 }
 
 func (m *memSource) Name() string { return m.name }
 func (m *memSource) Fetch(context.Context) (admission.Inventory, error) {
+	m.reads++
 	return m.inv, m.err
 }
 
@@ -421,9 +423,146 @@ func TestASourceThatWorksDoesNotHideOneThatFails(t *testing.T) {
 	}
 	rig.out.Reset()
 	b.err = nil
-	if syncOne("b"); failing() != 0 ||
-		rig.out.String() != "port49-inventory: sync (schedule): the sources and the policy are as bundle 2 has them again\n" {
+	if syncOne("b"); failing() != 0 || rig.out.String() != "port49-inventory: source b can be read again\n" {
 		t.Errorf("both work: the gauge is %v; said %q", failing(), rig.out)
+	}
+}
+
+// The source that recovers is named whatever the sync does next, and an old refusal isn't said a second time.
+func TestASourceThatRecoversIsAlwaysNamed(t *testing.T) {
+	for name, change := range map[string]func(rig *syncRig, b *memSource){
+		"nothing changed":        func(*syncRig, *memSource) {},
+		"a changed":              func(rig *syncRig, _ *memSource) { rig.src.inv = devices(3) },
+		"b is refused meanwhile": func(_ *syncRig, b *memSource) { b.inv.Devices[0].Name = "leaf-01" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig, b, syncOne, _ := twoSources(t)
+			rig.sync(t)
+			rig.src.err = errors.New("a is down")
+			syncOne("a")
+			change(rig, b)
+			syncOne("b")
+			rig.out.Reset()
+			rig.src.err = nil
+			syncOne("a")
+			got := rig.out.String()
+			if !strings.HasPrefix(got, "port49-inventory: source a can be read again\n") || strings.Contains(got, "both source") {
+				t.Errorf("said %q", got)
+			}
+		})
+	}
+}
+
+// retryRig is twoSources on a clock the test moves, each source with an interval of an hour, and what was read since the
+// last look.
+func retryRig(t *testing.T) (rig *syncRig, b *memSource, after func(time.Duration) string) {
+	t.Helper()
+	rig, b, _, _ = twoSources(t)
+	now := time.Now()
+	rig.s.Now = func() time.Time { return now }
+	rig.s.Intervals = map[string]time.Duration{"a": time.Hour, "b": time.Hour}
+	rig.sync(t)
+	return rig, b, func(d time.Duration) string {
+		now = now.Add(d)
+		rig.src.reads, b.reads = 0, 0
+		rig.s.Retry(context.Background())
+		return strings.Repeat("a", rig.src.reads) + strings.Repeat("b", b.reads)
+	}
+}
+
+// A failure is read again five minutes later, not at the next interval, so a short one is over before its alert's ten
+// minutes are. Only the source that fails is read.
+func TestAFailingSourceIsReadAgainSoon(t *testing.T) {
+	rig, b, after := retryRig(t)
+	if got := after(30 * time.Minute); got != "" {
+		t.Fatalf("all is well, and %q was read", got)
+	}
+	rig.src.err = errors.New("a is down")
+	rig.s.Sync(context.Background(), "schedule", "a")
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{{4 * time.Minute, ""}, {time.Minute, "a"}, {time.Minute, ""}, {4 * time.Minute, "a"}} {
+		if got := after(c.d); got != c.want {
+			t.Fatalf("read %q, want %q", got, c.want)
+		}
+	}
+	if n := strings.Count(rig.out.String(), "a is down"); n != 1 {
+		t.Errorf("said %d times", n)
+	}
+	rig.src.err = nil
+	if got := after(5 * time.Minute); got != "a" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Fatalf("a is back: read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
+	}
+	if got := after(time.Hour); got != "" {
+		t.Errorf("a is well, and %q was read", got)
+	}
+
+	// A source with an interval that short is left to its schedule.
+	rig.s.Intervals["b"] = 2 * time.Minute
+	b.err = errors.New("b is down")
+	rig.s.Sync(context.Background(), "schedule", "b")
+	if got := after(10 * time.Minute); got != "" {
+		t.Errorf("b has an interval of 2m, and %q was read", got)
+	}
+}
+
+// A refusal is read again as soon: the sources it names, or every one when it names none.
+func TestARefusedSourceIsReadAgainSoon(t *testing.T) {
+	refused := func(rig *syncRig) bool { return testutil.ToFloat64(rig.s.Metrics.SyncRefused) == 1 }
+	syncOne := func(rig *syncRig, name string) { rig.s.Sync(context.Background(), "schedule", name) }
+
+	rig, b, after := retryRig(t) // too many removed: source a alone
+	rig.src.inv = devices(1)
+	if syncOne(rig, "a"); !refused(rig) {
+		t.Fatal("not refused")
+	}
+	if got := after(5 * time.Minute); got != "a" {
+		t.Errorf("over the limit: read %q, want a", got)
+	}
+	rig.src.inv = devices(2)
+	if got := after(5 * time.Minute); got != "a" || refused(rig) {
+		t.Errorf("a is whole again: read %q, refused %v", got, refused(rig))
+	}
+
+	b.inv.Devices[0].Name = "leaf-01" // one name in both: both
+	syncOne(rig, "b")
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("one name twice: read %q, want ab", got)
+	}
+	// A source that fails beside it doesn't keep the refused one from being read.
+	rig.src.err = errors.New("a is down")
+	if got := after(5*time.Minute) + after(time.Minute); got != "ab" {
+		t.Errorf("a fails, b is refused: read %q, want ab", got)
+	}
+	rig.src.err = nil
+	b.inv.Devices[0].Name = "leaf-b"
+	after(5 * time.Minute)
+	if after(5 * time.Minute); refused(rig) {
+		t.Error("still refused")
+	}
+
+	b.inv.Devices[0].Addresses = rig.src.inv.Devices[0].Addresses // one address twice: no source is named
+	if syncOne(rig, "b"); !refused(rig) {
+		t.Fatal("not refused")
+	}
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("one address twice: read %q, want ab", got)
+	}
+}
+
+// A fault that is no source's is tried again as soon, and no source is read for it.
+func TestAPolicyFaultIsTriedAgainSoon(t *testing.T) {
+	rig, _, after := retryRig(t)
+	good := rig.s.PolicyFile
+	rig.s.PolicyFile = filepath.Join(rig.dir, "gone.yaml")
+	rig.s.Sync(context.Background(), "schedule", "b")
+	rig.s.PolicyFile = good
+	if got := after(4 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
+		t.Fatalf("too soon: read %q", got)
+	}
+	if got := after(time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Errorf("read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
 	}
 }
 
