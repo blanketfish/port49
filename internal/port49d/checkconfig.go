@@ -75,7 +75,7 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	if n == 1 {
 		word = "refusal"
 	}
-	fmt.Fprintf(out, "%s check-config: %d %s, %d not checked; a start would fail: fix each line above\n", bin, n, word, len(not))
+	fmt.Fprintf(out, "%s check-config: %d %s, %d not checked; a start would fail: fix each refusal above\n", bin, n, word, len(not))
 	return n
 }
 

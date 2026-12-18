@@ -95,7 +95,8 @@ func TestCheckConfigReportsEveryIndependentFault(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out.String())
 	}
 	s := out.String()
-	for _, want := range []string{"broker TLS files", "keys.k version 1 secret_ref", "3 refusals,"} {
+	for _, want := range []string{"broker TLS files", "keys.k version 1 secret_ref", "3 refusals,",
+		"a start would fail: fix each refusal above\n"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
