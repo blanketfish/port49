@@ -259,6 +259,9 @@ const (
 type PolicyConfig struct {
 	File          string
 	WatchInterval time.Duration
+	// Start is the policy to start with in place of File's, nil for File's: port49d's copy from its last run, where it
+	// refused what File still has.
+	Start []byte
 }
 
 // policyYAML is policy:, the policy a port49d with no broker admits from.
@@ -547,7 +550,7 @@ type InventoryLimits struct {
 	// MaxRemovedPercent is the largest share of the devices in force that a reload may take out of service: removed, or
 	// kept and newly refused admission. Default 10; 100 turns it off. An empty inventory is refused whatever it says.
 	MaxRemovedPercent int
-	// MaxConnectionChanges is how many devices a reload may give another shared key or transport. Default 3.
+	// MaxConnectionChanges is how many devices a reload may give another shared key, transport or address. Default 3.
 	MaxConnectionChanges int
 	// AllowChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
 	AllowChanges string
@@ -718,10 +721,13 @@ func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
 	return inventoryLimits(f.InventoryOpts)
 }
 
+// DefaultMaxConnectionChanges is inventory.max_connection_changes where the file sets none.
+const DefaultMaxConnectionChanges = 3
+
 var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
-	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: 3}
+	l := InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: DefaultMaxConnectionChanges}
 	if p := o.MaxRemovedPercent; p != nil {
 		if *p < 0 || *p > 100 {
 			return InventoryLimits{}, fmt.Errorf("config: inventory.max_removed_percent must be between 0 and 100; got %d", *p)

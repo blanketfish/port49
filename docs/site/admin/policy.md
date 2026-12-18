@@ -102,9 +102,42 @@ Look for these results. `policy test` ends with a count such as `2 tests, 0 fail
 subject, the grants that matched, the roles, the level and the session age for that device.
 
 On the server (where port49d runs), after an edit and before any restart, run `sudo -u port49d port49d check-config`.
-A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`, but the bad file stays on disk and
-the next restart fails on it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
+A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`. After a restart, port49d keeps it
+too, but a new port49d fails on the bad file or takes it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
 what the check covers.
+
+### An edit that gives many devices another key {#changed-keys}
+
+port49d refuses a policy that gives more than 3 devices another shared key, because their logins would fail until you change the
+devices. The limit is [`inventory.max_connection_changes`](../reference/config/port49d.md#inventory-max_connection_changes). Logins go on with the
+previous policy, and [port49_policy_file_refused](../reference/alerts.md#port49_policy_file_refused) fires.
+
+- **Nobody planned the new keys:** undo the edit of `key_groups:`.
+- **It is planned:** add [the `acknowledge:` entry](policy-review.md#many-devices-get-another-shared-key) that the log prints, in the same edit.
+
+While port49d refuses the policy:
+
+- **Access that the policy takes away still ends,** because port49-broker applies the policy on its own. On Junos, an open session keeps its
+  rights until logout, as with every policy edit.
+- **Sessions on a device that the policy quarantines keep their old rights.** port49d names these devices in its log. End the sessions with
+  `port49 revoke --principal`.
+- **A stolen device that you try to keep out with a policy edit stays in.** Take it out of the inventory instead: port49d still takes that.
+- **In a trial, where port49d runs its own broker, everything waits.** If it's urgent, use `port49 revoke --principal`.
+
+**Undoing a change is free for 24 hours.** If the new keys were wrong, put the old policy back. port49d takes it without an entry, also after a
+restart. The same goes for an `inventory_file`. port49d logs the devices, and if there are more than 3,
+[port49_connection_changes_unconfirmed](../reference/alerts.md#port49_connection_changes_unconfirmed) fires. If someone undid a planned change by
+mistake, devices that already have the new key refuse their logins. Put the newer policy back; the log shows the entry it needs.
+
+A port49d that started for the first time after the wrong edit remembers no earlier key and refuses the undo. Then add the entry that its log prints.
+The others take the same policy.
+
+**After a restart,** port49d goes on with the previous policy if the file on disk is still exactly the one it refused. It logs which policy it uses and
+why. Any change to the file makes it a new one.
+
+**A start refuses no new file.** If port49d starts with a new policy or inventory that gives many devices another key, it takes it, logs the
+devices, and the same alert fires. A port49d that starts for the first time has nothing to
+compare with and says nothing about keys.
 
 ### port49 policy diff
 

@@ -340,7 +340,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
+              summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart a broker until it is fixed: it may issue no tokens, or may load the rejected policy. A restarted port49d keeps the previous policy if the file is still the one it rejected. It does not start if it cannot read the file. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused"
   - interval: 1m
     input_series:
@@ -1488,7 +1488,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+              summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
       - {eval_time: 5m, alertname: port49_inventory_changes_held, exp_alerts: []}
   - interval: 1m
@@ -1496,6 +1496,20 @@ tests:
       - {series: "port49_inventory_devices_held{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 15m, alertname: port49_inventory_changes_held, exp_alerts: []}
+  # port49_inventory_held_address_claimed
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_held_addresses_claimed{instance=\"a\"}", values: "0 0 2+0x10 0+0x10"}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: port49_inventory_held_address_claimed, exp_alerts: []}
+      - eval_time: 2m
+        alertname: port49_inventory_held_address_claimed
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "page"}
+            exp_annotations:
+              summary: "The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights. The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_held_address_claimed"
+      - {eval_time: 15m, alertname: port49_inventory_held_address_claimed, exp_alerts: []}
   # port49_inventory_bundle_refused
   - interval: 1m
     input_series:
@@ -1526,13 +1540,49 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start."
+              summary: "A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file. A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_file_refused"
   - interval: 1m
     input_series:
       - {series: "port49_inventory_file_refused{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
       - {eval_time: 10m, alertname: port49_inventory_file_refused, exp_alerts: []}
+  # port49_connection_changes_unconfirmed
+  - interval: 1m
+    input_series:
+      - {series: "port49_connection_changes_unconfirmed{instance=\"a\"}", values: "412+0x30"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: port49_connection_changes_unconfirmed, exp_alerts: []}
+      - eval_time: 10m
+        alertname: port49_connection_changes_unconfirmed
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_connection_changes_unconfirmed"
+  - interval: 1m
+    input_series:
+      - {series: "port49_connection_changes_unconfirmed{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: port49_connection_changes_unconfirmed, exp_alerts: []}
+  # port49_start_took_refused_file
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_refused_file{instance=\"a\"}", values: "1+0x30"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: port49_start_took_refused_file, exp_alerts: []}
+      - eval_time: 10m
+        alertname: port49_start_took_refused_file
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_refused_file"
+  - interval: 1m
+    input_series:
+      - {series: "port49_start_took_refused_file{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: port49_start_took_refused_file, exp_alerts: []}
   # port49_inventory_mirror_behind
   - interval: 1m
     input_series:
@@ -1848,6 +1898,20 @@ tests:
       - eval_time: 70m
         alertname: port49_inventory_privilege_changes
         exp_alerts: []
+  # port49_inventory_devices_hidden
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_devices_hidden{instance=\"a\"}", values: "1+0x20 0+0x10"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
+      - eval_time: 15m
+        alertname: port49_inventory_devices_hidden
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49 inventory sync --show-left-out` lists them."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
+      - {eval_time: 25m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
   # port49_inventory_served_device_lost
   - interval: 1m
     input_series:
