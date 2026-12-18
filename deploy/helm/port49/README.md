@@ -312,7 +312,10 @@ the release changes the roles, the values or the sealing key.
 helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values
 ```
 
-Pass the same `-f` and `--set` flags as the install if you do not use `--reuse-values`. To check, run:
+Pass the same `-f` and `--set` flags as the install if you do not use `--reuse-values`. If your values set
+`config.broker.broker.client_ca_file`, the upgrade stops at once with a message: the chart now names the client CA
+under `identity`, and the broker refuses both. Remove that key, or set `config.broker.broker.identity.humans`
+to your own list. To check, run:
 
 ```sh
 kubectl -n port49 rollout status statefulset/port49-port49d

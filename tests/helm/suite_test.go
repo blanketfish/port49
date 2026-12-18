@@ -903,6 +903,14 @@ func checkAnycast(t *testing.T, r renderer) {
 	}
 }
 
+// clientCAFileOwn is a values file from before the chart named the client CA under identity: it sets the
+// shorthand, and the broker refuses the shorthand beside identity, so every broker would crash-loop after an
+// upgrade. The chart refuses it at render, and the message says what to set instead.
+const clientCAFileOwn = "config:\n  broker:\n    broker:\n      client_ca_file: /etc/my-ca/ca.pem\n"
+
+// clientCAFileWants are the words the refusal must carry: the key, why, and the two fixes.
+var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "ca.crt"}
+
 // enrollmentsOn turns the enrollments CronJob on; the chart refuses it without the directory_password
 // verifier whose store it exports, so the values carry one (it renders; loading it needs a directory).
 const enrollmentsOn = "backup: {enrollments: {enabled: true, claimName: port49-backups}}\n" +
