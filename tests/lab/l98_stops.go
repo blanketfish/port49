@@ -119,18 +119,6 @@ func l98ErrorConsoleSummary(steps []l98Step) string {
 	return out + "."
 }
 
-// l98MaySendPassword is true only when the output the harness just waited for ENDS at a password prompt. Nothing else is a
-// reason to type a console password: not a login prompt, not a banner that holds the word, not a prompt higher up.
-func l98MaySendPassword(node, tail string) bool { return l96EndKind(node, tail) == "password" }
-
-// l98PromptBefore is the last line the console showed before anything was typed, for the note.
-func l98PromptBefore(node, tail string) string {
-	if l := l96LastLine(tail); l != "" {
-		return l
-	}
-	return "nothing"
-}
-
 // l98ConsoleTry is one console login of a refused one's repeats: how long after the first it started, what it got, and
 // port49's records for it.
 type l98ConsoleTry struct {

@@ -571,6 +571,30 @@ func TestL98NoteNamesTheNewOrderAndClaimsOnlyWhatTheProbeSaw(t *testing.T) {
 	}
 }
 
+// Wording faults of the final EOS note that the harness's text must not bring back: the order described with lines the
+// switch's file does not have, "the inventory out the router", a record that came at once printed as "0 means none", and a
+// words line that starts with ": ".
+func TestL98NoteWordingFaultsStayFixed(t *testing.T) {
+	raw, err := os.ReadFile("l98_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(raw)
+	for _, bad := range []string{"(EOS: `commands all`)", "with the inventory %s the router", "0 means none"} {
+		if strings.Contains(src, bad) {
+			t.Errorf("l98_test.go brings back %q", bad)
+		}
+	}
+	for _, want := range []string{"taken out of the inventory", "`commands all` last", `v.x.curID = "L98"`, "the console was not tried here"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("l98_test.go lacks %q", want)
+		}
+	}
+	if s := l98SaveSentence([]l98SaveAttempt{{Who: "a port49 user over SSH", Ran: "ran", Read: true, Total: 10, After: 10}}); strings.HasSuffix(s, ".") {
+		t.Errorf("the save sentence ends with a full stop and is joined into a longer one: %q", s)
+	}
+}
+
 func TestL98DStopPointsAreTheEightOfTheNewOrder(t *testing.T) {
 	d, err := l98OrderDFor(l98Rendered(t, "cisco_iosxe"))
 	if err != nil {
