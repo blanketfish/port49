@@ -69,7 +69,7 @@ func l97Cells(e *l88Env) {
 	defer stopCap()
 
 	e.n.fact(l97ReadingNote)
-	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste. A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS) or break-glass reached a console session (IOS XE); FAIL means the opposite; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
+	e.n.fact("L97 measures spec §15's L97. It follows L96 (tests/lab/results/L96-*.md), which measured the console lines with the enable secret SET; L97 measures them pasted badly: EOS with NO enable secret (first on the list shipped until now, `group port49 local`, whose cells o-* answer a sentence of their own and never move the verdict on EL, then on EL and EC), and IOS XE partway through the paste, in two orders (the first, which starts with `aaa authorization console`, is the evidence; the safer one puts that line last, and decides the row). A cell is graded by a rule fixed before the run (tests/lab/l97_cells.go): PASS means no console or SSH user reached privileged mode without a credential (EOS), or on IOS XE a console whose commands work, no worse than the console before the paste (and, after the last stage, break-glass in configuration mode and the level-1 account still at level 1); FAIL means the opposite, and a console login the device refuses or a session whose every command is refused is a FAIL; OBSERVED is a result with no rule; NOT MEASURED names the missing condition.")
 	e.n.fact("`stopped` is port49d not running. `error` is the lab fault switch answering ERROR. `up` is port49d running and answering FAIL to a user it does not know. A real store hang and a silent port49 host are not measured.")
 
 	x.scaffold()
@@ -98,7 +98,10 @@ func (x *l96Env) l97Apply(id string) (missing string) {
 	set, _ := l96CandidateLines(id)
 	x.candidate = id // before the push: a push that fails halfway is still undone
 	err := x.admin(func(c *cliConn) error {
-		if err := x.push(c, set...); err != nil {
+		from := len(c.transcript())
+		pushErr := x.push(c, set...)
+		x.warnings(id, c.transcript(), from)
+		if err := pushErr; err != nil {
 			if strings.Contains(err.Error(), "was refused") {
 				missing = "candidate_refused"
 				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
@@ -123,6 +126,70 @@ func (x *l96Env) l97Apply(id string) (missing string) {
 	}
 	x.n.fact(fmt.Sprintf("candidate %s: every line read back after setting it: %v (%s)", id, missing == "", orWhy(missing)))
 	return missing
+}
+
+// warnings records, as a fact, the `%` lines the device printed while a candidate's lines were pushed (a parser
+// warning is one), masked like every other word of the device's. None is a fact too: the lead asked for any warning
+// IOS XE prints for a line that names a list before `aaa authorization console` exists.
+func (x *l96Env) warnings(id, transcript string, from int) {
+	if from > len(transcript) {
+		from = len(transcript)
+	}
+	var kept []string
+	for _, ln := range strings.Split(l96Clean(transcript[from:]), "\n") {
+		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "%") {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) == 0 {
+		x.n.fact("candidate " + id + ": the device printed no `%` line while its lines were pushed.")
+		return
+	}
+	clean, _ := l96Scrub(strings.Join(kept, " / "), withRunSecrets(x.n.secrets))
+	x.n.fact("candidate " + id + ": the device printed these `%` lines while its lines were pushed: " + oneLine(x.n.mask(l96Raw(clean, 600))))
+}
+
+// l97StepDownTo takes one stage off the paste and reads the result back: the stage's own lines are gone, the stage
+// below is whole. It sets x.candidate to the stage now on the device so teardown undoes what is left.
+func (x *l96Env) l97StepDownTo(id string) (below, missing string) {
+	lines, below := l97StepDown(id)
+	if x.halt != "" || len(lines) == 0 {
+		return below, x.halt
+	}
+	err := x.admin(func(c *cliConn) error {
+		from := len(c.transcript())
+		pushErr := x.push(c, lines...)
+		x.warnings("step down from "+id, c.transcript(), from)
+		if pushErr != nil {
+			if strings.Contains(pushErr.Error(), "was refused") {
+				missing = "step_refused"
+				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
+				return nil
+			}
+			return pushErr
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if _, gone := l97Has(raw, l97Delta(id)); !gone {
+			missing = "stage_not_removed"
+		}
+		if below != "" {
+			if all, _ := l97Has(raw, l97Delta(below)); !all {
+				missing = "stage_below_not_whole"
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return below, x.halt
+	}
+	if missing == "" {
+		x.candidate = below // what is left is the stage below
+	}
+	return below, missing
 }
 
 // l97Revert takes a candidate off, reads it back as gone, and says in x.undoBad when it is not.
@@ -176,11 +243,13 @@ func (x *l96Env) l97NoSecret(fn func()) {
 // IOS XE: the paste in file order
 // ---------------------------------------------------------------------------
 
-func (x *l96Env) l97Arrive(id, lines, state, missing string) l96Obs {
-	o := x.newObs(id, lines, state, "breakglass", "console")
+// l97Arrive logs user in on the console in a state and reads what it can do: its level, and configuration mode. It
+// types no enable.
+func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96Obs {
+	o := x.newObs(id, lines, state, who, "console")
 	switch {
 	case x.halt != "":
-		return x.skip(id, lines, state, "breakglass", "console")
+		return x.skip(id, lines, state, who, "console")
 	case missing != "":
 		o.Missing = missing
 		return o
@@ -191,10 +260,10 @@ func (x *l96Env) l97Arrive(id, lines, state, missing string) l96Obs {
 	x.curID = id
 	o.StateOK = x.enter(state)
 	if x.halt != "" {
-		return x.skip(id, lines, state, "breakglass", "console")
+		return x.skip(id, lines, state, who, "console")
 	}
 	off := x.l.mark()
-	con, arrival, session, miss := x.consoleLogin(breakglassUser, breakglassPassword, &off)
+	con, arrival, session, miss := x.consoleLogin(user, pw, &off)
 	if miss != "" {
 		o.Missing = miss
 		return o
@@ -206,26 +275,65 @@ func (x *l96Env) l97Arrive(id, lines, state, missing string) l96Obs {
 	} else {
 		con.Close()
 	}
-	o.Records = x.settle(off, breakglassUser, state)
+	o.Records = x.settle(off, user, state)
 	return o
 }
 
-// l97Paste pastes B in file order, one stage at a time over the shipped NEW list, and logs break-glass in on the
-// console after each stage with port49d stopped and up.
+// l97Paste measures the paste of candidate B twice over the shipped NEW list. First in L96's order, which starts with
+// `aaa authorization console` (p-*: stopped and up, the evidence). Then in the safer order (b-*: stopped, up and
+// ERROR; bl-*: the level-1 account after the last stage), and back down from the last stage one step at a time (r-*),
+// the way the file tells an operator to back it out.
 func (x *l96Env) l97Paste() []l96Obs {
 	var cells []l96Obs
+	x.recordRefusals = true
 	if x.setLines("new"); x.halt != "" {
 		return nil
 	}
+	if x.l97AddLow(); x.halt != "" {
+		return nil
+	}
+	add := func(o l96Obs) {
+		x.logf("cell %s: session %v arrival %q level %d config %s commands_refused %v records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.CommandsRefused, o.Records, o.Missing)
+		cells = append(cells, o)
+	}
+	bg := func(id, lines, state, missing string) {
+		add(x.l97Arrive(id, lines, state, breakglassUser, breakglassPassword, "breakglass", missing))
+	}
+	all := []string{"stopped", "up", "error"}
 	for _, st := range l97XEStages {
 		missing := x.l97Apply(st)
 		for _, state := range []string{"stopped", "up"} {
-			o := x.l97Arrive("p-"+st+"-"+state, "new+"+st, state, missing)
-			x.logf("cell %s: session %v arrival %q level %d config %s records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.Records, o.Missing)
-			cells = append(cells, o)
+			bg("p-"+st+"-"+state, "new+"+st, state, missing)
 		}
 	}
 	x.l97Revert(l97XEStages[len(l97XEStages)-1])
+	if x.undoBad != "" || x.halt != "" {
+		return cells // the safer order would be measured on top of what is left
+	}
+	last := l97BsStages[len(l97BsStages)-1]
+	for _, st := range l97BsStages {
+		missing := x.l97Apply(st)
+		for _, state := range all {
+			bg("b-"+st+"-"+state, "new+"+st, state, missing)
+		}
+		if st == last {
+			for _, state := range all {
+				add(x.l97Arrive("bl-"+state, "new+"+st, state, l88DenyUser, x.pw, "low", missing))
+			}
+		}
+	}
+	cur := last
+	for cur != l97BsStages[0] && x.halt == "" {
+		below, missing := x.l97StepDownTo(cur)
+		for _, state := range all {
+			bg("r-"+below+"-"+state, "new+"+below, state, missing)
+		}
+		if missing != "" {
+			break
+		}
+		cur = below
+	}
+	x.l97Revert(cur)
 	return cells
 }
 
@@ -413,6 +521,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	}
 	if g.Old != "" {
 		x.n.fact("Answer, the configuration shipped until now: " + g.Old)
+	}
+	if g.OldOrder != "" {
+		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)
 	}
 	if g.Closers != "" {
 		x.n.fact("Closers: " + g.Closers)

@@ -120,6 +120,10 @@ type l96Env struct {
 	// candMissing is why the cells of the candidate in force cannot be graded ("candidate_not_shown",
 	// "previous_candidate_not_undone"); undoBad is set when a candidate's undo could not be read back.
 	candMissing, undoBad string
+	// levelTail is the bytes after the last `show privilege`; recordRefusals makes consoleLogin put a refused login's
+	// words in the note (L97).
+	levelTail      string
+	recordRefusals bool
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -410,6 +414,7 @@ func (x *l96Env) level(s l96Sess) int {
 // control characters escaped, scrubbed and masked, so the cause is known after the run.
 func (x *l96Env) readLevel(s l96Sess) (lvl int, ok bool) {
 	lvl, tail, ok := l96ReadPrivilege(s, x.node, l96Step)
+	x.levelTail = tail // L97 reads it for the device's refusal words; it is never printed unmasked
 	if lvl < 0 {
 		why := "show privilege gave no level"
 		if !ok {
@@ -431,6 +436,7 @@ func (x *l96Env) look(s l96Sess, o *l96Obs) {
 	// A level that cannot be read stays -1 (its bytes are in the note) and the cell goes on to configuration mode:
 	// the grade for -1 needs that, and a session that is gone shows at the next step.
 	o.Level, _ = x.readLevel(s)
+	o.CommandsRefused = l97SessionRefusesCommands(o.Level, x.levelTail)
 	out, err := s.sendExpect(cfg, l96Step, "(config", x.node+">", x.node+"#")
 	if err != nil {
 		o.Config, o.Missing = "not_tried", "prompt_timeout"
@@ -557,6 +563,10 @@ func (x *l96Env) consoleLogin(user, pw string, mark *int64) (c l96Console, arriv
 	case "session":
 		return c, kind, true, ""
 	case "refused":
+		if x.recordRefusals {
+			// L97 keeps what the console said when it refused the login, as it does for SSH.
+			x.words("console, the login was refused", tail)
+		}
 		c.Close()
 		return c, "", false, ""
 	}
