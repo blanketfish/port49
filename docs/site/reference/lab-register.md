@@ -608,6 +608,6 @@ Results notes: [L96-arista_ceos.md](https://github.com/blanketfish/port49/blob/m
 
 ### [L99](#l99): NetBox and Nautobot tenants, sites, VMs and view-only tokens {#l99}
 
-**Open.** What NetBox and Nautobot return beyond [L27](#l27) and [L30](#l30)'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …
+**Closed**, measured 2026-12-18. What NetBox and Nautobot return beyond [L27](#l27) and [L30](#l30)'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …
 
-No results note yet.
+Results notes: [L99-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md), [L99-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md)

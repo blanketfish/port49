@@ -564,6 +564,8 @@ excluded:
     reason: need the Windows Server VM under KVM, the cached evaluation ISO and 66 GiB, and run up to 240 minutes (`PORT49_LAB_L44=1`, `make lab-l50`). Left out of the default run; run by hand before a release. L67's Windows cell (`make lab-l67-windows`, 240m) is likewise by hand; the L67 entry here reruns its OpenLDAP and Samba AD cells only.
   - rows: [L27, L30, L32, L33]
     reason: driven by tests/lab/sot/run.sh <stack> <l32|l33|e2e|l30>, which owns each NetBox or Nautobot compose stack's lifecycle and runs go test itself; the test binary skips without the L32_STACK environment it sets. Run by hand per stack before a release, as the L27 and L33 notes record.
+  - rows: [L99]
+    reason: recorded by tests/lab/sot/run.sh <stack> fields, which owns each NetBox or Nautobot compose stack and runs the recorder; no harness test grades it. Run by hand per stack when a release is added, as the L99 notes record.
   - rows: [L21, L51]
     reason: measured by hand (the notes say "taken by hand" and "with the scripts in tests/lab/l51/"); no harness test writes them, so there is nothing to rerun.
   - rows: [L11]
