@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -39,19 +40,15 @@ func enrollmentsCmd(proc, op string, args []string, stdout, stderr io.Writer) in
 		def, load = "/etc/port49/port49-broker.yaml", config.LoadBroker
 	}
 	fs := flag.NewFlagSet(proc+" "+op, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", def, "path to "+proc+"'s yaml")
-	outPath := fs.String("out", "", "export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "usage: %s %s [--config FILE]%s\n", proc, op, map[bool]string{true: " [--out FILE]"}[op == "export-enrollments"])
+	setHelp(fs, stderr)
+	cfgPath := fs.String("config", def, "The config file "+proc+" starts with.")
+	outPath := fs.String("out", "", "The file to write. It must not exist yet, and only the user who runs this can read "+
+		"it. Default: standard output, which must not be a terminal.")
+	if !parseAll(fs, args) {
 		return 2
 	}
 	if op != "export-enrollments" && *outPath != "" {
-		fmt.Fprintf(stderr, "%s %s: --out is export-enrollments's\n", proc, op)
-		return 2
+		return cmdhelp.Wrong(fs, "--out is export-enrollments's")
 	}
 	if op == "export-enrollments" && *outPath == "" && stdoutIsTerminal(stdout) {
 		fmt.Fprintf(stderr, "%s %s: the sealed export is binary: redirect it to a file or a pipe, "+

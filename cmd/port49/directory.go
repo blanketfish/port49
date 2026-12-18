@@ -10,6 +10,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 // directoryStdin is where import reads the export from; tests move it.
@@ -27,24 +28,26 @@ var directoryStdin io.Reader = os.Stdin
 // the new entry is the same person first.
 func directoryCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand([]string{"directory"}, stderr)
 	}
 	name := "port49 directory " + args[0]
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var all, replace *bool
 	switch args[0] {
 	case "forget", "unlock":
 	case "reset-second-factor":
-		all = fs.Bool("all", false, "reopen enrollment for every entry with no active second factor, and replace a lost store")
+		all = fs.Bool("all", false, "Instead of one person, let everyone who has no working second factor set one up. It "+
+			"also replaces, for good, every second factor that can't be decrypted. If an encryption key was removed from the "+
+			"config, put it back instead. If the broker's file of second factors is lost, this starts an empty one, so "+
+			"everyone must set up again.")
 	case "import":
-		replace = fs.Bool("replace", false, "replace a store holding a second factor enrolled or reset after the export")
+		replace = fs.Bool("replace", false, "Import even if someone set up or reset a second factor after the export was "+
+			"made. Their change is lost, and an authenticator that was reset since then works again. Without it, the broker refuses such an export.")
 	default:
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand(append([]string{"directory"}, args...), stderr)
 	}
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := cmdhelp.Parse(fs, args[1:]); err != nil {
 		return 2
 	}
 	want := 0 // the positional arguments
@@ -57,9 +60,18 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 			want = 0
 		}
 	}
-	if fs.NArg() != want {
-		fmt.Fprint(stderr, usage)
-		return 2
+	switch {
+	case fs.NArg() < want && args[0] == "reset-second-factor":
+		return cmdhelp.Wrong(fs, "name the person, such as user:alice@example.com, or use --all")
+	case fs.NArg() < want:
+		return cmdhelp.Wrong(fs, "name the person or workload, as the log does, such as user:alice@example.com")
+	case fs.NArg() > want && args[0] == "import":
+		return cmdhelp.Wrong(fs, "%s; the export is read from standard input: port49 directory import < file",
+			cmdhelp.Extra(fs, 0))
+	case fs.NArg() > want && want == 0:
+		return cmdhelp.Wrong(fs, "name one person or use --all, not both")
+	case fs.NArg() > want:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, want))
 	}
 	switch args[0] {
 	case "forget":

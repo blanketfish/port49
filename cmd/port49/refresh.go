@@ -9,6 +9,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 // refreshCmd is `port49 refresh` (spec §12): it asks the agent to
@@ -16,14 +17,13 @@ import (
 // policy in force still grants.
 func refreshCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 refresh", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	socket := agent.SocketPath()
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noWords(fs)
 	}
 	ctx, c := context.Background(), agent.NewClient(socket)
 	out, err := c.Refresh(ctx, "")

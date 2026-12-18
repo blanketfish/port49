@@ -17,6 +17,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/clientkey"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/mfatouch"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -48,23 +49,6 @@ var errWorkloadUsage = errors.New("--broker and --broker-ca are required, with -
 var errNotBoth = errors.New("a workload presents a certificate or a token file, not both (and a touch key is " +
 	"bound to a certificate's key)")
 
-// workloadCmd is `port49 workload`: a workload's own commands, with no agent
-// (design §17; plan 8).
-func workloadCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
-	}
-	switch args[0] {
-	case "token":
-		return workloadToken(args[1:], stdout, stderr)
-	case "identity":
-		return workloadIdentity(args[1:], stdout, stderr)
-	}
-	fmt.Fprint(stderr, usage)
-	return 2
-}
-
 // workloadFlags are a workload's broker and certificate files.
 type workloadFlags struct {
 	broker, brokerCA, cert, key string
@@ -78,19 +62,21 @@ type workloadFlags struct {
 }
 
 func (w *workloadFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&w.broker, "broker", "", "the broker, https://host:port")
-	fs.StringVar(&w.brokerCA, "broker-ca", "", "the CA that issued the broker's certificate (PEM)")
-	fs.StringVar(&w.cert, "cert", "", "the workload's certificate (PEM), read at every run")
-	fs.StringVar(&w.key, "key", "", "its private key (PEM, readable by its owner alone), or a key reference "+
-		"(pkcs11:…;pin-source=file:///path, tpm:file=…): a workload has no terminal, so a token's PIN is read from the "+
-		"reference's pin-source")
-	fs.StringVar(&w.tokenFile, "token-file", "", "a projected service account token (the pod's "+
-		"serviceAccountToken volume), read at every request, in place of --cert and --key")
-	fs.StringVar(&w.touchKey, "touch-key", "", "a key reference on the same token as --key, touched to prove a device's "+
-		"per-login second factor (pkcs11:…;pin-source=file:///path); without it such a device is reported, not minted")
-	fs.StringVar(&w.brokerCRL, "broker-crl", "", "the broker certificate's CRL check: check (default) refuses a "+
-		"revoked one; require also one it cannot check; off")
-	fs.DurationVar(&w.deadline, "deadline", workload.DefaultDeadline, "how long to retry a broker that cannot answer now")
+	fs.StringVar(&w.broker, "broker", "", "The broker's address, https://HOST:PORT.")
+	fs.StringVar(&w.brokerCA, "broker-ca", "", "A PEM file with the CA that issued the broker's certificate. Needed even "+
+		"for a public CA.")
+	fs.StringVar(&w.cert, "cert", "", "The job's own client certificate, a PEM file.")
+	fs.StringVar(&w.key, "key", "", "The private key of --cert: a PEM file only its owner can read, or a pkcs11: or tpm: "+
+		"reference to a key in hardware. Nobody is there to type a PIN, so a pkcs11: reference must name a file that "+
+		"holds it (pin-source=file:///PATH).")
+	fs.StringVar(&w.tokenFile, "token-file", "", "Instead of --cert and --key, in Kubernetes: the file with the pod's "+
+		"service account token.")
+	fs.StringVar(&w.touchKey, "touch-key", "", "The key to touch for a device that asks for a second factor at each "+
+		"login: a pkcs11: reference on the same security key as --key. Without it, such a device gets no token.")
+	fs.StringVar(&w.brokerCRL, "broker-crl", "", "Whether to check that the broker's certificate is not revoked. `check` "+
+		"refuses a revoked one and warns if it can't tell, `require` refuses both, and `off` doesn't check. Default: check.")
+	fs.DurationVar(&w.deadline, "deadline", workload.DefaultDeadline, "How long to keep trying while the broker can't "+
+		"answer. Default: 2m.")
 }
 
 func (w *workloadFlags) client(stderr io.Writer, cmd string) (*workload.Client, error) {
@@ -150,18 +136,24 @@ func mintedCount(items []api.MintItem) int {
 func workloadToken(args []string, stdout, stderr io.Writer) int {
 	const cmd = "port49 workload token"
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var wf workloadFlags
 	wf.register(fs)
-	devicesFile := fs.String("devices-file", "", "a file of device names, one a line (# comments and blank lines skipped)")
-	enable := fs.Bool("enable", false, "mint an enable token beside each login one")
-	ttl := fs.Duration("ttl", 0, "ask for this lifetime; the broker clamps it to the subject's token_ttl")
-	purpose := fs.String("purpose", "", "said in the mint record, e.g. \"oxidized nightly backup\"")
-	format := fs.String("format", "tsv", "tsv (device, address, platform, username, login[, enable], expires_at) or json")
-	out := fs.String("out", "", "write the tokens here (0600, replaced whole) instead of stdout")
-	scope := fs.String("scope", "", "mint every device this scope selects that the workload holds a grant on, "+
-		"in place of DEVICE... and --devices-file")
-	if err := fs.Parse(args); err != nil {
+	devicesFile := fs.String("devices-file", "", "A file of device names, one a line. Lines that start with # are skipped. "+
+		"Names on the command line are added to it.")
+	enable := fs.Bool("enable", false, "Also get a token for each device's enable prompt. You get one only where the "+
+		"policy says enable: token.")
+	ttl := fs.Duration("ttl", 0, "How long each token can be used to log in, such as 90s or 2m. Default: the most the "+
+		"policy allows (token_ttl), which is also the limit.")
+	purpose := fs.String("purpose", "", "A few words on what the tokens are for. They are sent to the broker, which doesn't "+
+		"log them or act on them.")
+	format := fs.String("format", "tsv", "The format of the output. tsv is one line a device: device, address, platform, "+
+		"user name, login token, enable token (with --enable), expiry time. json also says why a device got none.")
+	out := fs.String("out", "", "The file to write the tokens to. Only you can read it, and each run replaces it. If no "+
+		"device gets a token, the old file stays. Default: standard output.")
+	scope := fs.String("scope", "", "Instead of naming devices, get a token for every device in this scope of the policy "+
+		"that the job may use.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	devices := fs.Args()
@@ -173,9 +165,15 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		}
 		devices = append(devices, more...)
 	}
-	if (len(devices) == 0) == (*scope == "") || (*format != "tsv" && *format != "json") {
-		fmt.Fprint(stderr, usage)
-		return 2
+	switch {
+	case *format != "tsv" && *format != "json":
+		return cmdhelp.Wrong(fs, "--format must be tsv or json")
+	case len(devices) == 0 && *scope == "" && *devicesFile != "":
+		return cmdhelp.Wrong(fs, "--devices-file names no device")
+	case len(devices) == 0 && *scope == "":
+		return cmdhelp.Wrong(fs, "name the devices, or a scope with --scope")
+	case len(devices) != 0 && *scope != "":
+		return cmdhelp.Wrong(fs, "name devices or a --scope, not both")
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {
@@ -471,12 +469,15 @@ func readDevices(path string) ([]string, error) {
 func workloadIdentity(args []string, stdout, stderr io.Writer) int {
 	const cmd = "port49 workload identity"
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var wf workloadFlags
 	wf.register(fs)
-	asJSON := fs.Bool("json", false, "print the broker's answer as JSON")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {

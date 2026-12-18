@@ -36,60 +36,43 @@ import (
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/brokercrl"
 	"github.com/blanketfish/port49/internal/clientkey"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
-	"github.com/blanketfish/port49/internal/version"
 )
 
+// usage is how each command is typed. Every --help and the command reference (internal/docgen) take a
+// command's usage, and the word for what each flag takes, from here; commands.go has the words.
 const usage = `usage:
   port49 version
-               (prints the version; port49d, port49-broker and port49-inventory take --version)
-  port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--touch-key REF] [--cert FILE --key FILE |
-               --oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port N] [--no-browser] [--sign-in] |
-               --directory [--name NAME] [--sign-in]]
-               (each flag overrides its key in ~/.port49/config.yaml, or the file $PORT49_CONFIG names,
-               each of whose keys overrides /etc/port49/config.yaml's; --oidc signs in at your identity
-               provider and holds the certificate the broker issues, signing in again when it has under a
-               quarter of its life left, or with --sign-in; --directory asks your directory name, password
-               and authenticator code at the terminal, enrolling the authenticator on first use, and holds
-               the certificate the broker issues in the same way)
+  port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--broker-crl check|require|off]
+               [--oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port PORT] [--no-browser] [--sign-in] |
+               --directory [--name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
   port49 login [--config FILE] [--broker URL] --delete-key
-               (issued_key_store: secure_enclave: deletes this Mac's Secure Enclave keys for the broker and
-               the certificate held for them, after asking; the next login makes one key)
   port49 token [--enable] [--ttl DURATION] [--json] DEVICE
   port49 refresh
   port49 identity [--json]
   port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
              DEVICE [-- COMMAND...]
-             (mints through your agent and runs your OpenSSH, 8.5 or later; host keys are your OpenSSH
-             known_hosts', accepted at first contact and refused if changed; exits with ssh's status)
-  port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
-                        [--devices-file FILE]
-                        [--enable] [--ttl DURATION] [--purpose TEXT] [--format tsv|json] [--out FILE]
-                        [--deadline DURATION] [--scope NAME | DEVICE...]
-                        (no agent: the certificate and key, or the pod's projected service account
-                        token (--token-file), are read each run; under cron, always
-                        --out, since cron mails a job's stdout; exits 1 when some devices were
-                        written and some not, 75 when the broker did not answer by the deadline,
-                        77 when nothing was minted and a run again will not change that)
-  port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE) [--json]
+  port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE [--touch-key REF] | --token-file FILE)
+                        [--broker-crl check|require|off] [--deadline DURATION] [--enable] [--ttl DURATION]
+                        [--purpose TEXT] [--format tsv|json] [--out FILE]
+                        (--scope NAME | [--devices-file FILE] [DEVICE...])
+  port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
+                           [--broker-crl check|require|off] [--deadline DURATION] [--json]
   port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
                  [--command "LINE"] [--show-attributes]
   port49 explain --device NAME [--command "LINE"] [--principal ID]
-                 (asks the broker through your agent; --principal another needs api: explain_others)
   port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
-                     (--config reads key_secret_refs alone; the key sets are the policy's)
   port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
   port49 policy diff --old FILE --new FILE --inventory FILE
   port49 inventory diff --policy FILE [--new-policy FILE] [--max-removed-percent N | --config PORT49D_YAML]
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
-                        (waits up to 1 minute for the service's answer)
   port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
-                        (waits up to 6 minutes for the service's answer)
-  port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE [--from SEQUENCE] [--out FILE]
-                        (--out is written 0600, never over an existing file)
+  port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
+                          [--from SEQUENCE] [--out FILE]
   port49 access review --policy FILE --inventory FILE --subject NAME
   port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --pr [--remote R] [--base B]]
   port49 platform list [--set VERSION | --policy FILE --inventory FILE]
@@ -104,32 +87,17 @@ const usage = `usage:
   port49 keys show --policy FILE --inventory FILE DEVICE
   port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
   port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
-                (check the security key hardware_key_touch needs, read-only on the token; setup writes
-                issued_key and touch_key when every check passes, and prints the ykman commands for what
-                is missing; exits 0 ready, 1 action needed, 2 error)
-  port49 revoke (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX | --device NAME --username NAME) [--yes]
+  port49 revoke --principal PRINCIPAL [--yes]
+  port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
+  port49 revoke --device NAME --username NAME
   port49 revoke --sid SID --sid-issuer ISSUER
   port49 revoke --lift (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
   port49 revoke --list
   port49 revoke --mine [--device NAME --username NAME]
-                (through your agent, under your api: rights: revoke_others, or lift_revocations for
-                --lift and --list. Every write but --mine asks for a press of your security key,
-                bound to that one request; --principal asks first on a terminal unless --yes;
-                --sid ends one OIDC session; --mine leaves no mark and asks for no press; exits 3 when the revocation is in
-                force but incomplete or not saved)
   port49 directory forget PRINCIPAL
-                (forget a principal's saved group membership and which directory entry is theirs: for an
-                entry deleted and re-created, once you have confirmed it is the same person)
   port49 directory reset-second-factor (PRINCIPAL | --all)
-                (a person who lost their authenticator may enroll again for the broker's reopen_for;
-                --all reopens it for every entry with no active second factor, and replaces a lost
-                enrollment store, keeping the unreadable file beside it)
   port49 directory unlock PRINCIPAL
-                (clear a person's failed password sign-ins)
   port49 directory import [--replace] < FILE
-                (restore the enrollment store from an export; each directory command asks for a press
-                of your security key, through your agent. Making the export and creating the store
-                are on the broker host: port49-broker export-enrollments, init-enrollments)
 `
 
 func main() {
@@ -154,62 +122,82 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand(args, stderr)
 	}
-	switch args[0] {
-	case "version", "--version":
-		fmt.Fprintln(stdout, version.Line("port49"))
-		return 0
-	case "login":
-		return login(args[1:], stdout, stderr)
-	case "token":
-		return tokenCmd(args[1:], stdout, stderr)
-	case "refresh":
-		return refreshCmd(args[1:], stdout, stderr)
-	case "identity":
-		return identityCmd(args[1:], stdout, stderr)
-	case "workload":
-		return workloadCmd(args[1:], stdout, stderr)
-	case "ssh":
-		return sshCmd(args[1:], stdout, stderr)
-	case "agent":
-		// What login starts; not for typing.
-		return agentMain(args[1:], stderr)
-	case "explain":
-		return explainCmd(args[1:], stdout, stderr)
-	case "policy":
-		return policyCmd(args[1:], stdout, stderr)
-	case "inventory":
-		return inventoryCmd(args[1:], stdout, stderr)
-	case "access":
-		if len(args) > 1 && args[1] == "review" {
-			return accessReview(args[2:], stdout, stderr)
-		}
-	case "grants":
-		if len(args) > 1 && args[1] == "remove" {
-			return grantsRemove(args[2:], stdout, stderr)
-		}
-	case "platform":
-		return platformCmd(args[1:], stdout, stderr)
-	case "devices":
-		if len(args) > 1 && args[1] == "check-config" {
-			return checkConfig(args[2:], stdout, stderr)
-		}
-		if len(args) > 1 && args[1] == "capabilities" {
-			return devicesCapabilities(args[2:], stdout, stderr)
-		}
-	case "keys":
-		return keysCmd(args[1:], stdout, stderr)
-	case "hwkey":
-		return hwkeyCmd(args[1:], stdout, stderr)
-	case "revoke":
-		return revokeCmd(args[1:], stdout, stderr)
-	case "directory":
-		return directoryCmd(args[1:], stdout, stderr)
+	if args[0] == "--version" {
+		args = append([]string{"version"}, args[1:]...)
 	}
-	fmt.Fprint(stderr, usage)
-	return 2
+	// A command is one word or two, and a word with a space in it is neither.
+	if cmd, ok := commands[args[0]]; ok && !strings.Contains(args[0], " ") {
+		return cmd(args[1:], stdout, stderr)
+	}
+	if len(args) > 1 {
+		if cmd, ok := commands[args[0]+" "+args[1]]; ok {
+			return cmd(args[2:], stdout, stderr)
+		}
+	}
+	return noCommand(args, stderr)
+}
+
+// commands is every command port49 runs, by the words that name it, each given the arguments after
+// them. run dispatches from this table alone, so a test that goes through it misses none.
+var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
+	"version":  versionCmd,
+	"login":    login,
+	"token":    tokenCmd,
+	"refresh":  refreshCmd,
+	"identity": identityCmd,
+	"ssh":      sshCmd,
+	// What login starts; not for typing.
+	"agent":   func(args []string, _, stderr io.Writer) int { return agentMain(args, stderr) },
+	"explain": explainCmd,
+	"revoke":  revokeCmd,
+
+	"workload token":    workloadToken,
+	"workload identity": workloadIdentity,
+
+	"policy test":   policyTest,
+	"policy replay": policyReplay,
+	"policy diff":   policyDiff,
+
+	"inventory diff":   inventoryDiff,
+	"inventory sync":   inventorySync,
+	"inventory export": inventoryExport,
+
+	"access review": accessReview,
+	"grants remove": grantsRemove,
+
+	// The built-in adapters are files, and these print them, with a policy's platforms: blocks laid
+	// over them where one is named (spec §8, "Knowing what is shipped").
+	"platform list": platformList,
+	"platform show": func(args []string, stdout, stderr io.Writer) int {
+		return platformShow(args, stdout, stderr, false)
+	},
+	"platform export": func(args []string, stdout, stderr io.Writer) int {
+		return platformShow(args, stdout, stderr, true)
+	},
+	"platform upgrade": platformUpgrade,
+
+	"devices check-config": checkConfig,
+	"devices capabilities": devicesCapabilities,
+
+	"keys status": keysStatus,
+	"keys show":   keysShow,
+
+	"hwkey setup":  under("setup", hwkeyCmd),
+	"hwkey status": under("status", hwkeyCmd),
+
+	"directory forget":              under("forget", directoryCmd),
+	"directory reset-second-factor": under("reset-second-factor", directoryCmd),
+	"directory unlock":              under("unlock", directoryCmd),
+	"directory import":              under("import", directoryCmd),
+}
+
+// under is the command word of a family whose function takes the word as its first argument.
+func under(word string, family func([]string, io.Writer, io.Writer) int) func([]string, io.Writer, io.Writer) int {
+	return func(args []string, stdout, stderr io.Writer) int {
+		return family(append([]string{word}, args...), stdout, stderr)
+	}
 }
 
 // sessionFlags are what the agent needs to open the session, from the flags
@@ -317,31 +305,36 @@ var hardenAgent = harden
 const maxBrokerCA = 1 << 20
 
 func (s *sessionFlags) register(fs *flag.FlagSet) {
-	fs.BoolVar(&s.oidc, "oidc", false, "sign in at the identity provider the broker lists, and hold the certificate "+
-		"the broker issues, in place of your own")
-	fs.BoolVar(&s.directory, "directory", false, "sign in with your directory password and authenticator code, and hold "+
-		"the certificate the broker issues, in place of your own")
-	fs.StringVar(&s.signInName, "name", "", "with --directory: the name your directory knows you by "+
-		"(sign_in_name in the config file); the login user's otherwise")
-	fs.StringVar(&s.issuer, "issuer", "", "with --oidc: which provider, when the broker lists several")
-	fs.StringVar(&s.oidcCA, "oidc-ca", "", "with --oidc: the CA that issued your identity provider's certificate "+
-		"(PEM); the system's roots otherwise")
-	fs.IntVar(&s.redirectPort, "redirect-port", 0, "with --oidc: the loopback port the sign-in returns to; 0 picks a free one")
-	fs.BoolVar(&s.noBrowser, "no-browser", false, "with --oidc: open no browser; print the address to sign in at")
-	fs.BoolVar(&s.signIn, "sign-in", false, "with --oidc or --directory: sign in again even while your certificate has life left")
-	fs.StringVar(&s.broker, "broker", "", "the broker, https://host:port")
-	fs.StringVar(&s.cert, "cert", "", "your client certificate (PEM)")
-	fs.StringVar(&s.key, "key", "", "its private key (PEM)")
-	fs.StringVar(&s.brokerCA, "broker-ca", "", "the CA that issued the broker's certificate (PEM)")
+	fs.BoolVar(&s.oidc, "oidc", false, "Sign in at your identity provider, in a browser.")
+	fs.BoolVar(&s.directory, "directory", false, "Sign in with your directory password and authenticator code. It asks "+
+		"for both, and helps you set up an authenticator the first time.")
+	fs.StringVar(&s.signInName, "name", "", "The name to offer at the --directory prompt. Default: sign_in_name in your "+
+		"config file, or your user name on this computer.")
+	fs.StringVar(&s.issuer, "issuer", "", "With --oidc: the issuer URL of the identity provider to use. Needed only when "+
+		"the broker lists more than one.")
+	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+
+		"certificate. Needed only when this computer doesn't already trust it.")
+	fs.IntVar(&s.redirectPort, "redirect-port", 0, "With --oidc: the port on this computer that the browser returns to. "+
+		"Set it if your identity provider accepts only one. Default: any free port.")
+	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
+	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
+		"good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it.")
+	fs.StringVar(&s.broker, "broker", "", "The broker's address, https://HOST:PORT. Required here or in your config file.")
+	fs.StringVar(&s.cert, "cert", "", "Your own client certificate, a PEM file. Leave it out if it is on the security key "+
+		"that --key names.")
+	fs.StringVar(&s.key, "key", "", "The private key of --cert: a PEM file only you can read, or a pkcs11: or tpm: "+
+		"reference to a key in hardware.")
+	fs.StringVar(&s.brokerCA, "broker-ca", "", "A PEM file with the CA that issued the broker's certificate. Required "+
+		"here or in your config file, even for a public CA.")
 	fs.IntVar(&s.brokerCAFD, "broker-ca-fd", 0, "internal: the descriptor the login passes the CA's bytes on")
-	fs.StringVar(&s.brokerCRL, "broker-crl", "", "the broker certificate's CRL check: check (default) refuses a "+
-		"revoked one; require also one it cannot check; off")
-	fs.StringVar(&s.touchKey, "touch-key", "", "a key reference on the same token as --key, whose touch the agent may use "+
-		"(touch_key in the config file)")
+	fs.StringVar(&s.brokerCRL, "broker-crl", "", "Whether to check that the broker's certificate is not revoked. `check` "+
+		"refuses a revoked one and warns if it can't tell, `require` refuses both, and `off` doesn't check. Default: check.")
+	fs.StringVar(&s.touchKey, "touch-key", "", "The key to touch when a device asks for a second factor at each login: a "+
+		"pkcs11: reference on the same security key as --key. `port49 hwkey setup` finds it for you.")
 	fs.IntVar(&s.pinFD, "pin-fd", 0, "internal: the descriptor the login passes the key's PIN on")
 	s.socket = agent.SocketPath() // no flag names it: the CLI finds its agent at the per-user default
-	fs.StringVar(&s.configFile, "config", userconfig.Path(), "your port49 config file, over /etc/port49/config.yaml "+
-		"key by key; each flag overrides its key")
+	fs.StringVar(&s.configFile, "config", userconfig.Path(), "Your config file. Default: the file $PORT49_CONFIG names, "+
+		"or ~/.port49/config.yaml.")
 }
 
 // fill takes from the config files each value the command line left out
@@ -542,13 +535,17 @@ func (s *sessionFlags) openTouchKey(cfg *agent.Config, log io.Writer) {
 // §5.6; decision 33); otherwise it starts one (startAgent).
 func login(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 login", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var sf sessionFlags
 	sf.register(fs)
-	deleteKey := fs.Bool("delete-key", false, "with issued_key_store: secure_enclave: delete this Mac's Secure Enclave "+
-		"keys for the broker, and the certificate held for them, after asking; logs in to nothing")
-	if err := fs.Parse(args); err != nil {
+	deleteKey := fs.Bool("delete-key", false, "Instead of signing in, delete this Mac's Secure Enclave keys for the "+
+		"broker and their certificate. At a terminal it asks first. Your next login makes a new key. Only with "+
+		"issued_key_store: secure_enclave.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -560,18 +557,15 @@ func login(args []string, stdout, stderr io.Writer) int {
 		return deleteSecureEnclaveKey(&sf, stdout, stderr)
 	}
 	if sf.oidc && sf.directory {
-		fmt.Fprintln(stderr, "port49 login: --directory and --oidc are two logins; name one")
-		return 2
+		return cmdhelp.Wrong(fs, "--directory and --oidc are two logins; name one")
 	}
 	if sf.oidc && (set["cert"] || set["key"]) {
-		fmt.Fprintln(stderr, "port49 login: --cert and --key are a certificate login's; --oidc signs in at your "+
-			"identity provider instead")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert and --key are a certificate login's; --oidc signs in at your identity "+
+			"provider instead")
 	}
 	if sf.directory && (set["cert"] || set["key"]) {
-		fmt.Fprintln(stderr, "port49 login: --cert and --key are a certificate login's; --directory signs in with "+
-			"your directory password instead")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert and --key are a certificate login's; --directory signs in with your "+
+			"directory password instead")
 	}
 	if err := sf.fill(fs); err != nil {
 		fmt.Fprintln(stderr, "port49 login:", err)
@@ -584,21 +578,18 @@ func login(args []string, stdout, stderr io.Writer) int {
 	if sf.directory {
 		for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser"} {
 			if set[name] {
-				fmt.Fprintf(stderr, "port49 login: --%s is --oidc's, not --directory's\n", name)
-				return 2
+				return cmdhelp.Wrong(fs, "--%s is --oidc's, not --directory's", name)
 			}
 		}
 	} else if set["name"] {
-		fmt.Fprintf(stderr, "port49 login: --name is --directory's (or method: directory in %s)\n", sf.configFile)
-		return 2
+		return cmdhelp.Wrong(fs, "--name is --directory's (or method: directory in %s)", sf.configFile)
 	}
 	if sf.oidc || sf.directory {
 		return loginIssued(&sf, stdout, stderr)
 	}
 	for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser", "sign-in"} {
 		if set[name] {
-			fmt.Fprintf(stderr, "port49 login: --%s is --oidc's (or method: oidc in %s)\n", name, sf.configFile)
-			return 2
+			return cmdhelp.Wrong(fs, "--%s is --oidc's (or method: oidc in %s)", name, sf.configFile)
 		}
 	}
 	ctx := context.Background()
@@ -814,8 +805,11 @@ func agentMain(args []string, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var sf sessionFlags
 	sf.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// Before any key is read: no core file or crash report holds it. It runs
 	// on without: the key is a file this user reads already, until plan 9c
@@ -960,17 +954,22 @@ const agentShutdownWait = 5 * time.Second
 // Flags come before DEVICE.
 func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 token", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	enable := fs.Bool("enable", false, "mint an enable token beside the login one (printed with --json)")
-	ttl := fs.Duration("ttl", 0, "ask for this lifetime; the broker clamps it to your policy's token_ttl")
-	asJSON := fs.Bool("json", false, "print the broker's whole answer as JSON, enable token included")
+	setHelp(fs, stderr)
+	enable := fs.Bool("enable", false, "Also get a token for the device's enable prompt. Use it with --json, the only "+
+		"output that shows it. You get one only where your policy says enable: token.")
+	ttl := fs.Duration("ttl", 0, "How long the token can be used to log in, such as 90s or 2m. Default: the most your "+
+		"policy allows (token_ttl), which is also the limit.")
+	asJSON := fs.Bool("json", false, "Print the broker's whole answer as JSON: the tokens, the address, your user name and "+
+		"when the token expires.")
 	socket := agent.SocketPath()
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if fs.NArg() != 1 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	if fs.NArg() == 0 {
+		return cmdhelp.Wrong(fs, "name the device to get a token for")
+	}
+	if fs.NArg() > 1 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	device := fs.Arg(0)
 	item, err := mintRetrying(func() (api.MintItem, error) {

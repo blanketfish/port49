@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/fence"
@@ -39,15 +41,36 @@ import (
 
 const prefix = "port49-inventory: "
 
+// subcommands is every command port49-inventory runs beside the service itself, by name.
+var subcommands = map[string]func(args []string) int{
+	// It loads no config and starts nothing; every path exits 0 or 1.
+	"healthcheck": func(args []string) int {
+		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args, os.Stderr)
+	},
+}
+
 func main() {
 	args := os.Args[1:]
-	// healthcheck loads no config and starts nothing; every path exits 0 or 1.
-	if len(args) > 0 && args[0] == "healthcheck" {
-		os.Exit(healthcheck.Command("port49-inventory", "/etc/port49-inventory/port49-inventory.yaml", ":9050", args[1:], os.Stderr))
+	if len(args) > 0 {
+		if cmd, ok := subcommands[args[0]]; ok {
+			os.Exit(cmd(args[1:]))
+		}
 	}
-	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "path to port49-inventory.yaml")
-	showVersion := flag.Bool("version", false, "print the version and exit")
-	flag.Parse()
+	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The config file.")
+	showVersion := flag.Bool("version", false, "Print the version and exit.")
+	flag.Usage = func() { helpFor("port49-inventory").Print(os.Stderr, flag.CommandLine) }
+	flag.CommandLine.Init("port49-inventory", flag.ContinueOnError)
+	if err := cmdhelp.Parse(flag.CommandLine, args); errors.Is(err, flag.ErrHelp) {
+		os.Exit(0)
+	} else if err != nil {
+		os.Exit(2)
+	}
+	if flag.NArg() != 0 {
+		if _, ok := subcommands[flag.Arg(0)]; ok {
+			os.Exit(cmdhelp.Wrong(flag.CommandLine, "put %s first, before the flags", flag.Arg(0)))
+		}
+		os.Exit(cmdhelp.Wrong(flag.CommandLine, "%s", cmdhelp.Extra(flag.CommandLine, 0)))
+	}
 	if *showVersion {
 		fmt.Println(version.Line("port49-inventory"))
 		return

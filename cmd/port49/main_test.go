@@ -280,12 +280,12 @@ func TestTheAgentSaysWhyTheBrokerDoesNotVerify(t *testing.T) {
 
 func TestUsage(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run(nil, &out, &errb); code != 2 || !strings.Contains(errb.String(), "port49 token") {
+	if code := run(nil, &out, &errb); code != 2 || !strings.Contains(errb.String(), "  token ") {
 		t.Fatalf("code %d %q", code, errb.String())
 	}
 	// touch_key is a fleet setting, so the login line names its flag.
-	if !strings.Contains(errb.String(), "[--touch-key REF]") {
-		t.Errorf("the usage does not name --touch-key: %q", errb.String())
+	if help := helpOf(t, "login"); !strings.Contains(help, "[--touch-key REF]") {
+		t.Errorf("the usage does not name --touch-key: %q", help)
 	}
 }
 
@@ -1149,8 +1149,10 @@ func TestServerCommandsAreNotPort49s(t *testing.T) {
 	for _, args := range [][]string{{"store", "status"}, {"store"}, {"inventory", "keygen", "--dir", t.TempDir()},
 		{"keys", "diagnose"}, {"directory", "init-enrollments"}, {"directory", "export"}} {
 		var out, errb bytes.Buffer
-		if code := run(args, &out, &errb); code != 2 || errb.String() != usage || out.Len() != 0 {
-			t.Errorf("%v: exit %d, stderr %q; want 2 and the usage text alone", args, code, errb.String())
+		if code := run(args, &out, &errb); code != 2 || !strings.HasPrefix(errb.String(), "port49: there is no command ") ||
+			strings.Contains(errb.String(), "port49d store") || strings.Contains(errb.String(), "port49d key") ||
+			strings.Contains(errb.String(), "port49-broker") || out.Len() != 0 {
+			t.Errorf("%v: exit %d, stderr %q; want 2 and the list of commands alone", args, code, errb.String())
 		}
 	}
 	for _, gone := range []string{"port49 store", "port49 inventory keygen"} {

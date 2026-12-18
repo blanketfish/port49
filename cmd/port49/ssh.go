@@ -28,6 +28,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -862,19 +863,19 @@ func exitCode(err error) int {
 func sshCmd(args []string, stdout, stderr io.Writer) int {
 	const cmd = "port49 ssh"
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	socket := agent.SocketPath()
-	ttl := fs.Duration("ttl", 0, "ask for this token lifetime; the broker clamps it to your policy's token_ttl")
-	port := fs.Int("port", 0, "the device's SSH port (default: ssh's, 22 unless your ssh_config says otherwise)")
-	bin := fs.String("ssh", "ssh", "the OpenSSH client to run, 8.5 or later")
-	sshConfig := fs.String("ssh-config", "", "an ssh_config to read in place of ~/.ssh/config (ssh -F)")
-	verbose := fs.Bool("v", false, "ssh -v: say each step of the connection and its authentication")
-	if err := fs.Parse(args); err != nil {
+	ttl := fs.Duration("ttl", 0, "How long the token can be used to log in, such as 90s or 2m. Default: the most your "+
+		"policy allows (token_ttl), which is also the limit.")
+	port := fs.Int("port", 0, "The device's SSH port. Default: the one in your ssh config, or 22.")
+	bin := fs.String("ssh", "ssh", "The ssh program to run. It must be OpenSSH 8.5 or later.")
+	sshConfig := fs.String("ssh-config", "", "An ssh config file to use instead of ~/.ssh/config.")
+	verbose := fs.Bool("v", false, "Show each step of the connection, as ssh -v does.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return cmdhelp.Wrong(fs, "name the device to connect to")
 	}
 	device, command := fs.Arg(0), fs.Args()[1:]
 	if len(command) > 0 && command[0] == "--" {

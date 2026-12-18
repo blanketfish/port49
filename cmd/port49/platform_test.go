@@ -85,7 +85,7 @@ func TestPlatformListSaysWhereEachAdapterComesFrom(t *testing.T) {
 		t.Errorf("--set with --policy: code %d", code)
 	}
 	if code := run([]string{"platform", "list", "--set", "0.1.0"}, &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "it ships 1.0.0") {
+		!strings.Contains(errb.String(), "--set must be a version this port49 has: 1.0.0, ") {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 }
@@ -318,7 +318,8 @@ func TestPlatformUpgradeMovesThePin(t *testing.T) {
 		t.Fatalf("%s", pinned)
 	}
 	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "9.9.9", "--write"},
-		&out, &errb); code != 1 || !strings.Contains(errb.String(), "does not load on platform set 9.9.9, so nothing was written") {
+		&out, &errb); code != 1 || !strings.Contains(errb.String(), "--to must be a version this port49 has: 1.0.0, ") ||
+		strings.Contains(errb.String(), "9.9.9") {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 	if got := readFile(t, pol); !bytes.Equal(got, pinned) {

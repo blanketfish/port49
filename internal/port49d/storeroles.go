@@ -22,12 +22,13 @@ import (
 // session store of its own prints a section per store, each to run as that
 // cluster's root (R23). It holds no etcd credential and changes nothing.
 func storeRolesCmd(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("store-roles", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "path to port49d.yaml")
-	brokerPath := fs.String("broker-config", "/etc/port49/port49-broker.yaml", "path to port49-broker.yaml")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(stderr, "usage: port49d store-roles [--config FILE] [--broker-config FILE]")
+	fs := flag.NewFlagSet("port49d store-roles", flag.ContinueOnError)
+	setHelp(fs, stderr)
+	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "The config file port49d starts with. The stores and "+
+		"port49d's certificates are read from it.")
+	brokerPath := fs.String("broker-config", "/etc/port49/port49-broker.yaml", "The config file the broker starts with, for "+
+		"the broker's certificates. Without this flag, it is read only if port49d.yaml doesn't name them.")
+	if !parseAll(fs, args) {
 		return 2
 	}
 	brokerGiven := false

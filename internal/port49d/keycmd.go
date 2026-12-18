@@ -17,12 +17,9 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-)
 
-// keyUsage is the one line every refusal to parse prints.
-const keyUsage = "usage: port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE] " +
-	"[--daemon-user USER] [--broker-user USER], or port49d key device NAME [--dir DIR] " +
-	"[--device-owner USER] [--device-group GROUP], or port49d key inventory --dir DIR; a user or group given as a number is both uid and gid"
+	"github.com/blanketfish/port49/internal/cmdhelp"
+)
 
 const (
 	defaultSecretsDir = "/etc/port49/secrets"
@@ -128,18 +125,26 @@ func keyCmd(args []string, stdout, stderr io.Writer) int {
 
 func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 	k := keyRun{args: args, out: stdout, err: stderr, env: env.withHost()}
+	fs := flag.NewFlagSet("port49d key", flag.ContinueOnError)
+	setHelp(fs, stderr)
 	if len(args) == 0 {
-		return k.usage("")
+		return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
 	}
-	switch args[0] {
-	case "sealing":
-		return k.sealing(args[1:])
-	case "device":
-		return k.device(args[1:])
-	case "inventory":
-		return k.inventory(args[1:])
+	if makeKey, ok := keyCommands[args[0]]; ok {
+		return makeKey(k, args[1:])
 	}
-	return k.usage("")
+	if slices.Contains([]string{"-h", "-help", "--help"}, args[0]) {
+		fs.Usage()
+		return 2
+	}
+	return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
+}
+
+// keyCommands is every command `port49d key` runs, by name.
+var keyCommands = map[string]func(k keyRun, args []string) int{
+	"sealing":   keyRun.sealing,
+	"device":    keyRun.device,
+	"inventory": keyRun.inventory,
 }
 
 type keyRun struct {
@@ -148,13 +153,10 @@ type keyRun struct {
 	env      keyEnv
 }
 
-// usage prints why, if it is said, and the usage line, and is exit 2.
-func (k keyRun) usage(why string) int {
-	if why != "" {
-		fmt.Fprintln(k.err, "port49d key:", why)
-	}
-	fmt.Fprintln(k.err, keyUsage)
-	return 2
+// badName refuses a name keyNameRe does not take, and doesn't say it back; what is the flag or the word
+// it came from.
+func badName(fs *flag.FlagSet, what string) int {
+	return cmdhelp.Wrong(fs, "%s can have letters, digits, - _ and . (not first), up to 128 characters", what)
 }
 
 func (k keyRun) fail(format string, a ...any) int {
@@ -374,28 +376,35 @@ func (k keyRun) install(p *placing, pairs [][2]string) int {
 
 // sealing is `key sealing`: the pair of sealing-key files, drawn, or installed from a copy.
 func (k keyRun) sealing(args []string) int {
-	fs := flag.NewFlagSet("key sealing", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	id := fs.String("id", "", "key id: encryption-<id>.key")
-	dir := fs.String("dir", defaultSecretsDir, "destination directory")
-	brokerDir := fs.String("broker-dir", "", "the broker's file goes here instead (default --dir)")
-	imp := fs.String("import", "", "install the pair from this 32-byte copy instead of drawing")
-	daemonUser := fs.String("daemon-user", "port49d", "owner of encryption.key")
-	brokerUser := fs.String("broker-user", "port49-broker", "owner of broker-encryption.key")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		return k.usage("")
+	fs := flag.NewFlagSet("port49d key sealing", flag.ContinueOnError)
+	setHelp(fs, k.err)
+	id := fs.String("id", "", "A name for the key, when you change to a new one: the files are then encryption-ID.key and "+
+		"broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes "+
+		"the files: https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key says how to change "+
+		"keys without losing records.")
+	dir := fs.String("dir", defaultSecretsDir, "The directory to write the files to. It must exist. Default: "+
+		"/etc/port49/secrets.")
+	brokerDir := fs.String("broker-dir", "", "The directory for the broker's file, if it is another one. Default: --dir.")
+	imp := fs.String("import", "", "Use the key in this file, copied from another host, instead of making a new one. "+
+		"Delete the copy afterward.")
+	daemonUser := fs.String("daemon-user", "port49d", "The user port49d runs as, who will own encryption.key. A number is "+
+		"used as both the user and the group ID.")
+	brokerUser := fs.String("broker-user", "port49-broker", "The user the broker runs as, who will own "+
+		"broker-encryption.key. A number works as in --daemon-user.")
+	if !parseAll(fs, args) {
+		return 2
 	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	suffix := ""
 	if given["id"] {
 		if !keyNameRe.MatchString(*id) {
-			return k.usage(fmt.Sprintf("--id %q holds a character outside letters, digits, - _ . (no leading .), or is empty or over 128 characters", *id))
+			return badName(fs, "--id")
 		}
 		suffix = "-" + *id
 	}
 	if given["import"] && *imp == "" {
-		return k.usage("--import names no file")
+		return cmdhelp.Wrong(fs, "--import names no file")
 	}
 	d, code := k.checkDir("--dir", *dir)
 	if code != 0 {
@@ -515,21 +524,27 @@ func (k keyRun) device(args []string) int {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		name, rest = args[0], args[1:]
 	}
-	fs := flag.NewFlagSet("key device", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	dir := fs.String("dir", defaultKeysDir, "destination directory")
-	own := fs.String("device-owner", "root", "owner of the file")
-	grp := fs.String("device-group", "port49d", "group of the file")
-	if err := fs.Parse(rest); err != nil {
-		return k.usage("")
+	fs := flag.NewFlagSet("port49d key device", flag.ContinueOnError)
+	setHelp(fs, k.err)
+	dir := fs.String("dir", defaultKeysDir, "The directory to write the file to. It must exist. Default: /etc/port49/keys.")
+	own := fs.String("device-owner", "root", "The user who will own the file, by name or number.")
+	grp := fs.String("device-group", "port49d", "The group that may read the file, by name or number. port49d must be in "+
+		"it.")
+	if cmdhelp.Parse(fs, rest) != nil {
+		return 2
 	}
-	if name == "" && fs.NArg() == 1 {
+	switch {
+	case name != "" && fs.NArg() != 0:
+		return cmdhelp.Wrong(fs, "it takes one name")
+	case name == "" && fs.NArg() > 1:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
+	case name == "" && fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the key file to make, such as leafs-v1")
+	case name == "":
 		name = fs.Arg(0)
-	} else if name == "" || fs.NArg() != 0 {
-		return k.usage("")
 	}
 	if !keyNameRe.MatchString(name) {
-		return k.usage(fmt.Sprintf("the name %q holds a character outside letters, digits, - _ . (no leading .), or is over 128 characters", name))
+		return badName(fs, "a name")
 	}
 	d, code := k.checkDir("--dir", *dir)
 	if code != 0 {

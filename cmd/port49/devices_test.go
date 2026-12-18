@@ -711,7 +711,7 @@ func TestCheckConfigComputesClassAgesOnce(t *testing.T) {
 func TestDevicesTrustIsAnUnknownCommand(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "trust", "--fingerprint", "SHA256:x", "leaf1"}, &out, &errb)
-	if code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), "usage:") ||
+	if code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), "there is no command") ||
 		strings.Contains(errb.String(), "plan 9d") || strings.Contains(errb.String(), "was removed") {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}

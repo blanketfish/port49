@@ -24,6 +24,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/certstatus"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -57,7 +58,7 @@ var brokerSubcommands = map[string]func(args []string) int{
 	},
 	"forget-issuer": func(a []string) int { return forgetIssuer(a, os.Stdout, os.Stderr) },
 	"healthcheck": func(a []string) int {
-		return healthcheck.Command("port49-broker", "/etc/port49/port49-broker.yaml", ":9050", a, os.Stderr)
+		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", ":9050", a, os.Stderr)
 	},
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
@@ -88,9 +89,10 @@ func BrokerMain(args []string) int {
 		}
 	}
 	fs := flag.NewFlagSet("port49-broker", flag.ContinueOnError)
-	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "path to port49-broker.yaml")
-	showVersion := fs.Bool("version", false, "print the version and exit")
-	if err := fs.Parse(args); err != nil {
+	setHelp(fs, os.Stderr)
+	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "The config file.")
+	showVersion := fs.Bool("version", false, "Print the version and exit.")
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		// The exit codes flag.ExitOnError would have used.
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -102,8 +104,7 @@ func BrokerMain(args []string) int {
 		return 0
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: port49-broker [--config FILE], or port49-broker revoke|check-config|store-status|init-enrollments|export-enrollments|init-issuer|rotate-issuer|forget-issuer …")
-		return 2
+		return unexpectedWord("port49-broker", fs.Arg(0), BrokerSubcommands(), os.Stderr)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
