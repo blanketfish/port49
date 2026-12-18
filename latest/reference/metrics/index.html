@@ -5345,7 +5345,7 @@
 <td><code>port49_issuing_ca_configured</code></td>
 <td>gauge</td>
 <td></td>
-<td>1 when this broker is configured to issue certificates; alert on port49_issuing_ca_not_after_timestamp_seconds == 0 where this is 1.</td>
+<td>1 when this broker is configured to issue certificates; alert on port49_issuing_ca_not_after_timestamp_seconds &lt;= time() where this is 1.</td>
 <td><a href="../alerts/#port49_issuing_ca_missing">port49_issuing_ca_missing</a>, <a href="../alerts/#port49_issuing_ca_expiring">port49_issuing_ca_expiring</a></td>
 </tr>
 <tr>
