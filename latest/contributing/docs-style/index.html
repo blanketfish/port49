@@ -3629,6 +3629,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#messages-the-software-prints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages the software prints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#words" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3732,6 +3743,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#messages-the-software-prints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages the software prints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#words" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3825,6 +3847,35 @@ and the lab register follow them too, but may carry more detail.</p>
 <li><strong>Follow the humanizer rules:</strong> no em dashes, no "not X but Y", no one-line closers, no bold
    label on every item, no inflated words.</li>
 </ol>
+<h2 id="messages-the-software-prints">Messages the software prints<a class="headerlink" href="#messages-the-software-prints" title="Permanent link">&para;</a></h2>
+<p>A finding, alert or error is read by someone with a problem, often at 3am. Each one says three
+things in their words:</p>
+<ol>
+<li><strong>What is on or wrong,</strong> naming the actual service, setting or line.</li>
+<li><strong>Why it matters</strong> to the people using the device.</li>
+<li><strong>What to do.</strong></li>
+</ol>
+<p>Leave out spec vocabulary, decision numbers and lab IDs. Where a reference helps, put it at the end
+in parentheses.</p>
+<p>Before:</p>
+<blockquote>
+<p>a management service that runs RPCs is enabled, and no lab cell measured the reply's <code>junoscript</code>
+deny closing it: a session may reach RPCs through it past every deny port49 sends. Disable it, or
+pin a set that does not project Junos</p>
+</blockquote>
+<p>After:</p>
+<blockquote>
+<p>J-Web (<code>web-management</code>) is turned on. port49 hasn't confirmed that its restrictions apply over
+J-Web, so a restricted user might get around them there. Check that you can manage the device over
+SSH, then turn J-Web off by deleting it: a deactivated service still counts.</p>
+</blockquote>
+<p>Two more rules, because someone will do exactly what the message says:</p>
+<ul>
+<li>Advice that removes a login, a fallback or a service says what to check first, so nobody locks
+  themselves out.</li>
+<li>When port49 matched only a word, say "this line contains the word", and cover the case where it is
+  just a name.</li>
+</ul>
 <h2 id="words">Words<a class="headerlink" href="#words" title="Permanent link">&para;</a></h2>
 <p>Some words are port49's own terms. Each is defined once in the concepts glossary and linked on
 first use per page. Other words are shorthand the code and the design use; the docs replace them.</p>
