@@ -536,7 +536,7 @@ port49_broker_mint_gate_closed == 1
 
 **Severity:** ticket. **For:** 5m.
 
-Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends only a privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy.
+Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends them no privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy.
 
 ```promql
 port49_devices_generic_platform > 0

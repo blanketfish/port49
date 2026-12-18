@@ -57,7 +57,7 @@ func TestStartWritesTheGenericPlatformRecord(t *testing.T) {
 	if recs[0]["reason"] != string(decision.PlatformUnknown) || dev["name"] != "srl1" || dev["platform"] != "nokia_srlinux" {
 		t.Fatalf("record: %v", recs[0])
 	}
-	if !strings.Contains(out.String(), "port49d: platform nokia_srlinux is not one port49 knows, so logins to its 1 device(s) may be refused") {
+	if !strings.Contains(out.String(), "port49d: platform nokia_srlinux is not one port49 knows, so port49 sends its 1 device(s) no privilege level") {
 		t.Fatalf("stderr: %s", out.String())
 	}
 }

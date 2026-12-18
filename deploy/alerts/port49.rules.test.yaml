@@ -1557,7 +1557,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends only a privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy."
+              summary: "Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends them no privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_devices_generic_platform"
   - interval: 1m
     input_series:

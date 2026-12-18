@@ -4824,10 +4824,13 @@ or removed, before the file is contributed.
 An unknown **device** — one not in inventory — fails closed. That is an admission decision.
 
 An unknown **platform** is different: the device is legitimately admitted, we simply lack a
-dialect file. It receives a generic adapter (`priv-lvl` only, `supports: [session]`) and
+dialect file. It receives a generic adapter (`supports: [session]`, the `shell` service) and
 raises an alarm: a `generic_platform` record per device per bundle (§5.7), a line at start and at
-each reload, and `port49_devices_generic_platform`, whatever the inventory's source. Someone will always rack something unmodeled, and that must not take down
-their login.
+each reload, and `port49_devices_generic_platform`, whatever the inventory's source. Someone will
+always rack something unmodeled, so port49 permits their login. The adapter knows `priv-lvl` as a
+privilege attribute and renders none, so a device that needs a level refuses the login itself, as
+SR Linux did (tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md). The line
+says so, and says to keep a name that is right and define it under `platforms:`.
 
 ---
 
@@ -6941,13 +6944,12 @@ what needs the store, the network, a secret or the last run, which the "not chec
 |---|---|
 | the broker's server certificate is expired or not valid yet | every login fails until it is replaced |
 | the CA certificate people or workloads are checked against is expired or not valid yet | the handshake refuses every certificate from it |
-| the `tls_listener` server certificate is expired | devices that check it refuse the listener |
-| every CA certificate in `tls_listener.client_ca_file` is expired | every device's certificate is refused; one old CA beside a valid one is a rotation and says nothing |
+| the `tls_listener` server certificate is expired or not valid yet | devices that check it refuse the listener |
+| no CA certificate in `tls_listener.client_ca_file` is valid now: all expired, all not valid yet, or some of each | every device's certificate is refused; an old or a new CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 | the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
-| the inventory has a platform port49 has no adapter for, with a policy or without | its devices may be refused (§8, "Unknown platforms"); one line per platform with its count, the one near name if there is one, and no device's name |
-| `per_login_mfa.idp_mfa` is set and the policy has no `per_login_mfa` at any level | nobody is asked for a second factor (§5.1.5) |
-
+| the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform with its count, the one near name if there is one, and no device's name |
+| `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
 | a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
 | a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |
 | a device is quarantined, one with no platform included | its mints are refused `device_quarantined` (§10) |

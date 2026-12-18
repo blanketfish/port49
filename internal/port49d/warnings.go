@@ -38,11 +38,32 @@ func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string,
 		out = append(out, w)
 	}
 	if b := cfg.Broker; b != nil && b.Identity != nil && b.Identity.PerLoginMFA != nil && b.Identity.PerLoginMFA.IdPMFA &&
-		pol != nil && !pol.AsksMFA() {
-		out = append(out, "broker.identity.per_login_mfa.idp_mfa is set, but the policy asks nobody for a second factor "+
-			"at login. Add per_login_mfa to the policy's defaults, a role or a scope to ask for one")
+		pol != nil {
+		switch {
+		case !pol.AsksMFA():
+			out = append(out, "broker.identity.per_login_mfa.idp_mfa is set, but the policy asks nobody for a second factor "+
+				"at login. Add per_login_mfa to the policy's defaults, a role or a scope to ask for one")
+		case len(cfg.Inventory.Devices) > 0 && !asksAPerson(pol, now):
+			out = append(out, "broker.identity.per_login_mfa.idp_mfa is set, but the policy's per_login_mfa covers no device "+
+				"a person can log in to now, so nobody is asked for a second factor at login. Check which devices the role "+
+				"or the scope it is on covers, and who has the role")
+		}
 	}
 	return out
+}
+
+// asksAPerson reports whether a login by someone with a grant now is asked for a second factor. A device refused
+// because its levels share no method counts: the policy asks there, and its own line says what is wrong.
+func asksAPerson(pol *policy.Policy, now time.Time) bool {
+	if len(pol.MFADisjoint()) > 0 {
+		return true
+	}
+	for _, d := range pol.MFARequirements(now) {
+		if slices.ContainsFunc(d.Requirements, func(r policy.MFARequirement) bool { return !r.Machine }) {
+			return true
+		}
+	}
+	return false
 }
 
 // platformWarnings is one line per platform in the inventory that port49 has no adapter for, with its count of
@@ -73,16 +94,21 @@ func unknownPlatform(name string, devices int, pol *policy.Policy) string {
 	if pol != nil {
 		known = pol.AdaptedPlatforms()
 	}
-	w := fmt.Sprintf("platform %s is not one port49 knows, so logins to its %d device(s) may be refused. ",
-		printsafe.Line(name, 100), devices)
+	// What the device gets (platform.Generic with a policy, author.Handler's services with none), then both ways
+	// out: a name that is right must not be traded for a wrong one port49 knows.
+	gets := "port49 sends its %d device(s) no privilege level, and some devices then refuse the login"
+	keep := "keep it and define it under platforms: in the policy"
+	if pol == nil {
+		gets = "port49 accepts only the shell service from its %d device(s) and refuses the login of one that asks for another"
+		keep = "keep it: only a policy can define another platform"
+	}
+	cond := "it is another name for one of " + strings.Join(known, ", ")
 	if near := platform.Nearest(name, known); near != "" {
-		return w + "Did you mean " + near + "? Correct the platform in the inventory"
+		cond = "you meant " + near
 	}
-	w += "Correct the platform in the inventory"
-	if pol != nil {
-		w += ", or define it under platforms: in the policy"
-	}
-	return w + ". The platforms port49 knows are " + strings.Join(known, ", ")
+	name = printsafe.Line(name, 100)
+	return fmt.Sprintf("platform %s is not one port49 knows, so "+gets+". If %s, correct the platform in the inventory; "+
+		"if %s is right, %s", name, devices, cond, name, keep)
 }
 
 // serverCertWarning is the broker's server certificate outside its validity, or "".
@@ -129,18 +155,56 @@ func brokerWarnings(bc *config.BrokerConfig, f *brokerFiles, now time.Time) []st
 	return out
 }
 
-// tlsWarnings is the TLS listener's server certificate expired, and its client_ca_file holding expired CAs
-// alone: an old CA beside the one in use is a rotation.
+// tlsWarnings is the TLS listener's server certificate outside its validity, and its client_ca_file holding no CA
+// valid now: an old or a new CA beside the one in use is a rotation.
 func tlsWarnings(tc config.TLSListenerConfig, leaf *x509.Certificate, anchors []*x509.Certificate, now time.Time) []string {
 	var out []string
-	if leaf != nil && now.After(leaf.NotAfter) {
+	switch {
+	case leaf == nil:
+	case now.After(leaf.NotAfter):
 		out = append(out, fmt.Sprintf("tls_listener: the server certificate expired at %s: devices that check it refuse "+
 			"this listener until cert_file is replaced", leaf.NotAfter.UTC().Format(time.RFC3339)))
+	case now.Before(leaf.NotBefore):
+		out = append(out, fmt.Sprintf("tls_listener: the server certificate is not valid until %s: devices that check it "+
+			"refuse this listener until then; check this host's clock", leaf.NotBefore.UTC().Format(time.RFC3339)))
 	}
-	if len(anchors) > 0 && !slices.ContainsFunc(anchors, func(c *x509.Certificate) bool { return !now.After(c.NotAfter) }) {
-		out = append(out, fmt.Sprintf("tls_listener: every CA certificate in client_ca_file %s has expired, so every "+
-			"device's certificate is refused. Put the CA's renewed certificate in the file; it is read again every "+
-			"reload_interval", tc.ClientCAFile))
+	if w := noValidCA(tc.ClientCAFile, anchors, now); w != "" {
+		out = append(out, w)
 	}
 	return out
+}
+
+// noValidCA is the line for a client_ca_file none of whose CAs is valid now, or "".
+func noValidCA(file string, anchors []*x509.Certificate, now time.Time) string {
+	var last, next time.Time // the last to expire, and the next to become valid
+	for _, c := range anchors {
+		switch {
+		case now.After(c.NotAfter):
+			if c.NotAfter.After(last) {
+				last = c.NotAfter
+			}
+		case now.Before(c.NotBefore):
+			if next.IsZero() || c.NotBefore.Before(next) {
+				next = c.NotBefore
+			}
+		default:
+			return ""
+		}
+	}
+	switch {
+	case !last.IsZero() && !next.IsZero():
+		return fmt.Sprintf("tls_listener: no CA certificate in client_ca_file %s is valid now (the last expired at %s, the "+
+			"next is not valid until %s), so every device's certificate is refused. Check this host's clock; if it is "+
+			"right, put the CA's renewed certificate in the file, which is read again every reload_interval", file,
+			last.UTC().Format(time.RFC3339), next.UTC().Format(time.RFC3339))
+	case !next.IsZero():
+		return fmt.Sprintf("tls_listener: every CA certificate in client_ca_file %s is not valid until %s or later, so "+
+			"every device's certificate is refused until then. Check this host's clock", file,
+			next.UTC().Format(time.RFC3339))
+	case !last.IsZero():
+		return fmt.Sprintf("tls_listener: every CA certificate in client_ca_file %s has expired, so every device's "+
+			"certificate is refused. Put the CA's renewed certificate in the file; it is read again every "+
+			"reload_interval", file)
+	}
+	return ""
 }

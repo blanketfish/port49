@@ -5,11 +5,12 @@ description: What to expect from a TACACS+ client port49 has not been qualified 
 
 # Other platforms
 
-A device whose platform port49 has no adapter for is still admitted: it is in your inventory, so its source address is known. port49 serves it with the platform set's **generic adapter**, which sends `priv-lvl` only and supports the session service only. The lab measured nothing on such a device, so what follows is what port49 does, not what the device does.
+A device whose platform port49 has no adapter for is still admitted: it is in your inventory, so its source address is known. port49 serves it with the platform set's **generic adapter**, which permits the login and sends no attribute, so the device gets no privilege level. Some devices then refuse the login: SR Linux did ([lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md)). The rest of this page says what port49 does. What your device makes of it is not known until you test it.
 
 ## What the generic adapter does
 
-- It carries one privilege attribute, `priv-lvl`, and asks for no per-command authorization: a platform with no adapter is held to `supports: [session]`, with a service list of `[shell]`, so a missing dialect never takes a login down (spec section 8, "Unknown platforms").
+- It answers the `shell` service alone, with a permit that carries no `priv-lvl`. A device that asks for another service is refused, and so is the login on a device that needs a privilege level from the server.
+- It does not assume the device asks port49 about each command (`supports: [session]`). If the device asks, the policy's command rules answer. If it never asks, they have no effect there.
 - It does not know the device's dialect: whether commands end in `<cr>`, whether a denial's message is displayed, which attributes the device treats as privilege. Those defaults come from the generic adapter and are unmeasured for your device.
 - It raises an alarm that does not go away until you fix the inventory.
 
@@ -18,7 +19,7 @@ A device whose platform port49 has no adapter for is still admitted: it is in yo
 | Where | What |
 |---|---|
 | The decision log | One `generic_platform` record per such device per bundle, at start and at each bundle swap, with the reason `platform_unknown`. It carries no verdict ([decision log](../../reference/decision-log.md)). |
-| The start and reload lines, and `check-config` | `platform arista is not one port49 knows, so logins to its 2 device(s) may be refused. Did you mean arista_eos? Correct the platform in the inventory`. With no near name, the line lists the platforms port49 knows. |
+| The start and reload lines, and `check-config` | `platform arista is not one port49 knows, so port49 sends its 2 device(s) no privilege level, and some devices then refuse the login. If you meant arista_eos, correct the platform in the inventory; if arista is right, keep it and define it under platforms: in the policy`. With no near name, the line lists the platforms port49 knows. |
 | A metric | `port49_devices_generic_platform` (devices the bundle in force serves with the generic adapter), and `port49_inventory_generic_platform_devices` from the inventory service ([metrics](../../reference/metrics.md)). |
 | An alert | [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform), severity ticket, after 5 minutes. |
 
@@ -27,7 +28,7 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 ## What to do
 
 1. Check whether the device is one of the [qualified platforms](index.md#qualified-platforms) under another name. If it is, map its slug in the inventory and the count falls to zero.
-2. If it is not, define its adapter in your policy file's `platforms:` block, as [Nokia SR Linux](nokia-sr-linux.md) and [Cisco IOS XR](cisco-ios-xr.md) do for `priv-lvl` ([Platform sets](../platform-sets.md) says how platform sets and blocks work).
+2. If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's `platforms:` block, as [Nokia SR Linux](nokia-sr-linux.md) and [Cisco IOS XR](cisco-ios-xr.md) do for `priv-lvl` ([Platform sets](../platform-sets.md) says how platform sets and blocks work).
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
 4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
 
