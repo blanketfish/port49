@@ -226,7 +226,7 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 | `--format` | `tsv\|json` | The format of the output. tsv is one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. json also says why a device got none. Default: tsv. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only its owner can read, or a pkcs11: or tpm: reference to a key in hardware. Nobody is there to type a PIN, so a pkcs11: reference must name a file that holds it (pin-source=file:///PATH). |
 | `--out` | `FILE` | The file to write the tokens to. Only you can read it, and each run replaces it. If no device gets a token, the old file stays. Default: standard output. |
-| `--purpose` | `TEXT` | A few words on what the tokens are for. They are sent to the broker, which doesn't log them or act on them. |
+| `--purpose` | `TEXT` | A few words on what the tokens are for, such as "nightly backup". They are written to the decision log, so put no secret in them. They don't affect access. |
 | `--scope` | `NAME` | Instead of naming devices, get a token for every device in this scope of the policy that the job may use. |
 | `--token-file` | `FILE` | Instead of --cert and --key, in Kubernetes: the file with the pod's service account token. |
 | `--touch-key` | `REF` | The key to touch for a device that asks for a second factor at each login: a pkcs11: reference on the same security key as --key. Without it, such a device gets no token. |

@@ -159,8 +159,8 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		"policy says enable: token.")
 	ttl := fs.Duration("ttl", 0, "How long each token can be used to log in, such as 90s or 2m. Default: the most the "+
 		"policy allows (token_ttl), which is also the limit.")
-	purpose := fs.String("purpose", "", "A few words on what the tokens are for. They are sent to the broker, which doesn't "+
-		"log them or act on them.")
+	purpose := fs.String("purpose", "", "A few words on what the tokens are for, such as \"nightly backup\". They are "+
+		"written to the decision log, so put no secret in them. They don't affect access.")
 	format := fs.String("format", "tsv", "The format of the output. tsv is one line a device: device, address, platform, "+
 		"user name, login token, enable token (with --enable), expiry time. json also says why a device got none.")
 	out := fs.String("out", "", "The file to write the tokens to. Only you can read it, and each run replaces it. If no "+
