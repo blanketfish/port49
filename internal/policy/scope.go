@@ -373,6 +373,27 @@ func (p *Policy) Scopes() []*Scope {
 	return out
 }
 
+// AccessScopes is the names of the scopes that can give someone access to a device at now: a grant that has not expired
+// uses the scope, or the scope attaches a role that adds to what a grant gives.
+func (p *Policy) AccessScopes(now time.Time) map[string]bool {
+	out := map[string]bool{}
+	for _, g := range p.grants {
+		if g.Expires.IsZero() || now.Before(g.Expires) {
+			out[g.Scope] = true
+		}
+	}
+	for name, s := range p.scopes {
+		for _, roles := range s.Attached {
+			for _, r := range roles {
+				if widens(p.roles[r]) != "" {
+					out[name] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
 // Selects reports whether the scope selects the device, as a grant reads it.
 func (s *Scope) Selects(d admission.Device) bool {
 	ok, _ := s.selects(d)

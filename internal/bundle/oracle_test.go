@@ -11,7 +11,7 @@ import (
 
 // oracleDiff is Diff as it was before it read a Baseline (git 192bf5ea^),
 // kept here so a test can ask whether the baseline path loses a field the
-// policy path read: it reads the two policies directly.
+// policy path read: it reads the two policies directly. It follows what counts as a security change since.
 func oracleDiff(old, new *policy.Policy, now time.Time) Report {
 	rep := Report{From: old.Bundle, To: new.Bundle}
 	before, after := byName(old.Devices()), byName(new.Devices())
@@ -87,6 +87,7 @@ func oracleDiff(old, new *policy.Policy, now time.Time) Report {
 	for _, s := range old.Scopes() {
 		oldScopes[s.Name] = s
 	}
+	access := new.AccessScopes(now)
 	for _, s := range new.Scopes() {
 		os, ok := oldScopes[s.Name]
 		if !ok {
@@ -104,7 +105,13 @@ func oracleDiff(old, new *policy.Policy, now time.Time) Report {
 			}
 			switch {
 			case is && !was:
-				add(Change{Kind: ScopeJoined, Device: name, Platform: platform, Scope: s.Name, Security: security})
+				c := Change{Kind: ScopeJoined, Device: name, Platform: platform, Scope: s.Name, Security: security}
+				if d, ok := before[name]; !ok {
+					c.NotCounted = security
+				} else if access[s.Name] && !s.Selects(d) {
+					c.Security, c.GivesAccess = true, !security
+				}
+				add(c)
 			case was && !is:
 				add(Change{Kind: ScopeLeft, Device: name, Platform: platform, Scope: s.Name, Security: security})
 			}

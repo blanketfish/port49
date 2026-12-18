@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -45,10 +46,16 @@ type Change struct {
 	// an address added to a device already in inventory — the mint response
 	// hands it to an SSH client, so a rogue one is a credential-capture path —
 	// a device joining or leaving a scope with security_log: true (spec §5.5,
-	// §10) or one that delivers a deny, a platform change, a device's key_ref
+	// §10) or one that delivers a deny, a device already in inventory joining
+	// a scope that gives access, a platform change, a device's key_ref
 	// changing, a device becoming admitted, and an address moving from one
 	// device to another in the one swap (decision 61).
 	Security bool `json:"security"`
+	// GivesAccess is why a scope without security_log has Security: a grant uses it, or its attached roles add access.
+	GivesAccess bool `json:"gives_access,omitempty"`
+	// NotCounted is a security change that is a record and not in port49_inventory_changes_total: the scopes of a new
+	// device, which is normal work and has its own device_added.
+	NotCounted bool `json:"-"`
 }
 
 // Line is c on one line, `!` first where the log would carry it as a
@@ -79,7 +86,10 @@ func (c Change) Line(addresses string) string {
 		if c.Kind == ScopeLeft {
 			verb = "left"
 		}
-		if c.Security {
+		switch {
+		case c.GivesAccess:
+			tag = " (gives access)"
+		case c.Security:
 			tag = " (security_log)"
 		}
 		return fmt.Sprintf("%s scope %s%s: %s %s", mark, c.Scope, tag, c.Device, verb)
@@ -116,6 +126,14 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			}
 		}
 	}
+	// back is the devices that were removed a short time ago and are here again, as they were then.
+	back := map[string]*BaselineDevice{}
+	for i := range old.Removed {
+		d := &old.Removed[i]
+		if before[d.Name] == nil && after[d.Name] != nil && back[d.Name] == nil && now.Before(d.At.Add(removedFor)) {
+			back[d.Name] = &d.BaselineDevice
+		}
+	}
 	for _, name := range names {
 		o, inOld := before[name]
 		n, inNew := after[name]
@@ -127,45 +145,14 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			// device already in inventory becoming admitted is (N5).
 			state := admissionState(new, n, now)
 			add(Change{Kind: DeviceAdded, Device: name, Platform: n.Platform, To: state, Security: state == "admitted"})
+			if o := back[name]; o != nil {
+				deviceChanges(add, old, new, o, n, now)
+			}
 		case !inNew:
 			rep.Removed++
 			add(Change{Kind: DeviceRemoved, Device: name, Platform: o.Platform})
 		default:
-			if o.Platform != n.Platform {
-				// A platform decides which adapter, rules and platform-keyed
-				// scopes apply, so moving a device between them can lift a deny.
-				add(Change{Kind: PlatformChanged, Device: name, Platform: n.Platform, From: o.Platform, To: n.Platform,
-					Security: true})
-			}
-			if !maps.Equal(o.Attributes, n.Attributes) {
-				add(Change{Kind: AttributesChanged, Device: name, Platform: n.Platform, From: attrs(o.Attributes),
-					To: attrs(n.Attributes)})
-			}
-			for _, a := range minus(n.Addresses, o.Addresses) {
-				add(Change{Kind: AddressAdded, Device: name, Platform: n.Platform, Address: a.String(), Security: true})
-			}
-			for _, a := range minus(o.Addresses, n.Addresses) {
-				add(Change{Kind: AddressRemoved, Device: name, Platform: n.Platform, Address: a.String()})
-			}
-			// A key_ref change moves the device onto another key — a pin in
-			// the inventory can pick a weaker or a shared one — and a device
-			// becoming admitted starts being answered: both are security
-			// changes (plan 6a, I5). A refused entry carries no key_ref, so
-			// the keys are compared only where both sides admit the device;
-			// a flip is the admission_changed below.
-			// A transport change swaps the device's credential, a shared key
-			// for a certificate or back (decision 50 ruling 4): a security
-			// change, and the key_ref change it implies is not said twice.
-			if ot, nt := o.Transport, n.Transport; ot != nt {
-				add(Change{Kind: TransportChanged, Device: name, Platform: n.Platform, From: ot, To: nt, Security: true})
-			} else if o.Refused == "" && n.Refused == "" && o.KeyRef != n.KeyRef {
-				add(Change{Kind: KeyRefChanged, Device: name, Platform: n.Platform, From: o.KeyRef, To: n.KeyRef,
-					Security: true})
-			}
-			if so, sn := admissionState(old, o, now), admissionState(new, n, now); so != sn {
-				add(Change{Kind: AdmissionChanged, Device: name, Platform: n.Platform, From: so, To: sn,
-					Security: sn == "admitted"})
-			}
+			deviceChanges(add, old, new, o, n, now)
 		}
 	}
 	// An address that left one device and landed on another in this swap: the
@@ -191,6 +178,17 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			}
 		}
 	}
+	edited := scopeChanges(new, before, after, back)
+	scope := func(c Change) {
+		key := scopeKey{c.Kind, c.Scope, c.Device}
+		if e, ok := edited[key]; ok {
+			c.Security, c.GivesAccess = true, e.GivesAccess && !c.Security
+			delete(edited, key)
+		} else if before[c.Device] == nil {
+			c.NotCounted = c.Security
+		}
+		add(c)
+	}
 	oldScopes := map[string]BaselineScope{}
 	for _, s := range old.Scopes {
 		oldScopes[s.Name] = s
@@ -214,14 +212,103 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			}
 			switch {
 			case is && !was:
-				add(Change{Kind: ScopeJoined, Device: name, Platform: platform, Scope: s.Name, Security: security})
+				scope(Change{Kind: ScopeJoined, Device: name, Platform: platform, Scope: s.Name, Security: security})
 			case was && !is:
-				add(Change{Kind: ScopeLeft, Device: name, Platform: platform, Scope: s.Name, Security: security})
+				scope(Change{Kind: ScopeLeft, Device: name, Platform: platform, Scope: s.Name, Security: security})
 			}
 		}
 	}
+	// What is left, a policy edit in the same step hides from the two lists, or the old policy has no such scope.
+	for _, key := range slices.SortedFunc(maps.Keys(edited), func(x, y scopeKey) int {
+		return cmp.Or(strings.Compare(x.scope, y.scope), strings.Compare(x.device, y.device), strings.Compare(x.kind, y.kind))
+	}) {
+		add(edited[key])
+	}
 	rep.Changed = len(changed)
 	return rep
+}
+
+// scopeKey is one device's joining or leaving of one scope.
+type scopeKey struct{ kind, scope, device string }
+
+// scopeChanges is the scope changes that edits of devices already known made, with both records read under new's policy: a
+// policy edit alone makes none. The devices are those in both baselines, and back, the ones that are here again. A join counts
+// where the scope gives access. For a device of back, a scope with security_log counts too, joined or left, as its old
+// membership is in neither baseline.
+func scopeChanges(new Baseline, before, after, back map[string]*BaselineDevice) map[scopeKey]Change {
+	out := map[scopeKey]Change{}
+	if len(new.scopes) == 0 {
+		return out
+	}
+	record := func(d *BaselineDevice) admission.Device {
+		return admission.Device{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes}
+	}
+	for name, n := range after {
+		o, known := before[name], true
+		if o == nil {
+			o, known = back[name], false
+		}
+		if o == nil || o.Platform == n.Platform && maps.Equal(o.Attributes, n.Attributes) {
+			continue
+		}
+		was, is := record(o), record(n)
+		for _, s := range new.scopes {
+			logged := s.SecurityLog && !known
+			if !logged && !new.access[s.Name] {
+				continue
+			}
+			c := Change{Kind: ScopeJoined, Device: name, Platform: n.Platform, Scope: s.Name, Security: true,
+				GivesAccess: !s.SecurityLog}
+			switch before, after := s.Selects(was), s.Selects(is); {
+			case !before && after:
+			case before && !after && logged:
+				c.Kind = ScopeLeft
+			default:
+				continue
+			}
+			out[scopeKey{c.Kind, c.Scope, c.Device}] = c
+		}
+	}
+	return out
+}
+
+// deviceChanges adds what changed on a device between its records o, of old, and n, of new. Its scopes are not among them.
+func deviceChanges(add func(Change), old, new Baseline, o, n *BaselineDevice, now time.Time) {
+	if o.Platform != n.Platform {
+		// A platform decides which adapter, rules and platform-keyed
+		// scopes apply, so moving a device between them can lift a deny.
+		add(Change{Kind: PlatformChanged, Device: n.Name, Platform: n.Platform, From: o.Platform, To: n.Platform,
+			Security: true})
+	}
+	if !maps.Equal(o.Attributes, n.Attributes) {
+		add(Change{Kind: AttributesChanged, Device: n.Name, Platform: n.Platform, From: attrs(o.Attributes),
+			To: attrs(n.Attributes)})
+	}
+	for _, a := range minus(n.Addresses, o.Addresses) {
+		add(Change{Kind: AddressAdded, Device: n.Name, Platform: n.Platform, Address: a.String(), Security: true})
+	}
+	for _, a := range minus(o.Addresses, n.Addresses) {
+		add(Change{Kind: AddressRemoved, Device: n.Name, Platform: n.Platform, Address: a.String()})
+	}
+	// A key_ref change moves the device onto another key — a pin in
+	// the inventory can pick a weaker or a shared one — and a device
+	// becoming admitted starts being answered: both are security
+	// changes (plan 6a, I5). A refused entry carries no key_ref, so
+	// the keys are compared only where both sides admit the device;
+	// a flip is the admission_changed below.
+	// A transport change swaps the device's credential, a shared key
+	// for a certificate or back (decision 50 ruling 4): a security
+	// change, and the key_ref change it implies is not said twice.
+	if ot, nt := o.Transport, n.Transport; ot != nt {
+		add(Change{Kind: TransportChanged, Device: n.Name, Platform: n.Platform, From: ot, To: nt, Security: true})
+	} else if o.Refused == "" && n.Refused == "" && o.KeyRef != n.KeyRef {
+		add(Change{Kind: KeyRefChanged, Device: n.Name, Platform: n.Platform, From: o.KeyRef, To: n.KeyRef,
+			Security: true})
+	}
+	if so, sn := admissionState(old, o, now), admissionState(new, n, now); so != sn {
+		add(Change{Kind: AdmissionChanged, Device: n.Name, Platform: n.Platform, From: so, To: sn,
+			Security: sn == "admitted"})
+	}
 }
 
 // Summary is the one line port49d writes for a swap (spec §10, "Every swap

@@ -93,6 +93,9 @@ attached-roles rule. It has no attribute a device could be missing, so it has no
 Whoever can edit `os_version` can lift a mitigation without touching the policy, and a discovery tool often writes the
 inventory, not a person. `security_log` makes a device joining or leaving a scope a security record in the log.
 
+Without it, one case is still logged: a device that port49 already knew joins a scope that gives access, because a grant uses
+the scope or an attached role adds to one. The [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
+
 It defaults to true for a scope that delivers a deny, so the log says when a device left the mitigation. A scope with
 `per_login_mfa` and a match key other than `name` must say `security_log: true` outright.
 

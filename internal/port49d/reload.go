@@ -139,6 +139,8 @@ type reloader struct {
 	// keysBefore is the keys that devices had in the last 24 hours and may get back without leave, kept with the baseline;
 	// atStart is the changes of this start that port49_connection_changes_unconfirmed counts (connections.go).
 	keysBefore bundle.KeysBefore
+	// removed is the devices removed in the last 30 days, kept with the baseline.
+	removed []bundle.RemovedDevice
 	// addressesClaimed is port49_inventory_held_addresses_claimed.
 	addressesClaimed int
 	// undone is the same for changes that were undone.
@@ -818,7 +820,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	r.claimed(0)
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
@@ -1091,7 +1093,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.metrics.InventoryReloads.WithLabelValues("applied").Inc()
 	now := r.swap(pol, kb)
 	r.refused = ""
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
 	r.tookConnections(taken, old, pol, now)
@@ -1261,7 +1263,7 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 	r.sayf("policy reloaded (%s): %s replaces %s (bundle %s); %d device(s) quarantined now, %d before\n",
 		trigger, pol.Source, old.Source, pol.Bundle, quarantinedAt(pol, now), quarantinedAt(old, now))
 	r.tookConnections(taken, old, pol, now)
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.after(ctx, "policy", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	return true
@@ -1324,7 +1326,7 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 	// A policy edit refused against the inventory replaced is tried again
 	// against this one at the next polls, as the other way round (C3).
 	r.refused = ""
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", trigger, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now),
 		len(pol.AdmissionRefusals()))
@@ -1463,7 +1465,8 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 }
 
 // securityEvents writes one inventory_change record for each security change
-// the swap made, and counts it (spec §5.7, §10). It returns how many.
+// the swap made, and counts it (spec §5.7, §10), but for the scopes of a new
+// device. It returns how many records.
 func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 	changes := rep.Security()
 	for _, c := range changes {
@@ -1471,7 +1474,9 @@ func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 			Device: &decision.Device{Name: c.Device, Platform: c.Platform},
 			Change: &decision.Change{Kind: c.Kind, Scope: c.Scope, Address: c.Address, From: c.From, To: c.To,
 				FromBundle: rep.From, ToBundle: rep.To}})
-		r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
+		if !c.NotCounted {
+			r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
+		}
 	}
 	return len(changes)
 }
@@ -1488,6 +1493,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 	pol := r.live.Load()
 	base := bundle.BaselineOf(pol, now)
 	old, ok, err := readBaseline(r.baseline)
+	r.removed = old.RemovedAfter(base, now)
 	switch {
 	case err != nil:
 		r.sayf("inventory at start: the earlier bundle at %s is passed over: %s; this start is not compared with "+
@@ -1513,9 +1519,12 @@ func (r *reloader) diffAtStart(now time.Time) {
 
 // swapDiff is bundle.Diff(old, pol, now) and the baseline of pol it built,
 // which the swap's after keeps instead of building it a second time.
-func swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
-	base := bundle.BaselineOf(pol, now)
-	return bundle.DiffBaselines(bundle.BaselineOf(old, now), base, now), base
+// It compares a device that is here again with its record from before it was removed.
+func (r *reloader) swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
+	was, base := bundle.BaselineOf(old, now), bundle.BaselineOf(pol, now)
+	was.Removed = r.removed
+	r.removed = was.RemovedAfter(base, now)
+	return bundle.DiffBaselines(was, base, now), base
 }
 
 // keepBaseline keeps base as the bundle this process last had in force. A
@@ -1527,7 +1536,7 @@ func (r *reloader) keepBaseline(base bundle.Baseline) {
 	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
-	base.KeysBefore, base.AtStart, base.Undone = r.keysBefore, r.atStart, r.undone
+	base.KeysBefore, base.AtStart, base.Undone, base.Removed = r.keysBefore, r.atStart, r.undone, r.removed
 	err := writeBaseline(r.cfg, r.baseline, base)
 	if err == nil {
 		r.baselineUnkept = ""

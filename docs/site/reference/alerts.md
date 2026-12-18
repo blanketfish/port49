@@ -241,6 +241,16 @@ for its signing key, find out who replaced the key. If nobody did, someone else 
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
+Nothing tells you about a new device that someone added without permission, also at an address that a removed device had.
+The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
+ticket on each new device, add a rule of your own:
+
+```yaml
+- alert: inventory_device_added
+  expr: increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
+  labels: {severity: ticket}
+```
+
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49 inventory sync --dry-run` with the flags of a sync. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
@@ -1242,13 +1252,13 @@ port49_inventory_policy_mismatch == 1
 
 **Severity:** ticket. **For:** none.
 
-An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
+An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
 
 ```promql
-increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
-**Why this threshold:** One change is enough to review. Adding new devices raises it too, which is expected. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 

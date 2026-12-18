@@ -558,7 +558,8 @@ type Metrics struct {
 	// in inventory, which a mint hands to an SSH client), "address_moved"
 	// (an address that left one device and landed on another in one swap;
 	// decision 61), "scope_joined" and
-	// "scope_left" (a scope with security_log: true), "key_ref_changed" (a
+	// "scope_left" (a scope with security_log: true, or a join of one that
+	// gives access; a new device's are not counted), "key_ref_changed" (a
 	// device moved onto another key), "transport_changed" (a device moved
 	// between tcp and tls), "platform_changed" (a device moved to another
 	// platform, which can lift a platform-keyed deny; decision 56 ruling 6),
@@ -1027,7 +1028,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
 			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
-			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log."}, []string{"kind"}),
+			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes that a new device joins are records only."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
 			Help: "The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file."}),
 		InventoryPersistFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_persist_failed",

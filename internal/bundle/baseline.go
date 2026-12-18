@@ -32,6 +32,46 @@ type Baseline struct {
 	AtStart    UnconfirmedChanges      `json:"start_changes,omitzero"`
 	Undone     UnconfirmedChanges      `json:"undone_changes,omitzero"`
 	Policy     string                  `json:"policy,omitempty"` // the policy file's sha256
+	// Removed is the devices removed in the last removedFor, so that one which comes back is compared with its old record.
+	// BaselineOf leaves it empty; RemovedAfter makes it.
+	Removed []RemovedDevice `json:"removed_devices,omitempty"`
+	// scopes is the policy's scopes, to ask what a device's old record would have matched. Only BaselineOf sets it, so a
+	// baseline read from a file has none.
+	scopes []*policy.Scope
+	access map[string]bool // policy.AccessScopes
+}
+
+// RemovedDevice is a device as it was when it left the inventory.
+type RemovedDevice struct {
+	BaselineDevice
+	At time.Time `json:"removed_at"`
+}
+
+// removedFor is how long a removed device is remembered. Without it, removing a device and adding it again with another
+// site would give people access to it without a ticket.
+const removedFor = 30 * 24 * time.Hour
+
+// maxRemoved is how many removed devices are kept, the latest first. A baseline larger than its reader's limit would be
+// passed over whole, and the next start compared with nothing.
+const maxRemoved = 20_000
+
+// RemovedAfter is the Removed of new, the baseline that follows b: b's own, without the devices that are back and those
+// removed too long ago, and the devices that new no longer has.
+func (b Baseline) RemovedAfter(new Baseline, now time.Time) []RemovedDevice {
+	is := baselineByName(new.Devices)
+	var out []RemovedDevice
+	for _, d := range b.Devices {
+		if is[d.Name] == nil {
+			out = append(out, RemovedDevice{BaselineDevice: d, At: now})
+		}
+	}
+	for _, d := range b.Removed {
+		if is[d.Name] == nil && now.Before(d.At.Add(removedFor)) {
+			out = append(out, d)
+		}
+	}
+	slices.SortStableFunc(out, func(x, y RemovedDevice) int { return y.At.Compare(x.At) })
+	return out[:min(len(out), maxRemoved)]
 }
 
 // sameRecord is whether the inventory has the same record for d as it had for o.
@@ -76,7 +116,8 @@ type BaselineScope struct {
 func BaselineOf(p *policy.Policy, now time.Time) Baseline {
 	devices := p.Devices()
 	b := Baseline{Version: BaselineVersion, Bundle: p.Bundle, Assessed: p.AdmissionAssessed(),
-		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p), Policy: p.Source}
+		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p), Policy: p.Source,
+		scopes: p.Scopes(), access: p.AccessScopes(now)}
 	spans := map[string][]QuarantineSpan{}
 	for _, q := range p.Quarantines(now) {
 		for _, e := range q.Entries {

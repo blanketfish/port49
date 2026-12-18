@@ -122,7 +122,7 @@ with any value it can have, so leave them alone.
 | Admitted devices served by the generic adapter: `port49_devices_generic_platform`, naming no device | `port49_devices_generic_platform` | ticket | 5m | It stays until someone fixes the inventory or the policy, so it is a ticket. port49d's log lists the platforms at start. |
 | An inventory bundle built against a policy other than port49d's: the hash mismatch is logged and alarmed | `port49_inventory_policy_mismatch` | ticket | 5m | A new policy normally reaches both within five minutes. |
 | A login context a policy refresh could not carry onto the policy in force: counted `failed` in `port49_context_refreshes_total` | `port49_context_refreshes_failed` | ticket | none | Each one is a session that was ended or still has an older policy. |
-| Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds | `port49_inventory_privilege_changes` | ticket | none | One change is enough to review. Adding new devices raises it too, which is expected. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not. |
+| Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds | `port49_inventory_privilege_changes` | ticket | none | One change is enough to review. A new device doesn't raise it, because adding devices is normal work. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not. |
 | An address moved from one device to another in one swap or one restart: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)` | `port49_inventory_address_moved` | page | none | A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not. |
 | Devices left out, because the source's token can't see a field of theirs or port49 couldn't check: `port49_inventory_devices_hidden > 0` | `port49_inventory_devices_hidden` | ticket | 10m | Only logins on these devices fail, and usually they are new. A permission that someone is still setting, or a check that failed once, clears within ten minutes. |
 | A device port49 served that lost its address or was left out: `increase(port49_inventory_served_devices_lost_total[1h]) > 0`, or any count in a service started within the hour | `port49_inventory_served_device_lost` | ticket | none | One is enough, because logins through port49 worked on that device and now fail. A new device without an address never raises it, so a rack of PDUs stays quiet. When too many devices are lost at once, the sync is refused instead (`port49_inventory_sync_refused`). |
@@ -325,6 +325,16 @@ gets one. port49-broker raises these alerts too, so check the `job` label before
 for its signing key, find out who replaced the key. If nobody did, someone else may have signed that device list: do
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
+
+Nothing tells you about a new device that someone added without permission, also at an address that a removed device had.
+The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
+ticket on each new device, add a rule of your own:
+
+```yaml
+- alert: inventory_device_added
+  expr: increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
+  labels: {severity: ticket}
+```
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49 inventory sync --dry-run` with the flags of a sync. It lists each address with both devices. For port49d, the line about the

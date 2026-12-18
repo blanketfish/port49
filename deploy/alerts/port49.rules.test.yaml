@@ -1759,7 +1759,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "key_ref_changed", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
   - interval: 1m
     input_series:
@@ -1770,8 +1770,30 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", kind: "platform_changed", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
+  # An edited site: a known device joined a scope that a grant uses. New devices beside it add no alert of their own.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"a\",kind=\"scope_joined\"}", values: "0 0 0 1+0x80"}
+      - {series: "port49_inventory_changes_total{instance=\"a\",kind=\"device_added\"}", values: "0+1x83"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_inventory_privilege_changes
+        exp_alerts:
+          - exp_labels: {instance: "a", kind: "scope_joined", severity: "ticket"}
+            exp_annotations:
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
+  # New devices are normal work: no ticket, at a sync or at a start.
+  - interval: 1m
+    input_series:
+      - {series: "port49_inventory_changes_total{instance=\"a\",kind=\"device_added\"}", values: "0+1x80"}
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"device_added\"}", values: "1+0x80"}
+      - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x80"}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: port49_inventory_privilege_changes, exp_alerts: []}
+      - {eval_time: 70m, alertname: port49_inventory_privilege_changes, exp_alerts: []}
   # transport_changed has its own alert (port49_inventory_transport_changed); the privilege-changes
   # alert does not also fire on it.
   - interval: 1m
@@ -1885,15 +1907,15 @@ tests:
   # The privilege-changes alert reads a start the same way, over its own window (1h).
   - interval: 1m
     input_series:
-      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"device_added\"}", values: "1+0x80"}
+      - {series: "port49_inventory_changes_total{instance=\"b\",kind=\"scope_joined\"}", values: "1+0x80"}
       - {series: "process_start_time_seconds{instance=\"b\"}", values: "0+0x80"}
     alert_rule_test:
       - eval_time: 30m
         alertname: port49_inventory_privilege_changes
         exp_alerts:
-          - exp_labels: {instance: "b", kind: "device_added", severity: "ticket"}
+          - exp_labels: {instance: "b", kind: "scope_joined", severity: "ticket"}
             exp_annotations:
-              summary: "An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+              summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
       - eval_time: 70m
         alertname: port49_inventory_privilege_changes

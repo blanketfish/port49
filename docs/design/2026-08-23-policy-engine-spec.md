@@ -2539,7 +2539,8 @@ swap made, or a start onto a bundle other than the one the process last had in f
 decision 61 ruling 7) — `{"change": {"kind": "address_added", "address": ..., "from_bundle": ...,
 "to_bundle": ...}}` for an address added to a device already in inventory, and `scope_joined`
 or `scope_left` with `"scope"` for a device entering or leaving a scope with `security_log:
-true` (§5.5, §10), `key_ref_changed` with `"from"` and `"to"` for a device's key assignment
+true` (§5.5, §10), `scope_joined` for a device already in inventory entering a scope that gives access
+(decision 67), `key_ref_changed` with `"from"` and `"to"` for a device's key assignment
 changing, `transport_changed` with `"from"` and `"to"` for a device's `transport` changing (its
 `key_ref_changed` is then not also written), `platform_changed` with `"from"` and `"to"` for a
 device's `platform` changing (decision 56 ruling 6: it moves the device between platform-keyed
@@ -6437,7 +6438,8 @@ Mitigations, designed in rather than documented afterward:
   credential-capture path (design document §17). `port49 inventory diff` prints both, and every
   bundle swap, and every start onto a bundle other than the one the process last had in force,
   writes one `inventory_change` record (§5.7) for each address added to a device already in
-  inventory and each device joining or leaving a scope with `security_log: true`.
+  inventory, each device joining or leaving a scope with `security_log: true`, and each device already
+  in inventory joining a scope that gives access (decision 67).
   A device's `key_ref` changing, and a device becoming admitted, are recorded the same way: a
   record's pin can move a device onto a weaker or a shared key.
 - An address that leaves one device and lands on another in one swap is an `address_moved`
@@ -12684,8 +12686,7 @@ swap, an address held by one device in the old inventory is held by a different 
 (a device already in inventory, or a new name). The record's `device` is the device that holds it
 now, and `change` carries `address`, `from` (the old holder) and `to`. No token, key or secret.
 (2) The same swap still writes `address_added` for the device that gained the address, or
-`device_added` where the holder is a new name (no ticket if that device is refused or quarantined,
-since that `device_added` is not a security change); `address_removed` is not a record. So
+`device_added` where the holder is a new name (no ticket, decision 67); `address_removed` is not a record. So
 `port49_inventory_privilege_changes` and every dashboard on `address_added` stay true; the move
 adds a record and a count, it replaces none.
 (3) `port49_inventory_changes_total{kind="address_moved"}` counts it. (4) The page alert
@@ -12804,6 +12805,17 @@ same, so ruling 7 of decision 64 holds, and an edit that takes access away isn't
 old device, also when the same edit gives it to another one. Giving it away would be a way around the limit, and lock out many devices at once. The price:
 if both have the same shared key, whoever may log in to the old device gets into the one that has the address now, with the old one's rights, as before the edit. So
 that pages at once, and the line names both. Three devices or fewer go straight through, so an ordinary swap of two never gets there, unless something is held already.
+
+**67. The ticket for inventory changes is about devices that port49 knows** (#179, 2026-12-18). It opened for every new device, which is normal work, and
+stayed silent when an edit of `site` put a known device in a scope that a grant uses. Ruling 1: `port49_inventory_privilege_changes` no longer reads
+`device_added`, and the scopes that a new device joins are records and not counts. Ruling 2: a device already in inventory that joins a scope that gives
+access is a `scope_joined` record and a count, whatever `security_log` says. A scope gives access if a grant that has not expired uses it, or if it
+attaches a role with a permit, a privilege or attributes. Ruling 3: the old and the new record are compared under the same policy, the new one, so an edit
+of the policy alone adds nothing. `port49 policy diff` covers that. Ruling 4: each process remembers a removed device for 30 days, in its baseline file. If the
+name comes back, it is a `device_added`, and what changed since its old record is recorded and counted too. Otherwise removing a device and adding it again
+would be a way around the ticket. At most 20 000 are kept, the latest. Ruling 5: the rule is the same with `inventory_file` and the service.
+The price: nobody is told about a new name that someone adds without permission, also where a removed device had the address, unless both happen in one swap
+(`address_moved`). The record remains, and a deployment can alert on `device_added` itself.
 
 ## 14. Required test assertions
 

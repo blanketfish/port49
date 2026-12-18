@@ -31,6 +31,9 @@ How to limit the risk:
   same writers can change.
 - Give a connector's token view permission only, and only on what the source uses. [The token's
   permissions](#token-permissions) lists them. A webhook's secret lets its holder trigger a sync and nothing else.
+- An edit that gives a known device another key, platform or address, or puts it in a scope that gives access, opens a
+  ticket: [port49_inventory_privilege_changes](../reference/alerts.md#port49_inventory_privilege_changes). A new device
+  opens none. If a device is removed and added again within 30 days, port49 compares it with its old record.
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
