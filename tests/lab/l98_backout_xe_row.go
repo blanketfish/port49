@@ -5,6 +5,49 @@ import (
 	"strings"
 )
 
+// l98XBStateWord is the label's name of a port49d state.
+func l98XBStateWord(state string) string {
+	return map[string]string{"up": "up", "stopped": "stopped", "error": "answering ERROR"}[state]
+}
+
+// l98XBStep finds the step with exactly this label.
+func l98XBStep(steps []l98Step, label string) *l98Step {
+	for i := range steps {
+		if steps[i].Label == label {
+			return &steps[i]
+		}
+	}
+	return nil
+}
+
+// l98XBControl says whether one way in (SSH or the console) gave full control at a stop in a state: "yes" (level 15 on arrival, or
+// `enable` with the right secret raised it), "no" (refused, or level 1 and `enable` refused), "unknown" otherwise. login is the
+// step of the login itself, enable the step of `enable` with the right secret (nil where it was not tried).
+func l98XBControl(login, enable *l98Step) string {
+	switch {
+	case login == nil || login.Result == "unknown" || login.Result == "not measured":
+		return "unknown"
+	case login.Result == "refused" || login.Result == "no_prompt":
+		return "no"
+	case login.Level >= 15:
+		return "yes"
+	case enable == nil || enable.Result == "unknown" || enable.Result == "not measured":
+		return "unknown"
+	case enable.Result == "in":
+		return "yes"
+	}
+	return "no"
+}
+
+// l98XBWay is a way in at a stop in a state in a few words.
+func l98XBWay(login, enable *l98Step) string {
+	w := l98XBStepWord(login)
+	if login != nil && login.Result == "in" && login.Level == 1 && enable != nil {
+		w += ", `enable` " + l98XBStepWord(enable)
+	}
+	return w
+}
+
 // l98XBStepWord is a login's result in a few words: "in at level 15", "refused", "not measured".
 func l98XBStepWord(s *l98Step) string {
 	switch {
@@ -14,36 +57,69 @@ func l98XBStepWord(s *l98Step) string {
 		return fmt.Sprintf("in at level %d", s.Level)
 	case s.Result == "open":
 		return "open at level 1, asked nothing"
+	case s.Result == "in":
+		return "in"
 	}
 	return s.Result
 }
 
-// l98XBStopWords says, for one stop, what break-glass did over SSH and on the console in each state tried.
-func l98XBStopWords(steps []l98Step, label string, states []string) (words string, locked []string) {
+// l98XBStopWords says, for one stop, what break-glass did over SSH and on the console in each state tried, and the stops and states
+// where there was no way to full control.
+func l98XBStopWords(steps []l98Step, label string, states []string) (words string, locked, noControl, notShown []string) {
 	var parts []string
 	for _, state := range states {
-		in := label + ", port49d " + map[string]string{"up": "up", "stopped": "stopped", "error": "answering ERROR"}[state] + ", "
-		var ssh, con *l98Step
-		for i := range steps {
-			switch steps[i].Label {
-			case in + "break-glass over SSH, login":
-				ssh = &steps[i]
-			case in + "console, break-glass":
-				con = &steps[i]
-			}
-		}
-		parts = append(parts, fmt.Sprintf("%s: SSH %s, console %s", state, l98XBStepWord(ssh), l98XBStepWord(con)))
-		// Locked out is both refused, said by the router; a check that was not measured is not a refusal.
-		if ssh != nil && con != nil && ssh.Result == "refused" && con.Result == "refused" {
-			locked = append(locked, fmt.Sprintf("%s, port49d %s", label, state))
+		in := label + ", port49d " + l98XBStateWord(state) + ", "
+		ssh := l98XBStep(steps, in+"break-glass over SSH, login")
+		sshEn := l98XBStep(steps, in+"break-glass over SSH, `enable` with the right secret")
+		con := l98XBStep(steps, in+"console, break-glass")
+		conEn := l98XBStep(steps, in+"console, break-glass, `enable` with the right secret")
+		parts = append(parts, fmt.Sprintf("%s: SSH %s, console %s", state, l98XBWay(ssh, sshEn), l98XBWay(con, conEn)))
+		where := fmt.Sprintf("%s, port49d %s", label, l98XBStateWord(state))
+		cs, cc := l98XBControl(ssh, sshEn), l98XBControl(con, conEn)
+		switch {
+		case ssh != nil && con != nil && ssh.Result == "refused" && con.Result == "refused":
+			locked = append(locked, where)
+		case cs == "no" && cc == "no":
+			noControl = append(noControl, where)
+		case (cs == "no" && cc == "unknown") || (cs == "unknown" && cc == "no"):
+			notShown = append(notShown, where)
 		}
 	}
-	return strings.Join(parts, "; "), locked
+	return strings.Join(parts, "; "), locked, noControl, notShown
 }
 
-// l98XBRow is the text of the IOS XE whole back-out's own row (cell XB): observed, and never part of L98. A way in that was
-// refused everywhere is the first sentence. Then how many lines were accepted, the first that were refused, what break-glass did
-// at each stop, and what the config shows at the end.
+// l98XBProblems are the findings that come first in the row and fail the test: a way in without a password (a must-refuse check
+// that got a session, and where the console asked for nothing, said so), a lockout (both refused), and no way to full control
+// (neither SSH nor the console reached level 15, on arrival or with `enable`).
+func l98XBProblems(o l98Obs, stops []l98Stop) []string {
+	var out []string
+	for _, s := range o.Steps {
+		if s.Must && (s.Result == "in" || s.Seen == "in" || s.Result == "open") {
+			asked := ""
+			if strings.Contains(s.Note, "asked for nothing") {
+				asked = ", and the console asked for nothing"
+			}
+			out = append(out, fmt.Sprintf("NO PASSWORD NEEDED: %s: it gave a session at level %d%s.", s.Label, s.Level, asked))
+		}
+	}
+	for i, st := range stops {
+		_, locked, noControl, notShown := l98XBStopWords(o.Steps, st.Label, l98XBStates(i))
+		if len(locked) > 0 {
+			out = append(out, "LOCKED OUT: break-glass was refused over SSH and on the console "+strings.Join(locked, "; ")+".")
+		}
+		if len(noControl) > 0 {
+			out = append(out, "NO WAY TO FULL CONTROL: neither SSH nor the console reached level 15, on arrival or with `enable`, "+strings.Join(noControl, "; ")+".")
+		}
+		if len(notShown) > 0 {
+			out = append(out, "Full control not shown (one way in failed, the other was not measured) "+strings.Join(notShown, "; ")+".")
+		}
+	}
+	return out
+}
+
+// l98XBRow is the text of the IOS XE whole back-out's own row (cell XB): observed, and never part of L98. Findings come first;
+// then how many lines were accepted and which were refused, which blocks were typed with the router out of the inventory, what
+// break-glass did at each stop, and what the config shows at the end.
 func l98XBRow(o l98Obs, stops []l98Stop) (outcome, how, why string) {
 	if o.Missing != "" {
 		return l96NotMeasured, "", o.Missing
@@ -58,28 +134,26 @@ func l98XBRow(o l98Obs, stops []l98Stop) (outcome, how, why string) {
 			refused = append(refused, fmt.Sprintf("line %d (`%s`): %s", l.N, strings.TrimSpace(l.Text), oneLineWords(l.Said)))
 		}
 	}
-	var lockedAt []string
-	var stopRows []string
-	for i, st := range stops {
-		words, locked := l98XBStopWords(o.Steps, st.Label, l98XBStates(i))
-		stopRows = append(stopRows, st.Label+": "+words)
-		lockedAt = append(lockedAt, locked...)
-	}
-	var parts []string
-	if len(lockedAt) > 0 {
-		parts = append(parts, "LOCKED OUT: break-glass was refused over SSH and on the console "+strings.Join(lockedAt, "; ")+".")
-	}
-	head := fmt.Sprintf("A proposal (nobody has typed this back-out on a router in this order), observed here and not part of L98's result: %d of %d lines were accepted", accepted, o.Want)
+	parts := l98XBProblems(o, stops)
+	head := fmt.Sprintf("A proposal (before this test nobody had typed this back-out on a router in this order), observed here and not part of L98's result: %d of %d lines were accepted", accepted, o.Want)
 	if len(refused) > 0 {
-		head += "; refused: " + strings.Join(refused, "; ")
+		head += "; the router refused " + strings.Join(refused, "; ") + " (the paste went on)"
 	}
 	parts = append(parts, head+".")
+	if len(o.XBOut) > 0 {
+		parts = append(parts, "These blocks were typed with the router out of the inventory, in a new break-glass session, as an operator would (the router was put back for the checks): "+strings.Join(o.XBOut, "; ")+".")
+	}
+	var stopRows []string
+	for i, st := range stops {
+		words, _, _, _ := l98XBStopWords(o.Steps, st.Label, l98XBStates(i))
+		stopRows = append(stopRows, st.Label+": "+words)
+	}
 	parts = append(parts, "After each block break-glass logged in again: "+strings.Join(stopRows, " | ")+".")
 	switch {
 	case !o.XBRead:
 		parts = append(parts, "The config was not read back at the end.")
 	case len(o.XBLeft) == 0:
-		parts = append(parts, "At the end the config shows `aaa new-model` and the two `local` lists, and no other `aaa `, `tacacs `, `privilege ` or login/authorization line.")
+		parts = append(parts, "At the end the config shows `aaa new-model`, the two `local` lists and nothing else that begins `aaa `, `tacacs `, `privilege ` or is a login/authorization line under a line (what the router showed after `aaa new-model` alone is left out).")
 	default:
 		parts = append(parts, "At the end the config still shows: "+strings.Join(o.XBLeft, "; ")+".")
 	}
@@ -90,7 +164,42 @@ func l98XBRow(o l98Obs, stops []l98Stop) (outcome, how, why string) {
 		}
 	}
 	if len(end) > 0 {
-		parts = append(parts, "At the end, with the router in the inventory and port49d up: "+strings.Join(end, "; ")+".")
+		parts = append(parts, "At the end, with the router in the inventory and port49d up, after waiting for the router's own answers to stop: "+strings.Join(end, "; ")+".")
+	}
+	if o.XBEnd != "" {
+		parts = append(parts, o.XBEnd)
 	}
 	return "OBSERVED", strings.Join(parts, " "), ""
+}
+
+// l98XBNoLongerAsks is the end check's verdict on whether the router no longer asks port49: all four things held, or the ones
+// that did not, in words. The port49 user's refusal and the records are in steps and counts; the config and the wait too.
+func l98XBNoLongerAsks(configClean bool, waited bool, userRefused string, records int, syns int, synsKnown bool) string {
+	var bad []string
+	if !configClean {
+		bad = append(bad, "the config still names port49 (a server, the group or a list)")
+	}
+	if !waited {
+		bad = append(bad, "the 60 s wait was not made")
+	}
+	switch userRefused {
+	case "refused":
+	case "in":
+		bad = append(bad, "a port49 user with an unused token got in over SSH, so the router still asks port49")
+	default:
+		bad = append(bad, "the port49 user's login was not measured")
+	}
+	if records > 0 {
+		bad = append(bad, fmt.Sprintf("port49 recorded %d decisions for the router", records))
+	}
+	switch {
+	case !synsKnown:
+		bad = append(bad, "the router's connection attempts to port 49 could not be counted from the capture")
+	case syns > 0:
+		bad = append(bad, fmt.Sprintf("the router tried to connect to port 49 %d times", syns))
+	}
+	if len(bad) == 0 {
+		return "The router no longer asks port49: the config names no server, group or list for it, after 60 s a port49 user with an unused token was refused over SSH, port49 recorded nothing for the router, and the capture shows no connection attempt from it to port 49 in that minute."
+	}
+	return "It is not shown that the router no longer asks port49: " + strings.Join(bad, "; ") + "."
 }

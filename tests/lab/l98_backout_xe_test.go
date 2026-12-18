@@ -5,13 +5,19 @@ package lab
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
-// cellXB (IOS XE): the whole back-out, as its own observed row. A fresh router takes the whole file in the new order, then the
-// back-out (l98IOSXEBackOut) is pasted block by block in the pasting session. After every block, break-glass logs in again
-// over SSH and on the console, in each state port49d can be in (up, stopped and, while the default login list still asks it,
-// answering ERROR): the stop pass's own checks, at eight stops of the back-out. At the end the router is in the inventory with
-// port49d up and the config is read back. Nothing here is part of L98.
+// l98XBEndWait is how long the end check waits after port49d is back, before it logs in: a router that still asks port49 answers by
+// itself, with no record, for 30 to 39 s after port49d returns (L88). A test of the harness shortens it.
+var l98XBEndWait = 60 * time.Second
+
+// cellXB (IOS XE): the whole back-out, as its own observed row. A fresh router takes the whole file in the new order. The back-out
+// (l98IOSXEBackOut) is then typed block by block. The first block is typed the way an operator has to: with the router out of the
+// inventory (port49 would refuse the break-glass session's configuration lines once the file is in), after the wait A2 makes, in
+// a new break-glass session. The router goes back into the inventory for the checks, which are the stop pass's: after every
+// block break-glass logs in again over SSH and on the console in each state port49d can be in. A line the router refuses is
+// recorded, and the paste goes on; the config is always read back. Nothing here is part of L98.
 func (v *l98Env) cellXB() {
 	if !v.xe {
 		return
@@ -22,29 +28,246 @@ func (v *l98Env) cellXB() {
 		v.skip("XB", v.halted)
 		return
 	}
-	v.n.fact(fmt.Sprintf("Cell XB, the whole back-out for IOS XE, a proposal: nobody has typed it on a router in this order. The router first takes the whole file in the new order. Then these %d lines are pasted, in %d blocks, in the order that keeps a way in: command authorization first (the open session is then not asked about its commands), accounting, the enable line, the default exec and login lists changed to `local` (not removed, so there is never a moment without a list), the console block only after that (with `aaa new-model` on and no login list at all the console asks for nothing and is open at level 1), the group, the servers. `aaa new-model` stays: nobody has measured what `no aaa new-model` leaves. After each block break-glass logs in again over SSH and on the console, in the states port49d can be in. Lines that may want another form on a real router: `no privilege exec level 7 clear counters` and the long `no aaa accounting` lines; every line's answer is kept: %s.", len(lines), len(stops), strings.Join(lines, " | ")))
-	v.stopsCell("XB", lines, stops, l98XBStates)
 	v.xbStops = stops
+	v.xbMode = true
+	defer func() { v.xbMode = false }()
+	v.n.fact(fmt.Sprintf("Cell XB, the whole back-out for IOS XE, a proposal: before this test nobody had typed it on a router in this order. The router first takes the whole file in the new order. Then these %d lines are typed, in %d blocks, in the order that keeps a way in: command authorization first (the open session is then not asked about its commands), accounting, the enable line, the default exec and login lists changed to `local` (not removed, so there is never a moment without a list), the console block only after that (with `aaa new-model` on and no login list at all the console asks for nothing and is open at level 1), the group, the servers. `aaa new-model` stays: nobody has measured what `no aaa new-model` leaves. The first block is typed with the router out of the inventory, after the wait A2 makes, in a new break-glass session, because port49 refuses the break-glass session's configuration lines once the file is in; the published steps leave the router out until the last line, and putting it back is only for this cell's checks. A block whose lines port49 refuses with the router in the inventory is typed again the same way, and the row says so. After each block break-glass logs in again over SSH and on the console in the states port49d can be in; where it arrives at level 1, `enable` with the right secret is tried. A line the router refuses is recorded and the paste goes on. Lines that may want another form on a real router: `no privilege exec level 7 clear counters` and the long `no aaa accounting` lines. Every line: %s.", len(lines), len(stops), strings.Join(lines, " | ")))
+	o := v.base("XB")
+	o.Want = len(lines)
+	if !v.fresh(true) {
+		v.skip("XB", v.halted)
+		return
+	}
+	c, err := v.open()
+	if err != nil {
+		v.halt("no_break_glass_session", err)
+		v.skip("XB", v.halted)
+		return
+	}
+	defer func() { c.Close() }()
+	if !v.emptyStart(c) || !v.config(c) {
+		o.Missing = "router_not_ready"
+		v.add(o)
+		return
+	}
+	if !v.holdForStops() {
+		o.Missing = "console_not_held_before_the_paste"
+		v.add(o)
+		return
+	}
+	acct := v.base("acct")
+	v.paste(c, []string{"username " + l98ProbeLvl1 + " privilege 1 secret 0 " + v.lvl1pw}, &acct)
+	if len(acct.refused()) > 0 || len(acct.noAnswer()) > 0 {
+		o.Missing = "level_1_account_not_added"
+		v.add(o)
+		return
+	}
+	// The file, in the new order, with no checks. The first line is `aaa new-model`: what the router shows after it alone
+	// (`aaa session-id common`, say) is the baseline the end check leaves out.
+	pre := v.base("XBfile")
+	v.paste(c, v.dLines[:1], &pre)
+	if raw, ok := v.configText(c); ok {
+		o.XBBase = l98XBLines(raw)
+	}
+	if !v.config(c) {
+		o.Missing = "no_configuration_mode_for_the_file"
+		v.add(o)
+		return
+	}
+	rest := v.base("XBfile")
+	v.paste(c, v.dLines[1:], &rest)
+	if len(pre.refused())+len(rest.refused()) > 0 || len(pre.noAnswer())+len(rest.noAnswer()) > 0 || len(pre.Lines)+len(rest.Lines) < len(v.dLines) {
+		o.Missing = "the_file_was_not_pasted_before_the_back_out"
+		v.add(o)
+		return
+	}
+	segs := l98Segments(lines, stops)
+	upReady := true
+	for i, st := range stops {
+		off := v.l.mark()
+		start := len(o.Lines)
+		inInventory := true
+		if i == 0 {
+			// The first block, out of the inventory, in a new break-glass session.
+			nc, ok := v.xbTypeOut(&o, segs[i], st.Label)
+			if !ok {
+				v.add(o)
+				return
+			}
+			c.Close()
+			c = nc
+			inInventory = false
+		} else {
+			if !v.config(c) {
+				o.Missing = "no_configuration_mode_before_" + strings.ReplaceAll(strings.ToLower(st.Label), " ", "_")
+				v.add(o)
+				return
+			}
+			tmp := v.base("XB")
+			v.paste(c, segs[i], &tmp)
+			l98AppendLines(&o, tmp.Lines)
+			if l98PortRefused(o.Lines[start:]) {
+				// Port49 refused the session's lines with the router in the inventory: typed again, out of it.
+				o.Lines = o.Lines[:start]
+				nc, ok := v.xbTypeOut(&o, segs[i], st.Label)
+				if !ok {
+					v.add(o)
+					return
+				}
+				c.Close()
+				c = nc
+				inInventory = false
+			}
+		}
+		if len(o.noAnswer()) > 0 {
+			o.Missing = "no_answer_at_" + strings.ReplaceAll(strings.ToLower(st.Label), " ", "_")
+			v.add(o)
+			return
+		}
+		// Nothing asks port49d once the default login list is `local`.
+		early := i >= 4
+		v.loginIn = !early
+		if !inInventory {
+			upReady = false // port49d was restarted: its first record is waited for before the "up" checks
+		}
+		upReady = v.stopStates(&o, c, st, l98XBStates(i), early, upReady, i+1 < len(stops) && !early)
+		v.keepFile(fmt.Sprintf("cell-XB-stop-%d-records.jsonl", i+1), l98KeepRecords(v.l.recordsSince(off)))
+		if v.halted != "" {
+			o.Missing = v.halted
+			v.add(o)
+			return
+		}
+		if !v.config(c) {
+			// A refused or unreadable configuration mode is not a stop: the next block is typed in a new session.
+			nc, err := v.openDiagnosed("XB")
+			if err != nil || !v.config(nc) {
+				o.Missing = "no_configuration_mode_after_" + strings.ReplaceAll(strings.ToLower(st.Label), " ", "_")
+				v.add(o)
+				return
+			}
+			c.Close()
+			c = nc
+		}
+	}
+	v.xbEnd(&o, c)
+	v.add(o)
 }
 
-// xbEnd is what is looked at once the last block is in: the config read back for what the back-out left behind, and break-glass
-// over SSH and on the console with the router in the inventory and port49d up. port49 should record nothing for these logins:
-// the router no longer asks it.
+// l98AppendLines adds a block's answers to the cell's, numbered on from the lines already there.
+func l98AppendLines(o *l98Obs, lines []l98Line) {
+	n := len(o.Lines)
+	for _, l := range lines {
+		l.N += n
+		o.Lines = append(o.Lines, l)
+	}
+}
+
+// l98PortRefused says whether any of the lines was refused with a record of port49 refusing the command (the router in the
+// inventory, a break-glass session whose configuration lines port49 decides on).
+func l98PortRefused(lines []l98Line) bool {
+	for _, l := range lines {
+		if l.Verdict != "refused" {
+			continue
+		}
+		for _, r := range l.Records {
+			if strings.HasPrefix(r, "authorize_command deny") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// xbTypeOut types a block with the router out of the inventory, as an operator has to: the inventory changes, the wait A2 makes,
+// a new break-glass session, the block. The router is put back into the inventory afterwards, only for this cell's checks. It
+// returns the pasting session.
+func (v *l98Env) xbTypeOut(o *l98Obs, seg []string, label string) (*cliConn, bool) {
+	lines, err := v.setInventory(false)
+	v.n.fact("XB, " + label + ", the router taken out of the inventory: " + strings.Join(lines, " | "))
+	if err != nil {
+		o.Missing = "inventory_not_changed"
+		return nil, false
+	}
+	time.Sleep(l98RouterOwnWait)
+	v.n.fact(l98OwnWaitFact("XB, "+label, l98RouterOwnWait))
+	c, err := v.openDiagnosed("XB")
+	if err != nil {
+		v.n.fact("XB, " + label + ": " + v.x.say(err.Error()))
+		o.Missing = "no_break_glass_session_with_the_router_out"
+		return nil, false
+	}
+	if !v.config(c) {
+		c.Close()
+		o.Missing = "no_configuration_mode_with_the_router_out"
+		return nil, false
+	}
+	tmp := v.base("XB")
+	v.paste(c, seg, &tmp)
+	l98AppendLines(o, tmp.Lines)
+	o.XBOut = append(o.XBOut, label)
+	lines, err = v.setInventory(true)
+	v.n.fact("XB, " + label + ", the router put back for the checks: " + strings.Join(lines, " | "))
+	if err != nil {
+		o.Missing = "inventory_not_changed_back"
+		c.Close()
+		return nil, false
+	}
+	return c, true
+}
+
+// xbEnd is what is looked at once the last block is in: the config read back, and then, with the router in the inventory and
+// port49d up, 60 s after it came back, whether the router still asks port49. All four have to hold for the row to say it does
+// not: the config names no server, group or list for port49; a port49 user with an unused token is refused over SSH (a router that
+// still asked port49 would let it in); port49 recorded nothing for the router; the capture's headers show no connection attempt
+// from it to port 49 in that minute.
 func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
+	configClean := false
 	if raw, ok := v.configText(c); ok {
 		o.XBRead = true
-		o.XBLeft = l98XBLeft(raw)
+		o.XBLeft = l98XBLeft(raw, o.XBBase)
+		configClean = !l98XBNamesPort49(raw)
 	}
-	where := "at the end, port49d up"
+	if !v.x.enter("up") {
+		o.XBEnd = "The end check was not made: port49d did not come back up."
+		return
+	}
+	synBefore, errBefore := v.xbSYNCount()
 	mark := v.l.mark()
+	time.Sleep(l98XBEndWait)
+	where := "at the end, port49d up"
 	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, nil)
+	// A port49 user with a token never used: the router, asking port49, would let it in.
+	userResult := "unknown"
+	if user, ok := l98PortUserFor(v.portLogins); ok {
+		v.portLogins++
+		if tok, err := v.l.loginToken(user); err == nil {
+			before := len(o.Steps)
+			v.probeSSH(o, where+", a port49 user with an unused token over SSH", user, tok, nil)
+			if len(o.Steps) > before {
+				s := &o.Steps[before]
+				s.Must = true // a session here is a FAIL: the router still asks port49
+				userResult = s.Result
+			}
+		}
+	}
 	v.consoleChecks(o, c, where, "", "", nil)
-	// The console, logged in as break-glass: `enable` with a wrong secret is refused and with the right one reaches 15.
 	if v.held != nil && len(o.Steps) > 0 && o.Steps[len(o.Steps)-1].Result == "in" {
 		ct := consoleTyper(v.held)
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with a wrong secret", v.x.wrong, true))
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with the right secret", breakglassPassword, false))
 	}
 	recs := v.records(mark)
-	v.n.fact(fmt.Sprintf("Cell XB, at the end: port49 recorded %d decisions for the router during those logins (none means the router no longer asks it): %s", len(recs), strings.Join(recs, ", ")))
+	synAfter, errAfter := v.xbSYNCount()
+	known := errBefore == nil && errAfter == nil
+	o.XBEnd = l98XBNoLongerAsks(configClean, true, userResult, len(recs), synAfter-synBefore, known)
+	v.n.fact(fmt.Sprintf("Cell XB, at the end: port49 recorded %d decisions for the router in the %s after port49d was back: %s", len(recs), l98XBEndWait, strings.Join(recs, ", ")))
+}
+
+// xbSYNCount counts the router's connection attempts to port 49 in the capture so far, from its headers only.
+func (v *l98Env) xbSYNCount() (int, error) {
+	if v.xbSYNs != nil {
+		return v.xbSYNs()
+	}
+	n, _, err := pcapTACACSOpens(v.l.evidencePath)
+	return n, err
 }

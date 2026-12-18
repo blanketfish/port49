@@ -716,6 +716,12 @@ type l98Obs struct {
 	// like port49's, other than the three that stay.
 	XBRead bool
 	XBLeft []string
+	// XBBase are the lines the router showed right after `aaa new-model` (`aaa session-id common`, say): not a leftover.
+	XBBase []string
+	// XBOut names the blocks typed with the router out of the inventory; XBEnd is the end check's verdict on whether the router
+	// still asks port49.
+	XBOut []string
+	XBEnd string
 
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt

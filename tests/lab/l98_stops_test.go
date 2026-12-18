@@ -233,21 +233,6 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 		v.add(o)
 		return
 	}
-	if id == "XB" {
-		// The back-out starts from a router that took the whole file in the new order, pasted here with no checks.
-		pre := v.base("XBfile")
-		v.paste(c, v.dLines, &pre)
-		if len(pre.refused()) > 0 || len(pre.noAnswer()) > 0 || len(pre.Lines) < len(v.dLines) {
-			o.Missing = "the_file_was_not_pasted_before_the_back_out"
-			v.add(o)
-			return
-		}
-		if !v.config(c) {
-			o.Missing = "no_configuration_mode_for_the_back_out"
-			v.add(o)
-			return
-		}
-	}
 	segs := l98Segments(lines, stops)
 	upReady := true // port49 has recorded a request from the router since port49d last came back
 	for i, st := range stops {
@@ -263,9 +248,7 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			v.add(o)
 			return
 		}
-		// Early: nothing asks port49d yet (cell S before its default login list) or any more (the back-out once the default
-		// login list is `local`): the "up" checks count with no proof of the state.
-		early := v.xe && ((id == "S" && i < 4) || (id == "XB" && i >= 4))
+		early := v.xe && id == "S" && i < 4
 		// After the states port49d is brought back up and the next stop's "up" checks need port49 to have recorded a request:
 		// only a router whose lists are in (not early) asks it, so only then is it waited for here.
 		// The default login list asks port49d for every login from the fifth stop of cell S on (and from the first on EOS); in
@@ -283,9 +266,6 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			v.add(o)
 			return
 		}
-	}
-	if id == "XB" {
-		v.xbEnd(&o, c)
 	}
 	v.add(o)
 }
@@ -503,6 +483,11 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string, need s
 			s.Note = "tried again: " + l98ConsoleTryWords(tries[1:])
 		}
 		o.Steps = append(o.Steps, s)
+		// The back-out (cell XB) asks whether the console gives full control: where break-glass arrives at level 1, `enable`
+		// with the right secret is tried on it, as over SSH.
+		if v.xbMode && !k.must && s.Result == "in" && s.Level == 1 && v.held != nil {
+			o.Steps = append(o.Steps, v.probeEnable(consoleTyper(v.held), label+", `enable` with the right secret", breakglassPassword, false))
+		}
 	}
 }
 
@@ -795,6 +780,10 @@ func (v *l98Env) finishStops() {
 				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 			}
 			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n"))
+			if bad := l98XBProblems(o, v.xbStops); len(bad) > 0 {
+				short.Unexpected = append(short.Unexpected, "XB, the whole IOS XE back-out: "+strings.Join(bad, " "))
+				v.t.Errorf("XB: %s", strings.Join(bad, " "))
+			}
 			if outcome != "OBSERVED" {
 				v.t.Errorf("XB: %s %s", outcome, why)
 			}

@@ -98,11 +98,11 @@ func TestL98XBStates(t *testing.T) {
 // line, except the three that stay. A key is never repeated.
 func TestL98XBLeft(t *testing.T) {
 	clean := "hostname xe1\naaa new-model\naaa authentication login default local\naaa authorization exec default local\nline con 0\n stopbits 1\n"
-	if got := l98XBLeft(clean); len(got) != 0 {
+	if got := l98XBLeft(clean, nil); len(got) != 0 {
 		t.Errorf("a clean end state shows %q", got)
 	}
 	dirty := clean + "aaa accounting exec default start-stop group port49\ntacacs server port49-1\n key 7 " + l98Fresh(t) + "\nline vty 0 4\n login authentication CONSOLE\nprivilege exec level 7 clear counters\n"
-	got := l98XBLeft(dirty)
+	got := l98XBLeft(dirty, nil)
 	if len(got) != 4 || got[0] != "aaa accounting exec default start-stop group port49" || got[1] != "tacacs server port49-1" ||
 		got[2] != "login authentication CONSOLE" || got[3] != "privilege exec level 7 clear counters" {
 		t.Errorf("%q", got)
@@ -141,5 +141,79 @@ func TestL98XBRowNamesALockoutFirst(t *testing.T) {
 	}
 	if outcome, _, why := l98XBRow(l98Obs{ID: "XB", Missing: "the_file_was_not_pasted_before_the_back_out"}, nil); outcome != l96NotMeasured || why == "" {
 		t.Errorf("%s %s", outcome, why)
+	}
+}
+
+// Findings come first: a way in without a password (the console asked for nothing, said so), no way to full control, and a way
+// that was not measured.
+func TestL98XBProblems(t *testing.T) {
+	stops := []l98Stop{{After: 5, Label: "after command authorization is off"}}
+	in := "after command authorization is off, port49d up, "
+	step := func(label, result string, level int) l98Step {
+		return l98Step{Label: label, Result: result, Level: level}
+	}
+	good := []l98Step{
+		step(in+"break-glass over SSH, login", "in", 15), step(in+"console, break-glass", "in", 15),
+	}
+	if p := l98XBProblems(l98Obs{Steps: good}, stops); len(p) != 0 {
+		t.Errorf("%q", p)
+	}
+	open := append(slices.Clone(good), l98Step{Label: in + "console, wrong password", Must: true, Result: "in", Level: 1, Note: "it asked for nothing, so no password was typed (the console asked for nothing)"})
+	if p := l98XBProblems(l98Obs{Steps: open}, stops); len(p) != 1 || !strings.HasPrefix(p[0], "NO PASSWORD NEEDED") || !strings.Contains(p[0], "and the console asked for nothing") {
+		t.Errorf("%q", p)
+	}
+	// Level 1 on both with `enable` refused on both: no way to full control, though neither login was refused.
+	stuck := []l98Step{
+		step(in+"break-glass over SSH, login", "in", 1), step(in+"break-glass over SSH, `enable` with the right secret", "refused", 0),
+		step(in+"console, break-glass", "in", 1), step(in+"console, break-glass, `enable` with the right secret", "refused", 0),
+	}
+	if p := l98XBProblems(l98Obs{Steps: stuck}, stops); len(p) != 1 || !strings.HasPrefix(p[0], "NO WAY TO FULL CONTROL") {
+		t.Errorf("%q", p)
+	}
+	// One way at level 1 with `enable` refused, the other not measured: not shown.
+	unsure := []l98Step{
+		step(in+"break-glass over SSH, login", "in", 1), step(in+"break-glass over SSH, `enable` with the right secret", "refused", 0),
+		step(in+"console, break-glass", "unknown", 0),
+	}
+	if p := l98XBProblems(l98Obs{Steps: unsure}, stops); len(p) != 1 || !strings.HasPrefix(p[0], "Full control not shown") {
+		t.Errorf("%q", p)
+	}
+	// Level 1 on the console, raised by `enable`, is full control.
+	raised := []l98Step{
+		step(in+"break-glass over SSH, login", "refused", 0),
+		step(in+"console, break-glass", "in", 1), step(in+"console, break-glass, `enable` with the right secret", "in", 15),
+	}
+	if p := l98XBProblems(l98Obs{Steps: raised}, stops); len(p) != 0 {
+		t.Errorf("%q", p)
+	}
+}
+
+// The end check says the router no longer asks port49 only when all four things hold.
+func TestL98XBNoLongerAsks(t *testing.T) {
+	if got := l98XBNoLongerAsks(true, true, "refused", 0, 0, true); !strings.HasPrefix(got, "The router no longer asks port49:") {
+		t.Errorf("%q", got)
+	}
+	for name, got := range map[string]string{
+		"config":  l98XBNoLongerAsks(false, true, "refused", 0, 0, true),
+		"user in": l98XBNoLongerAsks(true, true, "in", 0, 0, true),
+		"user ?":  l98XBNoLongerAsks(true, true, "unknown", 0, 0, true),
+		"records": l98XBNoLongerAsks(true, true, "refused", 2, 0, true),
+		"syns":    l98XBNoLongerAsks(true, true, "refused", 0, 3, true),
+		"no syns": l98XBNoLongerAsks(true, true, "refused", 0, 0, false),
+	} {
+		if !strings.HasPrefix(got, "It is not shown that the router no longer asks port49:") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// A line the router showed right after `aaa new-model` alone is not a leftover.
+func TestL98XBLeftLeavesOutTheBaseline(t *testing.T) {
+	raw := "aaa new-model\naaa session-id common\naaa authentication login default local\naaa authorization exec default local\n"
+	if got := l98XBLeft(raw, nil); len(got) != 1 || got[0] != "aaa session-id common" {
+		t.Errorf("%q", got)
+	}
+	if got := l98XBLeft(raw, []string{"aaa session-id common"}); len(got) != 0 {
+		t.Errorf("%q", got)
 	}
 }

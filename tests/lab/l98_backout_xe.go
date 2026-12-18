@@ -175,9 +175,9 @@ func l98XBStates(i int) []string {
 // l98XBKept are the lines that stay on the router when the back-out is done, and nothing else may begin like them.
 var l98XBKept = []string{"aaa new-model", "aaa authentication login default local", "aaa authorization exec default local"}
 
-// l98XBLeft lists the lines of a config read back that start `aaa `, `tacacs `, `privilege ` or are an indented `login
-// authentication` / `authorization` under a line, other than the three kept ones: what the back-out left behind.
-func l98XBLeft(raw string) []string {
+// l98XBLines are the lines of a config read back that begin `aaa `, `tacacs ` or `privilege `, or are an indented `login
+// authentication` / `authorization` line under a line, a key cut off.
+func l98XBLines(raw string) []string {
 	var out []string
 	for _, ln := range strings.Split(raw, "\n") {
 		ln = strings.TrimRight(ln, "\r")
@@ -189,9 +189,30 @@ func l98XBLeft(raw string) []string {
 		if i := strings.Index(t, " key "); i >= 0 {
 			t = t[:i] + " key ..."
 		}
-		if !slices.Contains(l98XBKept, t) {
+		out = append(out, t)
+	}
+	return out
+}
+
+// l98XBLeft lists what the back-out left behind: the lines of l98XBLines other than the three that stay and the ones the router
+// showed right after `aaa new-model` alone (base).
+func l98XBLeft(raw string, base []string) []string {
+	var out []string
+	for _, t := range l98XBLines(raw) {
+		if !slices.Contains(l98XBKept, t) && !slices.Contains(base, t) {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// l98XBNamesPort49 says whether a config read back still names port49: a server, the group, or a list that names it.
+func l98XBNamesPort49(raw string) bool {
+	for _, ln := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(strings.TrimRight(ln, "\r"))
+		if strings.HasPrefix(t, "tacacs server ") || strings.HasPrefix(t, "aaa group server tacacs+ ") || (strings.HasPrefix(t, "aaa ") && strings.Contains(t, " group port49")) {
+			return true
+		}
+	}
+	return false
 }

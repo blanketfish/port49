@@ -50,7 +50,9 @@ type fakeRouter struct {
 	ownLeft       int // the logins still to be answered by itself since the last start
 	// stagedFail is how many staged SSH logins (A2 and B1's) fail at the banner before one works: a router whose SSH is slow.
 	stagedFail int
-	sshOpens   int // every SSH login the router was asked to take, counted
+	// refuseLines are configuration lines (as typed, trimmed) the router answers "Invalid input" to.
+	refuseLines []string
+	sshOpens    int // every SSH login the router was asked to take, counted
 
 	con *fakeConsole
 }
@@ -112,6 +114,7 @@ func newFakeRouter(t *testing.T, v *l98Env) *fakeRouter {
 		}
 		return c, "", nil
 	}
+	v.xbSYNs = func() (int, error) { return 0, nil } // the router in memory opens no connection to port 49
 	v.guard = func() error { return nil }
 	v.deployRouter = func() bool {
 		r.mu.Lock()
@@ -476,7 +479,7 @@ func (s *fakeSess) authorized(cmd string) bool {
 	switch r.port49d {
 	case "up":
 		if r.v.inv == "out" {
-			r.record("authorize_command", "deny", "unadmitted_source", s.user)
+			r.record("connection", "deny", "unadmitted_source", s.user) // port49d declines the connection: no command is decoded
 			return !s.portUser
 		}
 		if s.portUser {
@@ -600,6 +603,19 @@ func (s *fakeSess) clearLine() {
 // and is refused when no block is open.
 func (s *fakeSess) config(line, t string) {
 	r := s.r
+	// A line the test says this router refuses (a `no` form the router has no such command for): not measured on a real router.
+	for _, bad := range r.refuseLines {
+		if strings.TrimSpace(line) == bad {
+			s.reply("% Invalid input detected at '^' marker.")
+			return
+		}
+	}
+	// Once `config-commands` and `commands 15` are in, port49 decides on configuration lines too (cell B on both images, from
+	// line 21: context_missing for break-glass with port49d up and the router in the inventory).
+	if r.xe && t != "" && t != "end" && t != "exit" && r.has("aaa authorization config-commands") && r.has("aaa authorization commands 15 default") && !s.authorized("configuration line") {
+		s.reply("% Command authorization failed.")
+		return
+	}
 	switch {
 	case t == "end":
 		s.mode, s.block = "exec", ""
@@ -820,10 +836,10 @@ func fakeStopEnvBeforeTheNote(t *testing.T, sel string) (*l98Env, *fakeRouter) {
 		l96Quiet, l98Settle, l98ConfigWait, l98ConsoleWindowAfter = oldQ, oldS, oldW, oldCW
 		l98WaitForAll, l98WaitForNext, l96ConsoleWake, l96SSHPromptWait, l98ConsoleLook = oldWA, oldWN, oldCS, oldSSH, oldLook
 	})
-	oldOwn, oldStep, oldEvery, oldWin, oldGap := l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap
-	l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = 10*time.Millisecond, 2*time.Second, 50*time.Millisecond, 2*time.Second, 10*time.Millisecond
+	oldOwn, oldStep, oldEvery, oldWin, oldGap, oldEnd := l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap, l98XBEndWait
+	l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap, l98XBEndWait = 10*time.Millisecond, 2*time.Second, 50*time.Millisecond, 2*time.Second, 10*time.Millisecond, 20*time.Millisecond
 	t.Cleanup(func() {
-		l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = oldOwn, oldStep, oldEvery, oldWin, oldGap
+		l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap, l98XBEndWait = oldOwn, oldStep, oldEvery, oldWin, oldGap, oldEnd
 	})
 	r := newFakeRouter(t, v)
 	t.Cleanup(func() { v.l.removeStaged() })
