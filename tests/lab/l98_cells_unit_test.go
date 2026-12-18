@@ -208,6 +208,12 @@ func pasted(id string, n int) l98Obs {
 	for i := 1; i <= n; i++ {
 		o.Lines = append(o.Lines, accepted(i, fmt.Sprintf("line %d", i)))
 	}
+	switch id {
+	case "D":
+		o.PortUser, o.Console, o.LastCmd = "in", "config", "refused"
+	case "B1":
+		o.LockoutSSH = "commands_refused"
+	}
 	return o
 }
 
@@ -287,7 +293,8 @@ func TestGradeL98BIsObservedAndNeverFailsTheRow(t *testing.T) {
 	b := pasted("B", 8)
 	b.Inventory = "in"
 	b.Lines = b.Lines[:5]
-	b.Lines[4] = l98Line{N: 5, Text: "aaa authorization commands 1 default group port49 local", Verdict: "refused", Said: "Command authorization failed."}
+	b.Lines[4] = l98Line{N: 5, Text: "aaa authorization commands 1 default group port49 local", Verdict: "refused", Said: "Command authorization failed.",
+		Records: []string{"authorize_command deny command_denied"}}
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5), b}}
 	c := gradeL98Cell(b, r)
 	if c.Outcome != "OBSERVED" || !strings.Contains(c.How, "4 lines accepted, then line 5") {
@@ -413,7 +420,7 @@ func TestL98NoteSentencesAgreeWithTheirCells(t *testing.T) {
 				if !strings.Contains(s, "fail") {
 					t.Fatalf("seed %d: %s", seed, s)
 				}
-				if o.ID != "A1" && len(o.refused()) == 0 {
+				if o.ID != "A1" && o.ID != "D" && len(o.refused()) == 0 {
 					t.Fatalf("seed %d: %s fails with no refused line", seed, o.ID)
 				}
 			case l96NotMeasured:
@@ -475,7 +482,7 @@ func TestL98InventoryProof(t *testing.T) {
 func TestL98MissingRecordAfterAuthorizationIsOn(t *testing.T) {
 	o := pasted("D", 4)
 	o.Inventory, o.Port49d = "in", "running"
-	o.Lines[1].Text = "aaa authorization commands 1 default group port49 local"
+	o.Lines[1].Text = "aaa authorization commands 15 default group port49 local"
 	// Lines 3 and 4 came after command authorization was on and were accepted: each needs port49's record.
 	if !l98MissingRecord(o) {
 		t.Error("accepted lines with no authorize_command record must be flagged")
@@ -502,7 +509,7 @@ func TestGradeL98AcceptedWithoutARecordIsNotMeasured(t *testing.T) {
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5)}}
 	o := pasted("D", 4)
 	o.Inventory, o.Port49d = "in", "running"
-	o.Lines[1].Text = "aaa authorization commands 1 default group port49 local"
+	o.Lines[1].Text = "aaa authorization commands 15 default group port49 local"
 	if c := gradeL98Cell(o, r); c.Outcome != l96NotMeasured || c.Why != "no_port49_record_for_an_accepted_line" {
 		t.Errorf("%+v", c)
 	}

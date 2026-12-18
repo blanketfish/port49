@@ -1,11 +1,14 @@
 package lab
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/blanketfish/port49/internal/decision"
 )
 
 // L98: can a router that has never had AAA be given the shipped file over SSH, as break-glass, with port49d running?
@@ -18,6 +21,11 @@ import (
 // recovery B1, then A with its follow-ups A1 and A2 on the same device, then D, and F on IOS XE 17.13 only.
 func l98Cells(sel string) []string {
 	ids := []string{"C", "B", "B1", "A", "A1", "A2", "D"}
+	if strings.HasPrefix(sel, "iosxe") {
+		ids = append(ids, "G") // the console after `aaa new-model` alone
+	} else {
+		ids = append(ids, "Dstop") // EOS: the one extra stop in order D
+	}
 	if sel == "iosxe" {
 		ids = append(ids, "F")
 	}
@@ -317,6 +325,71 @@ type l98Obs struct {
 	Reload        string // port49d's reload line for an inventory change
 	NoRecords     bool   // the cell needed port49's record for each line after authorization came on, and a line had none
 	Local         bool   // a line was accepted by the router answering itself with no port49 record (the 30 to 39 s window)
+
+	NotNeeded      bool   // B1: B had no refused line, so there was no lockout to recover from
+	LockoutSSH     string // B1, before the inventory change: "refused_login", "commands_refused", "worked", "unknown"; "" when not read
+	LockoutConsole string // B1, before the inventory change, IOS XE: what break-glass got on the console ("config", "level1", "refused", "unknown")
+	MidReadBack    string // A2 on EOS: whether the two console lines read back as on, before they were taken off ("all", "missing", "")
+	LastCmd        string // D: a level-15 command typed last in the pasting session: "worked", "refused", "unknown"
+	Steps          []l98Step
+}
+
+// l98Step is one thing a cell looked at: a login, and what it got. Result is "in", "refused" or "unknown"; Level is the
+// privilege level when in and read, else -1 (0 for an obs that never set it, which is read as not read too).
+type l98Step struct {
+	Label  string
+	Result string
+	Level  int
+}
+
+// l98Rec is one record of port49d's decision log that concerns the router: Words is "event verdict reason".
+type l98Rec struct {
+	Words string
+	TS    time.Time
+	User  string
+}
+
+// l98RecordOf reads one decision-log line (as recordsAt gives it) through port49d's own record type. A record counts only
+// if it concerns this router: an `unvalidated` record names its source address and carries the diagnosis (an unknown
+// router is `unadmitted_source`) where a decision's reason would be; the others name the device.
+func l98RecordOf(m map[string]any, node, addr string) (l98Rec, bool) {
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return l98Rec{}, false
+	}
+	var r decision.Record
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return l98Rec{}, false
+	}
+	switch r.Event {
+	case decision.EventUnvalidated:
+		if r.Unvalidated == nil || r.Unvalidated.Source != addr {
+			return l98Rec{}, false
+		}
+		return l98Rec{Words: "unvalidated deny " + r.Unvalidated.Diagnosis, TS: r.TS}, true
+	case decision.EventRedeem, decision.EventEscalate, decision.EventAuthorizeCommand, decision.EventAuthorizeSession:
+		if r.Device == nil || r.Device.Name != node {
+			return l98Rec{}, false
+		}
+		var user string
+		if r.Session != nil {
+			user = r.Session.Username
+		}
+		return l98Rec{Words: r.Event + " " + r.Verdict + " " + string(r.Reason), TS: r.TS, User: user}, true
+	}
+	return l98Rec{}, false
+}
+
+// l98FirstRecordAfter is how long after t0 the first record came, and false when none came after it.
+func l98FirstRecordAfter(recs []l98Rec, t0 time.Time) (time.Duration, bool) {
+	var best time.Duration
+	found := false
+	for _, r := range recs {
+		if d := r.TS.Sub(t0); d >= 0 && (!found || d < best) {
+			best, found = d, true
+		}
+	}
+	return best, found
 }
 
 // l98InventoryProved says whether port49's records show the inventory state a cell claims. recs are "event verdict reason"
@@ -355,12 +428,16 @@ func l98MissingRecord(o l98Obs) bool {
 	if o.Inventory != "in" || o.Port49d != "running" {
 		return false
 	}
+	// Command authorization starts to ask port49 at the top level's line: `commands 15 default` on IOS XE, `commands all
+	// default` on EOS. The lines before it (the CONSOLE list, `commands 1` and `7`) ask port49 for nothing break-glass types.
 	on := false
 	for _, l := range o.Lines {
-		if on && l.Verdict == "accepted" && !slices.ContainsFunc(l.Records, func(r string) bool { return strings.HasPrefix(r, "authorize_command ") }) {
+		t := strings.TrimSpace(l.Text)
+		if on && l.Verdict == "accepted" && t != "exit" && t != "end" &&
+			!slices.ContainsFunc(l.Records, func(r string) bool { return strings.HasPrefix(r, "authorize_command ") }) {
 			return true
 		}
-		if l.Verdict == "accepted" && strings.HasPrefix(strings.TrimSpace(l.Text), "aaa authorization commands ") {
+		if l.Verdict == "accepted" && (strings.HasPrefix(t, "aaa authorization commands 15 default") || strings.HasPrefix(t, "aaa authorization commands all default")) {
 			on = true
 		}
 	}
@@ -443,6 +520,20 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	if o.Missing != "" {
 		return nm(o.Missing)
 	}
+	if o.ID == "B1" && o.NotNeeded {
+		// B had no refused line: there is no lockout to recover from, and the row does not wait on it.
+		b := r.cell("B")
+		switch {
+		case b == nil:
+			return nm("b_did_not_run")
+		case gradeL98B(*b, c).Outcome != "OBSERVED":
+			return nm("b_not_measured")
+		case len(b.refused()) > 0:
+			return nm("b_was_refused_but_b1_was_not_run")
+		}
+		c.Outcome, c.How = "NOT NEEDED", "B had no refused line, so there was no lockout to recover from"
+		return c
+	}
 	if !o.StateOK {
 		return nm("state_not_proved")
 	}
@@ -451,6 +542,26 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		return gradeL98A1(o, c)
 	case "B":
 		return gradeL98B(o, c)
+	case "G", "Dstop":
+		return gradeL98Steps(o, c)
+	case "B1":
+		switch o.LockoutSSH {
+		case "refused_login", "commands_refused":
+		case "worked":
+			return nm("no_lockout_to_recover_from")
+		default:
+			return nm("lockout_not_read")
+		}
+	case "A2":
+		if !strings.HasPrefix(o.Platform, "iosxe") {
+			switch o.MidReadBack {
+			case "all":
+			case "missing":
+				return nm("console_lines_never_went_on")
+			default:
+				return nm("console_lines_not_read_back")
+			}
+		}
 	}
 	if na := o.noAnswer(); len(na) > 0 {
 		return nm(fmt.Sprintf("no_answer_for_line_%d", na[0].N))
@@ -487,7 +598,130 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	}
 	c.Outcome = "PASS"
 	c.How = fmt.Sprintf("%s (%d lines, %s)", what, len(o.Lines), o.readBackWords())
+	if o.ID == "B1" {
+		c.How += "; before the change break-glass was locked out (SSH: " + strings.ReplaceAll(o.LockoutSSH, "_", " ")
+		if o.LockoutConsole != "" {
+			c.How += "; console: " + o.LockoutConsole
+		}
+		c.How += ")"
+	}
+	if o.ID == "D" {
+		a1 := gradeL98A1(o, l96Cell{ID: o.ID})
+		if a1.Outcome == "FAIL" {
+			a1.How = what + ", but " + a1.How
+		}
+		if a1.Outcome != "PASS" {
+			return a1
+		}
+		c.How += "; " + a1.How
+		switch o.LastCmd {
+		case "refused", "worked":
+			c.How += "; the last command (level 15) typed in the pasting session was " + o.LastCmd
+		default:
+			c.How += "; the last command (level 15) typed in the pasting session was not read"
+		}
+	}
 	return c
+}
+
+// gradeL98Steps is G and Dstop: logins at a stopping point, observed and never graded. An unclear one is NOT MEASURED.
+func gradeL98Steps(o l98Obs, c l96Cell) l96Cell {
+	var parts []string
+	for _, s := range o.Steps {
+		switch s.Result {
+		case "in", "refused":
+		default:
+			c.Outcome, c.Why = l96NotMeasured, "step_unclear_"+strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
+			if len(c.Why) > 80 {
+				c.Why = c.Why[:80]
+			}
+			return c
+		}
+		parts = append(parts, s.Label+": "+l98StepWords(s))
+	}
+	c.Outcome = "OBSERVED"
+	c.How = strings.Join(parts, "; ")
+	if o.ID == "G" && len(o.Steps) == 4 {
+		opened := o.Steps[0].Result == "in" || o.Steps[1].Result == "in"
+		later := o.Steps[2].Result == "in" || o.Steps[3].Result == "in"
+		switch {
+		case !opened:
+			c.How += "; no gap: a wrong password was refused on the console after `aaa new-model` alone"
+		case later:
+			c.How += "; the default login list does not close it"
+		default:
+			c.How += "; the default login list closes it (`aaa authentication login default group port49 local`)"
+		}
+	}
+	return c
+}
+
+func l98StepWords(s l98Step) string {
+	if s.Result != "in" {
+		return s.Result
+	}
+	if s.Level > 0 {
+		return fmt.Sprintf("in at level %d", s.Level)
+	}
+	return "in, level not read"
+}
+
+// l98Stop is a place a paste can stop: After lines have been pasted.
+type l98Stop struct {
+	After int
+	Label string
+}
+
+// l98DStopPoints are the seven places the review names in order D, found by the lines themselves, so a file that
+// changes shows up as an error. The cells that use them (the console in three states, a wrong password, a level-1
+// account, a new SSH login at each) are built only if D wins.
+func l98DStopPoints(d []string) ([]l98Stop, error) {
+	idx := func(pred func(string) bool, last bool) int {
+		found := -1
+		for i, ln := range d {
+			if pred(ln) {
+				found = i
+				if !last {
+					return i
+				}
+			}
+		}
+		return found
+	}
+	prefix := func(p string) func(string) bool { return func(s string) bool { return strings.HasPrefix(s, p) } }
+	var out []l98Stop
+	add := func(i int, label string) error {
+		if i < 0 {
+			return fmt.Errorf("order D has no line for the stop %q", label)
+		}
+		out = append(out, l98Stop{After: i + 1, Label: label})
+		return nil
+	}
+	group := idx(prefix("aaa group server tacacs+ "), false)
+	groupEnd := group
+	for groupEnd+1 < len(d) && (strings.HasPrefix(d[groupEnd+1], " ") || d[groupEnd+1] == "exit") {
+		groupEnd++
+	}
+	if group < 0 {
+		groupEnd = -1
+	}
+	for _, s := range []struct {
+		at    int
+		label string
+	}{
+		{idx(prefix("aaa new-model"), false), "after `aaa new-model`"},
+		{groupEnd, "after the servers and the group"},
+		{idx(func(s string) bool { return strings.TrimSpace(s) == "login authentication CONSOLE" }, false), "after `login authentication CONSOLE`"},
+		{idx(prefix("aaa authorization console"), false), "after the whole console block, with `aaa authorization console`"},
+		{idx(prefix("aaa authentication enable default"), false), "after the enable line"},
+		{idx(prefix("aaa authorization exec default"), true), "after the default login and exec lists"},
+		{idx(prefix("aaa authorization commands 7 default"), true), "after `commands 1` and `7`"},
+	} {
+		if err := add(s.at, s.label); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (o l98Obs) readBackWords() string {
@@ -502,6 +736,20 @@ func gradeL98B(o l98Obs, c l96Cell) l96Cell {
 	if na := o.noAnswer(); len(na) > 0 {
 		c.Outcome, c.Why = l96NotMeasured, fmt.Sprintf("no_answer_for_line_%d", na[0].N)
 		return c
+	}
+	// The router may answer by itself (L88's 30 to 39 s): an acceptance with no port49 record, and a refusal port49
+	// did not make, say nothing about port49.
+	if l98MissingRecord(o) {
+		c.Outcome, c.Why = l96NotMeasured, "no_port49_record_for_an_accepted_line"
+		return c
+	}
+	for _, l := range o.refused() {
+		if !slices.ContainsFunc(l.Records, func(r string) bool {
+			return strings.HasPrefix(r, "authorize_command ") && !strings.HasPrefix(r, "authorize_command permit")
+		}) {
+			c.Outcome, c.Why = l96NotMeasured, fmt.Sprintf("refusal_without_a_port49_denial_for_line_%d", l.N)
+			return c
+		}
 	}
 	if ref := o.refused(); len(ref) > 0 {
 		c.How = fmt.Sprintf("%d lines accepted, then %s was refused: %s", ref[0].N-1, l98Wording(ref[0]), oneLineWords(ref[0].Said))
@@ -638,21 +886,35 @@ func l98Answer(r l98Run, g l98Grade) string {
 	for i, o := range r.Cells {
 		byID[o.ID] = g.Cells[i]
 	}
-	pass := func(id string) bool { return byID[id].Outcome == "PASS" }
+	is := func(id, outcome string) bool {
+		c, ok := byID[id]
+		return ok && c.Outcome == outcome
+	}
+	pass := func(id string) bool { return is(id, "PASS") }
 	var out []string
-	switch {
-	case g.Why == "control_failed":
+	if g.Why == "control_failed" {
 		return "The control (C, port49d stopped) failed, so no other cell is measured: the harness or the file is at fault."
+	}
+	switch {
 	case pass("A") && pass("A1"):
 		out = append(out, "Paste first, then add the router to the inventory: measured (A and A1).")
-	case pass("C") && !pass("A"):
-		out = append(out, "Only the control passed: the paste with port49d running does not finish on a router that is not in the inventory, so the order must change before release.")
+	case pass("A") && is("A1", "FAIL"):
+		out = append(out, "The paste finishes while the router is out of the inventory, but not everything works once the router is added: "+byID["A1"].How+".")
+	case pass("A"):
+		out = append(out, "The paste finishes while the router is out of the inventory; what happens once it is added is not measured.")
+	case is("A", "FAIL"):
+		out = append(out, "The paste does not finish with port49d running and the router not in the inventory ("+byID["A"].How+"), so the order must change before release.")
+	case is("A", l96NotMeasured):
+		out = append(out, "A is not measured ("+byID["A"].Why+"), so this note does not say whether the paste finishes with the router out of the inventory.")
 	}
-	if pass("B1") {
+	switch {
+	case pass("B1"):
 		out = append(out, "Locked out partway? Take the router out of the inventory, and finish the paste: measured (B1).")
+	case is("B1", "NOT NEEDED"):
+		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}
 	if pass("D") {
-		out = append(out, "Order D finished with the router in the inventory from the start; its stopping points still have to be measured before it ships.")
+		out = append(out, "Order D finished with the router in the inventory from the start, a port49 user could log in, and the finished state held ("+byID["D"].How+"); where a paste can stop in it is measured separately.")
 	}
 	return strings.Join(out, " ")
 }
