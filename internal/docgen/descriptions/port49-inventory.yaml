@@ -5,6 +5,9 @@ _intro: |
   document. The error names the line and what is wrong, never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
   `file:/path`), and the keys are files.
 
+  The service collects devices from your sources, signs the list and serves it. That signed list is called the
+  bundle below. To sync is to read a source again and publish what changed.
+
   Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of
   a list.
 listen: "Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path."

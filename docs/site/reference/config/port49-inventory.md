@@ -12,6 +12,9 @@ service does not start if the file has an unknown key, a key that port49 no long
 document. The error names the line and what is wrong, never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
 `file:/path`), and the keys are files.
 
+The service collects devices from your sources, signs the list and serves it. That signed list is called the
+bundle below. To sync is to read a source again and publish what changed.
+
 Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of
 a list.
 
