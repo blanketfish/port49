@@ -53,7 +53,8 @@ func debFiles(t *testing.T, deb string) map[string]entry {
 		if len(f) < 6 {
 			continue
 		}
-		out[strings.TrimPrefix(f[5], ".")] = entry{f[0], f[1]}
+		// dpkg-deb lists a directory as ./usr/share/port49/; rpm has no trailing slash. One key for both.
+		out[strings.TrimSuffix(strings.TrimPrefix(f[5], "."), "/")] = entry{f[0], f[1]}
 	}
 	return out
 }
