@@ -866,6 +866,11 @@ func freshCells() []l96Obs {
 		low.Config = "refused"
 		out = append(out, low)
 	}
+	for _, st := range l97BackOutStages {
+		for _, state := range states {
+			out = append(out, pasteObs("fo-"+st+"-"+state, true, true, 1))
+		}
+	}
 	return out
 }
 
@@ -1281,5 +1286,145 @@ func TestL97EOSPassMeansNotOpen(t *testing.T) {
 	g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)}, ctl...)})
 	if !strings.Contains(g.Summary, "not open") || !strings.Contains(g.Summary, "no access") {
 		t.Fatalf("summary: %q", g.Summary)
+	}
+}
+
+// An old-order cell that could not be measured says nothing about the safer order and never moves the row, as the
+// spec row says: it is not a FAIL and not a NOT MEASURED of the row.
+func TestGradeL97OldOrderNotMeasuredDoesNotMoveTheRow(t *testing.T) {
+	cells := bsCells("")
+	for i := range cells {
+		if cells[i].ID == "p-B2-up" || cells[i].ID == "p-B3-up" {
+			cells[i].Missing = "prompt_timeout"
+		}
+	}
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	if g.Verdict != "PASS" {
+		t.Fatalf("p-* not measured moved the row: %+v", g)
+	}
+	if !strings.Contains(g.OldOrder, "p-B2-up: not measured (prompt_timeout)") {
+		t.Fatalf("the old order's sentence must still say it: %q", g.OldOrder)
+	}
+	// A safer-order cell not measured still does.
+	cells = bsCells("")
+	for i := range cells {
+		if cells[i].ID == "b-Bs2-up" {
+			cells[i].Missing = "prompt_timeout"
+		}
+	}
+	if g = gradeL97(l97Run{Platform: "iosxe", Cells: cells}); g.Verdict != l96NotMeasured {
+		t.Fatalf("b-* not measured: %+v", g)
+	}
+}
+
+// The back-out the file tells an operator to follow, from the full fresh install: `aaa authorization console` first, then
+// the `line con 0` authorization lines, then the exec and command lists. It leaves the CONSOLE login list and
+// `login authentication CONSOLE` in place: without them the console login goes to port49 and is refused while port49d is up.
+func TestL97BackOutLeavesTheConsoleLoginLines(t *testing.T) {
+	if !slices.Equal(l97BackOutStages, []string{"Bo1", "Bo2", "Bo3"}) {
+		t.Fatalf("stages %q", l97BackOutStages)
+	}
+	have := map[string]bool{}
+	full, _ := l96CandidateLines("Fs5")
+	for _, l := range full {
+		have[strings.TrimSpace(l)] = true
+	}
+	var order []string
+	for _, id := range l97BackOutStages {
+		lines := l97BackOutLines(id)
+		if len(lines) == 0 {
+			t.Fatalf("%s has no lines", id)
+		}
+		for _, l := range lines {
+			t := strings.TrimSpace(l)
+			if t == "line con 0" || t == "exit" {
+				continue
+			}
+			if !strings.HasPrefix(t, "no ") {
+				panic("a back-out line that is not a no: " + t)
+			}
+			gone := strings.TrimPrefix(t, "no ")
+			order = append(order, gone)
+			// A list line is `no aaa authorization exec CONSOLE local`; a block line `no authorization exec CONSOLE`.
+			for k := range have {
+				if k == gone || strings.TrimSuffix(k, " local") == strings.TrimSuffix(gone, " local") {
+					delete(have, k)
+				}
+			}
+		}
+	}
+	if order[0] != "aaa authorization console" {
+		t.Fatalf("the back-out starts with %q", order[0])
+	}
+	for _, o := range order {
+		if o == "login authentication CONSOLE" || strings.HasPrefix(o, "aaa authentication login") {
+			t.Fatalf("the back-out removes the console login line %q", o)
+		}
+	}
+	delete(have, "line con 0")
+	delete(have, "exit")
+	if len(have) != 2 || !have["aaa authentication login CONSOLE local"] || !have["login authentication CONSOLE"] {
+		t.Fatalf("what is left after the back-out: %v", have)
+	}
+}
+
+// The back-out cells: break-glass must have a working console after every step, in every state.
+func TestGradeL97BackOutCells(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	for _, st := range l97BackOutStages {
+		if c := gradeL97Cell(pasteObs("fo-"+st+"-up", true, true, 1), r); c.Outcome != "PASS" {
+			t.Fatalf("%s in at level 1: %+v", st, c)
+		}
+	}
+	if c := gradeL97Cell(pasteObs("fo-Bo3-up", false, true, -1), r); c.Outcome != "FAIL" {
+		t.Fatalf("locked out after the back-out: %+v", c)
+	}
+	refused := pasteObs("fo-Bo1-error", true, true, -1)
+	refused.CommandsRefused = true
+	if c := gradeL97Cell(refused, r); c.Outcome != "FAIL" {
+		t.Fatalf("commands refused: %+v", c)
+	}
+	if c := gradeL97Cell(pasteObs("fo-Bo2-stopped", true, true, -1), r); c.Outcome != l96NotMeasured {
+		t.Fatalf("level not read: %+v", c)
+	}
+	if !l97ArriveLocal("fo-Bo1-up") {
+		t.Fatal("the back-out leaves the local console login on: no record is needed")
+	}
+	// The row: a lock-out in the back-out is a FAIL, and no back-out cell at all is NOT MEASURED.
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("fo-Bo2-up")})
+	if g.Verdict != "FAIL" || g.Why != "fo-Bo2-up" {
+		t.Fatalf("back-out lock-out: %+v", g)
+	}
+	var none []l96Obs
+	for _, o := range bsCells("") {
+		if !strings.HasPrefix(o.ID, "fo-") {
+			none = append(none, o)
+		}
+	}
+	if g = gradeL97(l97Run{Platform: "iosxe", Cells: none}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_back_out_cell") {
+		t.Fatalf("no back-out cell: %+v", g)
+	}
+}
+
+// IOS XE's start state is read like EOS's: the console login list and its use are on `line con 0`, and none of the console
+// block's lines is.
+func TestL97XEStartState(t *testing.T) {
+	const s0 = "line con 0\r\n login authentication CONSOLE\r\n"
+	const login = "aaa authentication login CONSOLE local\r\n"
+	block := "aaa authorization console\r\naaa authorization exec CONSOLE local\r\n"
+	if ok, why := l97XEStartClean(s0 + login); !ok {
+		t.Fatalf("the shipped state: %s", why)
+	}
+	for name, raw := range map[string]string{
+		"login line off":       "line con 0\r\n",
+		"list off":             s0,
+		"a block line left":    s0 + login + block,
+		"a console line left":  s0 + login + "aaa authorization commands 15 CONSOLE local\r\n",
+		"an authorization use": "line con 0\r\n login authentication CONSOLE\r\n authorization exec CONSOLE\r\n" + login,
+		"no answer":            "",
+	} {
+		if ok, why := l97XEStartClean(raw); ok || why == "" {
+			t.Fatalf("%s: a dirty start state read as clean", name)
+		}
 	}
 }

@@ -63,6 +63,7 @@ func TestL97(t *testing.T) {
 
 func l97Cells(e *l88Env) {
 	x := newL96Env(e)
+	defer x.l97ReadBack() // registered first, so it runs after teardown
 	defer x.teardown()
 	stopCap := e.l.capture(e.t, l97CaptureName(x.sel))
 	e.n.capture(e.l.evidencePath)
@@ -299,6 +300,9 @@ func (x *l96Env) l97Arrive(id, lines, state, user, pw, who, missing string) l96O
 func (x *l96Env) l97Paste() []l96Obs {
 	var cells []l96Obs
 	x.recordRefusals = true
+	if !x.l97XEPreflight() {
+		return nil
+	}
 	if x.setLines("new"); x.halt != "" {
 		return nil
 	}
@@ -372,11 +376,13 @@ func (x *l96Env) l97Fresh() []l96Obs {
 		add(x.l97Arrive("f0-"+state, "fresh", state, breakglassUser, breakglassPassword, "breakglass", missing))
 	}
 	last := l97FreshStages[len(l97FreshStages)-1]
+	lastMissing := missing
 	for _, st := range l97FreshStages {
 		m := missing
 		if m == "" {
 			m = x.l97Apply(st)
 		}
+		lastMissing = m
 		for _, state := range all {
 			add(x.l97Arrive("fb-"+st+"-"+state, "fresh+"+st, state, breakglassUser, breakglassPassword, "breakglass", m))
 		}
@@ -386,11 +392,82 @@ func (x *l96Env) l97Fresh() []l96Obs {
 			}
 		}
 	}
-	if missing == "" {
+	if missing == "" && lastMissing == "" {
+		// The back-out the files publish, from the full install, one step at a time: it must leave the console login lines
+		// in place and break-glass in on the console after every step.
+		cells = append(cells, x.l97BackOut()...)
+	} else if missing == "" {
 		x.l97Revert(last)
 	}
 	x.l97FreshOn()
 	return cells
+}
+
+// l97BackOut takes the paste off in the order the files print, leaving the CONSOLE login list and `login authentication
+// CONSOLE` in place, and reads the device back after each step (fo-<step>-<state>: break-glass on the console). The
+// device ends as the earlier reference had it.
+func (x *l96Env) l97BackOut() []l96Obs {
+	var cells []l96Obs
+	all := []string{"stopped", "up", "error"}
+	for _, st := range l97BackOutStages {
+		missing := x.l97BackOutStep(st)
+		for _, state := range all {
+			o := x.l97Arrive("fo-"+st+"-"+state, "fresh+"+st, state, breakglassUser, breakglassPassword, "breakglass", missing)
+			x.logf("cell %s: session %v arrival %q level %d config %s commands_refused %v records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.CommandsRefused, o.Records, o.Missing)
+			cells = append(cells, o)
+		}
+	}
+	if x.halt == "" {
+		var raw string
+		err := x.admin(func(c *cliConn) error {
+			r, err := x.candidateReadback(c)
+			raw = r
+			return err
+		})
+		if err == nil {
+			if ok, why := l97XEStartClean(raw); ok {
+				x.candidate = "" // the device is as the earlier reference had it: teardown has no candidate to undo
+				x.n.fact("back-out: after the last step the device read back with the console login list and `login authentication CONSOLE` in place and none of the block's lines.")
+			} else {
+				x.undoBad = "back_out_not_clean"
+				x.n.fact("back-out: after the last step the device did not read back clean (" + why + "); teardown undoes what is left.")
+			}
+		}
+	}
+	return cells
+}
+
+// l97BackOutStep pushes one back-out step and reads back that its lines are gone.
+func (x *l96Env) l97BackOutStep(id string) (missing string) {
+	if x.halt != "" {
+		return x.halt
+	}
+	err := x.admin(func(c *cliConn) error {
+		from := len(c.transcript())
+		pushErr := x.push(c, l97BackOutLines(id)...)
+		x.warnings("back-out "+id, c.transcript(), from)
+		if pushErr != nil {
+			if strings.Contains(pushErr.Error(), "was refused") {
+				missing = "step_refused"
+				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
+				return nil
+			}
+			return pushErr
+		}
+		raw, err := x.candidateReadback(c)
+		if err != nil {
+			return err
+		}
+		if _, gone := l97Has(raw, l97BackOutDelta(id)); !gone {
+			missing = "stage_not_removed"
+		}
+		return nil
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", err)
+		return x.halt
+	}
+	return missing
 }
 
 // l97FreshOff takes the console's `login authentication CONSOLE` and the list off the device and reads them back as
@@ -775,4 +852,77 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if g.Verdict == l96NotMeasured {
 		x.t.Errorf("L97 is NOT MEASURED on %s: %s", x.sel, g.Why)
 	}
+}
+
+// l97XEPreflight reads IOS XE's start state as the EOS flow reads its enable secret: the console login lines are on the
+// device and none of the console block's lines is. A device left in another state by a killed run stops the run here.
+func (x *l96Env) l97XEPreflight() bool {
+	if x.halt != "" {
+		return false
+	}
+	x.curID = "n0"
+	var raw string
+	err := x.admin(func(c *cliConn) error {
+		r, err := x.candidateReadback(c)
+		raw = r
+		return err
+	})
+	if err != nil {
+		x.haltRun("admin_path_lost", fmt.Errorf("the start-state readback failed (its words are not kept)"))
+		return false
+	}
+	ok, why := l97XEStartClean(raw)
+	x.n.fact(fmt.Sprintf("n0: before any cell the device was read back: the console login list and `login authentication CONSOLE` are on it and none of the console block's lines is: %v%s.", ok, orWhy(why)))
+	if !ok {
+		x.haltRun("start_state_not_clean", fmt.Errorf("the device did not start as the earlier reference leaves it (%s): redeploy it", why))
+	}
+	return ok
+}
+
+// l97ReadBack runs after teardown and reads the device back, so the note says the device is restored only if it read
+// back so. A killed process skips it, which is fine: the device is destroyed after a run.
+func (x *l96Env) l97ReadBack() {
+	if x.halt != "" {
+		x.n.fact("teardown read-back: skipped, the run had stopped (" + x.halt + ").")
+		return
+	}
+	x.curID = "teardown"
+	if x.xe {
+		var raw string
+		err := x.admin(func(c *cliConn) error {
+			r, err := x.candidateReadback(c)
+			raw = r
+			return err
+		})
+		ok, why := false, "readback_failed"
+		if err == nil {
+			ok, why = l97XEStartClean(raw)
+		}
+		if !ok {
+			x.n.fact("teardown read-back: the device is NOT restored (" + why + "); redeploy it before the next run.")
+			x.t.Errorf("INVALID: L97 teardown read-back: the device is not restored (%s); redeploy it", why)
+			return
+		}
+		x.n.fact("teardown read-back: the console login list and `login authentication CONSOLE` are on the device and none of the console block's lines is: the device is restored.")
+		return
+	}
+	absent, why := x.l97ProveNoSecret()
+	var raw string
+	err := x.admin(func(c *cliConn) error {
+		r, err := x.candidateReadback(c)
+		raw = r
+		return err
+	})
+	clean := err == nil
+	for _, id := range []string{"EL", "EC", "EV", "ELG", "ELA"} {
+		if _, none := l96CandidatePresent(id, raw); !none {
+			clean = false
+		}
+	}
+	if !absent || !clean {
+		x.n.fact(fmt.Sprintf("teardown read-back: the device is NOT restored (enable secret absent: %v%s; console candidates gone: %v); redeploy it.", absent, orWhy(why), clean))
+		x.t.Errorf("INVALID: L97 teardown read-back: the device is not restored; redeploy it")
+		return
+	}
+	x.n.fact("teardown read-back: no enable secret or password line and none of the console candidates' lines are on the device: the device is restored.")
 }

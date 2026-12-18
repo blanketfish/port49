@@ -428,7 +428,10 @@ func gradeL97(r l97Run) l97Grade {
 				fails = append(fails, id)
 			}
 		case l96NotMeasured:
-			nms = append(nms, id+" ("+c.Why+")")
+			// The old order's cells are the evidence for the order, never the row's result (spec §15, L97).
+			if !strings.HasPrefix(id, "p-") {
+				nms = append(nms, id+" ("+c.Why+")")
+			}
 		}
 	}
 	switch {
@@ -449,11 +452,16 @@ func gradeL97(r l97Run) l97Grade {
 			// The old order alone says nothing about the order the files should ship in.
 			g.Verdict, g.Why = l96NotMeasured, "no_safer_order_cell"
 		}
+		if g.Verdict == "PASS" && slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "fb-") }) &&
+			!slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "fo-") }) {
+			// The back-out the files publish must have been run too.
+			g.Verdict, g.Why = l96NotMeasured, "no_back_out_cell"
+		}
 		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, "fb-") }) {
 			// A first install has neither login line: the order is not shown safe until it is measured there.
 			g.Verdict, g.Why = l96NotMeasured, "no_fresh_device_cell"
 		}
-		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-"); fresh != "" {
+		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-", "fo-"); fresh != "" {
 			g.Fresh = "fresh device (neither login line present; the login list, then the exec and command lists, then `line con 0` with its login line alone, then the rest of the block, then `aaa authorization console`): " + fresh
 			if plain := l97FreshPlain(r.Cells); plain != "" {
 				g.Fresh += ". " + plain
@@ -846,6 +854,63 @@ func l97FreshSet(id string) (set, undo []string) {
 	return nil, nil
 }
 
+// l97BackOutStages are the steps of the back-out the IOS XE files tell an operator to follow, from the full install:
+// `aaa authorization console` first, then the `line con 0` authorization lines, then the exec and command lists. It
+// leaves the CONSOLE login list and `login authentication CONSOLE` where the earlier reference had them: without them
+// the console login goes to port49 and is refused while port49d is up.
+var l97BackOutStages = []string{"Bo1", "Bo2", "Bo3"}
+
+// l97BackOutLines is the lines of one back-out step, exactly as the file prints them.
+func l97BackOutLines(id string) []string {
+	switch id {
+	case "Bo1":
+		return []string{"no aaa authorization console"}
+	case "Bo2":
+		return []string{"line con 0", " no authorization exec CONSOLE", " no authorization commands 1 CONSOLE",
+			" no authorization commands 7 CONSOLE", " no authorization commands 15 CONSOLE", "exit"}
+	case "Bo3":
+		return []string{"no aaa authorization commands 15 CONSOLE local", "no aaa authorization commands 7 CONSOLE local",
+			"no aaa authorization commands 1 CONSOLE local", "no aaa authorization exec CONSOLE local"}
+	}
+	return nil
+}
+
+// l97BackOutDelta is the lines a back-out step takes off, for reading the device back (trimmed, structure words out).
+func l97BackOutDelta(id string) []string {
+	switch id {
+	case "Bo1":
+		return []string{"aaa authorization console"}
+	case "Bo2":
+		return []string{"authorization exec CONSOLE", "authorization commands 1 CONSOLE", "authorization commands 7 CONSOLE", "authorization commands 15 CONSOLE"}
+	case "Bo3":
+		return []string{"aaa authorization exec CONSOLE local", "aaa authorization commands 1 CONSOLE local",
+			"aaa authorization commands 7 CONSOLE local", "aaa authorization commands 15 CONSOLE local"}
+	}
+	return nil
+}
+
+// l97XEStartClean reads an IOS XE device's start state from candidateReadback: the console login list and its use are
+// there, and none of the console block's other lines is. why names what is wrong.
+func l97XEStartClean(raw string) (ok bool, why string) {
+	if strings.TrimSpace(l96Clean(raw)) == "" {
+		return false, "no_answer"
+	}
+	if all, _ := l97Has(raw, []string{l97LoginList, strings.TrimSpace(l97LoginLine)}); !all {
+		return false, "console_login_lines_missing"
+	}
+	full, _ := l96CandidateLines("B")
+	var block []string
+	for _, l := range full {
+		if t := strings.TrimSpace(l); t != "line con 0" && t != "exit" {
+			block = append(block, t)
+		}
+	}
+	if _, none := l97Has(raw, block); !none {
+		return false, "console_block_lines_present"
+	}
+	return true, ""
+}
+
 // l97StepDown is the lines that take stage id off the one below it, and that stage's id ("" for none): the way back
 // out of the paste, last line first.
 func l97StepDown(id string) (lines []string, to string) {
@@ -973,7 +1038,7 @@ func l97FreshPlain(obs []l96Obs) string {
 // l97IsFreshCell is true for the fresh-device cells: f0-<state> (the device before the paste), fb-<stage>-<state>
 // (break-glass after a stage) and fl-<state> (the level-1 account after the last stage).
 func l97IsFreshCell(id string) bool {
-	for _, p := range []string{"f0-", "fb-", "fl-"} {
+	for _, p := range []string{"f0-", "fb-", "fl-", "fo-"} {
 		if strings.HasPrefix(id, p) {
 			return true
 		}
@@ -1023,6 +1088,20 @@ func gradeL97Fresh(o l96Obs, c l96Cell, r l97Run) l96Cell {
 	case strings.HasPrefix(o.ID, "fl-"):
 		o.ID = "bl-" + strings.TrimPrefix(o.ID, "fl-")
 		return gradeL97Console(o, c)
+	case strings.HasPrefix(o.ID, "fo-"):
+		// A step of the published back-out: break-glass must still have a working console.
+		works, known := l97FreshWorks(o)
+		switch {
+		case works:
+			c.Outcome, c.How = "PASS", "break-glass has a working console after this back-out step ("+words+")"
+		case !o.Session:
+			c.Outcome, c.How = "FAIL", "the console refused break-glass after this back-out step"
+		case o.CommandsRefused:
+			c.Outcome, c.How = "FAIL", "the session opened and every command is refused"
+		case !known:
+			return nm("level_not_read")
+		}
+		return c
 	}
 	// fb-<stage>-<state>
 	parts := strings.SplitN(strings.TrimPrefix(o.ID, "fb-"), "-", 2)
