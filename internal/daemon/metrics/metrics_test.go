@@ -203,14 +203,30 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 func TestCryptOpenFailuresReachesTheRegistry(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	m := New(reg)
-	m.CryptOpenFailures.WithLabelValues("token").Inc()
+	m.CryptOpenFailures.WithLabelValues("receipt").Inc()
 
 	n, err := testutil.GatherAndCount(reg, "port49_crypt_open_failures_total")
 	if err != nil {
 		t.Fatalf("GatherAndCount failed: %v", err)
 	}
-	if n != 1 {
-		t.Fatalf("port49_crypt_open_failures_total series in the registry = %d, want 1", n)
+	if n != 3 {
+		t.Fatalf("port49_crypt_open_failures_total series in the registry = %d, want 3: receipt, and the two that alert", n)
+	}
+}
+
+// The record kinds an alert reads exist at 0 from the first scrape: a series
+// that appears at 1 is no increase to Prometheus, and the first record that
+// does not open would raise nothing.
+func TestTheAlertedOpenFailuresStartAtZero(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	New(reg)
+	want := `# HELP port49_crypt_open_failures_total Stored records that would not decrypt, by record kind.
+# TYPE port49_crypt_open_failures_total counter
+port49_crypt_open_failures_total{record="context"} 0
+port49_crypt_open_failures_total{record="token"} 0
+`
+	if err := testutil.GatherAndCompare(reg, strings.NewReader(want), "port49_crypt_open_failures_total"); err != nil {
+		t.Fatal(err)
 	}
 }
 

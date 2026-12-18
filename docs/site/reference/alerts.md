@@ -179,7 +179,8 @@ took effect".
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
-`port49_crypt_store_key_unknown`, fix the key window (a mis-set `PORT49_ENC_V1`) before anything else.
+`port49_crypt_store_key_unknown` and `port49_crypt_context_open_failures`, compare `encryption.current` on every
+port49 process before you change a key (a mis-set `PORT49_ENC_V1` is one cause).
 
 **Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
 only up to `session.staleness_ceiling`. Don't alert on or probe `/readyz` for store health. Don't point a new
@@ -550,7 +551,7 @@ port49_devices_generic_platform > 0
 
 **Severity:** ticket. **For:** none.
 
-port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, set that key as `encryption.previous` and restart.
+port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, first compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change.
 
 ```promql
 increase(port49_context_refreshes_total{outcome="failed"}[10m]) > 0
@@ -746,21 +747,35 @@ port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 **Severity:** page. **For:** none.
 
-port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. Never give a new key an old key's id.
+This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare `encryption.current` on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in `PORT49_ENC_V1`, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id.
 
 ```promql
 port49_crypt_store_key_unknown == 1
 ```
 
-**Source:** port49d started on a store written under a key its encryption window does not hold: `port49_crypt_store_key_unknown` at 1
+**Source:** The store's current encryption key is one this port49d or port49-broker does not hold, at its start or changed while it runs: `port49_crypt_store_key_unknown` at 1
 
-**Why this threshold:** Records written under the missing key cannot open; fix the key and start again.
+**Why this threshold:** Sessions saved under the missing key are being refused. A key rotation done in order never raises it, and a store that does not answer leaves it as it was. A cleared page does not mean every session works. On port49d it clears by itself once the store's key is again one it holds, but sessions saved under the other key stay refused, and their users log in again. A broker that took over the store's upkeep without the key stays at 1 until that broker restarts; it may not be the one whose key was wrong. The page misses a process that already seals under a new key others lack, until a broker with that key takes over: `port49_crypt_context_open_failures` covers that.
+
+### port49_crypt_context_open_failures {#port49_crypt_context_open_failures}
+
+**Severity:** ticket. **For:** none.
+
+This port49 process could not decrypt the saved record of an open session, so port49d refuses that session's commands, and a broker cannot bring the session up to date. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
+
+```promql
+increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
+```
+
+**Source:** An open session's record that would not decrypt: any increase of `port49_crypt_open_failures_total{record="context"}`
+
+**Why this threshold:** A ticket and not a page, because one altered record raises it too, and so do sessions left under a key a rotation retired too early. Those last clear as the sessions end. Where another process seals under a key this one lacks, it keeps firing as those sessions are used, and it is the only alert until a broker with that key takes over the store's upkeep.
 
 ### port49_crypt_token_open_failures {#port49_crypt_token_open_failures}
 
 **Severity:** ticket. **For:** none.
 
-port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as `encryption.previous` again and restart, one replica at a time.
+port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as `encryption.previous` again on every process. Restart each process you change, one replica at a time.
 
 ```promql
 increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0

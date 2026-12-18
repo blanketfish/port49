@@ -1043,7 +1043,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		restored.pass(ctx, cfg.Stores.Session.Etcd.CallTimeout, sts.etcd.RestoreRead)
 		gctx, stopGuard := context.WithCancel(ctx)
 		guardDone := make(chan struct{})
-		go func() { defer close(guardDone); restored.keep(gctx, sts.etcd, cfg.Stores.Session.Etcd.CallTimeout) }()
+		kw := &keyWatch{proc: procOf(cfg), keys: keys, m: m, out: stderr, alarm: alarm}
+		go func() {
+			defer close(guardDone)
+			restored.keep(gctx, sts.etcd, cfg.Stores.Session.Etcd.CallTimeout, kw.saw)
+		}()
 		defer func() { stopGuard(); <-guardDone }()
 	}
 	// The broker's store: the minter, the session manager, the broker, the

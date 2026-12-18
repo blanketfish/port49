@@ -174,9 +174,9 @@ type Metrics struct {
 	// context feed down: the record does not follow other processes'
 	// logins, whatever LedgerPending says (pre-flight I11).
 	LedgerBehind prometheus.Gauge
-	// CryptStoreKeyUnknown is 1 when port49d started on a store last written
-	// under a current key its encryption window does not hold (plan 7d):
-	// records sealed under it will not open.
+	// CryptStoreKeyUnknown is 1 while the store's current key is one this
+	// process's encryption window does not hold, at a start (plan 7d) or
+	// changed since (#121): records sealed under it will not open.
 	CryptStoreKeyUnknown prometheus.Gauge
 	// StoreCertExpiry is each component's etcd client certificate's
 	// NotAfter, in Unix seconds (plan 7d; pre-flight I9), as
@@ -838,7 +838,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		LedgerBehind: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_ledger_behind",
 			Help: "1 while the ledger record's keeper runs with its context feed down: the record does not follow other processes' logins, whatever port49_ledger_pending says."}),
 		CryptStoreKeyUnknown: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_crypt_store_key_unknown",
-			Help: "1 when port49d started on a store last written under a current key its encryption window does not hold."}),
+			Help: "1 while the store's current encryption key is one this process does not hold, so it refuses sessions saved under that key; also 1 when a start could not read which key that is. A store that does not answer leaves it as it was."}),
 		StoreCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_client_cert_expiry_timestamp_seconds",
 			Help: "When each component's etcd client certificate expires, in Unix seconds."}, []string{"component"}),
@@ -1131,6 +1131,11 @@ func New(reg prometheus.Registerer) *Metrics {
 	// Nothing is known to differ until a read says so: a process with no
 	// runner to compare with (memory) reads 1.
 	m.PolicyBundleMatchesRunner.Set(1)
+	// The record kinds an alert reads: increase() sees no increase in a series
+	// that appears at 1, so the first failure would raise nothing.
+	for _, r := range []string{"context", "token"} {
+		m.CryptOpenFailures.WithLabelValues(r)
+	}
 	// Every issuance outcome exists at 0 from the first scrape.
 	for _, o := range []string{"issued", "refused", "unavailable"} {
 		m.CertificatesIssued.WithLabelValues(o)

@@ -145,9 +145,7 @@ func openStores(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// A run after a store gone shows the alarm a run before raised from
 	// its first scrape: the wait below is the outage, and a gauge at 0
 	// through it would resolve the alert (keyAlarm; re-review I-3).
-	if alarm.raised {
-		m.CryptStoreKeyUnknown.Set(1)
-	}
+	alarm.gauge(m)
 	rd.set(readyStore)
 	d, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, again, "the listeners stay closed")
 	if err != nil {
@@ -797,9 +795,9 @@ func unopenableSayer(prefix string, keys crypt.Keys, out io.Writer, now func() t
 				"corrupt, and is treated as unreadable\n", record, keyID)
 			return
 		}
-		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): a "+
-			"rotation retired that key while records it sealed were live; set encryption.previous to %q until they "+
-			"expire\n", record, keyID, window, keyID)
+		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): "+
+			"another port49 process has a key this one lacks, or a rotation retired that key while records it sealed "+
+			"were live. "+keyAdvice+"\n", record, keyID, window)
 	}
 }
 
@@ -824,37 +822,6 @@ func keyWindow(keys crypt.Keys) string {
 	return fmt.Sprintf("current %q, no previous", keys.Current.ID)
 }
 
-// keyAlarm is the start key check's memory for the process, kept across a
-// store gone as the ledger is (review m-1, m-4). A window once warned
-// keeps port49_crypt_store_key_unknown at 1 until port49d restarts: the
-// records sealed under the lost key are as live after this start writes
-// its own window over the store's, and a run after a store gone would
-// otherwise clear the alert with nothing fixed. The stored window last
-// said is not said again, through an outage's retries or a run after one.
-// One start uses it at a time.
-type keyAlarm struct {
-	raised bool
-	said   *storedWindow // nil before any is said
-}
-
-// storedWindow is a window the store held, as keyAlarm remembers it.
-type storedWindow struct {
-	undecodable       bool
-	current, previous string
-}
-
-func newKeyAlarm() *keyAlarm { return &keyAlarm{} }
-
-// warn raises the alarm for w and says it once per stored window.
-func (a *keyAlarm) warn(w storedWindow, say func()) {
-	a.raised = true
-	if a.said != nil && *a.said == w {
-		return
-	}
-	a.said = &w
-	say()
-}
-
 // checkSealKeys is the start's key check on etcd (Ruling 14): a store last
 // written under a current key this window lacks is said, and gauged, and
 // never refuses the start; then this window is recorded. A last window
@@ -863,7 +830,9 @@ func (a *keyAlarm) warn(w storedWindow, say func()) {
 // lockout of every start. Only an outage is returned, a call past bound
 // among them. alarm is the process's (keyAlarm). With write false it
 // writes nothing: port49d with no broker reads the record and warns, and
-// its role cannot write meta/ (plan 7e). Its lines are port49d's
+// its role cannot write meta/ (plan 7e). A record it can read again clears
+// the alarm there; one written over cannot (keyAlarm.overwrote). No record
+// at all leaves the alarm as it was. Its lines are port49d's
 // (checkSealKeysAs).
 func checkSealKeys(ctx context.Context, s *etcdstore.Store, keys crypt.Keys, m *metrics.Metrics, out io.Writer,
 	bound time.Duration, alarm *keyAlarm, write bool) error {
@@ -882,21 +851,23 @@ func checkSealKeysAs(ctx context.Context, proc string, s *etcdstore.Store, keys 
 	if err != nil && !undecodable {
 		return fmt.Errorf("store: reading the last start's key ids: %w", err)
 	}
-	held := !ok || last.Current == keys.Current.ID || keys.Previous != nil && last.Current == keys.Previous.ID
-	if undecodable {
+	switch {
+	case undecodable:
 		over := "; this start's are written over it"
 		if !write {
 			over = ""
 		}
-		alarm.warn(storedWindow{undecodable: true}, func() {
+		alarm.raise(storedKey{undecodable: true}, write, func() {
 			fmt.Fprintf(out, "%s: crypt: the last start's key ids are unreadable (meta/seal_keys does not "+
 				"decode), so records may be sealed under a key this %s does not hold (%s); any that are are "+
 				"denied store_unavailable, and %s says each key id as it meets one%s\n", proc, proc, keyWindow(keys),
 				proc, over)
 		})
-	} else if !held {
+	case ok && holds(keys, last.Current):
+		alarm.clear(func() {})
+	case ok:
 		id := crypt.LineKeyID(last.Current)
-		alarm.warn(storedWindow{current: last.Current, previous: last.Previous}, func() {
+		alarm.raise(storedKey{current: last.Current}, write, func() {
 			// Said before the start carries the policy into the kept contexts,
 			// which leaves every one under an unheld key unjudged, never
 			// revoked (refresh.go, ErrLeftUnderUnheldKey; spec, a start on
@@ -905,15 +876,11 @@ func checkSealKeysAs(ctx context.Context, proc string, s *etcdstore.Store, keys 
 			// every start on etcd, so none is named.
 			fmt.Fprintf(out, "%s: crypt: the store was last written by a port49 process whose current key is %q, "+
 				"which this configuration does not hold (%s); the live sessions sealed under %q cannot be read, "+
-				"and are denied store_unavailable until a start holds that key again; none is revoked for it: "+
-				"if %q was retired by mistake, set encryption.previous to %q and start %s again\n",
-				proc, id, keyWindow(keys), id, id, id, proc)
+				"and are denied store_unavailable until a start holds that key again; none is revoked for it. "+
+				keyAdvice+"\n", proc, id, keyWindow(keys), id)
 		})
 	}
-	m.CryptStoreKeyUnknown.Set(0)
-	if alarm.raised {
-		m.CryptStoreKeyUnknown.Set(1)
-	}
+	alarm.gauge(m)
 	if !write {
 		return nil
 	}

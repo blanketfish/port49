@@ -710,6 +710,54 @@ func TestARestoreReadSaysTheWitnessAndTheHeader(t *testing.T) {
 	}
 }
 
+// A restore read brings the store's key record with it, so a running port49d
+// sees the key change (#121). A record that is absent or does not decode is
+// none, and the restore half reads as before.
+func TestARestoreReadBringsTheKeyRecord(t *testing.T) {
+	ctx := context.Background()
+	s := onShared(t, time.Now)
+	if r, err := s.RestoreRead(ctx); err != nil || r.SealKeys != nil {
+		t.Fatalf("no record: %+v %v", r, err)
+	}
+	if err := s.PutSealKeys(ctx, SealKeys{Current: "enc2"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.RestoreRead(ctx); err != nil || r.SealKeys == nil || r.SealKeys.Current != "enc2" {
+		t.Fatalf("the record: %+v %v", r, err)
+	}
+	if _, err := s.ctx.Put(ctx, s.k.meta("seal_keys"), "not json"); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.RestoreRead(ctx); err != nil || r.SealKeys != nil || r.Header == 0 {
+		t.Fatalf("a record that does not decode: %+v %v", r, err)
+	}
+}
+
+// Taking the grant on meta/seal_keys away from a running port49d costs it the
+// key record alone: the restore read every login waits on still answers.
+func TestARestoreReadOutlivesTheKeyRecordsGrant(t *testing.T) {
+	const prefix = "/port49/"
+	srv := provisioned(t, prefix)
+	ctx := context.Background()
+	d, b := openAs(t, srv, "port49-daemon", prefix), openAs(t, srv, "port49-broker", prefix)
+	w, err := b.PutWitness(ctx, "broker-a", 0)
+	if err != nil || w == 0 {
+		t.Fatalf("%d %v", w, err)
+	}
+	if err := b.PutSealKeys(ctx, SealKeys{Current: "enc2"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := d.RestoreRead(ctx); err != nil || r.Witness != w || r.SealKeys == nil {
+		t.Fatalf("with the grant: %+v %v", r, err)
+	}
+	if _, err := srv.Client(t, "root").RoleRevokePermission(ctx, RoleDaemon, "/port49/v1/meta/seal_keys", ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := d.RestoreRead(ctx); err != nil || r.Witness != w || r.SealKeys != nil {
+		t.Fatalf("without the grant: %+v %v", r, err)
+	}
+}
+
 // ClusterID is the cluster's id from a read's header: the same through any
 // client of one cluster (plan 11a, R28).
 func TestClusterIDIsTheClusters(t *testing.T) {

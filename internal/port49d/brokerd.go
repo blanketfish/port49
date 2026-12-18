@@ -701,13 +701,16 @@ func runBroker(parent context.Context, cfgPath string) error {
 		openAtJudged(ctx, bs.raw, gate, brk.Policy, 4*cfg.Stores.Session.Etcd.CallTimeout, startGateEvery, stderr, owes)
 	}()
 	swapped := make(chan struct{}, 1)
+	alarm := newKeyAlarm()
+	kw := &keyWatch{proc: procOf(cfg), keys: keys, m: m, out: stderr, alarm: alarm}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		keepBundle(ctx, bs.raw, who, brk.Policy, cfg.Stores.Session.Etcd.HoldTTL, swapped, m, stderr)
+		keepBundle(ctx, bs.raw, who, brk.Policy, cfg.Stores.Session.Etcd.HoldTTL, swapped, m, stderr,
+			func(ctx context.Context) { kw.read(ctx, bs.raw) })
 	}()
 	rn := &runner{cfg: cfg, brk: brk, raw: bs.raw, st: bs.st, meta: bs.raw, ledger: ledger, keys: keys, m: m,
-		judge: make(chan *policy.Policy, 1), alarm: newKeyAlarm(), who: who, copy: marksCopy, marks: marks,
+		judge: make(chan *policy.Policy, 1), alarm: alarm, who: who, copy: marksCopy, marks: marks,
 		marksReloaded: make(chan struct{}, 1), witness: wit,
 		holdMints: gate.purge, standby: func() { standby.Store(true) },
 		tookOver: func(carried *policy.Policy) {
