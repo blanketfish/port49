@@ -357,7 +357,7 @@ func TestTheReplayCountsAsRecorded(t *testing.T) {
 			}
 			json.Unmarshal(a.Body, &recorded)
 			u, _ := url.Parse(a.Path)
-			got, _, err := c.restList(t.Context(), u.Query())
+			got, _, err := c.restListAt(t.Context(), u.Path, u.Query())
 			status := http.StatusOK
 			if bad, ok := err.(*statusErr); ok {
 				status = bad.status

@@ -262,7 +262,7 @@ func TestARenameAcrossPagesFailsAtThePage(t *testing.T) {
 
 func TestRestCountIsTheListsCount(t *testing.T) {
 	_, c, _ := replay(t, "nautobot-3", 120)
-	if n, err := c.restCount(context.Background()); err != nil || n != 120 {
+	if n, err := c.restCount(context.Background(), profiles[NetBox4]); err != nil || n != 120 {
 		t.Fatalf("%d %v", n, err)
 	}
 }

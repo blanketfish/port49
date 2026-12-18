@@ -69,6 +69,8 @@ type Profile struct {
 	tagFilter string
 	// locations is whether a device is in a tree of locations with types, read for location_type.<type>.
 	locations bool
+	// machines is whether the list is the virtual machines' (virtualMachines).
+	machines bool
 }
 
 // related is one object a device names and a token may be forbidden to view: its key in a device over GraphQL and
@@ -82,6 +84,16 @@ type related struct {
 	// lostOnly is a field REST can't count, that a device need not have: it is looked at only on a device that the
 	// last inventory published gives a value.
 	lostOnly bool
+	// path is where it sits in a device, if that isn't key. REST's list doesn't name it then: it is counted and no more.
+	path []string
+}
+
+// at is where r sits in a device over GraphQL.
+func (r related) at() []string {
+	if r.path != nil {
+		return r.path
+	}
+	return []string{r.key}
 }
 
 // eitherAddress is the key of a device's primary addresses taken together: empty is a device with neither.

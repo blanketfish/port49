@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 	"sync"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -24,6 +25,8 @@ type Config struct {
 	API      string
 	PageSize int
 	Mapping  Mapping
+	// VirtualMachines, set, reads the source's virtual machines too, with this filter in place of Mapping's.
+	VirtualMachines *Filter
 	// Log is where the source says what it found, once each: its release
 	// and profile, a rebuilt next, a fact it could not read.
 	Log io.Writer
@@ -57,6 +60,9 @@ type Source struct {
 	without map[string]string
 	// hadInterfaces is whether a read gave a kept device an interface address.
 	hadInterfaces bool
+	// machines reads the virtual machines, nil when nobody asked for them: the same source with their filter, and with
+	// what it has said and found kept apart.
+	machines *Source
 }
 
 // New is the source cfg describes. It reads the CA file once, so a missing
@@ -66,7 +72,13 @@ func New(cfg Config) (*Source, error) {
 	if err != nil {
 		return nil, fmt.Errorf("source %s: %w", cfg.Name, err)
 	}
-	return &Source{cfg: cfg, c: c, said: map[string]bool{}, saidDevice: map[string]bool{}}, nil
+	s := &Source{cfg: cfg, c: c, said: map[string]bool{}, saidDevice: map[string]bool{}}
+	if cfg.VirtualMachines != nil {
+		only := cfg
+		only.Mapping.Filter, only.VirtualMachines = *cfg.VirtualMachines, nil
+		s.machines = &Source{cfg: only, c: c, said: map[string]bool{}, saidDevice: map[string]bool{}}
+	}
+	return s, nil
 }
 
 func (s *Source) Name() string { return s.cfg.Name }
@@ -89,12 +101,10 @@ func (a Addresses) Wanted() string {
 	return onInterface
 }
 
-// listing is one read of the list: the devices kept, the profile read with,
-// and the name of every device the list gave, kept or not.
+// listing is one read of the source: the devices kept, and each list read.
 type listing struct {
 	inv   admission.Inventory
-	p     Profile
-	names map[string]bool
+	parts []part
 }
 
 // maxConfirm is the most absent names a read confirms one by one. Past it,
@@ -128,13 +138,13 @@ func (s *Source) Fetch(ctx context.Context) (admission.Inventory, error) {
 		if err != nil {
 			return admission.Inventory{}, err
 		}
-		absent := absentFrom(last, l.names)
+		absent := absentFrom(last, l)
 		if len(absent) > maxConfirm {
 			again, err := s.read(ctx)
 			if err != nil {
 				return admission.Inventory{}, err
 			}
-			if !sameNames(l.names, again.names) {
+			if !slices.EqualFunc(l.parts, again.parts, func(a, b part) bool { return maps.Equal(a.names, b.names) }) {
 				return admission.Inventory{}, fmt.Errorf("%d devices the last sync read are gone, and the list "+
 					"changed between two reads; the next sync reads it again", len(absent))
 			}
@@ -174,6 +184,9 @@ func (s *Source) ConfirmAgainst(names []string) {
 // published holds on TLS, whichever source they came from (spec §10, "A synced
 // device's transport"). The syncer gives them before each Fetch.
 func (s *Source) WasOnTLS(names map[string]bool) {
+	if s.machines != nil {
+		s.machines.WasOnTLS(names)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.onTLS = maps.Clone(names)
@@ -194,27 +207,19 @@ func (s *Source) accept(l listing) admission.Inventory {
 	return l.inv
 }
 
-// absentFrom is the names in last that names lacks, sorted.
-func absentFrom(last, names map[string]bool) []string {
+// absentFrom is the names in last that l may lack, sorted.
+func absentFrom(last map[string]bool, l listing) []string {
+	kept := make(map[string]bool, len(l.inv.Devices))
+	for _, d := range l.inv.Devices {
+		kept[d.Name] = true
+	}
 	var out []string
 	for _, name := range sortedKeys(last) {
-		if !names[name] {
+		if l.lacks(name, kept) {
 			out = append(out, name)
 		}
 	}
 	return out
-}
-
-func sameNames(a, b map[string]bool) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for name := range a {
-		if !b[name] {
-			return false
-		}
-	}
-	return true
 }
 
 // skipped is whether some device in absent is still there by name and kept
@@ -226,13 +231,18 @@ func sameNames(a, b map[string]bool) bool {
 func (s *Source) skipped(ctx context.Context, l listing, absent []string) (bool, error) {
 	b := newBudget()
 	for _, name := range absent {
-		devs, err := s.c.restNamed(ctx, l.p, name, b)
-		if err != nil {
-			return false, err
-		}
-		for _, raw := range devs {
-			if _, keep, _ := s.cfg.Mapping.device(l.p, "rest", raw); keep {
-				return true, nil
+		for _, in := range l.parts {
+			if in.names[name] {
+				continue
+			}
+			devs, err := s.c.restNamed(ctx, in.p, name, b)
+			if err != nil {
+				return false, err
+			}
+			for _, raw := range devs {
+				if _, keep, _ := in.src.cfg.Mapping.device(in.p, "rest", raw); keep {
+					return true, nil
+				}
 			}
 		}
 	}
@@ -260,22 +270,44 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	if api == "" || api == "auto" {
 		api = "graphql"
 	}
-	if err := s.cfg.Mapping.check(p, api); err != nil {
+	if err := s.check(p, api); err != nil {
 		return listing{}, err
 	}
+	l, err := s.readList(ctx, p, api)
+	if errors.Is(err, errNoGraphQL) && (s.cfg.API == "" || s.cfg.API == "auto") {
+		if cerr := s.check(p, "rest"); cerr != nil {
+			return listing{}, fmt.Errorf("GraphQL answered HTTP 404, and %w", cerr)
+		}
+		s.note("GraphQL answered HTTP 404, so the devices are read over REST; set api: rest to say so, or turn " +
+			"GraphQL on")
+		api = "rest"
+		l, err = s.readList(ctx, p, api)
+	}
+	if err == nil && s.machines != nil {
+		l, err = s.readMachines(ctx, p, api, l)
+	}
+	if err != nil {
+		return listing{}, err
+	}
+	s.show(v, p, api)
+	return l, nil
+}
+
+// check is whether p gives over api what the mapping reads, of devices and of the virtual machines if they are read.
+func (s *Source) check(p Profile, api string) error {
+	if err := s.cfg.Mapping.check(p, api); err != nil || s.machines == nil {
+		return err
+	}
+	return s.machines.cfg.Mapping.check(p.virtualMachines(), api)
+}
+
+// readList is one list of the source, p's, read over api and through the map.
+func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, error) {
 	var raws []map[string]any
+	var err error
 	if api == "graphql" {
 		raws, err = s.seen(ctx, p)
-		if errors.Is(err, errNoGraphQL) && (s.cfg.API == "" || s.cfg.API == "auto") {
-			if cerr := s.cfg.Mapping.check(p, "rest"); cerr != nil {
-				return listing{}, fmt.Errorf("GraphQL answered HTTP 404, and %w", cerr)
-			}
-			s.note("GraphQL answered HTTP 404, so the devices are read over REST; set api: rest to say so, or turn " +
-				"GraphQL on")
-			api = "rest"
-		}
-	}
-	if api == "rest" {
+	} else {
 		var rebuilt bool
 		raws, rebuilt, err = s.c.restDevices(ctx, p, s.cfg.PageSize)
 		if rebuilt {
@@ -289,8 +321,8 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	if err != nil {
 		return listing{}, err
 	}
-	s.show(v, p, api)
-	l := listing{p: p, names: make(map[string]bool, len(raws))}
+	names := make(map[string]bool, len(raws))
+	l := listing{parts: []part{{s, p, names}}}
 	m := s.cfg.Mapping
 	if m.places, err = s.places(ctx, p, api, raws); err != nil {
 		return listing{}, err
@@ -302,7 +334,7 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	filled := m.TransportField == ""
 	for _, raw := range raws {
 		if n, _ := raw["name"].(string); n != "" {
-			l.names[n] = true
+			names[n] = true
 		}
 		d, keep, notes := m.device(p, api, raw)
 		for _, n := range notes {
@@ -314,21 +346,21 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 		}
 	}
 	if !filled && len(l.inv.Devices) > 0 {
-		who := "Every device"
+		who := "Every " + p.kind().one
 		if m.defaultTransport() == admission.TransportTCP {
-			who = "A device that wasn't on TLS"
+			who = "A " + p.kind().one + " that wasn't on TLS"
 		}
-		s.note(fmt.Sprintf("no device has a value in %s. %s gets the source's transport, %s. If you filled it in, check "+
-			"the field's key", m.TransportField, who, m.defaultTransport()))
+		s.note(fmt.Sprintf("no %s has a value in %s. %s gets the source's transport, %s. If you filled it in, check "+
+			"the field's key", p.kind().one, m.TransportField, who, m.defaultTransport()))
 	}
 	// Pre-flight M14: a default path many installations leave empty
 	// (Nautobot's platform.network_driver) leaves every device out, one line
 	// each; say once where to look.
 	devs := l.inv.Devices
 	if noPlatform := len(devs) - withPlatform(devs); len(devs) > 0 && noPlatform*2 > len(devs) {
-		s.note(fmt.Sprintf("%d of %d device(s) give no %s, so they have no platform and are left out: map "+
+		s.note(fmt.Sprintf("%d of %d %s give no %s, so they have no platform and are left out: map "+
 			"platform to another path (map: {platform: ...}, e.g. platform.name or platform.slug)", noPlatform,
-			len(devs), s.cfg.Mapping.mapOf(p)["platform"]))
+			len(devs), p.kind().many, s.cfg.Mapping.mapOf(p)["platform"]))
 	}
 	return l, nil
 }
@@ -371,7 +403,7 @@ func withPlatform(devs []admission.Device) int {
 // which shortens the list and the after count alike — would otherwise drop
 // a live device. The next sync, or the debouncer's one more, reads it again.
 func (s *Source) graphql(ctx context.Context, p Profile, sel selection) ([]map[string]any, error) {
-	before, err := s.c.restCount(ctx)
+	before, err := s.c.restCount(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -379,14 +411,14 @@ func (s *Source) graphql(ctx context.Context, p Profile, sel selection) ([]map[s
 	if err != nil {
 		return nil, err
 	}
-	after, err := s.c.restCount(ctx)
+	after, err := s.c.restCount(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	if n := len(devs); n != before || before != after {
-		return nil, fmt.Errorf("GraphQL gave %d devices and REST counts %d before and %d after: a page was lost, "+
+		return nil, fmt.Errorf("GraphQL gave %d %s and REST counts %d before and %d after: a page was lost, "+
 			"a server capped the list, or the list changed during the sync; the next sync reads it again", n,
-			before, after)
+			p.kind().many, before, after)
 	}
 	return devs, nil
 }

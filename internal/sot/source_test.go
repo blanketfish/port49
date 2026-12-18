@@ -117,7 +117,7 @@ func TestAnEmptyPlatformPathIsPointedAt(t *testing.T) {
 	src, _, out = source(t, "nautobot-3", 3, "graphql", Mapping{Addresses: Addresses{Primary: true},
 		Map: map[string]string{"platform": "custom_fields.no_such_field"}})
 	src.Fetch(context.Background())
-	if !strings.Contains(out.String(), "3 of 3 device(s) give no custom_fields.no_such_field") {
+	if !strings.Contains(out.String(), "3 of 3 devices give no custom_fields.no_such_field") {
 		t.Fatalf("%s", out)
 	}
 }

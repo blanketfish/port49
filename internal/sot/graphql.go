@@ -103,23 +103,23 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 			return nil, err
 		}
 		if p.paging != pageNone && len(devs) > pageSize {
-			return nil, fmt.Errorf("GraphQL page %d gave %d devices for a page of %d: the release ignored the page "+
-				"size, so its paging cannot be trusted", page, len(devs), pageSize)
+			return nil, fmt.Errorf("GraphQL page %d gave %d %s for a page of %d: the release ignored the page "+
+				"size, so its paging cannot be trusted", page, len(devs), p.kind().many, pageSize)
 		}
 		if len(devs) > 0 {
 			k := keyOf(devs[0], "name")
 			if k != "" && k == first {
-				return nil, fmt.Errorf("GraphQL page %d began with the device page %d began with (name %s): the "+
-					"release ignored the offset, so its paging cannot be trusted", page, page-1, printable(k))
+				return nil, fmt.Errorf("GraphQL page %d began with the %s page %d began with (name %s): the "+
+					"release ignored the offset, so its paging cannot be trusted", page, p.kind().one, page-1, printable(k))
 			}
 			first = k
 		}
-		if err := seen.add(devs, "id", "GraphQL", "device"); err != nil {
+		if err := seen.add(devs, "id", "GraphQL", p.kind().one); err != nil {
 			return nil, err
 		}
 		out = append(out, devs...)
 		if len(out) > maxDevices {
-			return nil, fmt.Errorf("GraphQL gave more than %d devices", maxDevices)
+			return nil, fmt.Errorf("GraphQL gave more than %d %s", maxDevices, p.kind().many)
 		}
 		if p.paging == pageNone || len(devs) < pageSize {
 			return out, nil
@@ -226,15 +226,15 @@ func (p Profile) graphqlPage(a answer, u *url.URL) ([]map[string]any, error) {
 
 // restCount is the device count REST gives: GET /api/dcim/devices/?limit=1,
 // its count (L27, L30: count/next/previous/results on every release).
-func (c *client) restCount(ctx context.Context) (int, error) {
+func (c *client) restCount(ctx context.Context, p Profile) (int, error) {
 	var page struct {
 		Count *int `json:"count"`
 	}
-	if err := c.getJSON(ctx, c.at("/api/dcim/devices/", url.Values{"limit": {"1"}}), &page); err != nil {
+	if err := c.getJSON(ctx, c.at(p.kind().path, url.Values{"limit": {"1"}}), &page); err != nil {
 		return 0, err
 	}
 	if page.Count == nil || *page.Count < 0 {
-		return 0, errors.New("GET /api/dcim/devices/ gives no count")
+		return 0, fmt.Errorf("GET %s gives no count", p.kind().path)
 	}
 	return *page.Count, nil
 }

@@ -41,6 +41,8 @@ type SourceConfig struct {
 	PageSize                  int
 	Token, WebhookSecret      sot.Secret
 	Mapping                   sot.Mapping
+	// VirtualMachines is the filter the source's virtual machines are read with, nil for none read.
+	VirtualMachines *sot.Filter
 }
 
 // Config is port49-inventory.yaml. Every path is read at start; nothing in
@@ -94,6 +96,7 @@ type sourceYAML struct {
 	API              string            `yaml:"api"`
 	PageSize         int               `yaml:"page_size"`
 	Filter           *filterYAML       `yaml:"filter"`
+	VirtualMachines  *machinesYAML     `yaml:"virtual_machines"`
 	Map              map[string]string `yaml:"map"`
 	Addresses        *addressesYAML    `yaml:"addresses"`
 	PlatformAliases  map[string]string `yaml:"platform_aliases"`
@@ -105,6 +108,11 @@ type filterYAML struct {
 	Status       *stringList `yaml:"status"`
 	Tags         []string    `yaml:"tags"`
 	HasPrimaryIP bool        `yaml:"has_primary_ip"`
+}
+
+// machinesYAML is virtual_machines:. A source reads them only if the key is written.
+type machinesYAML struct {
+	Filter *filterYAML `yaml:"filter"`
 }
 
 type addressesYAML struct {
@@ -181,6 +189,17 @@ func decodeFile(raw []byte, path string) (fileConfig, error) {
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && err != io.EOF {
 		return f, fmt.Errorf("port49-inventory: %s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
+	}
+	// virtual_machines: with nothing after it reads as if it weren't there, and whoever wrote it wants them read.
+	var keys struct {
+		Sync []map[string]yaml.Node `yaml:"sync"`
+	}
+	if yaml.Unmarshal(raw, &keys) == nil && len(keys.Sync) == len(f.Sync) {
+		for i := range f.Sync {
+			if _, ok := keys.Sync[i]["virtual_machines"]; ok && f.Sync[i].VirtualMachines == nil {
+				f.Sync[i].VirtualMachines = &machinesYAML{}
+			}
+		}
 	}
 	// A second document after --- would be ignored silently: refused, in
 	// fixed text, so none of it is echoed.
@@ -312,9 +331,9 @@ func Load(path string) (Config, error) {
 			}
 			if s.URL != "" || s.CAFile != "" || s.TokenSecretRef != "" || s.WebhookSecretRef != "" || s.Profile != "" ||
 				s.API != "" || s.PageSize != 0 || s.Filter != nil || s.Map != nil || s.Addresses != nil ||
-				s.PlatformAliases != nil {
+				s.PlatformAliases != nil || s.VirtualMachines != nil {
 				return Config{}, fmt.Errorf("port49-inventory: sync[%d] (%s): url, ca_file, token_secret_ref, "+
-					"webhook_secret_ref, profile, api, page_size, filter, map, addresses and platform_aliases are for "+
+					"webhook_secret_ref, profile, api, page_size, filter, virtual_machines, map, addresses and platform_aliases are for "+
 					"netbox and nautobot sources", i, s.Name)
 			}
 			if s.Transport != "" || s.TransportField != "" {
@@ -438,6 +457,31 @@ func newlineHint(ref secretref.Ref) string {
 	return ""
 }
 
+// filterOf is f, the filter under key, with the statuses kept by default.
+func filterOf(f filterYAML, key string) (sot.Filter, error) {
+	out := sot.Filter{Status: []string{"active"}, Tags: f.Tags, HasPrimaryIP: f.HasPrimaryIP}
+	if f.Status != nil {
+		// Empty would keep every status, decommissioned and planned
+		// included: whoever wants that lists them.
+		if len(*f.Status) == 0 {
+			return out, fmt.Errorf("%s.status is empty; name the statuses kept", key)
+		}
+		out.Status = nil
+		for j, st := range *f.Status {
+			if st = strings.ToLower(st); !statusShape.MatchString(st) {
+				return out, fmt.Errorf("%s.status[%d] is not a status name", key, j)
+			}
+			out.Status = append(out.Status, st)
+		}
+	}
+	for j, tag := range f.Tags {
+		if !bundle.TextOK(tag) || tag == "" {
+			return out, fmt.Errorf("%s.tags[%d] is not a tag", key, j)
+		}
+	}
+	return out, nil
+}
+
 // sotSource is a netbox or nautobot entry's connection, secrets and mapping,
 // with decision 31's defaults: api auto, page_size 500, filter status
 // [active], addresses primary. An error names the key at fault; a value is
@@ -489,27 +533,21 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		return fail("page_size must be between 1 and 1000")
 	}
 	m := sot.Mapping{Filter: sot.Filter{Status: []string{"active"}}, Addresses: sot.Addresses{Primary: true}}
-	if f := s.Filter; f != nil {
-		if f.Status != nil {
-			// Empty would keep every status, decommissioned and planned
-			// included: whoever wants that lists them.
-			if len(*f.Status) == 0 {
-				return fail("filter.status is empty; name the statuses kept")
-			}
-			m.Filter.Status = nil
-			for j, st := range *f.Status {
-				if st = strings.ToLower(st); !statusShape.MatchString(st) {
-					return fail("filter.status[%d] is not a status name", j)
-				}
-				m.Filter.Status = append(m.Filter.Status, st)
-			}
+	if s.Filter != nil {
+		if m.Filter, err = filterOf(*s.Filter, "filter"); err != nil {
+			return fail("%s", err)
 		}
-		for j, tag := range f.Tags {
-			if !bundle.TextOK(tag) || tag == "" {
-				return fail("filter.tags[%d] is not a tag", j)
-			}
+	}
+	if v := s.VirtualMachines; v != nil {
+		// Every device there is has its place in port49, and most virtual machines don't, so the tags are written down.
+		if v.Filter == nil || v.Filter.Tags == nil {
+			return fail("virtual_machines needs filter.tags: the tags a virtual machine must have, or [] to read every one")
 		}
-		m.Filter.Tags, m.Filter.HasPrimaryIP = f.Tags, f.HasPrimaryIP
+		f, err := filterOf(*v.Filter, "virtual_machines.filter")
+		if err != nil {
+			return fail("%s", err)
+		}
+		c.VirtualMachines = &f
 	}
 	if s.Map != nil {
 		if _, ok := s.Map["platform"]; !ok {

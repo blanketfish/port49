@@ -85,6 +85,10 @@ func (m Mapping) check(p Profile, api string) error {
 				strings.Join(p.paths(), ", "))
 		}
 		if f.over(api) == nil {
+			if p.machines {
+				return fmt.Errorf("map.%s: %s is not read over REST for virtual machines on profile %s; read GraphQL, or map "+
+					"location_type.<type>", attr, path, p.Name)
+			}
 			return fmt.Errorf("map.%s: %s is not read over REST on profile %s; read GraphQL, or map another path",
 				attr, path, p.Name)
 		}
@@ -169,6 +173,9 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 		label = "with an unusable name"
 		if id := keyOf(raw, "id"); idShape.MatchString(id) {
 			d.SourceID = id
+			if p.machines {
+				d.SourceID += " (virtual machine)" // NetBox numbers devices and virtual machines both from 1
+			}
 		}
 	}
 	if !m.keeps(p, api, raw) {
@@ -184,7 +191,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 		}
 		a, err := addrOf(s)
 		if err != nil {
-			notes = append(notes, fmt.Sprintf("device %s: %s %v; it is left out of the device's addresses", label,
+			notes = append(notes, fmt.Sprintf(p.kind().one+" %s: %s %v; it is left out of the device's addresses", label,
 				where, err))
 			return
 		}
@@ -236,11 +243,11 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 			cv, present := asMap(lookup(raw, p.customFields.over(api)))[key]
 			var ok bool
 			if v, ok = scalar(cv); present && cv != nil && !ok {
-				notes = append(notes, fmt.Sprintf("device %s: custom field %s is not a string, number or boolean; "+
+				notes = append(notes, fmt.Sprintf(p.kind().one+" %s: custom field %s is not a string, number or boolean; "+
 					"attribute %s is left unset", label, key, attr))
 			}
 		case m.places[path] != nil:
-			v = m.places[path][keyOf(asMap(raw["location"]), "id")]
+			v = m.places[path][p.ownLocation(raw)]
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))
 		}
@@ -258,7 +265,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	}
 	if m.TransportField == "" && m.Transport == "" && m.onTLS[name] {
 		d.Transport = admission.TransportTLSUnconfirmed
-		notes = append(notes, fmt.Sprintf("device %s was on TLS, and its source in port49-inventory.yaml has no transport "+
+		notes = append(notes, fmt.Sprintf(p.kind().one+" %s was on TLS, and its source in port49-inventory.yaml has no transport "+
 			"or transport_field now, so port49d will refuse it once this is published: put those lines back as they "+
 			"were, and restart port49-inventory. Don't guess: transport: tcp would move every device of the source to the "+
 			"shared key, and transport: tls would move every one to TLS", label))
@@ -266,7 +273,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	if m.TransportField != "" {
 		var note string
 		if d.Transport, note = m.transport(name, m.transportValue(p, api, raw)); note != "" {
-			notes = append(notes, fmt.Sprintf("device %s %s", label, note))
+			notes = append(notes, fmt.Sprintf(p.kind().one+" %s %s", label, note))
 		}
 	}
 	return d, true, notes

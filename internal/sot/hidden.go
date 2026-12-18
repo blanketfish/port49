@@ -66,7 +66,7 @@ func (m Mapping) inUse(p Profile) []wanted {
 			if mp[attr] == "status" {
 				path = p.status.graphql
 			}
-			if len(path) > 1 && path[0] == r.key {
+			if at := r.at(); len(path) > len(at) && slices.Equal(path[:len(at)], at) {
 				w.attrs = append(w.attrs, attr)
 			}
 		}
@@ -87,6 +87,9 @@ func (w wanted) none(p Profile, raw map[string]any) bool {
 	if w.tag != "" {
 		return !carriesTag(p, raw, w.tag)
 	}
+	if at := w.at(); len(at) > 1 && lookup(raw, at[:len(at)-1]) == nil {
+		return false // what it is in is empty or hidden itself, and that is looked at on its own
+	}
 	return !w.gives(raw)
 }
 
@@ -95,7 +98,7 @@ func (w wanted) gives(raw map[string]any) bool {
 	if w.key == eitherAddress {
 		return raw["primary_ip4"] != nil || raw["primary_ip6"] != nil
 	}
-	return raw[w.key] != nil
+	return lookup(raw, w.at()) != nil
 }
 
 // had is whether the published device d had a value from w.
@@ -151,6 +154,9 @@ func (s *Source) LastPublished(devices []admission.Device) {
 	byName := make(map[string]admission.Device, len(devices))
 	for _, d := range devices {
 		byName[d.Name] = d
+	}
+	if s.machines != nil {
+		s.machines.LastPublished(devices)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -313,11 +319,11 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 }
 
 // noSuchTag is a tag of filter.tags that the source doesn't have at all.
-type noSuchTag struct{ product, tag string }
+type noSuchTag struct{ product, tag, key string }
 
 func (e *noSuchTag) Error() string {
-	return fmt.Sprintf("filter.tags has %s, and %s has no such tag, so no device could be kept: correct the tag in "+
-		"port49-inventory.yaml and restart port49-inventory, or create it in %[2]s", strconv.Quote(e.tag), e.product)
+	return fmt.Sprintf("%s has %s, and %s has no such tag, so nothing could be kept: correct the tag in "+
+		"port49-inventory.yaml and restart port49-inventory, or create it in %[3]s", e.key, strconv.Quote(e.tag), e.product)
 }
 
 // look is whether the token is kept from seeing w on a device in raws, and which: none found and no error is a field
@@ -340,10 +346,10 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		if len(nulls) < len(in) {
 			return f, false, nil
 		}
-		f.n, f.devices, err = s.c.restList(ctx, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
+		f.n, f.devices, err = s.c.restListAt(ctx, p.kind().path, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
 		var bad *statusErr
 		if errors.As(err, &bad) && bad.status == http.StatusBadRequest {
-			err = &noSuchTag{productName(p.Product), w.tag}
+			err = &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags"}
 		}
 		return f, false, err
 	}
@@ -352,10 +358,15 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 	n := 0
 	counted := w.empty == ""
 	if !counted {
-		if got, cerr := s.countNone(ctx, p, w, raws); cerr == nil {
+		got, cerr := s.countNone(ctx, p, w, raws)
+		if cerr == nil {
 			if n, counted = got, true; n == len(nulls) {
 				return f, false, nil
 			}
+		}
+		if w.path != nil {
+			// The list doesn't name it, so no device can be found: the counts alone tell.
+			return f, cerr == nil && len(nulls) > n, cerr
 		}
 	}
 	// The devices that had a value first, then the new ones, then the rest.
@@ -367,7 +378,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 				q.Add("id", id)
 			}
 		}
-		_, devs, err := s.c.restList(ctx, q)
+		_, devs, err := s.c.restListAt(ctx, p.kind().path, q)
 		if err != nil {
 			late := errors.Is(ctx.Err(), context.DeadlineExceeded)
 			if late && w.empty != "" && counted && len(nulls) > n {
@@ -425,7 +436,7 @@ func (s *Source) countNone(ctx context.Context, p Profile, w wanted, raws []map[
 			q["status"] = spelled(p, f.Status, raws)
 		}
 	}
-	n, _, err := s.c.restList(ctx, q)
+	n, _, err := s.c.restListAt(ctx, p.kind().path, q)
 	return n, err
 }
 
@@ -457,21 +468,22 @@ func (s *Source) unchecked(p Profile, w wanted, raws []map[string]any, cause err
 	end := fmt.Sprintf("port49 could not check whether the token may see it: %s. This sync changed nothing, and the next "+
 		"one tries again", cause)
 	if len(lost) > 0 {
-		return fmt.Errorf("the %s of %s is gone, and %s", w.label, devicesText(lost, len(lost)), end)
+		return fmt.Errorf("the %s of %s is gone, and %s", w.label, devicesText(p, lost, len(lost)), end)
 	}
 	kept := s.kept(p, raws)
 	all := len(kept) > 0 && len(without(p, w, kept)) == len(kept)
 	if all && slices.Contains(w.attrs, "platform") {
-		return fmt.Errorf("no device has a platform, and %s", end)
+		return fmt.Errorf("no %s has a platform, and %s", p.kind().one, end)
 	}
 	if all && strings.HasPrefix(w.key, "primary_ip") && !slices.ContainsFunc(kept, func(raw map[string]any) bool {
 		a, b := primary(raw)
 		return a != "" || b != "" || hasInterfaceAddress(raw)
 	}) {
-		return fmt.Errorf("no device has an address, and %s", end)
+		return fmt.Errorf("no %s has an address, and %s", p.kind().one, end)
 	}
-	s.noteAs("unchecked "+w.label, fmt.Sprintf("port49 could not check whether the token may see the %s of every device: "+
-		"%s. If a device has one in %s and none in port49, give the token's user view permission on %s", w.label, cause,
+	s.noteAs("unchecked "+w.label, fmt.Sprintf("port49 could not check whether the token may see the %s of every %s: "+
+		"%s. If a %[2]s has one in %[4]s and none in port49, give the token's user view permission on %[5]s", w.label,
+		p.kind().one, cause,
 		productName(p.Product), w.permission))
 	return nil
 }
@@ -512,18 +524,18 @@ func (s *Source) interfaces(ctx context.Context, p Profile, raws []map[string]an
 	}
 	ctx, cancel := checkContext(ctx)
 	defer cancel()
-	r, path := related{key: "interfaces", label: "interfaces", permission: "dcim.interface"}, "/api/dcim/interfaces/"
+	r, path := related{key: "interfaces", label: "interfaces", permission: p.kind().interfacePermission}, p.kind().interfaces
 	if slices.ContainsFunc(kept, func(raw map[string]any) bool { return len(list(raw["interfaces"])) > 0 }) {
 		r, path = related{key: "interfaces", label: "interface addresses", permission: "ipam.ipaddress"}, "/api/ipam/ip-addresses/"
 	}
 	f := &hiddenField{wanted: wanted{related: r}}
-	if p.Product == "netbox" && r.permission == "dcim.interface" {
+	if p.Product == "netbox" && r.label == "interfaces" {
 		// NetBox's REST device counts its interfaces, whatever the token may see (L99).
 		q := url.Values{"limit": {strconv.Itoa(p.idsPerRequest)}}
 		for _, raw := range kept[:min(len(kept), p.idsPerRequest)] {
 			q.Add("id", keyOf(raw, "id"))
 		}
-		if _, devs, err := s.c.restList(ctx, q); err == nil {
+		if _, devs, err := s.c.restListAt(ctx, p.kind().path, q); err == nil {
 			for _, d := range devs {
 				if n, _ := strconv.Atoi(keyOf(d, "interface_count")); n > 0 {
 					f.devices = append(f.devices, d)
@@ -541,22 +553,22 @@ func (s *Source) interfaces(ctx context.Context, p Profile, raws []map[string]an
 		return f, nil
 	case err == nil && n == 0:
 		if lost, restart := s.allLost(p, kept); lost {
-			text := fmt.Sprintf("no device has any %s now, and some had before. %s lists none to this token, so port49 can't "+
+			text := fmt.Sprintf("no %s has any %s now, and some had before. %s lists none to this token, so port49 can't "+
 				"tell whether they were removed or the token may no longer see them. If port49 went on, logins from these "+
-				"addresses would be refused, so this sync changed nothing. A device removed from %[2]s also stays in port49 "+
-				"until this is fixed. Give the token's user view permission on %[3]s", r.label, productName(p.Product), r.permission)
+				"addresses would be refused, so this sync changed nothing. A device removed from %[3]s also stays in port49 "+
+				"until this is fixed. Give the token's user view permission on %[4]s", p.kind().one, r.label, productName(p.Product), r.permission)
 			if restart {
 				text += ". If they were removed on purpose, restart port49-inventory, and it goes on without them"
 			}
 			return nil, errors.New(text)
 		}
-		s.noteAs("can't tell "+r.label, fmt.Sprintf("no device has any %s, and %s lists none to this token. port49 can't tell "+
+		s.noteAs("can't tell "+r.label, fmt.Sprintf("no %s has any %s, and %s lists none to this token. port49 can't tell "+
 			"whether there are none yet or the token may not see them: if there are some, give the token's user view "+
-			"permission on %s", r.label, productName(p.Product), r.permission))
+			"permission on %s", p.kind().one, r.label, productName(p.Product), r.permission))
 	case err != nil:
 		if !slices.ContainsFunc(kept, func(raw map[string]any) bool { a, b := primary(raw); return a != "" || b != "" }) {
-			return nil, fmt.Errorf("no device has an address, and port49 could not check whether the token may see the %s: "+
-				"%w. This sync changed nothing, and the next one tries again", r.label, err)
+			return nil, fmt.Errorf("no %s has an address, and port49 could not check whether the token may see the %s: "+
+				"%w. This sync changed nothing, and the next one tries again", p.kind().one, r.label, err)
 		}
 		s.noteAs("unchecked "+r.label, fmt.Sprintf("port49 could not check whether the token may see the %s: %s", r.label, err))
 	}
@@ -571,6 +583,9 @@ func (s *Source) hiddenAtDepth(p Profile, raws []map[string]any) error {
 	}
 	var found []hiddenField
 	for _, w := range s.cfg.Mapping.inUse(p) {
+		if w.path != nil {
+			continue // REST gives only its id, seen or not
+		}
 		f := hiddenField{wanted: w}
 		for _, raw := range raws {
 			hidden := false
@@ -618,7 +633,7 @@ func (s *Source) stillStuck(ctx context.Context, p Profile) error {
 	if at.w.tag != "" {
 		q.Set(p.tagFilter, at.w.tag)
 	}
-	if _, devs, err := s.c.restList(ctx, q); err != nil || len(devs) != 1 || !at.w.gives(devs[0]) {
+	if _, devs, err := s.c.restListAt(ctx, p.kind().path, q); err != nil || len(devs) != 1 || !at.w.gives(devs[0]) {
 		return nil
 	}
 	s.mu.Lock()
@@ -637,13 +652,13 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 		case len(f.devices) == 0 && f.n == 0:
 			what = append(what, "the "+f.label)
 		case len(f.devices) == 0:
-			what = append(what, fmt.Sprintf("the %s of %s, and port49 could not find out which", f.label, plural(f.n)))
+			what = append(what, fmt.Sprintf("the %s of %s, and port49 could not find out which", f.label, p.count(f.n)))
 		case f.n == 0:
-			what = append(what, fmt.Sprintf("the %s of %s and maybe others", f.label, namesOf(f.devices)))
+			what = append(what, fmt.Sprintf("the %s of %s and maybe others", f.label, namesOf(p, f.devices)))
 		default:
-			what = append(what, fmt.Sprintf("the %s of %s", f.label, devicesText(f.devices, f.n)))
+			what = append(what, fmt.Sprintf("the %s of %s", f.label, devicesText(p, f.devices, f.n)))
 		}
-		if e := f.effect(); e == "" {
+		if e := f.effect(p); e == "" {
 			scopes = append(scopes, f.attrs...)
 		} else if !slices.Contains(effects, e) {
 			effects = append(effects, e)
@@ -673,10 +688,10 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 	case wayOut && len(served) > 0:
 		text += fmt.Sprintf(". port49 serves %d of them now, so don't take them out with this source's filter", len(served))
 	case wayOut:
-		text += ". If you can't do that now, keep these devices out with this source's filter, for example by status"
+		text += ". If you can't do that now, keep these " + p.kind().many + " out with this source's filter, for example by status"
 	}
 	err := &hiddenError{text}
-	if len(found) == 1 && len(found[0].devices) > 0 && found[0].key != "interfaces" && raws != nil {
+	if !p.machines && len(found) == 1 && len(found[0].devices) > 0 && found[0].key != "interfaces" && raws != nil {
 		if id := keyOf(found[0].devices[0], "id"); idShape.MatchString(id) {
 			s.mu.Lock()
 			s.stuckOn = &stuck{w: found[0].wanted, id: id, err: err}
@@ -687,44 +702,37 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 }
 
 // effect is what publishing without f would do, "" for an attribute that only a policy's scopes read.
-func (f hiddenField) effect() string {
+func (f hiddenField) effect(p Profile) string {
 	switch {
 	case f.byFilter:
-		return "the filter would remove these devices"
+		return "the filter would remove these " + p.kind().many
 	case f.key == "interfaces" || strings.HasPrefix(f.key, "primary_ip"):
 		return "logins from these addresses would be refused"
 	case slices.Contains(f.attrs, "platform"):
-		return "it could not serve these devices"
+		return "it could not serve these " + p.kind().many
 	}
 	return ""
 }
 
 // devicesText is n devices with the first three names in devs: "412 devices (leaf-01, leaf-02, leaf-03 and 409 more)".
-func devicesText(devs []map[string]any, n int) string {
+func devicesText(p Profile, devs []map[string]any, n int) string {
 	names := safeNames(devs)
 	if len(names) == 0 {
-		return plural(n)
+		return p.count(n)
 	}
 	shown := names[:min(len(names), 3)]
 	text := strings.Join(shown, ", ")
 	if more := n - len(shown); more > 0 {
 		text += fmt.Sprintf(" and %d more", more)
 	}
-	return plural(n) + " (" + text + ")"
+	return p.count(n) + " (" + text + ")"
 }
 
-func namesOf(devs []map[string]any) string {
+func namesOf(p Profile, devs []map[string]any) string {
 	if names := safeNames(devs); len(names) > 0 {
 		return strings.Join(names[:min(len(names), 3)], ", ")
 	}
-	return "one device"
-}
-
-func plural(n int) string {
-	if n == 1 {
-		return "1 device"
-	}
-	return fmt.Sprintf("%d devices", n)
+	return "one " + p.kind().one
 }
 
 // safeNames is the names in devs a line can show, sorted.
@@ -738,11 +746,7 @@ func safeNames(devs []map[string]any) []string {
 	return slices.Sorted(maps.Keys(names))
 }
 
-// restList is the devices REST gives for q, and its count. Never paged: q asks for as many as it wants.
-func (c *client) restList(ctx context.Context, q url.Values) (int, []map[string]any, error) {
-	return c.restListAt(ctx, "/api/dcim/devices/", q)
-}
-
+// restListAt is what the REST list at path gives for q, and its count. Never paged: q asks for as many as it wants.
 func (c *client) restListAt(ctx context.Context, path string, q url.Values) (int, []map[string]any, error) {
 	var page struct {
 		Count   *int             `json:"count"`
