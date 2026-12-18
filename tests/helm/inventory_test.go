@@ -255,6 +255,7 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		"no certificate":    {on(map[string]any{"tls": map[string]any{"existingSecret": ""}}), "inventoryService.tls.existingSecret"},
 		"no public key":     {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
 		"the private key":   {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
+		"both keys":         {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
 		"a path":            {on(map[string]any{"previousSigningPublicKey": "signing.pub"}), "inventoryService.previousSigningPublicKey isn't a public key"},
 		"a file beside it":  {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"the broker's file": {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
