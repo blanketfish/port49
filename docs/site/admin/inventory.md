@@ -99,7 +99,8 @@ the previous inventory serving and raises [port49_inventory_file_refused](../ref
 `port49-inventory` reads one or more sources, checks the result against the policy and publishes a bundle signed with an
 Ed25519 key. port49d polls it (`inventory.service.poll_interval`, 30 seconds by default), verifies every bundle against
 `inventory.service.verify_key_files` and applies one only when it is newer than the one in force. The service speaks
-mutual TLS. `readers` may fetch the bundle and `syncers` may also start a sync. Their names are exact: `user:<email>` in
+mutual TLS. `readers` may fetch the bundle. `syncers` may also start a sync and
+[allow a held change of a key or transport](#held-changes), so check which automation accounts are in that list. Their names are exact: `user:<email>` in
 lower case, or a certificate's URI SAN such as `spiffe://...`. `*` is not a wildcard. It re-reads its configuration only
 at a restart; a SIGHUP starts a sync.
 
@@ -337,6 +338,9 @@ instead:
     begin with `access:`, since a gain there doesn't make the command fail. The second must not say `key_ref_changed`: such
     a device would get another shared key, and its logins would fail.
 
+If you change `site` directly anyway and more than 3 devices would get another key, port49-inventory
+[holds those devices](#held-changes).
+
 ##### The tenant {#tenant}
 
 Add the tenant to the source's `map`, beside its `url` in `port49-inventory.yaml`, and restart port49-inventory. A `map`
@@ -465,7 +469,7 @@ time:
 
 3. Move one device, as described [below](#move-one-device). Every device with an empty field stays on its shared key.
 4. When nearly all have moved, add `transport: tls` to the source. Empty then means TLS. First write `tcp` on each device
-   that must keep its shared key, because this moves every device with an empty field at once.
+   that must keep its shared key. More than 3 devices are held until you [allow the change](#held-changes).
 
 A fleet that is all on TLS needs only `transport: tls`, with no custom field.
 
@@ -508,14 +512,9 @@ If one sync would refuse more devices than [`max_removed_percent`](#the-removal-
 sync is refused and they all keep working. While a sync is refused, no other change arrives either. While only a few
 devices are on TLS, the limit isn't reached, and all of them are refused.
 
-!!! warning "Deleting the field or changing it in bulk can move many devices at once"
-    `max_removed_percent` doesn't count a device that moves between TCP and TLS. Once the source's `transport` is `tls`,
-    deleting the field, or removing `transport_field`, moves every device that said `tcp` to TLS. Their logins fail until
-    you put it back. A bulk edit that writes `tls` does the same.
-
-    Before either, run `port49 inventory export` and look at the file: a device with no `transport` line is on TCP. Each one
-    that comes from this source would move. After the sync, `port49 inventory diff --service URL ... --from SEQUENCE`
-    lists each device that moved. It compares published inventories, so it can't show an edit before a sync takes it.
+Once the source's `transport` is `tls`, deleting the field, or removing `transport_field`, would move every device that said
+`tcp` to TLS. A bulk edit that writes `tls` does the same. If more than 3 devices would move,
+[port49-inventory holds them](#held-changes) and they go on working.
 
 !!! warning "When a device can still move off TLS with an empty field"
     In the first three cases port49 can't tell that the device was on TLS, because it compares with the last inventory it
@@ -529,8 +528,8 @@ devices are on TLS, the limit isn't reached, and all of them are refused.
       `transport_changed`.
     - **The device left the inventory and came back** with an empty field.
     - **You moved the device to a file source.** There, an entry without `transport` means `tcp`.
-    - **You wrote `transport: tcp` and removed `transport_field`.** That moves every device of the source at once, and
-      `max_removed_percent` doesn't count it. Leave `transport: tcp` out of the file: without it, losing
+    - **You wrote `transport: tcp` and removed `transport_field`.** That moves every device of the source, and more
+      than 3 of them are [held](#held-changes) until someone allows it. Leave `transport: tcp` out of the file: without it, losing
       `transport_field` can't move a device off TLS.
 
     A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
@@ -572,6 +571,8 @@ devices in force out of service: removed, newly refused admission, or left with 
 the service (`safety.max_removed_percent`, or a source's own `safety:`) and in port49d (`inventory.max_removed_percent`).
 `0` refuses every removal and `100` turns the bound off.
 
+It doesn't count a device that gets another shared key or transport. Those are [held](#held-changes).
+
 A refused change keeps the last good snapshot serving and raises `port49_inventory_sync_refused` on the service, or
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
 admits no device of, are refused whatever the bound says.
@@ -611,6 +612,88 @@ Decommissioning more than a tenth of the fleet is a planned change. Raise **both
 Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to, so
 port49d's bound is then the only thing between a partial NetBox page and most of the fleet leaving admission. Do a
 deliberate removal in daytime, with the source's owner reachable.
+
+## Held changes of a key or transport {#held-changes}
+
+A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. One edit
+in NetBox or Nautobot can do that to many devices, for example a new `site` that a key group matches. So port49-inventory
+lets 3 devices through in an hour
+([`safety.max_connection_changes`](../reference/config/port49-inventory.md#safety-max_connection_changes)) and holds the change if more would come:
+
+- **A held device goes on working.** It keeps its old key, transport, platform and attributes, and the same people may log in
+  to it.
+- Everything else is published at once, also the removal of a stolen device.
+- All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change,
+  however long that takes, and later changes are held with them.
+
+`port49 inventory sync --dry-run` lists the devices. The service's log counts them, and the ticket alert
+[port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
+
+!!! warning "A held device also keeps its old access"
+    If the edit should take people's access away, they keep it while the device is held. If the new `site` has a deny, it
+    doesn't apply yet either. To cut access at once, change the policy, or run `port49 revoke` for a person.
+
+**If nobody planned it,** undo the edit in NetBox or Nautobot. The next sync ends the hold.
+
+**If it is planned:**
+
+1. Look at it. This publishes nothing, and takes [the same flags](#the-inventory-service) as a sync:
+
+    ```sh
+    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
+    ```
+
+2. It prints one line for each held device. Compare them with what you planned. Moves from TLS to the
+   shared key come first, because they are less secure.
+3. Run the same command with `--allow-changes ID` and the ID from step 1. Only the changes on that list go through. An edit
+   that someone made since stays held, with a new ID.
+4. Change the devices. **Their logins through port49 fail between step 3 and this step,** so keep the batch small and have the
+   local login ready. For TLS, leave the old server on the device until the new one works.
+
+A script that changes a device before step 3 locks port49 out of it until then. With `--json`, the ID is in `allow_id`.
+
+**Example: move 40 switches to TLS.** The switches trust port49's CA and have certificates
+([Migrating a device](../operate/tls.md#migrating-a-device-from-tcp-to-tls)).
+
+1. Add the TLS server to each switch, and keep the old server.
+2. Set the [transport field](#synced-transport) of the 40 switches to `tls` in NetBox or Nautobot. After the next sync they are
+   held, and nothing has changed for anyone.
+3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
+
+    ```sh
+    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --dry-run
+    port49 inventory sync --service URL --ca FILE --cert FILE --key FILE --allow-changes ID
+    port49 ssh leaf-01
+    ```
+
+4. Remove the old server from each switch whose login works.
+
+**One urgent device behind many held ones:** add `--device NAME` in step 3. Only that device's change goes through. Or undo the
+big edit, or allow all of it.
+
+**Keep the key groups for the old values** until the change is allowed or undone, and don't delete them from the policy first.
+If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
+publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
+by address range, the devices get that group's key, and their logins fail.
+
+**Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
+`secret_ref`. So you can move a site without failed logins: list the old key under `accept` in the new key set first
+([Key rotation](key-rotation.md#device-keys)).
+
+**After a restore:** if `state_dir` comes back from an old backup, port49-inventory compares with the inventory of that day. A
+change that was allowed since is held again, **with the key the devices had then**. port49d
+[refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
+`--dry-run`, and allow the list if the devices have the new keys. Do it at once: a port49d that was
+down during the restore, or starts without its own saved inventory, can take the old keys.
+
+**In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
+key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
+
+An edit of `key_groups:` in the policy can change many keys too, and this limit doesn't count it. Check it with
+`port49 inventory diff` and `--new-policy` first.
+
+**Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
+a bulk edit of addresses.
 
 ## Changed keys in port49d: `max_connection_changes` {#changed-keys}
 
@@ -654,17 +737,13 @@ Don't restart port49d while it refuses the file. A start has nothing to compare 
 it is:
 
 - **The service's sequence went back.** It lost its state, or someone restored it from an old copy. Its new inventory can then
-  give devices **a key they no longer have**. So look at the service first: the log line gives the two commands that show and allow
-  the changes it holds. Only if it holds nothing, or you can't use the service, compare port49d's list with the devices. If the
-  new keys are right, use `inventory.allow_changes` as above.
+  give devices **a key they no longer have**. Run `port49 inventory sync --dry-run` there. If that shows
+  [held changes](#held-changes), let them through with `port49 inventory sync --allow-changes ID`. Only if it holds nothing, or
+  you can't use the service, compare port49d's list with the devices. If the new keys are right, use
+  `inventory.allow_changes` as above.
 - **port49d and the service have different policies.** Give both the same one. port49d then tries the inventory again.
 
-**Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
-`secret_ref`. An edit of `key_groups:` in the policy isn't counted either, and it can change many keys. Check it with
-`port49 inventory diff` and `--new-policy` first.
-
-**Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
-a bulk edit of addresses.
+What isn't counted is [the same as in the service](#held-changes).
 
 ## Quarantine
 

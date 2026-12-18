@@ -73,10 +73,19 @@ type Config struct {
 	// MaxRemovedPercent is the bound a source without its own takes, and a
 	// source no longer configured is held to.
 	MaxRemovedPercent int
-	Sync              []SourceConfig
+	// MaxConnectionChanges is how many devices, of all sources together, may get another key or transport in one hour.
+	MaxConnectionChanges int
+	Sync                 []SourceConfig
 }
 
 type safetyYAML struct {
+	MaxRemovedPercent    *int `yaml:"max_removed_percent"`
+	MaxConnectionChanges *int `yaml:"max_connection_changes"`
+}
+
+// sourceSafetyYAML is a source's own safety:. Its changes of keys count with every other source's, since a key group
+// doesn't ask where a device is from.
+type sourceSafetyYAML struct {
 	MaxRemovedPercent *int `yaml:"max_removed_percent"`
 }
 
@@ -87,7 +96,7 @@ type sourceYAML struct {
 	Type             string            `yaml:"type"`
 	Path             string            `yaml:"path"`
 	Interval         time.Duration     `yaml:"interval"`
-	Safety           safetyYAML        `yaml:"safety"`
+	Safety           sourceSafetyYAML  `yaml:"safety"`
 	URL              string            `yaml:"url"`
 	CAFile           string            `yaml:"ca_file"`
 	TokenSecretRef   string            `yaml:"token_secret_ref"`
@@ -306,8 +315,15 @@ func Load(path string) (Config, error) {
 			}
 		}
 	}
-	if c.MaxRemovedPercent, err = bound("safety.max_removed_percent", f.Safety, 10); err != nil {
+	if c.MaxRemovedPercent, err = bound("safety.max_removed_percent", f.Safety.MaxRemovedPercent, 10); err != nil {
 		return Config{}, err
+	}
+	c.MaxConnectionChanges = defaultConnectionChanges
+	if n := f.Safety.MaxConnectionChanges; n != nil {
+		if *n < 0 {
+			return Config{}, fmt.Errorf("port49-inventory: safety.max_connection_changes must be 0 or more; got %d", *n)
+		}
+		c.MaxConnectionChanges = *n
 	}
 	if len(f.Sync) == 0 {
 		return Config{}, fmt.Errorf("port49-inventory: sync must name at least one sync source")
@@ -347,7 +363,7 @@ func Load(path string) (Config, error) {
 		default:
 			return Config{}, fmt.Errorf("port49-inventory: sync[%d] (%s): type must be file, netbox or nautobot", i, s.Name)
 		}
-		p, err := bound(fmt.Sprintf("sync[%d].safety.max_removed_percent", i), s.Safety, c.MaxRemovedPercent)
+		p, err := bound(fmt.Sprintf("sync[%d].safety.max_removed_percent", i), s.Safety.MaxRemovedPercent, c.MaxRemovedPercent)
 		if err != nil {
 			return Config{}, err
 		}
@@ -393,14 +409,17 @@ func within(base, dir string) bool {
 	return err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))))
 }
 
-func bound(key string, s safetyYAML, def int) (int, error) {
-	if s.MaxRemovedPercent == nil {
+// defaultConnectionChanges covers a redundant pair and one more (decision 64).
+const defaultConnectionChanges = 3
+
+func bound(key string, p *int, def int) (int, error) {
+	if p == nil {
 		return def, nil
 	}
-	if p := *s.MaxRemovedPercent; p < 0 || p > 100 {
-		return 0, fmt.Errorf("port49-inventory: %s must be between 0 and 100; got %d", key, p)
+	if *p < 0 || *p > 100 {
+		return 0, fmt.Errorf("port49-inventory: %s must be between 0 and 100; got %d", key, *p)
 	}
-	return *s.MaxRemovedPercent, nil
+	return *p, nil
 }
 
 // Intervals is each configured source's interval, by name.

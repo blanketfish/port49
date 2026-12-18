@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -283,5 +284,33 @@ func TestAHandshakeThatNeverEndsIsNoConnection(t *testing.T) {
 	}
 	if _, err := c.Sync(context.Background()); !errors.Is(err, ErrNoConnection) {
 		t.Fatalf("%v", err)
+	}
+}
+
+// A service from before dry runs answers an unknown path 404 and publishes nothing. The client never asks it at /v1/sync.
+func TestAnOlderServiceIsNotAskedToSync(t *testing.T) {
+	rig := newAPIRig(t)
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	var asked []string
+	srv := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path)
+		if r.URL.Path == "/v1/sync" {
+			writeJSON(w, http.StatusOK, Result{Outcome: OutcomePublished})
+			return
+		}
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	})
+	c, err := NewClient(srv.URL, ca, cert, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Preview(t.Context()); !errors.Is(err, ErrServiceTooOld) {
+		t.Errorf("preview: %v", err)
+	}
+	if _, err := c.Allow(t.Context(), "7f3a91c2d4e5b608", []string{"sw1"}); !errors.Is(err, ErrServiceTooOld) {
+		t.Errorf("allow: %v", err)
+	}
+	if len(asked) != 2 || slices.Contains(asked, "/v1/sync") {
+		t.Errorf("asked %q", asked)
 	}
 }

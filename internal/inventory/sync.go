@@ -54,6 +54,17 @@ type Result struct {
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
 	Reason  string            `json:"reason,omitempty"`
+	// Held is each change of a key or transport this sync held back, HeldID what allows them, and HeldSummary the line
+	// about them (spec §10, "Held changes of a key or transport").
+	Held        []HeldChange `json:"held,omitempty"`
+	HeldID      string       `json:"allow_id,omitempty"`
+	HeldSummary string       `json:"held_summary,omitempty"`
+	// Allowed is each change an operator let through with this sync, and Released a line for each device that could not
+	// be held any longer.
+	Allowed  []HeldChange `json:"allowed,omitempty"`
+	Released []string     `json:"released,omitempty"`
+	// DryRun is whether this is what a sync would do: nothing was published.
+	DryRun bool `json:"dry_run,omitempty"`
 	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
 	source string
 	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
@@ -113,11 +124,13 @@ func genericIn(p *policy.Policy) []GenericPlatform {
 // when it changed, published — sealed, kept in State, mirrored. A trigger
 // that arrives during a sync waits for it and then runs its own.
 type Syncer struct {
-	Sources    []Source
-	Bounds     map[string]int
-	Default    int
-	PolicyFile string
-	Key        ed25519.PrivateKey
+	Sources []Source
+	Bounds  map[string]int
+	Default int
+	// MaxConnectionChanges is how many devices may get another key or transport in an hour; more are held.
+	MaxConnectionChanges int
+	PolicyFile           string
+	Key                  ed25519.PrivateKey
 	// VerifyKeys are the further keys the service's own state and mirror
 	// are read against: through a signing-key rotation, the old key's
 	// (pre-flight M6). Its own key's public half is always among them.
@@ -165,6 +178,12 @@ type Syncer struct {
 	// out is each source whose last fetch the sync it ran in stopped
 	// waiting for, by name, until that call returns. Guarded by mu.
 	out map[string]*fetchOut
+	// changes is connection_changes.json, nil before it is read, and changesSum the hash of what the file holds. heldSaid is
+	// the ID of the held list last said. dry is a copy that publishes nothing (Preview).
+	changes    *changeState
+	changesSum [32]byte
+	heldSaid   string
+	dry        bool
 	// genericSaid is the generic platforms as last said, so each is said
 	// when it changes.
 	genericSaid string
@@ -497,7 +516,7 @@ func (s *Syncer) publish(p *Published) {
 // — a shutdown — returns quietly: it is not said, counted or mirrored, and a
 // sync that ran past Timeout while its caller waited is still a failure.
 func (s *Syncer) Sync(ctx context.Context, trigger string, only ...string) Result {
-	res, quiet := s.syncLocked(ctx, trigger, only)
+	res, quiet := s.syncLocked(ctx, trigger, only, nil)
 	if !quiet {
 		s.mirror(ctx)
 	}
@@ -506,12 +525,12 @@ func (s *Syncer) Sync(ctx context.Context, trigger string, only ...string) Resul
 
 // syncLocked is Sync's sync, under the sync lock; quiet is a sync its
 // caller's end cut short, which is neither said, counted nor mirrored.
-func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) (Result, bool) {
+func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, allow *allowance) (Result, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
-	res := s.sync(bounded, ctx, only)
+	res := s.sync(bounded, ctx, only, allow)
 	s.tried = s.Now()
 	if res.Outcome == OutcomeFailed && ctx.Err() != nil {
 		s.unsourced = true // a source may have recovered, and no gauge says so yet: the next Retry judges what was read
@@ -539,12 +558,16 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) 
 		s.Metrics.LastGood.Set(float64(s.Now().Unix()))
 	}
 	s.say(trigger, res)
+	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
+		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
+		s.sayHeld(res, allow)
+	}
 	return res, false
 }
 
 // sync fetches under ctx, the bounded one; caller is Sync's own, whose end
-// (a shutdown) is no source's error.
-func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
+// (a shutdown) is no source's error. allow is the held changes an operator lets through, nil for none.
+func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowance) Result {
 	prev := s.current.Load()
 	held := func(r Result) Result {
 		if prev != nil {
@@ -655,6 +678,28 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+	s.loadChanges(s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, allow, s.Now())
+	if err != nil {
+		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
+			s.PolicyFile + ": " + oneLine(err)})
+	}
+	next, inv = v.next, v.inv
+	withHeld := func(r Result) Result {
+		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
+			s.Now().Before(v.state.FullUntil))
+		if len(v.held) > 0 {
+			r.HeldID = bundle.ChangeID(v.held)
+		}
+		return withLists(r)
+	}
+	// Written before anything is published, so that a change is never let through uncounted.
+	countChanges := func() error {
+		if s.dry {
+			return nil
+		}
+		return s.saveChanges(v.state)
+	}
 	present := map[string]bool{}
 	for name := range owner {
 		present[name] = true
@@ -681,8 +726,24 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		s.Metrics.GenericDevices.Set(float64(total))
 	}
 	if prev != nil && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
+		if err := countChanges(); err != nil {
+			return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
+		}
 		countGeneric()
-		return held(withLists(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, Generic: generic}))
+		return held(withHeld(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, Generic: generic}))
+	}
+	if s.dry {
+		r := Result{Outcome: OutcomePublished, Bundle: next.Bundle, Quarantined: quarantined, Generic: generic,
+			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices))}
+		if prevPol != nil {
+			rep := bundle.Diff(prevPol, next, now)
+			r.Sequence, r.Summary, r.Changes = prev.Doc.Sequence, rep.Summary(), rep.Changes
+			r.LostDevices, _ = lost(prevPol, next, owner, problems)
+		}
+		return withHeld(r)
+	}
+	if err := countChanges(); err != nil {
+		return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 	}
 	seq, err := s.nextSequence(prev)
 	if err != nil {
@@ -702,13 +763,13 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	s.publish(p)
 	countGeneric()
 	if prevPol == nil {
-		return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
+		return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
 			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices)), Quarantined: quarantined, Generic: generic})
 	}
 	named, n := lost(prevPol, next, owner, problems)
 	s.Metrics.ServedLost.Add(float64(n))
 	rep := bundle.Diff(prevPol, next, now)
-	return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
+	return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
 }
 

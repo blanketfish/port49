@@ -5043,6 +5043,8 @@ GET  /v1/bundle?sequence=<n>         bundle n from the service's history, for `p
 GET  /v1/bundle/version              current version, for polling
 GET  /v1/bundle/diff?from=<ver>      for CI and `port49 inventory diff`
 POST /v1/sync                        on-demand trigger
+POST /v1/sync/preview                what a sync would do; publishes nothing
+POST /v1/sync/allow?id=<id>[&device=<name>...]  a sync that lets held changes through
 GET  /v1/devices/{address}           diagnostic only — MUST NOT be used on the hot path
 
 POST /v1/webhook/{source}            not the API: webhook_listen, TLS without a client certificate (below)
@@ -5057,7 +5059,8 @@ against one trust anchor and names the caller by the leaf's one URI SAN, verbati
 identity (design document §7), or, where there is none, `user:` and its one email SAN,
 lower-cased; a certificate with several of either is refused, since ambiguity fails closed. Two
 lists in the service's configuration decide what a caller may do: `readers` may read the bundle,
-its version, a diff and one device; `syncers` may do all of that and `POST /v1/sync`
+its version, a diff and one device; `syncers` may do all of that and every `POST`, so a syncer may
+also allow a held change of a key or transport (below)
 (design document §17: reading a snapshot is not the right to trigger a sync). Probes read
 `/healthz` and `/readyz` on the service's plain metrics listener, which carries no fleet data.
 
@@ -5861,6 +5864,49 @@ mistyped filter would otherwise silently deauthorize the fleet. Each port49d bou
 again by its own `inventory.max_removed_percent`, counting the same three: a deliberate large
 removal raises both.
 
+**Held changes of a key or transport** (decision 64, #145). A device that gets another key set, or moves between `tcp`
+and `tls`, refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
+out of many devices. `safety.max_connection_changes` (default 3, 0 or more, for all sources together) is how many devices
+may change so in one hour.
+
+- **Counted:** a device that the bundle in force and the new one both admit under the service's policy, with another
+  effective transport or another `key_ref`. Another `key_ref` is not counted if every version that the old set admits
+  (`current`, and `accept` before its `retire_after`) is admitted by the new set under the same `secret_ref`. A device
+  counts once an hour. One that an operator allowed does not count.
+- **Over the limit, every such change of the sync is held.** A held device is published with the attributes, the platform
+  and the transport the bundle in force has for it. Its name is the source's, and its addresses are too, unless its key
+  comes from an address range and the new addresses give another key: then they stay. It is an ordinary record: the
+  document has no field for it and assigns no key (decision 30). The device keeps the scopes it had, so access that the
+  edit would take away stays until the change is allowed or undone, and a deny that the edit would bring waits too.
+- **Held until allowed or undone.** The clock releases nothing. While a device is held, every further change is held too.
+  An edit undone in the source ends the hold at the next sync, as does a policy that gives both records the same key.
+- **A hold never makes the inventory invalid.** A held record must be admitted with the transport and key the bundle in
+  force has, both judged under the policy the service has now, and none of its addresses may be on another device. Otherwise
+  the device is released, with its new record, and a line names it with the reason. Of two devices with one address, the one
+  held on its old address is released. A released device counts for the hour. Releasing one can free another's old address or take it, so this is repeated until
+  it changes nothing.
+- The hold runs before the bound above, which judges what would be published.
+- **A changed address is not counted.** A device that gets a wrong one can't log in either, but its key and transport stay.
+
+`state_dir/connection_changes.json` keeps the changes of the last hour, the devices held and the lists shown with their IDs
+(the last 10, for a day, and the one in force). It is written before the bundle is published; a write that fails fails the
+sync. Where it is missing or does not parse beside a published bundle, the hour counts as used up from then on, and a line
+says so. A time in the future is rewritten to the present. A `state_dir` put back from an old backup holds devices on a key they
+may no longer have; port49d's own count catches it, since the sequence went back.
+
+**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport and key,
+before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
+still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
+read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
+it starts. An ID the service does not
+keep, and a device that is not on its list, are refused, and nothing is synced. `POST /v1/sync/preview` reads the sources
+through copies of what they remember, changes nothing but the kept lists, and answers as a sync would.
+Both are paths of their own: a service older than they are ignores a query on `POST /v1/sync` and would publish.
+
+The service says the held list once, again when it changes, with moves from `tls` to the shared key first, since they weaken
+security, and names who allowed an ID. `port49_inventory_devices_held` (gauge, no label) counts the held devices and raises the ticket
+`port49_inventory_changes_held` after 10 minutes.
+
 **One source of several that fails.** Its devices stay as it last gave them, and the others go on updating.
 `port49_inventory_sync_failing` is 1 while any source's last fetch failed, whatever the syncs of the others do, and a
 failed sync, which judged nothing, leaves `port49_inventory_sync_refused` as it was. A source whose fetch
@@ -5967,8 +6013,8 @@ that moves to a `file` source is `tcp` where its entry names no `transport`. Aft
 compares with the inventory it has in force, so a device that moved is recorded `transport_changed`. A
 rename is another device to port49d: `device_added` and, where the address is kept, `address_moved`,
 with no `transport_changed`. With `transport: tcp` written and no
-`transport_field`, the source's whole fleet moves to the shared key. No bound counts a device that moves
-between `tcp` and `tls`: under `transport: tls`, a deleted field moves every device that said `tcp`.
+`transport_field`, the source's whole fleet would move to the shared key, and under `transport: tls` a deleted field would
+move every device that said `tcp`. `max_removed_percent` counts neither; `max_connection_changes` holds both.
 `map` refuses an attribute named `transport`, which would only be a policy attribute and would leave the device's transport as it was;
 a `file` source refuses both keys, since its file carries `transport`.
 
@@ -7327,13 +7373,16 @@ devices, as port49d reads it. An inventory decode error is printed as its line a
 category, and a bad address or CIDR by its position, never its text.
 
 **`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>
-[--show-left-out]`** asks the
+[--show-left-out] [--json]`** asks the
 inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints its outcome:
 `published`, with the sequence, the swap's summary and every security change marked `!`;
 `unchanged`; `refused`, with why; or `failed`. On `published` and `unchanged` it prints one line
 for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
-every such device. It exits 0 on `published` and `unchanged`, and 1
-otherwise. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
+every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, and 1
+otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
+and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
+through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
+so, and it publishes nothing. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
 
@@ -12596,7 +12645,13 @@ share: 10% of 5,000 devices is 500 lockouts. Ruling 2: port49d refuses the whole
 `max_removed_percent`, and says first that removals wait too. Ruling 3: it counts the service's document only where the
 service's own count can't be trusted, so one planned change is not allowed twice. Ruling 4: leave is given for the list that
 was shown, by its ID, so a forgotten ID lets nothing else through. Ruling 5: an edit of `key_groups:` in the policy is not
-counted.
+counted. Ruling 6: port49-inventory holds the device, not the sync, so the removal of a stolen device goes through there.
+Ruling 7: a held device keeps its whole old record except its name and, where its key does not come from them, its addresses.
+Old values for the key beside new ones for access would let a compromised service combine one site's key with another site's
+access, which it cannot do while one attribute decides both. The price is that access the edit would take away stays until the
+change is allowed or undone; a policy edit or `port49 revoke` takes it away at once. Ruling 8: whoever is in `syncers` may allow
+a change: they can publish nothing that is not in the source of truth. Ruling 9: the two ship in one release. A service restored
+from an old backup holds devices on a key they no longer have, and only port49d sees that.
 
 ## 14. Required test assertions
 

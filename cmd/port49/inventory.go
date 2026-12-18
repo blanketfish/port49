@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -349,14 +351,28 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	svc := serviceFlags(fs)
 	showLeftOut := fs.Bool("show-left-out", false, "Also list every device that port49 can't serve: the ones it left out, "+
 		"with the reason, and the ones with no address. Nothing is listed if the sync is refused.")
+	dryRun := fs.Bool("dry-run", false, "Publish nothing. Show what a sync would change, and which new shared keys and "+
+		"transports it would hold back.")
+	allow := fs.String("allow-changes", "", "The ID of the held changes you looked at: sync, and let the ones on that list "+
+		"through. Change the devices right after, because their logins fail until they match.")
+	var devices stringsFlag
+	fs.Var(&devices, "device", "With --allow-changes: let through only this device's change. Give the flag again for each "+
+		"further device.")
+	asJSON := fs.Bool("json", false, "Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if !svc.complete() {
+	switch {
+	case !svc.complete():
 		return needsService(fs)
-	}
-	if fs.NArg() != 0 {
+	case fs.NArg() != 0:
 		return noWords(fs)
+	case *dryRun && *allow != "":
+		return cmdhelp.Wrong(fs, "give --dry-run or --allow-changes, not both")
+	case flagSet(fs, "allow-changes") && !changeID.MatchString(*allow):
+		return cmdhelp.Wrong(fs, "--allow-changes needs the ID that `port49 inventory sync --dry-run` prints, 8 digits and letters a to f")
+	case len(devices) > 0 && *allow == "":
+		return cmdhelp.Wrong(fs, "--device goes with --allow-changes")
 	}
 	c, err := inventory.NewClient(svc.url, svc.ca, svc.cert, svc.key)
 	if err != nil {
@@ -365,7 +381,15 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), syncWait)
 	defer cancel()
-	res, err := c.Sync(ctx)
+	var res inventory.Result
+	switch {
+	case *dryRun:
+		res, err = c.Preview(ctx)
+	case *allow != "":
+		res, err = c.Allow(ctx, *allow, devices)
+	default:
+		res, err = c.Sync(ctx)
+	}
 	if err != nil {
 		// A connection never made asked for nothing. Only an ask sent and
 		// not answered in time may still be running at the service.
@@ -373,6 +397,12 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 		switch {
 		case errors.Is(err, inventory.ErrNoConnection):
 			fmt.Fprintf(stderr, "port49 inventory sync: %v; no sync was asked for\n", err)
+		case errors.Is(err, inventory.ErrUnknownChange):
+			fmt.Fprintf(stderr, "port49 inventory sync: the service doesn't know change %s, so nothing was let through. A list is "+
+				"kept for a day: run `port49 inventory sync --dry-run` again, look at the list and use its ID\n", *allow)
+		case errors.Is(err, inventory.ErrNotOnList):
+			fmt.Fprintf(stderr, "port49 inventory sync: a device you named is not on the list of change %s, so nothing was let "+
+				"through. `port49 inventory sync --dry-run` shows the devices\n", *allow)
 		case ctx.Err() == context.DeadlineExceeded || (errors.As(err, &ne) && ne.Timeout()):
 			fmt.Fprintf(stderr, "port49 inventory sync: no answer within %v; the service may still finish the sync: "+
 				"its log, or port49 inventory diff --service, says what it did\n", syncWait)
@@ -381,7 +411,51 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
+	if *allow != "" && len(res.Allowed) == 0 && !*asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
+		fmt.Fprintf(stdout, "no device has a change of this list any more, so nothing was let through\n")
+	}
+	if *asJSON {
+		if err := json.NewEncoder(stdout).Encode(res); err != nil {
+			fmt.Fprintln(stderr, "port49 inventory sync:", err)
+			return 1
+		}
+		return syncCode(res)
+	}
 	return printResult(stdout, res, *showLeftOut)
+}
+
+// changeID is the shape of an ID of held changes.
+var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+// syncCode is a sync's exit code: 0 for published and unchanged, 1 otherwise, and for a dry run 1 too where it would hold a
+// change back.
+func syncCode(res inventory.Result) int {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 {
+		return 1
+	}
+	return 0
+}
+
+// printHeld prints what an operator let through, the devices that could not be held any longer, and what is held.
+func printHeld(w io.Writer, res inventory.Result) {
+	if len(res.Allowed) > 0 {
+		fmt.Fprintf(w, "allowed: %s. Their logins fail until the devices match\n", inventory.Printable(bundle.ChangesText(res.Allowed)))
+	}
+	for _, l := range res.Released {
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
+	}
+	if res.HeldSummary != "" {
+		fmt.Fprintf(w, "%s\n", inventory.Printable(res.HeldSummary))
+	}
+	if res.DryRun { // the summary names a few of them, and whoever allows the list has to see all
+		for _, offTLS := range []bool{true, false} { // the moves off TLS first, as in the summary
+			for _, c := range res.Held {
+				if (c.From == "tls") == offTLS {
+					fmt.Fprintf(w, "  held: %s\n", inventory.Printable(c.Device+": "+c.From+" → "+c.To))
+				}
+			}
+		}
+	}
 }
 
 // diffWait is how long `port49 inventory diff --service` waits for the
@@ -417,8 +491,14 @@ func serviceDiff(svc *service, from int64, stdout, stderr io.Writer) int {
 func printResult(w io.Writer, res inventory.Result, full bool) int {
 	switch res.Outcome {
 	case "published":
-		fmt.Fprintf(w, "published bundle %d (%s): %s; %d quarantined\n", res.Sequence, inventory.Printable(res.Bundle),
-			inventory.Printable(res.Summary), len(res.Quarantined))
+		if res.DryRun {
+			fmt.Fprintf(w, "dry run, nothing was published. A sync would publish: %s; %d quarantined\n",
+				inventory.Printable(res.Summary), len(res.Quarantined))
+		} else {
+			fmt.Fprintf(w, "published bundle %d (%s): %s; %d quarantined\n", res.Sequence, inventory.Printable(res.Bundle),
+				inventory.Printable(res.Summary), len(res.Quarantined))
+		}
+		printHeld(w, res)
 		for _, c := range res.Changes {
 			fmt.Fprintln(w, inventory.Printable(c.Line("")))
 		}
@@ -433,18 +513,29 @@ func printResult(w io.Writer, res inventory.Result, full bool) int {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
 		}
 		printLeftOut(w, res, full)
-		return 0
+		return syncCode(res)
 	case "unchanged":
-		fmt.Fprintf(w, "unchanged: bundle %d is current\n", res.Sequence)
+		switch {
+		case res.DryRun && len(res.Held) > 0:
+			fmt.Fprintf(w, "dry run, nothing was published. A sync would hold every change, and bundle %d stays\n", res.Sequence)
+		case res.DryRun:
+			fmt.Fprintf(w, "dry run: nothing would change, bundle %d is current\n", res.Sequence)
+		default:
+			fmt.Fprintf(w, "unchanged: bundle %d is current\n", res.Sequence)
+		}
+		printHeld(w, res)
 		for _, g := range res.Generic {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(g.Line()))
 		}
 		printLeftOut(w, res, full)
-		return 0
+		return syncCode(res)
 	}
 	still := "no bundle is published yet"
 	if res.Sequence > 0 {
 		still = fmt.Sprintf("still publishing bundle %d", res.Sequence)
+	}
+	if res.DryRun {
+		fmt.Fprint(w, "dry run, nothing was published. A sync would end like this: ")
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
 	return 1

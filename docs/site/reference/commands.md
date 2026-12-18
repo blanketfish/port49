@@ -410,15 +410,22 @@ port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 Make the inventory service read its sources now.
 
 ```text
-port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
+port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
+  [--dry-run | --allow-changes ID [--device NAME]...]
 ```
 
 It waits up to 6 minutes. The service must list your certificate's name under syncers.
 
+If many devices would get another shared key or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
+
 | Flag | Takes | Meaning |
 |---|---|---|
+| `--allow-changes` | `ID` | The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match. |
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
+| `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys and transports it would hold back. |
+| `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
 | `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused. |
@@ -430,7 +437,7 @@ port49 inventory sync --service https://port49-inventory.example.com:8443 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer; 2 the flags are wrong.
+Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong.
 
 ### port49 inventory export {#port49-inventory-export}
 

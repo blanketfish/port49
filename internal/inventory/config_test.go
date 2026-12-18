@@ -166,6 +166,10 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 			"sync[0].safety.max_removed_percent must be between 0 and 100"},
 		"negative bound": {"state_dir:", "safety: {max_removed_percent: -1}\nstate_dir:",
 			"safety.max_removed_percent must be between 0 and 100"},
+		"negative changes": {"state_dir:", "safety: {max_connection_changes: -1}\nstate_dir:",
+			"safety.max_connection_changes must be 0 or more"},
+		"a source's own changes": {"path: /etc/i/inventory.yaml}", "path: /etc/i/inventory.yaml, safety: {max_connection_changes: 9}}",
+			"an unknown field"},
 		"duplicate source": {"path: /etc/i/inventory.yaml}\n", "path: /etc/i/inventory.yaml}\n" +
 			"  - {name: lab_file, type: file, path: /etc/i/other.yaml}\n", "sync[1].name must be unique"},
 		"control character in an identity": {`"user:alice@example.com"`, `"user:al\x1bice@example.com"`, "syncers[0]"},
@@ -533,5 +537,13 @@ func TestTheVirtualMachinesFilter(t *testing.T) {
 		"path: /etc/i/inventory.yaml, virtual_machines: {filter: {tags: []}}}", 1)); err == nil ||
 		!strings.Contains(err.Error(), "are for netbox and nautobot sources") {
 		t.Errorf("a file source: %v", err)
+	}
+}
+
+func TestTheLimitOfChangedConnections(t *testing.T) {
+	for body, want := range map[string]int{"": 3, "safety: {max_connection_changes: 0}\n": 0, "safety: {max_connection_changes: 40}\n": 40} {
+		if c, err := loadString(t, minimalConfig+body); err != nil || c.MaxConnectionChanges != want {
+			t.Errorf("%q: %d, %v", body, c.MaxConnectionChanges, err)
+		}
 	}
 }

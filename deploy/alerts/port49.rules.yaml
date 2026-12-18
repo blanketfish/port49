@@ -478,6 +478,13 @@ groups:
         annotations:
           summary: "The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_sync_refused"
+      - alert: port49_inventory_changes_held
+        expr: "port49_inventory_devices_held > 0"
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
       - alert: port49_inventory_bundle_refused
         expr: "port49_inventory_bundle_refused == 1"
         for: 5m
