@@ -369,7 +369,54 @@ func (x *l96Env) l97Paste() []l96Obs {
 	}
 	x.l97Revert(cur)
 	if x.undoBad == "" && x.halt == "" {
+		cells = append(cells, x.l97EnableLast()...)
+	}
+	if x.undoBad == "" && x.halt == "" {
 		cells = append(cells, x.l97Fresh()...)
+	}
+	return cells
+}
+
+// l97EnableLast measures the order that puts the new enable line last. First the whole console block on the OLD enable
+// list (`group port49 enable`, as shipped until now): break-glass on the console in all three states (e-*, which must
+// reach configuration mode) and the level-1 account (el-*, no better off). Then the new enable line on top, last, and
+// break-glass once more in each state (ee-*). If it passes, no stopping point in that order costs break-glass the console.
+func (x *l96Env) l97EnableLast() []l96Obs {
+	var cells []l96Obs
+	all := []string{"stopped", "up", "error"}
+	add := func(o l96Obs) {
+		x.logf("cell %s: session %v arrival %q level %d config %s commands_refused %v records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Config, o.CommandsRefused, o.Records, o.Missing)
+		cells = append(cells, o)
+	}
+	missing := ""
+	if _, _, ok := x.setLines("old"); !ok || !x.shown {
+		missing = "enable_line_not_shown"
+	}
+	if x.halt != "" {
+		return nil
+	}
+	if missing == "" {
+		missing = x.l97Apply("Bs4")
+	}
+	for _, state := range all {
+		add(x.l97Arrive("e-"+state, "old+Bs4", state, breakglassUser, breakglassPassword, "breakglass", missing))
+		add(x.l97Arrive("el-"+state, "old+Bs4", state, l88DenyUser, x.pw, "low", missing))
+	}
+	// The new enable line, last.
+	m2 := missing
+	if m2 == "" {
+		if _, _, ok := x.setLines("new"); !ok || !x.shown {
+			m2 = "enable_line_not_shown"
+		}
+	}
+	for _, state := range all {
+		add(x.l97Arrive("ee-"+state, "new+Bs4", state, breakglassUser, breakglassPassword, "breakglass", m2))
+	}
+	if x.halt == "" && x.lines != "new" {
+		x.setLines("new")
+	}
+	if missing == "" {
+		x.l97Revert("Bs4")
 	}
 	return cells
 }
@@ -495,7 +542,7 @@ func (x *l96Env) l97FreshOff() (missing string) {
 	}
 	x.s0Off = true // before the push: a push that fails halfway is still put back
 	err := x.admin(func(c *cliConn) error {
-		if err := x.push(c, "line con 0", " no login authentication CONSOLE", "exit", "no "+l97LoginList); err != nil {
+		if err := x.push(c, "line con 0", " no login authentication CONSOLE", "exit", "no "+l97LoginList, "no aaa authentication enable default"); err != nil {
 			if strings.Contains(err.Error(), "was refused") {
 				missing = "fresh_state_refused"
 				_, _ = c.sendExpect("end", 45*time.Second, c.prompt)
@@ -510,6 +557,20 @@ func (x *l96Env) l97FreshOff() (missing string) {
 		if _, none := l97Has(raw, []string{l97LoginList, l97LoginLine}); !none {
 			missing = "fresh_state_not_reached"
 		}
+		// What the enable list is on a device that has no `aaa authentication enable` line: its default. The readback shows
+		// every aaa authentication line there is, and the enable list is whichever of them starts with the enable words.
+		var enableLines []string
+		for _, ln := range strings.Split(l96Clean(raw), "\n") {
+			if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
+				enableLines = append(enableLines, t)
+			}
+		}
+		shown := "no `aaa authentication enable` line: the list is the device's default"
+		if len(enableLines) > 0 {
+			shown = "still shows " + strings.Join(enableLines, " | ")
+			missing = "fresh_enable_list_not_default"
+		}
+		x.n.cell("f0-enable-list", "OBSERVED", "on a device with neither console login line and its `aaa authentication enable` line taken off, `show running-config | include aaa authentication` "+shown+"; the new enable line is pasted last (stage Fs6)", "")
 		return nil
 	})
 	if err != nil {
@@ -847,6 +908,9 @@ func (x *l96Env) l97Finish(run l97Run) {
 	if g.Fresh != "" {
 		x.n.fact("Answer, a device with neither console login line: " + g.Fresh)
 	}
+	if g.EnableLast != "" {
+		x.n.fact("Answer, the new enable line last: " + g.EnableLast)
+	}
 	if g.OldOrder != "" {
 		x.n.fact("Answer, the first paste order (the evidence for the order the files ship in): " + g.OldOrder)
 	}
@@ -889,6 +953,11 @@ func (x *l96Env) l97XEPreflight() bool {
 		return false
 	}
 	ok, why := l97XEStartClean(raw)
+	if ok {
+		if shown, _ := l96ReadLine(l96EnableLine(x.sel, "old"), raw); !shown {
+			ok, why = false, "enable_list_not_the_shipped_one"
+		}
+	}
 	x.n.fact(fmt.Sprintf("n0: before any cell the device was read back: the console login list and `login authentication CONSOLE` are on it and none of the console block's lines is: %v%s.", ok, orWhy(why)))
 	if !ok {
 		x.haltRun("start_state_not_clean", fmt.Errorf("the device did not start as the earlier reference leaves it (%s): redeploy it", why))
@@ -914,6 +983,9 @@ func (x *l96Env) l97ReadBack() {
 		ok, why := false, "readback_failed"
 		if err == nil {
 			ok, why = l97XEStartClean(raw)
+			if shown, _ := l96ReadLine(l96EnableLine(x.sel, "old"), raw); ok && !shown {
+				ok, why = false, "enable_list_not_the_shipped_one"
+			}
 		}
 		if !ok {
 			x.n.fact("teardown read-back: the device is NOT restored (" + why + "); redeploy it before the next run.")

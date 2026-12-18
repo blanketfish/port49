@@ -1396,7 +1396,7 @@ func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	d, err := run("show running-config | include aaa authentication login")
+	d, err := run("show running-config | include aaa authentication")
 	if err != nil {
 		return "", err
 	}

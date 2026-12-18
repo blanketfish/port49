@@ -333,6 +333,7 @@ func bsCells(lock string) []l96Obs {
 		}
 	}
 	out = append(out, freshCells()...)
+	out = append(out, enableLastCells()...)
 	for i := range out {
 		if out[i].ID == lock {
 			out[i].Session = false
@@ -855,7 +856,7 @@ func freshCells() []l96Obs {
 		for _, state := range states {
 			o := pasteObs("fb-"+st+"-"+state, true, true, 1)
 			o.Config = "refused"
-			if st == l97FreshStages[len(l97FreshStages)-1] {
+			if st == "Fs5" || st == l97FreshStages[len(l97FreshStages)-1] {
 				o.Level, o.Config = 15, "entered"
 			}
 			out = append(out, o)
@@ -878,7 +879,7 @@ func freshCells() []l96Obs {
 // exec and command lists; `line con 0` with `login authentication CONSOLE` alone; the rest of the block; and
 // `aaa authorization console` last. Each extends the one before and has an undo that leaves none of its lines.
 func TestL97FreshStages(t *testing.T) {
-	if !slices.Equal(l97FreshStages, []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5"}) {
+	if !slices.Equal(l97FreshStages, []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5", "Fs6"}) {
 		t.Fatalf("stages %q", l97FreshStages)
 	}
 	full, _ := l96CandidateLines("B")
@@ -895,10 +896,10 @@ func TestL97FreshStages(t *testing.T) {
 		if set[0] != "aaa authentication login CONSOLE local" {
 			t.Fatalf("%s: the login list comes first, got %q", id, set[0])
 		}
-		if slices.Contains(set, "aaa authorization console") != (i == len(l97FreshStages)-1) {
-			t.Fatalf("%s: `aaa authorization console` belongs to the last stage alone", id)
+		if slices.Contains(set, "aaa authorization console") != (i >= 4) {
+			t.Fatalf("%s: `aaa authorization console` belongs to Fs5 and Fs6 alone", id)
 		}
-		if set[len(set)-1] != "exit" && set[len(set)-1] != "aaa authorization console" && i != 0 && i != 1 {
+		if set[len(set)-1] != "exit" && set[len(set)-1] != "aaa authorization console" && set[len(set)-1] != "aaa authentication enable default group port49" && i != 0 && i != 1 {
 			t.Fatalf("%s ends at %q, inside a block", id, set[len(set)-1])
 		}
 		// A stage that names the console line's login names it before any authorization line of the block.
@@ -1073,7 +1074,7 @@ func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
 		t.Fatalf("the answer lacks the plain sentence:\n%s", g.Fresh)
 	}
 	// Refused at every stage: it says so, and the row is a FAIL at the last stage.
-	g = gradeL97(l97Run{Platform: "iosxe", Cells: refuse(bsCells(""), "f0-up", "fb-Fs1-up", "fb-Fs2-up", "fb-Fs3-up", "fb-Fs4-up", "fb-Fs5-up")})
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: refuse(bsCells(""), "f0-up", "fb-Fs1-up", "fb-Fs2-up", "fb-Fs3-up", "fb-Fs4-up", "fb-Fs5-up", "fb-Fs6-up")})
 	if g.Verdict != "FAIL" || !strings.Contains(g.Fresh, "at any stage") {
 		t.Fatalf("never in: %+v", g)
 	}
@@ -1550,5 +1551,94 @@ func TestL97NotOpenWordsSayWhatTheAccountHas(t *testing.T) {
 	refused.Session = false
 	if w := l97NotOpenWords(refused); !strings.Contains(w, "refused") || !strings.Contains(w, "no access") {
 		t.Fatalf("refused: %q", w)
+	}
+}
+
+// enableLastCells is the run of the whole console block on the OLD enable list (e-*, el-*) and then with the new enable
+// line put on last (ee-*): break-glass in configuration mode in every state, the level-1 account still at level 1.
+func enableLastCells() []l96Obs {
+	var out []l96Obs
+	for _, state := range []string{"stopped", "up", "error"} {
+		for _, id := range []string{"e-", "ee-"} {
+			o := pasteObs(id+state, true, true, 15)
+			o.Config = "entered"
+			out = append(out, o)
+		}
+		low := pasteObs("el-"+state, true, true, 1)
+		low.Config = "refused"
+		out = append(out, low)
+	}
+	return out
+}
+
+// The new enable line goes on last. A first install's last stage is that line after `aaa authorization console`, and a
+// device with the console block on its OLD enable list is measured first: break-glass in configuration mode in all
+// three states, the level-1 account no better off.
+func TestL97FreshStagesEndWithTheEnableLine(t *testing.T) {
+	if !slices.Equal(l97FreshStages, []string{"Fs1", "Fs2", "Fs3", "Fs4", "Fs5", "Fs6"}) {
+		t.Fatalf("stages %q", l97FreshStages)
+	}
+	set5, _ := l96CandidateLines("Fs5")
+	set6, undo6 := l96CandidateLines("Fs6")
+	if len(set6) != len(set5)+1 || !slices.Equal(set6[:len(set5)], set5) || set6[len(set6)-1] != "aaa authentication enable default group port49" ||
+		set6[len(set6)-2] != "aaa authorization console" {
+		t.Fatalf("Fs6 is Fs5 plus the new enable line, last, after `aaa authorization console`: %q", set6[len(set6)-3:])
+	}
+	if undo6[0] != "no aaa authentication enable default" || undo6[1] != "no aaa authorization console" {
+		t.Fatalf("Fs6 undo starts %q", undo6[:2])
+	}
+	if slices.Contains(set5, "aaa authentication enable default group port49") {
+		t.Fatal("Fs5 carries the enable line")
+	}
+}
+
+func TestGradeL97EnableLastCells(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	if c := gradeL97Cell(func() l96Obs {
+		o := pasteObs("e-up", true, true, 15)
+		o.Config = "entered"
+		o.State, o.ConsoleLocal, o.RoutedBefore, o.RoutedAfter = "up", true, true, true
+		return o
+	}(), r); c.Outcome != "PASS" {
+		t.Fatalf("e- in configuration mode: %+v", c)
+	}
+	for _, id := range []string{"e-up", "ee-error"} {
+		o := pasteObs(id, true, true, 1)
+		o.Config = "refused"
+		if c := gradeL97Cell(o, r); c.Outcome != "FAIL" {
+			t.Fatalf("%s at level 1 only: %+v", id, c)
+		}
+		if c := gradeL97Cell(pasteObs(id, false, true, -1), r); c.Outcome != "FAIL" {
+			t.Fatalf("%s locked out: %+v", id, c)
+		}
+	}
+	low := pasteObs("el-up", true, true, 1)
+	low.Config = "refused"
+	if c := gradeL97Cell(low, r); c.Outcome != "PASS" {
+		t.Fatalf("el- stays at level 1: %+v", c)
+	}
+	low.Level, low.Config = 15, "entered"
+	if c := gradeL97Cell(low, r); c.Outcome != "FAIL" {
+		t.Fatalf("el- raised: %+v", c)
+	}
+	// Row: a lock-out in any of them is a FAIL, and no such cell is NOT MEASURED.
+	for _, id := range []string{"e-up", "ee-error", "el-stopped"} {
+		if g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells(id)}); g.Verdict != "FAIL" || g.Why != id {
+			t.Fatalf("lock-out at %s: %+v", id, g)
+		}
+	}
+	var none []l96Obs
+	for _, o := range bsCells("") {
+		if !strings.HasPrefix(o.ID, "e-") && !strings.HasPrefix(o.ID, "ee-") && !strings.HasPrefix(o.ID, "el-") {
+			none = append(none, o)
+		}
+	}
+	if g := gradeL97(l97Run{Platform: "iosxe", Cells: none}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_enable_last_cell") {
+		t.Fatalf("no enable-last cell: %+v", g)
+	}
+	// The sentence names what a first install's enable list is and what the new line last gives.
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")})
+	if !strings.Contains(g.EnableLast, "old enable list") || !strings.Contains(g.EnableLast, "new enable line last") {
+		t.Fatalf("enable-last sentence: %q", g.EnableLast)
 	}
 }
