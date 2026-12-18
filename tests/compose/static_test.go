@@ -397,7 +397,7 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 
 // hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
 // stdin, or of a directory that a container gets writable.
-var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/)([\w./-]+)`)
+var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/|compose cp [\w.-]+:\S+ )([\w./-]+)`)
 
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
@@ -405,7 +405,7 @@ func hostFiles(text string) []string {
 	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		for _, line := range strings.Split(block[1], "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
-				if m[1] != "/dev/null" {
+				if m[1] != "/dev/null" && m[1] != "-" {
 					out = append(out, m[1])
 				}
 			}
@@ -470,7 +470,8 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 			}
 		}
 	}
-	if got := hostFiles("```sh\n(umask 077; x - > port49-signing.tar)\na 2>&1 >/dev/null\n```"); len(got) != 1 || ignored(got[0]) {
+	if got := hostFiles("```sh\n(umask 077; x - > port49-signing.tar)\na 2>&1 >/dev/null\n" +
+		"docker compose cp s:/etc/signing port49-signing\n```"); len(got) != 2 || ignored(got[0]) || ignored(got[1]) {
 		t.Errorf("the check must catch a key beside compose.yaml: %q", got)
 	}
 	if !ignored("local/port49-signing.tar") || !ignored(".env") {
