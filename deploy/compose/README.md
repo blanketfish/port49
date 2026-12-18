@@ -63,6 +63,9 @@ files into a volume of its own, so no volume holds both etcd identities:
 | `broker-state` | `broker.state_dir` | port49-broker |
 | `port49d-spool` | the accounting spool | port49d |
 
+With `port49-inventory` there are three more: `inventory-etc` (its config, certificate, token and signing key), `inventory-state` and
+`broker-inventory` (the broker's copy of the devices). port49d keeps its copy in `port49d-spool`.
+
 No secret is in any container's environment, so `docker inspect` shows none. Each secret is a file.
 
 !!! warning "Docker API access is root-equivalent"
@@ -102,6 +105,8 @@ To check, run `ls -l local/keys local/secrets`. The listing shows the key for TA
 ## 3. Edit the config
 
 Edit `config/policy.yaml` and `config/inventory.yaml`. List each device by the address port49d sees. The
+If they are in NetBox or Nautobot, take them from there:
+[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps, for now or for later. The
 example sets `certificate_status.disabled`, which a deployment must not. Then pick the sign-in backend.
 
 === "OIDC"

@@ -6,7 +6,7 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 # First sync from NetBox or Nautobot
 
 `port49-inventory` reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
-one host. These steps are for [systemd](systemd/install.md), and port49 is installed there already.
+one host. Install port49 first, with [systemd](systemd/install.md) or [containers](containers/install.md).
 
 If port49-inventory or NetBox is down, logins go on with the last devices.
 
@@ -19,67 +19,153 @@ If port49-inventory or NetBox is down, logins go on with the last devices.
 
 ## 2. Put the files in place
 
-The package makes the user `port49-inventory` and the directories. On the service's host you need:
-
-| File | Owner and mode | Holds |
-|---|---|---|
-| `/etc/port49-inventory/server.pem` | `root:root` 0644 | the service's certificate |
-| `/etc/port49-inventory/server-key.pem` | `port49-inventory:port49-inventory` 0400 | its key |
-| `/etc/port49-inventory/netbox-token` | `port49-inventory:port49-inventory` 0400 | the token |
-| `/etc/port49-inventory/netbox-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
-| `/etc/port49/etcd/ca.pem` | `root:root` 0644 | etcd's CA, the same file as for port49d |
-| `/etc/port49/policy.yaml` | `root:root` 0644 | port49d's policy. If port49d runs on other hosts, roll the file out to this one too. |
-
 **The certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will use in the
-URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a setting, and they show it the certificates they already have.
+URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a
+setting, and they show it the certificates they already have.
 
-**The firewall.** The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.
+=== "systemd"
 
-**The token.** Put it in its file without showing it in the shell's history:
+    The package makes the user `port49-inventory` and the directories. On the service's host you need:
 
-```sh
-sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/netbox-token
-```
+    | File | Owner and mode | Holds |
+    |---|---|---|
+    | `/etc/port49-inventory/server.pem` | `root:root` 0644 | the service's certificate |
+    | `/etc/port49-inventory/server-key.pem` | `port49-inventory:port49-inventory` 0400 | its key |
+    | `/etc/port49-inventory/netbox-token` | `port49-inventory:port49-inventory` 0400 | the token |
+    | `/etc/port49-inventory/netbox-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `/etc/port49/etcd/ca.pem` | `root:root` 0644 | etcd's CA, the same file as for port49d |
+    | `/etc/port49/policy.yaml` | `root:root` 0644 | port49d's policy. If port49d runs on other hosts, roll the file out to this one too. |
 
-Paste the token, press Enter, then Ctrl-D.
+    **The firewall.** The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.
 
-**The signing key.** port49d and the broker accept only devices signed with it. Make it once:
+    **The token.** Put it in its file without showing it in the shell's history:
 
-```sh
-sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
-sudo install -m 0644 /etc/port49-inventory/signing/signing.pub /etc/port49/inventory-signing.pub
-```
+    ```sh
+    sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/netbox-token
+    ```
 
-Copy `/etc/port49/inventory-signing.pub` to each port49d and broker host. `signing.key` stays here. Keep a safe copy of it, as of
-your other secrets.
+    Paste the token, press Enter, then Ctrl-D.
+
+    **The signing key.** port49d and the broker accept only devices signed with it. Make it once:
+
+    ```sh
+    sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
+    sudo install -m 0644 /etc/port49-inventory/signing/signing.pub /etc/port49/inventory-signing.pub
+    ```
+
+    Copy `/etc/port49/inventory-signing.pub` to each port49d and broker host. `signing.key` stays here. Keep a safe copy of it, as of
+    your other secrets.
+
+=== "Containers"
+
+    Run all commands from `deploy/compose/`. You need these files under `PORT49_COMPOSE_LOCAL` (`local/` by default):
+
+    | File | Holds |
+    |---|---|
+    | `local/etcd/port49-inventory.pem`, `local/etcd/port49-inventory-key.pem` | the service's certificate and its key, for the name `port49-inventory` |
+    | `local/inventory/netbox-token` | the token |
+    | `local/inventory/netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+
+    For a trial, `compose-pki` makes the certificate with the others. `setup` copies all of `local/inventory/` to `/etc/port49-inventory/`, so the
+    token and CA of a second NetBox or Nautobot go there too.
+
+    **The token.** Put it in its file without showing it in the shell's history:
+
+    ```sh
+    mkdir -p local/inventory
+    install -m 0600 /dev/stdin local/inventory/netbox-token
+    ```
+
+    Paste the token, press Enter, then Ctrl-D.
+
+    **The signing key.** port49d and the broker accept only devices signed with it. `setup` makes it at the first start, in the `inventory-etc`
+    volume.
 
 ## 3. Configure the service
 
-```sh
-sudo install -m 0644 /usr/share/doc/port49-server/examples/config/port49-inventory.yaml /etc/port49-inventory/
-```
+=== "systemd"
 
-Change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the files above:
+    ```sh
+    sudo install -m 0644 /usr/share/doc/port49-server/examples/config/port49-inventory.yaml /etc/port49-inventory/
+    ```
 
-```yaml
---8<-- "deploy/systemd/config/port49-inventory.yaml"
-```
+    Change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the files above:
+
+    ```yaml
+    --8<-- "deploy/systemd/config/port49-inventory.yaml"
+    ```
+
+=== "Containers"
+
+    In `config/port49-inventory.yaml`, change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the files above:
+
+    ```yaml
+    --8<-- "deploy/compose/config/port49-inventory.yaml"
+    ```
 
 Your policy's `key_groups` must match the devices, by address, site, role or name. port49d has no shared key for a device that none of them
 matches, so its logins fail.
 
 ## 4. Start it
 
-```sh
-sudo -u port49-inventory port49-inventory check-config
-sudo systemctl enable --now port49-inventory
-until port49-inventory healthcheck --ready; do sleep 5; done
-sudo journalctl -u port49-inventory -b | grep 'published bundle'
-```
+=== "systemd"
 
-`check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
-thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says
-what failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
+    ```sh
+    sudo -u port49-inventory port49-inventory check-config
+    sudo systemctl enable --now port49-inventory
+    until port49-inventory healthcheck --ready; do sleep 5; done
+    sudo journalctl -u port49-inventory -b | grep 'published bundle'
+    ```
+
+    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
+    thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says
+    what failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
+
+=== "Containers"
+
+    Put this line into the file `.env` beside `compose.yaml`:
+
+    ```sh
+    COMPOSE_FILE=compose.yaml:compose.inventory.yaml
+    ```
+
+    A command with `-f compose.yaml` ignores that line, and `up` with it goes back to the file. So leave `-f` out from now on.
+
+    If port49 runs already, start the service alone. port49d and the broker stay as they are:
+
+    ```sh
+    docker compose build
+    docker compose run --rm setup setup.sh inventory
+    docker compose run --rm --no-deps port49-inventory check-config
+    docker compose up -d --no-deps port49-inventory
+    ```
+
+    On a new install, start everything. port49d and the broker wait for the first sync:
+
+    ```sh
+    docker compose build
+    docker compose run --rm setup
+    docker compose run --rm --no-deps port49-inventory check-config
+    docker compose up -d
+    ```
+
+    Then, in both cases:
+
+    ```sh
+    until docker compose exec port49-inventory port49-inventory healthcheck --ready; do sleep 5; done
+    docker compose logs port49-inventory | grep 'published bundle'
+    ```
+
+    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
+    thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `docker compose logs port49-inventory`. The log says
+    what failed, and the service tries again after 5 minutes. To try at once, run
+    `docker compose exec port49-inventory port49-inventory sync`.
+
+    Save the signing key with your other secrets. If it is lost, port49d and the broker take no new devices until you have given them another one:
+
+    ```sh
+    (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > port49-signing.tar)
+    ```
 
 The log line says how many devices came:
 
@@ -89,9 +175,17 @@ port49-inventory: sync (startup): published bundle 1 (sha256:...): first bundle:
 
 Compare the number with the one in NetBox. To see devices that were left out, and why, run:
 
-```sh
-sudo port49-inventory sync --show-left-out
-```
+=== "systemd"
+
+    ```sh
+    sudo port49-inventory sync --show-left-out
+    ```
+
+=== "Containers"
+
+    ```sh
+    docker compose exec port49-inventory port49-inventory sync --show-left-out
+    ```
 
 If it prints that a platform is unknown, port49 doesn't know the name that NetBox has for it, and logins there get no privilege level. Give the
 name port49's own in [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases), and restart the service.
@@ -107,20 +201,34 @@ Skip this on a new install.
     - **`transport: tls`.** [Set the field in NetBox](../admin/inventory.md#synced-transport) first, or the device goes back to its shared key
       and its logins fail.
 
-2. Compare the two lists. On a port49d host:
+2. Compare the two lists.
 
-    ```sh
-    sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
-      --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-      --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
-    port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-      /etc/port49/inventory.yaml netbox.yaml
-    ```
+    === "systemd"
+
+        On a port49d host:
+
+        ```sh
+        sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
+          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
+          --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
+        port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
+          /etc/port49/inventory.yaml netbox.yaml
+        ```
+
+    === "Containers"
+
+        ```sh
+        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
+          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
+          --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
+        docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
+          /etc/port49/inventory.yaml /dev/stdin < netbox.yaml
+        ```
 
     If a device is removed in this list, its logins will stop. Add it to NetBox, or make sure that you don't need it.
     If the last line says `refused`, port49d would refuse the move too.
 
-3. Keep `/etc/port49/inventory.yaml` for the [way back](#going-back).
+3. Keep your inventory file for the [way back](#going-back).
 
 You don't have to move all hosts at once. After step 6, port49d and the broker go on with the old devices until they have compared them with the new ones. If
 too many devices would go or change, they keep the old ones, the alert
@@ -129,33 +237,54 @@ to do.
 
 ## 6. Point port49d and the broker at it
 
-In `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, remove the `inventory_file` line and add:
+=== "systemd"
 
-```yaml
-inventory:
-  service:
-    url: https://port49-inventory.example.com:8445
-    verify_key_files: [/etc/port49/inventory-signing.pub]
-```
+    In `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, remove the `inventory_file` line and add:
 
-If the file has an `inventory:` block already, put `service:` into it. If your stores are in memory, or the service's certificate comes from
-another CA, set [`ca_file`, `tls_cert_file` and `tls_key_file`](../reference/config/port49d.md#inventory-service-ca_file) too.
+    ```yaml
+    inventory:
+      service:
+        url: https://port49-inventory.example.com:8445
+        verify_key_files: [/etc/port49/inventory-signing.pub]
+    ```
 
-Then, on one host after the other:
+    If the file has an `inventory:` block already, put `service:` into it. If your stores are in memory, or the service's certificate comes from
+    another CA, set [`ca_file`, `tls_cert_file` and `tls_key_file`](../reference/config/port49d.md#inventory-service-ca_file) too.
 
-```sh
-sudo -u port49d port49d check-config
-sudo -u port49-broker port49-broker check-config
-sudo systemctl restart port49d port49-broker
-until port49d healthcheck --ready && port49-broker healthcheck --ready; do sleep 5; done
-curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
-```
+    Then, on one host after the other:
 
-The `until` line ends within about a minute. If it goes on for longer, stop it with Ctrl-C and read `sudo journalctl -u port49d -b` and
-`sudo journalctl -u port49-broker -b`.
+    ```sh
+    sudo -u port49d port49d check-config
+    sudo -u port49-broker port49-broker check-config
+    sudo systemctl restart port49d port49-broker
+    until port49d healthcheck --ready && port49-broker healthcheck --ready; do sleep 5; done
+    curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
+    ```
 
-The last command prints a number above 0 for both when they have the devices from NetBox. That takes up to 30 seconds. On a new install,
-port49d opens its TACACS+ ports and the broker its API only then.
+    The `until` line ends within about a minute. If it goes on for longer, stop it with Ctrl-C and read `sudo journalctl -u port49d -b` and
+    `sudo journalctl -u port49-broker -b`.
+
+    The last command prints a number above 0 for both when they have the devices from NetBox. That takes up to 30 seconds. On a new install,
+    port49d opens its TACACS+ ports and the broker its API only then.
+
+=== "Containers"
+
+    ```sh
+    docker compose up -d
+    ```
+
+    `setup` writes the service into its copies of both configs, in place of `inventory_file`. Your own files in `config/` stay as they are, and you can
+    still set `inventory.max_removed_percent` and the other limits there.
+
+    To check, run:
+
+    ```sh
+    docker compose ps
+    curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
+    ```
+
+    `port49d` and the broker show `healthy` within about a minute. The last command prints a number above 0 for both when they have the devices from NetBox.
+    If it doesn't, read `docker compose logs port49d` and `docker compose logs port49-broker`.
 
 ## 7. Log in
 
@@ -173,10 +302,19 @@ If more than 3 devices get another address, shared key or transport within an ho
 you out of all of them. They go on working as before. The alert
 [port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) tells you. To look at them and let them through:
 
-```sh
-sudo port49-inventory sync --dry-run
-sudo port49-inventory sync --allow-changes ID
-```
+=== "systemd"
+
+    ```sh
+    sudo port49-inventory sync --dry-run
+    sudo port49-inventory sync --allow-changes ID
+    ```
+
+=== "Containers"
+
+    ```sh
+    docker compose exec port49-inventory port49-inventory sync --dry-run
+    docker compose exec port49-inventory port49-inventory sync --allow-changes ID
+    ```
 
 The first command prints the devices and the ID. [Held changes](../admin/inventory.md#held-changes) has the details.
 
@@ -185,16 +323,27 @@ You need no certificate on this host. To do it from another computer, see
 
 ## Going back to a file {#going-back}
 
-1. If devices changed in NetBox since the move, save them with `port49 inventory export` as in [step 5](#moving-from-a-file), and put the file in
-   place. Otherwise take your old file.
+If devices changed in NetBox since the move, save them first with `port49 inventory export` as in [step 5](#moving-from-a-file). Otherwise take your
+old file.
 
-    ```sh
-    sudo install -m 0644 netbox.yaml /etc/port49/inventory.yaml
-    ```
+=== "systemd"
 
-2. In both configs, remove `service:` and its lines, and set `inventory_file: /etc/port49/inventory.yaml` again.
-3. Run `check-config` for both and restart them, one host after the other.
-4. Stop the service: `sudo systemctl disable --now port49-inventory`.
+    1. Put the file in place:
+
+        ```sh
+        sudo install -m 0644 netbox.yaml /etc/port49/inventory.yaml
+        ```
+
+    2. In both configs, remove `service:` and its lines, and set `inventory_file: /etc/port49/inventory.yaml` again.
+    3. Run `check-config` for both and restart them, one host after the other.
+    4. Stop the service: `sudo systemctl disable --now port49-inventory`.
+
+=== "Containers"
+
+    1. Put the file in place as `config/inventory.yaml`.
+    2. Take the `COMPOSE_FILE` line out of `.env`.
+    3. Run `docker compose up -d --remove-orphans`. It starts port49d and the broker with the file, and removes the service's container. Its
+       volumes stay.
 
 ## Replacing etcd's CA {#replacing-etcds-ca}
 
@@ -207,7 +356,8 @@ port49-inventory needs the new CA before any of these certificates changes.
 Restart only one host, or one etcd member, at a time:
 
 1. **Trust both CAs.** Put both certificates, the old and the new one, into `trusted-ca-file` of each etcd member and into
-   `/etc/port49/etcd/ca.pem` on every port49 host. Restart etcd's members, then port49-inventory, port49d and the broker.
+   `/etc/port49/etcd/ca.pem` on every port49 host (with containers, `local/etcd/ca.pem`, then
+   `docker compose up -d`). Restart etcd's members, then port49-inventory, port49d and the broker.
 2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
    they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
 3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.
