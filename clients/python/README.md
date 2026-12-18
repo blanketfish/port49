@@ -53,6 +53,8 @@ res.refused     # {device: Refusal}: denies, and devices that want a second fact
 Pass `touch_key=` (a `pkcs11:` reference with a `pin-source`), `broker_crl=` and `deadline=`
 (seconds) to reach the CLI's flags of those names.
 
+`purpose=` says what the tokens are for. It is written to the log, so don't put a secret in it.
+
 - A scope that selects nothing returns empty `tokens` and `refused`. So does a run where every
   device was denied (the CLI exits 77 for that): the denies are in `refused`, and nothing raises.
 - A run that **stopped** before it finished never returns. The CLI says so (`stopped`), and the
