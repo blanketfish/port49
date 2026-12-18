@@ -411,6 +411,12 @@ func l98BackOutRow(o l98Obs) (outcome, how, why string) {
 		}
 		return "break-glass " + how + " did not reach configuration mode (" + got + ")"
 	}
+	otherWords := func(got string) string {
+		if got == "config" {
+			return " (the other worked)"
+		}
+		return " (the other was not shown to work)"
+	}
 	failed := func(got string) bool { return got == "refused" || got == "no_config_mode" }
 	sshFailed, consoleFailed := failed(o.AfterSSH), failed(o.AfterConsole)
 	lock := sshFailed && consoleFailed
@@ -419,9 +425,9 @@ func l98BackOutRow(o l98Obs) (outcome, how, why string) {
 		// Both ways in failed: someone would be locked out.
 		parts = append(parts, "LOCKED OUT: after the back-out break-glass could not be used: "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
 	case sshFailed:
-		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
+		parts = append(parts, "After the back-out one way in failed"+otherWords(o.AfterConsole)+": "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
 	case consoleFailed:
-		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("on the console", o.AfterConsole)+"; "+locked("over SSH", o.AfterSSH)+".")
+		parts = append(parts, "After the back-out one way in failed"+otherWords(o.AfterSSH)+": "+locked("on the console", o.AfterConsole)+"; "+locked("over SSH", o.AfterSSH)+".")
 	}
 	parts = append(parts, fmt.Sprintf("A proposal for the reference config (the shipped file and README give no whole back-out for EOS), observed here and not part of L98's result: %d of %d lines were accepted", accepted, o.BackOutWant))
 	if len(refused) > 0 {

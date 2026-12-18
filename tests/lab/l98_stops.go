@@ -560,7 +560,7 @@ func l98StopsInShort(in l98StopsInShortInput) string {
 		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: cell S was %s and cell O was %s.", in.S, in.O))
 	}
 	if in.Open > 0 {
-		parts = append(parts, fmt.Sprintf("the IOS XE console was open at level 1 and asked for nothing in %d checks at the stops before `login authentication CONSOLE` (no password was typed there). %s", in.Open, in.ThirdStop))
+		parts = append(parts, fmt.Sprintf("The IOS XE console was open at level 1 and asked for nothing in %d checks at the stops before `login authentication CONSOLE` (no password was typed there). %s", in.Open, in.ThirdStop))
 	}
 	if in.ErrorConsole != "" {
 		parts = append(parts, in.ErrorConsole)

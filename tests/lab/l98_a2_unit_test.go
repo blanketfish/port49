@@ -123,6 +123,12 @@ func TestL98BackOutRowIsObservedAndNamesALockoutFirst(t *testing.T) {
 		!strings.Contains(c.How, "break-glass on the console did not reach configuration mode (no_config_mode)") || !strings.Contains(c.How, "break-glass reached configuration mode over SSH") {
 		t.Errorf("%s: %s", c.Outcome, c.How)
 	}
+	// The other way in was not read: it is not said to have worked.
+	unread := ok
+	unread.AfterConsole, unread.AfterSSH = "unknown", "refused"
+	if c := gradeL98Cell(unread, l98Run{Platform: "eos"}); strings.Contains(c.How, "the other worked") || !strings.Contains(c.How, "the other was not shown to work") {
+		t.Errorf("%s", c.How)
+	}
 	sshOnly := ok
 	sshOnly.AfterSSH = "refused"
 	if c := gradeL98Cell(sshOnly, l98Run{Platform: "eos"}); strings.Contains(c.How, "LOCKED OUT") || !strings.Contains(c.How, "break-glass was refused over SSH") {
