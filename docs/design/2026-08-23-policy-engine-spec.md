@@ -1426,14 +1426,14 @@ says "the connection changed during the touch; run it again", posting nothing. A
 | Condition | What the operator sees | What to do |
 |---|---|---|
 | Session key not on a security key (TPM, Secure Enclave, file) | `port49: admin operations need a security key press, and your session key is in the TPM: a touch proves only from the token that holds it` (the agent's `touch_key_unusable` text); exit 1, nothing sent | log in with a session key on the security key (`key: pkcs11:…`, or `issued_key_store: pkcs11`) |
-| Attestation does not chain (a newer firmware's intermediate missing) | `401 admin_touch_refused: the touch slot's attestation does not verify: …`; exit 1; the alert fires | copy the shipped roots file (an upgrade replaces it), add the root or intermediate to the copy, point `attestation_roots_file` at the copy, then reload |
+| Attestation does not chain (a newer firmware's intermediate missing) | `401 admin_touch_refused: the touch slot's attestation does not verify: …`; exit 1; the alert fires | copy the shipped roots file (an upgrade replaces it), add the root or intermediate to the copy, point `attestation_roots_file` at the copy, then restart (a reload re-reads only the path the process started with; once the copy is the configured path, a reload picks up later edits to it) |
 | No touch in time | `hwkey: no touch within 15s; touch the key when it blinks and try again` (decision 45 ruling 14; the timing is provisional on L60, measured 14.4 s on one token); exit 1, nothing done, no alert; the challenge expires unspent | run it again |
 | The connection changed during the touch | `the connection changed during the touch; run it again`; exit 1, nothing posted, no alert | run it again |
 | The identity provider is down | Nothing: the admin's port49 certificate is still valid, `port49 login` reuses it without the provider (decision 43 rulings 12 and 17), and neither the touch nor the call needs the provider | revoke as usual |
 | The admin's certificate has expired and the provider is down | `port49 login --oidc` cannot sign in | another on-call admin with a valid certificate revokes as usual; break-glass (`port49-broker revoke --offline`, or `port49d revoke --offline`, with every broker stopped, which also stops issuance fleet-wide) only when none can |
 | `forget`, `unlock` or `reset-second-factor` wanted with every broker down | no offline form exists | none is needed: while every broker is down nobody signs in, so none of the three can matter until a broker is back, and then the API serves them |
 | A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `identity:` as well (the shape READMEs say so) |
-| No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload |
+| No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload; if you changed the setting itself, restart |
 | The store is down | the proof needs no store; the operation answers `503 store_unavailable`, as today | `revoke --offline` when the store is back but the brokers are not; etcd's own `rv/` path otherwise (decision 36) |
 
 ### 5.2 Session authorization (daemon)
@@ -6901,13 +6901,18 @@ admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attes
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
 are loaded, so every admin operation will be refused until they are. Set
 broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file, or
-fix the file it names (a line before this one says what is wrong with it)`; port49d says the same,
-as `port49d:`, when its broker is in process. The line before it, said at start when the file is
-named but cannot be used, is `the attestation roots file <path> cannot be used (<why>). Until it can,
-admin operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots
-there from the server package or the tarball ...`; `check-config` prints it as a warning (never a
-refusal) so a tarball install that skipped the file is not told its checks pass (decision 63
-ruling 2).
+fix the file it names (the broker's log from its start says what is wrong with it)`; port49d says the same,
+as `port49d:`, when its broker is in process. When the file is named but cannot be used, the start also
+says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
+operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
+path ..., then run systemctl reload <process> (or send it SIGHUP). If you change the setting to
+another path, restart <process> instead: a reload re-reads only the path it started with`, where
+`<process>` is the one running (`port49-broker`, or `port49d` with its broker inside). A SIGHUP re-reads
+the file at the path the process started with, because the config file is not read again; a reload that
+fails with no roots loaded says `no attestation roots are loaded, so admin operations stay refused`
+and repeats that line, and with roots loaded it keeps them. `check-config` prints the same fault as a
+warning (never a refusal) so a tarball install that skipped the file is not told its checks pass
+(decision 63 ruling 2).
 
 **`port49 refresh`** re-authenticates the session the agent holds and extends every live context the
 policy in force still grants (§5.6). The agent signs the broker's nonce with the certificate's key

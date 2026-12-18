@@ -44,7 +44,9 @@ needs to check the key itself.
               hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}
         ```
 
-        After you change the roots file, run `sudo systemctl reload port49-broker`.
+        After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
+        broker started with. After you change the contents of the file at that path, or put the file there when it
+        was missing, `sudo systemctl reload port49-broker` is enough.
 
     === "Containers"
 
@@ -59,14 +61,16 @@ needs to check the key itself.
         docker compose kill -s HUP port49-broker
         ```
 
-        The broker re-reads the roots file at SIGHUP. A file it cannot use keeps the old roots in force and logs one
-        line saying so.
+        The broker re-reads the roots file at SIGHUP, at the path it started with. A file it cannot use keeps the old
+        roots in force and logs one line saying so.
 
     === "Helm"
 
         The image holds the file and the chart names it. To use your own copy, put it in a ConfigMap as
         `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the
-        image's file, so include Yubico's certificates in it.
+        image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
+        `helm upgrade` restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
+        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 
