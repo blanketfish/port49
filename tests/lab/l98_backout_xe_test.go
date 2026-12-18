@@ -274,14 +274,26 @@ func (v *l98Env) xbSYNCount() (int, error) {
 	if v.xbSYNs != nil {
 		return v.xbSYNs()
 	}
-	// The raw capture, written live by tcpdump (-U: every packet is on disk when it is read); flushed first.
+	// The raw capture, written live by tcpdump (-U: every packet is on disk when it is read); flushed first. A count from a file
+	// that did not grow after the probe, or from a capture with no earlier connection from the router at all (this cell always
+	// makes some, with the file in and port49d up), would read as "no attempts" and is not a count.
+	var grew bool
 	if v.flushCap != nil {
-		v.flushCap()
+		grew = v.flushCap()
 	} else {
-		v.l.flushCapture(v.t)
+		grew = v.l.flushCapture(v.t)
+	}
+	if !grew {
+		return 0, fmt.Errorf("the capture did not grow when probed, so its tail may be short")
 	}
 	n, _, err := pcapTACACSOpens(v.l.capAbs)
-	return n, err
+	if err != nil {
+		return 0, err
+	}
+	if n == 0 {
+		return 0, fmt.Errorf("the capture holds no connection from the router to port 49 at all, so the count is not working")
+	}
+	return n, nil
 }
 
 // TestL98BackOut is cell XB alone, on IOS XE, with its own note, capture and kept folder (the stop pass does not run it). It takes

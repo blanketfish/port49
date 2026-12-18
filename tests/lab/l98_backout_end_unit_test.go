@@ -26,7 +26,7 @@ func TestL98XBCountsTheRoutersOpensFromTheLiveCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	flushed := 0
-	v := &l98Env{l88Env: &l88Env{l: &lab{capAbs: path, evidencePath: "tests/lab/evidence/does-not-exist-during-a-run.pcap"}}, flushCap: func() { flushed++ }}
+	v := &l98Env{l88Env: &l88Env{l: &lab{capAbs: path, evidencePath: "tests/lab/evidence/does-not-exist-during-a-run.pcap"}}, flushCap: func() bool { flushed++; return true }}
 	n, err := v.xbSYNCount()
 	if err != nil || n != 2 || flushed != 1 {
 		t.Errorf("got %d opens, err %v, flushed %d times", n, err, flushed)
@@ -121,5 +121,42 @@ func TestL98XBStillAsksPort49IsAFindingAndTheShortLineIsShort(t *testing.T) {
 	short := l98XBShort(o, "OBSERVED", "", nil)
 	if strings.Count(short, "STILL ASKS PORT49") != 1 || !strings.Contains(short, "1 of 28 lines were accepted; the router refused line 2 (`no x`).") || len(short) > 700 {
 		t.Errorf("%d: %s", len(short), short)
+	}
+}
+
+// A count is not made from a file that did not grow after the probe, nor from a capture with no connection from the router at all;
+// a capture with earlier connections and no new ones counts, and is clean.
+func TestL98XBCountIsAnErrorWhenItCouldNotWork(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	write := func(segs []l73FakeSeg) string {
+		path := filepath.Join(t.TempDir(), "live.pcap")
+		if err := os.WriteFile(path, l73FakePcap(40000, 49, segs), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	env := func(path string, grew bool) *l98Env {
+		return &l98Env{l88Env: &l88Env{l: &lab{capAbs: path}}, flushCap: func() bool { return grew }}
+	}
+	withSYN := write([]l73FakeSeg{{true, tcpSYN, 1000, nil, at}})
+	if _, err := env(withSYN, false).xbSYNCount(); err == nil || !strings.Contains(err.Error(), "did not grow") {
+		t.Errorf("a file that did not grow: %v", err)
+	}
+	none := write([]l73FakeSeg{{false, tcpSYN | tcpACK, 5000, nil, at}})
+	if _, err := env(none, true).xbSYNCount(); err == nil || !strings.Contains(err.Error(), "no connection from the router") {
+		t.Errorf("a capture with no connection: %v", err)
+	}
+	// Earlier connections, none new between two counts: clean.
+	v := env(withSYN, true)
+	before, err1 := v.xbSYNCount()
+	after, err2 := v.xbSYNCount()
+	if err1 != nil || err2 != nil || before != 1 || after-before != 0 {
+		t.Errorf("%d %d %v %v", before, after, err1, err2)
+	}
+	if got := l98XBNoLongerAsks(true, true, "refused", 0, after-before, err1 == nil && err2 == nil); !strings.HasPrefix(got, "The router no longer asks port49:") {
+		t.Errorf("%s", got)
+	}
+	if got := l98XBNoLongerAsks(true, true, "refused", 0, 0, false); !strings.Contains(got, "could not be counted") {
+		t.Errorf("%s", got)
 	}
 }

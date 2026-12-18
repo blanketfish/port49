@@ -190,10 +190,10 @@ type l98Env struct {
 	// resetOKByCaller: the caller says the console stands at a login prompt that is to be used as it is (B1's diagnosis).
 	resetOKByCaller bool
 
-	xbStops  []l98Stop // the stops of the IOS XE whole back-out (cell XB), for its row
-	flushCap func()    // a test of the harness: stands in for the capture's flush
-	xbOnly   bool      // TestL98BackOut: cell XB alone, with its own note
-	xbMode   bool      // cell XB is running: the console's `enable` is tried where it arrives at level 1
+	xbStops  []l98Stop   // the stops of the IOS XE whole back-out (cell XB), for its row
+	flushCap func() bool // a test of the harness: stands in for the capture's flush
+	xbOnly   bool        // TestL98BackOut: cell XB alone, with its own note
+	xbMode   bool        // cell XB is running: the console's `enable` is tried where it arrives at level 1
 	// xbSYNs counts the router's connection attempts to port 49 so far (nil: from the capture's headers); a test of the harness
 	// replaces it.
 	xbSYNs func() (int, error)
