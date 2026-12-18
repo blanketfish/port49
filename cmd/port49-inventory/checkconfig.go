@@ -63,7 +63,7 @@ func checkConfig(path string, out io.Writer) int {
 		}
 		not = append(not, "reads a private key): whether each key and its certificate match, and whether the saved inventory in state_dir was "+
 			"signed with this signing key",
-			"needs the network): reading the sources, and whether the addresses to listen on are free")
+			"needs the network): reading the sources, the policy against the devices from NetBox or Nautobot, and whether the addresses to listen on are free")
 		if cfg.MirrorDir != "" {
 			not = append(not, "can hang on a mount): mirror_dir "+cfg.MirrorDir)
 		}

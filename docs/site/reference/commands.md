@@ -945,7 +945,7 @@ Example:
 sudo -u port49d port49d check-config
 ```
 
-Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
@@ -1338,7 +1338,7 @@ Example:
 sudo -u port49-broker port49-broker check-config
 ```
 
-Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
@@ -1595,7 +1595,7 @@ Example:
 sudo -u port49-inventory port49-inventory check-config
 ```
 
-Exit codes: 0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 
