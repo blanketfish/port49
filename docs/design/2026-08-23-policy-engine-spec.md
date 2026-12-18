@@ -12822,6 +12822,7 @@ device another key, or drop most of them, with no word from anyone: the service 
 port49d and the broker start on the file they used last, and judge the service's first inventory as a reload. So the move also needs no service that
 answers at once. Ruling 2: the limits are the ones that exist, and so are the ways to allow a change. Ruling 3: a first installation has no earlier
 inventory and goes straight through. Ruling 4: a copy from an earlier time with the service doesn't win over a file used since.
+One case stays open: if the record of the last run is lost too, such an old copy counts as the last inventory, because a lost record beside a copy is normal while the service is in use. Then missing devices go unnoticed, and in the broker changed addresses too.
 The price: until the first inventory passes, removals in the source of truth wait. The line and the alert say so.
 
 **69. What a caller of port49-inventory may do hangs on the CA of its certificate** (#177, 2026-12-18). Nobody has to issue certificates for port49d and
