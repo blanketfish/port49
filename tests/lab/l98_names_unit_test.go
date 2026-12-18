@@ -118,6 +118,9 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if b := body("cellA1"); strings.Contains(b, "for a while") || !strings.Contains(b, "limits.malformed_backoff_max") {
 		t.Error("A1's strike fact gives no number")
 	}
+	if b := body("emptyStart"); !strings.Contains(b, `v.halt("console_not_held"`) || !strings.Contains(b, `v.cell("C") == nil`) {
+		t.Error("emptyStart no longer stops the run in cell C when the IOS XE console cannot be held")
+	}
 	if b := body("dAfter"); !strings.Contains(b, "case deny:") {
 		t.Error("dAfter no longer lets port49's denial decide the last command")
 	}

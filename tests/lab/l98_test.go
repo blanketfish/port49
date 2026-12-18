@@ -663,8 +663,12 @@ func (v *l98Env) emptyStart(c *cliConn) bool {
 	}
 	if v.xe {
 		// Held from before the paste, so that a console check afterwards can end this session and start a login that is
-		// new. If it cannot be held the console checks are NOT MEASURED; the paste still runs.
-		v.holdConsole()
+		// new. If it cannot be held in cell C, the first one, the run stops there: every later IOS XE cell needs it and
+		// would spend a deploy to say so. Later cells run on; their console checks are NOT MEASURED.
+		if !v.holdConsole() && v.cell("C") == nil {
+			v.halt("console_not_held", fmt.Errorf("the console could not be held on the first IOS XE router (cell C); see the note's console line"))
+			return false
+		}
 	}
 	return true
 }
