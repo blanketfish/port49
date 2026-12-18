@@ -300,7 +300,7 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	funcs := "pub() { cp \"$1\" \"$2\"; }\n"
-	for _, name := range []string{"signing", "newkey", "pubkeys", "keyid", "serviceold", "accepted", "nokey", "replacekey", "forgetkey"} {
+	for _, name := range []string{"signing", "newkey", "pubkeys", "keyid", "serviceold", "keyids", "accepted", "nokey", "replacekey", "forgetkey"} {
 		funcs += setupFunc(t, name)
 	}
 	run := func(script string) (string, error) {
@@ -397,7 +397,8 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 func hostFiles(text string) []string {
 	var out []string
 	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
-		for _, line := range strings.Split(block[1], "\n") {
+		// what runs in setup's container writes there
+		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(block[1], ""), "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
 				if m[1] != "/dev/null" && m[1] != "-" {
 					out = append(out, m[1])
@@ -481,7 +482,7 @@ func TestTheServiceKeepsTheKeyOfItsSavedInventory(t *testing.T) {
 		t.Fatalf("building port49d: %v: %s", err, out)
 	}
 	funcs := "set -eu\nU=$(id -u)\npub() { cp \"$1\" \"$2\"; }\n"
-	for _, name := range []string{"newkey", "pubkeys", "keyid", "serviceold", "accepted", "nokey", "replacekey", "forgetkey"} {
+	for _, name := range []string{"newkey", "pubkeys", "keyid", "serviceold", "keyids", "accepted", "nokey", "replacekey", "forgetkey"} {
 		funcs += setupFunc(t, name)
 	}
 	const (
@@ -502,17 +503,18 @@ func TestTheServiceKeepsTheKeyOfItsSavedInventory(t *testing.T) {
 		old    string   // the key that the service keeps
 		accept []string // the keys that port49d and the broker accept; "now" is the one that the service signs with
 	}{
-		"the new key":                      {then: second, says: "(new) and OLD (old). If the old one leaked, run forget-old-signing-key now", old: "first", accept: []string{"now", "first"}},
-		"the old key is forgotten":         {then: second + forget, says: "accept only the signing key NOW", old: "first", accept: []string{"now", "now"}},
+		"the new key":                      {then: second, says: "accept: only OLD before, and NOW (new) and OLD (old) after the SIGHUP", old: "first", accept: []string{"now", "first"}},
+		"the old key is forgotten":         {then: second + forget, says: "only NOW after the SIGHUP", old: "first", accept: []string{"now", "now"}},
 		"a third key before a signature":   {then: second + forget + replace, old: "first", accept: []string{"now", "second"}},
 		"a third key after a signature":    {then: second + late + forget + replace, old: "second", accept: []string{"now", "second"}},
 		"the second key signs too late":    {then: second + forget + replace + forget + late + up, old: "second", accept: []string{"now", "now"}},
 		"the second key is lost":           {then: second + forget + "; rm -r etc/signing" + replace, old: "first", accept: []string{"now", "second"}},
 		"interrupted, then up":             {then: interrupted + up, old: "first", accept: []string{"now", "first"}},
-		"interrupted, then forgotten":      {then: interrupted + forget, says: "accept only the signing key NOW", old: "first", accept: []string{"now", "now"}},
+		"interrupted, then forgotten":      {then: interrupted + forget, says: "only NOW after the SIGHUP", old: "first", accept: []string{"now", "now"}},
 		"the keys' volume is lost":         {then: second + "; rm -r etc/*" + forget + replace, old: "first", accept: []string{"now", "second"}},
 		"only the history is left":         {then: second + forget + "; mkdir state/history; cp second.json state/history/9.json; mv state/published.json state/history/10.json" + replace, old: "first", accept: []string{"now", "second"}},
 		"a key that is not here":           {then: second + forget + "; cp other.json state/published.json" + replace, says: "and that key isn't here", old: "first", accept: []string{"now", "second"}},
+		"the first key from a backup":      {then: second + forget + "; rm etc/signing-old.pub" + up + "; cp first etc/old-backup.pub" + up, old: "first", accept: []string{"now", "now"}},
 		"a damaged inventory":              {then: "; echo '{\"document\":' > state/published.json" + replace, says: "Nothing was changed", stops: true, old: "first", accept: []string{"first", "first"}},
 		"damaged, the old key to go":       {then: second + "; echo > state/published.json" + forget, says: "Nothing was changed", stops: true, old: "first", accept: []string{"now", "first"}},
 		"damaged, and up":                  {then: "; echo > state/published.json" + up, old: "first", accept: []string{"first", "first"}},
@@ -556,21 +558,21 @@ func TestTheServiceKeepsTheKeyOfItsSavedInventory(t *testing.T) {
 			}
 			save("state/published.json", id("first"))
 			save("other.json", "ed25519:0123456789abcdef")
-			then := c.then
+			then, secondOut := c.then, ""
+			var err error
 			if i := strings.Index(then, "cp etc/signing/signing.pub second"); i >= 0 {
 				i += len("cp etc/signing/signing.pub second")
-				if out, err := run(strings.TrimPrefix(then[:i], ";")); err != nil {
-					t.Fatalf("the second key: %v: %s", err, out)
+				if secondOut, err = run(strings.TrimPrefix(then[:i], ";")); err != nil {
+					t.Fatalf("the second key: %v: %s", err, secondOut)
 				}
 				save("second.json", id("second"))
 				then = then[i:]
 			}
 			out := ""
-			var err error
 			if then = strings.TrimPrefix(then, ";"); then != "" {
 				out, err = run(then)
 			} else {
-				out, err = run("accepted port49d")
+				out = secondOut
 			}
 			if (err != nil) != c.stops {
 				t.Fatalf("%v, want it to stop: %v: %s", err, c.stops, out)

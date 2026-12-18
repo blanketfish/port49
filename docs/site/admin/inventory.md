@@ -797,7 +797,7 @@ that `map` uses, such as a router that has no tenant. Logins through port49 fail
 names them and the reason, and the alert `port49_inventory_devices_hidden` fires after 10 minutes. So before you start the
 service again, make sure that it can reach the REST API of NetBox or Nautobot.
 
-If more devices are missing than `inventory.max_removed_percent` allows, 10% by default, port49d refuses that inventory, and logins go
+<a id="missing-after-lost-state"></a>If more devices are missing than `inventory.max_removed_percent` allows, 10% by default, port49d refuses that inventory, and logins go
 on with the one it has. Its log offers to raise the limit. **Don't raise it here:** port49d would then take the inventory, and these logins
 would fail. Make the check work, and the next sync brings the devices back.
 

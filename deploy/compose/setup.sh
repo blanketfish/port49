@@ -126,13 +126,13 @@ serviceold() { # the service's volume, its state, "must" to stop if the file can
   # the service's config names the file, so there has to be one
   [ -e "$1/signing-old.pub" ] || pub "$any" "$1/signing-old.pub"
 }
-accepted() { # port49d's volume
+keyids() { # port49d's volume: the keys that port49d and the broker accept
   new=$(keyid "$1/inventory-signing.pub") old=$(keyid "$1/inventory-signing-old.pub")
-  if [ "$new" = "$old" ]; then
-    echo "setup: after a SIGHUP, port49d and the broker accept only the signing key $new"
-  else
-    echo "setup: after a SIGHUP, port49d and the broker accept the signing keys $new (new) and $old (old). If the old one leaked, run forget-old-signing-key now"
-  fi
+  [ "$new" = "$old" ] && echo "only $new" || echo "$new (new) and $old (old)"
+}
+accepted() { # what port49d and the broker accepted before, port49d's volume
+  echo "setup: signing keys that port49d and the broker accept: $1 before, and $(keyids "$2") after the SIGHUP: docker compose kill -s HUP port49d port49-broker"
+  echo "setup: logins go on. Don't restart port49d or the broker until port49-inventory has signed with the new key"
 }
 nokey() {
   echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, start afresh: the page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
@@ -145,22 +145,26 @@ replacekey() { # the service's volume, its state, port49d's volume, the broker's
     exit 1
   fi
   serviceold "$1" "$2" must "$3" "$4"
+  before=$(keyids "$3")
   # A service that wasn't stopped may still sign with this one. The next start of setup finds it here.
   pub "$3/inventory-signing.pub" "$1/old-$(keyid "$3/inventory-signing.pub" | cut -d : -f 2).pub"
   newkey "$1/signing"
   pubkeys "$1/signing" "$3" "$4"
-  accepted "$3"
+  echo "setup: the old key is still accepted. If it leaked, run forget-old-signing-key now, and then send the SIGHUP"
+  accepted "$before" "$3"
 }
 forgetkey() { # the service's volume, its state, port49d's volume, the broker's volume
   now=$1/signing/signing.pub # the readers don't have it yet if new-signing-key was interrupted
   [ -e "$now" ] || now=$3/inventory-signing.pub
   [ -e "$now" ] || nokey
   serviceold "$1" "$2" must "$3" "$4"
+  before=none
+  [ ! -e "$3/inventory-signing-old.pub" ] || before=$(keyids "$3")
   for v in "$3" "$4"; do
     [ "$now" = "$v/inventory-signing.pub" ] || pub "$now" "$v/inventory-signing.pub"
     pub "$now" "$v/inventory-signing-old.pub"
   done
-  accepted "$3"
+  accepted "$before" "$3"
 }
 if [ "${PORT49_INVENTORY:-}" = service ]; then
   I=/vol/inventory-etc
