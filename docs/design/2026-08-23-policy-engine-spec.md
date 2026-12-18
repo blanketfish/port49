@@ -5883,9 +5883,10 @@ always, whatever the source, rather than falling back to generic in silence; and
 `"active"` on 4.7.1, `{"name": "Active"}` on every Nautobot measured, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30): on NetBox `site.slug`, `role.slug`, `platform.slug`; on Nautobot 1.6 those and
-`platform.network_driver`; on Nautobot 2.x and 3.x `location.name`, `role.name`, `platform.name`,
-`platform.network_driver`; on every profile `status` and `custom_fields.<key>`. `platform` names the
+(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`; on Nautobot 1.6
+those and `platform.network_driver`; on Nautobot 2.x and 3.x `location.name`, `location_type.<type>`,
+`role.name`, `platform.name`, `platform.network_driver`, `tenant.name`; on every profile `status` and
+`custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
 device's platform. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -5895,6 +5896,17 @@ multicast or unspecified address is left out, since it cannot source TACACS+ and
 devices. An attribute a device does not give — a null custom field, or one that is an object or a
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
+
+**The site above a room.** `location_type.<type>` (Nautobot 2.x and 3.x) is the name of the nearest location of the type
+of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
+the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
+are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
+change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
+read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
+matter.
+
+A custom field the map names that no device's answer has is said once: every release gives a field that exists on every
+device, empty or not (L99).
 
 **A field the token may not view.** On NetBox 3.7 and 4, and on Nautobot 2.x and 3.x, GraphQL gives a related object
 the token may not view as `null` or an empty list with no error, or, for NetBox's role and site, fails the list (L99).

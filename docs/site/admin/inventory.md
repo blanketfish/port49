@@ -133,6 +133,8 @@ Give the token's user **view** permission on these, and nothing else:
 | Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
 | `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` | `dcim.interface` |
 | `filter.tags` | `extras.tag` | `extras.tag` | `extras.tag` |
+| The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` | `tenancy.tenant` |
+| `location_type.` in `map` | none | none | `dcim.locationtype`, and `dcim.location` for every location |
 
 If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's `map`, `filter` or
@@ -222,19 +224,30 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 #### Do I need a custom field? {#custom-fields}
 
+Only in two cases:
+
+- Your policy matches on something that NetBox or Nautobot has no field for, such as `pci`.
+- You move devices from a shared key to TLS one by one.
+
+The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none:
+
 | What port49 needs | Where it comes from | Custom field? |
 |---|---|---|
 | Name | The device's name | No |
 | Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
 | Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead (1.6: `platform.slug`). Use `platform_aliases` if your name differs from port49's. |
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
-| Anything else a policy scope matches, such as `pci` | A custom field you name in `map`. The built-in tenant can't be read yet: copy it to a custom field. | **Yes** |
+| The site above a room or a building (Nautobot 2 and 3) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](#site-above-a-room)) | No |
+| The tenant | NetBox and Nautobot 1.6: `tenant.slug` in `map`. Nautobot 2 and 3: `tenant.name` ([how](#tenant)) | No |
+| NetBox's region or site group | port49 can't read them yet | **Yes**, a copy of the value |
+| Anything else a policy scope matches, such as `pci` | A custom field you name in `map` ([how](#own-field)) | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
 | TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](#synced-transport)) | No, or one text field if you move over gradually |
 
 !!! warning "Nautobot 2.x and 3.x: two locations with the same name are one `site`"
     If two sites each have a location named "Room 1", devices in both get `site: Room 1`. A scope for that `site` then
-    gives access to both rooms. Give each such location its own name, or set `site` from a custom field.
+    gives access to both rooms. [Read the site above the room](#site-above-a-room) instead, or give each room its own
+    name.
 
 **Check these first.** Each device needs a name without spaces, a platform and a primary IP.
 
@@ -255,7 +268,71 @@ accept SSH there.
 One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
 keep: give a tag to every device you want synced, leave it off this one, and set `filter.tags`.
 
-**To match on something of your own,** make a custom field on devices in NetBox or Nautobot (text, number or
+##### The site above a room (Nautobot 2 and 3) {#site-above-a-room}
+
+By default `site` is the location the device is in. If your devices are in rooms or buildings, name the type of location
+you want as the site:
+
+```yaml
+    map:
+      platform: platform.network_driver
+      site: location_type.Site
+      role: role.name
+```
+
+port49 starts at the device's own location and goes up to the nearest one of the type `Site`. Use the type's name as
+Nautobot shows it, with the same upper and lower case. Example:
+
+| The device is in | `site: location.name` (default) | `site: location_type.Site` |
+|---|---|---|
+| `Room 1`, in `Building A`, in the site `dc1` | `Room 1` | `dc1` |
+| `Room 1`, in `Building B`, in the site `dc2` | `Room 1`: **the same site as the line above** | `dc2` |
+| the site `dc1` itself | `dc1` | `dc1` |
+| the region `emea` | `emea` | not set |
+
+A policy scope can then name the real site:
+
+```yaml
+scopes:
+  - name: dc1_switches
+    match: {site: dc1}
+    on_missing: exclude
+```
+
+- The last device in the table has no site above it. The log names such devices, and the scope's `on_missing:` decides
+  about them ([Policy](policy-rules.md#on_missing)).
+- If Nautobot has no type of that name, the sync fails, and the log lists the types there are.
+- Two sites with the same name are still one `site`.
+- The token needs two more permissions: every location, and the location types
+  ([The token's permissions](#token-permissions)).
+
+**On a running system, don't change `site` first.** Every scope that matches the old values stops matching, and people
+lose access. Add the new value under another name, such as `main_site: location_type.Site`, beside the `site` you have.
+Change the scopes to match `main_site`, and check them with `port49 inventory diff`.
+
+##### The tenant {#tenant}
+
+```yaml
+    map:
+      platform: platform.network_driver   # NetBox: platform.slug
+      site: location.name                 # NetBox and Nautobot 1.6: site.slug
+      role: role.name                     # NetBox and Nautobot 1.6: role.slug
+      tenant: tenant.name                 # NetBox and Nautobot 1.6: tenant.slug
+```
+
+```yaml
+scopes:
+  - name: blue_devices
+    match: {tenant: blue}
+    on_missing: exclude
+```
+
+A device without a tenant is not in this scope. The token must be allowed to view tenants
+([The token's permissions](#token-permissions)).
+
+##### A field of your own {#own-field}
+
+Make a custom field on devices in NetBox or Nautobot (text, number or
 true/false), then add its key to `map`. A `map` replaces the built-in one. It must have `platform`, and `site` and
 `role` too if your policy uses them:
 
@@ -267,8 +344,14 @@ true/false), then add its key to `map`. A `map` replaces the built-in one. It mu
       pci: custom_fields.pci
 ```
 
-- Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. A misspelled key gives no error,
-  only an attribute that is never set.
+- Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. If no device has a field with that
+  key, the log says so once, and the attribute is never set:
+
+    ```text
+    no device has a custom field pcl, so the attribute pci is never set. Compare map.pci in port49-inventory.yaml with the
+    field's Key in Nautobot, which is not its label, and check that the field is for devices
+    ```
+
 - Values must match exactly, including upper and lower case. For a true/false field, write `pci: true` or `pci: false`
   in the policy.
 - Fields that hold a list or link to another record don't work.
