@@ -405,7 +405,8 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-Make the new pair in a new directory, as the service's user. The command refuses a directory that already holds one:
+With Docker Compose, `setup` does most of this: [A lost or leaked signing key](../operate/first-sync.md#signing-key) has the commands.
+Otherwise make the new pair in a new directory, as the service's user. The command refuses a directory that already holds one:
 
 ```sh
 sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2

@@ -105,9 +105,10 @@ To check, run `ls -l local/keys local/secrets`. The listing shows the key for TA
 ## 3. Edit the config
 
 Edit `config/policy.yaml` and `config/inventory.yaml`. List each device by the address port49d sees. The
-If they are in NetBox or Nautobot, take them from there:
-[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps, for now or for later. The
 example sets `certificate_status.disabled`, which a deployment must not. Then pick the sign-in backend.
+
+If your devices are in NetBox or Nautobot, port49 can take them from there, now or later:
+[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps.
 
 === "OIDC"
 

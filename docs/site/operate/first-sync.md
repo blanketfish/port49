@@ -131,11 +131,12 @@ matches, so its logins fail.
 
     A command with `-f compose.yaml` ignores that line, and `up` with it goes back to the file. So leave `-f` out from now on.
 
-    If port49 runs already, start the service alone. port49d and the broker stay as they are:
+    If port49 runs already, start the service alone. port49d and the broker keep their devices, and a changed
+    `config/policy.yaml` reaches them too:
 
     ```sh
     docker compose build
-    docker compose run --rm setup setup.sh inventory
+    docker compose run --rm setup /usr/local/bin/setup.sh inventory
     docker compose run --rm --no-deps port49-inventory check-config
     docker compose up -d --no-deps port49-inventory
     ```
@@ -161,11 +162,13 @@ matches, so its logins fail.
     what failed, and the service tries again after 5 minutes. To try at once, run
     `docker compose exec port49-inventory port49-inventory sync`.
 
-    Save the signing key with your other secrets. If it is lost, port49d and the broker take no new devices until you have given them another one:
+    Save the signing key with your other secrets:
 
     ```sh
-    (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > port49-signing.tar)
+    (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
+
+    Without it, a lost key means [a new one](#signing-key).
 
 The log line says how many devices came:
 
@@ -201,6 +204,9 @@ Skip this on a new install.
     - **`transport: tls`.** [Set the field in NetBox](../admin/inventory.md#synced-transport) first, or the device goes back to its shared key
       and its logins fail.
 
+    With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
+    for the comparison.
+
 2. Compare the two lists.
 
     === "systemd"
@@ -220,9 +226,9 @@ Skip this on a new install.
         ```sh
         docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-          --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
+          --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
         docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-          /etc/port49/inventory.yaml /dev/stdin < netbox.yaml
+          /etc/port49/inventory.yaml /dev/stdin < local/netbox.yaml
         ```
 
     If a device is removed in this list, its logins will stop. Add it to NetBox, or make sure that you don't need it.
@@ -274,7 +280,8 @@ to do.
     ```
 
     `setup` writes the service into its copies of both configs, in place of `inventory_file`. Your own files in `config/` stay as they are, and you can
-    still set `inventory.max_removed_percent` and the other limits there.
+    still set `inventory.max_removed_percent` and the other limits there. After a change of a limit, run `docker compose up -d` and then
+    `docker compose kill -s HUP port49d port49-broker`.
 
     To check, run:
 
@@ -340,10 +347,62 @@ old file.
 
 === "Containers"
 
-    1. Put the file in place as `config/inventory.yaml`.
+    1. Put the file in place as `config/inventory.yaml`. An export from step 5 is in `local/netbox.yaml`.
     2. Take the `COMPOSE_FILE` line out of `.env`.
     3. Run `docker compose up -d --remove-orphans`. It starts port49d and the broker with the file, and removes the service's container. Its
        volumes stay.
+
+## A lost or leaked signing key {#signing-key}
+
+Logins go on with the devices that port49d and the broker have. Don't restart the two before you are done.
+
+=== "systemd"
+
+    **Lost:** put the files from your backup back into `/etc/port49-inventory/signing`, with the owner `port49-inventory` and the mode 0600 for
+    `signing.key`, and restart port49-inventory.
+
+    **Without a backup, or if the key leaked,** [replace the key](../admin/key-rotation.md#the-inventory-services-signing-key).
+
+=== "Containers"
+
+    **Lost:** put your backup back, and start the stack:
+
+    ```sh
+    docker compose run --rm -T setup -c 'tar x -C /vol/inventory-etc' < local/port49-signing.tar
+    docker compose up -d
+    ```
+
+    **Without a backup, or if the key leaked,** make a new one:
+
+    1. Check that the service can read NetBox: `docker compose exec port49-inventory port49-inventory sync --dry-run`. Without a sync that
+       works, nothing is signed with the new key. If the service doesn't run, go on with step 2.
+    2. Make the key, tell port49d and the broker, and restart the service:
+
+        ```sh
+        docker compose run --rm setup /usr/local/bin/setup.sh new-signing-key
+        docker compose kill -s HUP port49d port49-broker
+        docker compose up -d --no-deps --force-recreate port49-inventory
+        ```
+
+    3. If the old key leaked, do step 5 now. Until step 4 is through, the alert
+       [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire.
+    4. Wait for the first devices that are signed with the new key. port49d and the broker have them when the first command prints a line,
+       and the second one prints the same number three times:
+
+        ```sh
+        docker compose logs port49-inventory | grep 'first one signed with the signing key'
+        curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics 127.0.0.1:9051/metrics |
+          grep -E '^port49_inventory_(bundle|published)_sequence'
+        ```
+
+    5. Let port49d and the broker refuse the old key:
+
+        ```sh
+        docker compose run --rm setup /usr/local/bin/setup.sh forget-old-signing-key
+        docker compose kill -s HUP port49d port49-broker
+        ```
+
+    6. Save the new key as in [step 4 of the setup](#4-start-it).
 
 ## Replacing etcd's CA {#replacing-etcds-ca}
 
