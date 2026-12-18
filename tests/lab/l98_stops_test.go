@@ -149,7 +149,7 @@ func (v *l98Env) stopsBegin() {
 		if !v.xe {
 			cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending). Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists; it is here so the note shows whether the new order helps on this switch. Cell R1 breaks the paste off after the enable line, then an operator logs in again and pastes the whole file again."
 		}
-		v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " When a stop is inside a block (`line con 0` on IOS XE), the block's first line is typed again before the next line, because the checks leave the session at the top of the configuration. A try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. The router has an enable secret (the lab's). The level-1 account is added over SSH before the paste with a password made for this run.")
+		v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. " + l98StopsFileOrderSentence(v) + " " + cells + " When a stop is inside a block (`line con 0` on IOS XE), the block's first line is typed again before the next line, because the checks leave the session at the top of the configuration. A try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. The router has an enable secret (the lab's). The level-1 account is added over SSH before the paste with a password made for this run.")
 		v.n.fact("In the checks, a session that was already at level 15 is lowered with `disable` before `enable` is tried, so the secret is really asked for.")
 	}
 	var err2 error
@@ -836,4 +836,12 @@ func (v *l98Env) finishStops() {
 		return
 	}
 	v.n.facts = append([]string{"In short: " + l98StopsInShort(short)}, v.n.facts...)
+}
+
+// l98StopsFileOrderSentence says what order the repository's file is in, as the cells are about to paste it.
+func l98StopsFileOrderSentence(v *l98Env) string {
+	if l98FileIsOrderD(v.lines, v.dLines) {
+		return "The file in the repository is in this order."
+	}
+	return "The file in the repository still has its own order."
 }

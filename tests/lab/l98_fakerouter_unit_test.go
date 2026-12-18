@@ -622,6 +622,12 @@ func (s *fakeSess) config(line, t string) {
 		s.reply("% Command authorization failed.")
 		return
 	}
+	// EOS: once `commands all` is in, the next line is decided by port49 too (cell B on EOS: the first line after it was refused
+	// with "port49: this session was not authenticated by port49").
+	if !r.xe && t != "" && t != "end" && t != "exit" && r.has("aaa authorization commands all default") && !s.authorized("configuration line") {
+		s.reply("% Authorization denied for command '" + t + "': port49: this session was not authenticated by port49")
+		return
+	}
 	switch {
 	case t == "end":
 		s.mode, s.block = "exec", ""

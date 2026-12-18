@@ -118,7 +118,11 @@ func TestL98XBStillAsksPort49IsAFindingAndTheShortLineIsShort(t *testing.T) {
 	if len(p) != 1 || !strings.HasPrefix(p[0], "STILL ASKS PORT49: ") {
 		t.Fatalf("%q", p)
 	}
+	o.XBEnd = "The router still asks port49: the config still names port49 (a server, the group or a list); port49 recorded 2 decisions for the router."
 	short := l98XBShort(o, "OBSERVED", "", nil)
+	if strings.Contains(short, "The router still asks port49") {
+		t.Errorf("the end verdict repeats the finding: %s", short)
+	}
 	if strings.Count(short, "STILL ASKS PORT49") != 1 || !strings.Contains(short, "1 of 28 lines were accepted; the router refused line 2 (`no x`).") || len(short) > 700 {
 		t.Errorf("%d: %s", len(short), short)
 	}

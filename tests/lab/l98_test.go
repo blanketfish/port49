@@ -159,6 +159,7 @@ type l98Env struct {
 
 	lines   []string // the shipped file's lines, rendered from deploy/device-aaa, never copied
 	dLines  []string // the same lines in order D
+	legacy  []string // the same lines in the order of commit f5c8f341: what cell B pastes, so that it still shows a lockout
 	dRaw    []string // order D with the file's comments: what cell F sends in one write
 	backOut []string // IOS XE: the file's back-out
 	eosOn   []string
@@ -215,6 +216,9 @@ func newL98Env(e *l88Env) *l98Env {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
 	if v.dLines, err = l98OrderDFor(v.lines); err != nil {
+		e.t.Fatalf("INVALID: %v", err)
+	}
+	if v.legacy, err = l98OrderLegacyFor(v.lines); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
 	withComments, err := deviceaaa.RenderKeepingComments(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault)
@@ -291,10 +295,7 @@ func newL98Env(e *l88Env) *l98Env {
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells " + l98FreshCells(v.sel) + ", and the config is saved only by the save check at the end of " + l98RunCells(v.sel, "D", "F", "A1") + " (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
-	e.n.fact(fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; %s the same lines in the new order.%s A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: %s.", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), map[bool]string{
-		true:  "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` last",
-		false: "servers and group; default login and exec lists; enable line; accounting; `commands all` last",
-	}[v.xe]))
+	e.n.fact(l98OrderFact(v))
 	if v.xe {
 		e.n.fact("Before the paste the console line has `login local` and `exec-timeout 0 0` (from the startup file), so it asks for a local user. A console with no login line at all, as on a router nobody has configured, is not measured, and G speaks only for the first kind.")
 	}
@@ -1086,7 +1087,7 @@ func (v *l98Env) run() {
 			}
 		case "B":
 			// B is only observed, so it is not read back: reading it would stop port49d before B1 starts from the lockout.
-			v.pasteCell(l98PasteSpec{id: "B", in: true, running: true, lines: v.lines})
+			v.pasteCell(l98PasteSpec{id: "B", in: true, running: true, lines: v.legacy})
 			if o := v.cell("B"); o != nil {
 				v.refusedB = len(o.refused()) > 0
 			}
@@ -2101,4 +2102,17 @@ func (v *l98Env) finish98() {
 	if g.Verdict == "FAIL" {
 		v.t.Errorf("L98 FAIL on %s: %s", v.sel, g.Why)
 	}
+}
+
+// l98OrderFact is the note's sentence about which order each cell pastes, from the data: the file's own lines against order D.
+func l98OrderFact(v *l98Env) string {
+	newOrder := map[bool]string{
+		true:  "servers and group; console block; login and exec lists; enable line; accounting; `commands 1` and `7`; `config-commands`; `commands 15` last",
+		false: "servers and group; default login and exec lists; enable line; accounting; `commands all` last",
+	}[v.xe]
+	probe := " A probe on IOS XE 17.13.01a chose the new order: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d stopped; with the enable line ahead of the default login list, a paste that stopped between them left break-glass at level 1 over SSH, with port49d up or stopped. The new order is: " + newOrder + "."
+	if l98FileIsOrderD(v.lines, v.dLines) {
+		return fmt.Sprintf("The file has %d lines, and they are in the new order: the order was measured (cells D, F and the stop pass) before the files took it. Cells C and A (and A1 and A2 after A) paste the file as it is; %s the same lines. Cell B pastes the order the files had in commit f5c8f341 (the lines that turn command authorization on before accounting and the console block, the enable line last), which is not an order anyone shipped from main and is kept so that B still shows the lockout the files warn of; B1 then pastes the shipped file, in the new order, onto what B's broken-off paste left, which is an operator with half of the old file who pastes the new one.%s%s", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), probe)
+	}
+	return fmt.Sprintf("The file has %d lines. In this run, cells C, B and A paste the file in its own order, as of the commit above; %s the same lines in the new order.%s%s", len(v.lines), l98NewOrderCells(v.sel), l98DstopNote(v.sel), probe)
 }

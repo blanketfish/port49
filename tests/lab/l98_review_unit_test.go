@@ -113,15 +113,22 @@ func TestGradeL98DFromTheRealFilesNeedsNoRecordBeforeTheLastLine(t *testing.T) {
 			t.Errorf("%s: a clean D with no per-line records: %+v", tc.sel, c)
 		}
 		// The new order has lines after the top command line, and each of them needs port49's record.
-		a := linesObs("B", lines, "in")
+		old, err := l98OrderLegacyFor(lines)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := linesObs("B", old, "in")
 		if !l98MissingRecord(a) {
-			t.Errorf("%s: the file's own order has accounting after `commands`; with no record the router may have answered by itself", tc.sel)
+			t.Errorf("%s: the old order has accounting after `commands`; with no record the router may have answered by itself", tc.sel)
 		}
 	}
 }
 
 func TestGradeL98BNeedsRecordsForWhatItCalls(t *testing.T) {
-	lines := l98Rendered(t, "cisco_iosxe")
+	lines, err := l98OrderLegacyFor(l98Rendered(t, "cisco_iosxe")) // what cell B pastes
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in")}}
 	// The router answered by itself: every line accepted, port49 recorded nothing after `commands`.
 	b := linesObs("B", lines, "in")
@@ -146,7 +153,10 @@ func TestGradeL98BNeedsRecordsForWhatItCalls(t *testing.T) {
 }
 
 func TestGradeL98B1(t *testing.T) {
-	lines := l98Rendered(t, "cisco_iosxe")
+	lines, err := l98OrderLegacyFor(l98Rendered(t, "cisco_iosxe")) // what cell B pastes
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctl := linesObs("C", lines, "in")
 	// B had a refused line: B1 starts from a lockout that was shown, and pastes the whole file.
 	b := linesObs("B", lines, "in")

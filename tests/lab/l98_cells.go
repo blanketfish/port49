@@ -116,7 +116,7 @@ func l98Flatten(blocks []l98Block) []string {
 
 // l98OrderD is the alternative order, as data: the position of a block is the index of the first pattern its first line
 // matches. Blocks with the same position keep the file's order. This is the order the file is pasted in, called "the new
-// order" in the note; the repository's file still has its own order, which cells C, B and A paste. A probe on 17.13 (this
+// order" in the note; the repository's file had its own order when the first notes were written (l98OrderLegacyFor is that order) and has this one since the files took it. A probe on 17.13 (this
 // order against the old one) chose it: at the three stops tried in it, break-glass could reach level 15 over SSH with port49d
 // stopped. The stopping points L97 measured move with it, so they are measured again before it ships. A block no pattern matches is an error, so a line added to the file
 // shows up here and is not silently dropped.
@@ -136,6 +136,49 @@ var l98OrderD = []*regexp.Regexp{
 	regexp.MustCompile(`^aaa authorization config-commands$`),
 	regexp.MustCompile(`^aaa authorization commands (15|all) default `),
 }
+
+// l98OrderLegacy is the order the reference files had in commit f5c8f341, as data, for IOS XE (`aaa new-model` in the file) and
+// EOS. It is not an order anyone shipped from main: it is the order cells B and B1 were first measured in, and the one that
+// locks a break-glass session out partway (the lines that turn command authorization on come before accounting and the console
+// block), so B still shows the lockout the files warn of now that the shipped files are in order D. On IOS XE: servers and group;
+// default login and exec lists; `commands 1`, `7`, `15`; `config-commands`; `privilege`; accounting; the console's lists; `line con 0`;
+// `aaa authorization console`; the enable line last. On EOS: servers and group; login list; enable line; exec list; `commands all`;
+// accounting. Plain TCP only. TestL98LegacyOrderIsTheOneInF5C8F341 pins it.
+var (
+	l98OrderLegacyXE = []*regexp.Regexp{
+		regexp.MustCompile(`^aaa new-model$`),
+		regexp.MustCompile(`^(ip tacacs |tacacs-server host |tacacs server |aaa group server tacacs\+ )`),
+		regexp.MustCompile(`^aaa (authentication login default |authorization exec default )`),
+		regexp.MustCompile(`^aaa authorization commands (1|7) default `),
+		regexp.MustCompile(`^aaa authorization commands (15|all) default `),
+		regexp.MustCompile(`^aaa authorization config-commands$`),
+		regexp.MustCompile(`^privilege exec level \d+ `),
+		regexp.MustCompile(`^aaa accounting `),
+		regexp.MustCompile(`^(aaa authentication login CONSOLE |aaa authorization (exec|commands \d+) CONSOLE )`),
+		regexp.MustCompile(`^line con 0$`),
+		regexp.MustCompile(`^aaa authorization console$`),
+		regexp.MustCompile(`^aaa authentication enable default `),
+	}
+	l98OrderLegacyEOS = []*regexp.Regexp{
+		regexp.MustCompile(`^(ip tacacs |tacacs-server host |aaa group server tacacs\+ )`),
+		regexp.MustCompile(`^aaa authentication login default `),
+		regexp.MustCompile(`^aaa authentication enable default `),
+		regexp.MustCompile(`^aaa authorization exec default `),
+		regexp.MustCompile(`^aaa authorization commands all default `),
+		regexp.MustCompile(`^aaa accounting `),
+	}
+)
+
+// l98OrderLegacyFor returns the lines in the order of commit f5c8f341. An error names the first line no pattern places.
+func l98OrderLegacyFor(lines []string) ([]string, error) {
+	if slices.Contains(lines, "aaa new-model") {
+		return l98OrderBy(lines, l98OrderLegacyXE)
+	}
+	return l98OrderBy(lines, l98OrderLegacyEOS)
+}
+
+// l98FileIsOrderD says whether the shipped lines are already in order D, as they are once the files took the measured order.
+func l98FileIsOrderD(lines, d []string) bool { return slices.Equal(lines, d) }
 
 // l98OrderDFor returns the lines in order D. An error names the first line no pattern places.
 func l98OrderDFor(lines []string) ([]string, error) { return l98OrderBy(lines, l98OrderD) }

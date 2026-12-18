@@ -248,7 +248,8 @@ func l98XBEndFindings(configRead, configClean bool, userRefused string, records 
 // verdict. The row has the rest.
 func l98XBShort(o l98Obs, outcome, why string, stops []l98Stop) string {
 	var parts []string
-	parts = append(parts, l98XBProblems(o, stops)...)
+	problems := l98XBProblems(o, stops)
+	parts = append(parts, problems...)
 	if o.Missing != "" {
 		parts = append(parts, fmt.Sprintf("The cell stopped early (%s).", o.Missing))
 	}
@@ -267,7 +268,8 @@ func l98XBShort(o l98Obs, outcome, why string, stops []l98Stop) string {
 		line += "; the router refused " + strings.Join(refused, ", ")
 	}
 	parts = append(parts, line+".")
-	if o.XBEnd != "" {
+	// The end verdict repeats a finding when there is one ("still asks port49"): it is said once, as the finding.
+	if o.XBEnd != "" && len(problems) == 0 {
 		parts = append(parts, o.XBEnd)
 	}
 	if outcome != "OBSERVED" && o.Missing == "" {

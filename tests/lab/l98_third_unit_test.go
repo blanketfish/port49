@@ -35,8 +35,27 @@ func commandsOf(lines []string) []string {
 // F pastes the file as a person would: with its comments, in order D. The comments travel with the block that follows
 // them, and the file's closing comments stay last.
 func TestL98OrderDWithCommentsKeepsEveryLineAndEachCommentWithItsBlock(t *testing.T) {
-	for _, ref := range []string{"cisco_iosxe", "arista_eos"} {
-		raw := l98WithComments(t, ref)
+	// The shipped files are in order D, so their commands do not move; an old-order sample with a comment above each block
+	// shows the comments travelling.
+	type sample struct {
+		ref  string
+		raw  []string
+		real bool
+	}
+	samples := []sample{
+		{"cisco_iosxe", l98WithComments(t, "cisco_iosxe"), true},
+		{"arista_eos", l98WithComments(t, "arista_eos"), true},
+		{"cisco_iosxe", []string{"! head", "aaa new-model", "! servers", "tacacs server port49-1", " address ipv4 192.0.2.1", "aaa group server tacacs+ port49",
+			" server name port49-1", "! lists", "aaa authentication login default group port49 local", "aaa authorization exec default group port49 local",
+			"! accounting", "aaa accounting exec default start-stop group port49", "! console", "aaa authentication login CONSOLE local", "line con 0",
+			" login authentication CONSOLE", "exit", "aaa authorization console", "! enable", "aaa authentication enable default group port49",
+			"! last", "aaa authorization commands 15 default group port49 local", "! tail"}, false},
+		{"arista_eos", []string{"! head", "ip tacacs vrf mgmt source-interface Management1", "aaa group server tacacs+ port49",
+			"! login", "aaa authentication login default group port49 local", "! enable", "aaa authentication enable default group port49",
+			"! exec", "aaa authorization exec default group port49 local", "! last", "aaa authorization commands all default group port49 local", "! tail"}, false},
+	}
+	for _, sm := range samples {
+		ref, raw := sm.ref, sm.raw
 		out, err := l98OrderDWithComments(raw)
 		if err != nil {
 			t.Fatalf("%s: %v", ref, err)
@@ -79,10 +98,16 @@ func TestL98OrderDWithCommentsKeepsEveryLineAndEachCommentWithItsBlock(t *testin
 		}
 		// The commands come out in another order than the file's (on EOS only the exec and enable lines swap, and neither
 		// has a comment above it); on IOS XE a commented line moves too.
+		if sm.real {
+			if !slices.Equal(out, raw) {
+				t.Errorf("%s: the shipped file is not in order D with its comments", ref)
+			}
+			continue
+		}
 		if slices.Equal(commandsOf(out), commandsOf(raw)) {
 			t.Errorf("%s: no command moved, so the order is not the new order", ref)
 		}
-		if ref == "cisco_iosxe" && moved == 0 {
+		if moved == 0 {
 			t.Errorf("%s: no commented line moved", ref)
 		}
 	}
