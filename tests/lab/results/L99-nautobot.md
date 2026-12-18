@@ -121,3 +121,5 @@ doesn't. The script now leaves a `last_updated` that moved out of its comparison
 ### Not observed
 
 - Locations on 1.6.32, which has both sites and locations.
+- The list of virtual machines filtered by a tag that is made for devices alone. The script asks for it from the next
+  run on. Until then port49's line about a refused tag names both possible reasons.
