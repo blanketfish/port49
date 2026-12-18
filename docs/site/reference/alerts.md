@@ -551,7 +551,7 @@ port49_devices_generic_platform > 0
 
 **Severity:** ticket. **For:** none.
 
-port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, set that key as `encryption.previous` and restart.
+port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, first compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change.
 
 ```promql
 increase(port49_context_refreshes_total{outcome="failed"}[10m]) > 0
@@ -761,7 +761,7 @@ port49_crypt_store_key_unknown == 1
 
 **Severity:** ticket. **For:** none.
 
-This port49 process could not decrypt the saved record of an open session, so it refuses that session's commands. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
+This port49 process could not decrypt the saved record of an open session, so port49d refuses that session's commands, and a broker cannot bring the session up to date. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
 
 ```promql
 increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
@@ -775,7 +775,7 @@ increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
 
 **Severity:** ticket. **For:** none.
 
-port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as `encryption.previous` again and restart, one replica at a time.
+port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as `encryption.previous` again on every process. Restart each process you change, one replica at a time.
 
 ```promql
 increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0

@@ -43,9 +43,10 @@ func checkDirectoryKeys(ctx context.Context, proc string, d *etcdstore.Store, re
 		id := crypt.LineKeyID(last.Current)
 		return &storeFault{fmt.Errorf("crypt: the directory store (%s) was last written by a process whose "+
 			"current key is %q, which this configuration does not hold (%s); every region holds the same "+
-			"encryption keys: compare encryption.current on every port49 process. If this one has a wrong key, "+
-			"correct it here. If a key rotation is under way, set encryption.previous to %q, with that key copied "+
-			"from a host that has it. Then start %s again",
+			"encryption keys: compare encryption.current on every port49 process, in every region. If this one has a "+
+			"wrong key, correct it here. Otherwise, set encryption.previous to %q, with that key copied from a host "+
+			"that has it, even if that key was a mistake: records may still be saved under it. Then start %s again, "+
+			"and remove the previous key only after the waits in the key rotation docs",
 			ref.where(), id, keyWindow(keys), id, proc)}
 	}
 	if undecodable {
