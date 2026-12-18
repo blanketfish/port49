@@ -211,6 +211,26 @@ func TestAnUnreadableKeyRecordChangesNothing(t *testing.T) {
 	}
 }
 
+// The process that reports a key it lacks may be the one with the wrong key. Adding the store's key as its previous
+// one would then silence the page and leave its own sessions refused everywhere else, so every line about a missing
+// key has the operator compare the keys before changing one.
+func TestEveryMissingKeyLineSaysToCompareTheKeysFirst(t *testing.T) {
+	_, s := sealKeysStore(t)
+	startKeyProc(t, s, "broker", true, "e1")
+	start := startKeyProc(t, s, "port49d", false, "wrong").out.String()
+	running := startKeyProc(t, s, "port49d", false, "e1")
+	startKeyProc(t, s, "broker", true, "e2")
+	running.w.read(context.Background(), s)
+	var record bytes.Buffer
+	unopenableSayer("port49d", window("wrong"), &record, time.Now)("context", "e1", crypt.ErrUnknownKey)
+	for what, line := range map[string]string{"start": start, "running": running.out.String(), "record": record.String()} {
+		if !strings.Contains(line, "Compare encryption.current on every port49 process. If one process has a wrong key, "+
+			"correct it there") || !strings.Contains(line, "give every process both keys") || strings.Count(line, "\n") != 1 {
+			t.Errorf("%s: %q", what, line)
+		}
+	}
+}
+
 // A broker that took over without the store's key keeps paging after its own
 // key is in the record: the sessions under the missing one are still refused,
 // and nothing in the store shows it. port49d, which overwrote nothing, clears.
@@ -233,11 +253,16 @@ func TestATakeoverWithoutTheKeyPagesUntilARestart(t *testing.T) {
 	if d.gauge() != 0 {
 		t.Fatalf("port49d with the store's key held: gauge %v", d.gauge())
 	}
-	// So does a broker corrected after it set a wrong key, whose sessions under
-	// that key it now refuses.
+	// After a broker set a wrong key, the one that pages is the next to take
+	// over, not the one corrected: here a healthy one took over meanwhile.
 	startKeyProc(t, s, "broker", true, "wrong")
-	if fixed := startKeyProc(t, s, "broker", true, "e2"); fixed.gauge() != 1 {
-		t.Fatalf("the corrected broker: gauge %v", fixed.gauge())
+	healthy := startKeyProc(t, s, "broker", true, "e2")
+	fixed := startKeyProc(t, s, "broker", true, "e2")
+	for _, p := range []*keyProc{healthy, fixed} {
+		p.w.read(ctx, s)
+	}
+	if healthy.gauge() != 1 || fixed.gauge() != 0 {
+		t.Fatalf("the healthy broker: gauge %v, the corrected one: %v", healthy.gauge(), fixed.gauge())
 	}
 	if again := startKeyProc(t, s, "broker", true, "e2"); again.gauge() != 0 {
 		t.Fatalf("the broker restarted: gauge %v", again.gauge())

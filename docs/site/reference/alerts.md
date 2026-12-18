@@ -179,7 +179,8 @@ took effect".
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
-`port49_crypt_store_key_unknown`, fix the key window (a mis-set `PORT49_ENC_V1`) before anything else.
+`port49_crypt_store_key_unknown` and `port49_crypt_context_open_failures`, compare `encryption.current` on every
+port49 process before you change a key (a mis-set `PORT49_ENC_V1` is one cause).
 
 **Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
 only up to `session.staleness_ceiling`. Don't alert on or probe `/readyz` for store health. Don't point a new
@@ -746,7 +747,7 @@ port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 **Severity:** page. **For:** none.
 
-This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. The log says which key, if it can tell. If that key is right, set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. If it is wrong, correct it on the port49-broker that set it. Never give a new key an old key's id.
+This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare `encryption.current` on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in `PORT49_ENC_V1`, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id.
 
 ```promql
 port49_crypt_store_key_unknown == 1
@@ -754,7 +755,21 @@ port49_crypt_store_key_unknown == 1
 
 **Source:** The store's current encryption key is one this port49d or port49-broker does not hold, at its start or changed while it runs: `port49_crypt_store_key_unknown` at 1
 
-**Why this threshold:** Sessions saved under the missing key are being refused. A key rotation done in order never raises it, and a store that does not answer leaves it as it was. It clears by itself when the store's key is again one the process holds, except on a broker that took over the store's upkeep without the key: that one stays at 1 until it restarts.
+**Why this threshold:** Sessions saved under the missing key are being refused. A key rotation done in order never raises it, and a store that does not answer leaves it as it was. A cleared page does not mean every session works. On port49d it clears by itself once the store's key is again one it holds, but sessions saved under the other key stay refused, and their users log in again. A broker that took over the store's upkeep without the key stays at 1 until that broker restarts; it may not be the one whose key was wrong. The page misses a process that already seals under a new key others lack, until a broker with that key takes over: `port49_crypt_context_open_failures` covers that.
+
+### port49_crypt_context_open_failures {#port49_crypt_context_open_failures}
+
+**Severity:** ticket. **For:** none.
+
+This port49 process could not decrypt the saved record of an open session, so it refuses that session's commands. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
+
+```promql
+increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
+```
+
+**Source:** An open session's record that would not decrypt: any increase of `port49_crypt_open_failures_total{record="context"}`
+
+**Why this threshold:** A ticket and not a page, because one altered record raises it too, and so do sessions left under a key a rotation retired too early. Those last clear as the sessions end. Where another process seals under a key this one lacks, it keeps firing as those sessions are used, and it is the only alert until a broker with that key takes over the store's upkeep.
 
 ### port49_crypt_token_open_failures {#port49_crypt_token_open_failures}
 

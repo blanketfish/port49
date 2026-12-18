@@ -1131,6 +1131,11 @@ func New(reg prometheus.Registerer) *Metrics {
 	// Nothing is known to differ until a read says so: a process with no
 	// runner to compare with (memory) reads 1.
 	m.PolicyBundleMatchesRunner.Set(1)
+	// The record kinds an alert reads: increase() sees no increase in a series
+	// that appears at 1, so the first failure would raise nothing.
+	for _, r := range []string{"context", "token"} {
+		m.CryptOpenFailures.WithLabelValues(r)
+	}
 	// Every issuance outcome exists at 0 from the first scrape.
 	for _, o := range []string{"issued", "refused", "unavailable"} {
 		m.CertificatesIssued.WithLabelValues(o)

@@ -751,7 +751,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. The log says which key, if it can tell. If that key is right, set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. If it is wrong, correct it on the port49-broker that set it. Never give a new key an old key's id."
+              summary: "This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare `encryption.current` on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in `PORT49_ENC_V1`, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_store_key_unknown"
   - interval: 1m
     input_series:
@@ -778,6 +778,29 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_crypt_token_open_failures
+        exp_alerts: []
+  # port49_crypt_context_open_failures
+  - interval: 1m
+    input_series:
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"context\"}", values: "0+0x3 1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_crypt_context_open_failures
+        exp_alerts:
+          - exp_labels: {instance: "a", record: "context", severity: "ticket"}
+            exp_annotations:
+              summary: "This port49 process could not decrypt the saved record of an open session, so it refuses that session's commands. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_context_open_failures"
+      - eval_time: 20m
+        alertname: port49_crypt_context_open_failures
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"context\"}", values: "2+0x30"}
+      - {series: "port49_crypt_open_failures_total{instance=\"a\",record=\"receipt\"}", values: "0+1x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_crypt_context_open_failures
         exp_alerts: []
   # port49_directory_pins_unopenable
   - interval: 1m

@@ -415,7 +415,7 @@ func TestUnopenableSayerCallsANamelessRecordCorrupt(t *testing.T) {
 	}
 	out.Reset()
 	say("token", "enc2", nil)
-	if !strings.Contains(out.String(), `set encryption.previous to "enc2"`) ||
+	if !strings.Contains(out.String(), `sealed under key id "enc2"`) || !strings.Contains(out.String(), keyAdvice) ||
 		strings.Contains(out.String(), "altered") {
 		t.Fatalf("a record under a retired key: %q", out.String())
 	}

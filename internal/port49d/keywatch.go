@@ -71,6 +71,14 @@ func (a *keyAlarm) gauge(m *metrics.Metrics) {
 	m.CryptStoreKeyUnknown.Set(b2f(a.unheld || a.overwrote))
 }
 
+// keyAdvice ends every line about a key this process lacks. The process that
+// says it may be the one with the wrong key: adding the other as its
+// previous key would clear the alert, and leave the sessions it saves
+// refused by every other process. So the keys are compared first.
+const keyAdvice = "Compare encryption.current on every port49 process. If one process has a wrong key, correct it there. " +
+	"If a rotation is under way, or its last step came too early, give every process both keys: one as " +
+	"encryption.current and the other as encryption.previous. Restart each process you change " + advice.StoreFirst
+
 // holds reports whether id is one of keys.
 func holds(keys crypt.Keys, id string) bool {
 	return id == keys.Current.ID || keys.Previous != nil && id == keys.Previous.ID
@@ -101,16 +109,14 @@ func (w *keyWatch) saw(rec etcdstore.SealKeys) {
 		w.alarm.clear(func() {
 			fmt.Fprintf(w.out, "%s: crypt: the store's current encryption key is now %q, which this %s holds. Any "+
 				"session saved under another key stays refused; its user can log in again\n",
-				w.proc, rec.Current, w.proc)
+				w.proc, crypt.LineKeyID(rec.Current), w.proc)
 		})
 	default:
 		id := crypt.LineKeyID(rec.Current)
 		w.alarm.raise(storedKey{current: rec.Current}, false, func() {
 			fmt.Fprintf(w.out, "%s: crypt: the store's current encryption key is now %q, set by another port49 "+
 				"process, and this %s does not hold it (%s). It keeps running, but refuses every session saved under "+
-				"%q (store_unavailable); none is deleted. If %q is the right key, copy it from a host that has it, set "+
-				"it as encryption.previous and restart %s "+advice.StoreFirst+"; if it is not, correct the key on the "+
-				"port49-broker that changed it\n", w.proc, id, w.proc, keyWindow(w.keys), id, id, w.proc)
+				"%q (store_unavailable); none is deleted. "+keyAdvice+"\n", w.proc, id, w.proc, keyWindow(w.keys), id)
 		})
 	}
 	w.alarm.gauge(w.m)

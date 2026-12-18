@@ -795,9 +795,9 @@ func unopenableSayer(prefix string, keys crypt.Keys, out io.Writer, now func() t
 				"corrupt, and is treated as unreadable\n", record, keyID)
 			return
 		}
-		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): a "+
-			"rotation retired that key while records it sealed were live; set encryption.previous to %q until they "+
-			"expire\n", record, keyID, window, keyID)
+		fmt.Fprintf(out, prefix+": crypt: a %s is sealed under key id %q, which this "+prefix+" does not hold (%s): "+
+			"another port49 process has a key this one lacks, or a rotation retired that key while records it sealed "+
+			"were live. "+keyAdvice+"\n", record, keyID, window)
 	}
 }
 
@@ -876,9 +876,8 @@ func checkSealKeysAs(ctx context.Context, proc string, s *etcdstore.Store, keys 
 			// every start on etcd, so none is named.
 			fmt.Fprintf(out, "%s: crypt: the store was last written by a port49 process whose current key is %q, "+
 				"which this configuration does not hold (%s); the live sessions sealed under %q cannot be read, "+
-				"and are denied store_unavailable until a start holds that key again; none is revoked for it: "+
-				"if %q was retired by mistake, set encryption.previous to %q and start %s again\n",
-				proc, id, keyWindow(keys), id, id, id, proc)
+				"and are denied store_unavailable until a start holds that key again; none is revoked for it. "+
+				keyAdvice+"\n", proc, id, keyWindow(keys), id)
 		})
 	}
 	alarm.gauge(m)
