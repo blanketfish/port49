@@ -5964,7 +5964,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>https://port49-inventory.example.com:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--ca<span class="w"> </span>ca.pem<span class="w"> </span>--cert<span class="w"> </span>alice.pem<span class="w"> </span>--key<span class="w"> </span>alice-key.pem
 </code></pre></div>
-<p>Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong.</p>
+<p>Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a source could not be read, or a dry run shows changes it would hold back; 2 the flags are wrong.</p>
 <h3 id="port49-inventory-export">port49 inventory export<a class="headerlink" href="#port49-inventory-export" title="Permanent link">&para;</a></h3>
 <p>Save what the inventory service publishes as an inventory file.</p>
 <div class="highlight"><pre><span></span><code>port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE

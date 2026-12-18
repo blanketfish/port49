@@ -3999,7 +3999,8 @@ ExternalSecret.</p>
 <a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> (5 s here), so <code>port49_key_secret_files_changed</code> stays 0.</p>
 </div>
 <div class="tabbed-block">
-<p><code>helm upgrade</code> with <code>--set-file policy=policy.yaml</code>.</p>
+<p><code>helm upgrade</code> with <code>--set-file policy=policy.yaml</code>. No pod restarts, and it takes
+<a href="../../operate/helm/upgrade/#5-change-the-policy-or-the-inventory">up to about 2 minutes</a>.</p>
 </div>
 </div>
 </div>

@@ -4321,7 +4321,7 @@ reaches each kind of grant.</p>
 <li>Review <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as <code>port49_inventory_address_moved</code>. This also covers edits that arrive with a restart:<ul>
 <li>A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
-  <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>), so an edit applied by a Helm upgrade or <code>systemctl restart</code> pages too.</li>
+  <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>), so an edit that arrives with <code>systemctl restart</code> or a new pod pages too.</li>
 <li>A process's first start has nothing to compare with.</li>
 <li>A restore from backup brings an older copy back, so the first start after it reports the changes since the
   backup again.</li>
@@ -4421,10 +4421,24 @@ because a device may have moved from one to another. If two sources have the sam
 With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
 a second list, with requests of its own.</p>
 <p><strong>If one of several sources fails,</strong> port49 keeps the devices it last read from that source and goes on updating from the
-others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
-once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
-on in both cases, and
-<a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1.</p>
+others. Logins go on, and
+<a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1. This also holds after a
+restart of port49-inventory, if it last read the source less than 24 hours before.</p>
+<div class="admonition warning">
+<p class="admonition-title">A device that you remove from the failing source stays in port49</p>
+<p>This includes a stolen one. port49 learns of the removal when the source answers.</p>
+</div>
+<p><strong>Don't restart port49-inventory during a long outage.</strong> If the last good read is more than 24 hours old at a start,
+port49-inventory publishes no change from any source until the failing one answers. The log says from when on that would happen.
+It also waits for the failing source if:</p>
+<ul>
+<li>port49 has no device from that source yet</li>
+<li><code>source_reads.json</code> or <code>connection_changes.json</code> in <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> is missing or damaged, for example after an update from a version without them</li>
+</ul>
+<p>Logins still go on. Get the source working again. If it is gone for good, take it out of <code>port49-inventory.yaml</code>. That removes
+its devices from port49, so it needs a <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>
+of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.</p>
+<p><a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> names each source that it couldn't read, and exits 1.</p>
 <h3 id="token-permissions">The token's permissions<a class="headerlink" href="#token-permissions" title="Permanent link">&para;</a></h3>
 <p>Give the token's user <strong>view</strong> permission on these, and nothing else:</p>
 <table>
@@ -5039,6 +5053,10 @@ change that was allowed since is held again, <strong>with the key the devices ha
 <a href="#changed-keys">refuses that inventory</a> if it would give more than 3 devices an old key, and logins go on. Run
 <code>--dry-run</code>, and allow the list if the devices have the new keys. Do it at once: a port49d that was
 down during the restore, or starts without its own saved inventory, can take the old keys.</p>
+<p>Start port49-inventory after a restore only when every source can be read. If one can't be, and the backup is less than 24 hours
+old, port49-inventory uses that source's devices from the backup, with any that you removed since. port49d refuses that inventory
+and keeps its own until the source answers. But a port49d that was down during the restore, or starts without its own saved inventory,
+takes the removed devices back until then.</p>
 <p><strong>In the first hour without <code>connection_changes.json</code></strong> in <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a>, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with <code>--allow-changes</code>.</p>
 <p>An edit of <code>key_groups:</code> in the policy can change many keys too, and this limit doesn't count it. Check it with
@@ -5087,6 +5105,8 @@ it is:</p>
   <a href="#held-changes">held changes</a>, let them through with <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --allow-changes ID</code></a>. Only if it holds nothing, or
   you can't use the service, compare port49d's list with the devices. If the new keys are right, use
   <a href="../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> as above.</li>
+<li><strong>The service's sequence went back and one of its sources can't be read.</strong> A device that you removed since the backup may be back
+  in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.</li>
 <li><strong>port49d and the service have different policies.</strong> Give both the same one. port49d then tries the inventory again.</li>
 </ul>
 <p>What isn't counted is <a href="#held-changes">the same as in the service</a>.</p>

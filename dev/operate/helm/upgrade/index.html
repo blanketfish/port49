@@ -1083,6 +1083,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#5-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Change the policy or the inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3740,6 +3751,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#5-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Change the policy or the inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3794,6 +3816,52 @@ drain. The chart refuses a smaller value.</p>
 <h2 id="4-two-groups-of-servers">4. Two groups of servers<a class="headerlink" href="#4-two-groups-of-servers" title="Permanent link">&para;</a></h2>
 <p>Two server groups, for example a lab and production, are two releases in two namespaces with their own
 Secrets and their own etcd. They share nothing. Upgrade one release, check it, then the other.</p>
+<h2 id="5-change-the-policy-or-the-inventory">5. Change the policy or the inventory<a class="headerlink" href="#5-change-the-policy-or-the-inventory" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set-file<span class="w"> </span><span class="nv">policy</span><span class="o">=</span>policy.yaml<span class="w"> </span>--set-file<span class="w"> </span><span class="nv">inventory</span><span class="o">=</span>inventory.yaml
+</code></pre></div>
+<p>This restarts no pod. <strong>It takes up to about 2 minutes:</strong> Kubernetes first updates the files in the pods, then port49d and the
+brokers read them and need two equal reads, 5 seconds apart.</p>
+<p><strong><code>helm upgrade</code> succeeds even if port49 refuses the new file.</strong> To see whether a policy is in force, look for its hash in every
+pod's log:</p>
+<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>policy.yaml
+<span class="k">for</span><span class="w"> </span>pod<span class="w"> </span><span class="k">in</span><span class="w"> </span>port49-port49d-0<span class="w"> </span>port49-port49d-1<span class="w"> </span>port49-broker-0<span class="w"> </span>port49-broker-1<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span><span class="s2">"</span><span class="nv">$pod</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'policy (and inventory )?reload|is the policy in force again'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span>
+<span class="k">done</span>
+</code></pre></div>
+<p><code>reloaded</code> or <code>in force again</code> with that hash means that it is. <code>refused</code> gives the reason. A pod that started after the edit has no such line,
+because it read the file at its start. After a refusal, the policy before it stays in force, logins go on, and the alert
+<a href="https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused">port49_policy_file_refused</a> fires after
+5 minutes. For an inventory, look for <code>inventory reload</code> instead. The metric <code>port49_inventory_file_refused</code> is 1 while port49
+refuses one. Fix the file and upgrade again. Don't restart port49d to push it through: at a start it doesn't compare the file
+with the one before, so it can lock out every device that the file leaves out.</p>
+<table>
+<thead>
+<tr>
+<th>You change</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>policy</code>, <code>inventory</code></td>
+<td>No restart. port49d and the brokers read the file again.</td>
+</tr>
+<tr>
+<td>A device key in its Secret</td>
+<td>No restart. Follow <a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys">Key rotation</a>.</td>
+</tr>
+<tr>
+<td><code>config.port49d</code>, and values that end up in <code>port49d.yaml</code></td>
+<td>port49d's pods restart, one after the other.</td>
+</tr>
+<tr>
+<td><code>config.broker</code>, and values that end up in <code>port49-broker.yaml</code></td>
+<td>The brokers restart, one after the other.</td>
+</tr>
+</tbody>
+</table>
+<p>A change of the policy and of the config in one upgrade is a restart, so do the policy first, and the config once the new policy is in force.</p>
 
 
 
