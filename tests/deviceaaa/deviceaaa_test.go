@@ -493,6 +493,42 @@ func TestTheEOSConsoleLinesShipOff(t *testing.T) {
 	}
 }
 
+// The EOS console steps check the open case and say how to back out, and every file that says break-glass reaches level
+// 15 over SSH says it is while port49d is stopped (L96: with port49d up or answering ERROR there is no SSH session). The
+// steps come before the reasons.
+func flat(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\n!", " ")), " ")
+}
+
+func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
+	for _, transport := range []string{"tcp", "tls"} {
+		body := flat(raw(t, "arista_eos", transport, ".cfg"))
+		for _, want := range []string{"include ^enable password", "must ASK for a password", "refuse a wrong one",
+			"no aaa authentication login console local", "no aaa authentication enable console local"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("arista_eos %s lacks %q", transport, want)
+			}
+		}
+		if strings.Index(body, "no aaa authentication login console local") > strings.Index(body, "no aaa authentication enable console local") {
+			t.Errorf("arista_eos %s: the login line comes off first", transport)
+		}
+		if i, j := strings.Index(body, "include ^enable password"), strings.Index(body, "Why:"); i < 0 || j < 0 || i > j {
+			t.Errorf("arista_eos %s: the steps must come before the reasons (Why:)", transport)
+		}
+	}
+	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
+	for _, want := range []string{"while port49d is stopped", "answering ERROR", "stop port49d and log in over SSH"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("arista_eos.cfg lacks %q", want)
+		}
+	}
+	for _, f := range []string{"arista_eos", "cisco_iosxe"} {
+		if b := raw(t, f, "tcp", ".cfg"); !strings.Contains(b, "while port49d is stopped") {
+			t.Errorf("%s.cfg says break-glass logs in over SSH at level 15 without saying while port49d is stopped", f)
+		}
+	}
+}
+
 func TestRenderRefusesUnsafeValues(t *testing.T) {
 	for _, mut := range []func(*Values){
 		func(v *Values) { v.MgmtVRF = "mgmt\nreload" },
