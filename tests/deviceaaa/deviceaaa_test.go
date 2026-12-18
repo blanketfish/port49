@@ -567,11 +567,45 @@ func TestTheReferencesSayWhichLoginPastes(t *testing.T) {
 			if first := commands(t, p.name, transport, ".cfg")[0]; at > strings.Index(body, "\n"+first+"\n") {
 				t.Errorf("%s %s: the paragraph comes after the first command", p.name, transport)
 			}
-			para, _, _ := strings.Cut(body[at+3:], "\n!\n")
-			if want := "stop port49d on every server this " + p.device + " uses first"; !strings.Contains(flat("\n"+para), want) {
-				t.Errorf("%s %s: the paragraph lacks %q", p.name, transport, want)
+			breakGlassSteps(t, p.name+" "+transport, flat(body[at+2:]), "this "+p.device)
+		}
+	}
+	for where, device := range map[string]string{
+		"deploy/device-aaa/README.md":             "the device",
+		"docs/site/admin/devices/cisco-ios-xe.md": "this router",
+		"docs/site/admin/devices/arista-eos.md":   "this switch",
+	} {
+		b, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(where)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, text, _ := strings.Cut(string(b), "## Which login to paste with\n")
+		text = flat(text)
+		breakGlassSteps(t, where, text, device)
+		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory.md#a-deliberate-large-removal"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s lacks %q", where, want)
 			}
 		}
+	}
+}
+
+// breakGlassSteps checks the steps for break-glass: take the one device out of the inventory. Stopping port49d takes port49
+// away from every other device too, so the text says it once, for a port49d that can't reach its store.
+func breakGlassSteps(t *testing.T, where, text, device string) {
+	t.Helper()
+	at := -1
+	for _, want := range []string{"aste with a port49 login that may configure " + device, "Take " + device + " out of the inventory on every port49d it uses",
+		"Check that each port49d has loaded the change", "Log in with break-glass", "back in the inventory, ",
+		"Only if port49d can't reach its store, stop port49d on every server " + device + " uses"} {
+		i := strings.Index(text, want)
+		if i <= at {
+			t.Errorf("%s lacks %q, or has it out of order", where, want)
+		}
+		at = max(at, i)
+	}
+	if n := strings.Count(text, "stop port49d on"); n != 1 {
+		t.Errorf("%s says to stop port49d %d times, want once", where, n)
 	}
 }
 
@@ -650,9 +684,6 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 		if !strings.Contains(body, "keep it with the break-glass credentials") || strings.Contains(body, "enable password, by hand, with a value only you know") {
 			t.Errorf("arista_eos %s: the enable password's custody is wrong", transport)
 		}
-		if !strings.Contains(body, "on every server this switch uses") {
-			t.Errorf("arista_eos %s: stopping port49d must say on every server this switch uses", transport)
-		}
 		// The Why paragraph is short: the README carries the detail.
 		raw := raw(t, "arista_eos", transport, ".cfg")
 		if i := strings.Index(raw, "\n! Why:"); i < 0 {
@@ -676,7 +707,7 @@ func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
 	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
 	// The earlier enable list, with no password set, has two cases: the console one needs nothing to happen during
 	// `enable`; only the SSH one needs port49d to lose its store while the prompt is up.
-	for _, want := range []string{"hile port49d is stopped", "unable to reach its store", "stop port49d on every server this switch uses and log in over SSH",
+	for _, want := range []string{"hile port49d is stopped", "unable to reach its store", "the way in is over SSH, after the break-glass steps at the top",
 		"If port49d can't reach its store, the console asks for a password and accepts an empty one",
 		"If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control"} {
 		if !strings.Contains(body, want) {

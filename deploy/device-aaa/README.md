@@ -35,11 +35,28 @@ change with the route.
 
 ## Which login to paste with
 
-On IOS XE and EOS, paste with a port49 login that may configure the device, and keep port49d running. If
-you use break-glass instead, stop port49d on every server the device uses first. While port49d runs, it
-refuses break-glass's commands. On IOS XE that starts once the `aaa authorization commands` lines are in,
-and the paste can't finish. EOS probably does the same; that was not measured. The IOS XE back-out needs
-the same login.
+On IOS XE and EOS, paste with a port49 login that may configure the device, and keep port49d running.
+
+If you have no such login, use break-glass:
+
+1. Take the device out of the inventory on every port49d it uses. If the inventory is synced from NetBox
+   or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the
+   device until you put it back.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer
+   than ten devices, the 10% limit refuses the removal. [Raise the limit for this
+   change](../../docs/site/admin/inventory.md#a-deliberate-large-removal).
+3. Log in with break-glass, do the work, and save the configuration.
+4. Put the device back in the inventory, lower the limit again if you raised it, and log in to the
+   device as a port49 user.
+
+While port49 serves the device, it refuses break-glass's commands. On IOS XE that starts once the
+`aaa authorization commands` lines are in, and the paste can't finish. EOS probably does the same; that
+was not measured.
+
+Only if port49d can't reach its store, stop port49d on every server the device uses instead of steps 1
+and 2. port49 works for no device then anyway.
+
+The IOS XE back-out needs the same login.
 
 ## Lines the lab never ran
 
@@ -136,7 +153,7 @@ startup config pinned none. L88 loaded the clause as shipped (default VRF) on vE
 | A deny | Never falls through | `tests/lab/results/L4-arista_eos.md` |
 | port49 stopped | Break-glass in 60 ms on vEOS, 2.4 s on cEOS under the reference (L88 b). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | `tests/lab/results/L88-arista_eos.md`, `L41-arista_eos.md` |
 | ERROR | The login falls to local, then exec authorization goes to port49, gets FAIL `store_unavailable`, and does not go on to local. Under the reference the login landed at once (1.1 s) (L88 c) | `tests/lab/results/L4-error-arista_eos.md` |
-| Enable and the console | A switch still on the earlier enable list, `group port49 local`, with no enable password set is open: set an enable password now. On the console with port49d stopped, anyone who can log in can type `enable` and get full control without being asked for a password; `arista_eos.cfg` has the other cases. The new file carries two console lines, commented out. To turn them on, set the switch's own enable password first, then paste the login line, then the enable line; the file has the steps. With the lines on and no password, anyone who can log in on the console can type `enable` and get full control without being asked for one. With the lines on and the password set, break-glass logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store. With the lines off, break-glass can't reach full control on the console: stop port49d on every server this switch uses and log in over SSH. Break-glass gets full control over SSH while port49d is stopped, and is refused there while port49d is running or unable to reach its store. Measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP; cEOS has no serial console | `tests/lab/results/L96-arista_eos.md` has the new list and the console lines with the password set |
+| Enable and the console | A switch still on the earlier enable list, `group port49 local`, with no enable password set is open: set an enable password now. On the console with port49d stopped, anyone who can log in can type `enable` and get full control without being asked for a password; `arista_eos.cfg` has the other cases. The new file carries two console lines, commented out. To turn them on, set the switch's own enable password first, then paste the login line, then the enable line; the file has the steps. With the lines on and no password, anyone who can log in on the console can type `enable` and get full control without being asked for one. With the lines on and the password set, break-glass logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store. With the lines off, break-glass can't reach full control on the console: follow the break-glass steps in "Which login to paste with", above, and log in over SSH. Break-glass gets full control over SSH while port49d is stopped, and is refused there while port49d is running or unable to reach its store. Measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP; cEOS has no serial console | `tests/lab/results/L96-arista_eos.md` has the new list and the console lines with the password set |
 | Dark | Break-glass logs in, 150 ms on vEOS and 2.5 s on cEOS (L88 d). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | L88 notes, `L41-arista_eos.md` |
 | Second server | Token login through the second in 300 ms on vEOS and 2.1 s on cEOS (L88 f) | L88 notes |
 | Key retire / reload | Session survives; a served device's FAIL is final | `tests/lab/results/L29-reload-arista_eos.md` (4.31). cEOS 4.36.3M: the commands after the reload were refused, the next token login was refused for 6 s, break-glass logged in (L88 g, `L88-arista_ceos.md`) |

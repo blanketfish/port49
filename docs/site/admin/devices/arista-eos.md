@@ -34,7 +34,18 @@ tacacs-server host <PORT49_1> tls vrf <MGMT_VRF> single-connection port <TLS_POR
 
 ## Which login to paste with
 
-Paste with a port49 login that may configure this switch, and keep port49d running. If you use break-glass instead, stop port49d on every server this switch uses first. While port49d runs, it refuses break-glass's commands, so the lines after `aaa authorization commands all` probably won't go in. That was not measured on EOS.
+Paste with a port49 login that may configure this switch, and keep port49d running.
+
+If you have no such login, use break-glass:
+
+1. Take this switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal).
+3. Log in with break-glass, do the work, and save the configuration.
+4. Put the device back in the inventory, lower the limit again if you raised it, and log in to the device as a port49 user.
+
+While port49 serves this switch, it refuses break-glass's commands, so the lines after `aaa authorization commands all` probably won't go in. That was not measured on EOS.
+
+Only if port49d can't reach its store, stop port49d on every server this switch uses instead of steps 1 and 2. port49 works for no device then anyway.
 
 ## What the lab measured
 
@@ -42,7 +53,7 @@ Paste with a port49 login that may configure this switch, and keep port49d runni
 - An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL `store_unavailable`, and does not go on to local, so the person is thrown out ([L4-error-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md)). [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) says what to do.
 - The reference's enable list is `aaa authentication enable default group port49`, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). If your switch is still on that list, [set an enable password now](#still-on-the-earlier-enable-list).
 - The reference carries two console lines, commented out. With them off, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and `enable` is refused. With port49d running, it can't log in on the console at all ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). [Turn them on in this order](#turn-on-the-console-lines).
-- While port49d is stopped, break-glass logs in over SSH with full control. While port49d is running or unable to reach its store, SSH refuses it. With the console lines off, the way in is to stop port49d on every server this switch uses and log in over SSH ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
+- While port49d is stopped, break-glass logs in over SSH with full control. While port49d is running or unable to reach its store, SSH refuses it. With the console lines off, the way in is over SSH, after [the break-glass steps](#which-login-to-paste-with) ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
 - With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS; with port49d's listeners closed, in 150 ms and 2.5 s ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cells b and d).
 - While port49d has closed its listeners, commands in sessions that were already open ran under local authorization, so a command port49 would deny is then decided locally ([L41-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md), cell 3).
 - With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cell f).

@@ -37,9 +37,24 @@ tacacs server port49-1
  single-connection
 ```
 
+## Which login to paste with
+
+Paste with a port49 login that may configure this router, and keep port49d running.
+
+If you have no such login, use break-glass:
+
+1. Take this router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal).
+3. Log in with break-glass, do the work, and save the configuration.
+4. Put the device back in the inventory, lower the limit again if you raised it, and log in to the device as a port49 user.
+
+While port49 serves this router, it refuses break-glass's commands once the `aaa authorization commands` lines are in, and the paste can't finish.
+
+Only if port49d can't reach its store, stop port49d on every server this router uses instead of steps 1 and 2. port49 works for no device then anyway.
+
 ## Paste the console and enable lines
 
-Paste with a port49 login that may configure this router, and keep port49d running. If you use break-glass instead, stop port49d on every server this router uses first. While port49d runs, it refuses break-glass's commands once the `aaa authorization commands` lines are in, and the paste can't finish.
+Use [the right login](#which-login-to-paste-with).
 
 1. Set an enable secret by hand, and keep it with the break-glass credentials. With `aaa new-model` on and no `aaa authentication enable` line, anyone who can log in on the console can type `enable` and get full control without a password. With a secret set, `enable` asks for it and refuses a wrong or empty answer.
 2. Paste the file over SSH, in its order, and keep that session open. Once `aaa authentication login default` is in, and while port49d is running or can't reach its store, break-glass can't log in on the console until `login authentication CONSOLE` is in.
@@ -48,7 +63,7 @@ Paste with a port49 login that may configure this router, and keep port49d runni
 
 If the paste stops anywhere in the console block or the enable line, break-glass is no worse off on the console than before, as long as the enable secret is set.
 
-To back it out, use a port49 login that may configure this router, and keep port49d running. If you use break-glass instead, stop port49d on every server this router uses first: while port49d runs, it refuses break-glass's commands.
+To back it out, use [the right login](#which-login-to-paste-with) again.
 
 Work over SSH. Check that an enable secret is set. Then, in this order:
 
