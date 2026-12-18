@@ -1,0 +1,148 @@
+package ci
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/platform"
+)
+
+// mergedPolicies are the files a reader merges into a policy of their own, whose platform_set stands: the key
+// here would be there twice, and the merged file refused.
+var mergedPolicies = map[string]bool{"examples/oxidized/policy.yaml": true}
+
+// wantPolicies are policies the search must find, so that one that finds nothing does not pass.
+var wantPolicies = []string{"deploy/compose/config/policy.yaml", "deploy/systemd/config/policy.yaml",
+	"docs/site/admin/policy.md", "docs/site/agents/quick-start.md"}
+
+var fencedYAML = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml[^\n]*\n(.*?)^[ \t]*```")
+
+// wholePolicy is a YAML text's top level when the text is a whole policy: it has roles and grants.
+func wholePolicy(text string) (map[string]any, bool) {
+	var top map[string]any
+	if yaml.Unmarshal([]byte(text), &top) != nil {
+		return nil, false // a template, or a fragment that is not YAML
+	}
+	_, roles := top["roles"]
+	_, grants := top["grants"]
+	return top, roles && grants
+}
+
+// shippedPolicies is each whole policy port49 ships or shows, by file, with the line it starts on in a page.
+func shippedPolicies(t *testing.T) map[string]map[string]any {
+	t.Helper()
+	out := map[string]map[string]any{}
+	add := func(at, text string) {
+		top, ok := wholePolicy(text)
+		if ok {
+			out[at] = top
+		}
+		// A Helm values file holds the policy as text.
+		if s, isText := top["policy"].(string); isText {
+			if p, ok := wholePolicy(s); ok {
+				out[at+" policy:"] = p
+			}
+		}
+	}
+	for _, root := range []string{"deploy", "examples", "docs/site", "README.md"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, root), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			ext := filepath.Ext(p)
+			if ext != ".yaml" && ext != ".yml" && ext != ".md" {
+				return nil
+			}
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(repoRoot, p)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if ext != ".md" {
+				add(rel, string(raw))
+				return nil
+			}
+			for _, m := range fencedYAML.FindAllStringSubmatchIndex(string(raw), -1) {
+				indent, body := string(raw[m[2]:m[3]]), string(raw[m[4]:m[5]])
+				line := 1 + strings.Count(string(raw[:m[0]]), "\n")
+				add(rel+":"+strconv.Itoa(line), strings.ReplaceAll("\n"+body, "\n"+indent, "\n"))
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// Every policy a reader can start from names the newest platform set. One that names none gets the oldest, which
+// sends a Junos device no command rules. A new set fails this until the starters move to it.
+func TestEveryShippedPolicyNamesTheNewestPlatformSet(t *testing.T) {
+	sets := platform.Sets()
+	newest := sets[len(sets)-1]
+	if platform.DefaultSet != newest {
+		t.Errorf("platform.DefaultSet is %s, and the newest set is %s", platform.DefaultSet, newest)
+	}
+	found := shippedPolicies(t)
+	for at, top := range found {
+		set, named := top["platform_set"]
+		switch {
+		case mergedPolicies[at]:
+			if named {
+				t.Errorf("%s is merged into a policy that names its own platform_set, so it must name none", at)
+			}
+		case !named:
+			t.Errorf("%s names no platform_set; add platform_set: %s", at, newest)
+		case set != newest:
+			t.Errorf("%s has platform_set: %v, and the newest set is %s", at, set, newest)
+		}
+	}
+	for _, want := range wantPolicies {
+		ok := false
+		for at := range found {
+			ok = ok || at == want || strings.HasPrefix(at, want+":")
+		}
+		if !ok {
+			t.Errorf("no whole policy found in %s", want)
+		}
+	}
+}
+
+// The platform sets page says which platforms differ between the oldest set and the newest, and the set files agree.
+func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join(docsRoot, "admin", "platform-sets.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldest, _ := platform.Set(platform.UnpinnedSet)
+	newest, _ := platform.Set(platform.DefaultSet)
+	for name := range newest {
+		row := regexp.MustCompile("(?m)^\\| `" + name + "` \\| (.*) \\|$").FindSubmatch(page)
+		if row == nil {
+			t.Errorf("the page's table has no row for %s", name)
+			continue
+		}
+		same := reflect.DeepEqual(oldest[name], newest[name])
+		if says := strings.HasPrefix(string(row[1]), "Nothing"); says != same {
+			t.Errorf("%s: the sets agree: %v, and the page says %q", name, same, row[1])
+		}
+	}
+	a, _ := platform.Generic(platform.UnpinnedSet)
+	b, _ := platform.Generic(platform.DefaultSet)
+	if !reflect.DeepEqual(a, b) {
+		t.Error("the generic settings differ between the sets, and the page says they don't")
+	}
+}

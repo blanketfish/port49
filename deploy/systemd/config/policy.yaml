@@ -1,6 +1,10 @@
 # A starting policy: replace the subjects, and the network in key_groups.
 # Device keys are files in /etc/port49/keys, one per version, never rewritten in place;
 # add a version by adding a file and a line (README, "Adding a key version").
+
+# The version of port49's settings for each platform. Without it a policy gets the oldest, 1.0.0, which
+# sends a Junos device none of the rules below.
+platform_set: 1.3.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:

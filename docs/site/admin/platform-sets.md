@@ -17,6 +17,26 @@ and `show` print the newest set unless you pass `--set` or the policy. Only `jun
 | `1.2.0` | `rpc_entry_denies: ["junoscript **", "op **"]` on Junos: where a deny is the only guard beneath a sent bit, the reply adds them, closing the CLI's `xml-mode` and `op url` routes into a native RPC and that session's NETCONF. |
 | `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos: a reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
 
+## What a policy with no platform set misses
+
+A policy with no `platform_set:` uses `1.0.0`. Compared with the newest set, `1.3.0`:
+
+| Platform | What `1.0.0` lacks |
+|---|---|
+| `arista_eos` | Nothing. The settings are the same. |
+| `cisco_iosxe` | Nothing. The settings are the same. |
+| `cisco_nxos` | Nothing. The settings are the same. |
+| `juniper_junos` | Your `permit` and `deny` rules and the role's `privilege:` are not sent. What a user can run depends on the login class on the device. |
+
+A platform port49 ships no settings for gets the same generic ones in every set.
+
+port49d and the broker print a notice at start and at each reload while the policy names no set. `check-config` and
+`port49 policy test` print it too. It refuses nothing. To choose a set, follow [Move to a newer set](#move-to-a-newer-set).
+The rules also need settings on each Junos device. Load the [login classes](devices/juniper-junos.md#reference-configuration)
+at the same time as you deploy the policy.
+
+## What was measured
+
 The [Junos page](devices/juniper-junos.md) lists the two images these were measured on and links each note.
 
 !!! note "Measured"

@@ -1,4 +1,4 @@
-# The port49 policy for Oxidized (plan 8): merge into your policy file.
+# The port49 policy for Oxidized (plan 8): merge into your policy file, whose platform_set stands.
 # Measured in lab L49 (policy engine spec §15): the permits are the commands
 # Oxidized 0.37.0's eos, ios and nxos models sent port49 during a backup
 # (tests/lab/results/L49-oxidized-<platform>.md). Junos under platform set 1.0.0
