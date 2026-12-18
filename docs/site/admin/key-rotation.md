@@ -141,7 +141,8 @@ It infers the version from each device's latest validated login. A device marked
 renamed, and its old records are still in the logs you passed. One marked `(set to TLS in the inventory)` needs no new
 key once every port49d has loaded that inventory, since port49d then refuses its shared key. The mark doesn't say that
 the device has connected over TLS. Before you retire the old key, check that it has, or give it the new key: if you have
-to set it back to `tcp`, it needs a key that is still accepted.
+to set it back to `tcp`, it needs a key that is still accepted. When the log hides part of a name, the mark can be on
+two or more devices, such as `A or B (set to TLS in the inventory)`. Check each of them.
 
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.

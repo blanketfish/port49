@@ -96,7 +96,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, d.Name)
+			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses})
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
