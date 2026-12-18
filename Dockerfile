@@ -27,6 +27,9 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -trimpath -buildvcs
       ./cmd/port49d ./cmd/port49-broker ./cmd/port49 ./cmd/port49-inventory
 # the three 0700 directories, as a tree COPY carries whole (see port49 below)
 RUN install -d -m 0700 /out/tree/var/lib/port49-broker /out/tree/var/spool/port49d /out/tree/run/port49
+# Yubico's PIV attestation roots, which the shipped broker configs name. Mode 0644 is set here, not
+# taken from the checkout: a builder's umask of 002 would make port49-broker refuse the file.
+RUN install -D -m 0644 packaging/yubico/yubico-piv-attestation-roots.pem /out/tree/usr/share/port49/yubico-piv-attestation-roots.pem
 # The base ships /var/local as root:staff 2775, which the layout check refuses (group write),
 # and a COPY into an existing directory keeps the directory's own metadata. So the final image
 # is the base's tree, corrected here, on scratch: /var/local becomes root:root 0755 and the
@@ -52,6 +55,8 @@ COPY --from=build /out/port49d /out/port49-broker /out/port49 /out/port49-invent
 # parent and so carries the directory itself with its mode: copying a
 # directory's contents into a new one gives it 0755 on the classic builder,
 # and COPY --chmod needs BuildKit.
+# Root-owned, so the broker's file check passes (see tests/image).
+COPY --from=build /out/tree/usr/share/port49/ /usr/share/port49/
 COPY --from=build --chown=65532:65532 /out/tree/var/lib/ /var/lib/
 COPY --from=build --chown=65532:65532 /out/tree/var/spool/ /var/spool/
 COPY --from=build --chown=65532:65532 /out/tree/run/ /run/

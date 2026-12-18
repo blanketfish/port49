@@ -60,6 +60,11 @@ archives:
     ids: [port49d, port49-broker, port49-inventory, port49-static]
     formats: [tar.gz]
     name_template: "port49-server_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Yubico's PIV attestation roots, for an install from the tarball: the shipped broker configs name
+    # /usr/share/port49/..., so unpack this file there.
+    files:
+      - src: packaging/yubico/yubico-piv-attestation-roots.pem
+        dst: share/port49/yubico-piv-attestation-roots.pem
   - id: client
     ids: [port49-client]
     formats: [tar.gz]
@@ -99,6 +104,14 @@ nfpms:
       # The license, where Debian policy and rpm's %license look for it.
       - src: packaging/copyright
         dst: /usr/share/doc/port49-server/copyright
+        file_info: {mode: 0644, owner: root, group: root}
+      # Yubico's PIV attestation roots, where the shipped broker configs name them. Root-owned and
+      # not writable by anyone else, or the broker's file check refuses it.
+      - dst: /usr/share/port49
+        type: dir
+        file_info: {mode: 0755, owner: root, group: root}
+      - src: packaging/yubico/yubico-piv-attestation-roots.pem
+        dst: /usr/share/port49/yubico-piv-attestation-roots.pem
         file_info: {mode: 0644, owner: root, group: root}
       # What the systemd README sends the operator to: its text, the example configs to copy
       # into /etc/port49, the etcd, snapshot and export units, and the store blocks.

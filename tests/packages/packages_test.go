@@ -414,6 +414,48 @@ func TestTheRPMKeepsTheConffile(t *testing.T) {
 	t.Error("/etc/port49/config.yaml is not in the rpm")
 }
 
+const (
+	yubicoRootsDir  = "/usr/share/port49"
+	yubicoRootsFile = yubicoRootsDir + "/yubico-piv-attestation-roots.pem"
+)
+
+// The server packages carry Yubico's PIV attestation roots where the shipped broker configs point
+// (/usr/share/port49), root-owned and not writable by anyone else, or the broker's file check
+// would refuse it. The client packages do not carry it, and the server tarball does, for an
+// install without a package manager.
+func TestTheServerPackagesCarryYubicoRoots(t *testing.T) {
+	src, err := os.ReadFile("../../packaging/yubico/yubico-piv-attestation-roots.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, files := range []map[string]entry{
+		debFiles(t, dist(t, "port49-server_*_amd64.deb")),
+		rpmFiles(t, dist(t, "port49-server_*_amd64.rpm")),
+	} {
+		want(t, files, yubicoRootsDir, "drwxr-xr-x")
+		want(t, files, yubicoRootsFile, "-rw-r--r--")
+	}
+	dir := extractDir(t, dist(t, "port49-server_*_amd64.deb"))
+	got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(yubicoRootsFile)))
+	if err != nil || !bytes.Equal(got, src) {
+		t.Errorf("the package's %s differs from packaging/yubico (%v)", yubicoRootsFile, err)
+	}
+	for _, client := range []map[string]entry{
+		debFiles(t, dist(t, "port49_*_amd64.deb")),
+		rpmFiles(t, dist(t, "port49_*_amd64.rpm")),
+	} {
+		for p := range client {
+			if strings.HasPrefix(p, yubicoRootsDir) {
+				t.Errorf("the client package carries %s", p)
+			}
+		}
+	}
+	tarball := dist(t, "port49-server_*_linux_amd64.tar.gz")
+	if out := run(t, "tar", "-xzOf", tarball, "share/port49/yubico-piv-attestation-roots.pem"); out != string(src) {
+		t.Errorf("the server tarball's share/port49/yubico-piv-attestation-roots.pem differs from packaging/yubico")
+	}
+}
+
 func TestTheDarwinClientArchivesExist(t *testing.T) {
 	for _, arch := range []string{"arm64", "amd64"} {
 		dist(t, "port49_*_darwin_"+arch+".tar.gz")
