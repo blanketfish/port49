@@ -20,8 +20,16 @@ import (
 // first, so a pattern reads the text as it was written and no cut decides
 // what it sees (spec §5.8).
 func Quoted(s string, limit int) string {
-	return strconv.Quote(printsafe.Line(HideSecrets(s), limit))
+	shown := printsafe.Line(HideSecrets(s), limit)
+	printedNames.Store(shown, struct{}{})
+	return strconv.Quote(shown)
 }
+
+// printedNames is every text Quoted has printed: a later pass over the line
+// (RedactQuoted, LineRedactor) reads it as a name again, not as a command
+// that can shorten a keyword to one letter. It grows with each distinct name
+// of more than one word.
+var printedNames sync.Map
 
 // Name is a device's, subject's or other name an operator chose: as written
 // when it is letters, digits and `.`, `_`, `-`, `@`, and Quoted otherwise. A
@@ -58,11 +66,14 @@ func NameList(names []string) string {
 
 // HideSecrets is one value with every secret the built-in patterns know
 // hidden, for a record's field; text they do not touch is returned as it is.
+// It reads text as a name (nameWords). A reader of the log that looks a
+// device up by its name compares HideSecrets of both: it changes nothing in
+// what it returned.
 func HideSecrets(s string) string {
 	if oneWord(s) {
 		return s // every record's device and platform come here
 	}
-	shown, _ := redactQuotedValue(AllRedactions(), s)
+	shown, _ := redactValueBy(nameWords, AllRedactions(), s)
 	return shown
 }
 
@@ -108,11 +119,37 @@ func (h *FileSecrets) hide(line string) string {
 	defer h.mu.RUnlock()
 	for _, v := range h.order {
 		if strings.Contains(line, v) {
-			line = strings.ReplaceAll(line, v, h.shown[v])
+			line = replaceWords(line, v, h.shown[v])
 		}
 		line = hideCut(line, v)
 	}
 	return line
+}
+
+// replaceWords is line with each v in it that no letter, digit or `_` goes on
+// from, at either end, replaced by shown.
+func replaceWords(line, v, shown string) string {
+	var b strings.Builder
+	last := 0
+	for at := 0; ; {
+		i := strings.Index(line[at:], v)
+		if i < 0 {
+			b.WriteString(line[last:])
+			return b.String()
+		}
+		from, to := at+i, at+i+len(v)
+		if inWord(line, from) || inWord(line, to) {
+			at = from + 1
+			continue
+		}
+		b.WriteString(line[last:from] + shown)
+		last, at = to, to
+	}
+}
+
+// inWord reports whether a word runs across line[i].
+func inWord(line string, i int) bool {
+	return i > 0 && i < len(line) && wordByte(line[i-1]) && wordByte(line[i])
 }
 
 // cutMark is what printsafe.Line ends a cut text with, and printsafe.Tail
@@ -133,13 +170,13 @@ func hideCut(line, v string) string {
 		}
 		before, after := line[:from+i], line[from+i+len(cutMark):]
 		for n := len(v) - 1; n >= minPiece; n-- {
-			if strings.HasSuffix(before, v[:n]) {
+			if strings.HasSuffix(before, v[:n]) && !inWord(before, len(before)-n) {
 				before = before[:len(before)-n] + HideSecrets(v[:n])
 				break
 			}
 		}
 		for n := len(v) - 1; n >= minPiece; n-- {
-			if strings.HasPrefix(after, v[len(v)-n:]) {
+			if strings.HasPrefix(after, v[len(v)-n:]) && !inWord(after, n) {
 				after = Redacted + after[n:]
 				break
 			}

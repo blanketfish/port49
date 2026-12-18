@@ -20,6 +20,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/testpki"
 )
@@ -278,6 +279,47 @@ func TestASecretInACertificatesSubjectIsNeverPrinted(t *testing.T) {
 				t.Errorf("%s, %s, does not warn:\n%s", who, form, strings.ReplaceAll(said, secret, "<SECRET>"))
 			}
 		}
+	}
+}
+
+// An ordinary name of several words prints in full in both, whichever line names it, and an inventory change keeps
+// its whole address.
+func TestAnOrdinaryNameOfSeveralWordsPrintsInFull(t *testing.T) {
+	now := time.Now()
+	ca, err := testpki.NewCA("Corp Auth CA", now.Add(-2*time.Hour), now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := pasteTree(t)
+	overwrite(t, d.b.ClientCAFile, string(ca.PEM()))
+	names := map[string]string{"bare": "Building K floor 2", "keyless": "Site C switch 2", "odd1": "Site P rack 4",
+		"nokia_srlinux": "Comm Room OS"}
+	inventory := pasteFiles(t, d)["inventory"]
+	raw, err := os.ReadFile(inventory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	for was, is := range names {
+		next := strings.ReplaceAll(text, ": "+was+",", ": '"+is+"',")
+		if next == text {
+			t.Fatalf("%s is not in the inventory:\n%s", was, text)
+		}
+		text = next
+	}
+	overwrite(t, inventory, text)
+	for who, said := range map[string]string{"check-config": checkSaid(d.cfgPath), "start": startSaid(t, d.cfgPath)} {
+		if !strings.Contains(said, `"CN=Corp Auth CA"`) || !strings.Contains(said, `"Building K floor 2"`) ||
+			!strings.Contains(said, `"Comm Room OS"`) || strings.Contains(said, platform.Redacted) {
+			t.Errorf("%s:\n%s", who, said)
+		}
+	}
+	const address = "2001:db8:a::1"
+	got := hideNames(decision.Record{Device: &decision.Device{Name: address}, Change: &decision.Change{Address: address,
+		From: "Building K floor 2", To: address}})
+	if got.Change.Address != address || got.Change.To != address || got.Device.Name != address ||
+		got.Change.From != "Building K floor 2" {
+		t.Errorf("the record holds %+v %+v", got.Device, got.Change)
 	}
 }
 

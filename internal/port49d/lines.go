@@ -107,7 +107,7 @@ func hideNames(r decision.Record) decision.Record {
 	if r.Change != nil {
 		c := *r.Change
 		c.From, c.To = platform.HideSecrets(c.From), platform.HideSecrets(c.To)
-		c.Scope, c.Address = platform.HideSecrets(c.Scope), platform.HideSecrets(c.Address)
+		c.Scope = platform.HideSecrets(c.Scope) // c.Address is written from a parsed address
 		r.Change = &c
 	}
 	return r

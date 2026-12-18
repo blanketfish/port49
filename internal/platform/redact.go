@@ -135,13 +135,42 @@ func Redactions(platformName string) []Redaction {
 // (task 10 review I1). A URL's password is replaced whatever the patterns
 // say (redactURL). An element nothing touches comes back as it was.
 func Redact(rules []Redaction, elements []string) ([]string, bool) {
-	out, first := redact(rules, elements, glueFirst)
+	return redactBy(commandWords, rules, elements)
+}
+
+// matcher says whether a word sent is a pattern's: one its match lists, and
+// the keyword its after names.
+type matcher struct {
+	word, keyword func(pattern, sent string) bool
+}
+
+var (
+	// commandWords reads a device's command or a policy's rule, where one
+	// letter can be a keyword.
+	commandWords = matcher{word: sameWord, keyword: sameWord}
+	// nameWords reads a name (HideSecrets), where `K` in `Building K` is not
+	// `key`: a word counts whole, or from three letters of it, and an
+	// abbreviation of a keyword with a hyphen counts past its first part, so
+	// `Auth` is not `authentication-key` and `Encrypt` is not
+	// `encrypted-password`.
+	nameWords = matcher{word: nameWord, keyword: func(pattern, sent string) bool {
+		return nameWord(pattern, sent) && (len(sent) == len(pattern) || strings.Contains(sent, "-") ||
+			!strings.Contains(pattern, "-"))
+	}}
+)
+
+func nameWord(pattern, sent string) bool {
+	return sameWord(pattern, sent) && (len(sent) == len(pattern) || len(sent) >= 3)
+}
+
+func redactBy(m matcher, rules []Redaction, elements []string) ([]string, bool) {
+	out, first := redact(m, rules, elements, glueFirst)
 	// A value glued to its keyword with `,` `;` `+` `|` or `/` is read the
 	// same way, by a second pass that splits a word at every one of them
 	// (issue 19). It is a second pass, run over the first's output, so a
 	// word with such a character keeps its place in the first pass's
 	// pattern positions, `Gi0/1` as one argument, and only ever loses more.
-	out, second := redact(rules, out, glueAll)
+	out, second := redact(m, rules, out, glueAll)
 	if !first && !second {
 		return elements, false
 	}
@@ -155,7 +184,7 @@ const (
 	glueAll   = "=:,;+|/"
 )
 
-func redact(rules []Redaction, elements []string, seps string) ([]string, bool) {
+func redact(m matcher, rules []Redaction, elements []string, seps string) ([]string, bool) {
 	var words []string
 	var owner []int
 	for i, e := range elements {
@@ -231,7 +260,7 @@ func redact(rules []Redaction, elements []string, seps string) ([]string, bool) 
 		command = 1
 	}
 	for _, r := range rules {
-		if !matchWords(r.Match, matched) {
+		if !matchWords(m, r.Match, matched) {
 			continue
 		}
 		start := len(matched)
@@ -242,7 +271,7 @@ func redact(rules []Redaction, elements []string, seps string) ([]string, bool) 
 			// `pre-shared-key local X` in an IKEv2 keyring. The command
 			// word is still never removed.
 			for k := 0; k < len(matched); k++ {
-				if sameWord(r.After, matched[k]) && (!split[k].part || keywordPart(r.After, matched[k])) && (k > command || keywordShaped(r.After, matched, k)) {
+				if m.keyword(r.After, matched[k]) && (!split[k].part || keywordPart(r.After, matched[k])) && (k > command || keywordShaped(r.After, matched, k)) {
 					start = k + 1
 					break
 				}
@@ -413,12 +442,21 @@ func redactQuoted(rules []Redaction, line string, keep func(value string) bool) 
 }
 
 // redactQuotedValue is one quoted value as RedactQuoted prints it, and
-// whether redaction changed it.
+// whether redaction changed it: read as a command, or as a name where Quoted
+// made it.
 func redactQuotedValue(rules []Redaction, value string) (string, bool) {
+	if _, name := printedNames.Load(value); name {
+		return redactValueBy(nameWords, rules, value)
+	}
+	return redactValueBy(commandWords, rules, value)
+}
+
+func redactValueBy(m matcher, rules []Redaction, value string) (string, bool) {
 	if ShippedText(value) || isRendered(value) {
 		return value, false
 	}
-	shown := RedactProse(rules, value)
+	marked, restore := markAddresses(value)
+	shown := restore(redactProse(m, rules, marked))
 	if shown == strings.Join(strings.Fields(value), " ") {
 		return value, false
 	}
@@ -555,13 +593,17 @@ func merge(elements []string, outs [][]string) []string {
 // A wildcard, `*` or `**`, is not a secret and keeps its place, so a rule such
 // as `username * secret **` is echoed as written.
 func RedactRule(rules []Redaction, words []string) ([]string, bool) {
-	out, redacted := Redact(rules, words)
+	return redactRule(commandWords, rules, words)
+}
+
+func redactRule(m matcher, rules []Redaction, words []string) ([]string, bool) {
+	out, redacted := redactBy(m, rules, words)
 	if !redacted {
 		return words, false
 	}
 	redacted = false
 	for i, w := range words {
-		if w == "*" || w == "**" {
+		if w == "*" || w == "**" || isAddressMark(w) {
 			out[i] = w
 		}
 		redacted = redacted || out[i] != w
@@ -589,24 +631,24 @@ func rawElements(raw []string) (at []int, elements []string) {
 }
 
 // matchWords reports whether pattern matches every word, anchored at both
-// ends: a word matches itself or an abbreviation of it (sameWord), `*` one
+// ends: a word matches itself or an abbreviation of it (m.word), `*` one
 // word, `**` any number.
-func matchWords(pattern, words []string) bool {
+func matchWords(m matcher, pattern, words []string) bool {
 	if len(pattern) == 0 {
 		return len(words) == 0
 	}
 	switch pattern[0] {
 	case "**":
 		for i := 0; i <= len(words); i++ {
-			if matchWords(pattern[1:], words[i:]) {
+			if matchWords(m, pattern[1:], words[i:]) {
 				return true
 			}
 		}
 		return false
 	case "*":
-		return len(words) > 0 && matchWords(pattern[1:], words[1:])
+		return len(words) > 0 && matchWords(m, pattern[1:], words[1:])
 	}
-	return len(words) > 0 && sameWord(pattern[0], words[0]) && matchWords(pattern[1:], words[1:])
+	return len(words) > 0 && m.word(pattern[0], words[0]) && matchWords(m, pattern[1:], words[1:])
 }
 
 // sameWord reports whether word, as a pattern writes it, is the word sent:
@@ -685,7 +727,11 @@ var proseWord = regexp.MustCompile("\\\\\\\\|\\\\[A-Za-z]|[^\\s()\\[\\]{}<>,;:!?
 // text's punctuation kept where it was: what a report prints of text a
 // `platforms:` block wrote, a fallback note or a config check's says.
 func RedactProse(patterns []Redaction, text string) string {
-	words, _ := RedactRule(patterns, strings.Fields(text))
+	return redactProse(commandWords, patterns, text)
+}
+
+func redactProse(m matcher, patterns []Redaction, text string) string {
+	words, _ := redactRule(m, patterns, strings.Fields(text))
 	text = strings.Join(words, " ")
 	var spans [][]int
 	for _, sp := range proseWord.FindAllStringIndex(text, -1) {
@@ -697,7 +743,7 @@ func RedactProse(patterns []Redaction, text string) string {
 	for i, sp := range spans {
 		words[i] = text[sp[0]:sp[1]]
 	}
-	out, ok := RedactRule(patterns, words)
+	out, ok := redactRule(m, patterns, words)
 	if !ok {
 		return text
 	}
