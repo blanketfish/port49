@@ -121,6 +121,9 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if b := body("emptyStart"); !strings.Contains(b, `v.halt("console_not_held"`) || !strings.Contains(b, `v.cell("C") == nil`) {
 		t.Error("emptyStart no longer stops the run in cell C when the IOS XE console cannot be held")
 	}
+	if !strings.Contains(string(src), "the console line has `login local` and `exec-timeout 0 0`") {
+		t.Error("the IOS XE note no longer says what the console line had before the paste")
+	}
 	if b := body("dAfter"); !strings.Contains(b, "case deny:") {
 		t.Error("dAfter no longer lets port49's denial decide the last command")
 	}
