@@ -36,7 +36,7 @@ type policyFiles struct{ policy, inventory string }
 
 func (f *policyFiles) register(fs *flag.FlagSet) {
 	fs.StringVar(&f.policy, "policy", "", "the policy file")
-	fs.StringVar(&f.inventory, "inventory", "", "the inventory file the daemon admits from (inventory_file)")
+	fs.StringVar(&f.inventory, "inventory", "", "the inventory file port49d uses (inventory_file)")
 }
 
 // missing reports a usage error: a policy tool needs both files.
@@ -484,7 +484,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	oldPath := fs.String("old", "", "the policy file as it is")
 	newPath := fs.String("new", "", "the policy file as the change would leave it")
-	inventory := fs.String("inventory", "", "the inventory file the daemon admits from (inventory_file)")
+	inventory := fs.String("inventory", "", "the inventory file port49d uses (inventory_file)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

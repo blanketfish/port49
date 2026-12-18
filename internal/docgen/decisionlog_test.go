@@ -43,9 +43,20 @@ func TestSpecTableKnowsItsHeadingAndItsCells(t *testing.T) {
 	}
 }
 
-func TestEveryReasonHasASpecRow(t *testing.T) {
-	if _, err := ReasonPage(readSpec(t)); err != nil {
+func TestEveryReasonHasASpecRowAndADescription(t *testing.T) {
+	desc, err := LoadReasonDescriptions(repoRoot)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := ReasonPage(readSpec(t), desc); err != nil {
+		t.Fatal(err)
+	}
+	delete(desc, "context_stale")
+	desc["no_such_code"] = "x"
+	_, err = ReasonPage(readSpec(t), desc)
+	if err == nil || !strings.Contains(err.Error(), "no description for context_stale") ||
+		!strings.Contains(err.Error(), "no code for description no_such_code") {
+		t.Fatalf("err = %v, want the code with no text and the text with no code", err)
 	}
 }
 
@@ -67,7 +78,7 @@ func TestEverySpecReasonIsACode(t *testing.T) {
 
 func TestReasonPageNamesTheGaps(t *testing.T) {
 	spec := []byte("#### Reason codes\n\n| reason | Meaning |\n|---|---|\n| `grants_matched` | ok |\n| `made_up` | nope |\n")
-	_, err := ReasonPage(spec)
+	_, err := ReasonPage(spec, nil)
 	if err == nil || !strings.Contains(err.Error(), "made_up") || !strings.Contains(err.Error(), "no_grants_matched") {
 		t.Fatalf("err = %v, want both the code with no row and the row with no code", err)
 	}

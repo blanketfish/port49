@@ -187,10 +187,14 @@ func Pages(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if out[reasonPage], err = ReasonPage(spec); err != nil {
+	desc, err := LoadReasonDescriptions(root)
+	if err != nil {
 		return nil, err
 	}
-	desc, err := LoadDecisionLogDescriptions(root)
+	if out[reasonPage], err = ReasonPage(spec, desc); err != nil {
+		return nil, err
+	}
+	desc, err = LoadDecisionLogDescriptions(root)
 	if err != nil {
 		return nil, err
 	}

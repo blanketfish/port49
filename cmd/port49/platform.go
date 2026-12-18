@@ -143,7 +143,7 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	a.register(fs)
 	all := fs.Bool("all", false, "every platform, one file each in --dir (export only)")
 	dir := fs.String("dir", "", "the directory --all writes to")
-	classes := fs.Bool("classes", false, "a projected platform's reference device configuration, as set lines "+
+	classes := fs.Bool("classes", false, "the reference device configuration of a platform that gets its command rules at login, such as Junos, as set lines "+
 		"(export only)")
 	cfgPath := fs.String("config", "", "port49d.yaml: its session.max_session_age_default is the idle-timeout of a class whose "+
 		"roles name no max_session_age; the policy's roles set the rest (with --classes)")
@@ -264,8 +264,8 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var files policyFiles
 	files.register(fs)
-	to := fs.String("to", "", "the platform set to pin")
-	write := fs.Bool("write", false, "rewrite the pin in the policy file")
+	to := fs.String("to", "", "the platform set to move to")
+	write := fs.Bool("write", false, "write the new platform_set into the policy file")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

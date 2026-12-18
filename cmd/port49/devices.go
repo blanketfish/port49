@@ -63,7 +63,7 @@ func checkConfig(args []string, stdout, stderr io.Writer) int {
 	files.register(fs)
 	device := fs.String("device", "", "the device the configuration is from, by its inventory name")
 	cfgPath := fs.String("config", "", "port49d.yaml, whose session.max_session_age_default is the idle-timeout of a "+
-		"template class whose roles name no max_session_age; the policy's roles set the rest (required on a projected platform; under --batch, ignored by the others)")
+		"template class whose roles name no max_session_age; the policy's roles set the rest (required on a platform that gets its command rules at login, such as Junos; under --batch, ignored by the others)")
 	batch := fs.Bool("batch", false, "check each CONFIGFILE against the inventory device its file name names, "+
 		"as it is or less its last extension (srx-01.conf is srx-01): the CI form")
 	if err := fs.Parse(args); err != nil {

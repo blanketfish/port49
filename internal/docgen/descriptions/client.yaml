@@ -9,9 +9,9 @@ _intro: |
   anyone else can write is refused and never read. An unknown key or a second YAML document is refused.
 
   A relative path is resolved from the file's own directory, and `~/` is your home directory (`~user` is not
-  expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclave:`) is carried as written.
+  expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclave:`) is used as written.
 broker: "The broker to log in to. The client dials it directly and ignores `HTTPS_PROXY`, so the host must reach the broker without a proxy."
-broker_ca: "The CA file that pins the broker's certificate. Read once, and held to the same ownership rule as the config file."
+broker_ca: "The CA file port49 checks the broker's certificate against. Like the config file, it is refused if anyone else can write it. port49 also trusts the CA certificates the broker sent when you last logged in, if it sent any."
 cert: "Your certificate file, for `method: x509`."
 key: "Your private key: a file, or a key reference on a hardware token."
 method: "How `port49 login` authenticates: `x509` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory` (a sign-in by directory password, name and authenticator code)."
@@ -19,7 +19,7 @@ sign_in_name: "The name the directory knows you by, offered at the directory sig
 oidc_issuer: "Which identity provider to sign in at, when the broker lists several."
 oidc_ca: "The CA that issued the identity provider's TLS certificate. Unset means the system roots."
 oidc_redirect_port: "The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one."
-broker_crl: "Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when a list cannot be obtained, `require` refuses in that case too, `off` checks nothing."
-touch_key: "A key reference on the same token as `key`, whose touch the agent may use."
+broker_crl: "Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when it can't get a list, `require` also refuses when it can't get a list, `off` checks nothing, so a revoked certificate is accepted until it expires."
+touch_key: "A second key on the hardware token that holds your login key (`key`, or `issued_key` with `oidc` or `directory`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch."
 issued_key_store: "Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`."
-issued_key: "The key reference for `issued_key_store: tpm` or `pkcs11`. It starts with `pkcs11:`, `tpm:` or `secure-enclave:`."
+issued_key: "The key on your hardware token that the broker issues a certificate for, as a `pkcs11:` key reference. Required with `issued_key_store: pkcs11`. With `auto` it is used only if `touch_key` is set too. The other stores ignore it. port49 does not make the key."

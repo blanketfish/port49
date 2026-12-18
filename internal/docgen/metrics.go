@@ -258,11 +258,13 @@ func MetricsPage(ms []Metric, as []Alert) string {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Metrics\ndescription: %s\n---\n\n%s\n\n# Metrics\n\n"+
-		"Every metric port49d and port49-broker export on `/metrics`, with its type, labels and help text. "+
-		"The list is read from the registered collectors. Each section holds the series whose names share a "+
-		"second word, such as `accounting` in `port49_accounting_spool_depth`. No metric carries a device's "+
-		"identity as a label. The last column links each shipped [alert](alerts.md) whose expression uses the "+
-		"series.\n",
+		"Every metric port49d, port49-broker and port49-inventory export on `/metrics`. The sections follow the "+
+		"second word of the name, such as `accounting` in `port49_accounting_spool_depth`. The last column "+
+		"links each shipped [alert](alerts.md) that uses the metric. No metric has a label that names a device.\n\n"+
+		"Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it "+
+		"removes expired records, applies policy changes and revocations to open sessions, and looks people up "+
+		"in the directory again on a schedule. If it stops, another broker takes over. "+
+		"`port49_store_keyspace_held` shows which one it is.\n",
 		jsonString("Every metric port49 exports, with its type, labels and meaning."), Header)
 	for _, s := range order {
 		fmt.Fprintf(&b, "\n## %s\n\n| Metric | Type | Labels | Meaning | Alerts |\n|---|---|---|---|---|\n", s)
@@ -279,9 +281,8 @@ func MetricsPage(ms []Metric, as []Alert) string {
 		b.WriteString("\n## process\n\nThe standard Prometheus process collector adds the `process_*` series " +
 			"(CPU time, open file descriptors, memory, start time).")
 		if links := alertsOn(processStart, as); len(links) > 0 {
-			fmt.Fprintf(&b, " `process_start_time_seconds` is read by %s, which compare a timestamp or a "+
-				"count with the process's uptime, so that a fresh start neither fires a stale timestamp nor "+
-				"hides a count it made.", joinAnd(links))
+			fmt.Fprintf(&b, " These alerts use `process_start_time_seconds` to allow for a process that has "+
+				"just started: %s.", joinAnd(links))
 		}
 		b.WriteString("\n")
 	}

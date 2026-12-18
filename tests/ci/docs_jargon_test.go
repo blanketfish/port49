@@ -4,14 +4,18 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/docgen"
 )
 
 // The style sheet (docs/site/contributing/docs-style.md, "Shorthand (replace)") lists words the code and the
 // design use that a reader of the docs does not know. This check keeps them out of hand-written prose, read
 // the same way as the shape and dash checks: fenced blocks, code spans, URLs and link targets are dropped, so
-// a metric or alert name that holds one of the words is fine. Generated pages carry the spec's words and are
-// left to their source. The style sheet itself names the words, so it is skipped. "Runner" is on the style
+// a metric or alert name that holds one of the words is fine. The generated reference pages are read too. The
+// lab register and the device pages' evidence tables carry the spec's words and are left to their source. The
+// style sheet itself names the words, so it is skipped. "Runner" is on the style
 // sheet but not here: it is also ordinary English (a test runner, a subprocess runner).
 
 // jargonTerm is one shorthand the docs replace, and what the style sheet says to write instead.
@@ -54,7 +58,8 @@ func TestNoPageUsesShorthand(t *testing.T) {
 	var found []string
 	seen := map[string]bool{}
 	for _, s := range docsSources(t) {
-		if s.File == docsStylePage || isGenerated(s.Text) || isGenerated(s.Full) {
+		if s.File == docsStylePage || s.File == docgen.LabRegisterPage ||
+			strings.HasPrefix(s.File, "docs/site/_snippets/evidence/") {
 			continue
 		}
 		for _, f := range jargonFindings(s.File, s.Text) {
