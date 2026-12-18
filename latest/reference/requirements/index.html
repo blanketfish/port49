@@ -3786,7 +3786,8 @@
 that meets them.</p>
 <h2 id="device-source-address">Device source address<a class="headerlink" href="#device-source-address" title="Permanent link">&para;</a></h2>
 <p>port49d admits a device by the address it sees, so nothing in front of port 49 may rewrite the
-device's source address. A NAT or a proxy in front of port 49 breaks admission.</p>
+device's source address. A NAT or a proxy in front of port 49 breaks admission, unless each device
+keeps its own fixed address there and the inventory lists it.</p>
 <ul>
 <li>On a host, this is the default.</li>
 <li>In a container, a published port can change the address. See <a href="../../operate/containers/install/">Install with containers</a>.</li>

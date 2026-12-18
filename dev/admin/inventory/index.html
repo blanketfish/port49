@@ -2049,6 +2049,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A NetBox or Nautobot source">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#custom-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Do I need a custom field?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3837,6 +3854,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A NetBox or Nautobot source">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#custom-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Do I need a custom field?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3960,8 +3994,10 @@ reaches each kind of grant.</p>
   policy key group that matches its name (<code>match: {name: leaf1}</code>). A name pin outranks every CIDR and attribute group,
   and no attribute or address edit lifts it. Set it in the policy, not in the inventory record's <code>key_ref</code>, which the
   same writers can change.</li>
-<li>Give a connector's token read access to devices and nothing more. A webhook's secret lets its holder trigger a sync
-  and nothing else.</li>
+<li>Give a connector's token view permission only, on devices, platforms, sites or locations, roles and IP addresses. Add
+  interfaces if you set <code>addresses.interfaces</code>, and tags if you set <code>filter.tags</code>. The lab has tested only a superuser's
+  token, so check that the first sync finds every device. A webhook's secret lets its holder trigger a sync and nothing
+  else.</li>
 <li>Review <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as <code>port49_inventory_address_moved</code>. This also covers edits that arrive with a restart:<ul>
 <li>A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
@@ -4057,9 +4093,106 @@ at its defaults (<a href="https://github.com/blanketfish/port49/blob/main/tests/
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md">Nautobot</a>). When a webhook is lost,
 a newly racked device cannot be admitted for up to one <code>interval</code>.</p>
 <h3 id="a-netbox-or-nautobot-source">A NetBox or Nautobot source<a class="headerlink" href="#a-netbox-or-nautobot-source" title="Permanent link">&para;</a></h3>
-<p>A <code>sync:</code> entry of <code>type: netbox</code> or <code>nautobot</code> takes a <code>url</code>, a <code>ca_file</code>, a <code>token_secret_ref</code> and a <code>map</code>
-that names <code>platform</code>. The service honors <code>HTTPS_PROXY</code> and <code>NO_PROXY</code> for each source. Every key, the refusal
-lines and the releases the lab measured are in the <a href="../../reference/config/port49-inventory/">service reference</a>.</p>
+<p>Most fleets need no custom fields. This is enough to start:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nautobot</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nautobot</span><span class="w">            </span><span class="c1"># or netbox</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://nautobot.example.com</span>
+<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/nautobot-ca.pem</span>
+<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/nautobot-token</span>
+</code></pre></div>
+<p>port49 reads only active devices unless you set <code>filter.status</code>. The service honors <code>HTTPS_PROXY</code> and <code>NO_PROXY</code>
+for each source. Every key is in the <a href="../../reference/config/port49-inventory/">service reference</a>.</p>
+<h4 id="custom-fields">Do I need a custom field?<a class="headerlink" href="#custom-fields" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>What port49 needs</th>
+<th>Where it comes from</th>
+<th>Custom field?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td>The device's name</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Address</td>
+<td>The primary IP. Set <code>addresses.interfaces</code> if devices connect from another interface, such as a loopback.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Platform</td>
+<td>NetBox: the platform's slug. Nautobot: the platform's network driver.</td>
+<td>No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map <code>platform: platform.name</code> instead (1.6: <code>platform.slug</code>). Use <code>platform_aliases</code> if your name differs from port49's.</td>
+</tr>
+<tr>
+<td><code>site</code> and <code>role</code>, for policy scopes</td>
+<td>NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Anything else a policy scope matches, such as <code>pci</code></td>
+<td>A custom field you name in <code>map</code>. The built-in tenant can't be read yet: copy it to a custom field.</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr>
+<td>Shared key</td>
+<td>Never from the source. Set it in the policy's <code>key_groups:</code>, by address range, attribute or device name.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>TLS instead of a shared key</td>
+<td>Not possible yet for a synced device (<a href="https://github.com/blanketfish/port49/issues/141">#141</a>)</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Check these first.</strong> Each device needs a name without spaces, a platform and a primary IP.</p>
+<ul>
+<li>A device without a usable name or platform is left out, and the service's log names it or gives its position.</li>
+<li>A device without a primary IP can't connect, and the sync doesn't say so.</li>
+<li>Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.</li>
+</ul>
+<p>To read only your network devices, tag them and set <code>filter.tags</code>.</p>
+<p><strong>Virtual machines aren't read.</strong> A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
+reaches port49 (<a href="https://github.com/blanketfish/port49/issues/144">#144</a>). List it in a second source of <code>type: file</code>.</p>
+<p><strong>Devices behind NAT</strong> work only if each one has its own fixed address that port49 sees. If your source doesn't hold that
+address, list the device in a <code>type: file</code> source with it. <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> connects to the same address, so the device must
+accept SSH there.</p>
+<p>One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
+keep: give a tag to every device you want synced, leave it off this one, and set <code>filter.tags</code>.</p>
+<p><strong>To match on something of your own,</strong> make a custom field on devices in NetBox or Nautobot (text, number or
+true/false), then add its key to <code>map</code>. A <code>map</code> replaces the built-in one. It must have <code>platform</code>, and <code>site</code> and
+<code>role</code> too if your policy uses them:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span><span class="w">   </span><span class="c1"># NetBox: platform.slug</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: site.slug</span>
+<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span><span class="w">                     </span><span class="c1"># NetBox and Nautobot 1.6: role.slug</span>
+<span class="w">      </span><span class="nt">pci</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.pci</span>
+</code></pre></div>
+<ul>
+<li>Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. A misspelled key gives no error,
+  only an attribute that is never set.</li>
+<li>Values must match exactly, including upper and lower case. For a true/false field, write <code>pci: true</code> or <code>pci: false</code>
+  in the policy.</li>
+<li>Fields that hold a list or link to another record don't work.</li>
+</ul>
+<p>A policy scope can then match <code>pci</code>. If the field is empty on a device, the attribute is unset there, and the scope's
+<code>on_missing:</code> decides (<a href="../policy/">Policy</a>).</p>
+<p><strong>If your platform names differ,</strong> translate them. For example, if your IOS XE devices have the platform <code>cisco_ios</code>,
+which port49 does not take for IOS XE:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">platform_aliases</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">cisco_ios</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cisco_iosxe</span>
+</code></pre></div>
+<p>Do this only if every device on that platform runs IOS XE. If some run classic IOS, give the IOS XE devices their own
+platform in NetBox or Nautobot instead. Without the translation, port49 sends those devices no privilege level, and a
+scope that matches <code>cisco_iosxe</code> leaves them out.</p>
+<p>Restart the service after you change its configuration.</p>
+<p>Custom fields decide access here, so limit who can edit them
+(<a href="#who-may-write-the-inventory">Who may write the inventory</a>).</p>
 <h3 id="making-the-signing-key">Making the signing key<a class="headerlink" href="#making-the-signing-key" title="Permanent link">&para;</a></h3>
 <p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
 <code>signing.key</code> (0600, the service's <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>) and <code>signing.pub</code> (copy it to each port49d's
