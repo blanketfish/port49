@@ -318,9 +318,14 @@ func TestL98BackOut(t *testing.T) {
 
 // runBackOut is cell XB alone: the stop pass's start (the level-1 password, the enable tokens), the cell, and its row.
 func (v *l98Env) runBackOut() {
+	v.backOutBegin()
+	v.cellXB()
+	v.finishStops()
+}
+
+// backOutBegin is everything TestL98BackOut does before the cell's first deploy: the stop pass's start and the note's own facts.
+func (v *l98Env) backOutBegin() {
 	v.xbOnly = true
 	v.stopsBegin()
 	v.n.fact("This note measures one thing, cell XB: whether the reference AAA file can be taken off an IOS XE router again, line by line, and what each login can do after each block. It is a proposal, observed here, and not part of L98's result: no row of the register rests on it. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory except where the cell says otherwise. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
-	v.cellXB()
-	v.finishStops()
 }

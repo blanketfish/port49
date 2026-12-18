@@ -343,3 +343,58 @@ func TestL98ProbeTogglesTheRealPort49d(t *testing.T) {
 		t.Error("the restart minted the same token: a spent token would be offered again")
 	}
 }
+
+// A dry run of everything TestL98BackOut does before its first deploy, on both IOS XE images, starting as a real run starts. The
+// guard stops the cell where it would deploy, so no docker and no sudo are touched: the back-out is derived, the note's facts are
+// its own, and the level-1 password is a run secret.
+func TestL98BackOutDryRunBeforeTheFirstDeploy(t *testing.T) {
+	for _, sel := range []string{"iosxe", "iosxe1718"} {
+		t.Run(sel, func(t *testing.T) {
+			tmp := l98DryRoot(t)
+			t.Setenv("TMPDIR", t.TempDir())
+			oldRoot, oldYAML, oldInit := root, labYAML, l98GlobalInit
+			root, labYAML = "", ""
+			t.Cleanup(func() { root, labYAML, l98GlobalInit = oldRoot, oldYAML, oldInit })
+			l98GlobalInit = func() error {
+				root = tmp
+				raw, err := os.ReadFile(filepath.Join(root, "tests", "lab", "port49d-lab.yaml"))
+				labYAML = string(raw)
+				return err
+			}
+			rows, _, err := selectPlatforms(sel)
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("%s: %v %v", sel, rows, err)
+			}
+			rows[0].image = "port49-test/no-such-image:none" // if the guard fails, the deploy stops by itself
+			v, e, l := l98Prepare(t, rows[0])
+			v.guard = func() error { return os.ErrPermission }
+			v.backOutBegin()
+			v.cellXB()
+			if v.halted != "lab_guard" || l.deployed {
+				t.Errorf("halted %q, deployed %v", v.halted, l.deployed)
+			}
+			if len(v.xbStops) != 8 {
+				t.Errorf("the back-out has %d stops", len(v.xbStops))
+			}
+			if err := v.writeConfig(); err != nil {
+				t.Fatalf("config: %v", err)
+			}
+			if v.lvl1pw == "" || strings.Contains(v.n.mask("password "+v.lvl1pw), v.lvl1pw) {
+				t.Error("the level-1 password is empty or not masked")
+			}
+			note := strings.Replace(l98Notes[sel], "L98-", "L98-backout-", 1)
+			if note == l98Notes[sel] || !strings.HasPrefix(note, "L98-backout-") {
+				t.Errorf("the note would be %q", note)
+			}
+			var own, stopPass bool
+			for _, f := range e.n.facts {
+				own = own || strings.HasPrefix(f, "This note measures one thing, cell XB")
+				stopPass = stopPass || strings.Contains(f, "Cell S pastes the new order") || strings.HasPrefix(f, "Expected before the run.")
+			}
+			if !own || stopPass {
+				t.Errorf("the note's facts: own %v, the stop pass's text in it %v", own, stopPass)
+			}
+			l.removeStaged()
+		})
+	}
+}
