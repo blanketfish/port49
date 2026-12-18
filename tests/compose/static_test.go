@@ -384,3 +384,86 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 	ok(replace)
 	keys("a lost key is replaced", read("etc/signing/signing.key"), read("etc/signing/signing.pub"), second)
 }
+
+// hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
+// stdin, or of a directory that a container gets writable.
+var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/)([\w./-]+)`)
+
+// hostFiles are the files that the shell commands in text write, relative to deploy/compose.
+func hostFiles(text string) []string {
+	var out []string
+	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+		for _, line := range strings.Split(block[1], "\n") {
+			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
+				if m[1] != "/dev/null" {
+					out = append(out, m[1])
+				}
+			}
+		}
+	}
+	return out
+}
+
+// No secret of the stack can get into a commit or an image. setup writes to volumes only, and every file that the docs let an
+// operator write beside compose.yaml is in local/ or is .env, which git and the image build both ignore.
+func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
+	read := func(p string) string {
+		t.Helper()
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for _, name := range []string{"compose.yaml", "compose.inventory.yaml"} {
+		var f struct {
+			Services map[string]struct{ Volumes []string }
+		}
+		if err := yaml.Unmarshal([]byte(read("../../deploy/compose/"+name)), &f); err != nil {
+			t.Fatal(err)
+		}
+		for svc, s := range f.Services {
+			for _, v := range s.Volumes {
+				if strings.ContainsAny(v[:1], "./$~") && !strings.HasSuffix(v, ":ro") {
+					t.Errorf("%s: %s can write to the host: %s", name, svc, v)
+				}
+			}
+		}
+	}
+
+	ignored := func(path string) bool {
+		clean := filepath.Clean(path)
+		return (clean == ".env" || strings.HasPrefix(clean+"/", "local/")) &&
+			exec.Command("git", "-C", "../../deploy/compose", "check-ignore", "-q", "--no-index", clean+"/x").Run() == nil
+	}
+	docker := "\n" + read("../../.dockerignore")
+	for _, rule := range []string{"deploy/compose/local/", "**/*.env"} {
+		if !strings.Contains(docker, "\n"+rule+"\n") {
+			t.Errorf(".dockerignore lacks %s", rule)
+		}
+	}
+
+	var tabs string // the container tabs of First sync
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md"), `=== "`)[1:] {
+		if strings.HasPrefix(tab, "Containers") {
+			tabs += tab
+		}
+	}
+	for page, text := range map[string]string{"first-sync.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
+		files := hostFiles(text)
+		if len(files) < 2 {
+			t.Errorf("%s: found only %q; the check no longer reads its commands", page, files)
+		}
+		for _, f := range files {
+			if !ignored(f) {
+				t.Errorf("%s writes %s, which git or the image build would pick up: use local/", page, f)
+			}
+		}
+	}
+	if got := hostFiles("```sh\n(umask 077; x - > port49-signing.tar)\na 2>&1 >/dev/null\n```"); len(got) != 1 || ignored(got[0]) {
+		t.Errorf("the check must catch a key beside compose.yaml: %q", got)
+	}
+	if !ignored("local/port49-signing.tar") || !ignored(".env") {
+		t.Error("local/ and .env must be ignored")
+	}
+}

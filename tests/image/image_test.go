@@ -260,7 +260,7 @@ func TestTheBuildContextLeavesSecretLookingFilesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Each file holds the word "fake" and nothing else.
-	planted := []string{"local.env", "deploy/compose/local/port49d.env", "etcd/root-key.pem", "broker.key", "a/b/server.key",
+	planted := []string{"local.env", "deploy/compose/local/port49d.env", "deploy/compose/local/port49-signing.tar", "deploy/compose/.env", "etcd/root-key.pem", "broker.key", "a/b/server.key",
 		"svc-port49.keytab", "deploy/secrets/encryption.key", "x/secrets.json", "tests/lab/oidc/keycloak/realm.json",
 		"tests/lab/logs/windows/anything.txt"}
 	kept := []string{"main.go", "deploy/compose/setup.sh", "internal/secretref/ref.go", "tests/lab/oidc/compose.yaml"}
