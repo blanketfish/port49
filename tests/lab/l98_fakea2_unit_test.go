@@ -5,6 +5,7 @@ package lab
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The A2-only run (TestL98A2) played from start to end on a fake router, EOS: cells A, A1 and A2 run, A2b (the proposed whole
@@ -59,5 +60,84 @@ func TestL98FakePlaysTheAOnlyRunOnEOS(t *testing.T) {
 	}
 	if b.AfterSSH != "config" || b.AfterConsole != "config" || b.BackOutRead != "all" || len(b.BackOutLines) != b.BackOutWant {
 		t.Errorf("A2b: ssh %q console %q read back %q (%d of %d lines)", b.AfterSSH, b.AfterConsole, b.BackOutRead, len(b.BackOutLines), b.BackOutWant)
+	}
+}
+
+// IOS XE, the A-only run, with SSH that fails twice at the banner before it answers: every failed try is a fact with its step,
+// the first failure asks the held console (which stands at `#` in A2) and logs break-glass in there again, and the login then
+// works, the cell finishes, and the finished note has the three rows and no row named L98.
+func TestL98FakePlaysTheAOnlyRunOnIOSXEWithASlowSSH(t *testing.T) {
+	v, r := fakeStopEnvBeforeTheNote(t, "iosxe1718")
+	r.stagedFail = 2
+	if err := v.writeConfig(); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	v.n.facts = nil
+	v.only = map[string]bool{"A": true, "A1": true, "A2": true}
+	v.keepTag = "-a2-fake"
+	v.run()
+	v.finishPartial("a2-fake")
+	out, err := v.n.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := strings.Join(v.n.facts, "\n")
+	for _, want := range []string{
+		"A2, login try 1,", "A2, login try 2,", "the router accepted the TCP connection and sent no SSH banner",
+		"A2: break-glass on the console after the SSH failure: in", "The three minutes of login tries stopped while the console was asked",
+	} {
+		if !strings.Contains(facts, want) {
+			t.Errorf("no %q in the facts:\n%s", want, facts)
+		}
+	}
+	a2 := v.cell("A2")
+	if a2 == nil || a2.Missing != "" || a2.ReadBack != "all" {
+		t.Fatalf("A2 did not finish: %+v\n%s", a2, facts)
+	}
+	if v.cell("A2b") != nil {
+		t.Error("the EOS back-out ran on IOS XE")
+	}
+	for _, id := range []string{"A", "A1", "A2"} {
+		if !strings.Contains(out, id+" (partial run)") {
+			t.Errorf("no row for %s", id)
+		}
+	}
+	if strings.Contains(out, "control_not_run") {
+		t.Error("a cell waited for a control")
+	}
+}
+
+// B1's console stands at `Username:` after the lockout check. The diagnosis logs break-glass in there directly, asks the console,
+// and never resets it through an SSH session (which would use the SSH that is failing).
+func TestL98DiagnosisAtALoginPromptUsesNoSSH(t *testing.T) {
+	v, r := fakeStopEnvBeforeTheNote(t, "iosxe1718")
+	if err := v.writeConfig(); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	v.n.facts = nil
+	if !v.fresh(true) || !v.holdConsole() {
+		t.Fatalf("no router or console: %s %v", v.halted, v.n.facts)
+	}
+	con := l98TypedConsole(v.held)
+	_ = con.send("exit")
+	if k, _ := l96WaitEnd(v.held, v.node, 0, 3*time.Second); k != "return" {
+		t.Fatalf("the console shows %q after exit", k)
+	}
+	_ = con.send("")
+	from := len(v.held.transcript())
+	_ = from
+	if k, _ := l96WaitEnd(v.held, v.node, 0, 3*time.Second); k != "login" {
+		t.Fatalf("the console shows %q, want the login prompt", k)
+	}
+	before := r.sshOpens
+	v.diagnoseOnConsole("B1", l98StageBanner)
+	facts := strings.Join(v.n.facts, "\n")
+	if r.sshOpens != before {
+		t.Errorf("the diagnosis opened %d SSH sessions while SSH was failing", r.sshOpens-before)
+	}
+	for _, want := range []string{"the console stood at the login prompt, so break-glass logged in there directly", "break-glass on the console after the SSH failure: in"} {
+		if !strings.Contains(facts, want) {
+			t.Errorf("no %q in\n%s", want, facts)
+		}
 	}
 }
