@@ -235,6 +235,15 @@ func (v *l98Env) sshAddr() string {
 	return v.l.p.addr + ":22"
 }
 
+// stagedOpen is one SSH login in steps. A test of the harness that plays a router in memory sets v.openStaged; in a real run
+// it is nil and the login goes to the router's SSH port.
+func (v *l98Env) stagedOpen(user, pw string) (*cliConn, string, error) {
+	if v.openStaged != nil {
+		return v.openStaged(user, pw)
+	}
+	return l98SSHStaged(v.sshAddr(), user, pw, v.node, l98LoginStep)
+}
+
 // openDiagnosed is open() for the cells that follow an inventory change (B1, A2): break-glass over SSH, tried in steps with a
 // time limit each, for up to three minutes. A login that works at once says nothing more than open() did. A try that fails is
 // written down with its step, its time, the SSH client's words, and how busy the machine and the router were; on the first
@@ -242,7 +251,7 @@ func (v *l98Env) sshAddr() string {
 func (v *l98Env) openDiagnosed(label string) (*cliConn, error) {
 	c, _, err := l98LoginLoop(l98LoginRun{
 		Try: func() (*cliConn, string, error) {
-			return l98SSHStaged(v.sshAddr(), breakglassUser, breakglassPassword, v.node, l98LoginStep)
+			return v.stagedOpen(breakglassUser, breakglassPassword)
 		},
 		Sleep:  time.Sleep,
 		Every:  l98LoginEvery,
@@ -389,7 +398,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 	}
 	v.n.fact(label + ": the debug capture runs `clear logging` first, so the router's own log was emptied here, after `show logging` above had read it.")
 	kept, err := captureDeviceDebug(filter, run, func() error {
-		_, st, err := l98SSHStaged(v.sshAddr(), breakglassUser, breakglassPassword, v.node, l98LoginStep)
+		_, st, err := v.stagedOpen(breakglassUser, breakglassPassword)
 		v.n.fact(fmt.Sprintf("%s: one more SSH login with the AAA debug on: step %q.", label, st))
 		return err
 	})

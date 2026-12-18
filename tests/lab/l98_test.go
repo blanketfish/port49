@@ -167,6 +167,9 @@ type l98Env struct {
 	only             map[string]bool // set: run only these cells
 	noSave           bool            // set: the save check is left out (the A2 comparison)
 
+	// openStaged is nil in every real run: a test that plays a router in memory answers the staged login with it.
+	openStaged func(user, pw string) (*cliConn, string, error)
+
 	eraseNoted map[string]bool // the save check's notes about the erase command, each once
 }
 
