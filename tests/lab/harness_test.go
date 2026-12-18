@@ -273,7 +273,45 @@ var (
 	// empty list, dressed up.
 	runSeedsMu sync.Mutex
 	runSeeds   []labcreds.SeedToken
+
+	// runExtraSecretsList is every value a test minted for itself (L96's enable secret, its wrong
+	// twin and their hashes): not a port49d token, so the seed files do not name it, yet a refused
+	// enable sends it to port49 inside a TACACS+ body. Guarded by runSeedsMu.
+	runExtraSecretsList []string
 )
+
+// addRunSecret registers a per-run value in the pool the evidence step checks captures against. A test
+// calls it before the value is first used, so a leak of it fails the run. An empty value is ignored: it
+// would match everything.
+func addRunSecret(s string) {
+	if s == "" {
+		return
+	}
+	runSeedsMu.Lock()
+	defer runSeedsMu.Unlock()
+	if !slices.Contains(runExtraSecretsList, s) {
+		runExtraSecretsList = append(runExtraSecretsList, s)
+	}
+}
+
+// runExtraSecrets is a copy of the pool addRunSecret fills.
+func runExtraSecrets() []string {
+	runSeedsMu.Lock()
+	defer runSeedsMu.Unlock()
+	return slices.Clone(runExtraSecretsList)
+}
+
+// withRunSecrets is secrets plus the run's own, without a duplicate, in a new slice. The evidence step
+// calls it so a capture is checked for the values a test made as well as the ones port49d minted.
+func withRunSecrets(secrets []string) []string {
+	out := slices.Clone(secrets)
+	for _, s := range runExtraSecrets() {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 type lab struct {
 	p platform
@@ -404,6 +442,7 @@ func writeEvidence() error {
 			return fmt.Errorf("evidence: %w", err)
 		}
 	}
+	secrets = withRunSecrets(secrets)
 	_, subnet, err := net.ParseCIDR(labSubnet)
 	if err != nil {
 		return err

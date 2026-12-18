@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -649,4 +650,57 @@ func TestDeviceDebugJunosClearsTheFilesItReads(t *testing.T) {
 func ddKeepStr(t *testing.T, f deviceDebugFilter, text string) deviceDebugKept {
 	t.Helper()
 	return deviceDebugKept(ddKeep(t, f, text))
+}
+
+// L96 reads which method answered `enable`. IOS XE prints that in its AAA/AUTHEN lines, which the plain iosxe
+// profile's facility (TPLUS, TAC) drops, and committed QUAL-DEBUG counts rest on that profile. iosxe_aaa adds the
+// words and nothing else.
+func TestDeviceDebugIOSXEAAAKeepsTheMethodLines(t *testing.T) {
+	const method = "*Dec 18 01:02:03.456: AAA/AUTHEN/ENABLE(00000012): Method=GROUP port49 (TACACS+)"
+	const noise = "*Dec 18 01:02:03.457: %SYS-5-CONFIG_I: Configured from console by console"
+	text := method + "\n" + noise + "\n" + ddFacility["iosxe"] + "send AUTHEN/START"
+
+	got := ddKeep(t, ddTestFilter("iosxe_aaa"), text)
+	if !strings.Contains(got, "AAA/AUTHEN/ENABLE") || !strings.Contains(got, "Method=GROUP port49") {
+		t.Fatal("iosxe_aaa dropped the method line")
+	}
+	if strings.Contains(got, "%SYS-5-CONFIG_I") {
+		t.Fatal("iosxe_aaa kept a line outside its facility")
+	}
+	if !strings.Contains(got, "send AUTHEN/START") {
+		t.Fatal("iosxe_aaa dropped a TAC+ line the iosxe profile keeps")
+	}
+	// The plain profile is unchanged.
+	if plain := ddKeep(t, ddTestFilter("iosxe"), text); strings.Contains(plain, "AAA/AUTHEN/ENABLE") {
+		t.Fatal("the iosxe profile now keeps AAA/AUTHEN lines")
+	}
+	// Same commands and counters as iosxe.
+	if !slices.Equal(deviceDebugCmds["iosxe_aaa"].Enable, deviceDebugCmds["iosxe"].Enable) {
+		t.Fatal("iosxe_aaa enables different debug")
+	}
+	a := deviceDebugSummarize("iosxe_aaa", deviceDebugKept(got))
+	b := deviceDebugSummarize("iosxe", deviceDebugKept(ddKeep(t, ddTestFilter("iosxe"), text)))
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("counters differ: %+v vs %+v", a, b)
+	}
+}
+
+func TestDeviceDebugIOSXEAAARedactsTheSecret(t *testing.T) {
+	kept := 0
+	for _, s := range ddTestSecrets() {
+		text := "*Dec 18 01:02:03.456: AAA/AUTHEN/ENABLE(00000012): password " + s + " rejected"
+		got, err := ddTestFilter("iosxe_aaa").Keep(text)
+		if err != nil {
+			continue // fail closed: the capture is discarded
+		}
+		if strings.Contains(string(got), s) {
+			t.Fatalf("a known secret survived Keep on an AAA/AUTHEN line (secret index %d)", slices.Index(ddTestSecrets(), s))
+		}
+		if strings.Contains(string(got), "AAA/AUTHEN") {
+			kept++
+		}
+	}
+	if kept == 0 {
+		t.Fatal("no AAA/AUTHEN line survived at all, so nothing was shown to be redacted")
+	}
 }
