@@ -783,7 +783,7 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 
 // The IOS XE console block is pasted in the order L97 measured (a device with neither login line, and one with them): the
 // login list, the exec and command lists, the whole `line con 0` block with its login line first, and `aaa authorization
-// console` last of the block, with the enable line after it. In L96's order, with `aaa authorization console` first, a
+// console` last of the block. L98 measured the block ahead of the default lists, and the enable line after those. In L96's order, with `aaa authorization console` first, a
 // console login was refused while port49d was up. The comment says the router prints a warning four times inside the
 // block and to keep pasting.
 func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
@@ -811,16 +811,15 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 				break
 			}
 		}
-		// The enable line is the last command, straight after the block (L97).
-		if n := len(cmds); cmds[n-2] != "aaa authorization console" || cmds[n-1] != l96EnableLine("iosxe", "new") {
-			t.Errorf("%s: the file does not end in `aaa authorization console` and then the enable line", name)
+		// Then the default login list and the enable line, and the level-15 commands line last of all (L98).
+		login, enable := idx("aaa authentication login default group port49 local"), idx(l96EnableLine("iosxe", "new"))
+		if idx("aaa authorization console") > login || login > enable || cmds[len(cmds)-1] != "aaa authorization commands 15 default group port49 local" {
+			t.Errorf("%s: the console block, the login list, the enable line and the level-15 commands line are out of order", name)
 		}
 		for _, w := range []string{"is useless", "four times", "Keep pasting", "no aaa authorization console",
 			// The back-out leaves the console login lines (L97 measured it that way) and says why.
 			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`",
-			"the console login goes to port49 and is refused while port49d is running",
-			// The claim about a paste that stops is about these lines, not the whole file.
-			"stops anywhere in these lines"} {
+			"the console login goes to port49 and is refused while port49d is running"} {
 			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
 				t.Errorf("%s: the comment lacks %q", name, w)
 			}
