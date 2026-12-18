@@ -3084,9 +3084,19 @@ new line needs nothing of its own. A secret pasted into a name is the case: a pl
 certificate's subject are printed in quotes, and a device's, a group's or a subject's when it is more than one
 word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads; of a
 path another package cut to its last bytes, the writer hides the piece that is left. The
-decision log's `device.name`, `device.platform` and `change` values are redacted by the built-in patterns. The
-cost is an ordinary name that reads as a secret's command: a CA called `Key Services Root` loses its last
-words. A secret pasted alone, with no word beside it, cannot be told from a name.
+decision log's `device.name`, `device.platform` and the names in `change` are redacted by the built-in
+patterns; `change.address` is written whole, and `port49 keys status`, the capabilities report and `policy
+replay` compare a device's name as the log writes it.
+
+A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
+hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's
+`k X` is hidden. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
+or a name, not even after a keyword. The cost: an ordinary name with such a keyword before its last word loses
+every word after it. Those are whole `key`, `password`, `secret` or `token`, and `pass` or `sec`: `Key Services
+Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, and a SPIFFE ID or a service account
+in a namespace named `key` or `password`. Two such names can read the same. What is not hidden: a secret pasted
+alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
+is itself written as an IP address.
 
 **A block's `device_config` line is redacted too.** An operator may hold a device to a line
 that carries a value a pattern hides — `snmp-server community X ro` — and it loads; `port49
