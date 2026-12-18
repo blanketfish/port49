@@ -33,10 +33,10 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 		t.Fatalf("%d refusals:\n%s", n, out.String())
 	}
 	for _, want := range []string{
-		`port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): encryption.current.secret_ref (id "v1")`,
-		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.k version 1 secret_ref",
-		"port49d check-config: not checked (an env: reference, read from the unit's environment, not this shell's): keys.lab_key version 1 secret_ref",
-		"port49d check-config: not checked (needs a bind): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
+		`port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")`,
+		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.k version 1 secret_ref",
+		"port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): keys.lab_key version 1 secret_ref",
+		"port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
 		"port49d check-config: 0 refusals, 4 not checked; the offline checks pass\n",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -137,7 +137,7 @@ func TestCheckConfigOnEtcdSaysWhatNeedsTheStore(t *testing.T) {
 	if took := time.Since(begun); took > 2*time.Second {
 		t.Fatalf("the check took %v", took)
 	}
-	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle\n") {
+	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted\n") {
 		t.Fatalf("%d refusals:\n%s", n, out.String())
 	}
 }

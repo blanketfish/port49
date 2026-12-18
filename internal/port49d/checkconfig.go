@@ -31,9 +31,10 @@ func checkConfigCmd(bin string, role config.Role, defaultCfg string, args []stri
 		return 2
 	}
 	if fence.Geteuid() == 0 && !*asRoot {
-		fmt.Fprintf(stderr, "%s check-config: this runs as root, and each file's owner and group are judged by who runs "+
-			"the check, so every line would be wrong; run it as the service's user, e.g. sudo -u %s %s check-config "+
-			"--config %s, or pass --as-root for a %s that runs as root\n", bin, bin, bin, *cfgPath, bin)
+		fmt.Fprintf(stderr, "%s check-config: you are running this as root. The check tests whether the user running "+
+			"it may use each file, so as root its answers would be wrong for the service. Run it as the service's "+
+			"user, e.g. sudo -u %s %s check-config --config %s, or pass --as-root if your %s runs as root\n",
+			bin, bin, bin, *cfgPath, bin)
 		return 1
 	}
 	if checkConfig(*cfgPath, role, stdout) > 0 {
@@ -74,7 +75,7 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	if n == 1 {
 		word = "refusal"
 	}
-	fmt.Fprintf(out, "%s check-config: %d %s, %d not checked; a start would fail\n", bin, n, word, len(not))
+	fmt.Fprintf(out, "%s check-config: %d %s, %d not checked; a start would fail: fix each line above\n", bin, n, word, len(not))
 	return n
 }
 
@@ -150,22 +151,25 @@ func checkStages(cfg config.Config) (errs []error, noCopy bool) {
 func notChecked(cfg config.Config, noCopy bool) []string {
 	var l []string
 	for _, at := range cfg.Secrets.Unchecked() {
-		l = append(l, "an env: reference, read from the unit's environment, not this shell's): "+at)
+		l = append(l, "an env: reference; the service reads it from its own environment, which this shell can't see): "+at)
 	}
 	switch {
 	case cfg.Role == config.RoleBroker:
-		l = append(l, "needs etcd): version floor, role grants (port49d store-roles), marks, witness, issuer record")
+		l = append(l, "needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored "+
+			"revocations, whether the store was restored from a backup, and the issuing CA the store has on record")
 	case cfg.Stores.Session.Backend == config.BackendEtcd:
-		l = append(l, "needs etcd): version floor, role grants (port49d store-roles), marks, restore floor, judged bundle")
+		l = append(l, "needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored "+
+			"revocations, whether the store was restored from a backup, and this policy against the last one accepted")
 	}
 	if cfg.InventoryService != nil {
-		l = append(l, "needs the inventory service): a fetch and the mirror_dir copy")
+		l = append(l, "needs the inventory service): fetching the inventory, and the copy in mirror_dir")
 		if noCopy {
-			l = append(l, "needs the inventory service): the policy against the service's inventory; state_dir holds no copy")
+			l = append(l, "needs the inventory service): the policy against the inventory, because state_dir has no "+
+				"saved copy of it yet")
 		}
 	}
 	if cfg.Broker != nil && cfg.Broker.Identity != nil && cfg.Broker.Identity.Issuance != nil {
-		l = append(l, "reads the CA's private key): the issuing CA; the start says its state and never refuses on it")
+		l = append(l, "reads the CA's private key): the issuing CA. A start logs any problem with it and starts anyway")
 	}
 	binds := []string{"metrics_listen " + cfg.MetricsListen}
 	if cfg.Listen != "" && cfg.Role == config.RoleDaemon {
@@ -177,5 +181,5 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 	if cfg.Broker != nil {
 		binds = append(binds, "broker.listen "+cfg.Broker.Listen)
 	}
-	return append(l, "needs a bind): "+strings.Join(binds, ", "))
+	return append(l, "needs to open the port): "+strings.Join(binds, ", "))
 }
