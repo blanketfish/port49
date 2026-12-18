@@ -5,6 +5,8 @@ package lab
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -1080,5 +1082,52 @@ func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
 	g = gradeL97(l97Run{Platform: "iosxe", Cells: worked})
 	if strings.Contains(g.Fresh, "cannot log in on the console") || !strings.Contains(g.Fresh, "with port49d up, break-glass logs in on the console before the paste") {
 		t.Fatalf("worked before: %s", g.Fresh)
+	}
+}
+
+// Every EOS cell the plan grades on `enable` really types it. The level-1 account types a wrong secret only under the
+// lists in l96LowTypesEnable; a cell under another list reads "enable_outcome_unclear" (run 3: w-new-low-*). The table
+// names every cell family l97EOS runs, and a family added to l97_test.go without a row here fails this test.
+func TestL97EveryEnableCellTypesEnable(t *testing.T) {
+	src, err := os.ReadFile("l97_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{}
+	for _, m := range regexp.MustCompile(`cellConsole\((?:"([a-z]+)[0-9]*-|(prefix)\+)`).FindAllStringSubmatch(string(src), -1) {
+		if m[2] != "" {
+			used["v"] = true
+		} else {
+			used[m[1]] = true
+		}
+	}
+	planned := map[string]bool{}
+	for _, row := range l97EOSEnablePlan {
+		planned[row.Family] = true
+		for _, lines := range row.Lines {
+			id := row.Family + "0-" + "low-stopped"
+			if row.Family == "w" {
+				id = "w-new-low-stopped"
+			}
+			if !l96LowTypesEnable(id, lines) {
+				t.Errorf("the level-1 account's cell %s under %q does not type enable", id, lines)
+			}
+		}
+	}
+	for f := range used {
+		if !planned[f] {
+			t.Errorf("l97_test.go runs console cells %q-* that l97EOSEnablePlan does not list", f)
+		}
+	}
+	for f := range planned {
+		if !used[f] {
+			t.Errorf("l97EOSEnablePlan lists %q-*, which l97_test.go does not run", f)
+		}
+	}
+	// L96's own cells are unchanged: its "new" and "new+A" cells do not type a wrong secret for the level-1 account.
+	for _, lines := range []string{"new", "new+A", "new+B", "new+ES", "local"} {
+		if l96LowTypesEnable("x-"+lines+"-low", lines) {
+			t.Errorf("an L96 cell under %q now types enable for the level-1 account", lines)
+		}
 	}
 }

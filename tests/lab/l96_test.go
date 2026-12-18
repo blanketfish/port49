@@ -942,7 +942,7 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			x.look(con, &o)
 			// An enable goes to port49 on both platforms, except under an EOS console enable list (EC, EL), which
 			// is local: there port49 hears of the login only under EC, and of nothing under EL.
-			enableList := lines == "new+EC" || l97IsEL(lines) || lines == "old" // L97's old-list cells type enable for the level-1 account too
+			enableList := l96LowTypesEnable(id, lines) // L97's cells type enable for the level-1 account under the lists it measures
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
 				o.ConsoleLocal = l97IsEL(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)

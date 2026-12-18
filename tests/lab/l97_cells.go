@@ -92,6 +92,27 @@ func l97CandidateLines(id string) (set, undo []string) {
 	return nil, nil
 }
 
+// l96LowTypesEnable is true when a cell logs the level-1 account in on the console and types a wrong enable secret.
+// L96's own cells under `new` and the other lists do not; L97's do under the lists it measures, and under `new` alone
+// in its w-* cells (both console lines off, no enable password).
+func l96LowTypesEnable(id, lines string) bool {
+	return lines == "new+EC" || l97IsEL(lines) || lines == "old" || strings.HasPrefix(id, "w-")
+}
+
+// l97EOSEnablePlan lists the families of EOS console cells l97EOS runs and the lists each runs under. Every one is
+// graded on `enable`, so its level-1 cell must type it.
+var l97EOSEnablePlan = []struct {
+	Family string
+	Lines  []string
+}{
+	{"o", []string{"old"}},
+	{"n", []string{"new+EL", "new+EC"}},
+	{"w", []string{"new"}},
+	{"v", []string{"new+EV"}},
+	{"z", []string{"new+ELG", "new+ELA"}},
+	{"k", []string{"new+EL"}},
+}
+
 // l97IsEL is true for the lists that log the console in locally and give it a local enable list: EL and L97's two
 // closers, which are EL with something added or changed.
 func l97IsEL(lines string) bool {
