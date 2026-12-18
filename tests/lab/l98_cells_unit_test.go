@@ -209,7 +209,7 @@ func pasted(id string, n int) l98Obs {
 		o.Lines = append(o.Lines, accepted(i, fmt.Sprintf("line %d", i)))
 	}
 	switch id {
-	case "D":
+	case "D", "F":
 		o.PortUser, o.Console, o.LastCmd = "in", "config", "refused"
 	case "B1":
 		o.LockoutSSH = "commands_refused"
@@ -377,7 +377,7 @@ func TestGradeL98RowAndAnswer(t *testing.T) {
 
 func TestL98PlanRunsTheControlFirstAndFOnlyOn17_13(t *testing.T) {
 	xe, other := l98Cells("iosxe"), l98Cells("eos")
-	if xe[0] != "C" || other[0] != "C" || xe[len(xe)-1] != "F" || slices.Contains(other, "F") || slices.Contains(l98Cells("iosxe1718"), "F") {
+	if xe[0] != "C" || other[0] != "C" || xe[len(xe)-1] != "F" || !slices.Contains(other, "F") || slices.Contains(l98Cells("iosxe1718"), "F") {
 		t.Errorf("%v %v", xe, other)
 	}
 	if slices.Index(xe, "A") > slices.Index(xe, "A1") || slices.Index(xe, "A1") > slices.Index(xe, "A2") || slices.Index(xe, "B") > slices.Index(xe, "B1") {
@@ -420,7 +420,7 @@ func TestL98NoteSentencesAgreeWithTheirCells(t *testing.T) {
 				if !strings.Contains(s, "fail") {
 					t.Fatalf("seed %d: %s", seed, s)
 				}
-				if o.ID != "A1" && o.ID != "D" && len(o.refused()) == 0 {
+				if o.ID != "A1" && o.ID != "D" && o.ID != "F" && len(o.refused()) == 0 {
 					t.Fatalf("seed %d: %s fails with no refused line", seed, o.ID)
 				}
 			case l96NotMeasured:

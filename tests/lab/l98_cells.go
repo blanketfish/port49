@@ -26,8 +26,8 @@ func l98Cells(sel string) []string {
 	} else {
 		ids = append(ids, "Dstop") // EOS: the one extra stop in order D
 	}
-	if sel == "iosxe" {
-		ids = append(ids, "F")
+	if sel == "iosxe" || sel == "eos" {
+		ids = append(ids, "F") // the whole file with its comments in one write, in order D
 	}
 	return ids
 }
@@ -119,6 +119,117 @@ func l98OrderDFor(lines []string) ([]string, error) {
 		out = append(out, p.b...)
 	}
 	return out, nil
+}
+
+// l98OrderDWithComments is the file as a person pastes it, with its comment and blank lines, in order D. A comment goes
+// with the block that follows it, the file's opening comments stay first, and comments after the last command stay last.
+func l98OrderDWithComments(raw []string) ([]string, error) {
+	type unit struct {
+		pos   int
+		lines []string
+	}
+	var units []unit
+	var pending []string
+	for _, ln := range raw {
+		t := strings.TrimSpace(ln)
+		switch {
+		case t == "" || strings.HasPrefix(t, "!") || strings.HasPrefix(t, "#"):
+			pending = append(pending, ln)
+		case (strings.HasPrefix(ln, " ") || t == "exit") && len(units) > 0:
+			// A line of the block above, with any comments that sat between its lines.
+			u := &units[len(units)-1]
+			u.lines = append(append(u.lines, pending...), ln)
+			pending = nil
+		default:
+			pos := -1
+			for i, re := range l98OrderD {
+				if re.MatchString(ln) {
+					pos = i
+					break
+				}
+			}
+			if pos < 0 {
+				return nil, fmt.Errorf("order D places no line like %q: the file has a line the order table does not know", ln)
+			}
+			units = append(units, unit{pos, append(pending, ln)})
+			pending = nil
+		}
+	}
+	slices.SortStableFunc(units, func(a, b unit) int { return a.pos - b.pos })
+	var out []string
+	for _, u := range units {
+		out = append(out, u.lines...)
+	}
+	return append(out, pending...), nil
+}
+
+// l98Refusal is a command the device refused while a whole file was pasted, and its words.
+type l98Refusal struct{ Cmd, Words string }
+
+// l98RefusedInPaste reads a transcript of a paste in one write and names each command the device refused: a refusal line
+// belongs to the last command echoed at a prompt of node before it.
+func l98RefusedInPaste(transcript, node string) []l98Refusal {
+	var out []l98Refusal
+	last := ""
+	prompt := regexp.MustCompile(`^` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?[#>]\s*(.*)$`)
+	for _, ln := range strings.Split(strings.ReplaceAll(l96Clean(transcript), "\r", ""), "\n") {
+		t := strings.TrimSpace(ln)
+		if m := prompt.FindStringSubmatch(t); m != nil {
+			// A prompt line: a command typed (or echoed), or the device's words that follow the prompt on the same line.
+			switch rest := m[1]; {
+			case rest == "":
+			case strings.HasPrefix(rest, "%"):
+				if l98Classify(rest) == "refused" {
+					out = append(out, l98Refusal{Cmd: last, Words: rest})
+				}
+			default:
+				last = rest
+			}
+			continue
+		}
+		if t != "" && l98Classify(t) == "refused" {
+			out = append(out, l98Refusal{Cmd: last, Words: t})
+		}
+	}
+	return out
+}
+
+// l98ConsoleWasReset says whether a console's line was reset between before and after: the text that came after the
+// change shows IOS XE's "Press RETURN to get started" or a new login prompt, which an old prompt still waiting, or a
+// session left logged in, never produces on its own. A fresh login is proved by that new text, not by the prompt.
+func l98ConsoleWasReset(node, before, after string) bool {
+	if len(after) < len(before) || !strings.HasPrefix(after, before) {
+		before = "" // the buffer was not appended to: read all of it as new
+	}
+	fresh := after[len(before):]
+	if strings.Contains(fresh, "RETURN to get started") {
+		return true
+	}
+	switch l96EndKind(node, fresh) {
+	case "login":
+		// A login prompt in new text that also holds the device's logout words or another prompt line: the prompt itself
+		// being new is what counts, so the new text must hold more than that prompt alone.
+		return strings.Contains(strings.ToLower(fresh), "logout") || strings.Contains(fresh, "exit") || strings.Contains(fresh, "is now available")
+	}
+	return false
+}
+
+// l98StepProved says whether the state a console or SSH step claims was shown: port49 recorded something of the right
+// kind (up: a decision on this router, never an unadmitted source; error: store_unavailable), or nothing was listening.
+func l98StepProved(need string, recs []string, listening bool) bool {
+	switch need {
+	case "":
+		return true
+	case "stopped":
+		return !listening && len(recs) == 0
+	case "port49_up":
+		return listening && slices.ContainsFunc(recs, func(r string) bool {
+			return !strings.HasSuffix(r, " unadmitted_source") && !strings.HasSuffix(r, " store_unavailable") && !strings.HasPrefix(r, "unvalidated")
+		})
+	case "port49_error":
+		return listening && slices.ContainsFunc(recs, func(r string) bool { return strings.HasSuffix(r, " store_unavailable") })
+	}
+	return false
 }
 
 // l98BackOutLines reads the back-out out of the IOS XE file's comments: the lines indented eight spaces after "To back
@@ -336,6 +447,8 @@ type l98Obs struct {
 	MidReadBack    string // A2 on EOS: whether the two console lines read back as on, before they were taken off ("all", "missing", "")
 	LastCmd        string // D: a level-15 command typed last in the pasting session: "worked", "refused", "unknown"
 	Steps          []l98Step
+	PasteRefused   []l98Refusal // F: the commands the device refused in the one-write paste, with its words
+	NotShownText   []string     // the lines the config did not show, as text
 }
 
 // l98Step is one thing a cell looked at: a login, and what it got. Result is "in", "refused" or "unknown"; Level is the
@@ -344,6 +457,10 @@ type l98Step struct {
 	Label  string
 	Result string
 	Level  int
+	// Need is the state the step claims: "port49_up", "port49_error" or "stopped" (see l98StepProved); "" claims none.
+	// Proved is whether the harness showed it for this very step.
+	Need   string
+	Proved bool
 }
 
 // l98Rec is one record of port49d's decision log that concerns the router: Words is "event verdict reason".
@@ -579,6 +696,11 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	if len(o.Lines) < o.Want {
 		return nm(fmt.Sprintf("paste_stopped_at_line_%d_of_%d", len(o.Lines)+1, o.Want))
 	}
+	if o.ID == "F" && len(o.PasteRefused) > 0 {
+		r0 := o.PasteRefused[0]
+		c.Outcome, c.How = "FAIL", fmt.Sprintf("`%s` was refused in the one-write paste: %s", r0.Cmd, oneLineWords(r0.Words))
+		return c
+	}
 	if ref := o.refused(); len(ref) > 0 {
 		c.Outcome, c.How = "FAIL", l98Wording(ref[0])+" was refused: "+oneLineWords(ref[0].Said)
 		if o.ID == "C" {
@@ -589,11 +711,19 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	switch o.ReadBack {
 	case "all":
 	case "missing":
+		if o.ID == "F" {
+			// One write is graded line by line against the file: a line that was accepted but is not there was lost.
+			c.Outcome, c.How = "FAIL", "the one-write paste lost lines: "+strings.Join(o.NotShownText, "; ")+" are not in the config"
+			return c
+		}
 		return nm(fmt.Sprintf("accepted_but_not_in_the_config_lines_%v", o.NotShown))
 	default:
 		return nm("config_not_read_back")
 	}
 	what := "every line was accepted and the config shows it"
+	if o.ID == "F" {
+		what = "the whole file, with its comments, was pasted in one write in order D, and the config shows every line"
+	}
 	if o.ID == "A2" {
 		what = "every back-out line was accepted and reads back as gone"
 	}
@@ -609,7 +739,7 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		}
 		c.How += ")"
 	}
-	if o.ID == "D" {
+	if o.ID == "D" || o.ID == "F" {
 		a1 := gradeL98A1(o, l96Cell{ID: o.ID})
 		if a1.Outcome == "FAIL" {
 			a1.How = what + ", but " + a1.How
@@ -638,6 +768,13 @@ func gradeL98Steps(o l98Obs, c l96Cell) l96Cell {
 		case "in", "refused":
 		default:
 			c.Outcome, c.Why = l96NotMeasured, "step_unclear_"+strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
+			if len(c.Why) > 80 {
+				c.Why = c.Why[:80]
+			}
+			return c
+		}
+		if s.Need != "" && !s.Proved {
+			c.Outcome, c.Why = l96NotMeasured, "step_state_not_proved_"+strings.ReplaceAll(strings.ToLower(s.Label), " ", "_")
 			if len(c.Why) > 80 {
 				c.Why = c.Why[:80]
 			}

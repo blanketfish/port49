@@ -118,6 +118,7 @@ type l98Env struct {
 
 	lines   []string // the shipped file's lines, rendered from deploy/device-aaa, never copied
 	dLines  []string // the same lines in order D
+	dRaw    []string // order D with the file's comments: what cell F sends in one write
 	backOut []string // IOS XE: the file's back-out
 	eosOn   []string
 	eosOff  []string
@@ -126,6 +127,8 @@ type l98Env struct {
 	inv              string // "in" or "out": what the inventory file says now
 	reloadAt         time.Time
 	pasteC           *cliConn
+	held             *l96Console // a console held since before the cell's paste: logged in, then reset before each check
+	resetOK          bool        // the held console was reset (and proved so) since the last change; the next check uses it
 	cells            []l98Obs
 	halted           string
 	refusedB         bool // B had a refused line
@@ -141,6 +144,13 @@ func newL98Env(e *l88Env) *l98Env {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
 	if v.dLines, err = l98OrderDFor(v.lines); err != nil {
+		e.t.Fatalf("INVALID: %v", err)
+	}
+	withComments, err := deviceaaa.RenderKeepingComments(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault)
+	if err != nil {
+		e.t.Fatalf("INVALID: rendering the shipped file with its comments: %v", err)
+	}
+	if v.dRaw, err = l98OrderDWithComments(withComments); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(root, "deploy", "device-aaa", ref+".cfg"))
@@ -346,6 +356,7 @@ func (v *l98Env) fresh(in bool) bool {
 		return false
 	}
 	v.closePaste()
+	v.closeHeld()
 	v.l.down()
 	v.l.resetForRedeploy()
 	if err := v.writeConfig(false); err != nil {
@@ -537,7 +548,114 @@ func (v *l98Env) emptyStart(c *cliConn) bool {
 		v.n.fact("the switch's running config shows no `enable password` line, so the startup file's line was not taken and the cell is NOT MEASURED")
 		return false
 	}
+	if v.xe {
+		// Held from before the paste, so that a console check afterwards can end this session and start a login that is
+		// new. If it cannot be held the console checks are NOT MEASURED; the paste still runs.
+		v.holdConsole()
+	}
 	return true
+}
+
+// closeHeld closes the held console, if any.
+func (v *l98Env) closeHeld() {
+	if v.held != nil {
+		v.held.Close()
+	}
+	v.held, v.resetOK = nil, false
+}
+
+// holdConsole logs break-glass in on the console, while the router has no AAA, and keeps the connection.
+func (v *l98Env) holdConsole() bool {
+	v.closeHeld()
+	con, _, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
+	if missing != "" || !session {
+		v.n.fact("the console could not be held from before the paste (" + orWhy(missing) + "), so its checks after the paste are NOT MEASURED")
+		if missing == "" {
+			con.Close()
+		}
+		return false
+	}
+	v.held = &con
+	return true
+}
+
+// clearConsoleLine resets the console line from an SSH session: `clear line console 0` and its confirmation.
+func (v *l98Env) clearConsoleLine(c *cliConn) bool {
+	from := len(c.transcript())
+	if c.send("clear line console 0") != nil {
+		return false
+	}
+	out, err := c.expectFrom(from, 30*time.Second, "[confirm]", v.node+"#")
+	if err != nil {
+		return false
+	}
+	if strings.Contains(out, "[confirm]") && c.send("") != nil {
+		return false
+	}
+	_, err = c.expectFrom(from, 30*time.Second, v.node+"#")
+	return err == nil && l98Classify(v.n.mask(c.transcript()[from:])) != "refused"
+}
+
+// resetConsole ends whatever the held console is in and shows that the next login on it is a new one. On a session left
+// logged in it types `exit`; on a prompt that is already waiting (a question asked under an older configuration) it
+// resets the line from SSH (via, or a new break-glass session when via is nil). The proof is the reset in the text the
+// console shows afterwards (l98ConsoleWasReset); a console already standing at "Press RETURN to get started" has asked no
+// question yet, so it needs none. A step that cannot show this is NOT MEASURED, and the reason goes in the note.
+func (v *l98Env) resetConsole(label string, via *cliConn) bool {
+	if v.held == nil {
+		v.n.fact(label + ": the console was not held from before the change, so a new login cannot be shown")
+		return false
+	}
+	c := v.held
+	kind, _ := l96WaitEnd(c, v.node, 0, 3*time.Second)
+	before := c.transcript()
+	switch kind {
+	case "return":
+		v.resetOK = true
+		return true
+	case ">", "#":
+		if c.send("exit") != nil {
+			return false
+		}
+	default:
+		if !v.xe {
+			// EOS asks for the name and password in its login program and consults AAA only after the password.
+			v.resetOK = kind == "login"
+			return v.resetOK
+		}
+		if via != nil {
+			if !v.clearConsoleLine(via) {
+				v.n.fact(label + ": `clear line console 0` was not accepted over the open session")
+				return false
+			}
+		} else {
+			s, err := v.open()
+			if err != nil {
+				v.n.fact(label + ": no SSH session to reset the console line (" + v.x.say(err.Error()) + ")")
+				return false
+			}
+			ok := v.clearConsoleLine(s)
+			s.Close()
+			if !ok {
+				v.n.fact(label + ": `clear line console 0` was not accepted")
+				return false
+			}
+		}
+	}
+	l96WaitEnd(c, v.node, len(before), 30*time.Second)
+	after := c.transcript()
+	if !l98ConsoleWasReset(v.node, before, after) {
+		v.x.words(label+": the console did not show a reset", after[len(before):])
+		return false
+	}
+	v.resetOK = true
+	return true
+}
+
+// stepProof says whether the state a step claims was shown for that very step: port49's records since off, and whether
+// something listens on port 49 now.
+func (v *l98Env) stepProof(need string, off int64) bool {
+	return l98StepProved(need, v.records(off), l96Accepts())
 }
 
 func (v *l98Env) base(id string) l98Obs {
@@ -569,6 +687,7 @@ type l98PasteSpec struct {
 	keep     bool
 	readBack bool
 	after    func(c *cliConn, o *l98Obs, off int64)
+	oneWrite []string // set: the file with its comments, sent in one write instead of line by line (cell F)
 }
 
 func (v *l98Env) pasteCell(s l98PasteSpec) {
@@ -578,6 +697,9 @@ func (v *l98Env) pasteCell(s l98PasteSpec) {
 	}
 	o := v.base(s.id)
 	o.Want = len(s.lines)
+	if s.oneWrite != nil {
+		o.Want = 1
+	}
 	o.Inventory = v.inv
 	startOK := l96Accepts()
 	if !s.running {
@@ -609,7 +731,11 @@ func (v *l98Env) pasteCell(s l98PasteSpec) {
 		v.add(o)
 		return
 	}
-	v.paste(c, s.lines, &o)
+	if s.oneWrite != nil {
+		v.pasteOneWrite(c, s.oneWrite, &o)
+	} else {
+		v.paste(c, s.lines, &o)
+	}
 	if s.after != nil && len(o.noAnswer()) == 0 {
 		s.after(c, &o, off)
 	}
@@ -723,17 +849,19 @@ func (v *l98Env) lockout(o *l98Obs) {
 
 // consoleBreakGlass logs break-glass in on the IOS XE console: "config", "level1", "refused" or "unknown".
 func (v *l98Env) consoleBreakGlass() string {
-	con, _, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
-	switch {
-	case missing != "":
-		return "unknown"
-	case !session:
+	// A new login, proved by consoleStep's reset: an old prompt that has waited since boot would be a login decided under
+	// the old configuration.
+	s := v.consoleStep("break-glass on the console", breakglassUser, breakglassPassword)
+	switch s.Result {
+	case "refused":
 		return "refused"
+	case "in":
+	default:
+		return "unknown"
 	}
 	var lo l96Obs
 	lo.Level, lo.Config = -1, "not_tried"
-	v.x.look(con, &lo)
-	v.x.logout(con)
+	v.x.look(v.held, &lo)
 	switch {
 	case lo.Config == "entered":
 		return "config"
@@ -1035,14 +1163,13 @@ func (v *l98Env) cellA2() {
 // consoleStep is one console login at a stopping point: the user, the password typed, and what the console did.
 func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	s := l98Step{Label: label, Result: "unknown"}
-	raw, err := v.l.consoleCLI()
-	if err != nil {
-		v.n.fact(label + ": the console could not be opened: " + v.x.say(err.Error()))
+	// A new login on the held console, shown by its reset; otherwise the step is NOT MEASURED. A reset made by the caller
+	// (while its SSH session was still open) is used once.
+	if !v.resetOK && !v.resetConsole(label, nil) {
 		return s
 	}
-	con := l96Console{cliConn: raw, nl: "\n"}
-	con.prompt = v.node + "#"
-	defer con.Close()
+	v.resetOK = false
+	con := v.held
 	// Wake it and read what it shows. "Press RETURN" and a first silence are woken again, with each line ending.
 	shape, tail := "", ""
 	for try := 0; try < 4; try++ {
@@ -1062,10 +1189,9 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 	}
 	switch shape {
 	case "open_user", "open_priv":
-		// A prompt with no question asked: the console is open. Its level is read, and it is logged out so the next step
-		// starts from a login prompt (a leftover session must not look open).
+		// A prompt with no question asked, on a line that was just reset: the console is open. Its level is read; the next
+		// reset ends the session.
 		lvl, _ := v.x.readLevel(con)
-		v.x.logout(con)
 		s.Result, s.Level = "in", lvl
 		return s
 	case "question":
@@ -1096,7 +1222,6 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			switch l96ConsoleLoginResult(v.node, tail) {
 			case "session":
 				lvl, _ := v.x.readLevel(con)
-				v.x.logout(con)
 				s.Result, s.Level = "in", lvl
 			case "refused":
 				s.Result = "refused"
@@ -1107,18 +1232,6 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 		}
 	}
 	return s
-}
-
-// consoleAtLoginProof shows, before a cell changes the router, that its console stands at a fresh login prompt or banner:
-// any session the harness left logged in is ended first, so one left over cannot later look like an open console.
-func (v *l98Env) consoleAtLoginProof() bool {
-	c, err := v.x.consoleAtLogin()
-	if err != nil {
-		v.n.fact("the console was not at a login prompt before the cell began (" + v.x.say(err.Error()) + ")")
-		return false
-	}
-	c.Close()
-	return true
 }
 
 // cellG (IOS XE): on a router with no AAA, `aaa new-model` alone, and a console login with a wrong password and with a
@@ -1142,10 +1255,10 @@ func (v *l98Env) cellG() {
 		v.add(o)
 		return
 	}
-	// The console is proved to stand at a fresh login prompt before `aaa new-model` goes in.
-	if !v.consoleAtLoginProof() {
+	// The console was logged in (held) before `aaa new-model` goes in; each step below ends it and shows a new login.
+	if v.held == nil {
 		c.Close()
-		o.Missing = "console_not_at_a_login_prompt_before_aaa_new_model"
+		o.Missing = "console_not_held_before_aaa_new_model"
 		v.add(o)
 		return
 	}
@@ -1180,20 +1293,36 @@ func (v *l98Env) cellG() {
 		}
 	}
 	v.paste(c, setup, &o)
-	c.Close()
 	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
+		c.Close()
 		o.Missing = "the_default_login_list_was_not_accepted"
 		v.add(o)
 		return
 	}
-	o.Steps = append(o.Steps, v.consoleStep("with the default login list in force and port49d running, a wrong password on the console", breakglassUser, wrong))
+	// Reset the console line while this session is open: with the default list in force and port49d running, break-glass
+	// is not let in over SSH any more.
+	if !v.resetConsole("with the default login list in force and port49d running", c) {
+		c.Close()
+		o.Steps = append(o.Steps, l98Step{Label: "with the default login list in force and port49d running, a wrong password on the console", Result: "unknown", Need: "port49_up"})
+		v.add(o)
+		return
+	}
+	c.Close()
+	stepOff := v.l.mark()
+	step := v.consoleStep("with the default login list in force and port49d running, a wrong password on the console", breakglassUser, wrong)
+	time.Sleep(l98Settle)
+	step.Need, step.Proved = "port49_up", v.stepProof("port49_up", stepOff)
+	o.Steps = append(o.Steps, step)
 	if err := v.l.stopDaemon(); err != nil {
 		v.halt("port49d_not_controllable", err)
 		o.Missing = v.halted
 		v.add(o)
 		return
 	}
-	o.Steps = append(o.Steps, v.consoleStep("with the default login list in force and port49d stopped, a wrong password on the console", breakglassUser, wrong))
+	stepOff = v.l.mark()
+	step = v.consoleStep("with the default login list in force and port49d stopped, a wrong password on the console", breakglassUser, wrong)
+	step.Need, step.Proved = "stopped", v.stepProof("stopped", stepOff)
+	o.Steps = append(o.Steps, step)
 	base, cerr := v.l.configPath()
 	if cerr == nil {
 		cerr = v.l.startDaemonWith(base, true)
@@ -1233,6 +1362,14 @@ func (v *l98Env) cellDstop() {
 		v.add(o)
 		return
 	}
+	// The console is logged in before the paste and ended before each check: a console left logged in since boot must not
+	// count as "in".
+	if !v.holdConsole() {
+		c.Close()
+		o.Missing = "console_not_held_before_the_paste"
+		v.add(o)
+		return
+	}
 	v.paste(c, spec.lines, &o)
 	c.Close()
 	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
@@ -1240,20 +1377,27 @@ func (v *l98Env) cellDstop() {
 		v.add(o)
 		return
 	}
-	for _, st := range []struct{ state, label string }{{"up", "port49d up"}, {"stopped", "port49d stopped"}, {"error", "port49d answering ERROR"}} {
+	for _, st := range []struct{ state, label, need string }{{"up", "port49d up", "port49_up"}, {"stopped", "port49d stopped", "stopped"}, {"error", "port49d answering ERROR", "port49_error"}} {
 		if !v.x.enter(st.state) {
 			o.Missing = "state_" + st.state + "_not_entered"
 			break
 		}
-		step := l98Step{Label: "SSH, " + st.label, Result: "unknown"}
+		stepOff := v.l.mark()
+		step := l98Step{Label: "SSH, " + st.label, Result: "unknown", Need: st.need}
 		if sc, _, kind, err := v.x.sshOpen(breakglassUser, breakglassPassword); err == nil {
 			step.Result = "in"
 			sc.Close()
 		} else if kind == "refused" {
 			step.Result = "refused"
 		}
+		time.Sleep(l98Settle)
+		step.Proved = v.stepProof(st.need, stepOff)
 		o.Steps = append(o.Steps, step)
-		o.Steps = append(o.Steps, v.consoleStep("console, "+st.label, breakglassUser, breakglassPassword))
+		stepOff = v.l.mark()
+		step = v.consoleStep("console, "+st.label, breakglassUser, breakglassPassword)
+		time.Sleep(l98Settle)
+		step.Need, step.Proved = st.need, v.stepProof(st.need, stepOff)
+		o.Steps = append(o.Steps, step)
 	}
 	v.x.faultOn = false
 	v.x.toBase()
@@ -1262,41 +1406,33 @@ func (v *l98Env) cellDstop() {
 	v.add(o)
 }
 
-// cellF (IOS XE 17.13 only): cell A again, with the file sent in one write.
+// cellF (IOS XE 17.13 and EOS): the whole file, with its comments and in order D, sent in one write as a person pastes it,
+// router in the inventory, port49d running. It is graded like D (a port49 login, the console, the last command) and the
+// configuration is compared with the file afterwards: a refused or lost line is a FAIL that names it.
 func (v *l98Env) cellF() {
-	if !v.fresh(false) {
-		v.skip("F", v.halted)
-		return
+	v.pasteCell(l98PasteSpec{id: "F", in: true, running: true, lines: v.dLines, oneWrite: v.dRaw, readBack: true, after: v.dAfter})
+	if o := v.cell("F"); o != nil {
+		for _, n := range o.NotShown {
+			if n >= 1 && n <= len(v.lines) {
+				o.NotShownText = append(o.NotShownText, v.n.mask(v.lines[n-1]))
+			}
+		}
 	}
-	o := v.base("F")
-	o.Want = 1
-	off := v.l.mark()
-	startOK := l96Accepts()
-	start := time.Now()
-	c, err := v.open()
-	if err != nil {
-		v.halt("no_break_glass_session", err)
-		v.skip("F", v.halted)
-		return
-	}
-	if !v.emptyStart(c) || !v.config(c) {
-		c.Close()
-		o.Missing = "router_not_ready"
-		v.add(o)
-		return
-	}
+}
+
+// pasteOneWrite sends raw (the file with its comments) in a single write and reads what the device did with all of it.
+func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
 	from := len(c.transcript())
 	t0 := time.Now()
-	if _, err := fmt.Fprint(c.in, strings.Join(v.lines, "\n")+"\nend\n"); err != nil {
-		o.Missing = "write_failed"
-		v.add(o)
+	if _, err := fmt.Fprint(c.in, strings.Join(raw, "\n")+"\n"); err != nil {
+		o.Lines = []l98Line{{N: 1, Text: "the whole file in one write", Verdict: "no_answer"}}
 		return
 	}
-	// Done when the transcript ends at the exec prompt and has stopped growing.
+	// Done when the transcript ends at a prompt and has stopped growing: the console's own words, not a timer, end it.
 	deadline, last, still := time.Now().Add(l98OneWrite), -1, 0
 	for time.Now().Before(deadline) && still < 30 {
 		seg := c.transcript()[from:]
-		if len(seg) == last && strings.HasSuffix(strings.TrimSpace(seg), v.node+"#") {
+		if ln := l96LastLine(seg); len(seg) == last && strings.HasPrefix(ln, v.node) && strings.HasSuffix(strings.TrimSpace(ln), "#") {
 			still++
 		} else {
 			still = 0
@@ -1304,29 +1440,23 @@ func (v *l98Env) cellF() {
 		last = len(seg)
 		time.Sleep(100 * time.Millisecond)
 	}
-	l := l98Line{N: 1, Text: fmt.Sprintf("the whole file, %d lines, in one write", len(v.lines)), Took: time.Since(t0)}
+	l := l98Line{N: 1, Text: fmt.Sprintf("the whole file, %d lines with its comments, in one write", len(raw)), Took: time.Since(t0)}
 	if still < 30 {
 		l.Verdict = "no_answer"
 	} else {
 		seg := v.n.mask(c.transcript()[from:])
 		l.Verdict = l98Classify(seg)
+		o.PasteRefused = l98RefusedInPaste(seg, v.node)
+		if len(o.PasteRefused) > 0 {
+			l.Verdict = "refused"
+		}
 		var refused []string
-		for _, ln := range strings.Split(strings.ReplaceAll(seg, "\r", ""), "\n") {
-			if l98Classify(ln) == "refused" {
-				refused = append(refused, strings.TrimSpace(ln))
-			}
+		for _, r := range o.PasteRefused {
+			refused = append(refused, r.Words)
 		}
 		l.Said = strings.Join(refused, " / ")
 	}
 	o.Lines = []l98Line{l}
-	if len(o.noAnswer()) == 0 {
-		v.readBack(c, &o, v.lines, false)
-	}
-	proved, _ := l98InventoryProved("out", v.records(off))
-	o.StateOK = proved && startOK && l96Accepts()
-	c.Close()
-	v.n.fact(fmt.Sprintf("cell F took %s.", time.Since(start).Round(time.Second)))
-	v.add(o)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
