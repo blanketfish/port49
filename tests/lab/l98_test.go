@@ -190,9 +190,10 @@ type l98Env struct {
 	// resetOKByCaller: the caller says the console stands at a login prompt that is to be used as it is (B1's diagnosis).
 	resetOKByCaller bool
 
-	xbStops []l98Stop // the stops of the IOS XE whole back-out (cell XB), for its row
-	xbOnly  bool      // TestL98BackOut: cell XB alone, with its own note
-	xbMode  bool      // cell XB is running: the console's `enable` is tried where it arrives at level 1
+	xbStops  []l98Stop // the stops of the IOS XE whole back-out (cell XB), for its row
+	flushCap func()    // a test of the harness: stands in for the capture's flush
+	xbOnly   bool      // TestL98BackOut: cell XB alone, with its own note
+	xbMode   bool      // cell XB is running: the console's `enable` is tried where it arrives at level 1
 	// xbSYNs counts the router's connection attempts to port 49 so far (nil: from the capture's headers); a test of the harness
 	// replaces it.
 	xbSYNs func() (int, error)
@@ -881,7 +882,30 @@ func (v *l98Env) add(o l98Obs) {
 	}
 	v.keepCellRecords(o.ID)
 	v.cells = append(v.cells, o)
-	v.logf("cell %s: %d lines, %d refused, read back %s, missing %q, state ok %v", o.ID, len(o.Lines), len(o.refused()), o.ReadBack, o.Missing, o.StateOK)
+	v.logf("%s", l98CellLogLine(o))
+}
+
+// l98CellLogLine says what a cell did, in the run's log: the lines it typed (an A2b cell types its back-out lines), and only the
+// facts that apply to it, so a cell that worked does not read like a failure.
+func l98CellLogLine(o l98Obs) string {
+	lines, refused := o.Lines, len(o.refused())
+	if o.ID == "A2b" {
+		lines = o.BackOutLines
+		refused = 0
+		for _, l := range lines {
+			if l.Verdict == "refused" {
+				refused++
+			}
+		}
+	}
+	out := fmt.Sprintf("cell %s done: %d lines typed, %d refused", o.ID, len(lines), refused)
+	if o.ReadBack != "" {
+		out += ", config read back: " + o.ReadBack
+	}
+	if o.Missing != "" {
+		out += fmt.Sprintf(", stopped early: %s", o.Missing)
+	}
+	return out
 }
 
 // keepDir is this platform's folder in the run's private directory, where what the next deploy would overwrite is copied.

@@ -781,7 +781,7 @@ func (v *l98Env) finishStops() {
 			for _, s := range o.Steps {
 				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 			}
-			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n"))
+			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n")+"\n"+l98XBLineTable(o))
 			xbShort = outcome + ": " + orDefault(how, orWhy(why))
 			if bad := l98XBProblems(o, v.xbStops); len(bad) > 0 {
 				short.Unexpected = append(short.Unexpected, "XB, the whole IOS XE back-out: "+strings.Join(bad, " "))

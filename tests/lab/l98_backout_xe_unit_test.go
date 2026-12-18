@@ -194,7 +194,7 @@ func TestL98XBNoLongerAsks(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	for name, got := range map[string]string{
-		"config":  l98XBNoLongerAsks(false, true, "refused", 0, 0, true),
+		"config":  l98XBNoLongerAsks(true, false, "refused", 0, 0, true),
 		"user in": l98XBNoLongerAsks(true, true, "in", 0, 0, true),
 		"user ?":  l98XBNoLongerAsks(true, true, "unknown", 0, 0, true),
 		"records": l98XBNoLongerAsks(true, true, "refused", 2, 0, true),

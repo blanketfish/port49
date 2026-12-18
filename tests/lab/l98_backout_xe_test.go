@@ -222,8 +222,9 @@ func (v *l98Env) xbTypeOut(o *l98Obs, seg []string, label string) (*cliConn, boo
 // still asked port49 would let it in); port49 recorded nothing for the router; the capture's headers show no connection attempt
 // from it to port 49 in that minute.
 func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
-	configClean := false
+	configClean, configRead := false, false
 	if raw, ok := v.configText(c); ok {
+		configRead = true
 		o.XBRead = true
 		o.XBLeft = l98XBLeft(raw, o.XBBase)
 		configClean = !l98XBNamesPort49(raw)
@@ -235,6 +236,7 @@ func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
 	synBefore, errBefore := v.xbSYNCount()
 	mark := v.l.mark()
 	time.Sleep(l98XBEndWait)
+	synMid, errMid := v.xbSYNCount() // the minute ends here: the logins below are not part of it
 	where := "at the end, port49d up"
 	v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, nil)
 	// A port49 user with a token never used: the router, asking port49, would let it in.
@@ -257,10 +259,10 @@ func (v *l98Env) xbEnd(o *l98Obs, c *cliConn) {
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with a wrong secret", v.x.wrong, true))
 		o.Steps = append(o.Steps, v.probeEnable(ct, where+", console, `enable` with the right secret", breakglassPassword, false))
 	}
+	time.Sleep(l98Settle) // port49d's last records are on disk
 	recs := v.records(mark)
-	synAfter, errAfter := v.xbSYNCount()
-	known := errBefore == nil && errAfter == nil
-	o.XBEnd = l98XBNoLongerAsks(configClean, true, userResult, len(recs), synAfter-synBefore, known)
+	known := errBefore == nil && errMid == nil
+	o.XBEnd = l98XBNoLongerAsks(configRead, configClean, userResult, len(recs), synMid-synBefore, known)
 	v.n.fact(fmt.Sprintf("Cell XB, at the end: port49 recorded %d decisions for the router in the %s after port49d was back: %s", len(recs), l98XBEndWait, strings.Join(recs, ", ")))
 }
 
@@ -269,7 +271,13 @@ func (v *l98Env) xbSYNCount() (int, error) {
 	if v.xbSYNs != nil {
 		return v.xbSYNs()
 	}
-	n, _, err := pcapTACACSOpens(v.l.evidencePath)
+	// The raw capture, written live by tcpdump (-U: every packet is on disk when it is read); flushed first.
+	if v.flushCap != nil {
+		v.flushCap()
+	} else {
+		v.l.flushCapture(v.t)
+	}
+	n, _, err := pcapTACACSOpens(v.l.capAbs)
 	return n, err
 }
 
