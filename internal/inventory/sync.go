@@ -738,8 +738,8 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	s.publish(p)
 	if rotated {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d is the first one signed with the signing key %s. Before you "+
-			"remove the old key from verify_key_files, check that every port49d and broker has taken this bundle: the steps are in "+
-			"\"Key rotation\" in the docs\n", seq, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
+			"remove the old key from verify_key_files, check that every port49d and broker has taken this bundle: the docs have the "+
+			"steps on the page Key rotation\n", seq, bundle.KeyIDOf(s.Key.Public().(ed25519.PublicKey)))
 	}
 	countGeneric()
 	if prevPol == nil {
