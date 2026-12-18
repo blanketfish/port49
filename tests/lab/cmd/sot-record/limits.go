@@ -80,21 +80,29 @@ func limitCases(kind string) []limit {
 }
 
 // countFilters are the ways to ask for the devices with a field empty, or with a tag or a status. Which
-// of them a release takes, and what it does with one it doesn't know, is what is recorded.
+// of them a release takes, and what it does with one it doesn't know, is what is recorded. Two filters
+// at once show whether it applies both: pdu-01 is active, has no tag and is the one without a platform,
+// so a combination with platform gives 0, and only leaf-02 has both tags.
 func countFilters(kind string) []string {
 	if kind == "netbox" {
 		return []string{"platform_id=null", "tenant_id=null", "primary_ip4_id=null", "primary_ip6_id=null",
 			"primary_ip4=null", "primary_ip6=null", "primary_ip4_id__n=null", "primary_ip6_id__n=null", "has_primary_ip=false",
-			"interfaces=false", "status=active", "tag=port49", "tag=port49_no_such_tag", "status=active&tag=port49", "port49_no_such_filter=1"}
+			"interfaces=false", "status=active", "tag=port49", "tag=port49_no_such_tag", "status=active&tag=port49", "port49_no_such_filter=1",
+			"tag=port49&platform_id=null", "status=planned&platform_id=null", "status=active&platform_id=null",
+			"tag=port49&tag=edge", "status=active&status=planned"}
 	}
-	status, tag := "Active", "tags"
+	status, planned, tag := "Active", "Planned", "tags"
 	if kind == "nautobot1" {
-		status, tag = "active", "tag"
+		status, planned, tag = "active", "planned", "tag"
 	}
 	return []string{"platform__isnull=true", "platform_id=null", "platform=null", "tenant__isnull=true", "tenant_id=null", "tenant=null",
 		"primary_ip4__isnull=true", "primary_ip4_id=null", "primary_ip4=null", "primary_ip6__isnull=true", "primary_ip6_id=null",
 		"primary_ip6=null", "has_primary_ip=false", "has_interfaces=false",
-		"status=" + status, tag + "=port49", tag + "=port49_no_such_tag", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1"}
+		"status=" + status, tag + "=port49", tag + "=port49_no_such_tag", "status=" + status + "&" + tag + "=port49", "port49_no_such_filter=1",
+		tag + "=port49&platform__isnull=true", tag + "=port49&platform=null",
+		"status=" + planned + "&platform__isnull=true", "status=" + planned + "&platform=null",
+		"status=" + status + "&platform__isnull=true", "status=" + status + "&platform=null",
+		tag + "=port49&" + tag + "=edge", "status=" + status + "&status=" + planned}
 }
 
 // vmCounts are the same questions about virtual machines, whose site, role and cluster may be empty too,
