@@ -135,8 +135,17 @@ func TestL98AnswerSaysWhatFAndB1Showed(t *testing.T) {
 	}
 	good := l98Obs{ID: "F", Platform: "iosxe", Port49d: "running", Inventory: "in", StateOK: true, Want: 1, ReadBack: "all", PortUser: "in", Console: "config", LastCmd: "worked",
 		Lines: []l98Line{{N: 1, Text: "the whole file", Verdict: "accepted"}}}
-	if got := mk(good); !strings.Contains(got, "one write") || !strings.Contains(got, "every line is in the configuration") {
+	if got := mk(good); !strings.Contains(got, "one write") || !strings.Contains(got, "the config shows every line") {
 		t.Errorf("a clean F: %q", got)
+	}
+	// The sentence says only what was measured: "worked" only when the last command worked (the 17.13 note said both).
+	refusedLast := good
+	refusedLast.LastCmd = "refused"
+	if got := mk(refusedLast); strings.Contains(got, "worked") || !strings.Contains(got, "was refused") || strings.Contains(got, "1 lines") || strings.Contains(got, "as it ships") {
+		t.Errorf("an F whose last command was refused: %q", got)
+	}
+	if got := mk(good); !strings.Contains(got, "typed in the pasting session worked") || strings.Contains(got, "1 lines") {
+		t.Errorf("an F whose last command worked: %q", got)
 	}
 	bad := good
 	bad.ReadBack, bad.NotShown, bad.NotShownText = "missing", []int{3}, []string{"tacacs server port49-2"}

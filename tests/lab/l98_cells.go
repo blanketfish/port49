@@ -789,6 +789,10 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	}
 	c.Outcome = "PASS"
 	c.How = fmt.Sprintf("%s (%d lines, %s)", what, len(o.Lines), o.readBackWords())
+	if o.ID == "F" {
+		// One write is one line to the harness; the file's own line count is in the note's opening facts.
+		c.How = fmt.Sprintf("%s (%s)", what, o.readBackWords())
+	}
 	if o.ID == "B1" {
 		c.How += "; before the change break-glass was locked out (SSH: " + strings.ReplaceAll(o.LockoutSSH, "_", " ")
 		if o.LockoutConsole != "" {
@@ -1162,7 +1166,7 @@ func l98Answer(r l98Run, g l98Grade) string {
 	}
 	switch {
 	case pass("F"):
-		out = append(out, "Pasting the whole file as it ships, comments included, in one write with the router in the inventory and port49d running, in order D, finished: every line is in the configuration, a port49 user could log in and the last command worked ("+byID["F"].How+").")
+		out = append(out, "Pasting the whole file in order D, comments included, in one write with the router in the inventory and port49d running, finished ("+byID["F"].How+").")
 	case is("F", "FAIL"):
 		out = append(out, "Pasting the whole file in one write, with its comments, in order D, with the router in the inventory and port49d running, did not finish cleanly: "+byID["F"].How+".")
 	case is("F", l96NotMeasured):

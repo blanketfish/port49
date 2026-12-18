@@ -220,7 +220,9 @@ func pasted(id string, n int) l98Obs {
 func TestGradeL98PasteCells(t *testing.T) {
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5)}}
 	for _, id := range []string{"A", "D", "F", "B1"} {
-		if c := gradeL98Cell(pasted(id, 5), r); c.Outcome != "PASS" || !strings.Contains(c.How, "5 lines") {
+		c := gradeL98Cell(pasted(id, 5), r)
+		// F is one write, so it has no line count to give.
+		if c.Outcome != "PASS" || strings.Contains(c.How, "5 lines") != (id != "F") {
 			t.Errorf("%s: %+v", id, c)
 		}
 	}
