@@ -28,6 +28,9 @@ jobs:
       # A tag on an unreviewed branch commit never publishes.
       - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag is not on main"; exit 1; }
       - run: go run ./tests/ci/cmd/versioncheck -tag "$GITHUB_REF_NAME"
+      # Yubico's published PIV roots still match the file the packages and image carry. A fetch
+      # error fails the job too: run the release again when Yubico's site is back.
+      - run: make yubico-roots-check
       - run: make vet
       - run: make check-static
       - run: make check-darwin

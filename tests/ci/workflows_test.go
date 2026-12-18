@@ -457,6 +457,7 @@ func TestEveryPublishingJobWaitsForTheCheck(t *testing.T) {
 	}
 	for _, want := range []string{
 		`go run ./tests/ci/cmd/versioncheck -tag "$GITHUB_REF_NAME"`,
+		`make yubico-roots-check`,
 		`git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag is not on main"; exit 1; }`,
 	} {
 		found := false
