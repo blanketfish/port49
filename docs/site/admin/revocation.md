@@ -29,6 +29,7 @@ Run all of these on your workstation, through your agent, after `port49 login`.
 !!! warning "You can't lock your own account this way"
     Naming your own principal only ends your sessions, as `--mine` does, and leaves no mark. If your own account is
     stolen, ask someone else who has `revoke_others` to revoke it.
+    If you are the only admin, revoke the stolen certificate with `port49 revoke --cert FILE`. Nobody can use it after that.
 
 !!! warning "After `--mine`, close a stranger's session before you log in again"
     Your next login to a device also lets back in any session still open there under your user name. If someone else used
