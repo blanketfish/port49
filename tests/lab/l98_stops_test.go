@@ -102,7 +102,6 @@ func (v *l98Env) runStopPass() {
 			}
 			v.cellResume(id, n+1, stops[idx])
 		}
-		v.cellXB()
 	} else {
 		// The short version for EOS: four stops, the rejected order once, and one resume after the enable line.
 		stops, err := l98EOSStopPoints(v.dLines)
@@ -141,16 +140,18 @@ func (v *l98Env) stopsBegin() {
 	}
 	// newL98Env's opening facts are about L98's cells: not about this pass.
 	v.n.facts = nil
-	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
-	v.n.fact("This note measures what each login can do while the reference AAA file is being pasted, at each place the paste can stop, with port49d up, stopped and answering ERROR; and whether the whole file can be pasted again after a break. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout, except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
-	v.n.fact(map[bool]string{true: l98StopsExpected, false: l98StopsExpectedEOS}[v.xe])
-	v.n.fact(l98StopsTried)
-	cells := "Cell S pastes the new order and stops at eight places. Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists (the repository's file has the enable line last, so this order was never shipped); it is here so the note shows what that order does. Cells R1 to R4 break a paste off at the last four places of the new order, then an operator logs in again and pastes the whole file again."
-	if !v.xe {
-		cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending). Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists; it is here so the note shows whether the new order helps on this switch. Cell R1 breaks the paste off after the enable line, then an operator logs in again and pastes the whole file again."
+	if !v.xbOnly {
+		sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
+		v.n.fact("This note measures what each login can do while the reference AAA file is being pasted, at each place the paste can stop, with port49d up, stopped and answering ERROR; and whether the whole file can be pasted again after a break. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout, except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
+		v.n.fact(map[bool]string{true: l98StopsExpected, false: l98StopsExpectedEOS}[v.xe])
+		v.n.fact(l98StopsTried)
+		cells := "Cell S pastes the new order and stops at eight places. Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists (the repository's file has the enable line last, so this order was never shipped); it is here so the note shows what that order does. Cells R1 to R4 break a paste off at the last four places of the new order, then an operator logs in again and pastes the whole file again."
+		if !v.xe {
+			cells = "This is the short version for this switch. Cell S pastes the new order and stops at four places (after the default login list, after the default exec list, after the enable line, and with the `commands all` line still pending). Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists; it is here so the note shows whether the new order helps on this switch. Cell R1 breaks the paste off after the enable line, then an operator logs in again and pastes the whole file again."
+		}
+		v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " When a stop is inside a block (`line con 0` on IOS XE), the block's first line is typed again before the next line, because the checks leave the session at the top of the configuration. A try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. The router has an enable secret (the lab's). The level-1 account is added over SSH before the paste with a password made for this run.")
+		v.n.fact("In the checks, a session that was already at level 15 is lowered with `disable` before `enable` is tried, so the secret is really asked for.")
 	}
-	v.n.fact("The new order is the file's lines with the enable line after the default login and exec lists. The file in the repository still has its own order. " + cells + " When a stop is inside a block (`line con 0` on IOS XE), the block's first line is typed again before the next line, because the checks leave the session at the top of the configuration. A try that typed any line ends that router: the next try starts on a new deploy broken off at the same place. The router has an enable secret (the lab's). The level-1 account is added over SSH before the paste with a password made for this run.")
-	v.n.fact("In the checks, a session that was already at level 15 is lowered with `disable` before `enable` is tried, so the secret is really asked for.")
 	var err2 error
 	if v.lvl1pw, err2 = l96Secret(); err2 != nil {
 		v.t.Fatalf("INVALID: making the level-1 password: %v", err2)
@@ -744,6 +745,7 @@ func (v *l98Env) resumeOn(who string, c *cliConn) l98Attempt {
 // what the cells that ran show.
 func (v *l98Env) finishStops() {
 	short := l98StopsInShortInput{S: "not run", O: "not run"}
+	xbShort := ""
 	for _, o := range v.cells {
 		if strings.HasPrefix(o.ID, "R") {
 			c := l98GradeResume(o)
@@ -780,6 +782,7 @@ func (v *l98Env) finishStops() {
 				table = append(table, fmt.Sprintf("%s: %s", l98StepWords(s), s.Label))
 			}
 			v.n.cell("XB", outcome, orDefault(how, orWhy(why)), strings.Join(table, "\n"))
+			xbShort = outcome + ": " + orDefault(how, orWhy(why))
 			if bad := l98XBProblems(o, v.xbStops); len(bad) > 0 {
 				short.Unexpected = append(short.Unexpected, "XB, the whole IOS XE back-out: "+strings.Join(bad, " "))
 				v.t.Errorf("XB: %s", strings.Join(bad, " "))
@@ -822,6 +825,18 @@ func (v *l98Env) finishStops() {
 				short.S = "FAIL"
 			}
 		}
+	}
+	if v.xbOnly {
+		// Cell XB alone: no stop pass ran, so the stop pass's sentence about cells S and O has nothing to say.
+		line := "In short: cell XB, the whole IOS XE back-out, did not run."
+		if xbShort != "" {
+			line = "In short: cell XB, the whole IOS XE back-out, a proposal and not part of L98. " + xbShort
+		}
+		if len(short.Unexpected) > 0 {
+			line += " " + strings.Join(short.Unexpected, " ")
+		}
+		v.n.facts = append([]string{line}, v.n.facts...)
+		return
 	}
 	v.n.facts = append([]string{"In short: " + l98StopsInShort(short)}, v.n.facts...)
 }

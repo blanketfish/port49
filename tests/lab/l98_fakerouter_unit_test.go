@@ -45,6 +45,9 @@ type fakeRouter struct {
 	byItself bool
 	// byItselfConsole is the same on the console (EOS): break-glass is let in with port49d up and no port49 record.
 	byItselfConsole bool
+	// openAfterConsoleBlock plays what a console would do if it asked for nothing again once its own block is off while the
+	// default login list is `local`: the worst thing the IOS XE whole back-out could find (a wrong password gets a session).
+	openAfterConsoleBlock bool
 	// ownAfterStart is how many logins, after port49d comes back, the router answers by itself with no record (L88: 30 to 39 s).
 	ownAfterStart int
 	ownLeft       int // the logins still to be answered by itself since the last start
@@ -200,6 +203,9 @@ type fakeAuth struct {
 // consoleOpen is true when the IOS XE console asks for nothing: `aaa new-model` is in, and neither the default login list nor
 // the console's own is (G, both versions).
 func (r *fakeRouter) consoleOpen() bool {
+	if r.openAfterConsoleBlock && r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") && r.has("aaa authentication login default local") {
+		return true
+	}
 	return r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") && !r.has("aaa authentication login default ")
 }
 

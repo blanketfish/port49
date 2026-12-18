@@ -5,6 +5,7 @@ package lab
 import (
 	"fmt"
 	"strings"
+	"testing"
 	"time"
 )
 
@@ -270,4 +271,33 @@ func (v *l98Env) xbSYNCount() (int, error) {
 	}
 	n, _, err := pcapTACACSOpens(v.l.evidencePath)
 	return n, err
+}
+
+// TestL98BackOut is cell XB alone, on IOS XE, with its own note, capture and kept folder (the stop pass does not run it). It takes
+// the whole file in the new order, types the back-out block by block and checks the logins after each block.
+func TestL98BackOut(t *testing.T) {
+	v, e, l := l98Start(t, "TestL98BackOut", func(p platform) bool { return strings.HasPrefix(p.sel, "iosxe") })
+	p := l.p
+	e.n.id, e.noteName = "L98-backout", strings.Replace(l98Notes[p.sel], "L98-", "L98-backout-", 1)
+	labsMu.Lock()
+	labs[p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	stopCap := l.capture(t, l98CaptureName(p.sel)+"-backout")
+	e.n.capture(l.evidencePath)
+	defer stopCap()
+	v.keepTag = "-backout"
+	v.runBackOut()
+	e.finish()
+}
+
+// runBackOut is cell XB alone: the stop pass's start (the level-1 password, the enable tokens), the cell, and its row.
+func (v *l98Env) runBackOut() {
+	v.xbOnly = true
+	v.stopsBegin()
+	v.n.fact("This note measures one thing, cell XB: whether the reference AAA file can be taken off an IOS XE router again, line by line, and what each login can do after each block. It is a proposal, observed here, and not part of L98's result: no row of the register rests on it. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory except where the cell says otherwise. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
+	v.cellXB()
+	v.finishStops()
 }

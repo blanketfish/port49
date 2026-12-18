@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -119,5 +120,71 @@ func TestL98FakeRefusesConfigLinesWithTheRouterInTheInventory(t *testing.T) {
 	v.paste(c, lines[:5], &blk)
 	if len(blk.refused()) != 5 || !l98PortRefused(blk.Lines) {
 		t.Errorf("%d of 5 lines refused with port49 records: %+v", len(blk.refused()), blk.Lines)
+	}
+}
+
+// The worst thing the back-out could find: once the console block is off the console asks for nothing again. The fake plays it, and
+// the cell must say NO PASSWORD NEEDED, first, naming the stop and that the console asked for nothing.
+func TestL98FakeXBFindsTheConsoleOpeningByItselfAfterTheConsoleBlock(t *testing.T) {
+	v, r := fakeStopEnv(t, "iosxe1718")
+	r.openAfterConsoleBlock = true
+	v.cellXB()
+	o := v.cell("XB")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("XB did not finish: %+v; facts: %s", o, strings.Join(v.n.facts, "\n"))
+	}
+	bad := l98XBProblems(*o, v.xbStops)
+	if len(bad) == 0 || !strings.HasPrefix(bad[0], "NO PASSWORD NEEDED: ") {
+		t.Fatalf("the console that opened by itself was not the first finding: %q", bad)
+	}
+	joined := strings.Join(bad, "\n")
+	if !strings.Contains(joined, "after the console block is off") || !strings.Contains(joined, "console") {
+		t.Errorf("the finding does not name the stop and the console: %s", joined)
+	}
+	_, how, _ := l98XBRow(*o, v.xbStops)
+	if !strings.HasPrefix(how, "NO PASSWORD NEEDED") {
+		t.Errorf("the row does not start with the finding: %s", how)
+	}
+	// Nothing before the console block is off was open: the finding is not spread over stops where the console asked.
+	for _, b := range bad {
+		if strings.Contains(b, "after command authorization is off") {
+			t.Errorf("a stop before the console block is named: %s", b)
+		}
+	}
+}
+
+// TestL98BackOut has its own note, capture and kept folder and the stop pass no longer runs cell XB; here the whole test body
+// (minus the lab) plays on the fake.
+func TestL98FakeBackOutAloneWritesItsOwnNote(t *testing.T) {
+	v, _ := fakeStopEnvBeforeTheNote(t, "iosxe")
+	v.runBackOut()
+	if len(v.n.facts) == 0 || !strings.HasPrefix(v.n.facts[0], "In short: cell XB, the whole IOS XE back-out, a proposal and not part of L98. OBSERVED") {
+		t.Fatalf("In short: %v", v.n.facts)
+	}
+	for _, id := range []string{"S", "O", "R1"} {
+		if v.cell(id) != nil {
+			t.Errorf("cell %s ran in the back-out test", id)
+		}
+	}
+	if v.cell("XB") == nil {
+		t.Error("no cell XB")
+	}
+	for _, f := range v.n.facts {
+		if strings.Contains(f, "Cell S pastes the new order") {
+			t.Errorf("the stop pass's cell text is in the back-out note: %.80s", f)
+		}
+	}
+}
+
+// The stop pass does not run XB any more.
+func TestL98StopPassDoesNotRunCellXB(t *testing.T) {
+	src, err := os.ReadFile("l98_stops_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := strings.Index(string(src), "func (v *l98Env) runStopPass()")
+	j := strings.Index(string(src), "// l98ResumeAt")
+	if i < 0 || j < i || strings.Contains(string(src)[i:j], "cellXB") {
+		t.Error("runStopPass still runs cell XB")
 	}
 }

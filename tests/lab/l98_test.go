@@ -191,6 +191,7 @@ type l98Env struct {
 	resetOKByCaller bool
 
 	xbStops []l98Stop // the stops of the IOS XE whole back-out (cell XB), for its row
+	xbOnly  bool      // TestL98BackOut: cell XB alone, with its own note
 	xbMode  bool      // cell XB is running: the console's `enable` is tried where it arrives at level 1
 	// xbSYNs counts the router's connection attempts to port 49 so far (nil: from the capture's headers); a test of the harness
 	// replaces it.
