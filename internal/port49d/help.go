@@ -1,7 +1,6 @@
 package port49d
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // helpFor is the words of the command name's --help, from the tables in commands.go. A program's own
@@ -27,31 +25,37 @@ func helpFor(name string) cmdhelp.Command {
 	return c
 }
 
-// setHelp makes fs print its errors, and the help of the command name, on w.
-func setHelp(fs *flag.FlagSet, name string, w io.Writer) {
+// setHelp makes fs, named as its command is typed, print on w: the command's help for --help, and what is
+// wrong with a command line (cmdhelp.Parse, cmdhelp.Wrong).
+func setHelp(fs *flag.FlagSet, w io.Writer) {
 	fs.SetOutput(w)
-	fs.Usage = func() { helpFor(name).Print(w, fs) }
+	fs.Usage = func() { helpFor(fs.Name()).Print(w, fs) }
+}
+
+// parseAll parses args on fs for a command that takes flags alone. It is false, with what is wrong said,
+// for a command line that is not to run: exit 2.
+func parseAll(fs *flag.FlagSet, args []string) bool {
+	if cmdhelp.Parse(fs, args) != nil {
+		return false
+	}
+	if fs.NArg() != 0 {
+		cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0))
+		return false
+	}
+	return true
 }
 
 // unexpectedWord refuses a word where bin takes none, and is exit 2. A command after a flag is the
 // likely slip: the flags before it would otherwise start the server.
 func unexpectedWord(bin, word string, commands []string, w io.Writer) int {
-	if slices.Contains(commands, word) {
+	switch {
+	case slices.Contains(commands, word):
 		fmt.Fprintf(w, "%s: the command comes before the flags. Run %s %s --help to see how to type it\n", bin, bin, word)
-	} else {
-		fmt.Fprintf(w, "%s: there is no command %q. Run %s --help to see the commands\n", bin, printsafe.Line(word, 80), bin)
+	case cmdhelp.IsName(word):
+		fmt.Fprintf(w, "%s: there is no command %q. Run %s --help to see the commands\n", bin, word, bin)
+	default:
+		// It could be a password, so it is not said back.
+		fmt.Fprintf(w, "%s: there is no such command. Run %s --help to see the commands\n", bin, bin)
 	}
 	return 2
-}
-
-// parse parses args on fs for a command that answers a wrong flag with its one usage line alone: it
-// prints nothing but the help, when that is what was asked for.
-func parse(fs *flag.FlagSet, name string, args []string, w io.Writer) (helped bool, err error) {
-	fs.SetOutput(io.Discard)
-	fs.Usage = func() {}
-	if err = fs.Parse(args); errors.Is(err, flag.ErrHelp) {
-		helpFor(name).Print(w, fs)
-		return true, err
-	}
-	return false, err
 }

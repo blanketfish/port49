@@ -738,7 +738,7 @@ func workloadHarnessFault(exit int, stderr string) string {
 		return "the file fence refused the workload's files"
 	case exit == 2:
 		return "exit 2 is a usage or configuration error"
-	case strings.Contains(stderr, "flag provided but not defined"):
+	case strings.Contains(stderr, "there is no flag"):
 		return "a usage error"
 	case exit == 75:
 		return "the broker did not answer (EX_TEMPFAIL)"

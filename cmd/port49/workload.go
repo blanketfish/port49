@@ -17,6 +17,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/clientkey"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/mfatouch"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -47,21 +48,6 @@ var errWorkloadUsage = errors.New("--broker and --broker-ca are required, with -
 // errNotBoth is a token file beside a certificate, key or touch key: usage, exit 2.
 var errNotBoth = errors.New("a workload presents a certificate or a token file, not both (and a touch key is " +
 	"bound to a certificate's key)")
-
-// workloadCmd is `port49 workload`: a workload's own commands, with no agent
-// (design §17; plan 8).
-func workloadCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		return noCommand([]string{"workload"}, stderr)
-	}
-	switch args[0] {
-	case "token":
-		return workloadToken(args[1:], stdout, stderr)
-	case "identity":
-		return workloadIdentity(args[1:], stdout, stderr)
-	}
-	return noCommand(append([]string{"workload"}, args...), stderr)
-}
 
 // workloadFlags are a workload's broker and certificate files.
 type workloadFlags struct {
@@ -167,7 +153,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		"device gets a token, the old file stays. Default: standard output.")
 	scope := fs.String("scope", "", "Instead of naming devices, get a token for every device in this scope of the policy "+
 		"that the job may use.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	devices := fs.Args()
@@ -179,9 +165,15 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		}
 		devices = append(devices, more...)
 	}
-	if (len(devices) == 0) == (*scope == "") || (*format != "tsv" && *format != "json") {
-		fs.Usage()
-		return 2
+	switch {
+	case *format != "tsv" && *format != "json":
+		return cmdhelp.Wrong(fs, "--format must be tsv or json")
+	case len(devices) == 0 && *scope == "" && *devicesFile != "":
+		return cmdhelp.Wrong(fs, "--devices-file names no device")
+	case len(devices) == 0 && *scope == "":
+		return cmdhelp.Wrong(fs, "name the devices, or a scope with --scope")
+	case len(devices) != 0 && *scope != "":
+		return cmdhelp.Wrong(fs, "name devices or a --scope, not both")
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {
@@ -481,12 +473,11 @@ func workloadIdentity(args []string, stdout, stderr io.Writer) int {
 	var wf workloadFlags
 	wf.register(fs)
 	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+		return noWords(fs)
 	}
 	c, err := wf.client(stderr, cmd)
 	if err != nil {

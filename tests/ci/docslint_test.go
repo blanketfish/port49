@@ -248,38 +248,42 @@ func metricKnown(known map[string]bool, n string) bool {
 	return false
 }
 
-// dispatch is what the binaries accept: the top-level words of port49, and for each the second words
-// its own function dispatches. Both are read from the source with go/ast.
+// dispatch is what port49 accepts: its first words, and for each that needs one, the second words.
 type dispatch struct {
 	top map[string]bool
 	sub map[string]map[string]bool
 }
 
-func parseDir(t *testing.T, dir string) (map[string]*ast.FuncDecl, []*ast.File) {
+// tableKeys is the keys of the map called name in dir's main.go: the table its commands run from.
+func tableKeys(t *testing.T, dir, name string) []string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(repoRoot, dir, "*.go"))
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("no Go files in %s: %v", dir, err)
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(repoRoot, dir, "main.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	funcs := map[string]*ast.FuncDecl{}
-	var files []*ast.File
-	fset := token.NewFileSet()
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
+	var keys []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		v, ok := n.(*ast.ValueSpec)
+		if !ok || v.Names[0].Name != name || len(v.Values) != 1 {
+			return true
 		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			t.Fatal(err)
+		table, ok := v.Values[0].(*ast.CompositeLit)
+		if !ok {
+			return true
 		}
-		files = append(files, f)
-		for _, d := range f.Decls {
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil {
-				funcs[fd.Name.Name] = fd
+		for _, e := range table.Elts {
+			if kv, ok := e.(*ast.KeyValueExpr); ok {
+				if s, ok := strLit(kv.Key); ok {
+					keys = append(keys, s)
+				}
 			}
 		}
+		return false
+	})
+	if len(keys) == 0 {
+		t.Fatalf("no table %s in %s/main.go: the scan is broken", name, dir)
 	}
-	return funcs, files
+	return keys
 }
 
 func strLit(e ast.Expr) (string, bool) {
@@ -290,101 +294,18 @@ func strLit(e ast.Expr) (string, bool) {
 	return strings.Trim(l.Value, "\"`"), true
 }
 
-// argsIndex reports whether e is args[N].
-func argsIndex(e ast.Expr) bool {
-	ix, ok := e.(*ast.IndexExpr)
-	if !ok {
-		return false
-	}
-	id, ok := ix.X.(*ast.Ident)
-	return ok && id.Name == "args"
-}
-
-// words collects the names a node dispatches on: the case labels of a switch on args[N] and the
-// literals args[N] is compared to. A call that hands args[1:] on is followed into the function it calls.
-func words(n ast.Node, funcs map[string]*ast.FuncDecl, seen map[string]bool, out map[string]bool) {
-	ast.Inspect(n, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.SwitchStmt:
-			if x.Tag != nil && argsIndex(x.Tag) {
-				for _, c := range x.Body.List {
-					for _, e := range c.(*ast.CaseClause).List {
-						if s, ok := strLit(e); ok {
-							out[s] = true
-						}
-					}
-				}
-			}
-		case *ast.BinaryExpr:
-			if x.Op == token.EQL || x.Op == token.NEQ {
-				for _, pair := range [][2]ast.Expr{{x.X, x.Y}, {x.Y, x.X}} {
-					if s, ok := strLit(pair[1]); ok && argsIndex(pair[0]) {
-						out[s] = true
-					}
-				}
-			}
-		case *ast.CallExpr:
-			id, ok := x.Fun.(*ast.Ident)
-			if !ok || funcs[id.Name] == nil || seen[id.Name] {
-				break
-			}
-			for _, a := range x.Args {
-				if se, ok := a.(*ast.SliceExpr); ok && argsIdent(se.X) {
-					if lo, ok := se.Low.(*ast.BasicLit); ok && lo.Value == "1" {
-						seen[id.Name] = true
-						words(funcs[id.Name].Body, funcs, seen, out)
-					}
-				}
-			}
-		}
-		return true
-	})
-}
-
-func argsIdent(e ast.Expr) bool {
-	id, ok := e.(*ast.Ident)
-	return ok && id.Name == "args"
-}
-
 func portDispatch(t *testing.T) dispatch {
 	t.Helper()
-	funcs, _ := parseDir(t, "cmd/port49")
 	d := dispatch{top: map[string]bool{}, sub: map[string]map[string]bool{}}
-	for _, fd := range funcs {
-		if fd.Body == nil {
-			continue
+	for _, name := range tableKeys(t, "cmd/port49", "commands") {
+		top, sub, two := strings.Cut(name, " ")
+		d.top[top] = true
+		if two {
+			if d.sub[top] == nil {
+				d.sub[top] = map[string]bool{}
+			}
+			d.sub[top][sub] = true
 		}
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			sw, ok := n.(*ast.SwitchStmt)
-			if !ok || sw.Tag == nil || !argsIndex(sw.Tag) {
-				return true
-			}
-			isTop := false
-			for _, c := range sw.Body.List {
-				for _, e := range c.(*ast.CaseClause).List {
-					if s, ok := strLit(e); ok && s == "login" {
-						isTop = true
-					}
-				}
-			}
-			if !isTop {
-				return true
-			}
-			for _, c := range sw.Body.List {
-				cc := c.(*ast.CaseClause)
-				set := map[string]bool{}
-				for _, stmt := range cc.Body {
-					words(stmt, funcs, map[string]bool{}, set)
-				}
-				for _, e := range cc.List {
-					if s, ok := strLit(e); ok {
-						d.top[s] = true
-						d.sub[s] = set
-					}
-				}
-			}
-			return false
-		})
 	}
 	if len(d.top) < 10 {
 		t.Fatalf("found %d top-level port49 commands: the scan is broken", len(d.top))
@@ -394,17 +315,8 @@ func portDispatch(t *testing.T) dispatch {
 
 func inventoryDispatch(t *testing.T) map[string]bool {
 	t.Helper()
-	funcs, _ := parseDir(t, "cmd/port49-inventory")
-	set := map[string]bool{}
-	if fd := funcs["main"]; fd != nil {
-		words(fd.Body, funcs, map[string]bool{}, set)
-	}
-	return set
+	return set(tableKeys(t, "cmd/port49-inventory", "subcommands"))
 }
-
-// hasSubcommand are the port49 commands whose second word is checked.
-var hasSubcommand = map[string]bool{"policy": true, "platform": true, "directory": true,
-	"hwkey": true, "keys": true, "devices": true, "access": true, "grants": true, "inventory": true}
 
 var (
 	binaries = map[string]bool{"port49": true, "port49d": true, "port49-broker": true, "port49-inventory": true}
@@ -480,7 +392,7 @@ func TestEveryCommandTheDocsNameExists(t *testing.T) {
 			switch bin {
 			case "port49":
 				ok = port.top[f[0]]
-				if ok && hasSubcommand[f[0]] && len(f) > 1 && wordRe.MatchString(f[1]) {
+				if ok && port.sub[f[0]] != nil && len(f) > 1 && wordRe.MatchString(f[1]) {
 					ok = port.sub[f[0]][f[1]]
 				}
 			case "port49d":

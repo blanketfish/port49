@@ -1659,7 +1659,7 @@ func TestPolicyReplayTakesBothFilesOrNeither(t *testing.T) {
 		t.Fatalf("one file exits %d", code)
 	}
 	if code := run([]string{"policy", "replay", "--inventory", "i.yaml", "-"}, &out, &errOut); code != 2 ||
-		!strings.Contains(errOut.String(), "port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-") {
+		!strings.Contains(errOut.String(), "port49 policy replay: --policy and --inventory go together") {
 		t.Fatalf("the other file exits %d\n%s", code, errOut.String())
 	}
 }

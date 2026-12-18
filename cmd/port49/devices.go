@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	daemonconfig "github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
@@ -68,12 +69,22 @@ func checkConfig(args []string, stdout, stderr io.Writer) int {
 		"secret is read.")
 	batch := fs.Bool("batch", false, "Check many files. Each must be named after its device: leaf1 or leaf1.conf for "+
 		"leaf1.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	if files.missing() || *batch && (*device != "" || fs.NArg() == 0) || !*batch && (*device == "" || fs.NArg() != 1) {
-		fs.Usage()
-		return 2
+	switch {
+	case files.missing():
+		return needsFiles(fs)
+	case *batch && *device != "":
+		return cmdhelp.Wrong(fs, "use --device or --batch, not both")
+	case *batch && fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the configuration files to check")
+	case !*batch && *device == "":
+		return cmdhelp.Wrong(fs, "name the device with --device, or check many files with --batch")
+	case !*batch && fs.NArg() == 0:
+		return cmdhelp.Wrong(fs, "name the configuration file to check")
+	case !*batch && fs.NArg() > 1:
+		return cmdhelp.Wrong(fs, "%s; --batch checks more than one file", cmdhelp.Extra(fs, 1))
 	}
 	out, errOut, flush := redactOutput(stdout, stderr)
 	defer flush()

@@ -11,6 +11,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 // identityCmd is `port49 identity` (spec §12): what the broker resolves the
@@ -20,12 +21,11 @@ func identityCmd(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	socket := agent.SocketPath()
 	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+		return noWords(fs)
 	}
 	id, err := agent.NewClient(socket).Identity(context.Background())
 	switch {

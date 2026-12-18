@@ -18,7 +18,7 @@ func TestCheckConfigUsage(t *testing.T) {
 		if code := checkConfigCmd("port49d", config.RoleDaemon, "/nonexistent", args, &out, &errw); code != 2 {
 			t.Errorf("%q: exit %d", args, code)
 		}
-		if !strings.Contains(errw.String(), "usage: port49d check-config [--config FILE] [--as-root]") || out.Len() != 0 {
+		if !strings.Contains(errw.String(), `Run "port49d check-config --help" for the flags.`) || out.Len() != 0 {
 			t.Errorf("%q: stderr %q, stdout %q", args, errw.String(), out.String())
 		}
 	}

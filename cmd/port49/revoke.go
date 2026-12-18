@@ -17,6 +17,8 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // maxCertFile bounds the --cert file read: a certificate is a few KiB, and
@@ -50,46 +52,47 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		"log. Needs --sid-issuer.")
 	sidIssuer := fs.String("sid-issuer", "", "With --sid: the identity provider's issuer URL, as the log names it.")
 	yes := fs.Bool("yes", false, "With --principal: don't ask before revoking. It asks only at a terminal.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
+	const which = "say what to revoke: --principal, --cert, --device with --username, or --sid. --mine ends your own " +
+		"sessions"
 	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
+		who := fs.Arg(0)
+		switch {
+		case *principal != "" || *certFile != "" || *issuer != "" || *serial != "" || *device != "" || *username != "" ||
+			*sid != "" || *sidIssuer != "" || *list || *mine:
+			return noWords(fs)
+		case strings.HasPrefix(who, "user:") || strings.HasPrefix(who, "spiffe://") ||
+			strings.HasPrefix(who, "system:serviceaccount:"):
+			return cmdhelp.Wrong(fs, "put --principal before %q", printsafe.Line(who, 200))
+		}
+		return cmdhelp.Wrong(fs, which)
 	}
 	byCert := *certFile != "" || *issuer != "" || *serial != ""
 	byKey := *device != "" || *username != ""
 	bySid := *sid != "" || *sidIssuer != ""
 	switch {
 	case *yes && (*principal == "" || *lift || *list || *mine):
-		fmt.Fprintln(stderr, "port49 revoke: --yes goes with --principal, the one form that asks")
-		return 2
+		return cmdhelp.Wrong(fs, "--yes goes with --principal, the one form that asks")
 	case bySid && (*sid == "" || *sidIssuer == ""):
-		fmt.Fprintln(stderr, "port49 revoke: a session is named by --sid and --sid-issuer, both")
-		return 2
+		return cmdhelp.Wrong(fs, "a session is named by --sid and --sid-issuer, both")
 	case bySid && (*principal != "" || byCert || byKey || *lift || *mine || *list):
-		fmt.Fprintln(stderr, "port49 revoke: --sid names one session; it takes no principal, certificate, key, "+
-			"--lift, --list or --mine")
-		return 2
+		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --lift, --list or "+
+			"--mine")
 	case *list && (*principal != "" || byCert || byKey || *lift || *mine):
-		fmt.Fprintln(stderr, "port49 revoke: --list takes no principal, certificate, key, --lift or --mine")
-		return 2
+		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --lift or --mine")
 	case *mine && (*principal != "" || byCert || *lift):
-		fmt.Fprintln(stderr, "port49 revoke: --mine names yourself (with --device and --username, your own session "+
-			"there); use --principal, --cert, or --device and --username alone for another")
-		return 2
+		return cmdhelp.Wrong(fs, "--mine names yourself (with --device and --username, your own session there); use "+
+			"--principal, --cert, or --device and --username alone for another")
 	case byKey && (*device == "") != (*username == ""):
-		fmt.Fprintln(stderr, "port49 revoke: --device and --username go together")
-		return 2
+		return cmdhelp.Wrong(fs, "--device and --username go together")
 	case *certFile != "" && (*issuer != "" || *serial != ""):
-		fmt.Fprintln(stderr, "port49 revoke: --cert, or --cert-issuer and --cert-serial; not both")
-		return 2
+		return cmdhelp.Wrong(fs, "--cert, or --cert-issuer and --cert-serial; not both")
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
-		fmt.Fprintln(stderr, "port49 revoke: a certificate is named by --cert-issuer and --cert-serial, both")
-		return 2
+		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
 	case byKey && *lift:
-		fmt.Fprintln(stderr, "port49 revoke: --lift names a principal or a certificate; a key (a session) has no mark to lift")
-		return 2
+		return cmdhelp.Wrong(fs, "--lift names a principal or a certificate; a key (a session) has no mark to lift")
 	}
 	if *mine {
 		return revokeMine(api.RevokeRequest{Mine: true, Device: *device, Username: *username}, stdout, stderr)
@@ -103,11 +106,14 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 			forms++
 		}
 	}
-	if forms != 1 {
-		fmt.Fprintln(stderr, "port49 revoke: name a principal (--principal), a certificate (--cert, or "+
-			"--cert-issuer and --cert-serial), a key (--device and --username), or a session (--sid and --sid-issuer); one of the four. Your own "+
-			"sessions are --mine")
-		return 2
+	if forms == 0 && *lift {
+		return cmdhelp.Wrong(fs, "say which revocation to lift: --principal or --cert")
+	}
+	if forms == 0 {
+		return cmdhelp.Wrong(fs, which)
+	}
+	if forms > 1 {
+		return cmdhelp.Wrong(fs, "revoke one thing at a time: --principal, a certificate, or --device with --username")
 	}
 	var rev api.RevokeRequest
 	switch {

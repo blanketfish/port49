@@ -24,6 +24,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/certstatus"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -88,10 +89,10 @@ func BrokerMain(args []string) int {
 		}
 	}
 	fs := flag.NewFlagSet("port49-broker", flag.ContinueOnError)
-	setHelp(fs, "port49-broker", os.Stderr)
+	setHelp(fs, os.Stderr)
 	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "The config file.")
 	showVersion := fs.Bool("version", false, "Print the version and exit.")
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		// The exit codes flag.ExitOnError would have used.
 		if errors.Is(err, flag.ErrHelp) {
 			return 0

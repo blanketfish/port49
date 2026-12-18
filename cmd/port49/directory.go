@@ -10,6 +10,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 // directoryStdin is where import reads the export from; tests move it.
@@ -46,7 +47,7 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 	default:
 		return noCommand(append([]string{"directory"}, args...), stderr)
 	}
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := cmdhelp.Parse(fs, args[1:]); err != nil {
 		return 2
 	}
 	want := 0 // the positional arguments
@@ -59,9 +60,18 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 			want = 0
 		}
 	}
-	if fs.NArg() != want {
-		fs.Usage()
-		return 2
+	switch {
+	case fs.NArg() < want && args[0] == "reset-second-factor":
+		return cmdhelp.Wrong(fs, "name the person, such as user:alice@example.com, or use --all")
+	case fs.NArg() < want:
+		return cmdhelp.Wrong(fs, "name the person or workload, as the log does, such as user:alice@example.com")
+	case fs.NArg() > want && args[0] == "import":
+		return cmdhelp.Wrong(fs, "%s; the export is read from standard input: port49 directory import < file",
+			cmdhelp.Extra(fs, 0))
+	case fs.NArg() > want && want == 0:
+		return cmdhelp.Wrong(fs, "name one person or use --all, not both")
+	case fs.NArg() > want:
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, want))
 	}
 	switch args[0] {
 	case "forget":

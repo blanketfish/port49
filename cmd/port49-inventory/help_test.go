@@ -20,17 +20,20 @@ func TestMainProcess(t *testing.T) {
 	main()
 }
 
-func TestHelp(t *testing.T) {
-	run := func(args string) (string, int) {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
-		cmd.Env = append(os.Environ(), "PORT49_INVENTORY_TEST_ARGS="+args)
-		out, err := cmd.CombinedOutput()
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return string(out), ee.ExitCode()
-		}
-		return string(out), 0
+// runMain is what port49-inventory prints for args, none of which holds a space, and its exit code.
+func runMain(args ...string) (string, int) {
+	cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
+	cmd.Env = append(os.Environ(), "PORT49_INVENTORY_TEST_ARGS="+strings.Join(args, " "))
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return string(out), ee.ExitCode()
 	}
+	return string(out), 0
+}
+
+func TestHelp(t *testing.T) {
+	run := func(args string) (string, int) { return runMain(args) }
 	for name, purpose := range commandPurposes {
 		args := strings.TrimSpace(strings.TrimPrefix(name, "port49-inventory") + " --help")
 		help, code := run(args)
@@ -47,7 +50,15 @@ func TestHelp(t *testing.T) {
 			t.Errorf("%s: exit %d: %s", commandExamples[name], code, out)
 		}
 	}
-	if out, code := run("--no-such-flag"); code != 2 || !strings.Contains(out, "flag provided but not defined") {
-		t.Errorf("a wrong flag: exit %d: %s", code, out)
+	for args, why := range map[string]string{
+		"--no-such-flag":  "there is no flag --no-such-flag",
+		"extra":           "it takes flags and no other words",
+		"--version extra": "it takes flags and no other words",
+		"--config /nonexistent/x.yaml healthcheck":     "put healthcheck first, before the flags",
+		"extra --config /nonexistent/x.yaml --version": "it takes flags and no other words",
+	} {
+		if out, code := run(args); code != 2 || out != "port49-inventory: "+why+"\nRun \"port49-inventory --help\" for the flags.\n" {
+			t.Errorf("%s: exit %d: %s", args, code, out)
+		}
 	}
 }

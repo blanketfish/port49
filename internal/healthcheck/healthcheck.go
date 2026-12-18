@@ -115,10 +115,10 @@ func Command(help cmdhelp.Command, defCfg, defListen string, args []string, out 
 			help.Print(out, fs)
 			return 0
 		}
-		return fail(out, "%v (usage: %s healthcheck [--ready] [--config FILE])", err, name)
+		return fail(out, "%v (usage: %s healthcheck [--ready] [--config FILE])", cmdhelp.Reason(fs, err), name)
 	}
 	if fs.NArg() != 0 {
-		return fail(out, "unexpected argument %q (usage: %s healthcheck [--ready] [--config FILE])", fs.Arg(0), name)
+		return fail(out, "%s (usage: %s healthcheck [--ready] [--config FILE])", cmdhelp.Extra(fs, 0), name)
 	}
 	listen, err := MetricsListen(*cfgPath, defListen)
 	if err != nil {

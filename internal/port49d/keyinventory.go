@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/edkey"
 )
 
@@ -27,12 +28,14 @@ var inventoryKeySyncDir = func(dir string) error {
 // Neither file is ever overwritten: a new key beside a daemon still holding
 // the old public half would strand it on the bundle in force.
 func (k keyRun) inventory(args []string) int {
-	flags := flag.NewFlagSet("key inventory", flag.ContinueOnError)
+	flags := flag.NewFlagSet("port49d key inventory", flag.ContinueOnError)
+	setHelp(flags, k.err)
 	dir := flags.String("dir", "", "The directory to write signing.key and signing.pub to. It must exist.")
-	if helped, err := parse(flags, "port49d key inventory", args, k.err); helped {
+	if !parseAll(flags, args) {
 		return 2
-	} else if err != nil || *dir == "" || flags.NArg() != 0 {
-		return k.usage("")
+	}
+	if *dir == "" {
+		return cmdhelp.Wrong(flags, "it needs --dir")
 	}
 	// Refuse before writing either, so a refusal never leaves one new file
 	// beside an old one (conflict scan F14).

@@ -28,10 +28,8 @@ func checkConfigCmd(bin string, role config.Role, defaultCfg string, args []stri
 	cfgPath := fs.String("config", defaultCfg, "The config file to check.")
 	asRoot := fs.Bool("as-root", false, "Allow this to run as root. Use it only if "+bin+" itself runs as root: root can "+
 		"open files that another user can't.")
-	if helped, err := parse(fs, bin+" check-config", args, stderr); err != nil || fs.NArg() != 0 {
-		if !helped {
-			fmt.Fprintf(stderr, "usage: %s check-config [--config FILE] [--as-root]\n", bin)
-		}
+	setHelp(fs, stderr)
+	if !parseAll(fs, args) {
 		return 2
 	}
 	if fence.Geteuid() == 0 && !*asRoot {

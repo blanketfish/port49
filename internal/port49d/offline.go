@@ -20,6 +20,7 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
@@ -50,7 +51,7 @@ type offlineFlags struct {
 // "port49-broker" or "port49d".
 func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineFlags, code int, stop bool) {
 	fs := flag.NewFlagSet(proc+" revoke", flag.ContinueOnError)
-	setHelp(fs, proc+" revoke", out)
+	setHelp(fs, out)
 	offline := fs.Bool("offline", false, "Required. It says you know this is the command for when "+proc+" is not running.")
 	fs.StringVar(&f.cfgPath, "config", defCfg, "The config file "+proc+" starts with.")
 	fs.StringVar(&f.principal, "principal", "", "The person or workload to lock out, named as the log does, such as "+
@@ -60,28 +61,21 @@ func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineF
 	fs.StringVar(&f.serial, "cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
 	fs.BoolVar(&f.lift, "lift", false, "Undo a revocation instead.")
 	fs.BoolVar(&f.list, "list", false, "List the revocations in force, and where each came from.")
-	if err := fs.Parse(args); err != nil {
+	if !parseAll(fs, args) {
 		return f, 2, true
 	}
 	byCert := f.issuer != "" || f.serial != ""
 	named := f.principal != "" || byCert
 	switch {
-	case fs.NArg() != 0:
-		fmt.Fprintln(out, "usage: "+proc+" revoke --offline [--config FILE] (--principal P | --cert-issuer I "+
-			"--cert-serial S) [--lift] | --list")
-		return f, 2, true
 	case !*offline:
-		fmt.Fprintln(out, proc+" revoke: this is the break-glass form for when every "+proc+" is down: add --offline. "+
-			"With one running, use port49 revoke, which asks the broker API with a security key press")
-		return f, 2, true
+		return f, cmdhelp.Wrong(fs, "this is the break-glass form for when every %s is down: add --offline. With one "+
+			"running, use port49 revoke, which asks the broker API with a security key press", proc), true
 	case f.list && (named || f.lift):
-		fmt.Fprintln(out, proc+" revoke: --list takes no principal, certificate or --lift")
-		return f, 2, true
+		return f, cmdhelp.Wrong(fs, "--list takes no principal, certificate or --lift"), true
 	case f.list:
 		return f, 0, false
 	case (f.principal != "") == byCert, byCert && (f.issuer == "" || f.serial == ""):
-		fmt.Fprintln(out, proc+" revoke: name --principal, or --cert-issuer and --cert-serial; one of the two")
-		return f, 2, true
+		return f, cmdhelp.Wrong(fs, "name --principal, or --cert-issuer and --cert-serial; one of the two"), true
 	}
 	return f, 0, false
 }
