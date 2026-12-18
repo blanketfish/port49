@@ -451,6 +451,38 @@ func TestPort49dServesOnWhenItCannotSaveThatTheSequenceWentBack(t *testing.T) {
 	}
 }
 
+// Once state_dir is mended, the next answer of the service saves what could not be saved, so a restart is safe again.
+func TestAMendedStateDirGetsTheRecordOfTheSequence(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes past a mode")
+	}
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 20)...))
+	dir := rig.cfg.InventoryService.StateDir
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	rig.now = rig.now.Add(time.Minute)
+	refused := rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...)
+	rig.receive(refused)
+	rig.receive(received{etag: refused.etag, unchanged: true})
+	if n := strings.Count(rig.out.String(), "Mend state_dir now"); n != 1 {
+		t.Errorf("said %d times: %s", n, rig.out.String())
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	rig.receive(received{etag: refused.etag, unchanged: true})
+	rig.restart(t)
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 20)...))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("the old key is back: %s", rig.out.String())
+	}
+}
+
 // restart is port49d stopped and started on its own copy of the inventory, with what else is in state_dir.
 func (rig *serviceRig) restart(t *testing.T) {
 	t.Helper()

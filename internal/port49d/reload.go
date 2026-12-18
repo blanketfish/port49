@@ -181,6 +181,8 @@ type reloader struct {
 	// wentBack is the sequence in force when a document with no higher one opened: the service lost its state, or got an
 	// older one back, so port49d counts changes of keys itself (connections). 0 is none; the next one applied ends it.
 	wentBack int64
+	// wentBackOwed is set while the file for wentBack is not written or removed as it should be: tried again at every answer.
+	wentBackOwed bool
 	// latest is the last document the service sent, held so SIGHUP can try it
 	// again under a raised bound or new verify keys; latestAhead is set while
 	// its only refusal was a published_at ahead of this clock.
@@ -860,6 +862,9 @@ func idOrNotSet(id string) string {
 // is held and neither judged, said nor counted a second time (final review
 // Minor 6).
 func (r *reloader) receive(ctx context.Context, d received) {
+	if r.wentBackOwed {
+		r.setWentBack(r.wentBack)
+	}
 	rejudged := r.rejudged
 	if !d.unchanged {
 		r.rejudged = ""
