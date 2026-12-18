@@ -189,7 +189,7 @@ func TestSet140EnableChecks(t *testing.T) {
 		t.Fatalf("console list with no password: %v %+v", err, fs)
 	}
 	says := PlainSays(eos.ConfigChecks[fs[0].Check])
-	for _, want := range []string{"never asked", "enable password", "now"} {
+	for _, want := range []string{"without being asked for a password", "enable password", "keep a session open"} {
 		if !strings.Contains(says, want) {
 			t.Errorf("the finding lacks %q: %q", want, says)
 		}

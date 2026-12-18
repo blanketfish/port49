@@ -122,13 +122,12 @@ func TestPlainSaysAdviceKeepsTheOperatorsOwnAccess(t *testing.T) {
 		`^aaa authentication enable default .*\b(local|enable)\s*$`: {"Before you take local or enable off the end of " +
 			"the list, confirm that your break-glass account reaches privileged mode without `enable`, both over SSH " +
 			"and on the console: with port49 down, expect `enable` not to work"},
-		`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: {"Before you take that " +
-			"method off the end of the list, confirm that your break-glass account reaches privileged mode without " +
-			"`enable`, both over SSH and on the console", "End the list at `group port49`"},
+		`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: {"after confirming " +
+			"that your break-glass account reaches privileged mode over SSH without `enable`", "End the list at `group port49`"},
 		// The console finding says to set the password and never to take the console lines off first: that could cut
 		// break-glass off the console.
-		`^aaa authentication enable console .*\blocal\s*$`: {"Set the switch's own enable password now",
-			"keep a session open while you do", "the capture left the line out"},
+		`^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`: {"Set the switch's own enable password",
+			"keep a session open while you do"},
 		`authentication-order .*\bpassword\b`: {"`delete system authentication-order` and then `set system " +
 			"authentication-order tacplus`, in one commit", "has a password set", "If it is another list",
 			"see what logs in through it", "take password out of it too", "you can ignore this finding for that line"},

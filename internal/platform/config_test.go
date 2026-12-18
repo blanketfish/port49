@@ -201,3 +201,32 @@ func TestABlocksConfigCheckIsRedacted(t *testing.T) {
 		t.Fatalf("%q", got.Match)
 	}
 }
+
+// A shipped method-list check echoes its line with the method words showing: only the exact words enable, line, local,
+// none, group, tacacs+, radius and, right after group, port49. Every other word stays redacted, compared whole, and a
+// line that is not an `aaa authentication enable|login default|console` list is redacted as RedactConfigLine does.
+func TestEchoConfigLineShowsOnlyMethodWords(t *testing.T) {
+	rules := AllRedactions()
+	r := Redacted
+	for _, tc := range []struct{ line, want string }{
+		{"aaa authentication enable console local", "aaa authentication enable console local"},
+		{"aaa authentication enable default group port49 local", "aaa authentication enable default group port49 local"},
+		{"aaa authentication enable default group tacacs+ none", "aaa authentication enable default group tacacs+ none"},
+		{"aaa authentication login console local none", "aaa authentication login console local none"},
+		{"aaa  authentication   enable console   line", "aaa authentication enable console line"},
+		// A group other than port49 and a word that only begins like a method keep their redaction.
+		{"aaa authentication enable console group corpgroup local", "aaa authentication enable console group " + r + " local"},
+		{"aaa authentication enable console group port49 local-x", "aaa authentication enable console group port49 " + r},
+		{"aaa authentication enable console local port49", "aaa authentication enable console local " + r},
+		{"aaa authentication enable console localx", "aaa authentication enable console " + r},
+		{"aaa authentication enable console group group", "aaa authentication enable console group " + r},
+		// Not a method list of these two kinds: the line redacts as it always did.
+		{"aaa authentication enable foo local", RedactConfigLine(rules, "aaa authentication enable foo local")},
+		{"aaa authentication dot1x default local", RedactConfigLine(rules, "aaa authentication dot1x default local")},
+		{"aaa authentication enable console", RedactConfigLine(rules, "aaa authentication enable console")},
+	} {
+		if got := EchoConfigLine(rules, tc.line); got != tc.want {
+			t.Errorf("%q:\n got %q\nwant %q", tc.line, got, tc.want)
+		}
+	}
+}

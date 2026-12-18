@@ -75,14 +75,19 @@ platforms:
       # and enable, so `group port49 none` passed). tests/lab/results/L96-*.md.
       - match: '^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b'
         says: "the enable list ends in a method that is not port49's (local, enable, line or none): a session that reaches enable through it holds the port49 context's level unchecked, or with none no password at all (spec §5.6)"
-      # Set 1.4.0: the console's enable list ending in local gives privileged
-      # mode with no password asked while the switch has no enable password,
-      # to break-glass and a level-1 account alike (tests/lab/results/L97-arista_eos.md).
-      # A finding only where no top-level `enable password` or `enable secret`
-      # line exists: the device's `enable ?` offers only `password`.
-      - match: '^aaa authentication enable console .*\blocal\s*$'
+      # Set 1.4.0: a console enable list holding none lets anyone in (the device's
+      # help says none always succeeds); one holding local gives privileged mode
+      # with no password asked while the switch has no enable password
+      # (tests/lab/results/L97-arista_eos.md). The local check is a finding only
+      # where no top-level `enable password` or `enable secret` line exists: the
+      # device's `enable ?` offers only `password`.
+      - match: '^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)'
+        says: "the console's enable list holds none: none always succeeds, so anyone who can log in on the console reaches privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"
+      - match: '^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)'
         unless_present: '^enable\s+(password|secret)\b'
-        says: "the console's enable list ends in local and no enable password is set: anyone who can log in on the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"
+        says: "the console's enable list holds local and no enable password is set: anyone who can log in on the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"
+      - match: '^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)'
+        says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in with no password"
     # Interface names, not device behaviour: spec §8's example.
     entity_classes:
       management: ['^Management[0-9]+$']

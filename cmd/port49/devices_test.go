@@ -211,7 +211,7 @@ func TestCheckConfigNeverPrintsASecret(t *testing.T) {
 		"CONFIG: " + cfg + ":5: platforms.arista_eos.config_checks[1]: tacacs-server key «redacted» ",
 		"CONFIG: " + cfg + ":7: platforms.arista_eos.config_checks[2]: the value itself\n",
 		"CONFIG: " + cfg + ":15: platforms.arista_eos.config_checks[2]: the value itself\n",
-		"CONFIG: " + cfg + ":15: aaa authentication «redacted»",
+		"CONFIG: " + cfg + ":15: aaa authentication enable default group port49 «redacted» local: ",
 		"MISSING: " + cfg + ": snmp-server community «redacted» «redacted»: ",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -400,10 +400,9 @@ func TestCheckConfigWarnsOnAPartialCapture(t *testing.T) {
 	}
 }
 
-// Under platform set 1.4.0 an EOS console enable list ending in local, with no enable password line, is a finding that
-// tells the operator to set the password; with the line it is not. The password line is never printed, and a capture
-// that left the hostname out (a partial one) gets a note instead of a failure, since it may have left the password out
-// too.
+// Under platform set 1.4.0 an EOS console enable list holding local, with no enable password line, is a finding that
+// tells the operator to set the password; with the line it is not. The password line is never printed. A capture with
+// no hostname line may have left the password out, so the finding stands and says so: an open console never exits 0.
 func TestCheckConfigFindsAConsoleEnableListWithNoEnablePassword(t *testing.T) {
 	pol, inv := checkConfigFixture(t, "platform_set: 1.4.0\n")
 	cfg := filepath.Join(t.TempDir(), "leaf-01.cfg")
@@ -428,26 +427,87 @@ func TestCheckConfigFindsAConsoleEnableListWithNoEnablePassword(t *testing.T) {
 		}
 		return code, out.String() + errb.String()
 	}
-	// The matched line is echoed under check-config's usual line redaction, which hides a method list's words.
-	const finding = ": the console's enable list ends in local and the configuration sets no enable password, so " +
-		"anyone who can log in on the console gets full access and is never asked for a password. Set the switch's " +
-		"own enable password now"
+	const finding = "the console's enable list contains local and no enable password is set. Anyone who can log in " +
+		"on the console gets full access without being asked for a password. Set the switch's own enable password"
 	code, out := check("hostname leaf-01\n" + base)
-	if code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":5: ") || !strings.Contains(out, finding) ||
-		!strings.Contains(out, "1 findings") {
+	if code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":5: aaa authentication enable console local: ") ||
+		!strings.Contains(out, finding) || !strings.Contains(out, "1 findings") || strings.Contains(out, "partial") {
 		t.Errorf("no password: code %d\n%s", code, out)
 	}
 	for _, line := range []string{"enable password sha512 " + h, "enable secret 9 " + h, "enable password 7 " + h} {
 		code, out = check("hostname leaf-01\n" + base + line + "\n")
-		if code != 0 || strings.Contains(out, "enable list ends in local") || strings.Contains(out, "enable password") {
+		if code != 0 || strings.Contains(out, "enable list") || strings.Contains(out, "enable password") {
 			t.Errorf("%s: code %d\n%s", strings.Fields(line)[0]+" "+strings.Fields(line)[1], code, out)
 		}
 	}
-	// No hostname: a partial capture. The finding is a note, and the run does not fail on it.
+	// No hostname line: a partial capture may have left the password out, but the line that opens the console is in it,
+	// so the finding stands, the run fails, and the finding says the capture may be partial.
 	code, out = check(base)
-	if code != 0 || strings.Contains(out, "CONFIG:") || !strings.Contains(out, "note: "+cfg+":4: the configuration has no "+
-		"hostname line, so it may be a partial capture that left the enable password out") {
+	if code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":4: ") || !strings.Contains(out, finding) ||
+		!strings.Contains(out, "The capture has no hostname line, so it may be partial and have left the enable "+
+			"password out: capture the whole show running-config and check again") {
 		t.Errorf("partial capture: code %d\n%s", code, out)
+	}
+}
+
+// Set 1.4.0's console and login list checks: `none` is a finding whatever the password; `local` anywhere in the console
+// enable list is a finding unless a password is set; a list at port49 alone is not. The echoed line shows only the
+// method words, and every other word stays redacted.
+func TestCheckConfigReadsEveryConsoleList(t *testing.T) {
+	pol, inv := checkConfigFixture(t, "platform_set: 1.4.0\n")
+	cfg := filepath.Join(t.TempDir(), "leaf-01.cfg")
+	const pw = "enable password sha512 hashvalue\n"
+	// The lines the EOS adapter requires, after the line under test, so that line is always line 2.
+	const required = "username breakglass privilege 15 role network-admin secret 0 x\n" +
+		"aaa authorization exec default group port49 local\n" +
+		"aaa authorization commands all default group port49 local\n"
+	check := func(body string) (int, string) {
+		t.Helper()
+		if err := os.WriteFile(cfg, []byte("hostname leaf-01\n"+body+required), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out, errb bytes.Buffer
+		code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
+		return code, out.String() + errb.String()
+	}
+	for _, tc := range []struct {
+		line     string
+		password bool
+		finding  bool
+		echo     string
+	}{
+		{"aaa authentication enable console none", true, true, "aaa authentication enable console none: "},
+		{"aaa authentication enable console group port49 none", true, true, "aaa authentication enable console group port49 none: "},
+		{"aaa authentication enable console local none", true, true, "aaa authentication enable console local none: "},
+		{"aaa authentication enable console local group port49", false, true, "aaa authentication enable console local group port49: "},
+		{"aaa authentication enable console local group port49", true, false, ""},
+		{"aaa authentication enable console group port49 local", false, true, ""},
+		{"aaa authentication enable console group port49 local", true, false, ""},
+		{"aaa authentication enable console group port49", false, false, ""},
+		{"aaa authentication login console local none", true, true, "aaa authentication login console local none: "},
+		{"aaa authentication login default group port49 none", true, true, ""},
+		{"aaa authentication login console local", false, false, ""},
+		// A group and a method that are not port49's stay redacted in the echo.
+		{"aaa authentication enable console group corpgroup local-case none", true, true,
+			"aaa authentication enable console group \u00abredacted\u00bb \u00abredacted\u00bb none: "},
+	} {
+		body := tc.line + "\n"
+		if tc.password {
+			body += pw
+		}
+		code, out := check(body)
+		if tc.finding && (code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":2: ")) {
+			t.Errorf("%q (password %v): want a finding, code %d\n%s", tc.line, tc.password, code, out)
+		}
+		if !tc.finding && (code != 0 || strings.Contains(out, "CONFIG:")) {
+			t.Errorf("%q (password %v): want none, code %d\n%s", tc.line, tc.password, code, out)
+		}
+		if tc.echo != "" && !strings.Contains(out, cfg+":2: "+tc.echo) {
+			t.Errorf("%q: echo want %q\n%s", tc.line, tc.echo, out)
+		}
+		if strings.Contains(out, "hashvalue") {
+			t.Errorf("%q: the output holds the password's hash\n%s", tc.line, out)
+		}
 	}
 }
 

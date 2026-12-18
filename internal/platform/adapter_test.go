@@ -300,11 +300,19 @@ var shipped140 = func() map[string]Dialect {
 			}
 		}
 		if name == "arista_eos" {
-			d.ConfigChecks = append(d.ConfigChecks, ConfigCheck{Match: `^aaa authentication enable console .*\blocal\s*$`,
-				UnlessPresent: `^enable\s+(password|secret)\b`,
-				Says: "the console's enable list ends in local and no enable password is set: anyone who can log in on " +
-					"the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"})
+			d.ConfigChecks = append(d.ConfigChecks,
+				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)`,
+					Says: "the console's enable list holds none: none always succeeds, so anyone who can log in on the " +
+						"console reaches privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"},
+				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`,
+					UnlessPresent: `^enable\s+(password|secret)\b`,
+					Says: "the console's enable list holds local and no enable password is set: anyone who can log in on " +
+						"the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"})
 		}
+		d.ConfigChecks = append(d.ConfigChecks, ConfigCheck{
+			Match: `^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`,
+			Says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in " +
+				"with no password"})
 		out[name] = d
 	}
 	return out

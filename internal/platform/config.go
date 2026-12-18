@@ -181,6 +181,36 @@ func RedactConfigLine(rules []Redaction, line string) string {
 	return RedactProse(rules, line)
 }
 
+// EchoConfigLine is RedactConfigLine for the line of a shipped method-list check, with the method words showing, so
+// the operator can find the line: `aaa authentication enable|login default|console ...` shows only the words group,
+// local, enable, line, none, tacacs+ and radius, and, straight after group, port49, tacacs+ and radius. Every other word, including any
+// other group name and a word that only begins like one of these, stays redacted. Words are compared whole.
+func EchoConfigLine(rules []Redaction, line string) string {
+	f := strings.Fields(line)
+	if len(f) < 5 || f[0] != "aaa" || f[1] != "authentication" || (f[2] != "enable" && f[2] != "login") ||
+		(f[3] != "default" && f[3] != "console") {
+		return RedactConfigLine(rules, line)
+	}
+	out := f[:4:4]
+	prev := ""
+	for _, w := range f[4:] {
+		show := false
+		switch {
+		case prev == "group":
+			show = w == "port49" || w == "tacacs+" || w == "radius"
+		default:
+			show = slices.Contains([]string{"group", "local", "enable", "line", "none", "tacacs+", "radius"}, w)
+		}
+		if show {
+			out = append(out, w)
+		} else {
+			out = append(out, Redacted)
+		}
+		prev = w
+	}
+	return strings.Join(out, " ")
+}
+
 // ShippedConfigCheck reports whether some built-in set's adapter ships c, as
 // written: its match reads a method list or an authentication order, lines
 // that carry no secret, and its says is lab text. Any other check is a
@@ -220,20 +250,22 @@ var plainSays = map[string]string{
 		"port49 checking it. Before you take local or enable off the end of the list, confirm that your break-glass " +
 		"account reaches privileged mode without `enable`, both over SSH and on the console: with port49 down, " +
 		"expect `enable` not to work",
-	// Set 1.4.0's enable list check: every method word that is not port49's, with any number of groups before it.
-	`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: "the enable list ends " +
-		"in a method that doesn't go to port49 (local, enable, line or none), so someone who reaches enable that way " +
-		"gets the level port49 granted their username without port49 checking it, and with none, with no password " +
-		"at all. End the list at `group port49`, with no method after it. Before you take " +
-		"that method off the end of the list, confirm that your break-glass account reaches privileged mode without " +
-		"`enable`, both over SSH and on the console: with port49 down, expect `enable` not to work, and on the " +
-		"console it works only with the reference file's console lines in place",
-	// Set 1.4.0's console check, which needs the enable password line to be absent (UnlessPresent).
-	`^aaa authentication enable console .*\blocal\s*$`: "the console's enable list ends in local and the " +
-		"configuration sets no enable password, so anyone who can log in on the console gets full access and is " +
-		"never asked for a password. Set the switch's own enable password now, with a value only you know, and keep " +
-		"a session open while you do. If this is still reported after you set it, the capture left the line out: " +
-		"check the whole `show running-config`",
+	// Set 1.4.0's checks. Each says what is wrong, why it matters and what to do, one sentence apiece.
+	`^aaa authentication enable default\s+(?:group\s+\S+\s+)*(?:enable|line|local|none)\b`: "this enable list ends " +
+		"in a method that does not ask port49 (local, enable, line or none). Someone who reaches enable that way " +
+		"gets the level port49 granted them with no port49 check, and with none no password at all. End the list " +
+		"at `group port49`, after confirming that your break-glass account reaches privileged mode over SSH " +
+		"without `enable`",
+	`^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)`: "the console's enable list contains none. " +
+		"none always succeeds, so anyone who can log in on the console gets full access without a password. " +
+		"Remove none from the list",
+	`^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`: "the console's enable list contains local and " +
+		"no enable password is set. Anyone who can log in on the console gets full access without being asked " +
+		"for a password. Set the switch's own enable password, with a value only you know, and keep a session " +
+		"open while you do",
+	`^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. " +
+		"none means no authentication, so anyone who can reach the login gets in without a password. Remove none " +
+		"from the list",
 	`authentication-order .*\bpassword\b`: "this line lists password in an authentication-order. If it is `system " +
 		"authentication-order`, a user port49 denies can still log in with a local password. Check that your " +
 		"break-glass account has a password set, then run `delete system authentication-order` and then `set " +
