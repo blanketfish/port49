@@ -426,7 +426,7 @@ entries:
     timeout_minutes: 120
     notes: [tests/lab/results/L98-cisco_iosxe-iosxe1718.md]
   - id: L98-eos
-    measured_minutes: 0.0 # GAP: final TestL98 wall time
+    measured_minutes: 12.0
     target: lab-l98
     run: '^TestL98$'
     platforms: eos
