@@ -343,8 +343,7 @@ func needsService(fs *flag.FlagSet) int {
 var syncWait = 6 * time.Minute
 
 // inventorySync is `port49 inventory sync`: the service syncs now, as its
-// timer would, and says what it did. It exits 0 when the service published
-// or found nothing changed, 1 otherwise.
+// timer would, and says what it did. syncCode has the exit codes.
 func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
 	setHelp(fs, stderr)
@@ -427,11 +426,14 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 // changeID is the shape of an ID of held changes.
 var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// syncCode is a sync's exit code: 0 for published and unchanged, 1 otherwise. It is 1 too for a dry run that would hold a
-// change back, and while a source can't be read and its devices are the ones published before.
+// syncCode is a sync's exit code: 0 for published and unchanged, 3 for the same without an answer from every source, 1 otherwise.
+// It is 1 too for a dry run that would hold a change back.
 func syncCode(res inventory.Result) int {
-	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 || len(res.Unread) > 0 {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 {
 		return 1
+	}
+	if len(res.Unread) > 0 {
+		return 3
 	}
 	return 0
 }
@@ -495,7 +497,7 @@ func serviceDiff(svc *service, from int64, stdout, stderr io.Writer) int {
 }
 
 // printResult is a sync's outcome as `port49 inventory sync` prints it, and
-// its exit code: 0 for published and unchanged, 1 otherwise. Every string
+// its exit code (syncCode). Every string
 // is the service's, so each is printed through inventory.Printable. full
 // lists every device port49 can't serve, after the lines that sum them up.
 func printResult(w io.Writer, res inventory.Result, full bool) int {
@@ -546,7 +548,10 @@ func printResult(w io.Writer, res inventory.Result, full bool) int {
 	if res.Sequence > 0 {
 		still = fmt.Sprintf("still publishing bundle %d", res.Sequence)
 	}
-	if res.DryRun {
+	switch {
+	case res.DryRun && res.Outcome == "failed": // a sync may go on without a source that a dry run needs
+		fmt.Fprint(w, "dry run, nothing was published. The dry run ")
+	case res.DryRun:
 		fmt.Fprint(w, "dry run, nothing was published. A sync would end like this: ")
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))

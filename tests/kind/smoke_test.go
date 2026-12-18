@@ -55,6 +55,7 @@ func TestKindSmoke(t *testing.T) {
 	cell := s.run
 	cell(t, "login", s.cellLogin)
 	cell(t, "restart", s.cellRestart)
+	cell(t, "policy_edit", s.cellPolicyEdit)
 	cell(t, "rotate", s.cellRotate)
 	cell(t, "subpath", s.cellSubPath)
 	cell(t, "issuer_copy", s.cellIssuerCopy)
@@ -102,6 +103,101 @@ func (s *smoke) cellRestart(t *testing.T) {
 	st := s.statOn("data-t-broker-0", "/v/state")
 	if err := st[0].Want("700", 65532, 65532); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Cell 3b: `helm upgrade` with another policy restarts no pod, and every process takes it by itself. One that port49 refuses
+// leaves the policy in force, so logins go on, and raises the metric of the alert port49_policy_file_refused.
+func (s *smoke) cellPolicyEdit(t *testing.T) {
+	const within = 180 * time.Second // the kubelet's sync, as in L82 (b), then two reads a watch interval apart
+	pods := []string{"t-port49d-0", "t-port49d-1", "t-broker-0", "t-broker-1"}
+	identity := func() string {
+		args := append([]string{"-n", ns, "get", "pods"}, pods...)
+		return s.c.Kubectl(append(args, "-o",
+			`jsonpath={range .items[*]}{.metadata.uid} {.status.containerStatuses[0].restartCount}{"\n"}{end}`)...)
+	}
+	metrics := map[string]string{}
+	for _, p := range pods {
+		port := 9049
+		if strings.HasPrefix(p, "t-broker") {
+			port = 9050
+		}
+		metrics[p] = s.forward("pod/"+p, port)
+	}
+	everyPod := func(what string, ok func(pod, log string) bool) {
+		t.Helper()
+		start := time.Now()
+		for _, p := range pods {
+			shapetest.WaitFor(t, p+": "+what, within, func() bool { return ok(p, s.c.Kubectl("-n", ns, "logs", p)) })
+		}
+		t.Logf("%s in every pod %s after helm upgrade returned", what, time.Since(start).Round(time.Second))
+	}
+	original := readFile(t, s.policy)
+	done := false
+	defer func() { // a cell that fails halfway leaves no refused policy for the cells after it
+		writeFile(t, s.policy, original)
+		if !done {
+			s.install()
+		}
+	}()
+	upgrade := func(policy string) {
+		t.Helper()
+		writeFile(t, s.policy, policy)
+		s.install()
+	}
+	edited := func(from, to string) string {
+		t.Helper()
+		if strings.Count(original, from) != 1 {
+			t.Fatalf("the policy has %q %d times, want once", from, strings.Count(original, from))
+		}
+		return strings.Replace(original, from, to, 1)
+	}
+
+	before := identity()
+	brokerAddr := s.forward("svc/"+release+"-broker", 8443)
+	dev := s.device("t-port49d-0")
+	login := func(when string) {
+		t.Helper()
+		if st := dev.Login("alice", s.mint(brokerAddr)()); st != wire.AuthenStatusPass {
+			t.Fatalf("a login %s: status %d", when, st)
+		}
+	}
+	login("before the edit")
+	if !dev.Permits("alice") || !dev.Permits("alice", "show", "clock") {
+		t.Fatal("`show clock` was refused before the edit, so this tests nothing")
+	}
+
+	upgrade(edited(`permit: ["**"]`, `permit: ["**"], deny: ["show clock"]`))
+	want := "policy reloaded (file changed): sha256:" + sha(s.policy)
+	everyPod("the new policy is in force", func(_, log string) bool { return strings.Contains(log, want) })
+	shapetest.WaitFor(t, "a refusal of `show clock` in the session that was open", time.Minute, func() bool {
+		return !dev.Permits("alice", "show", "clock")
+	})
+	if !dev.Permits("alice", "show", "version") {
+		t.Error("the edit took more than `show clock`")
+	}
+
+	for i, c := range []struct{ name, policy string }{
+		// Before, a restart took this one, and every login failed.
+		{"a policy that admits no device", edited(s.subnet, "192.0.2.0/24")},
+		// Before, the pod did not start.
+		{"a policy that does not parse", original + "\nroles: [\n"},
+	} {
+		upgrade(c.policy)
+		everyPod(c.name+" is refused", func(p, log string) bool {
+			return strings.Count(log, "policy reload (file changed) refused") > i &&
+				shapetest.Gauge(t, metrics[p], "port49_policy_file_refused") == 1
+		})
+		login("while " + c.name + " is on disk")
+	}
+
+	upgrade(original)
+	everyPod("the first policy is in force again", func(p, _ string) bool {
+		return shapetest.Gauge(t, metrics[p], "port49_policy_file_refused") == 0
+	})
+	done = true
+	if after := identity(); after != before {
+		t.Errorf("a policy edit restarted or replaced a pod:\n%s\nthen\n%s", before, after)
 	}
 }
 

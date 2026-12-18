@@ -160,7 +160,7 @@ var commandExits = map[string]string{
 	"policy test":          "0 no problem; 1 a problem, or the policy does not load; 2 the flags are wrong.",
 	"policy replay":        "0 every record agrees; 1 one does not, or the log can't be read; 2 the flags are wrong.",
 	"policy diff":          "0 nothing needs a test or a fix; 1 something does, or a file does not load; 2 the flags are wrong.",
-	"inventory sync":       "0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a source could not be read, or a dry run shows changes it would hold back; 2 the flags are wrong.",
+	"inventory sync":       "0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.",
 	"devices check-config": "0 no problem found; 1 a problem, or a file can't be read; 2 the flags are wrong, or port49 has no checks for the platform.",
 	"devices capabilities": "0 no contradiction; 1 a contradiction or a possible one, or a file can't be read; 2 the flags are wrong.",
 	"hwkey setup":          "0 ready, and your config file names the keys; 1 something is left for you to do; 2 an error.",

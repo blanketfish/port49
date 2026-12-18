@@ -19,7 +19,8 @@ spec:
       labels:
         {{- include "port49.labels" $c | nindent 8 }}
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+        # port49-broker.yaml alone, as for port49d: the broker reads the policy and the inventory by itself.
+        checksum/config: {{ include "port49.brokerYaml" . | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}-broker
       automountServiceAccountToken: false

@@ -45,10 +45,12 @@ type memSource struct {
 func (m *memSource) Name() string { return m.name }
 func (m *memSource) Fetch(context.Context) (admission.Inventory, error) {
 	m.reads++
+	// Read before took: if that ends the context, the sync goes on without this read, and the test may set the fields again.
+	inv, err := m.inv, m.err
 	if m.took != nil {
 		m.took()
 	}
-	return m.inv, m.err
+	return inv, err
 }
 
 // devices is n arista_eos devices leaf-01..leaf-n at 10.0.0.1.. .
@@ -634,11 +636,12 @@ func TestTheRetryPauseStartsAfterTheRead(t *testing.T) {
 
 // A sync that its caller ends after a source recovered says nothing, so the next retry brings the gauge down.
 func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
-	rig, _, after := retryRig(t)
-	rig.src.err = errors.New("a is down")
+	rig, b, after := retryRig(t)
+	// b failed too, so it is read after a, and the sync is cut short while it hangs.
+	rig.src.err, b.err = errors.New("a is down"), errors.New("b is down")
 	rig.s.Sync(context.Background(), "schedule", "a")
-	rig.src.err = nil
-	b := rig.s.Sources[1]
+	rig.s.Sync(context.Background(), "schedule", "b")
+	rig.src.err, b.err = nil, nil
 	rig.s.Sources[1] = blockSource{name: "b"}
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(20*time.Millisecond, cancel)
@@ -652,7 +655,10 @@ func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
 	if testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
 		t.Fatal("the cut-off sync moved the gauge, so this tests nothing")
 	}
-	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+	if _, bad := rig.s.failing["a"]; bad {
+		t.Fatal("a wasn't read before the cut")
+	}
+	if got := after(5 * time.Minute); got != "b" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
 		t.Errorf("read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
 	}
 }

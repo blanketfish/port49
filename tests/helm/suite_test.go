@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -249,6 +250,30 @@ func checkStatefulSets(t *testing.T, r renderer) {
 	}
 	if str(at(one(t, docs, "StatefulSet", "t-port49d"), "spec", "replicas")) != "2" || str(at(one(t, docs, "StatefulSet", "t-broker"), "spec", "replicas")) != "2" {
 		t.Error("the default replicas are not 2 and 2")
+	}
+}
+
+// A process reads its own config file only when it starts, and the policy and the inventory by itself. A restart for one of
+// those two would take it without the check against the one in force.
+func checkWhatRestartsThePods(t *testing.T, r renderer) {
+	template := func(extra, name string) any {
+		return at(one(t, render(t, r, extra), "StatefulSet", name), "spec", "template")
+	}
+	for _, c := range []struct {
+		name, extra     string
+		port49d, broker bool // whether its pods restart
+	}{
+		{"the policy", "policy: \"scopes: []\"\n", false, false},
+		{"the inventory", "inventory: \"devices: []\"\n", false, false},
+		{"port49d.yaml", "config: {port49d: {inventory: {max_removed_percent: 20}}}\n", true, false},
+		{"port49-broker.yaml", "config: {broker: {inventory: {max_removed_percent: 20}}}\n", false, true},
+		{"a value both files get", "etcd: {endpoints: [\"https://a:2379\", \"https://b:2379\", \"https://c:2379\"]}\n", true, true},
+	} {
+		for name, want := range map[string]bool{"t-port49d": c.port49d, "t-broker": c.broker} {
+			if got := !reflect.DeepEqual(template("", name), template(c.extra, name)); got != want {
+				t.Errorf("a change of %s restarts %s: %v, want %v", c.name, name, got, want)
+			}
+		}
 	}
 }
 
@@ -925,6 +950,7 @@ var checks = []struct {
 	{"TestTheBrokerPodHasNoFSGroup", checkBrokerFSGroup},
 	{"TestPort49dSetsOnRootMismatch", checkPort49dFSGroup},
 	{"TestBothAreStatefulSetsWithAPVCPerReplica", checkStatefulSets},
+	{"TestOnlyAChangeThatNeedsARestartRestartsThePods", checkWhatRestartsThePods},
 	{"TestServicesKeepTheSource", checkServices},
 	{"TestSeparationAndDisruption", checkSeparation},
 	{"TestPVCRootIsMadeSkippableAndTheDataDirRepaired", checkPVCRootAndRepair},

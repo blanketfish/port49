@@ -440,7 +440,7 @@ port49 inventory sync --service https://port49-inventory.example.com:8443 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a source could not be read, or a dry run shows changes it would hold back; 2 the flags are wrong.
+Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
 
 ### port49 inventory export {#port49-inventory-export}
 

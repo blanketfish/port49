@@ -81,6 +81,18 @@ stores:
       ca_file: /etc/port49/etcd-ca/ca.crt
       broker: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
 {{- end }}
+
+{{/*
+Each config file as it is written. The pods' checksum/config is of this file alone: a process reads it
+only when it starts, while it reads the policy and the inventory again by itself. A restart would take
+those two without the check against the ones in force (spec decision 54 ruling 9).
+*/}}
+{{- define "port49.port49dYaml" -}}
+{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d) -}}
+{{- end }}
+{{- define "port49.brokerYaml" -}}
+{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker) -}}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -89,7 +101,7 @@ metadata:
     {{- include "port49.labels" (dict "root" . "component" "port49d") | nindent 4 }}
 data:
   port49d.yaml: |
-    {{- toYaml (mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d) | nindent 4 }}
+    {{- include "port49.port49dYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
 ---
@@ -101,6 +113,6 @@ metadata:
     {{- include "port49.labels" (dict "root" . "component" "broker") | nindent 4 }}
 data:
   port49-broker.yaml: |
-    {{- toYaml (mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker) | nindent 4 }}
+    {{- include "port49.brokerYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
