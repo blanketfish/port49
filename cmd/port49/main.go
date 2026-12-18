@@ -124,57 +124,80 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return noCommand(args, stderr)
 	}
-	switch args[0] {
-	case "version", "--version":
-		return versionCmd(args[1:], stdout, stderr)
-	case "login":
-		return login(args[1:], stdout, stderr)
-	case "token":
-		return tokenCmd(args[1:], stdout, stderr)
-	case "refresh":
-		return refreshCmd(args[1:], stdout, stderr)
-	case "identity":
-		return identityCmd(args[1:], stdout, stderr)
-	case "workload":
-		return workloadCmd(args[1:], stdout, stderr)
-	case "ssh":
-		return sshCmd(args[1:], stdout, stderr)
-	case "agent":
-		// What login starts; not for typing.
-		return agentMain(args[1:], stderr)
-	case "explain":
-		return explainCmd(args[1:], stdout, stderr)
-	case "policy":
-		return policyCmd(args[1:], stdout, stderr)
-	case "inventory":
-		return inventoryCmd(args[1:], stdout, stderr)
-	case "access":
-		if len(args) > 1 && args[1] == "review" {
-			return accessReview(args[2:], stdout, stderr)
+	if args[0] == "--version" {
+		args = append([]string{"version"}, args[1:]...)
+	}
+	// A command is one word or two, and a word with a space in it is neither.
+	if cmd, ok := commands[args[0]]; ok && !strings.Contains(args[0], " ") {
+		return cmd(args[1:], stdout, stderr)
+	}
+	if len(args) > 1 {
+		if cmd, ok := commands[args[0]+" "+args[1]]; ok {
+			return cmd(args[2:], stdout, stderr)
 		}
-	case "grants":
-		if len(args) > 1 && args[1] == "remove" {
-			return grantsRemove(args[2:], stdout, stderr)
-		}
-	case "platform":
-		return platformCmd(args[1:], stdout, stderr)
-	case "devices":
-		if len(args) > 1 && args[1] == "check-config" {
-			return checkConfig(args[2:], stdout, stderr)
-		}
-		if len(args) > 1 && args[1] == "capabilities" {
-			return devicesCapabilities(args[2:], stdout, stderr)
-		}
-	case "keys":
-		return keysCmd(args[1:], stdout, stderr)
-	case "hwkey":
-		return hwkeyCmd(args[1:], stdout, stderr)
-	case "revoke":
-		return revokeCmd(args[1:], stdout, stderr)
-	case "directory":
-		return directoryCmd(args[1:], stdout, stderr)
 	}
 	return noCommand(args, stderr)
+}
+
+// commands is every command port49 runs, by the words that name it, each given the arguments after
+// them. run dispatches from this table alone, so a test that goes through it misses none.
+var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
+	"version":  versionCmd,
+	"login":    login,
+	"token":    tokenCmd,
+	"refresh":  refreshCmd,
+	"identity": identityCmd,
+	"ssh":      sshCmd,
+	// What login starts; not for typing.
+	"agent":   func(args []string, _, stderr io.Writer) int { return agentMain(args, stderr) },
+	"explain": explainCmd,
+	"revoke":  revokeCmd,
+
+	"workload token":    workloadToken,
+	"workload identity": workloadIdentity,
+
+	"policy test":   policyTest,
+	"policy replay": policyReplay,
+	"policy diff":   policyDiff,
+
+	"inventory diff":   inventoryDiff,
+	"inventory sync":   inventorySync,
+	"inventory export": inventoryExport,
+
+	"access review": accessReview,
+	"grants remove": grantsRemove,
+
+	// The built-in adapters are files, and these print them, with a policy's platforms: blocks laid
+	// over them where one is named (spec §8, "Knowing what is shipped").
+	"platform list": platformList,
+	"platform show": func(args []string, stdout, stderr io.Writer) int {
+		return platformShow(args, stdout, stderr, false)
+	},
+	"platform export": func(args []string, stdout, stderr io.Writer) int {
+		return platformShow(args, stdout, stderr, true)
+	},
+	"platform upgrade": platformUpgrade,
+
+	"devices check-config": checkConfig,
+	"devices capabilities": devicesCapabilities,
+
+	"keys status": keysStatus,
+	"keys show":   keysShow,
+
+	"hwkey setup":  under("setup", hwkeyCmd),
+	"hwkey status": under("status", hwkeyCmd),
+
+	"directory forget":              under("forget", directoryCmd),
+	"directory reset-second-factor": under("reset-second-factor", directoryCmd),
+	"directory unlock":              under("unlock", directoryCmd),
+	"directory import":              under("import", directoryCmd),
+}
+
+// under is the command word of a family whose function takes the word as its first argument.
+func under(word string, family func([]string, io.Writer, io.Writer) int) func([]string, io.Writer, io.Writer) int {
+	return func(args []string, stdout, stderr io.Writer) int {
+		return family(append([]string{word}, args...), stdout, stderr)
+	}
 }
 
 // sessionFlags are what the agent needs to open the session, from the flags
@@ -782,8 +805,11 @@ func agentMain(args []string, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var sf sessionFlags
 	sf.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	if fs.NArg() != 0 {
+		return noWords(fs)
 	}
 	// Before any key is read: no core file or crash report holds it. It runs
 	// on without: the key is a file this user reads already, until plan 9c

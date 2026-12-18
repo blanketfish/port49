@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/version"
 )
 
@@ -77,19 +76,26 @@ func noCommand(args []string, stderr io.Writer) int {
 	asksHelp := func(i int) bool {
 		return i >= len(args) || slices.Contains([]string{"-h", "-help", "--help", "help"}, args[i])
 	}
-	typed := func(n int) string { return printsafe.Line("port49 "+strings.Join(args[:n], " "), 200) }
+	// typed names the first n words when the last could be a command's, and no other word is said back:
+	// it could be a password.
+	typed := func(n int) string {
+		if !cmdhelp.IsName(args[n-1]) {
+			return "such command"
+		}
+		return fmt.Sprintf("command %q", "port49 "+strings.Join(args[:n], " "))
+	}
 	list := all
 	switch {
 	case group != nil && asksHelp(1):
-		fmt.Fprintf(stderr, "%s needs one more word:\n\n", typed(1))
+		fmt.Fprintf(stderr, "port49 %s needs one more word:\n\n", args[0])
 		list = group
 	case group != nil:
-		fmt.Fprintf(stderr, "port49: there is no command %q. These start with %s:\n\n", typed(2), typed(1))
+		fmt.Fprintf(stderr, "port49: there is no %s. These start with port49 %s:\n\n", typed(2), args[0])
 		list = group
 	case asksHelp(0):
 		fmt.Fprint(stderr, "port49 signs you in, connects you to devices, and checks policies and inventories.\n\n")
 	default:
-		fmt.Fprintf(stderr, "port49: there is no command %q. These are the commands:\n\n", typed(1))
+		fmt.Fprintf(stderr, "port49: there is no %s. These are the commands:\n\n", typed(1))
 	}
 	cmdhelp.List(stderr, list)
 	fmt.Fprint(stderr, "\nFor a command's flags and an example, run: port49 COMMAND --help\n")

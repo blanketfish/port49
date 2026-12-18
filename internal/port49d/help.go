@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // helpFor is the words of the command name's --help, from the tables in commands.go. A program's own
@@ -49,10 +48,14 @@ func parseAll(fs *flag.FlagSet, args []string) bool {
 // unexpectedWord refuses a word where bin takes none, and is exit 2. A command after a flag is the
 // likely slip: the flags before it would otherwise start the server.
 func unexpectedWord(bin, word string, commands []string, w io.Writer) int {
-	if slices.Contains(commands, word) {
+	switch {
+	case slices.Contains(commands, word):
 		fmt.Fprintf(w, "%s: the command comes before the flags. Run %s %s --help to see how to type it\n", bin, bin, word)
-	} else {
-		fmt.Fprintf(w, "%s: there is no command %q. Run %s --help to see the commands\n", bin, printsafe.Line(word, 80), bin)
+	case cmdhelp.IsName(word):
+		fmt.Fprintf(w, "%s: there is no command %q. Run %s --help to see the commands\n", bin, word, bin)
+	default:
+		// It could be a password, so it is not said back.
+		fmt.Fprintf(w, "%s: there is no such command. Run %s --help to see the commands\n", bin, bin)
 	}
 	return 2
 }

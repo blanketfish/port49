@@ -222,7 +222,7 @@ func TestForgetIssuerRemovesTheRecord(t *testing.T) {
 		!strings.Contains(so.String(), "no issuing CA record to remove") {
 		t.Fatalf("forget again: %d %q %q", code, so.String(), se.String())
 	}
-	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), `port49-broker forget-issuer: unexpected word "extra"`) {
+	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), "port49-broker forget-issuer: it takes flags and no other words") {
 		t.Fatalf("usage: %d %q", code, se.String())
 	}
 	cfg2 := f.copyBroker(t)

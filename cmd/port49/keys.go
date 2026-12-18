@@ -17,20 +17,6 @@ import (
 // fix it.
 var keysNow = time.Now
 
-// keysCmd is `port49 keys` (spec §12): status and show read files and the
-// log offline.
-func keysCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
-		switch args[0] {
-		case "status":
-			return keysStatus(args[1:], stdout, stderr)
-		case "show":
-			return keysShow(args[1:], stdout, stderr)
-		}
-	}
-	return noCommand(append([]string{"keys"}, args...), stderr)
-}
-
 // statusKeys is each key's versions in the roles they hold at now.
 func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
 	var out []keystatus.Key

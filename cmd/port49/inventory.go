@@ -24,19 +24,6 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
-func inventoryCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 && args[0] == "diff" {
-		return inventoryDiff(args[1:], stdout, stderr)
-	}
-	if len(args) > 0 && args[0] == "sync" {
-		return inventorySync(args[1:], stdout, stderr)
-	}
-	if len(args) > 0 && args[0] == "export" {
-		return inventoryExport(args[1:], stdout, stderr)
-	}
-	return noCommand(append([]string{"inventory"}, args...), stderr)
-}
-
 // inventoryDiff is `port49 inventory diff` (spec §10, §12): what a change to
 // the inventory does to the bundle — devices, addresses, keys, admission and
 // scope membership, the security lines marked `!` as port49d writes them

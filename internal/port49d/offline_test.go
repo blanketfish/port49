@@ -40,7 +40,7 @@ func TestAnOfflineRevokeRefusesWhatItCannotRun(t *testing.T) {
 		{[]string{"--offline", "--config", "/nonexistent"}, 2, "name --principal, or --cert-issuer and --cert-serial"},
 		{[]string{"--offline", "--config", "/nonexistent", "--principal", "user:a@example.com", "--cert-serial", "1"},
 			2, "name --principal, or --cert-issuer and --cert-serial"},
-		{[]string{"--offline", "--config", "/nonexistent", "extra"}, 2, `port49-broker revoke: unexpected word "extra"`},
+		{[]string{"--offline", "--config", "/nonexistent", "extra"}, 2, "port49-broker revoke: it takes flags and no other words"},
 		{[]string{"--offline", "--config", filepath.Join(t.TempDir(), "absent.yaml"), "--principal",
 			"user:a@example.com"}, 1, "with no broker host, write the mark as etcd's root under rv/"},
 	} {

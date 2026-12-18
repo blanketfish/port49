@@ -15,13 +15,16 @@ func TestParseSaysWhatIsWrongInTwoLines(t *testing.T) {
 		{[]string{"--ttl", "2m", "core"}, ""},
 		{[]string{"--nope"}, "there is no flag --nope"},
 		{[]string{"-n"}, "there is no flag -n"},
-		{[]string{"--no\x1b[2Jpe"}, "there is no flag --no?[2Jpe"},
+		{[]string{"--token=x"}, "there is no flag --token"},
+		{[]string{"--no\x1b[2Jpe"}, "there is no such flag"},
+		{[]string{"--Pw4x"}, "there is no such flag"},
+		{[]string{"--abcdefghijklmnopqrstuvwxyz"}, "there is no such flag"}, // 26 letters
 		{[]string{"--ttl"}, "--ttl needs a value after it"},
-		{[]string{"---ttl"}, `"---ttl" is not a flag`},
-		{[]string{"--ttl", "soon"}, `--ttl can't be "soon": write a length of time, such as 90s, 2m or 24h`},
-		{[]string{"--line", "a\"b"}, `--line can't be "a"b": write a whole number`},
-		{[]string{"--json=maybe"}, `--json can't be "maybe": write the flag alone, with no value`},
-		{[]string{"--key", "x"}, `--key can't be "x": it is not a key`},
+		{[]string{"---ttl"}, "a flag starts with one or two dashes and then its name"},
+		{[]string{"--ttl", "soon"}, "--ttl can't take that value: write a length of time, such as 90s, 2m or 24h"},
+		{[]string{"--line", "a\"b\n"}, "--line can't take that value: write a whole number"},
+		{[]string{"--json=maybe"}, "--json can't take that value: write the flag alone, with no value"},
+		{[]string{"--key", "x"}, "--key can't take that value"},
 	} {
 		var b bytes.Buffer
 		fs := flag.NewFlagSet("port49 do", flag.ContinueOnError)
@@ -54,7 +57,7 @@ func TestExtraAndMissing(t *testing.T) {
 	if got := Missing(fs, "policy", "inventory", "out"); got != "it needs --policy, --inventory and --out" {
 		t.Error(got)
 	}
-	if err := fs.Parse([]string{"--policy", "p", "--out", "o", "core", "--json", "edge"}); err != nil {
+	if err := fs.Parse([]string{"--policy", "p", "--out", "o", "core", "--inventory=i", "--nope", "-", ""}); err != nil {
 		t.Fatal(err)
 	}
 	if got := Missing(fs, "policy", "inventory", "out"); got != "it needs --inventory" {
@@ -63,13 +66,15 @@ func TestExtraAndMissing(t *testing.T) {
 	if got := Missing(fs, "policy", "out"); got != "" {
 		t.Error(got)
 	}
-	if got := Extra(fs, 1); got != `flags come first: put --json before "core"` {
-		t.Error(got)
-	}
-	if got := Extra(fs, 0); got != `unexpected word "core"` {
-		t.Error(got)
-	}
-	if got := Extra(fs, 2); got != `unexpected word "edge"` {
-		t.Error(got)
+	for n, want := range []string{
+		"it takes flags and no other words",
+		"flags come first: put --inventory before the other words",
+		"too many words after the flags: it takes 2, and you gave 5", // --nope is no flag of its
+		"too many words after the flags: it takes 3, and you gave 5", // a dash alone
+		"too many words after the flags: it takes 4, and you gave 5", // an empty word
+	} {
+		if got := Extra(fs, n); got != want {
+			t.Errorf("after %d words: %q, want %q", n, got, want)
+		}
 	}
 }

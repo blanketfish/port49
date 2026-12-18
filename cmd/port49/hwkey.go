@@ -82,8 +82,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--json is for port49 hwkey status")
 	}
 	if _, ok := hwkeysetup.SlotIDs[*sessionSlot]; !ok || *sessionSlot == "9c" {
-		fmt.Fprintf(stderr, "port49: --session-slot %q: use 9a, or 9e where a site keeps the session key\n", *sessionSlot)
-		return 2
+		return cmdhelp.Wrong(fs, "--session-slot must be 9a, or 9e if your site keeps the key you sign in with there")
 	}
 	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot}
 

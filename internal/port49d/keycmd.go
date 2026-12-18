@@ -19,7 +19,6 @@ import (
 	"syscall"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 const (
@@ -131,18 +130,21 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 	if len(args) == 0 {
 		return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
 	}
-	switch args[0] {
-	case "sealing":
-		return k.sealing(args[1:])
-	case "device":
-		return k.device(args[1:])
-	case "inventory":
-		return k.inventory(args[1:])
-	case "-h", "-help", "--help":
+	if makeKey, ok := keyCommands[args[0]]; ok {
+		return makeKey(k, args[1:])
+	}
+	if slices.Contains([]string{"-h", "-help", "--help"}, args[0]) {
 		fs.Usage()
 		return 2
 	}
-	return cmdhelp.Wrong(fs, "there is no %q; say sealing, device or inventory", "port49d key "+printsafe.Line(args[0], 80))
+	return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
+}
+
+// keyCommands is every command `port49d key` runs, by name.
+var keyCommands = map[string]func(k keyRun, args []string) int{
+	"sealing":   keyRun.sealing,
+	"device":    keyRun.device,
+	"inventory": keyRun.inventory,
 }
 
 type keyRun struct {
@@ -151,10 +153,10 @@ type keyRun struct {
 	env      keyEnv
 }
 
-// badName refuses a name keyNameRe does not take; what is the flag or the word it came from.
-func badName(fs *flag.FlagSet, what, name string) int {
-	return cmdhelp.Wrong(fs, "%s can't be %q: use letters, digits, - _ and . (not first), up to 128 characters", what,
-		printsafe.Line(name, 200))
+// badName refuses a name keyNameRe does not take, and doesn't say it back; what is the flag or the word
+// it came from.
+func badName(fs *flag.FlagSet, what string) int {
+	return cmdhelp.Wrong(fs, "%s can have letters, digits, - _ and . (not first), up to 128 characters", what)
 }
 
 func (k keyRun) fail(format string, a ...any) int {
@@ -397,7 +399,7 @@ func (k keyRun) sealing(args []string) int {
 	suffix := ""
 	if given["id"] {
 		if !keyNameRe.MatchString(*id) {
-			return badName(fs, "--id", *id)
+			return badName(fs, "--id")
 		}
 		suffix = "-" + *id
 	}
@@ -533,7 +535,7 @@ func (k keyRun) device(args []string) int {
 	}
 	switch {
 	case name != "" && fs.NArg() != 0:
-		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0))
+		return cmdhelp.Wrong(fs, "it takes one name")
 	case name == "" && fs.NArg() > 1:
 		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	case name == "" && fs.NArg() == 0:
@@ -542,7 +544,7 @@ func (k keyRun) device(args []string) int {
 		name = fs.Arg(0)
 	}
 	if !keyNameRe.MatchString(name) {
-		return badName(fs, "the name", name)
+		return badName(fs, "a name")
 	}
 	d, code := k.checkDir("--dir", *dir)
 	if code != 0 {

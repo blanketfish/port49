@@ -41,11 +41,20 @@ import (
 
 const prefix = "port49-inventory: "
 
+// subcommands is every command port49-inventory runs beside the service itself, by name.
+var subcommands = map[string]func(args []string) int{
+	// It loads no config and starts nothing; every path exits 0 or 1.
+	"healthcheck": func(args []string) int {
+		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args, os.Stderr)
+	},
+}
+
 func main() {
 	args := os.Args[1:]
-	// healthcheck loads no config and starts nothing; every path exits 0 or 1.
-	if len(args) > 0 && args[0] == "healthcheck" {
-		os.Exit(healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args[1:], os.Stderr))
+	if len(args) > 0 {
+		if cmd, ok := subcommands[args[0]]; ok {
+			os.Exit(cmd(args[1:]))
+		}
 	}
 	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The config file.")
 	showVersion := flag.Bool("version", false, "Print the version and exit.")
@@ -57,8 +66,8 @@ func main() {
 		os.Exit(2)
 	}
 	if flag.NArg() != 0 {
-		if flag.Arg(0) == "healthcheck" {
-			os.Exit(cmdhelp.Wrong(flag.CommandLine, "put healthcheck first, before the flags"))
+		if _, ok := subcommands[flag.Arg(0)]; ok {
+			os.Exit(cmdhelp.Wrong(flag.CommandLine, "put %s first, before the flags", flag.Arg(0)))
 		}
 		os.Exit(cmdhelp.Wrong(flag.CommandLine, "%s", cmdhelp.Extra(flag.CommandLine, 0)))
 	}

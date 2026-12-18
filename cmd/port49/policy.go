@@ -147,22 +147,6 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// policyCmd runs `port49 policy SUBCOMMAND`.
-func policyCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		return noCommand([]string{"policy"}, stderr)
-	}
-	switch args[0] {
-	case "test":
-		return policyTest(args[1:], stdout, stderr)
-	case "replay":
-		return policyReplay(args[1:], stdout, stderr)
-	case "diff":
-		return policyDiff(args[1:], stdout, stderr)
-	}
-	return noCommand(append([]string{"policy"}, args...), stderr)
-}
-
 // policyTest is the CI gate (spec §11, §12): it loads the policy against the
 // inventory — every load-time check is a failure here — prints what CI must
 // report, the shadowed-deny report, then runs the file's tests. It exits 1 if

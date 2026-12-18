@@ -22,26 +22,6 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
-// platformCmd runs `port49 platform SUBCOMMAND` (spec §8, "Knowing what is
-// shipped"): the built-in adapters are files, and these print them, with a
-// policy's `platforms:` blocks laid over them where one is named.
-func platformCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		return noCommand([]string{"platform"}, stderr)
-	}
-	switch args[0] {
-	case "list":
-		return platformList(args[1:], stdout, stderr)
-	case "show":
-		return platformShow(args[1:], stdout, stderr, false)
-	case "export":
-		return platformShow(args[1:], stdout, stderr, true)
-	case "upgrade":
-		return platformUpgrade(args[1:], stdout, stderr)
-	}
-	return noCommand(append([]string{"platform"}, args...), stderr)
-}
-
 // adapters are the platforms a platform command reads: a built-in set, or,
 // with --policy and --inventory, the policy's set with its blocks over it.
 type adapters struct {
@@ -75,8 +55,7 @@ func (a *adapters) load() (*policy.Policy, map[string]platform.Dialect, error) {
 		}
 		set, ok := platform.Set(a.set)
 		if !ok {
-			return nil, nil, fmt.Errorf("--set %s is not a set this binary ships; it ships %s", a.set,
-				strings.Join(platform.Sets(), ", "))
+			return nil, nil, fmt.Errorf("--set must be a version this port49 has: %s", strings.Join(platform.Sets(), ", "))
 		}
 		return nil, set, nil
 	}
@@ -297,6 +276,11 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	}
 	if fs.NArg() != 0 {
 		return noWords(fs)
+	}
+	if _, ok := platform.Set(*to); !ok {
+		fmt.Fprintf(stderr, "port49 platform upgrade: --to must be a version this port49 has: %s; nothing was written\n",
+			strings.Join(platform.Sets(), ", "))
+		return 1
 	}
 	// The report goes to CI logs as policy diff's does: every quoted value is
 	// redacted, by the policy's patterns once it loads (spec §5.8; final

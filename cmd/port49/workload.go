@@ -49,21 +49,6 @@ var errWorkloadUsage = errors.New("--broker and --broker-ca are required, with -
 var errNotBoth = errors.New("a workload presents a certificate or a token file, not both (and a touch key is " +
 	"bound to a certificate's key)")
 
-// workloadCmd is `port49 workload`: a workload's own commands, with no agent
-// (design §17; plan 8).
-func workloadCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		return noCommand([]string{"workload"}, stderr)
-	}
-	switch args[0] {
-	case "token":
-		return workloadToken(args[1:], stdout, stderr)
-	case "identity":
-		return workloadIdentity(args[1:], stdout, stderr)
-	}
-	return noCommand(append([]string{"workload"}, args...), stderr)
-}
-
 // workloadFlags are a workload's broker and certificate files.
 type workloadFlags struct {
 	broker, brokerCA, cert, key string
@@ -182,7 +167,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case *format != "tsv" && *format != "json":
-		return cmdhelp.Wrong(fs, "--format can't be %q: write tsv or json", printsafe.Line(*format, 80))
+		return cmdhelp.Wrong(fs, "--format must be tsv or json")
 	case len(devices) == 0 && *scope == "" && *devicesFile != "":
 		return cmdhelp.Wrong(fs, "--devices-file names no device")
 	case len(devices) == 0 && *scope == "":
