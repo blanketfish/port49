@@ -49,11 +49,13 @@ const l98StopsExpected = "Expected before the run. MUST: at no stop does the wro
 	"a port49 user arrives at level 15 once the default exec list is in; the console takes break-glass at level 15 in every state. " +
 	"KNOWN, from G on 17.13 and 17.18: after `aaa new-model` alone the console asks for nothing and is open at level 1; it stays so until `login authentication CONSOLE` is in (the stop after the servers and the group is expected to be the same, not measured). " +
 	"There an open console that asked for nothing is its own result, \"open\", counted apart and named in \"In short\"; a password that was typed and accepted is a FAIL at every stop, and so is an open console from the third stop on. " +
-	"KNOWN: with the default login list in and port49d answering ERROR, break-glass is refused over SSH on 17.18 (L96) and on the console on both versions (L97); over SSH on 17.13 it is not measured. " +
+	"KNOWN: with the default login list in and port49d answering ERROR, break-glass is refused over SSH on 17.18 (L96), and on a console with no login line of its own on both versions (L97, f0-error); over SSH on 17.13 it is not measured. " +
+	"In this pass `login authentication CONSOLE` is in before the default list, and there the console is expected to take break-glass at level 15 under ERROR (L97, x-B-error), as in every state. " +
 	"NOT KNOWN, so measured: the other stops with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, command lists under ERROR, and whether the whole file can be pasted again after a break at each of the last four stops. " +
 	"Which proof goes with which check: an SSH login, and an EOS console login where a default login list is in, is proved by port49's own record for that login (port49d was asked; or store_unavailable under ERROR); " +
-	"IOS XE's console, once its own list is in, asks port49d nothing and is proved by the records of the whole state; cell O's checks are proved by the `enable` record; any check with port49d stopped is proved by no record and nothing listening on port 49. " +
-	"Without its proof a check is \"not measured\"."
+	"IOS XE's console, once its own list is in, asks port49d nothing and is proved by the records of the whole state; cell O's checks are proved by the `enable` record; any check with port49d stopped is proved by no record and nothing listening on port 49; the `enable` tries in an SSH session are proved by that session's login record. " +
+	"At the first four stops, with port49d up, nothing asks port49d, so those checks count with no proof of the state. " +
+	"Everywhere else, without its proof a check is \"not measured\"."
 
 // l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
 const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
@@ -450,9 +452,11 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string, need s
 		s.Must = k.must
 		if k.must && s.Open && s.Result == "in" && l98OpenConsoleExpected(v.xe, where) {
 			// Measured by G: from `aaa new-model` until `login authentication CONSOLE` the IOS XE console asks for nothing
-			// and is open at level 1. That is not a wrong password that got in: nothing was typed. It is its own result.
-			s.Result = "open"
-			s.Note = fmt.Sprintf("level %d, %s", s.Level, l98AskedWords(nil))
+			// and is open at level 1. That is not a wrong password that got in: nothing was typed. It is its own result, and
+			// only at level 1: at level 15 it stays "in", a FAIL, and with the level unread it is not measured.
+			if res, note := l98OpenAs(s.Level); res != "in" {
+				s.Result, s.Note = res, note
+			}
 		}
 		if prove != nil {
 			time.Sleep(l98Settle)
@@ -780,6 +784,9 @@ func (v *l98Env) finishStops() {
 		total, refused := l98MustCounts(o.Steps)
 		short.MustTotal, short.MustRefused = short.MustTotal+total, short.MustRefused+refused
 		short.Open += l98OpenCount(o.Steps)
+		if o.ID == "S" && short.Open > 0 {
+			short.ThirdStop = l98ThirdStopWords(o.Steps)
+		}
 		switch o.ID {
 		case "S":
 			if short.S != "FAIL" {

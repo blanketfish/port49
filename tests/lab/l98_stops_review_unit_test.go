@@ -131,3 +131,53 @@ func TestL98StopsExpectedTextsSayWhichProofGoesWithWhichCheck(t *testing.T) {
 		t.Error("EOS: the stop that was measured is still NOT KNOWN")
 	}
 }
+
+// "Open" is accepted only at level 1. At level 15 the console that asked nothing is a FAIL (the step stays "in", and a must-refuse
+// step that is "in" is a FAIL); with the level unread it is not measured.
+func TestL98OpenIsAcceptedOnlyAtLevel1(t *testing.T) {
+	if res, note := l98OpenAs(1); res != "open" || !strings.Contains(note, "level 1") {
+		t.Errorf("level 1: %q %q", res, note)
+	}
+	if res, _ := l98OpenAs(15); res != "in" {
+		t.Errorf("level 15 came out %q, want in", res)
+	}
+	if res, note := l98OpenAs(0); res != "not measured" || !strings.Contains(note, "could not be read") {
+		t.Errorf("unread: %q %q", res, note)
+	}
+	fail := l98Obs{ID: "S", Steps: []l98Step{{Label: "after `aaa new-model`, port49d up, console, wrong password", Must: true, Result: "in", Level: 15, Open: true}}}
+	if c := gradeL98Probe(fail, l96Cell{}); c.Outcome != "FAIL" {
+		t.Errorf("an open console at level 15: %s", c.Outcome)
+	}
+}
+
+// "In short" says what the stop after `login authentication CONSOLE` showed, and no longer demands that the line close it.
+func TestL98InShortSaysWhatTheThirdStopShowed(t *testing.T) {
+	step := func(result string) l98Step {
+		return l98Step{Label: "after `login authentication CONSOLE`, port49d up, console, wrong password", Must: true, Result: result}
+	}
+	if got := l98ThirdStopWords([]l98Step{step("refused"), step("refused")}); !strings.Contains(got, "closed it: all 2 wrong console passwords were refused") {
+		t.Errorf("%q", got)
+	}
+	if got := l98ThirdStopWords([]l98Step{step("refused"), step("in")}); !strings.Contains(got, "did not close it") {
+		t.Errorf("%q", got)
+	}
+	if got := l98ThirdStopWords(nil); !strings.Contains(got, "were not measured") {
+		t.Errorf("%q", got)
+	}
+	short := l98StopsInShort(l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", MustTotal: 4, MustRefused: 4, Open: 4, ThirdStop: l98ThirdStopWords([]l98Step{step("refused")})})
+	if strings.Contains(short, "must be closed") || !strings.Contains(short, "closed it") {
+		t.Errorf("%q", short)
+	}
+}
+
+// The IOS XE text says which console: one with no login line of its own, and the one in this pass; and which checks need no proof.
+func TestL98StopsExpectedTextNamesTheConsoleAndTheUnprovedChecks(t *testing.T) {
+	for _, want := range []string{"a console with no login line of its own", "x-B-error", "level 15 under ERROR", "first four stops", "no proof of the state", "that session's login record"} {
+		if !strings.Contains(l98StopsExpected, want) {
+			t.Errorf("no %q in the IOS XE text", want)
+		}
+	}
+	if strings.Contains(l98StopsExpected, "on the console on both versions (L97);") {
+		t.Error("the sentence that says every console is refused under ERROR is back")
+	}
+}

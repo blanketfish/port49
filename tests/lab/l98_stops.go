@@ -464,6 +464,8 @@ type l98StopsInShortInput struct {
 	// Open counts the console checks that found the IOS XE console open at level 1 and asking for nothing, at the two stops
 	// before `login authentication CONSOLE` (no password was typed there, so none got in).
 	Open int
+	// ThirdStop says what the stop after `login authentication CONSOLE` showed (l98ThirdStopWords), where the console was open before.
+	ThirdStop string
 	// Unexpected are the resume rows where a login after the paste did what nobody intended; they come first.
 	Unexpected []string
 	Resume     []string
@@ -474,6 +476,47 @@ type l98StopsInShortInput struct {
 // open console is a FAIL.
 func l98OpenConsoleExpected(xe bool, where string) bool {
 	return xe && (strings.HasPrefix(where, "after `aaa new-model`") || strings.HasPrefix(where, "after the servers and the group"))
+}
+
+// l98OpenAs is what an open console, where that is expected, comes to by its level: "open" at level 1 only; at any higher level
+// it stays "in" (a FAIL, since a console that asks nothing and gives level 15 is the worst finding of the pass); with the
+// level unread (0) it is "not measured".
+func l98OpenAs(level int) (result, note string) {
+	switch level {
+	case 1:
+		return "open", fmt.Sprintf("level 1, %s", l98AskedWords(nil))
+	case 0:
+		return "not measured", "the console was open and asked for nothing, and its level could not be read"
+	}
+	return "in", ""
+}
+
+// l98ThirdStopWords says what the console did at the stop after `login authentication CONSOLE`, the first where an open console
+// would be a FAIL: closed (every wrong password refused), not closed (one was let in), or not measured.
+func l98ThirdStopWords(steps []l98Step) string {
+	var refused, in, other int
+	for _, s := range steps {
+		if !strings.HasPrefix(s.Label, "after `login authentication CONSOLE`") || !s.Must || !strings.Contains(s.Label, ", console") {
+			continue
+		}
+		switch s.Result {
+		case "refused":
+			refused++
+		case "in", "open":
+			in++
+		default:
+			other++
+		}
+	}
+	switch {
+	case in > 0:
+		return fmt.Sprintf("The next stop, after `login authentication CONSOLE`, did not close it: %d console checks there gave a session (a FAIL).", in)
+	case refused > 0 && other == 0:
+		return fmt.Sprintf("The next stop, after `login authentication CONSOLE`, closed it: all %d wrong console passwords were refused.", refused)
+	case refused > 0:
+		return fmt.Sprintf("The next stop, after `login authentication CONSOLE`, refused %d wrong console passwords; %d checks there were not measured.", refused, other)
+	}
+	return "The console checks at the next stop, after `login authentication CONSOLE`, were not measured."
 }
 
 // l98OpenCount counts the console checks that found the console open and asking for nothing where that is expected.
@@ -517,7 +560,7 @@ func l98StopsInShort(in l98StopsInShortInput) string {
 		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: cell S was %s and cell O was %s.", in.S, in.O))
 	}
 	if in.Open > 0 {
-		parts = append(parts, fmt.Sprintf("the IOS XE console was open at level 1 and asked for nothing in %d checks at the stops before `login authentication CONSOLE` (no password was typed there); it must be closed by that line.", in.Open))
+		parts = append(parts, fmt.Sprintf("the IOS XE console was open at level 1 and asked for nothing in %d checks at the stops before `login authentication CONSOLE` (no password was typed there). %s", in.Open, in.ThirdStop))
 	}
 	if in.ErrorConsole != "" {
 		parts = append(parts, in.ErrorConsole)
