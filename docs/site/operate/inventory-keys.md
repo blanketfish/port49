@@ -59,8 +59,17 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
 === "systemd"
 
-    1. On the service's host, make the key. The command refuses a directory that already has one. If `signing-2` is there from
-       the last time, take `signing-3` in all steps:
+    1. On the service's host, make the key. The command refuses a directory that already has one. If `signing-2` exists from
+       the last time, its key is the old one now. Then use other names in all steps:
+
+        | The steps say | Use |
+        |---|---|
+        | `/etc/port49-inventory/signing-2` | `/etc/port49-inventory/signing-3` |
+        | `/etc/port49/inventory-signing-2.pub` | `/etc/port49/inventory-signing-3.pub` |
+        | `/etc/port49-inventory/signing` | `/etc/port49-inventory/signing-2` |
+        | `/etc/port49/inventory-signing.pub` | `/etc/port49/inventory-signing-2.pub` |
+
+        If `signing-3` exists too, count on in the same way: the old key is the one with the highest number.
 
         ```sh
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
