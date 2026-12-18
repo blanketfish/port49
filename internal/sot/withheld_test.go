@@ -381,3 +381,29 @@ func TestADeviceLeftOutNeedsNoLocation(t *testing.T) {
 		}
 	}
 }
+
+// A device is added between the two whole reads, with a field that nobody checked: it stays out for now. Published without the field, it
+// would fail every later sync.
+func TestADeviceAddedBetweenTheReadsStaysOut(t *testing.T) {
+	src, s, _ := source(t, "netbox-4", 5, "graphql", activeOnly)
+	src.PublishedAnywhere(published(3), true)
+	src.LastPublished(published(3))
+	s.View.Hidden = hides("platform", 2) // a published one, so the list is read again
+	s.Status = map[int]string{5: "planned"}
+	lists := 0
+	s.View.Before = func(r sottest.Request) {
+		if strings.Contains(r.Query, "device_list") {
+			if lists++; lists == 2 {
+				s.View.Hidden, s.Status = hides("platform", 5), nil
+			}
+		}
+	}
+	out := leftOut(t, "added", src, 4)
+	if namesIn(out) != "leaf-005:platform" || !strings.Contains(out[0].Cause, "added or changed while port49 was reading") {
+		t.Errorf("%+v", out)
+	}
+	// The next sync checks it.
+	if out = leftOut(t, "next", src, 4); namesIn(out) != "leaf-005:platform" || out[0].Cause != "" {
+		t.Errorf("%+v", out)
+	}
+}

@@ -271,6 +271,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 		}
 	}
 	out := newWithheld()
+	first := raws
 	var left []hiddenField
 	if fields := make([]hiddenField, 0, len(doubts)); len(doubts) > 0 && len(found) == 0 && !slices.ContainsFunc(doubts, func(d doubt) bool { return d.unsure }) {
 		for _, d := range doubts {
@@ -283,7 +284,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 	}
 	if len(doubts) > 0 {
 		// Someone may have filled the field in between the two answers, so GraphQL is read once more, and that read
-		// is the one published. What is empty only in it waits for the next sync.
+		// is the one published. A new device that is empty only in it stays out until the next sync.
 		if raws, err = s.graphql(ctx, p, sel); err != nil {
 			return nil, nil, err
 		}
@@ -327,6 +328,18 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 			}
 		}
 	}
+	if len(doubts) > 0 {
+		before := byKey(first)
+		for _, w := range uses {
+			late := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool {
+				was := before[keyOf(raw, "id")]
+				return broken[w.label] != nil || was != nil && w.none(p, was)
+			})
+			if err := s.leaveUnchecked(p, w, late, errLate, out); err != nil && len(found) == 0 {
+				return nil, nil, err
+			}
+		}
+	}
 	if f, err := s.interfaces(ctx, p, raws); err != nil && len(found) == 0 {
 		return nil, nil, err
 	} else if f != nil {
@@ -337,6 +350,10 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 	}
 	return raws, out, nil
 }
+
+// errLate is why a device that is empty only in the second read couldn't be checked: if it were published, a field that the token can't
+// see would fail every later sync.
+var errLate = errors.New("it was added or changed while port49 was reading")
 
 // noSuchTag is a tag of filter.tags that the source refuses to filter by, because it doesn't have it. Nautobot 2 and 3 answer
 // a tag made for other objects with an empty list (limits/nautobot-2). elsewhere is what isn't recorded of the other releases:
