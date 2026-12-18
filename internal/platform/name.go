@@ -73,9 +73,21 @@ func HideSecrets(s string) string {
 	if oneWord(s) {
 		return s // every record's device and platform come here
 	}
-	shown, _ := redactValueBy(nameWords, AllRedactions(), s)
+	shown, _ := redactValueBy(nameWords, append(AllRedactions(), shortForms...), s)
 	return shown
 }
+
+// shortForms are what people write before a secret and no device's command
+// does, so they are read in a name alone. Each counts whole: the start of one
+// is an ordinary word, `API` or `Bear`. `pw` is left out: `PW 100 to core2` is
+// a pseudowire.
+var shortForms = func() []Redaction {
+	var out []Redaction
+	for _, w := range []string{"passwd", "pwd", "psk", "apikey", "api_key", "api-key", "auth-key", "bearer"} {
+		out = append(out, Redaction{Match: []string{"**"}, After: w, whole: true})
+	}
+	return out
+}()
 
 // FileSecrets is the text of the files a process runs from that holds a
 // secret: a line that prints such a value hides it, quoted or not. Its zero
