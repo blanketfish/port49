@@ -210,4 +210,8 @@ Restart only one host, or one etcd member, at a time:
    `/etc/port49/etcd/ca.pem` on every port49 host. Restart etcd's members, then port49-inventory, port49d and the broker.
 2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
    they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
+
+    Replace the certificate of etcd's `root` user too. The [daily snapshots](backup-and-restore.md) use it, and after step 3 they would
+    fail without a word in port49's logs. If they run on a host that isn't an etcd member, the file in its `ETCDCTL_CACERT` needs both CAs in
+    step 1 and loses the old one in step 3.
 3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.
