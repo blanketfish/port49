@@ -1,9 +1,11 @@
 package sottest
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -121,6 +123,24 @@ func identifiers(query string) []string {
 // New replays stack with n devices.
 func New(t testing.TB, stack string, n int) *Server {
 	t.Helper()
+	s := load(t, stack, n)
+	srv, ca := TLS(t, http.HandlerFunc(s.serve))
+	s.URL, s.CAFile = srv.URL, ca
+	return s
+}
+
+// NewOn is New on l with cert, for a service in a container or under systemd, which reaches it at another address than
+// 127.0.0.1. CAFile stays "": whoever issued cert has the CA.
+func NewOn(t testing.TB, stack string, n int, l net.Listener, cert tls.Certificate) *Server {
+	t.Helper()
+	s := load(t, stack, n)
+	s.URL = serveTLS(t, http.HandlerFunc(s.serve), l, cert).URL
+	return s
+}
+
+// load is stack with n devices, not served yet.
+func load(t testing.TB, stack string, n int) *Server {
+	t.Helper()
 	dir := filepath.Join(fixtures(), stack)
 	s := &Server{Stack: stack, product: strings.SplitN(stack, "-", 2)[0], n: n, top: n, recorded: map[string]bool{},
 		unrecorded: map[string]bool{}, list: "device_list", gqlPath: "/graphql/"}
@@ -185,8 +205,6 @@ func New(t testing.TB, stack string, n int) *Server {
 	if p := filepath.Join(dir, "rest-device-depth1.json"); exists(p) {
 		s.restDev = firstResult(t, p)
 	}
-	srv, ca := TLS(t, http.HandlerFunc(s.serve))
-	s.URL, s.CAFile = srv.URL, ca
 	return s
 }
 
