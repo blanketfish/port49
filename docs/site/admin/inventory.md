@@ -197,6 +197,55 @@ Restart the service after you change its configuration.
 Custom fields decide access here, so limit who can edit them
 ([Who may write the inventory](#who-may-write-the-inventory)).
 
+#### TLS for synced devices {#synced-transport}
+
+Synced devices use a shared key unless you say otherwise. To move a fleet to [TLS](../operate/tls.md) one device at a
+time:
+
+1. In NetBox or Nautobot, make a **text** custom field on devices, such as `tacacs_transport`. Leave it empty.
+   port49 has not been tested with a selection field.
+2. Name it in the source, and restart `port49-inventory`:
+
+    ```yaml
+        transport_field: custom_fields.tacacs_transport
+    ```
+
+3. When a device is [ready for TLS](../operate/tls.md#migrating-a-device-from-tcp-to-tls), write `tls` in its field.
+   Every device with an empty field stays on its shared key.
+4. When nearly all have moved, add `transport: tls` to the source. Empty then means TLS. First write `tcp` on each device
+   that must keep its shared key, because this moves every device with an empty field at once.
+
+A fleet that is all on TLS needs only `transport: tls`, with no custom field.
+
+**What port49 does with the field**
+
+| The field says | The device |
+|---|---|
+| `tls` or `tcp`, in lower case | uses that |
+| nothing | uses the source's `transport`, which is `tcp` unless you set it |
+| nothing, but the device was on TLS and the source's `transport` is `tcp` | is refused until you write `tls` or `tcp` |
+| anything else | is refused until you write `tls` or `tcp` |
+
+Emptying the field never moves a device off TLS, since that would replace its certificate with a shared key. While a
+device is refused, its logins through port49 fail. The service's log and port49d's name the device and what to write. If
+the field is emptied or deleted on more devices than
+[`max_removed_percent`](#the-removal-bound-max_removed_percent) allows, the sync is refused and they all keep working.
+
+!!! warning "When an empty field can still move a device off TLS"
+    port49 compares with the last inventory it published, so it can't tell that a device was on TLS in these cases:
+
+    - **The service lost its state,** both `state_dir` and `mirror_dir`. port49d still has the old inventory, so it
+      records `transport_changed` and its [alert](../reference/alerts.md#port49_inventory_transport_changed) fires.
+    - **You renamed the device and emptied its field.** port49d sees a new device at an old address, so the
+      [address moved](../reference/alerts.md#port49_inventory_address_moved) alert pages, and nothing says
+      `transport_changed`.
+    - **The device left the inventory and came back** with an empty field.
+    - **You removed `transport_field` or changed `transport` in the configuration.** That applies to every device it
+      affects at once, and `max_removed_percent` doesn't count it.
+
+    A field that says `tls` is safe in the first three cases, so write it on every TLS device while the source's
+    `transport` is `tcp`.
+
 ### Making the signing key
 
 Make the signing key once, on the service's host: `port49d key inventory --dir /etc/port49-inventory`. It writes

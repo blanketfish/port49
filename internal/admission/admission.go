@@ -22,6 +22,11 @@ import (
 const (
 	TransportTCP = "tcp" // RFC 8907, obfuscated under a shared key; the default
 	TransportTLS = "tls" // RFC 9887, mutual TLS; no shared key (spec §13 decision 50)
+
+	// The two a NetBox or Nautobot source gives a device it cannot place, each
+	// refused as any other word is (spec §10, "A synced device's transport").
+	TransportInvalid        = "invalid"         // its field is neither tcp nor tls
+	TransportTLSUnconfirmed = "tls_unconfirmed" // it was on TLS, and its field no longer says tcp or tls
 )
 
 type Device struct {
@@ -276,6 +281,11 @@ func transportRefusal(d Device) string {
 	switch d.Transport {
 	case "", TransportTCP, TransportTLS:
 		return ""
+	case TransportInvalid:
+		return "has a transport that is not tcp or tls: write one of them in its transport field in your source of truth"
+	case TransportTLSUnconfirmed:
+		return "was on TLS, and its transport field in your source of truth no longer says so: write tls to keep TLS, " +
+			"or tcp to move it to the shared key"
 	default:
 		return fmt.Sprintf("has transport %q, which is not tcp or tls", d.Transport)
 	}

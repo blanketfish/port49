@@ -552,3 +552,19 @@ func TestAZonedMappedFileAddressIsRefusedAndOtherZonesStillLoad(t *testing.T) {
 		t.Fatalf("a zone on a link-local address must still load: %v", err)
 	}
 }
+
+// The two words an inventory source gives a device it cannot place say what
+// to write, and where.
+func TestASyncedDevicesRefusalSaysWhatToWrite(t *testing.T) {
+	for transport, want := range map[string]string{
+		TransportInvalid: "has a transport that is not tcp or tls: write one of them in its transport field in your " +
+			"source of truth",
+		TransportTLSUnconfirmed: "was on TLS, and its transport field in your source of truth no longer says so: write " +
+			"tls to keep TLS, or tcp to move it to the shared key",
+	} {
+		r := Resolve(Device{Name: "leaf-01", Transport: transport}, nil)
+		if r.Refusal != RefusedTransport || r.Refused != want {
+			t.Errorf("%s: %+v", transport, r)
+		}
+	}
+}

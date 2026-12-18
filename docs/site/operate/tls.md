@@ -130,8 +130,15 @@ When a certificate's status cannot be established (a CRL source down past the li
 2. Start the TLS listener beside the RFC 8907 one.
 3. On the device, add the TLS server with its port set explicitly: the platforms differ with none set
    (table below).
-4. Change the device's inventory `transport` to `tls`. The device is then declined on 49 and served on 300.
+4. Change the device's inventory `transport` to `tls`. The device is then declined on 49 and served on 300. If the
+   device comes from NetBox or Nautobot, write `tls` in its [transport field](../admin/inventory.md#synced-transport).
 5. Remove the shared-key server from the device.
+
+!!! note "The name in NetBox or Nautobot must match the certificate"
+    port49 uses the device name exactly as the source gives it. The certificate must carry that name, that name plus one
+    of your `device_identity.dns_suffixes`, or one of the device's addresses. For example, a device named `leaf-01` with
+    a certificate for `leaf-01.example.com` needs `dns_suffixes: [example.com]`. Renaming the device in the source can
+    therefore stop its logins until it has a new certificate.
 
 Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
 A sync that flips a device from `tls` to `tcp` is recorded `transport_changed`; port49 does not block it
