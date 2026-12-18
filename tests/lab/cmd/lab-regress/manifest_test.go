@@ -282,14 +282,14 @@ func TestAProcessStillHoldingStdoutIsNamedALeak(t *testing.T) {
 // measured_minutes keeps its decimals: the first full run's passing entries
 // took 723.5 minutes, and a whole-minute field read 696. L79 joined the regions
 // entry at 18.9 minutes (16.2 before), so the total was 726.2; L80's nxos106 qualify entry (7.4) makes it 733.6, and L90 (3.2) 736.8.
-// XRd's entry re-measures L73 too since its 2026-10-21 measurement (9.7 for 0.8): 745.7. L95 (23.3) makes it 769.0, and L40 (74.2) 843.2, and L93 (2.3) 845.5. L59 (20.8, 6.6, 8.4) makes it 881.3. L96's four images (14.5, 15.7, 7.9, 5.3) make it 924.7. L97's three images (67.1, 70.4, 10.5) make it 1072.7.
+// XRd's entry re-measures L73 too since its 2026-10-21 measurement (9.7 for 0.8): 745.7. L95 (23.3) makes it 769.0, and L40 (74.2) 843.2, and L93 (2.3) 845.5. L59 (20.8, 6.6, 8.4) makes it 881.3. L96's four images (14.5, 15.7, 7.9, 5.3) make it 924.7. L97's three images (67.1, 70.4, 10.5) make it 1072.7. L98's stop pass (43.5, 46.9, 29.8) and back-out (24.5, 24.3) make it 1241.7; the three TestL98 entries are 0.0 until the final run is in (GAP).
 func TestMeasuredMinutesKeepTheirDecimals(t *testing.T) {
 	entries, err := loadManifest("../../regress.yaml", specPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := measuredTotal(entries); got < 1072.65 || got > 1072.75 {
-		t.Errorf("the committed manifest's measured minutes total %.2f, want 1072.7", got)
+	if got := measuredTotal(entries); got < 1241.65 || got > 1241.75 {
+		t.Errorf("the committed manifest's measured minutes total %.2f, want 1241.7", got)
 	}
 }
 

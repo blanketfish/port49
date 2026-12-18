@@ -616,7 +616,7 @@ Results notes: [L97-arista_eos.md](https://github.com/blanketfish/port49/blob/ma
 
 **Open.** The first paste.
 
-No results note yet.
+Results notes: [L98-backout-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md), [L98-backout-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md), [L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md), [L98-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md), [L98-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md)
 
 ### [L99](#l99): NetBox and Nautobot tenants, sites, VMs and view-only tokens {#l99}
 
