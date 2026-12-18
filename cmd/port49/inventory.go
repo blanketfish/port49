@@ -453,6 +453,9 @@ func printHeld(w io.Writer, res inventory.Result) {
 	for _, l := range res.Released {
 		fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
 	}
+	if res.KeysReplaced != "" {
+		fmt.Fprintf(w, "%s\n", inventory.Printable(res.KeysReplaced))
+	}
 	if res.HeldSummary != "" {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(res.HeldSummary))
 	}

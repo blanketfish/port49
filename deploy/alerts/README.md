@@ -112,6 +112,8 @@ with any value it can have, so leave them alone.
 | Changes of a key or transport that the service holds back: `port49_inventory_devices_held > 0` | `port49_inventory_changes_held` | ticket | 10m | The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes. |
 | An inventory document port49d refused: the fleet keeps the last good snapshot and alarms | `port49_inventory_bundle_refused` | ticket | 5m | A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes. |
 | An `inventory_file` port49d refused, or one that keeps changing | `port49_inventory_file_refused` | ticket | 5m | A ticket, because port49 keeps using the inventory it has. An edit still under way is done within five minutes. |
+| Devices that got another key or transport without anyone's leave, at a start or because a change was undone: `port49_connection_changes_unconfirmed > 0` | `port49_connection_changes_unconfirmed` | ticket | 5m | port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you. |
+| A start that had to take a file port49d had refused: `port49_start_took_refused_file == 1` | `port49_start_took_refused_file` | ticket | 5m | It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force. |
 | The inventory mirror behind the published bundle | `port49_inventory_mirror_behind` | ticket | 10m | Writing the copy takes seconds, so after ten minutes the write is failing. |
 | The inventory document in force not written to the state directory | `port49_inventory_persist_failed` | ticket | 5m | After five minutes, the directory is probably full or can't be written. |
 | A stale inventory snapshot: `port49_inventory_snapshot_age_seconds` raises an alarm and never refuses a login | `port49_inventory_snapshot_stale` | ticket | 5m | 86400 seconds is a day. Set it to a few times your sync interval. The second half of the expression catches a process that has no inventory yet, whose value is NaN. |
@@ -231,10 +233,10 @@ file until it holds the key you intend.
 already running keeps the previous policy, and a broker that has just started issues no tokens: fix the file or its
 directory's mode.
 
-**Don't:** restart port49d or a broker while `port49_policy_file_refused` is firing. port49d does not start on a file it
-cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
-at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
-and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
+**Don't:** restart a broker while `port49_policy_file_refused` is firing. Some checks run only on a reload, such as the one
+that stops a file refusing too many of your devices at once. A restarted port49d goes on with the previous policy if the file is
+still the one it refused. But if the file changed since, port49d loads it without those checks, and it doesn't start on a file it
+can't read. A restarted broker repeats the check on devices and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
 took effect".
 
 #### Stores
@@ -283,8 +285,8 @@ Do not use `0s` while `port49_store_directory_unreachable` is firing. If the dir
 port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
 with `0s`. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
 etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or
-`port49_inventory_persist_failed` is firing either: it may not start, or may start with the wrong policy or an older
-device list.
+`port49_inventory_persist_failed` is firing either, unless the log says that it goes on with its policy after a restart: it may not
+start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the

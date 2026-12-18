@@ -74,6 +74,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
+| `port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
 | `port49_connection_events_total` | counter | `event` | Connection lifecycle events by kind. |  |
 
 ## connections
@@ -274,6 +275,12 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
 | `port49_sign_ins_total` | counter | `outcome` | Directory-password sign-ins by outcome: issued, refused, throttled, enrollment_started, enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable or store_unavailable. Alert on a rise of throttled, on any enrollment_store_lost, and on enrolled when you are not enrolling people. | [port49_sign_ins_throttled](alerts.md#port49_sign_ins_throttled), [port49_sign_ins_enrollment_store_lost](alerts.md#port49_sign_ins_enrollment_store_lost) |
+
+## start
+
+| Metric | Type | Labels | Meaning | Alerts |
+|---|---|---|---|---|
+| `port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
 
 ## store
 

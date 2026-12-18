@@ -753,3 +753,29 @@ func TestABackupFromBeforeAnAllowedChangeHoldsTheOldKeyUntilItIsAllowed(t *testi
 		t.Fatalf("%s", rig.sites())
 	}
 }
+
+// Held devices keep their old key only while the policy gives it to their old values. The service can't change that, so it says it.
+func TestAPolicyThatTakesTheOldKeyOfHeldDevicesIsSaidOnce(t *testing.T) {
+	room := "  - {match: {attributes: {site: room}}, key_ref: room}\n"
+	for name, c := range map[string]struct{ old, new, want string }{
+		"its group is gone": {room, "", "key room → net10: 10 devices"},
+		"its group moved":   {room, strings.Replace(room, "key_ref: room", "key_ref: core", 1), "key room → core: 10 devices"},
+	} {
+		rig := newHoldRig(t, 10)
+		rig.src.inv = at("core", 10)
+		if res := rig.sync(t); len(res.Held) != 10 || res.KeysReplaced != "" {
+			t.Fatalf("%s: %+v", name, res)
+		}
+		if err := os.WriteFile(filepath.Join(rig.dir, "policy.yaml"), []byte(strings.Replace(holdPolicy, c.old, c.new, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rig.out.Reset()
+		if res := rig.sync(t); !strings.Contains(res.KeysReplaced, c.want) || res.Outcome == OutcomeRefused {
+			t.Errorf("%s: %q, %s", name, res.KeysReplaced, res.Outcome)
+		}
+		rig.sync(t)
+		if n := strings.Count(rig.out.String(), "keep the old shared key any longer"); n != 1 {
+			t.Errorf("%s: said %d times: %s", name, n, rig.out)
+		}
+	}
+}

@@ -64,6 +64,8 @@ type Result struct {
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
 	Released []string     `json:"released,omitempty"`
+	// KeysReplaced is the line about held devices that the policy gives another key than the one they were held on.
+	KeysReplaced string `json:"keys_replaced,omitempty"`
 	// Unread is each source this sync has no answer from, whose devices are the ones from before: published before the service
 	// started, or last read since.
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
@@ -693,6 +695,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	withHeld := func(r Result) Result {
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
 			s.Now().Before(v.state.FullUntil))
+		r.KeysReplaced = v.replaced
 		if len(v.held) > 0 {
 			r.HeldID = bundle.ChangeID(v.held)
 		}

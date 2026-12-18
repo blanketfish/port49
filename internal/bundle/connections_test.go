@@ -78,10 +78,10 @@ func TestAChangeThePolicyMakesAloneIsNotTheInventorys(t *testing.T) {
 	old := sites(t, bySite, "sw1=room", "sw2=room", "sw3=core")
 	base := sites(t, moved, "sw1=room", "sw2=room", "sw3=core")
 	new := sites(t, moved, "sw1=room", "sw2=tls", "sw3=core")
-	if got := InventoryConnectionChanges(old, base, new, time.Now()); len(got) != 1 || got[0].Device != "sw2" {
+	if _, got := SplitConnectionChanges(old, base, new, time.Now()); len(got) != 1 || got[0].Device != "sw2" {
 		t.Errorf("%+v", got)
 	}
-	if got := InventoryConnectionChanges(old, nil, new, time.Now()); len(got) != 2 {
+	if _, got := SplitConnectionChanges(old, nil, new, time.Now()); len(got) != 2 {
 		t.Errorf("with no base: %+v", got)
 	}
 }

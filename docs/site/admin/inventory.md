@@ -705,7 +705,8 @@ big edit, or allow all of it.
 **Keep the key groups for the old values** until the change is allowed or undone, and don't delete them from the policy first.
 If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
 publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
-by address range, the devices get that group's key, and their logins fail.
+by address range, the devices get that group's key, and their logins fail. port49-inventory logs these devices, and port49d
+[refuses that policy](policy.md#changed-keys) if there are more than 3.
 
 **Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
 `secret_ref`. So you can move a site without failed logins: list the old key under `accept` in the new key set first
@@ -725,8 +726,8 @@ takes the removed devices back until then.
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
 
-An edit of `key_groups:` in the policy can change many keys too, and this limit doesn't count it. Check it with
-`port49 inventory diff` and `--new-policy` first.
+An edit of `key_groups:` in the policy can change many keys too. This limit doesn't count it, but `port49 policy diff` and port49d
+[refuse it](policy.md#changed-keys).
 
 **Changed addresses have no limit.** A device whose address is wrong in the source of truth can't log in, so check the list before
 a bulk edit of addresses.
@@ -760,6 +761,8 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
+If it was wrong, put the old file back. For 24 hours port49d takes it without an ID.
+
 `port49 inventory diff` exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
 so that it uses your limit and the ID in `inventory.allow_changes`.
 
@@ -767,7 +770,9 @@ The ID fits only that list of devices. After another edit, port49d prints a new 
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
 the other, and can print a different one.
 
-Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.
+After a restart, port49d goes on with the previous inventory if the file on disk is still exactly the one it refused. If the file changed
+while port49d was down, port49d takes it as it is. It then logs the devices, and
+[port49_connection_changes_unconfirmed](../reference/alerts.md#port49_connection_changes_unconfirmed) fires.
 
 **With `inventory.service`,** port49d checks this only when it can't rely on the service's own count. Its log line says which case
 it is:
