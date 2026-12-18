@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
@@ -99,15 +100,19 @@ func fail(out io.Writer, format string, args ...any) int {
 
 // Command is `<name> healthcheck [--ready] [--config FILE]`: /healthz (liveness) by default, /readyz
 // with --ready. defCfg is the binary's own default config path and defListen its metrics_listen
-// default. It parses its own flags so that a bad one exits 1, never 2.
-func Command(name, defCfg, defListen string, args []string, out io.Writer) int {
+// default. It parses its own flags so that a bad one exits 1, never 2. help is the words of its --help,
+// named `<name> healthcheck`.
+func Command(help cmdhelp.Command, defCfg, defListen string, args []string, out io.Writer) int {
+	name := strings.TrimSuffix(help.Name, " healthcheck")
 	fs := flag.NewFlagSet(name+" healthcheck", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", defCfg, "path to "+name+"'s yaml")
-	ready := fs.Bool("ready", false, "probe /readyz (readiness) instead of /healthz (liveness)")
+	cfgPath := fs.String("config", defCfg, "The config file "+name+" starts with. Only its metrics_listen is read, for the "+
+		"address to ask.")
+	ready := fs.Bool("ready", false, "Check that it can do its work now (/readyz), and not only that it is running "+
+		"(/healthz).")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintf(out, "usage: %s healthcheck [--ready] [--config FILE]\n", name)
+			help.Print(out, fs)
 			return 0
 		}
 		return fail(out, "%v (usage: %s healthcheck [--ready] [--config FILE])", err, name)

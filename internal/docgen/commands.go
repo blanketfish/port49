@@ -70,12 +70,12 @@ func binaries() []binary {
 				}
 				return names, err
 			},
-			Intro: "The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.yaml` and starts nothing."},
+			Intro: "The TACACS+ server. With no command it runs the server. Its commands do one job on the server's host and exit."},
 		{Name: "port49-broker", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				return tableCommandNames(root, "internal/port49d/brokerd.go", "brokerSubcommands", "port49-broker")
 			},
-			Intro: "The broker, a process of its own on etcd. With no subcommand it runs."},
+			Intro: "The broker, as a program of its own that keeps its records in etcd. With no command it runs the broker."},
 		{Name: "port49-inventory", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck"},
 			PackageFlags: true,
 			Names: func(string) ([]string, error) {
@@ -100,6 +100,14 @@ var flagFuncs = map[string]string{
 // unusedFlags is a flag a command accepts and has no use for, so neither its usage nor the page names it:
 // workload identity takes workload token's flags, and nothing it asks needs a touch.
 var unusedFlags = map[string]string{"port49 workload identity": "touch-key"}
+
+// programDefaults is the defaults a program hands to the commands it shares with another, which the flag's
+// registration does not show. internal/port49d's TestThePageHasEachDefault holds the page to --help.
+var programDefaults = map[string]map[string]string{
+	"port49d":          {"config": "/etc/port49/port49d.yaml", "metrics": "127.0.0.1:9049"},
+	"port49-broker":    {"config": "/etc/port49/port49-broker.yaml", "metrics": "127.0.0.1:9050"},
+	"port49-inventory": {"config": "/etc/port49-inventory/port49-inventory.yaml"},
+}
 
 // clientCommandsAnchors is where docs/site/reference/client-commands.md says more about a command: the
 // exit codes and the output a script reads.
@@ -726,6 +734,9 @@ func flagsFor(name, usage string, sets []flagSet) (out []CommandFlag, unnamed []
 			}
 			seen[f.Name] = true
 			f.Usage = strings.NewReplacer(nameMark, bin(name), otherMark, "").Replace(f.Usage)
+			if f.Default == "" {
+				f.Default = programDefaults[bin(name)][f.Name]
+			}
 			out = append(out, f)
 		}
 	}

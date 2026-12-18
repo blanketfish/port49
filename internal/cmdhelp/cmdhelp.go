@@ -16,9 +16,11 @@ const Page = "https://blanketfish.github.io/port49/latest/reference/commands/"
 // width is the longest line the help wraps its words to. A usage or an example is printed as written.
 const width = 80
 
-// Command is what a command's help says beside its flags. Name is the command as it is typed.
+// Command is what a command's help says beside its flags. Name is the command as it is typed, and
+// Commands is the commands that start with it.
 type Command struct {
 	Name, Purpose, Usage, Notes, Example, Exit string
+	Commands                                   []Command
 }
 
 // Print writes the help of c, whose flags are fs's, to w. A flag the usage does not name is left out:
@@ -48,6 +50,11 @@ func (c Command) Print(w io.Writer, fs *flag.FlagSet) {
 		b.WriteString("\n")
 		wrap(&b, "      ", Meaning(f.Usage, f.DefValue))
 	})
+	if len(c.Commands) > 0 {
+		b.WriteString("\nCommands:\n")
+		List(&b, c.Commands)
+		fmt.Fprintf(&b, "\nFor a command's flags and an example, run: %s COMMAND --help\n", c.Name)
+	}
 	for _, p := range paragraphs(c.Notes) {
 		b.WriteString("\n")
 		wrap(&b, "", p)

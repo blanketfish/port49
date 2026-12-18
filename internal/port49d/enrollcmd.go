@@ -39,9 +39,10 @@ func enrollmentsCmd(proc, op string, args []string, stdout, stderr io.Writer) in
 		def, load = "/etc/port49/port49-broker.yaml", config.LoadBroker
 	}
 	fs := flag.NewFlagSet(proc+" "+op, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", def, "path to "+proc+"'s yaml")
-	outPath := fs.String("out", "", "export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout")
+	setHelp(fs, proc+" "+op, stderr)
+	cfgPath := fs.String("config", def, "The config file "+proc+" starts with.")
+	outPath := fs.String("out", "", "The file to write. It must not exist yet, and only the user who runs this can read "+
+		"it. Default: standard output, which must not be a terminal.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

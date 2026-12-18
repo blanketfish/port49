@@ -863,73 +863,99 @@ port49 directory import < enrollments.sealed
 
 ## port49d
 
-The TACACS+ server. With no subcommand it runs. Each subcommand reads `port49d.yaml` and starts nothing.
+The TACACS+ server. With no command it runs the server. Its commands do one job on the server's host and exit.
 
 | Command | What it does |
 |---|---|
-| [`port49d`](#port49d) | Run the TACACS+ server. |
-| [`port49d check-config`](#port49d-check-config) | Run every offline check a start makes, without starting anything. |
-| [`port49d export-enrollments`](#port49d-export-enrollments) | Write the sealed enrollment export to a new file or a pipe. |
-| [`port49d healthcheck`](#port49d-healthcheck) | Probe a running port49d: /healthz, or /readyz with --ready. |
-| [`port49d init-enrollments`](#port49d-init-enrollments) | Create the directory enrollment store, beside the store, with this process's own keys. |
-| [`port49d init-issuer`](#port49d-init-issuer) | Create the broker's issuing CA in its state directory. |
-| [`port49d init-revocations`](#port49d-init-revocations) | Create the revocations file that broker.revocations_file names. |
+| [`port49d`](#port49d) | The TACACS+ server that your devices ask about logins and commands. |
+| [`port49d check-config`](#port49d-check-config) | Check that port49d could start with this config. It starts nothing. |
+| [`port49d export-enrollments`](#port49d-export-enrollments) | Save an encrypted copy of people's second factors. |
+| [`port49d healthcheck`](#port49d-healthcheck) | Check that port49d is running, for a container's health check. |
+| [`port49d init-enrollments`](#port49d-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
+| [`port49d init-issuer`](#port49d-init-issuer) | Create the CA the broker signs people's certificates with. Run it once. |
+| [`port49d init-revocations`](#port49d-init-revocations) | Create the file where port49d keeps revocations. Run it once, on a new install. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
-| [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in its own file. |
+| [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in a file of its own. |
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
-| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which key group and version validate a packet captured at a device. |
-| [`port49d revoke`](#port49d-revoke) | Revoke or lift a revocation with port49d stopped, through the revocations file. |
-| [`port49d rotate-issuer`](#port49d-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
-| [`port49d store-roles`](#port49d-store-roles) | Print the etcdctl commands that create port49's roles and users in each store. |
-| [`port49d store-status`](#port49d-store-status) | Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another). |
+| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which shared key a device is using, from a packet capture. |
+| [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
+| [`port49d rotate-issuer`](#port49d-rotate-issuer) | Replace the CA the broker signs people's certificates with, in two steps. |
+| [`port49d store-roles`](#port49d-store-roles) | Print the commands that create port49's users and roles in etcd. |
+| [`port49d store-status`](#port49d-store-status) | Show whether a running port49d can reach its stores. |
 
 ### Running port49d {#port49d-running}
 
-Run the TACACS+ server.
+The TACACS+ server that your devices ask about logins and commands.
 
 ```text
-port49d [--config FILE] [--version]
+port49d [--config FILE]
+port49d --version
+port49d COMMAND [FLAGS]
 ```
+
+With no command it runs the server, until you stop it.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49d.yaml Default: /etc/port49/port49d.yaml. |
-| `--version` | nothing | print the version and exit |
+| `--config` | `FILE` | The config file. Default: /etc/port49/port49d.yaml. |
+| `--version` | nothing | Print the version and exit. |
+
+Example:
+
+```sh
+port49d --config /etc/port49/port49d.yaml
+```
 
 ### port49d check-config {#port49d-check-config}
 
-Run every offline check a start makes, without starting anything.
+Check that port49d could start with this config. It starts nothing.
 
 ```text
 port49d check-config [--config FILE] [--as-root]
 ```
 
+Run it after an edit and before a restart, as the user port49d runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--as-root` | nothing | run as root, for a port49d that runs as root |
-| `--config` | `FILE` | path to the config file |
+| `--as-root` | nothing | Allow this to run as root. Use it only if port49d itself runs as root: root can open files that another user can't. |
+| `--config` | `FILE` | The config file to check. Default: /etc/port49/port49d.yaml. |
 
-Exit codes: 0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d check-config
+```
+
+Exit codes: 0 port49d could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
-Write the sealed enrollment export to a new file or a pipe.
+Save an encrypted copy of people's second factors.
 
 ```text
 port49d export-enrollments [--config FILE] [--out FILE]
 ```
 
+Restore it with `port49 directory import`. It opens only with the encryption key port49d has now, so keep that key too.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49d's yaml |
-| `--out` | `FILE` | export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout |
+| `--config` | `FILE` | The config file port49d starts with. Default: /etc/port49/port49d.yaml. |
+| `--out` | `FILE` | The file to write. It must not exist yet, and only the user who runs this can read it. Default: standard output, which must not be a terminal. |
 
-Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.
+Example:
+
+```sh
+sudo -u port49d port49d export-enrollments > enrollments.sealed
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
 
 ### port49d healthcheck {#port49d-healthcheck}
 
-Probe a running port49d: /healthz, or /readyz with --ready.
+Check that port49d is running, for a container's health check.
 
 ```text
 port49d healthcheck [--ready] [--config FILE]
@@ -937,60 +963,94 @@ port49d healthcheck [--ready] [--config FILE]
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49d's yaml |
-| `--ready` | nothing | probe /readyz (readiness) instead of /healthz (liveness) |
+| `--config` | `FILE` | The config file port49d starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49d.yaml. |
+| `--ready` | nothing | Check that it can do its work now (/readyz), and not only that it is running (/healthz). |
 
-Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.
+Example:
+
+```sh
+port49d healthcheck --ready
+```
+
+Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
 
 ### port49d init-enrollments {#port49d-init-enrollments}
 
-Create the directory enrollment store, beside the store, with this process's own keys.
+Create the store for people's second factors. Run it once, on a new install.
 
 ```text
 port49d init-enrollments [--config FILE]
 ```
 
+For a port49d that runs the broker itself, with directory password sign-in. Run it as the user port49d runs as. If the store is already there, it changes nothing and exits 1.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49d's yaml |
+| `--config` | `FILE` | The config file port49d starts with. Default: /etc/port49/port49d.yaml. |
 
-Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d init-enrollments
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49d init-issuer {#port49d-init-issuer}
 
-Create the broker's issuing CA in its state directory.
+Create the CA the broker signs people's certificates with. Run it once.
 
 ```text
 port49d init-issuer [--config FILE]
 ```
 
+For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d. If the CA is already there, it changes nothing.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to |
+| `--config` | `FILE` | The config file port49d starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49d.yaml. |
 
-Exit codes: 0 done, or found done; 1 it would not; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d init-issuer
+```
+
+Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49d init-revocations {#port49d-init-revocations}
 
-Create the revocations file that broker.revocations_file names.
+Create the file where port49d keeps revocations. Run it once, on a new install.
 
 ```text
 port49d init-revocations [--config FILE]
 ```
 
+Only for a port49d that runs the broker itself and keeps its sessions in memory. Run it as the user port49d runs as. If the file is already there, it changes nothing.
+
+From then on port49d won't start if the file goes missing, because everyone in it would get back in. Restore the file from a backup: this command refuses to make a new one in its place.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49d.yaml Default: /etc/port49/port49d.yaml. |
+| `--config` | `FILE` | The config file port49d starts with. Its broker.revocations_file says where the file goes. Default: /etc/port49/port49d.yaml. |
 
-Exit codes: 0 the file was created, or was there and loads; 1 it would not; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d init-revocations
+```
+
+Exit codes: 0 the file was created, or was there already; 1 it was not; 2 the flags are wrong.
 
 ### port49d key {#port49d-key}
 
 Make the key files port49 needs. It prints no key.
 
 ```text
-port49d key sealing|device|inventory
+port49d key sealing|device|inventory [FLAGS]
 ```
+
+Each command refuses to replace a file that is already there.
 
 ### port49d key sealing {#port49d-key-sealing}
 
@@ -1001,28 +1061,50 @@ port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
                     [--daemon-user USER] [--broker-user USER]
 ```
 
+It writes the same key to two files, one for port49d and one for the broker. Every host that uses the same store needs the same key, so run this on one host and --import the file on the others.
+
+Records made with one key can't be read with another. Keep a safe copy, and don't make a new key to replace a lost one until you have looked for the copy. It never replaces a file, and needs root to give the files to their users.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--broker-dir` | `DIR` | the broker's file goes here instead (default --dir) |
-| `--broker-user` | `USER` | owner of broker-encryption.key Default: port49-broker. |
-| `--daemon-user` | `USER` | owner of encryption.key Default: port49d. |
-| `--dir` | `DIR` | destination directory |
-| `--id` | `ID` | key id: encryption-<id>.key |
-| `--import` | `FILE` | install the pair from this 32-byte copy instead of drawing |
+| `--broker-dir` | `DIR` | The directory for the broker's file, if it is another one. Default: --dir. |
+| `--broker-user` | `USER` | The user the broker runs as, who will own broker-encryption.key. A number works as in --daemon-user. Default: port49-broker. |
+| `--daemon-user` | `USER` | The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d. |
+| `--dir` | `DIR` | The directory to write the files to. It must exist. Default: /etc/port49/secrets. |
+| `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. |
+| `--import` | `FILE` | Use the key in this file, copied from another host, instead of making a new one. Delete the copy afterward. |
+
+Example:
+
+```sh
+sudo port49d key sealing
+```
+
+Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
 
 ### port49d key device {#port49d-key-device}
 
-Make a shared key for your devices, in its own file.
+Make a shared key for your devices, in a file of its own.
 
 ```text
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 ```
 
+NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). It never replaces a file, and needs root to give the file to its owner.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--device-group` | `GROUP` | group of the file Default: port49d. |
-| `--device-owner` | `USER` | owner of the file Default: root. |
-| `--dir` | `DIR` | destination directory |
+| `--device-group` | `GROUP` | The group that may read the file, by name or number. port49d must be in it. Default: port49d. |
+| `--device-owner` | `USER` | The user who will own the file, by name or number. Default: root. |
+| `--dir` | `DIR` | The directory to write the file to. It must exist. Default: /etc/port49/keys. |
+
+Example:
+
+```sh
+sudo port49d key device leafs-v1
+```
+
+Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
 
 ### port49d key inventory {#port49d-key-inventory}
 
@@ -1032,163 +1114,256 @@ Make the key pair the inventory service signs its inventory with.
 port49d key inventory --dir DIR
 ```
 
+It writes signing.key, for the inventory service alone, and signing.pub, for every port49d (inventory.service.verify_key_files). Only the user who runs this can read signing.key, so run it as the user the service runs as. It never replaces a file.
+
+If you make a new pair, give port49d the new signing.pub before the service uses the new key, or port49d refuses new inventories.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--dir` | `DIR` | the directory to write signing.key and signing.pub into |
+| `--dir` | `DIR` | The directory to write signing.key and signing.pub to. It must exist. |
+
+Example:
+
+```sh
+port49d key inventory --dir /etc/port49-inventory
+```
+
+Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
 
 ### port49d keys-diagnose {#port49d-keys-diagnose}
 
-Find which key group and version validate a packet captured at a device.
+Find which shared key a device is using, from a packet capture.
 
 ```text
 port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]
 ```
 
+Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49'. It prints the key's name and version, never the key or the packet.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--capture` | `FILE\|-` | a classic pcap file taken at the device's side, or - for standard input |
-| `--config` | `FILE` | path to port49d.yaml Default: /etc/port49/port49d.yaml. |
-| `--device` | `NAME` | the device's name in the inventory |
+| `--capture` | `FILE\|-` | The capture file, as tcpdump -w writes it, or - for standard input. pcapng files are refused. |
+| `--config` | `FILE` | The config file port49d starts with. Every key its policy names is tried, old versions too. Default: /etc/port49/port49d.yaml. |
+| `--device` | `NAME` | The device that sent the packet, by its name in the inventory file (inventory_file). |
 
-Exit codes: 0 a key validates; 1 none does, or the capture holds no packet from the device; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+```
+
+Exit codes: 0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.
 
 ### port49d revoke {#port49d-revoke}
 
-Revoke or lift a revocation with port49d stopped, through the revocations file.
+Lock someone out, or undo that, while port49d is stopped.
 
 ```text
-port49d revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list
+port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+port49d revoke --offline [--config FILE] --list
 ```
+
+For a port49d that runs the broker itself. While it is running, use `port49 revoke` instead: this command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it answers a device.
+
+It locks the person or certificate out until someone lifts it, and that includes your own.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--cert-issuer` | `I` | the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…) |
-| `--cert-serial` | `S` | the certificate's serial, in hex |
-| `--config` | `FILE` | path to port49d's yaml |
-| `--lift` | nothing | lift the revocation instead |
-| `--list` | nothing | list the revocations in force, each with its origin |
-| `--offline` | nothing | revoke offline, with every port49d down |
-| `--principal` | `P` | the principal, as the log names it: user:alice@example.com |
+| `--cert-issuer` | `DN` | To lock out one certificate: its issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
+| `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
+| `--config` | `FILE` | The config file port49d starts with. Default: /etc/port49/port49d.yaml. |
+| `--lift` | nothing | Undo a revocation instead. |
+| `--list` | nothing | List the revocations in force, and where each came from. |
+| `--offline` | nothing | Required. It says you know this is the command for when port49d is not running. |
+| `--principal` | `PRINCIPAL` | The person or workload to lock out, named as the log does, such as user:alice@example.com. |
 
-Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d revoke --offline --principal user:alice@example.com
+```
+
+Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
 
 ### port49d rotate-issuer {#port49d-rotate-issuer}
 
-Stage or promote a new issuing CA in the broker's state directory.
+Replace the CA the broker signs people's certificates with, in two steps.
 
 ```text
 port49d rotate-issuer [--config FILE]
 ```
 
+The first run makes the new CA and puts it beside the old one. The second run switches to it and overwrites the old CA's key. Restart port49d after each run, as the output says. Certificates from the old CA keep working until they expire, and the output says when to remove its certificate file.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to |
+| `--config` | `FILE` | The config file port49d starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49d.yaml. |
 
-Exit codes: 0 done, or found done; 1 it would not; 2 usage.
+Example:
+
+```sh
+sudo -u port49d port49d rotate-issuer
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49d store-roles {#port49d-store-roles}
 
-Print the etcdctl commands that create port49's roles and users in each store.
+Print the commands that create port49's users and roles in etcd.
 
 ```text
 port49d store-roles [--config FILE] [--broker-config FILE]
 ```
 
+It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. With two stores, it prints one part for each.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--broker-config` | `FILE` | path to port49-broker.yaml Default: /etc/port49/port49-broker.yaml. |
-| `--config` | `FILE` | path to port49d.yaml Default: /etc/port49/port49d.yaml. |
+| `--broker-config` | `FILE` | The config file the broker starts with, for the broker's certificates. Without this flag, it is read only if port49d.yaml doesn't name them. Default: /etc/port49/port49-broker.yaml. |
+| `--config` | `FILE` | The config file port49d starts with. The stores and port49d's certificates are read from it. Default: /etc/port49/port49d.yaml. |
+
+Example:
+
+```sh
+port49d store-roles
+```
 
 ### port49d store-status {#port49d-store-status}
 
-Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another).
+Show whether a running port49d can reach its stores.
 
 ```text
-port49d store-status [--metrics ADDR]
+port49d store-status [--metrics HOST:PORT]
 ```
+
+It asks the port49d that is running on this host.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--metrics` | `ADDR` | the metrics_listen address of port49d (host:port) |
+| `--metrics` | `HOST:PORT` | The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9049. |
 
-Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.
+Example:
+
+```sh
+port49d store-status
+```
+
+Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.
 
 ## port49-broker
 
-The broker, a process of its own on etcd. With no subcommand it runs.
+The broker, as a program of its own that keeps its records in etcd. With no command it runs the broker.
 
 | Command | What it does |
 |---|---|
-| [`port49-broker`](#port49-broker) | Run the broker. |
-| [`port49-broker check-config`](#port49-broker-check-config) | Run every offline check a start makes, without starting anything. |
-| [`port49-broker export-enrollments`](#port49-broker-export-enrollments) | Write the sealed enrollment export to a new file or a pipe. |
-| [`port49-broker forget-issuer`](#port49-broker-forget-issuer) | Remove the store's issuing CA record, for when every broker lost the CA. |
-| [`port49-broker healthcheck`](#port49-broker-healthcheck) | Probe a running broker: /healthz, or /readyz with --ready. |
-| [`port49-broker init-enrollments`](#port49-broker-init-enrollments) | Create the directory enrollment store, beside the store, with this process's own keys. |
-| [`port49-broker init-issuer`](#port49-broker-init-issuer) | Create the broker's issuing CA in its state directory. |
-| [`port49-broker revoke`](#port49-broker-revoke) | Revoke or lift a revocation with every broker down, through the store. |
-| [`port49-broker rotate-issuer`](#port49-broker-rotate-issuer) | Stage or promote a new issuing CA in the broker's state directory. |
-| [`port49-broker store-status`](#port49-broker-store-status) | Show each store as this broker sees it, from its metrics listener (`127.0.0.1:9050` unless `--metrics` names another). |
+| [`port49-broker`](#port49-broker) | The broker, which signs people in and gives out login tokens. |
+| [`port49-broker check-config`](#port49-broker-check-config) | Check that the broker could start with this config. It starts nothing. |
+| [`port49-broker export-enrollments`](#port49-broker-export-enrollments) | Save an encrypted copy of people's second factors. |
+| [`port49-broker forget-issuer`](#port49-broker-forget-issuer) | Let the brokers start with a new CA, after every one of them lost the old one. |
+| [`port49-broker healthcheck`](#port49-broker-healthcheck) | Check that the broker is running, for a container's health check. |
+| [`port49-broker init-enrollments`](#port49-broker-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
+| [`port49-broker init-issuer`](#port49-broker-init-issuer) | Create the CA the broker signs people's certificates with. Run it once. |
+| [`port49-broker revoke`](#port49-broker-revoke) | Lock someone out, or undo that, while every broker is down. |
+| [`port49-broker rotate-issuer`](#port49-broker-rotate-issuer) | Replace the CA the broker signs people's certificates with, in two steps. |
+| [`port49-broker store-status`](#port49-broker-store-status) | Show whether a running broker can reach its stores. |
 
 ### Running port49-broker {#port49-broker-running}
 
-Run the broker.
+The broker, which signs people in and gives out login tokens.
 
 ```text
-port49-broker [--config FILE] [--version]
+port49-broker [--config FILE]
+port49-broker --version
+port49-broker COMMAND [FLAGS]
 ```
+
+With no command it runs the broker, until you stop it.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-broker.yaml Default: /etc/port49/port49-broker.yaml. |
-| `--version` | nothing | print the version and exit |
+| `--config` | `FILE` | The config file. Default: /etc/port49/port49-broker.yaml. |
+| `--version` | nothing | Print the version and exit. |
+
+Example:
+
+```sh
+port49-broker --config /etc/port49/port49-broker.yaml
+```
 
 ### port49-broker check-config {#port49-broker-check-config}
 
-Run every offline check a start makes, without starting anything.
+Check that the broker could start with this config. It starts nothing.
 
 ```text
 port49-broker check-config [--config FILE] [--as-root]
 ```
 
+Run it after an edit and before a restart, as the user the broker runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--as-root` | nothing | run as root, for a port49-broker that runs as root |
-| `--config` | `FILE` | path to the config file |
+| `--as-root` | nothing | Allow this to run as root. Use it only if port49-broker itself runs as root: root can open files that another user can't. |
+| `--config` | `FILE` | The config file to check. Default: /etc/port49/port49-broker.yaml. |
 
-Exit codes: 0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker check-config
+```
+
+Exit codes: 0 the broker could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
-Write the sealed enrollment export to a new file or a pipe.
+Save an encrypted copy of people's second factors.
 
 ```text
 port49-broker export-enrollments [--config FILE] [--out FILE]
 ```
 
+Restore it with `port49 directory import`. It opens only with the encryption key the broker has now, so keep that key too.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-broker's yaml |
-| `--out` | `FILE` | export-enrollments: write the sealed export to this new file (created 0600, never replacing one) instead of stdout |
+| `--config` | `FILE` | The config file port49-broker starts with. Default: /etc/port49/port49-broker.yaml. |
+| `--out` | `FILE` | The file to write. It must not exist yet, and only the user who runs this can read it. Default: standard output, which must not be a terminal. |
 
-Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker export-enrollments > enrollments.sealed
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
 
 ### port49-broker forget-issuer {#port49-broker-forget-issuer}
 
-Remove the store's issuing CA record, for when every broker lost the CA.
+Let the brokers start with a new CA, after every one of them lost the old one.
 
 ```text
 port49-broker forget-issuer --current sha256:HEX [--config FILE]
 ```
 
+Use it only if no broker and no backup has the old CA. Every certificate that CA signed then stops working, and people must sign in again. Stop every broker first.
+
+If one broker still has the CA, copy its files to the others instead.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-broker.yaml Default: /etc/port49/port49-broker.yaml. |
-| `--current` | `sha256:HEX` | the fingerprint of the issuing CA to forget, sha256:<hex> |
+| `--config` | `FILE` | The config file the broker starts with. Default: /etc/port49/port49-broker.yaml. |
+| `--current` | `sha256:HEX` | The fingerprint of the old CA. A broker that can't start without that CA prints it. If the store has another CA, nothing is removed. |
+
+Example:
+
+```sh
+sudo -u port49-broker port49-broker forget-issuer --current sha256:FINGERPRINT
+```
+
+Exit codes: 0 done, or there was no record; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49-broker healthcheck {#port49-broker-healthcheck}
 
-Probe a running broker: /healthz, or /readyz with --ready.
+Check that the broker is running, for a container's health check.
 
 ```text
 port49-broker healthcheck [--ready] [--config FILE]
@@ -1196,86 +1371,135 @@ port49-broker healthcheck [--ready] [--config FILE]
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-broker's yaml |
-| `--ready` | nothing | probe /readyz (readiness) instead of /healthz (liveness) |
+| `--config` | `FILE` | The config file port49-broker starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49-broker.yaml. |
+| `--ready` | nothing | Check that it can do its work now (/readyz), and not only that it is running (/healthz). |
 
-Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.
+Example:
+
+```sh
+port49-broker healthcheck --ready
+```
+
+Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
 
 ### port49-broker init-enrollments {#port49-broker-init-enrollments}
 
-Create the directory enrollment store, beside the store, with this process's own keys.
+Create the store for people's second factors. Run it once, on a new install.
 
 ```text
 port49-broker init-enrollments [--config FILE]
 ```
 
+Needed only with directory password sign-in. Run it on one broker, as the user the broker runs as. If the store is already there, it changes nothing and exits 1.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-broker's yaml |
+| `--config` | `FILE` | The config file port49-broker starts with. Default: /etc/port49/port49-broker.yaml. |
 
-Exit codes: 0 done; 1 refused, and the reason is printed; 2 usage.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker init-enrollments
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49-broker init-issuer {#port49-broker-init-issuer}
 
-Create the broker's issuing CA in its state directory.
+Create the CA the broker signs people's certificates with. Run it once.
 
 ```text
 port49-broker init-issuer [--config FILE]
 ```
 
+Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers. If the CA is already there, it changes nothing.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to |
+| `--config` | `FILE` | The config file port49-broker starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49-broker.yaml. |
 
-Exit codes: 0 done, or found done; 1 it would not; 2 usage.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker init-issuer
+```
+
+Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49-broker revoke {#port49-broker-revoke}
 
-Revoke or lift a revocation with every broker down, through the store.
+Lock someone out, or undo that, while every broker is down.
 
 ```text
-port49-broker revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list
+port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+port49-broker revoke --offline [--config FILE] --list
 ```
+
+While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d follows it from there. Run it as the user the broker runs as.
+
+It locks the person or certificate out until someone lifts it, and that includes your own.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--cert-issuer` | `I` | the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…) |
-| `--cert-serial` | `S` | the certificate's serial, in hex |
-| `--config` | `FILE` | path to port49-broker's yaml |
-| `--lift` | nothing | lift the revocation instead |
-| `--list` | nothing | list the revocations in force, each with its origin |
-| `--offline` | nothing | revoke offline, with every port49-broker down |
-| `--principal` | `P` | the principal, as the log names it: user:alice@example.com |
+| `--cert-issuer` | `DN` | To lock out one certificate: its issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
+| `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
+| `--config` | `FILE` | The config file port49-broker starts with. Default: /etc/port49/port49-broker.yaml. |
+| `--lift` | nothing | Undo a revocation instead. |
+| `--list` | nothing | List the revocations in force, and where each came from. |
+| `--offline` | nothing | Required. It says you know this is the command for when port49-broker is not running. |
+| `--principal` | `PRINCIPAL` | The person or workload to lock out, named as the log does, such as user:alice@example.com. |
 
-Exit codes: 0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker revoke --offline --principal user:alice@example.com
+```
+
+Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
 
 ### port49-broker rotate-issuer {#port49-broker-rotate-issuer}
 
-Stage or promote a new issuing CA in the broker's state directory.
+Replace the CA the broker signs people's certificates with, in two steps.
 
 ```text
 port49-broker rotate-issuer [--config FILE]
 ```
 
+Run both steps on the same broker. The first run makes the new CA and puts it beside the old one. The second run switches to it and overwrites the old CA's key. After each run, copy the files the output names to every other broker and restart them all before you go on, or some brokers will refuse certificates that others signed. Certificates from the old CA keep working until they expire, and the output says when to remove its certificate file.
+
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to |
+| `--config` | `FILE` | The config file port49-broker starts with. The CA goes in its broker.state_dir. Default: /etc/port49/port49-broker.yaml. |
 
-Exit codes: 0 done, or found done; 1 it would not; 2 usage.
+Example:
+
+```sh
+sudo -u port49-broker port49-broker rotate-issuer
+```
+
+Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
 
 ### port49-broker store-status {#port49-broker-store-status}
 
-Show each store as this broker sees it, from its metrics listener (`127.0.0.1:9050` unless `--metrics` names another).
+Show whether a running broker can reach its stores.
 
 ```text
-port49-broker store-status [--metrics ADDR]
+port49-broker store-status [--metrics HOST:PORT]
 ```
+
+It asks the broker that is running on this host.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--metrics` | `ADDR` | the metrics_listen address of port49-broker (host:port) |
+| `--metrics` | `HOST:PORT` | The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9050. |
 
-Exit codes: 0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.
+Example:
+
+```sh
+port49-broker store-status
+```
+
+Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.
 
 ## port49-inventory
 
@@ -1309,7 +1533,7 @@ port49-inventory healthcheck [--ready] [--config FILE]
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `FILE` | path to port49-inventory's yaml |
-| `--ready` | nothing | probe /readyz (readiness) instead of /healthz (liveness) |
+| `--config` | `FILE` | The config file port49-inventory starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49-inventory/port49-inventory.yaml. |
+| `--ready` | nothing | Check that it can do its work now (/readyz), and not only that it is running (/healthz). |
 
 Exit codes: 0 the probe passed; 1 it failed, or a flag is wrong.

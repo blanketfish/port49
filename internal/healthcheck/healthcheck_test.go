@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/cmdhelp"
 )
 
 func serve(t *testing.T, h http.HandlerFunc) (listen string) {
@@ -134,12 +136,27 @@ func (s *seen) got() string {
 	return strings.Join(s.paths, ",")
 }
 
+var words = cmdhelp.Command{Name: "port49d healthcheck", Purpose: "Check it.", Usage: "port49d healthcheck [--ready] [--config FILE]"}
+
+// --help prints the help it was given and exits 0, and asks nothing.
+func TestHelpExitsZero(t *testing.T) {
+	var out bytes.Buffer
+	if got := Command(words, "/nonexistent.yaml", ":9049", []string{"--help"}, &out); got != 0 {
+		t.Errorf("exit %d, want 0", got)
+	}
+	for _, want := range []string{"port49d healthcheck: Check it.", "--ready\n", "--config FILE\n", "Default: /nonexistent.yaml."} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the help has no %q:\n%s", want, out.String())
+		}
+	}
+}
+
 func TestTheDefaultProbesHealthz(t *testing.T) {
 	var s seen
 	listen := serve(t, s.handler)
 	cfg := writeConfig(t, "metrics_listen: \""+listen+"\"\n")
 	var out bytes.Buffer
-	if got := Command("port49d", "/nonexistent.yaml", ":9049", []string{"--config", cfg}, &out); got != 0 {
+	if got := Command(words, "/nonexistent.yaml", ":9049", []string{"--config", cfg}, &out); got != 0 {
 		t.Fatalf("exit %d: %s", got, out.String())
 	}
 	if s.got() != "/healthz" {
@@ -152,14 +169,14 @@ func TestReadyProbesReadyz(t *testing.T) {
 	listen := serve(t, s.handler)
 	cfg := writeConfig(t, "metrics_listen: \""+listen+"\"\n")
 	var out bytes.Buffer
-	if got := Command("port49d", "/nonexistent.yaml", ":9049", []string{"--ready", "--config", cfg}, &out); got != 0 {
+	if got := Command(words, "/nonexistent.yaml", ":9049", []string{"--ready", "--config", cfg}, &out); got != 0 {
 		t.Fatalf("exit %d: %s", got, out.String())
 	}
 	if s.got() != "/readyz" {
 		t.Fatalf("requested %q, want /readyz", s.got())
 	}
 	out.Reset()
-	if got := Command("port49d", "/nonexistent.yaml", ":9049", []string{"--live", "--config", cfg}, &out); got != 1 {
+	if got := Command(words, "/nonexistent.yaml", ":9049", []string{"--live", "--config", cfg}, &out); got != 1 {
 		t.Fatalf("--live: exit %d, want 1 (unknown flag)", got)
 	}
 	if s.got() != "/readyz" {
@@ -225,7 +242,7 @@ func TestAHealthcheckNeverExitsTwo(t *testing.T) {
 		"bad yaml":       {"--config", bad},
 	} {
 		var out bytes.Buffer
-		if got := Command("port49d", "/nonexistent.yaml", ":9049", args, &out); got != 1 {
+		if got := Command(words, "/nonexistent.yaml", ":9049", args, &out); got != 1 {
 			t.Errorf("%s: exit %d, want 1 (output %q)", name, got, out.String())
 		}
 		if !strings.HasPrefix(out.String(), "healthcheck: ") {

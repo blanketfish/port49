@@ -25,11 +25,13 @@ import (
 // no refusal, 1 with any (a root run without --as-root included), 2 for usage.
 func checkConfigCmd(bin string, role config.Role, defaultCfg string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(bin+" check-config", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", defaultCfg, "path to the config file")
-	asRoot := fs.Bool("as-root", false, "run as root, for a "+bin+" that runs as root")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "usage: %s check-config [--config FILE] [--as-root]\n", bin)
+	cfgPath := fs.String("config", defaultCfg, "The config file to check.")
+	asRoot := fs.Bool("as-root", false, "Allow this to run as root. Use it only if "+bin+" itself runs as root: root can "+
+		"open files that another user can't.")
+	if helped, err := parse(fs, bin+" check-config", args, stderr); err != nil || fs.NArg() != 0 {
+		if !helped {
+			fmt.Fprintf(stderr, "usage: %s check-config [--config FILE] [--as-root]\n", bin)
+		}
 		return 2
 	}
 	if fence.Geteuid() == 0 && !*asRoot {

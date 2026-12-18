@@ -50,14 +50,16 @@ type offlineFlags struct {
 // "port49-broker" or "port49d".
 func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineFlags, code int, stop bool) {
 	fs := flag.NewFlagSet(proc+" revoke", flag.ContinueOnError)
-	fs.SetOutput(out)
-	offline := fs.Bool("offline", false, "revoke offline, with every "+proc+" down")
-	fs.StringVar(&f.cfgPath, "config", defCfg, "path to "+proc+"'s yaml")
-	fs.StringVar(&f.principal, "principal", "", "the principal, as the log names it: user:alice@example.com")
-	fs.StringVar(&f.issuer, "cert-issuer", "", "the certificate's issuer, as the broker spells it (RFC 2253: CN=…,O=…)")
-	fs.StringVar(&f.serial, "cert-serial", "", "the certificate's serial, in hex")
-	fs.BoolVar(&f.lift, "lift", false, "lift the revocation instead")
-	fs.BoolVar(&f.list, "list", false, "list the revocations in force, each with its origin")
+	setHelp(fs, proc+" revoke", out)
+	offline := fs.Bool("offline", false, "Required. It says you know this is the command for when "+proc+" is not running.")
+	fs.StringVar(&f.cfgPath, "config", defCfg, "The config file "+proc+" starts with.")
+	fs.StringVar(&f.principal, "principal", "", "The person or workload to lock out, named as the log does, such as "+
+		"user:alice@example.com.")
+	fs.StringVar(&f.issuer, "cert-issuer", "", "To lock out one certificate: its issuer, spelled as in the log, such as "+
+		"\"CN=Example CA,O=Example\". Needs --cert-serial.")
+	fs.StringVar(&f.serial, "cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
+	fs.BoolVar(&f.lift, "lift", false, "Undo a revocation instead.")
+	fs.BoolVar(&f.list, "list", false, "List the revocations in force, and where each came from.")
 	if err := fs.Parse(args); err != nil {
 		return f, 2, true
 	}

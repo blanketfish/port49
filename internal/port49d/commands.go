@@ -1,94 +1,185 @@
 package port49d
 
-// The three tables below describe port49d's and port49-broker's commands for the command reference
-// (docs/site/reference/commands.md, written by internal/docgen, which reads this file). A key is the
-// command as an operator types it. `make docs` fails when a subcommand
-// is in daemonSubcommands or brokerSubcommands and not here, or the reverse.
+// The tables below are the words of each port49d and port49-broker command's --help (help.go prints
+// them) and of its entry in docs/site/reference/commands.md (internal/docgen reads them). A flag's
+// meaning is where the flag is registered. A key is the command as an operator types it. `make docs`
+// fails when a subcommand is in daemonSubcommands or brokerSubcommands and not here, or the reverse.
 
 // commandPurposes is what each command is for, in one line.
 var commandPurposes = map[string]string{
-	"port49d":                          "Run the TACACS+ server.",
-	"port49d init-revocations":         "Create the revocations file that broker.revocations_file names.",
-	"port49d revoke":                   "Revoke or lift a revocation with port49d stopped, through the revocations file.",
-	"port49d init-enrollments":         "Create the directory enrollment store, beside the store, with this process's own keys.",
-	"port49d export-enrollments":       "Write the sealed enrollment export to a new file or a pipe.",
-	"port49d healthcheck":              "Probe a running port49d: /healthz, or /readyz with --ready.",
-	"port49d check-config":             "Run every offline check a start makes, without starting anything.",
+	"port49d":                          "The TACACS+ server that your devices ask about logins and commands.",
+	"port49d init-revocations":         "Create the file where port49d keeps revocations. Run it once, on a new install.",
+	"port49d revoke":                   "Lock someone out, or undo that, while port49d is stopped.",
+	"port49d init-enrollments":         "Create the store for people's second factors. Run it once, on a new install.",
+	"port49d export-enrollments":       "Save an encrypted copy of people's second factors.",
+	"port49d healthcheck":              "Check that port49d is running, for a container's health check.",
+	"port49d check-config":             "Check that port49d could start with this config. It starts nothing.",
 	"port49d key":                      "Make the key files port49 needs. It prints no key.",
 	"port49d key sealing":              "Make the key that port49d and the broker encrypt their stored records with.",
-	"port49d key device":               "Make a shared key for your devices, in its own file.",
+	"port49d key device":               "Make a shared key for your devices, in a file of its own.",
 	"port49d key inventory":            "Make the key pair the inventory service signs its inventory with.",
-	"port49d keys-diagnose":            "Find which key group and version validate a packet captured at a device.",
-	"port49d store-roles":              "Print the etcdctl commands that create port49's roles and users in each store.",
-	"port49d store-status":             "Show each store as this port49d sees it, from its metrics listener (`127.0.0.1:9049` unless `--metrics` names another).",
-	"port49-broker store-status":       "Show each store as this broker sees it, from its metrics listener (`127.0.0.1:9050` unless `--metrics` names another).",
-	"port49d init-issuer":              "Create the broker's issuing CA in its state directory.",
-	"port49d rotate-issuer":            "Stage or promote a new issuing CA in the broker's state directory.",
-	"port49-broker":                    "Run the broker.",
-	"port49-broker revoke":             "Revoke or lift a revocation with every broker down, through the store.",
-	"port49-broker check-config":       "Run every offline check a start makes, without starting anything.",
-	"port49-broker init-enrollments":   "Create the directory enrollment store, beside the store, with this process's own keys.",
-	"port49-broker export-enrollments": "Write the sealed enrollment export to a new file or a pipe.",
-	"port49-broker forget-issuer":      "Remove the store's issuing CA record, for when every broker lost the CA.",
-	"port49-broker healthcheck":        "Probe a running broker: /healthz, or /readyz with --ready.",
-	"port49-broker init-issuer":        "Create the broker's issuing CA in its state directory.",
-	"port49-broker rotate-issuer":      "Stage or promote a new issuing CA in the broker's state directory.",
+	"port49d keys-diagnose":            "Find which shared key a device is using, from a packet capture.",
+	"port49d store-roles":              "Print the commands that create port49's users and roles in etcd.",
+	"port49d store-status":             "Show whether a running port49d can reach its stores.",
+	"port49d init-issuer":              "Create the CA the broker signs people's certificates with. Run it once.",
+	"port49d rotate-issuer":            "Replace the CA the broker signs people's certificates with, in two steps.",
+	"port49-broker":                    "The broker, which signs people in and gives out login tokens.",
+	"port49-broker revoke":             "Lock someone out, or undo that, while every broker is down.",
+	"port49-broker check-config":       "Check that the broker could start with this config. It starts nothing.",
+	"port49-broker init-enrollments":   "Create the store for people's second factors. Run it once, on a new install.",
+	"port49-broker export-enrollments": "Save an encrypted copy of people's second factors.",
+	"port49-broker forget-issuer":      "Let the brokers start with a new CA, after every one of them lost the old one.",
+	"port49-broker healthcheck":        "Check that the broker is running, for a container's health check.",
+	"port49-broker store-status":       "Show whether a running broker can reach its stores.",
+	"port49-broker init-issuer":        "Create the CA the broker signs people's certificates with. Run it once.",
+	"port49-broker rotate-issuer":      "Replace the CA the broker signs people's certificates with, in two steps.",
 }
 
-// commandUsage is each command's usage, as its own refusal prints it.
+// commandUsage is each command's usage. A one-line refusal of a command's own repeats it.
 var commandUsage = map[string]string{
-	"port49d":                          "port49d [--config FILE] [--version]",
+	"port49d":                          "port49d [--config FILE]\nport49d --version\nport49d COMMAND [FLAGS]",
 	"port49d init-revocations":         "port49d init-revocations [--config FILE]",
-	"port49d revoke":                   "port49d revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list",
+	"port49d revoke":                   "port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49d revoke --offline [--config FILE] --list",
 	"port49d init-enrollments":         "port49d init-enrollments [--config FILE]",
 	"port49d export-enrollments":       "port49d export-enrollments [--config FILE] [--out FILE]",
 	"port49d healthcheck":              "port49d healthcheck [--ready] [--config FILE]",
 	"port49d check-config":             "port49d check-config [--config FILE] [--as-root]",
-	"port49d key":                      "port49d key sealing|device|inventory",
+	"port49d key":                      "port49d key sealing|device|inventory [FLAGS]",
 	"port49d key sealing":              "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--daemon-user USER] [--broker-user USER]",
 	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
 	"port49d key inventory":            "port49d key inventory --dir DIR",
 	"port49d keys-diagnose":            "port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
-	"port49d store-status":             "port49d store-status [--metrics ADDR]",
-	"port49-broker store-status":       "port49-broker store-status [--metrics ADDR]",
+	"port49d store-status":             "port49d store-status [--metrics HOST:PORT]",
 	"port49d init-issuer":              "port49d init-issuer [--config FILE]",
 	"port49d rotate-issuer":            "port49d rotate-issuer [--config FILE]",
-	"port49-broker":                    "port49-broker [--config FILE] [--version]",
-	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] (--principal P | --cert-issuer I --cert-serial S) [--lift] | --list",
+	"port49-broker":                    "port49-broker [--config FILE]\nport49-broker --version\nport49-broker COMMAND [FLAGS]",
+	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49-broker revoke --offline [--config FILE] --list",
 	"port49-broker check-config":       "port49-broker check-config [--config FILE] [--as-root]",
 	"port49-broker init-enrollments":   "port49-broker init-enrollments [--config FILE]",
 	"port49-broker export-enrollments": "port49-broker export-enrollments [--config FILE] [--out FILE]",
 	"port49-broker forget-issuer":      "port49-broker forget-issuer --current sha256:HEX [--config FILE]",
 	"port49-broker healthcheck":        "port49-broker healthcheck [--ready] [--config FILE]",
+	"port49-broker store-status":       "port49-broker store-status [--metrics HOST:PORT]",
 	"port49-broker init-issuer":        "port49-broker init-issuer [--config FILE]",
 	"port49-broker rotate-issuer":      "port49-broker rotate-issuer [--config FILE]",
 }
 
-// commandNotes is what a reader needs beside the flags.
-var commandNotes = map[string]string{}
+// commandNotes is what a reader needs beside the flags: what the command changes, and what it can break.
+var commandNotes = map[string]string{
+	"port49d": "With no command it runs the server, until you stop it.",
+	"port49d init-revocations": "Only for a port49d that runs the broker itself and keeps its sessions in memory. Run it " +
+		"as the user port49d runs as. If the file is already there, it changes nothing.\n\n" +
+		"From then on port49d won't start if the file goes missing, because everyone in it would get back in. Restore " +
+		"the file from a backup: this command refuses to make a new one in its place.",
+	"port49d revoke": "For a port49d that runs the broker itself. While it is running, use `port49 revoke` instead: this " +
+		"command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it " +
+		"answers a device.\n\n" +
+		"It locks the person or certificate out until someone lifts it, and that includes your own.",
+	"port49d init-enrollments": "For a port49d that runs the broker itself, with directory password sign-in. Run it as the " +
+		"user port49d runs as. If the store is already there, it changes nothing and exits 1.",
+	"port49d export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key port49d " +
+		"has now, so keep that key too.",
+	"port49d check-config": "Run it after an edit and before a restart, as the user port49d runs as, because it checks that " +
+		"this user can open each file. It reads no secret and doesn't contact etcd.",
+	"port49d key": "Each command refuses to replace a file that is already there.",
+	"port49d key sealing": "It writes the same key to two files, one for port49d and one for the broker. Every host that " +
+		"uses the same store needs the same key, so run this on one host and --import the file on the others.\n\n" +
+		"Records made with one key can't be read with another. Keep a safe copy, and don't make a new key to replace a " +
+		"lost one until you have looked for the copy. It never replaces a file, and needs root to give the files to " +
+		"their users.",
+	"port49d key device": "NAME is the name of the file. Type the key from the file into each device that uses it, and name " +
+		"the file in the policy (secret_ref: file:PATH). It never replaces a file, and needs root to give the file to " +
+		"its owner.",
+	"port49d key inventory": "It writes signing.key, for the inventory service alone, and signing.pub, for every port49d " +
+		"(inventory.service.verify_key_files). Only the user who runs this can read signing.key, so run it as the user " +
+		"the service runs as. It never replaces a file.\n\nIf you make a new pair, give port49d the new " +
+		"signing.pub before the service uses the new key, or port49d refuses new inventories.",
+	"port49d keys-diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
+		"49'. It prints the key's name and version, never the key or the packet.",
+	"port49d store-roles": "It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. " +
+		"With two stores, it prints one part for each.",
+	"port49d store-status": "It asks the port49d that is running on this host.",
+	"port49d init-issuer": "For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as " +
+		"the user port49d runs as, then restart port49d. If the CA is already there, it changes nothing.",
+	"port49d rotate-issuer": "The first run makes the new CA and puts it beside the old one. The second run switches to it and " +
+		"overwrites the old CA's key. Restart port49d after each run, as the output says. Certificates from the old CA " +
+		"keep working until they expire, and the output says when to remove its certificate file.",
+	"port49-broker": "With no command it runs the broker, until you stop it.",
+	"port49-broker revoke": "While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d " +
+		"follows it from there. Run it as the user the broker runs as.\n\n" +
+		"It locks the person or certificate out until someone lifts it, and that includes your own.",
+	"port49-broker check-config": "Run it after an edit and before a restart, as the user the broker runs as, because it checks " +
+		"that this user can open each file. It reads no secret and doesn't contact etcd.",
+	"port49-broker init-enrollments": "Needed only with directory password sign-in. Run it on one broker, as the user the " +
+		"broker runs as. If the store is already there, it changes nothing and exits 1.",
+	"port49-broker export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key the " +
+		"broker has now, so keep that key too.",
+	"port49-broker forget-issuer": "Use it only if no broker and no backup has the old CA. Every certificate that CA signed " +
+		"then stops working, and people must sign in again. Stop every broker first.\n\n" +
+		"If one broker still has the CA, copy its files to the others instead.",
+	"port49-broker store-status": "It asks the broker that is running on this host.",
+	"port49-broker init-issuer": "Needed only with broker.identity.issuance in the config. Run it on one broker, as the user " +
+		"the broker runs as. Copy the two files it names to every other broker, and then restart the brokers. If the CA " +
+		"is already there, it changes nothing.",
+	"port49-broker rotate-issuer": "Run both steps on the same broker. The first run makes the new CA and puts it beside the " +
+		"old one. The second run switches to it and overwrites the old CA's key. After each run, copy the files the " +
+		"output names to every other broker and restart them all before you go on, or some brokers will refuse " +
+		"certificates that others signed. Certificates from the old CA keep working until they expire, and the output " +
+		"says when to remove its certificate file.",
+}
 
-// commandExamples is one command line a person would type.
-var commandExamples = map[string]string{}
+// commandExamples is one command line a person would type. The names are made up.
+var commandExamples = map[string]string{
+	"port49d":                          "port49d --config /etc/port49/port49d.yaml",
+	"port49d init-revocations":         "sudo -u port49d port49d init-revocations",
+	"port49d revoke":                   "sudo -u port49d port49d revoke --offline --principal user:alice@example.com",
+	"port49d init-enrollments":         "sudo -u port49d port49d init-enrollments",
+	"port49d export-enrollments":       "sudo -u port49d port49d export-enrollments > enrollments.sealed",
+	"port49d healthcheck":              "port49d healthcheck --ready",
+	"port49d check-config":             "sudo -u port49d port49d check-config",
+	"port49d key sealing":              "sudo port49d key sealing",
+	"port49d key device":               "sudo port49d key device leafs-v1",
+	"port49d key inventory":            "port49d key inventory --dir /etc/port49-inventory",
+	"port49d keys-diagnose":            "sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap",
+	"port49d store-roles":              "port49d store-roles",
+	"port49d store-status":             "port49d store-status",
+	"port49d init-issuer":              "sudo -u port49d port49d init-issuer",
+	"port49d rotate-issuer":            "sudo -u port49d port49d rotate-issuer",
+	"port49-broker":                    "port49-broker --config /etc/port49/port49-broker.yaml",
+	"port49-broker revoke":             "sudo -u port49-broker port49-broker revoke --offline --principal user:alice@example.com",
+	"port49-broker check-config":       "sudo -u port49-broker port49-broker check-config",
+	"port49-broker init-enrollments":   "sudo -u port49-broker port49-broker init-enrollments",
+	"port49-broker export-enrollments": "sudo -u port49-broker port49-broker export-enrollments > enrollments.sealed",
+	"port49-broker forget-issuer":      "sudo -u port49-broker port49-broker forget-issuer --current sha256:FINGERPRINT",
+	"port49-broker healthcheck":        "port49-broker healthcheck --ready",
+	"port49-broker store-status":       "port49-broker store-status",
+	"port49-broker init-issuer":        "sudo -u port49-broker port49-broker init-issuer",
+	"port49-broker rotate-issuer":      "sudo -u port49-broker port49-broker rotate-issuer",
+}
 
 // commandExits is the exit codes each command's source states.
 var commandExits = map[string]string{
-	"port49d init-revocations":         "0 the file was created, or was there and loads; 1 it would not; 2 usage.",
-	"port49d revoke":                   "0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.",
-	"port49d init-enrollments":         "0 done; 1 refused, and the reason is printed; 2 usage.",
-	"port49d export-enrollments":       "0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.",
-	"port49d healthcheck":              "0 the probe passed; 1 it failed, or a flag is wrong.",
-	"port49d check-config":             "0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.",
-	"port49d keys-diagnose":            "0 a key validates; 1 none does, or the capture holds no packet from the device; 2 usage.",
-	"port49d store-status":             "0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.",
-	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or the stores are not open yet; 1 the listener did not answer, or another status is running; 2 usage.",
-	"port49d init-issuer":              "0 done, or found done; 1 it would not; 2 usage.",
-	"port49d rotate-issuer":            "0 done, or found done; 1 it would not; 2 usage.",
-	"port49-broker revoke":             "0 the report is whole; 1 an error, a refusal or a partial report; 2 usage.",
-	"port49-broker check-config":       "0 no refusal; 1 any refusal, a run as root without --as-root included; 2 usage.",
-	"port49-broker init-enrollments":   "0 done; 1 refused, and the reason is printed; 2 usage.",
-	"port49-broker export-enrollments": "0 done; 1 refused, and the reason is printed; 2 usage, or the output is a terminal.",
-	"port49-broker healthcheck":        "0 the probe passed; 1 it failed, or a flag is wrong.",
-	"port49-broker init-issuer":        "0 done, or found done; 1 it would not; 2 usage.",
-	"port49-broker rotate-issuer":      "0 done, or found done; 1 it would not; 2 usage.",
+	"port49d init-revocations":         "0 the file was created, or was there already; 1 it was not; 2 the flags are wrong.",
+	"port49d revoke":                   "0 done; 1 refused, or only partly done; 2 the flags are wrong.",
+	"port49d init-enrollments":         "0 done; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49d export-enrollments":       "0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.",
+	"port49d healthcheck":              "0 the check passed; 1 it failed, or the flags are wrong.",
+	"port49d check-config":             "0 port49d could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.",
+	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d keys-diagnose":            "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
+	"port49d store-status":             "0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.",
+	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.",
+	"port49d init-issuer":              "0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49d rotate-issuer":            "0 done; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49-broker revoke":             "0 done; 1 refused, or only partly done; 2 the flags are wrong.",
+	"port49-broker check-config":       "0 the broker could start; 1 it could not, or you ran this as root without --as-root; 2 the flags are wrong.",
+	"port49-broker init-enrollments":   "0 done; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49-broker export-enrollments": "0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.",
+	"port49-broker forget-issuer":      "0 done, or there was no record; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49-broker healthcheck":        "0 the check passed; 1 it failed, or the flags are wrong.",
+	"port49-broker init-issuer":        "0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.",
+	"port49-broker rotate-issuer":      "0 done; 1 refused, and it says why; 2 the flags are wrong.",
 }
