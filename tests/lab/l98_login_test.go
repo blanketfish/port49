@@ -4,7 +4,6 @@ package lab
 
 import (
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -316,27 +315,6 @@ func readProcs() map[int]l98Proc {
 	return out
 }
 
-// l98TypedConsole is the held console as a session whose lines end the way the console needs (IOS XE wants "\r"), sharing its
-// transcript, so a command, its answer and the prompt are read as on SSH.
-func l98TypedConsole(con *l96Console) *cliConn {
-	cc := *con.cliConn
-	cc.in = l98NLWriter{w: con.cliConn.in, nl: con.nl}
-	return &cc
-}
-
-// l98NLWriter turns each newline the session types into the console's line ending.
-type l98NLWriter struct {
-	w  io.Writer
-	nl string
-}
-
-func (n l98NLWriter) Write(p []byte) (int, error) {
-	if _, err := io.WriteString(n.w, strings.ReplaceAll(string(p), "\n", n.nl)); err != nil {
-		return 0, err
-	}
-	return len(p), nil
-}
-
 // diagnoseOnConsole asks the console that is still logged in what the router makes of SSH (IOS XE), then logs out and logs
 // in there as break-glass and says what came of it; if the SSH login itself was refused, one more login is made with the AAA
 // debug on, filtered as every other device debug is. The words go through the note's mask.
@@ -349,7 +327,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 		v.n.fact(label + ": the console was not held, so it was not asked about SSH.")
 		return
 	}
-	con := l98TypedConsole(v.held)
+	con := consoleTyper(v.held)
 	v.x.curID = label
 	ask := func() {
 		for _, cmd := range []string{"terminal length 0", "show users", "show ssh", "show processes cpu sorted | exclude 0.00", "show logging | include SSH|SYS|AAA"} {
@@ -370,10 +348,11 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 		ask()
 		// consoleStep logs out with `exit` on the console itself: no SSH is used while SSH is failing.
 		step = v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
-	case "login":
-		// The console stands at `Username:` (B1, after the lockout check). Log in there directly: a reset through an SSH
+	case "login", "return":
+		// The console stands at `Username:` (B1, after the lockout check), or at "Press RETURN" (after the 45 s wait it may have
+		// gone back to it, and then nothing would be asked). Log in there directly: a reset through an SSH
 		// session would use the very SSH that is failing, with no limit on opening the session.
-		v.n.fact(label + ": the console stood at the login prompt, so break-glass logged in there directly, with no SSH session used, and the console was asked then.")
+		v.n.fact(label + ": the console stood at its login prompt (" + kind + "), so break-glass logged in there directly, with no SSH session used, and the console was asked then.")
 		v.resetOK, v.resetOKByCaller = true, true
 		step = v.consoleStep(label+", break-glass on the console after the SSH failure", breakglassUser, breakglassPassword)
 		if step.Result == "in" {
@@ -389,7 +368,7 @@ func (v *l98Env) diagnoseOnConsole(label, stage string) {
 	}
 	// The router refused the login itself: what AAA says about one more try.
 	filter := deviceDebugFilter{Platform: "iosxe_aaa", Secrets: func() []string { return withRunSecrets(v.n.secrets) }}
-	typer := l98TypedConsole(v.held)
+	typer := consoleTyper(v.held)
 	prompt := v.node + "#"
 	typer.prompt = prompt
 	run := func(cmd string) (string, error) {

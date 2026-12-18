@@ -411,9 +411,17 @@ func l98BackOutRow(o l98Obs) (outcome, how, why string) {
 		}
 		return "break-glass " + how + " did not reach configuration mode (" + got + ")"
 	}
-	lock := o.AfterSSH == "refused" || o.AfterSSH == "no_config_mode" || o.AfterConsole == "refused" || o.AfterConsole == "no_config_mode"
-	if lock {
+	failed := func(got string) bool { return got == "refused" || got == "no_config_mode" }
+	sshFailed, consoleFailed := failed(o.AfterSSH), failed(o.AfterConsole)
+	lock := sshFailed && consoleFailed
+	switch {
+	case lock:
+		// Both ways in failed: someone would be locked out.
 		parts = append(parts, "LOCKED OUT: after the back-out break-glass could not be used: "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
+	case sshFailed:
+		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
+	case consoleFailed:
+		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("on the console", o.AfterConsole)+"; "+locked("over SSH", o.AfterSSH)+".")
 	}
 	parts = append(parts, fmt.Sprintf("A proposal for the reference config (the shipped file and README give no whole back-out for EOS), observed here and not part of L98's result: %d of %d lines were accepted", accepted, o.BackOutWant))
 	if len(refused) > 0 {
@@ -427,7 +435,7 @@ func l98BackOutRow(o l98Obs) (outcome, how, why string) {
 	default:
 		parts[len(parts)-1] += "; the config was not read back"
 	}
-	if !lock {
+	if !sshFailed && !consoleFailed {
 		parts[len(parts)-1] += "; " + locked("over SSH", o.AfterSSH) + "; " + locked("on the console", o.AfterConsole)
 	}
 	return "OBSERVED", strings.Join(parts, " "), ""

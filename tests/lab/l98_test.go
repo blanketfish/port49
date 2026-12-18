@@ -1607,7 +1607,7 @@ func (v *l98Env) afterBackOutConsole() string {
 	v.closeHeld()
 	v.held = &con
 	t := *con.cliConn
-	t.in = l98NLWriter{w: con.cliConn.in, nl: con.nl}
+	t.in = nlWriter{w: con.cliConn.in, nl: con.nl}
 	t.prompt = v.node + "#"
 	if l96EndKind(v.node, con.transcript()) == ">" {
 		if outcome, _ := l96EnableFlow(&t, v.node, breakglassPassword, nil, 30*time.Second); outcome != "raised" {

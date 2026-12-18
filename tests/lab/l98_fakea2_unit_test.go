@@ -124,7 +124,7 @@ func TestL98DiagnosisAtALoginPromptUsesNoSSH(t *testing.T) {
 	if !v.fresh(true) || !v.holdConsole() {
 		t.Fatalf("no router or console: %s %v", v.halted, v.n.facts)
 	}
-	con := l98TypedConsole(v.held)
+	con := consoleTyper(v.held)
 	_ = con.send("exit")
 	if k, _ := l96WaitEnd(v.held, v.node, 0, 3*time.Second); k != "return" {
 		t.Fatalf("the console shows %q after exit", k)
@@ -141,7 +141,36 @@ func TestL98DiagnosisAtALoginPromptUsesNoSSH(t *testing.T) {
 	if r.sshOpens != before {
 		t.Errorf("the diagnosis opened %d SSH sessions while SSH was failing", r.sshOpens-before)
 	}
-	for _, want := range []string{"the console stood at the login prompt, so break-glass logged in there directly", "break-glass on the console after the SSH failure: in"} {
+	for _, want := range []string{"the console stood at its login prompt (login), so break-glass logged in there directly", "break-glass on the console after the SSH failure: in"} {
+		if !strings.Contains(facts, want) {
+			t.Errorf("no %q in\n%s", want, facts)
+		}
+	}
+}
+
+// After B1's 45 s wait the console may have gone back to "Press RETURN": the diagnosis treats it like a login prompt, logs in
+// there with no SSH session, and asks the console.
+func TestL98DiagnosisAtPressReturnUsesNoSSH(t *testing.T) {
+	v, r := fakeStopEnvBeforeTheNote(t, "iosxe1718")
+	if err := v.writeConfig(); err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	v.n.facts = nil
+	if !v.fresh(true) || !v.holdConsole() {
+		t.Fatalf("no router or console: %s %v", v.halted, v.n.facts)
+	}
+	con := consoleTyper(v.held)
+	_ = con.send("exit")
+	if k, _ := l96WaitEnd(v.held, v.node, 0, 3*time.Second); k != "return" {
+		t.Fatalf("the console shows %q after exit, want Press RETURN", k)
+	}
+	before := r.sshOpens
+	v.diagnoseOnConsole("B1", l98StageBanner)
+	facts := strings.Join(v.n.facts, "\n")
+	if r.sshOpens != before {
+		t.Errorf("the diagnosis opened %d SSH sessions while SSH was failing", r.sshOpens-before)
+	}
+	for _, want := range []string{"its login prompt (return), so break-glass logged in there directly", "break-glass on the console after the SSH failure: in"} {
 		if !strings.Contains(facts, want) {
 			t.Errorf("no %q in\n%s", want, facts)
 		}

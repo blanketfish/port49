@@ -115,10 +115,24 @@ func TestL98BackOutRowIsObservedAndNamesALockoutFirst(t *testing.T) {
 	if c.Outcome != "OBSERVED" || !strings.Contains(c.How, "9 of 10 lines were accepted") || !strings.Contains(c.How, "line 4") || !strings.Contains(c.How, "still shows aaa authorization exec") {
 		t.Errorf("%s: %s", c.Outcome, c.How)
 	}
+	// One way in failed and the other worked: not a lockout, and the one that failed is named.
+	one := ok
+	one.AfterConsole = "no_config_mode"
+	c = gradeL98Cell(one, l98Run{Platform: "eos"})
+	if c.Outcome != "OBSERVED" || strings.Contains(c.How, "LOCKED OUT") || !strings.HasPrefix(c.How, "After the back-out one way in failed") ||
+		!strings.Contains(c.How, "break-glass on the console did not reach configuration mode (no_config_mode)") || !strings.Contains(c.How, "break-glass reached configuration mode over SSH") {
+		t.Errorf("%s: %s", c.Outcome, c.How)
+	}
+	sshOnly := ok
+	sshOnly.AfterSSH = "refused"
+	if c := gradeL98Cell(sshOnly, l98Run{Platform: "eos"}); strings.Contains(c.How, "LOCKED OUT") || !strings.Contains(c.How, "break-glass was refused over SSH") {
+		t.Errorf("%s", c.How)
+	}
+	// Both failed: locked out, first.
 	locked := ok
-	locked.AfterConsole = "no_config_mode"
+	locked.AfterSSH, locked.AfterConsole = "refused", "no_config_mode"
 	c = gradeL98Cell(locked, l98Run{Platform: "eos"})
-	if c.Outcome != "OBSERVED" || !strings.HasPrefix(c.How, "LOCKED OUT") || !strings.Contains(c.How, "on the console") {
+	if c.Outcome != "OBSERVED" || !strings.HasPrefix(c.How, "LOCKED OUT") || !strings.Contains(c.How, "on the console") || !strings.Contains(c.How, "over SSH") {
 		t.Errorf("%s: %s", c.Outcome, c.How)
 	}
 	none := l98Obs{ID: "A2b", Platform: "eos", Missing: "back_out_not_run_session_refused"}
