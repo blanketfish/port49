@@ -104,4 +104,5 @@ var labTitles = map[string]string{
 	"L94":  "Out-of-order replies on one connection",
 	"L95":  "IOS XR after a TLS idle close",
 	"L96":  "Break-glass and enable with no local fallback",
+	"L99":  "NetBox and Nautobot tenants, sites, VMs and view-only tokens",
 }
