@@ -10,6 +10,12 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
+// overBound is a refusal of one source, for more than its bound.
+type overBound struct {
+	source string
+	error
+}
+
 // checkSafety refuses next (spec §10, "Bounded change per sync"): empty, or
 // admitting none under the service's policy, whatever any bound says; or with
 // a source that takes more than its bound of the devices it gave prev out of
@@ -78,9 +84,9 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 				// Pre-flight I2: port49d admits by address.
 				what += fmt.Sprintf(" and leaves %d more with no address", unaddressed)
 			}
-			return fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%); fix the source, or, if "+
+			return overBound{name, fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%); fix the source, or, if "+
 				"the change is meant, raise safety.max_removed_percent in port49-inventory.yaml and restart "+
-				"port49-inventory%s", what, gone*100/len(was), b, first)
+				"port49-inventory%s", what, gone*100/len(was), b, first)}
 		}
 	}
 	return nil

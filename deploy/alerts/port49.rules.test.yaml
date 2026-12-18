@@ -1414,7 +1414,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new or changed devices are not picked up. The inventory service's log names what failed."
+              summary: "The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_sync_failing"
   - interval: 1m
     input_series:
@@ -1423,12 +1423,30 @@ tests:
       - eval_time: 15m
         alertname: port49_inventory_sync_failing
         exp_alerts: []
+  # A short failure opens no ticket. port49-inventory reads the source again after 5 minutes, whatever its interval, so
+  # the value is at 1 for about 6 minutes. First at every sync with an interval of 10m, then once with one of 1h.
+  - interval: 15s
+    name: "a short failure, interval 10m"
+    input_series:
+      - {series: "port49_inventory_sync_failing{instance=\"a\"}", values: "0x20 1x24 0x15 1x24 0x15 1x24 0x60"}
+    alert_rule_test:
+      - {eval_time: 11m, alertname: port49_inventory_sync_failing, exp_alerts: []}
+      - {eval_time: 21m, alertname: port49_inventory_sync_failing, exp_alerts: []}
+      - {eval_time: 31m, alertname: port49_inventory_sync_failing, exp_alerts: []}
+      - {eval_time: 35m, alertname: port49_inventory_sync_failing, exp_alerts: []}
+  - interval: 15s
+    name: "a short failure, interval 1h"
+    input_series:
+      - {series: "port49_inventory_sync_failing{instance=\"a\"}", values: "0x240 1x24 0x240"}
+    alert_rule_test:
+      - {eval_time: 66m, alertname: port49_inventory_sync_failing, exp_alerts: []}
+      - {eval_time: 75m, alertname: port49_inventory_sync_failing, exp_alerts: []}
   # port49_inventory_sync_refused
   - interval: 1m
     input_series:
       - {series: "port49_inventory_sync_refused{instance=\"a\"}", values: "1+0x30"}
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 15m
         alertname: port49_inventory_sync_refused
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
@@ -1439,9 +1457,27 @@ tests:
     input_series:
       - {series: "port49_inventory_sync_refused{instance=\"a\"}", values: "0+0x30"}
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 15m
         alertname: port49_inventory_sync_refused
         exp_alerts: []
+  # A short refusal opens no ticket. port49-inventory reads the source again after 5 minutes, whatever its interval, so
+  # the value is at 1 for about 6 minutes. First at every sync with an interval of 10m, then once with one of 1h.
+  - interval: 15s
+    name: "a short refusal, interval 10m"
+    input_series:
+      - {series: "port49_inventory_sync_refused{instance=\"a\"}", values: "0x20 1x24 0x15 1x24 0x15 1x24 0x60"}
+    alert_rule_test:
+      - {eval_time: 11m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+      - {eval_time: 21m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+      - {eval_time: 31m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+      - {eval_time: 35m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+  - interval: 15s
+    name: "a short refusal, interval 1h"
+    input_series:
+      - {series: "port49_inventory_sync_refused{instance=\"a\"}", values: "0x240 1x24 0x240"}
+    alert_rule_test:
+      - {eval_time: 66m, alertname: port49_inventory_sync_refused, exp_alerts: []}
+      - {eval_time: 75m, alertname: port49_inventory_sync_refused, exp_alerts: []}
   # port49_inventory_bundle_refused
   - interval: 1m
     input_series:

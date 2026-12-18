@@ -184,6 +184,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	m := inventory.NewMetrics(reg)
 	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
 		PolicyFile: cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
+		Intervals: cfg.Intervals(), RetryEvery: retryEvery,
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}
 	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, Now: time.Now, Log: stderr, Metrics: m}
@@ -358,6 +359,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			}
 		}(c.Name, c.Interval)
 	}
+	look := time.NewTicker(retryLook)
+	defer look.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -375,11 +378,22 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			return fmt.Errorf("webhook_listen %s: %w", cfg.WebhookListen, err)
 		case name := <-due:
 			syncNow("schedule", name)
+		case <-look.C:
+			if ctx.Err() == nil {
+				s.Retry(ctx)
+			}
 		case <-hup:
 			syncNow("signal")
 		}
 	}
 }
+
+// retryEvery is how soon a source that fails or is refused is read again, and retryLook how often the service looks for
+// one. Together they end a short fault before the 10 minutes its alert waits. Variables for the tests.
+var (
+	retryEvery = 5 * time.Minute
+	retryLook  = 30 * time.Second
+)
 
 // inflight counts the API's requests, so a shutdown joins a POST /v1/sync's
 // goroutine rather than returning beside it. http.Server.Close forgets a

@@ -113,6 +113,19 @@ at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/
 [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md)). When a webhook is lost,
 a newly racked device cannot be admitted for up to one `interval`.
 
+### When a source fails {#when-a-sync-fails}
+
+If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it
+works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
+because a device may have moved from one to another. If two sources have the same device name, it reads those two.
+With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests.
+
+**If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
+others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
+once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
+on in both cases, and
+[port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1.
+
 ### Devices port49 can't serve {#left-out-devices}
 
 port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't

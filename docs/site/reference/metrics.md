@@ -182,8 +182,8 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_inventory_snapshot_age_seconds` | gauge |  | Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, so alert on port49_inventory_snapshot_age_seconds > N or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds. | [port49_inventory_snapshot_stale](alerts.md#port49_inventory_snapshot_stale) |
 | `port49_inventory_source_errors_total` | counter | `source` | Failed fetches from an inventory source, by source. |  |
 | `port49_inventory_source_hung` | gauge | `source` | 1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout. |  |
-| `port49_inventory_sync_failing` | gauge |  | 1 while the last sync failed: a source, the policy file or the state directory did not answer. | [port49_inventory_sync_failing](alerts.md#port49_inventory_sync_failing) |
-| `port49_inventory_sync_refused` | gauge |  | 1 while the last sync was refused, so the service still publishes an older inventory. | [port49_inventory_sync_refused](alerts.md#port49_inventory_sync_refused) |
+| `port49_inventory_sync_failing` | gauge |  | 1 while any source's last read failed, or the policy file or the state directory did not work at the last sync. | [port49_inventory_sync_failing](alerts.md#port49_inventory_sync_failing) |
+| `port49_inventory_sync_refused` | gauge |  | 1 while the last sync that could read its sources was refused, so the service still publishes an older inventory. | [port49_inventory_sync_refused](alerts.md#port49_inventory_sync_refused) |
 | `port49_inventory_syncs_total` | counter | `trigger`, `outcome` | Syncs, by trigger and outcome. |  |
 | `port49_inventory_webhooks_total` | counter | `source`, `outcome` | Webhook deliveries, by source and outcome. |  |
 

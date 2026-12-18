@@ -5860,6 +5860,16 @@ mistyped filter would otherwise silently deauthorize the fleet. Each port49d bou
 again by its own `inventory.max_removed_percent`, counting the same three: a deliberate large
 removal raises both.
 
+**One source of several that fails.** Its devices stay as it last gave them, and the others go on updating.
+`port49_inventory_sync_failing` is 1 while any source's last fetch failed, whatever the syncs of the others do, and a
+failed sync, which judged nothing, leaves `port49_inventory_sync_refused` as it was. A source whose fetch
+failed is read again 5 minutes after that fetch ended, or at its `interval` if that is shorter: both alerts wait 10
+minutes, so a short fault opens no ticket. The healthy sources keep to their own `interval`. After a refusal every
+source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
+those two. After the service restarts it holds
+no fetch of any source, so until each has been read once no sync publishes: a bundle without a source's devices would be
+their removal.
+
 **Platform slug translation.** Real installations say `eos`, `arista-eos`, `arista_eos`, or
 `veos`. The connector ships an alias table (those, and the netutils drivers Nautobot reports in
 `platform.network_driver`, such as `cisco_xe`), a source's `platform_aliases` adds to or overrides
