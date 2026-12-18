@@ -41,6 +41,9 @@ type Document struct {
 	PlatformSet  string              `json:"platform_set"`
 	Sources      map[string][]string `json:"sources"`
 	Inventory    json.RawMessage     `json:"inventory"`
+	// UnreadSources is the sources that could not be read since the service started, whose devices are the ones it published
+	// before. It is left out when there are none, so that a port49d older than the field reads the document.
+	UnreadSources []string `json:"unread_sources,omitempty"`
 }
 
 // NewDocument is the document for inv, published as seq at at.
@@ -149,6 +152,11 @@ func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, 
 				return Document{}, admission.Inventory{}, errors.New("bundle: the document lists, under a source, a " +
 					"device name that is not 1 to 253 bytes of printable ASCII without a space")
 			}
+		}
+	}
+	for _, name := range d.UnreadSources {
+		if !NameOK(name) {
+			return Document{}, admission.Inventory{}, errors.New("bundle: the document names an unread source that is not a name")
 		}
 	}
 	inv, err := inventoryOf(d.Inventory)

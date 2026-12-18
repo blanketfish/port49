@@ -643,6 +643,11 @@ func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
 	time.AfterFunc(20*time.Millisecond, cancel)
 	rig.s.Sync(ctx, "api")
 	rig.s.Sources[1] = b
+	for n := 1; n > 0; time.Sleep(time.Millisecond) { // b's read ends under the lock, and Retry gives way to whoever holds it
+		rig.s.mu.Lock()
+		n = len(rig.s.out)
+		rig.s.mu.Unlock()
+	}
 	if testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
 		t.Fatal("the cut-off sync moved the gauge, so this tests nothing")
 	}
@@ -718,33 +723,6 @@ func TestASourceThatFailsDoesNotHideARefusal(t *testing.T) {
 	syncOne("a")
 	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 || failing() != 0 {
 		t.Error("both are well, and a gauge is 1")
-	}
-}
-
-// After a restart port49 doesn't know the devices of a source it hasn't read, and publishing without them would
-// remove them. So no source's changes are published until each has been read once, and the line says so.
-func TestAfterARestartASourceThatFailsHoldsTheOthers(t *testing.T) {
-	rig, b, _, _ := twoSources(t)
-	rig.sync(t)
-	again := rig.syncer(rig.s.Key)
-	again.Sources = rig.s.Sources
-	if err := again.Restore(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	rig.out.Reset()
-	rig.src.err = errors.New("a is down")
-	b.inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.1.0.2")}
-	res := again.Sync(context.Background(), "schedule", "b")
-	if res.Outcome != OutcomeFailed || len(again.Current().Inv.Devices) != 3 || testutil.ToFloat64(again.Metrics.SyncFailing) != 1 {
-		t.Fatalf("%+v", res)
-	}
-	if want := "source a: a is down. It has not been read since the service started, so changes from the other sources " +
-		"wait for it too"; !strings.Contains(rig.out.String(), want) {
-		t.Errorf("want %q in:\n%s", want, rig.out)
-	}
-	rig.src.err = nil
-	if res := again.Sync(context.Background(), "schedule", "b"); res.Outcome != OutcomePublished {
-		t.Errorf("a is back: %+v", res)
 	}
 }
 

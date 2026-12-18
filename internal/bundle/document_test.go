@@ -278,3 +278,22 @@ func TestAShortVerifyKeyIsSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUnreadSourcesAreReadBackAndCheckedForShape(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	if body, _ := json.Marshal(d); strings.Contains(string(body), "unread_sources") {
+		t.Error("an older port49d would refuse a document with the field, and it is there with no source in it")
+	}
+	for name, ok := range map[string]bool{"netbox": true, "x\nINJECTED": false} {
+		d.UnreadSources = []string{name}
+		raw, err := Seal(d, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := Open(raw, []ed25519.PublicKey{pub})
+		if (err == nil) != ok || ok && len(got.UnreadSources) != 1 || err != nil && strings.Contains(err.Error(), "INJECTED") {
+			t.Errorf("%q: %v, %v", name, got.UnreadSources, err)
+		}
+	}
+}

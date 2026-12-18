@@ -13,7 +13,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/inventory"
 )
 
 // sitePolicy gives each site a key of its own.
@@ -534,5 +536,63 @@ func TestAnOlderInventoryIsRememberedThoughItIsRefusedForItsDate(t *testing.T) {
 	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 50)...)) // 41 came and went between two polls
 	if rig.keyOf("sw1") != "core" {
 		t.Fatalf("the old key is back: %s", rig.out.String())
+	}
+}
+
+// unread is d as the service seals it while it can't read netbox.
+func (rig *serviceRig) unread(t *testing.T, d received) received {
+	t.Helper()
+	doc := d.pub.Doc
+	doc.UnreadSources = []string{"netbox"}
+	raw, err := bundle.Seal(doc, rig.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return received{pub: &inventory.Published{Raw: raw, Doc: doc, Inv: d.pub.Inv}, raw: raw, etag: bundle.ETag(raw)}
+}
+
+// The service comes back from last night's backup while NetBox is down: a stolen device that was removed since stays out, also
+// after a restart of port49d, until NetBox answers. Without a restore such an inventory is taken.
+func TestARestoredServiceThatCannotReadASourceBringsNoDeviceBack(t *testing.T) {
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	step := func() { rig.now = rig.now.Add(time.Minute) }
+	rig.receive(rig.unread(t, rig.doc(t, 40, keyEdit, 0, atSite("core", 1, 20)...))) // also with another policy
+	if rig.keyOf("sw20") != "core" {
+		t.Fatalf("refused without a restore: %s", rig.out.String())
+	}
+	step()
+	persisted := rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 19)...) // sw20 was stolen
+	rig.receive(persisted)
+
+	for seq := int64(41); seq <= 42; seq++ {
+		step()
+		rig.receive(rig.unread(t, rig.doc(t, seq, sitePolicy, 0, atSite("core", 1, int(seq-20))...)))
+		if _, back := rig.r.live.Load().Admitted("sw20"); back {
+			t.Fatalf("bundle %d brought the stolen device back: %s", seq, rig.out.String())
+		}
+	}
+	inOrder(t, rig.out.String(), "refused; still serving", "restored from an older copy while netbox can't be read",
+		"a device that you removed since", "Logins go on", "Get netbox working again", "ends by itself")
+	if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
+		t.Error("port49_inventory_bundle_refused is not 1")
+	}
+
+	step()
+	mirror := rig.unread(t, rig.doc(t, 43, sitePolicy, 0, atSite("core", 1, 20)...))
+	var got coldPick
+	var err error
+	rig.with(func() {
+		got, err = startCopy(rig.cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"},
+			{p: persisted.pub, from: "the persisted copy"}}, rig.m)
+	})
+	if err != nil || got.from != "the persisted copy" {
+		t.Fatalf("started from %s: %v", got.from, err)
+	}
+
+	step()
+	rig.receive(rig.doc(t, 44, sitePolicy, 0, atSite("core", 1, 19)...))
+	if rig.r.seq != 44 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+		t.Fatalf("netbox answers, and the inventory is still refused: %s", rig.out.String())
 	}
 }

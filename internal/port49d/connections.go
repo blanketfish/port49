@@ -61,6 +61,19 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		". If they are old keys, that stops those logins")
 }
 
+// unreadAfterRestore refuses doc if the service's sequence went back and doc has sources that the service could not read since:
+// their devices are the ones of the backup, so one that was removed after it may be back.
+func unreadAfterRestore(doc *inventory.Published, d distrust) error {
+	if d.wentBack == 0 || len(doc.Doc.UnreadSources) == 0 {
+		return nil
+	}
+	names := strings.Join(doc.Doc.UnreadSources, ", ")
+	return fmt.Errorf("port49-inventory was restored from an older copy while %s can't be read, so a device that you removed since, "+
+		"such as a stolen one, may be back in this inventory. Logins go on with the inventory port49d has, and changes from every "+
+		"source wait, removals included. Get %s working again, then port49-inventory publishes a new inventory and this ends by itself",
+		names, names)
+}
+
 // connections is checkConnections for a reload that puts pol in force over old. base is pol's policy over old's inventory
 // for a reload of both sources, and old for one of the inventory alone. doc is nil for an inventory_file.
 func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Published) (string, error) {
@@ -71,6 +84,9 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 	if doc != nil {
 		if d = (distrust{service: true, wentBack: r.wentBack}); d.wentBack == 0 && doc.Doc.PolicySHA256 == pol.Source {
 			return "", nil
+		}
+		if err := unreadAfterRestore(doc, d); err != nil {
+			return "", err
 		}
 	}
 	return checkConnections(r.cfg.InventoryLimits, bundle.InventoryConnectionChanges(old, base, pol, r.now()), d)
@@ -87,7 +103,10 @@ func mirrorConnections(cfg config.Config, persisted, mirror *inventory.Published
 	} else if mirror.Doc.PolicySHA256 == pol.Source {
 		return nil
 	}
-	_, err := checkConnections(cfg.InventoryLimits, bundle.ConnectionChanges(old, pol, coldNow()), d)
+	err := unreadAfterRestore(mirror, d)
+	if err == nil {
+		_, err = checkConnections(cfg.InventoryLimits, bundle.ConnectionChanges(old, pol, coldNow()), d)
+	}
 	if err != nil && d.wentBack > 0 {
 		// The start goes on from the persisted copy, and the service's next document must be counted too.
 		if werr := writeWentBack(cfg.InventoryService.StateDir, d.wentBack); werr != nil {

@@ -427,13 +427,20 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 // changeID is the shape of an ID of held changes.
 var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// syncCode is a sync's exit code: 0 for published and unchanged, 1 otherwise, and for a dry run 1 too where it would hold a
-// change back.
+// syncCode is a sync's exit code: 0 for published and unchanged, 1 otherwise. It is 1 too for a dry run that would hold a
+// change back, and while a source can't be read and its devices are the ones published before.
 func syncCode(res inventory.Result) int {
-	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 || len(res.Unread) > 0 {
 		return 1
 	}
 	return 0
+}
+
+// printUnread prints a line for each source whose devices are the ones published before, since it can't be read.
+func printUnread(w io.Writer, res inventory.Result) {
+	for _, u := range res.Unread {
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(u.Message))
+	}
 }
 
 // printHeld prints what an operator let through, the devices that could not be held any longer, and what is held.
@@ -498,6 +505,7 @@ func printResult(w io.Writer, res inventory.Result, full bool) int {
 			fmt.Fprintf(w, "published bundle %d (%s): %s; %d quarantined\n", res.Sequence, inventory.Printable(res.Bundle),
 				inventory.Printable(res.Summary), len(res.Quarantined))
 		}
+		printUnread(w, res)
 		printHeld(w, res)
 		for _, c := range res.Changes {
 			fmt.Fprintln(w, inventory.Printable(c.Line("")))
@@ -523,6 +531,7 @@ func printResult(w io.Writer, res inventory.Result, full bool) int {
 		default:
 			fmt.Fprintf(w, "unchanged: bundle %d is current\n", res.Sequence)
 		}
+		printUnread(w, res)
 		printHeld(w, res)
 		for _, g := range res.Generic {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(g.Line()))
@@ -538,6 +547,7 @@ func printResult(w io.Writer, res inventory.Result, full bool) int {
 		fmt.Fprint(w, "dry run, nothing was published. A sync would end like this: ")
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
+	printUnread(w, res)
 	return 1
 }
 

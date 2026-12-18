@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -110,17 +111,22 @@ func (st changeState) showing(id string, changes []HeldChange, now time.Time) ch
 	return st
 }
 
+func (s State) readChanges() (changeState, error) {
+	var st changeState
+	raw, err := fence.ReadNoLink(filepath.Join(s.Dir, changesName), maxChanges, "record of changes")
+	if err == nil {
+		err = json.Unmarshal(raw, &st)
+	}
+	return st, err
+}
+
 // loadChanges reads the file once. Missing or unreadable beside a published bundle, the hour counts as used up: a restart
 // without it must not let more devices through. Called under mu.
 func (s *Syncer) loadChanges(now time.Time) {
 	if s.changes != nil {
 		return
 	}
-	var st changeState
-	raw, err := fence.ReadNoLink(filepath.Join(s.State.Dir, changesName), maxChanges, "record of changes")
-	if err == nil {
-		err = json.Unmarshal(raw, &st)
-	}
+	st, err := s.State.readChanges()
 	switch {
 	case err == nil:
 	case s.current.Load() == nil:
@@ -173,9 +179,9 @@ type verdict struct {
 }
 
 // hold is spec §10's rule over next, the sources' inventory under the policy, against prev, the bundle in force. inv is
-// not written to. Called under mu.
+// not written to. filled is the devices of sources that can't be read yet, as prev has them. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
-	allow *allowance, now time.Time) (verdict, error) {
+	filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
 	v := verdict{next: next, inv: inv, state: s.changes.at(now)}
 	if prev == nil {
 		return v, nil
@@ -184,8 +190,15 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	for _, name := range v.state.Held {
 		was[name] = true
 	}
+	// Filled in, a held device has its old record and shows no change, so it stays on the list with the change that was shown.
+	var unseen []HeldChange
+	for _, l := range v.state.Shown {
+		if l.ID == v.state.HeldID {
+			unseen = slices.DeleteFunc(slices.Clone(l.Changes), func(c HeldChange) bool { return !filled[c.Device] })
+		}
+	}
 	var rest []HeldChange
-	stays := false // something held before is held still
+	stays := len(unseen) > 0 // something held before is held still
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
 		if allow != nil && allow.changes[c] {
 			v.allowed = append(v.allowed, c)
@@ -208,6 +221,8 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 			return verdict{}, err
 		}
 	}
+	v.held = append(v.held, unseen...)
+	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
 	v.state.Held, v.state.HeldID = nil, ""
 	for _, c := range v.held {
 		v.state.Held = append(v.state.Held, c.Device)
