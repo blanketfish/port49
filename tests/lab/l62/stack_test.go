@@ -79,32 +79,42 @@ keys:
 `
 
 // rewriteBrokerConfig turns deploy/compose's port49-broker.yaml (certificate
-// clients alone) into the L62 broker: the realm as a human provider, and
-// certificate issuance, its CA made by init-issuer. The x509 anchor the
-// original named stays, as L56's does.
+// clients alone, in a broker.identity block) into the L62 broker: the realm
+// as a second human provider beside the x509 entry, and certificate issuance,
+// its CA made by init-issuer. The x509 anchor the original named stays, as
+// L56's does, and so does everything else in its identity block (the
+// attestation roots among it).
 func rewriteBrokerConfig(base string) (string, error) {
 	lines := strings.Split(base, "\n")
-	at := -1
+	identity, x509At := -1, -1
 	for i, l := range lines {
-		if strings.HasPrefix(l, "  identity:") {
-			return "", errors.New("port49-broker.yaml already has a broker.identity block")
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "#") {
+			continue
 		}
-		if strings.HasPrefix(l, "  client_ca_file:") {
-			if at >= 0 {
-				return "", errors.New("port49-broker.yaml has two client_ca_file lines")
+		switch {
+		case strings.HasPrefix(l, "  identity:"):
+			if identity >= 0 {
+				return "", errors.New("port49-broker.yaml has two broker.identity blocks")
 			}
-			at = i
+			identity = i
+		case strings.HasPrefix(l, "  client_ca_file:"):
+			return "", errors.New("port49-broker.yaml still has the broker.client_ca_file shorthand, not a broker.identity block")
+		case identity >= 0 && strings.HasPrefix(l, "    issuance:"):
+			return "", errors.New("port49-broker.yaml's broker.identity already has issuance")
+		case identity >= 0 && strings.Contains(l, "type: oidc"):
+			return "", errors.New("port49-broker.yaml's broker.identity already has an oidc entry")
+		case identity >= 0 && x509At < 0 && strings.HasPrefix(l, "      - ") && strings.Contains(l, "type: x509"):
+			x509At = i
 		}
 	}
-	if at < 0 {
-		return "", errors.New("port49-broker.yaml has no broker.client_ca_file line to replace")
+	if identity < 0 {
+		return "", errors.New("port49-broker.yaml has no broker.identity block to add the realm to")
 	}
-	anchor := strings.TrimSpace(strings.TrimPrefix(lines[at], "  client_ca_file:"))
-	block := []string{
-		"  identity:",
-		"    issuance: {certificate_lifetime: 24h}",
-		"    humans:",
-		"      - {type: x509, trust_anchor_file: " + anchor + "}",
+	if x509At < 0 {
+		return "", errors.New("port49-broker.yaml's broker.identity has no x509 entry under humans")
+	}
+	oidc := []string{
 		"      - type: oidc",
 		"        issuer: " + keycloakIssuer,
 		"        client_id: port49-cli",
@@ -113,7 +123,12 @@ func rewriteBrokerConfig(base string) (string, error) {
 		"        principal_domains: [corp.example.com]",
 		"        ca_file: /etc/port49-oidc/idp-ca.pem",
 	}
-	out := append(append(append([]string{}, lines[:at]...), block...), lines[at+1:]...)
+	var out []string
+	out = append(out, lines[:identity+1]...)
+	out = append(out, "    issuance: {certificate_lifetime: 24h}")
+	out = append(out, lines[identity+1:x509At+1]...)
+	out = append(out, oidc...)
+	out = append(out, lines[x509At+1:]...)
 	return strings.Join(out, "\n"), nil
 }
 
