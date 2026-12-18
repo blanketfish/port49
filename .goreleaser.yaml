@@ -60,6 +60,18 @@ archives:
     ids: [port49d, port49-broker, port49-inventory, port49-static]
     formats: [tar.gz]
     name_template: "port49-server_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Yubico's PIV attestation roots, for an install from the tarball: the shipped broker configs name
+    # /usr/share/port49/..., so install this file there. Listing files drops GoReleaser's default LICENSE
+    # and README, so they are named. Each has info, so root unpacking keeps root as the owner and the
+    # broker's file check accepts the roots (tests/shapes checks all of it).
+    files:
+      - src: LICENSE
+        info: {owner: root, group: root, mode: 0644}
+      - src: README.md
+        info: {owner: root, group: root, mode: 0644}
+      - src: packaging/yubico/yubico-piv-attestation-roots.pem
+        dst: share/port49/yubico-piv-attestation-roots.pem
+        info: {owner: root, group: root, mode: 0644}
   - id: client
     ids: [port49-client]
     formats: [tar.gz]
@@ -99,6 +111,14 @@ nfpms:
       # The license, where Debian policy and rpm's %license look for it.
       - src: packaging/copyright
         dst: /usr/share/doc/port49-server/copyright
+        file_info: {mode: 0644, owner: root, group: root}
+      # Yubico's PIV attestation roots, where the shipped broker configs name them. Root-owned and
+      # not writable by anyone else, or the broker's file check refuses it.
+      - dst: /usr/share/port49
+        type: dir
+        file_info: {mode: 0755, owner: root, group: root}
+      - src: packaging/yubico/yubico-piv-attestation-roots.pem
+        dst: /usr/share/port49/yubico-piv-attestation-roots.pem
         file_info: {mode: 0644, owner: root, group: root}
       # What the systemd README sends the operator to: its text, the example configs to copy
       # into /etc/port49, the etcd, snapshot and export units, and the store blocks.

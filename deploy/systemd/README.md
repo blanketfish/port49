@@ -126,13 +126,13 @@ are in `examples/stores/single-site/` and `multi-region/`. Then pick the sign-in
 
 === "OIDC"
 
-    In `port49-broker.yaml`, replace `client_ca_file` with an `identity:` block that has an `oidc` human
-    verifier and `issuance:`. Register port49 at the provider first.
+    In `port49-broker.yaml`, add an `oidc` entry under `identity.humans` (keep the x509 entry and the
+    `per_login_mfa` lines) and add `issuance:`. Register port49 at the provider first.
     [OIDC sign-in](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/) has the block.
 
 === "Client certificate (x509)"
 
-    The shipped `client_ca_file` trusts your client CA. If the CA has no OCSP responder (AD CS and step-ca
+    The shipped x509 entry under `identity.humans` trusts your client CA. If the CA has no OCSP responder (AD CS and step-ca
     often have none), set `certificate_status` to `crls:` before the first sign-in: the shipped setting
     refuses every certificate whose CA names no responder. Never set `disabled: true` outside a trial.
     [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) has the block.
@@ -233,14 +233,16 @@ If a unit does not start, see [Troubleshoot systemd](https://blanketfish.github.
 
 ## 9. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused: the broker says no admin
-call can run on it until its operator sets `attestation_roots_file`. Only the offline revoke at the end of this
-page still works. Each admin needs a security key, so do this before you need it.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Only the offline revoke at
+the end of this page still works. Each admin needs a security key, so do this before you need it.
 
-1. Put Yubico's PIV attestation roots, as one PEM file, at `/etc/port49/broker/attestation-roots.pem`. In
-   `port49-broker.yaml`, replace `client_ca_file` with the `identity:` block from
-   [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/), which names that file under
-   `per_login_mfa.hardware_key_touch.attestation_roots_file`. Then run `sudo systemctl restart port49-broker`.
+1. The broker's side is already done. The server package carries Yubico's certificates at
+   `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `port49-broker.yaml` names that file under
+   `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`. They are how the broker checks that an
+   admin's key is a genuine YubiKey. From the tarball, run
+   `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`
+   from the unpacked folder. The file must be owned by root and not writable by anyone else, or the broker
+   refuses to read it. `sudo -u port49-broker port49-broker check-config` warns if the file is missing or unusable.
 2. Grant the `revoke_others` and `lift_revocations` rights to your admins in the policy.
 3. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
@@ -250,8 +252,8 @@ page still works. Each admin needs a security key, so do this before you need it
     port49 revoke --lift --principal user:nobody@example.com
     ```
 
-[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the config block and the
-policy lines.
+[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines, and how to
+add other makers' certificates.
 
 ## 10. Enable the backups
 
@@ -415,8 +417,8 @@ old, check it as in step 1, then stop the old one. Upgrade one host at a time wi
 | You see | Cause | Fix |
 |---|---|---|
 | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | add the root or intermediate to `attestation_roots_file`, then `sudo systemctl reload port49-broker` |
-| `port49 <cmd>: no attestation roots are configured ...; no admin call can run on this broker until its operator sets attestation_roots_file` | No attestation roots | set `attestation_roots_file` and reload |
+| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | copy `/usr/share/port49/yubico-piv-attestation-roots.pem` (a package upgrade replaces it) to `/etc/port49/broker/attestation-roots.pem`, add the missing root or intermediate to the copy, set `attestation_roots_file` to the copy, then `sudo systemctl restart port49-broker` (a reload reads only the path the broker started with; once the copy is the configured path, `reload` picks up later edits to it) |
+| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable (a tarball install that skipped `share/port49/`, or a path you changed) | put the file where `attestation_roots_file` says, then `sudo systemctl reload port49-broker`; if you changed that setting, `sudo systemctl restart port49-broker` instead |
 | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
 | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
 | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the brokers are not |

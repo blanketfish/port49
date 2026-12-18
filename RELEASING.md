@@ -69,7 +69,26 @@ PEP 440 version. The docs site states the same on its Versions page.
 
 1. Set the same version in `clients/python/pyproject.toml`, the collection's `galaxy.yml`, and the chart
    and app versions; `go run ./tests/ci/cmd/versioncheck -tag vX.Y.Z` must pass.
-2. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
-3. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
-4. Check the draft release's assets and provenance attestations, then let the last job publish it.
+2. Check Yubico's attestation certificates. The packages and image carry
+   `packaging/yubico/yubico-piv-attestation-roots.pem`, and a test pins each certificate by its SHA-256.
+   The release workflow runs `make yubico-roots-check`, which fetches the three Yubico files named in the
+   roots file's `# Source:` comments and fails when the set differs, when a certificate in them is neither
+   PIV nor plainly another Yubico product's, or when Yubico's site cannot be reached (run the release
+   again later). It names every certificate it leaves out. It cannot see a new root that Yubico
+   publishes in a new file, so read `https://developers.yubico.com/PIV/Introduction/PIV_attestation.html`
+   before each release and add any new file as a `# Source:` line.
+   If it reports a change:
+   1. Run `make yubico-roots-update`. It rewrites the file with the new certificates and still exits 1.
+   2. Check each new certificate yourself. Yubico publishes no fingerprints, and
+      `https://developers.yubico.com/PKI/` itself returns 404, so there is nothing to compare a hash
+      against. Download the file again over HTTPS, read Yubico's description at
+      `https://developers.yubico.com/PIV/Introduction/PIV_attestation.html`, and run
+      `openssl verify -CAfile <a root already in the file> -untrusted <intermediates> <new certificate>`
+      to confirm each new intermediate verifies under a root that is already pinned. A new root needs
+      the same care and a decision from the owner.
+   3. Add each new fingerprint to `pinnedYubicoRoots` in `internal/pivattest/yubicoroots_test.go` (and
+      drop any that are gone), then merge that before tagging.
+3. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
+4. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
+5. Check the draft release's assets and provenance attestations, then let the last job publish it.
 <!-- --8<-- [end:release] -->

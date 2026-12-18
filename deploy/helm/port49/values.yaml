@@ -33,8 +33,10 @@ broker:
   tls: {existingSecret: ""}
   # This broker's directory site (PORT49_SITE); the same for every replica of a release.
   site: ""
-  # The name of a ConfigMap holding attestation-roots.pem (Yubico's PIV roots). Set, the chart
-  # renders attestation_roots_file; unset, every admin call is refused 503 (spec §12).
+  # Admin calls (port49 revoke and the like) check that the person's key is a genuine YubiKey.
+  # Unset, the broker uses Yubico's certificates, which the image carries. To trust other keys
+  # too, put a PEM file named attestation-roots.pem (Yubico's certificates plus yours) in a
+  # ConfigMap and name it here; it replaces the image's file.
   attestationRootsConfigMap: ""
   # A Secret holding the directory bind keytab and krb5.conf; mounted at /etc/port49/directory.
   directory: {keytabSecret: ""}

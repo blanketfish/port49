@@ -184,12 +184,13 @@ its sign-ins answer `enrollment_store_lost`.
 
 ## 7. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503: the broker
-says no admin call can run on it until its operator sets `attestation_roots_file`. Each admin needs a security
-key.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503. Each admin
+needs a security key.
 
-1. Put Yubico's PIV attestation roots, as `attestation-roots.pem`, in a ConfigMap and name it with
-   `broker.attestationRootsConfigMap`. Run `helm upgrade` with the new value.
+1. The broker's side is already done. The image carries Yubico's certificates, and the chart names them as
+   the broker's `attestation_roots_file`. They are how the broker checks that an admin's key is a genuine
+   YubiKey. To trust other makers' keys too, put a file of Yubico's certificates plus theirs in a ConfigMap as
+   `attestation-roots.pem`, name it with `broker.attestationRootsConfigMap`, and run `helm upgrade`.
 2. Grant the `revoke_others` and `lift_revocations` rights to your admins in the policy.
 3. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
@@ -311,7 +312,10 @@ the release changes the roles, the values or the sealing key.
 helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values
 ```
 
-Pass the same `-f` and `--set` flags as the install if you do not use `--reuse-values`. To check, run:
+Pass the same `-f` and `--set` flags as the install if you do not use `--reuse-values`. If your values set
+`config.broker.broker.client_ca_file`, the upgrade stops at once with a message: the chart now names the client CA
+under `identity`, and the broker refuses both. Remove that key, or set `config.broker.broker.identity.humans`
+to your own list. To check, run:
 
 ```sh
 kubectl -n port49 rollout status statefulset/port49-port49d
@@ -361,7 +365,7 @@ field or reference that is wrong, never a value.
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |
 | Not Ready, running | `curl :9049/readyz` through a port-forward | Not serving yet: the body says why (`starting`, `waiting for the store`, `draining`). It does not name the store; `port49d store-status` does. |
 | A broker pod crash-loops with `broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...` or `... read-only file system; ...` | `kubectl logs --previous <pod>` | `no space left on device`: the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. `read-only file system`: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (see that row). |
-| Admin call 503 | the broker log | No attestation roots configured: set `broker.attestationRootsConfigMap`. |
+| Admin call 503 | the broker log | The roots file is missing or unreadable. With `broker.attestationRootsConfigMap` set, check the ConfigMap holds `attestation-roots.pem`; unset, the image's file is used, so check the image is the release's. After you edit only the ConfigMap's contents, restart the brokers (`kubectl rollout restart statefulset/<release>-broker`); naming a different ConfigMap changes the config, so `helm upgrade` restarts them. |
 | No pod is ever created; the StatefulSet's events say `violates PodSecurity` | `kubectl -n <ns> describe statefulset <name>` | The namespace enforces `restricted`. The data-dir init runs as root (it makes the volume's root 3770 and the data directory 0700), so the namespace must be `baseline`: `kubectl label --overwrite ns <ns> pod-security.kubernetes.io/enforce=baseline`. |
 | Pod `Init:Error` or `Init:CrashLoopBackOff` | `kubectl logs <pod> -c data-dir` and `-c data-dir-owner` (`describe` shows only the exit code) | `data-dir-owner` naming a path: a file in the data directory belongs to another uid; run the `chown -R 65532:65532 ...` it prints. Naming a directory that may be mode 0000: `chmod u+rwx` it as root on the volume, then restart. `data-dir` saying the data directory is a symlink: someone replaced it; inspect and remove the link. Otherwise the root init failed and its log names the command: usually a PVC that refuses chown, or a namespace policy that drops its capabilities. |
 | Brokers disagree on the CA, or one refuses to start on it | the broker's `issuing as` log line; `copy-issuer.sh` output | Copy from a broker that holds the CA the store records, onto one that holds none: `copy-issuer.sh <ns> <release> --from <ordinal> --to <ordinal>`. It never overwrites a CA: onto a broker that holds a different one, including one behind a promotion after a rotation, it refuses and names both, and you copy by hand (below). Never `init-issuer` again, and not `forget-issuer`. |

@@ -9,20 +9,31 @@ Admin commands are `port49 revoke` and `port49 directory ...`. You run them on y
 and never on the server host. Each one needs two things: the right in the policy, and a press of your security key,
 once per operation. An exposed certificate or token alone authorizes nothing admin-level.
 
-!!! warning "Do this soon after install"
-    Until the broker has the attestation roots (step 1), it refuses every admin call. Only the
+!!! warning "Grant the right before you rely on it"
+    Until a subject in the policy has an admin right (step 2), the broker refuses every admin call. Only the
     [break-glass revoke](revocation.md#break-glass) still works.
 
 ## Set it up
 
-You need the attestation roots on the broker, the right in the policy, and a session key on each admin's security key.
+You need the right in the policy and a session key on each admin's security key. The broker already holds what it
+needs to check the key itself.
 
-1. Give the broker Yubico's PIV attestation roots as a PEM file. It checks each admin's key against them. There is
-   nothing to enroll per key.
+1. Nothing to do for a YubiKey. The broker checks each admin's key against Yubico's attestation certificates, which
+   come with the server package and the container image. They prove the key was made inside a genuine YubiKey. There
+   is nothing to enroll per key. The file lists the certificates for firmware before 5.7.4 and for 5.7.4 and later.
+   Only keys on the earlier firmware have been tried so far.
+
+    Do the rest of this step only to trust another maker's keys too. Copy the shipped file, add that maker's
+    certificates to the copy, and point `attestation_roots_file` at the copy. Edit a copy, because a package upgrade
+    replaces the shipped file.
 
     === "systemd"
 
-        On the broker host, name the file from the `identity:` block, which replaces `client_ca_file`:
+        The shipped `port49-broker.yaml` already names `/usr/share/port49/yubico-piv-attestation-roots.pem`. If you
+        installed from the tarball, copy the file there first with
+        `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`;
+        it must be owned by root and not writable by anyone else. To use your own
+        copy, change the line under `broker.identity`:
 
         ```yaml
         broker:
@@ -33,16 +44,16 @@ You need the attestation roots on the broker, the right in the policy, and a ses
               hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}
         ```
 
-        After you change the roots file, run `sudo systemctl reload port49-broker`.
+        After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
+        broker started with. After you change the contents of the file at that path, or put the file there when it
+        was missing, `sudo systemctl reload port49-broker` is enough.
 
     === "Containers"
 
-        Put the PEM roots in `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`. `setup` copies it to
-        `/etc/port49/broker/attestation-roots.pem`, the path the broker config's
-        `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` should name. The shipped
-        `config/port49-broker.yaml` does not: replace `client_ca_file` with its commented-out `identity:` block
-        and add `per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}`
-        to it, then restart the broker. After you change the roots file later, run this where you run
+        The image holds the file, and the shipped `config/port49-broker.yaml` already names it. To use your own copy,
+        put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` (`setup` copies it to
+        `/etc/port49/broker/attestation-roots.pem`) and change `attestation_roots_file` in that config to the same
+        path, then restart the broker. After you change the roots file later, run this where you run
         `docker compose`:
 
         ```sh
@@ -50,13 +61,16 @@ You need the attestation roots on the broker, the right in the policy, and a ses
         docker compose kill -s HUP port49-broker
         ```
 
-        The broker re-reads the roots file at SIGHUP. A file it cannot use keeps the old roots in force and logs one
-        line saying so.
+        The broker re-reads the roots file at SIGHUP, at the path it started with. A file it cannot use keeps the old
+        roots in force and logs one line saying so.
 
     === "Helm"
 
-        Put `attestation-roots.pem` in a ConfigMap and name it with `broker.attestationRootsConfigMap`. Without it, every
-        admin call is refused 503.
+        The image holds the file and the chart names it. To use your own copy, put it in a ConfigMap as
+        `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the
+        image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
+        `helm upgrade` restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
+        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 

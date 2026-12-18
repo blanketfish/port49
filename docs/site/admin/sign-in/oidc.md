@@ -16,7 +16,9 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
    says how each issuer is fetched.
 
 2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
-   turn on issuance:
+   turn on issuance. Add these to the `identity:` block the shipped config already has. Keep its x509 entry under
+   `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
+   calls need:
 
     ```yaml
     broker:

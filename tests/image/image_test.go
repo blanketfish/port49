@@ -21,6 +21,10 @@ const (
 	capXattr = "SCHILY.xattr.security.capability"
 )
 
+// yubicoRoots is where the image carries Yubico's PIV attestation roots, as the shipped broker
+// configs name it.
+const yubicoRoots = "usr/share/port49/yubico-piv-attestation-roots.pem"
+
 var binaries = []string{"port49d", "port49-broker", "port49", "port49-inventory"}
 
 // state directories are the user's alone: broker.state_dir and the spool
@@ -75,6 +79,17 @@ func layoutProblems(r io.Reader) ([]string, error) {
 				bad("a state directory must be 65532:65532 and 0700")
 			}
 		}
+		// The shipped broker configs name this file. port49-broker refuses it when it or a directory
+		// above it can be changed by anyone but root, so all of them are root's.
+		if h.Typeflag == tar.TypeDir && (name == "usr" || name == "usr/share") && h.Uid != 0 {
+			bad("a directory above the Yubico roots must be owned by root")
+		}
+		if name == "usr/share/port49" && (h.Typeflag != tar.TypeDir || h.Uid != 0 || h.Gid != 0 || h.Mode&0o7777 != 0o755) {
+			bad("the Yubico roots directory must be a directory, 0755, owned by root")
+		}
+		if name == yubicoRoots && (h.Typeflag != tar.TypeReg || h.Uid != 0 || h.Gid != 0 || h.Mode&0o7777 != 0o644) {
+			bad("the Yubico roots must be a regular file, 0644, owned by root")
+		}
 		for _, b := range binaries {
 			if name != "usr/local/bin/"+b {
 				continue
@@ -91,6 +106,9 @@ func layoutProblems(r io.Reader) ([]string, error) {
 		if !seen[d] {
 			problems = append(problems, "/"+d+": missing")
 		}
+	}
+	if !seen[yubicoRoots] {
+		problems = append(problems, "/"+yubicoRoots+": missing")
 	}
 	for _, b := range binaries {
 		if !seen["usr/local/bin/"+b] {
@@ -169,7 +187,10 @@ func good() []ent {
 	}
 	e = append(e,
 		ent{name: "etc/ssl/certs/ca.pem", typ: tar.TypeReg, mode: 0o644},
-		ent{name: "etc/ssl/cert.pem", typ: tar.TypeSymlink, mode: 0o777})
+		ent{name: "etc/ssl/cert.pem", typ: tar.TypeSymlink, mode: 0o777},
+		ent{name: "usr/share/", typ: tar.TypeDir, mode: 0o755},
+		ent{name: "usr/share/port49/", typ: tar.TypeDir, mode: 0o755},
+		ent{name: yubicoRoots, typ: tar.TypeReg, mode: 0o644})
 	return e
 }
 
@@ -200,6 +221,11 @@ func TestTheLayoutCheckRefusesWhatItShould(t *testing.T) {
 			return e
 		}, "/usr/local/bin/port49d: a binary carries a file capability"},
 		{"a missing binary", func(e []ent) []ent { return append(e[:8], e[9:]...) }, "/usr/local/bin/port49-inventory: missing"},
+		{"missing Yubico roots", func(e []ent) []ent { return e[:13] }, "/" + yubicoRoots + ": missing"},
+		{"Yubico roots at 0664", func(e []ent) []ent { e[13].mode = 0o664; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
+		{"Yubico roots owned by the user", func(e []ent) []ent { e[13].uid = uid; return e }, "/" + yubicoRoots + ": the Yubico roots must be"},
+		{"Yubico roots directory owned by the user", func(e []ent) []ent { e[12].uid = uid; e[12].gid = uid; return e }, "/usr/share/port49: the Yubico roots directory must be"},
+		{"usr/share owned by the user", func(e []ent) []ent { e[11].uid = uid; return e }, "/usr/share: a directory above the Yubico roots"},
 		{"a group-writable file", func(e []ent) []ent { e[9].mode = 0o664; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
 		{"a world-writable file", func(e []ent) []ent { e[9].mode = 0o666; return e }, "/etc/ssl/certs/ca.pem: a file writable"},
 		{"a setuid file", func(e []ent) []ent { e[9].mode = 0o4755; return e }, "/etc/ssl/certs/ca.pem: a setuid or setgid file"},

@@ -106,8 +106,8 @@ example sets `certificate_status.disabled`, which a deployment must not. Then pi
 
 === "OIDC"
 
-    In `config/port49-broker.yaml`, replace `broker.client_ca_file` with the `broker.identity` block shown
-    commented there. The broker must reach the provider's discovery and JWKS URLs; behind a proxy, set
+    In `config/port49-broker.yaml`, remove the `#` from the `oidc` entry and from `issuance:` in the
+    `broker.identity` block, and fill them in. The broker must reach the provider's discovery and JWKS URLs; behind a proxy, set
     `HTTPS_PROXY` in the service's `environment:`. The rest is on
     [OIDC sign-in](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/).
 
@@ -194,19 +194,17 @@ finds the store within 30 seconds, and until then its sign-ins answer `enrollmen
 
 ## 7. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused: the broker says no admin
-call can run on it until its operator sets `attestation_roots_file`. Each admin needs a security key.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Each admin needs a
+security key.
 
-1. Put Yubico's PIV attestation roots, as one PEM file, at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`.
-   `setup` copies it to `/etc/port49/broker/attestation-roots.pem`.
-2. In `config/port49-broker.yaml`, replace `client_ca_file` with the `identity:` block that is commented out
-   there (uncomment `identity:`, keep its `humans:` entry for your client CA) and add
-   `per_login_mfa: {hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}}`
-   under it. The shipped file does not name a roots file.
-3. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
-4. Run `docker compose up -d` and `docker compose restart port49-broker`. A running broker reads the identity
-   block only at start.
-5. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
+1. The broker's side is already done. The image carries Yubico's certificates at
+   `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `config/port49-broker.yaml` names that
+   file under `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`. They are how the broker
+   checks that an admin's key is a genuine YubiKey.
+2. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
+3. Run `docker compose up -d` and `docker compose restart port49-broker`, so the broker reads the changed
+   files.
+4. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
 
     ```sh
@@ -318,8 +316,8 @@ To see every problem at once, run `docker compose run --rm --no-deps port49d che
 | You see | Cause | Fix |
 |---|---|---|
 | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | add the root or intermediate to `attestation-roots.pem`, then `docker compose up -d` and `docker compose kill -s HUP port49-broker` |
-| `port49 <cmd>: no attestation roots are configured ...; no admin call can run on this broker until its operator sets attestation_roots_file` | No attestation roots | put the file at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run the same two commands |
+| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Copy that file to `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`, add the missing certificate, set `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`, then `docker compose up -d` and `docker compose restart port49-broker` |
+| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file the config names is missing or unreadable | the shipped config names the image's file, so check you did not change the path; if you use your own, put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run `docker compose up -d` and `docker compose restart port49-broker` |
 | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
 | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
 | `503 store_unavailable` | The store is down | break-glass once the store is back but the broker is not |

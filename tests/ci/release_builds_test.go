@@ -214,7 +214,7 @@ func TestEveryArtifactCarriesTheLicense(t *testing.T) {
 			t.Errorf(".goreleaser.yaml: %s does not ship /usr/share/doc/%s/copyright", pkg, pkg)
 		}
 	}
-	if !strings.Contains(readRepo(t, "Dockerfile"), "COPY LICENSE /LICENSE") {
+	if !regexp.MustCompile(`(?m)^COPY (--chmod=\S+ )?LICENSE /LICENSE$`).MatchString(readRepo(t, "Dockerfile")) {
 		t.Error("Dockerfile does not COPY LICENSE /LICENSE")
 	}
 }

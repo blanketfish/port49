@@ -88,8 +88,8 @@ func adminRefused(name, path string, resp agent.AdminResponse, touched bool, std
 	case resp.Status == 401 && e.Error == "admin_touch_required":
 		fmt.Fprintf(stderr, "%s: the broker asked for a touch again after yours; nothing was done: run it again\n", name)
 	case resp.Status == 503 && e.Error == "admin_touch_unavailable":
-		fmt.Fprintf(stderr, "%s: %s; no admin call can run on this broker until its operator sets "+
-			"attestation_roots_file; ask them, then run this again\n", name, detail)
+		fmt.Fprintf(stderr, "%s: %s; no admin call can run on this broker until its operator fixes "+
+			"attestation_roots_file (not set, or its file is missing); ask them, then run this again\n", name, detail)
 	case resp.Status == 403 && e.Error == "api_right_missing":
 		fmt.Fprintf(stderr, "%s: refused: %s; no key press was asked: ask whoever owns the policy to add the right under "+
 			"your subject's api:, then run this again\n", name, detail)

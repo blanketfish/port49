@@ -57,19 +57,22 @@ broker:
   # a 0700 subdirectory the initContainer makes (the volume's root is not private enough)
   state_dir: /var/lib/port49-broker/state
   {{- $own := index .Values.config.broker "broker" | default dict }}
-  {{- if or .Values.broker.attestationRootsConfigMap (index $own "identity") }}
-  # the two forms are refused together: identity replaces client_ca_file. An identity of your own in
-  # config.broker.broker (examples/values-issuance.yaml) takes this form too, and its lists replace these.
+  {{- if index $own "client_ca_file" }}
+  {{- fail "config.broker.broker.client_ca_file is set, but the chart now names the client CA under broker.identity, and the broker refuses to start when both are present. Remove client_ca_file. The chart uses ca.crt from the Secret named by broker.tls.existingSecret as the CA; if your CA is a different file, set config.broker.broker.identity.humans to a list with an x509 entry whose trust_anchor_file is that path (examples/values-issuance.yaml shows a humans list)." }}
+  {{- end }}
+  # Who may sign in: the CA in broker.tls.existingSecret (ca.crt). Admin calls check the person's key
+  # against Yubico's roots, which the image carries, or your own file (broker.attestationRootsConfigMap).
+  # An identity of your own in config.broker.broker (examples/values-issuance.yaml) is merged over
+  # this, and its lists replace these.
   identity:
     humans:
       - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
-    {{- if .Values.broker.attestationRootsConfigMap }}
     per_login_mfa:
+      {{- if .Values.broker.attestationRootsConfigMap }}
       hardware_key_touch: {attestation_roots_file: /etc/port49/attestation/attestation-roots.pem}
-    {{- end }}
-  {{- else }}
-  client_ca_file: /etc/port49/broker/ca.crt
-  {{- end }}
+      {{- else }}
+      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
+      {{- end }}
 stores:
   directory:
     backend: etcd

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,12 +13,17 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/pivattest"
 )
 
 // The systemd roots the shipped files name, each moved under a temporary
 // directory by a plain string replacement, as the lab's unit tests do
 // (tests/lab/directory_e2e_unit_test.go).
-var roots = []string{"/etc/port49", "/var/spool/port49d", "/var/lib/port49-broker"}
+var roots = []string{"/etc/port49", "/var/spool/port49d", "/var/lib/port49-broker", "/usr/share/port49"}
+
+// yubicoRoots is where every shipped broker config looks for Yubico's attestation roots.
+const yubicoRoots = "/usr/share/port49/yubico-piv-attestation-roots.pem"
 
 // tree is a temporary filesystem the shipped files can be loaded against: the
 // files the loaders insist on reading, made with obviously fake content, in
@@ -56,10 +62,13 @@ func newTree(t *testing.T) *tree {
 		"/etc/port49/etcd/ca.pem", "/etc/port49/etcd/port49d.pem", "/etc/port49/etcd/port49d-key.pem",
 		"/etc/port49/etcd/port49-broker.pem", "/etc/port49/etcd/port49-broker-key.pem",
 		"/etc/port49/broker/broker.pem", "/etc/port49/broker/broker-key.pem", "/etc/port49/broker/client-ca.pem",
+		"/etc/port49/broker/broker-ca.pem",
 		"/etc/port49/tls/server.pem", "/etc/port49/tls/server-key.pem", "/etc/port49/tls/device-ca.pem",
 	} {
 		tr.write(f, "not-a-real-pem\n", 0o600)
 	}
+	// The package and the image put the real file here, root-owned and 0644.
+	tr.write(yubicoRoots, read(t, "packaging/yubico/yubico-piv-attestation-roots.pem"), 0o644)
 	tr.write("/etc/port49/secrets/encryption.key", "not-a-real-key-v1-not-a-real-key", 0o400)
 	tr.write("/etc/port49/secrets/broker-encryption.key", "not-a-real-key-v1-not-a-real-key", 0o400)
 	tr.write("/etc/port49/keys/example-v1", "not-a-real-key-v1\n", 0o440)
@@ -202,6 +211,81 @@ func TestTheStoreExamplesLoad(t *testing.T) {
 				if hosts[e] {
 					t.Errorf("stores.session shares the directory's member %s", e)
 				}
+			}
+		})
+	}
+}
+
+// Every shipped broker config trusts the Yubico roots the package and image carry, and the file
+// loads as the broker loads it (through the file fence, then as roots). Naming the roots moved each
+// config from the client_ca_file shorthand to broker.identity; that must change nothing about who
+// can log in, so the same config with the shorthand put back resolves to the same broker.
+func TestTheShippedBrokerConfigsTrustTheShippedYubicoRoots(t *testing.T) {
+	for name, c := range map[string]struct{ set, dir string }{
+		"systemd":      {"deploy/systemd/config", "deploy/systemd/config"},
+		"compose":      {"deploy/compose/config", "deploy/compose/config"},
+		"single-site":  {"deploy/systemd/config", "deploy/examples/stores/single-site"},
+		"multi-region": {"deploy/systemd/config", "deploy/examples/stores/multi-region"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tr := newTree(t)
+			tr.install(c.set+"/policy.yaml", "/etc/port49/policy.yaml")
+			tr.install(c.set+"/inventory.yaml", "/etc/port49/inventory.yaml")
+			raw := read(t, c.dir+"/port49-broker.yaml")
+			if strings.Contains(raw, "\n  client_ca_file:") {
+				t.Fatalf("%s still uses the client_ca_file shorthand, so it names no attestation roots", c.dir)
+			}
+			bp := tr.install(c.dir+"/port49-broker.yaml", "/etc/port49/port49-broker.yaml")
+			b, err := config.LoadBroker(bp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := b.Broker.Identity
+			if id == nil || id.PerLoginMFA == nil || id.PerLoginMFA.AttestationRootsFile != tr.move(yubicoRoots) {
+				t.Fatalf("the config does not name %s as attestation_roots_file: %+v", yubicoRoots, id)
+			}
+			pem, err := fence.Read(id.PerLoginMFA.AttestationRootsFile, 1<<20, "attestation roots file")
+			if err != nil {
+				t.Fatalf("the broker's file check refuses the shipped roots: %v", err)
+			}
+			a, err := pivattest.ParseAnchors(pem)
+			if err != nil || a.NumRoots != 2 {
+				t.Fatalf("the shipped roots parse to %d roots, err %v; want the two Yubico roots", a.NumRoots, err)
+			}
+
+			// The same config with the shorthand put back: the identity block is replaced by
+			// client_ca_file naming its one x509 anchor.
+			lines := strings.Split(raw, "\n")
+			var short []string
+			for i := 0; i < len(lines); i++ {
+				if lines[i] != "  identity:" {
+					short = append(short, lines[i])
+					continue
+				}
+				short = append(short, "  client_ca_file: "+strings.TrimPrefix(id.X509AnchorFile, tr.dir))
+				for i+1 < len(lines) && (strings.HasPrefix(lines[i+1], "    ") || lines[i+1] == "") {
+					i++
+				}
+			}
+			tr.write("/etc/port49/port49-broker-shorthand.yaml", tr.move(strings.Join(short, "\n")), 0o644)
+			s, err := config.LoadBroker(filepath.Join(tr.dir, "/etc/port49/port49-broker-shorthand.yaml"))
+			if err != nil {
+				t.Fatalf("the shorthand form does not load: %v", err)
+			}
+			if !s.Broker.Identity.Shorthand || id.Shorthand {
+				t.Fatalf("shorthand flags: shorthand form %v, shipped form %v", s.Broker.Identity.Shorthand, id.Shorthand)
+			}
+			s.Broker.Identity.Shorthand, s.Broker.Identity.PerLoginMFA = false, nil
+			want := *id
+			want.PerLoginMFA = nil
+			if !reflect.DeepEqual(*s.Broker.Identity, want) || s.Broker.ClientCAFile != b.Broker.ClientCAFile {
+				t.Errorf("the shorthand form resolves differently:\nshorthand: %+v\nshipped:   %+v", *s.Broker.Identity, want)
+			}
+			if len(id.OIDC) != 0 || id.Issuance != nil || id.X509Machine != nil {
+				t.Errorf("the shipped identity adds a way to log in beyond its x509 CA: %+v", id)
+			}
+			if s.Broker.ClientCAFile == "" || s.Broker.ClientCAFile != id.X509AnchorFile {
+				t.Errorf("the CA that signs client certificates is %q in the shorthand form and %q in the shipped form", s.Broker.ClientCAFile, id.X509AnchorFile)
 			}
 		})
 	}
