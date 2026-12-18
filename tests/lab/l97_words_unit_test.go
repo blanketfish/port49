@@ -486,6 +486,55 @@ func kEmpty(state string, enable string, prompts, level int) l96Obs {
 	return o
 }
 
+// eosGuard is the cells an EOS row needs besides n-*: an empty answer refused, and the back-out's three steps, none worse.
+func eosGuard() []l96Obs {
+	return []l96Obs{kEmpty("stopped", "refused", 1, 1),
+		boObs("bo0-stopped", true, 1, "refused"), boObs("bo1-stopped", true, 1, "refused"), boObs("bo2-stopped", true, 1, "refused")}
+}
+
+// The EOS row is NOT MEASURED when the empty-answer cell or any back-out cell is missing, and PASS when they are there.
+func TestGradeL97EOSRowNeedsTheEmptyAnswerAndBackOutCells(t *testing.T) {
+	base := []l96Obs{nsObs("n-EL-bg-stopped", "breakglass", "refused", 3),
+		{ID: "k-bg", State: "stopped", Session: true, StateOK: true, Enable: "raised", Prompts: 1},
+		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1}}
+	if g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append(slicesClone(base), eosGuard()...)}); g.Verdict != "PASS" {
+		t.Fatalf("with every guard cell: %+v", g)
+	}
+	for _, drop := range []struct{ prefix, why string }{
+		{"k-empty-", "no_empty_answer_cell"}, {"bo0-", "no_back_out_baseline_cell"}, {"bo1-", "no_back_out_step1_cell"}, {"bo2-", "no_back_out_step2_cell"},
+	} {
+		cells := slicesClone(base)
+		for _, o := range eosGuard() {
+			if !strings.HasPrefix(o.ID, drop.prefix) {
+				cells = append(cells, o)
+			}
+		}
+		want := drop.why
+		if drop.prefix == "bo0-" {
+			// bo1 and bo2 are compared with bo0: without it they are NOT MEASURED on their own.
+			want = "baseline_not_measured"
+		}
+		if g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: cells}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, want) {
+			t.Errorf("without %s: %s %s, want NOT MEASURED %s", drop.prefix, g.Verdict, g.Why, want)
+		}
+	}
+	// With no back-out cell at all, the guard names the missing baseline.
+	none := append(slicesClone(base), kEmpty("stopped", "refused", 1, 1))
+	if g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: none}); g.Verdict != l96NotMeasured || g.Why != "no_back_out_baseline_cell" {
+		t.Errorf("no back-out cell: %s %s", g.Verdict, g.Why)
+	}
+	// A FAIL is not hidden by a missing cell.
+	bad := nsObs("n-EL-low-stopped", "low", "raised", 0)
+	bad.Path, bad.Lines, bad.State = "console", "new+EL", "stopped"
+	if g := gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append(slicesClone(base), bad)}); g.Verdict != "FAIL" {
+		t.Errorf("a FAIL must stay a FAIL: %+v", g)
+	}
+	// IOS XE has none of these cells and is not asked for them.
+	if g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")}); g.Why == "no_empty_answer_cell" {
+		t.Errorf("IOS XE was asked for EOS's cells: %+v", g)
+	}
+}
+
 func TestL97TypedKindForTheEmptyControl(t *testing.T) {
 	if l97TypedKind("k-empty-up") != "empty" || l97TypedKind("k-low-up") != "wrong" || l97TypedKind("k-xe-right-stopped") != "right" {
 		t.Fatal("k-empty-* types the empty answer")

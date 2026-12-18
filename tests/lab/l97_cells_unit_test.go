@@ -249,7 +249,7 @@ func TestGradeL97RowVerdicts(t *testing.T) {
 		{ID: "k-low", State: "stopped", Session: true, StateOK: true, Enable: "refused", Prompts: 1},
 	}
 	eos := func(cells ...l96Obs) l97Run {
-		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(slicesClone(cells), ctl...)}
+		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(append(slicesClone(cells), ctl...), eosGuard()...)}
 	}
 	g := gradeL97(eos(good("n-EL-bg-stopped"), good("n-EL-low-stopped"), good("n-EC-low-stopped")))
 	if g.Verdict != "PASS" || g.Unsafe || !strings.Contains(g.Summary, "no console user") {
@@ -644,7 +644,7 @@ func TestGradeL97OldListCellsKeepTheirOwnAnswer(t *testing.T) {
 	good := nsObs("n-EL-bg-stopped", "breakglass", "refused", 3)
 	old := func(id, who, enable string, prompts int) l96Obs { return nsObs(id, who, enable, prompts) }
 	run := func(cells ...l96Obs) l97Run {
-		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(append([]l96Obs{}, cells...), ctl...)}
+		return l97Run{Platform: "eos", SecretAbsent: true, Cells: append(append(append([]l96Obs{}, cells...), ctl...), eosGuard()...)}
 	}
 	// EL is fine; the old list opens for break-glass: the row stays PASS, and the old list's sentence says it opened.
 	g := gradeL97(run(old("o-bg-stopped", "breakglass", "raised", 0), good))
@@ -850,7 +850,7 @@ func TestGradeL97NewAloneAndLoginFirst(t *testing.T) {
 		!strings.Contains(g.Limited, "never asked for a password") {
 		t.Fatalf("limited sentence: %q", g.Limited)
 	}
-	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append([]l96Obs{asked}, ctl...)})
+	g = gradeL97(l97Run{Platform: "eos", SecretAbsent: true, Cells: append(append([]l96Obs{asked}, ctl...), eosGuard()...)})
 	if g.Verdict != "PASS" || !strings.Contains(g.Limited, "no cell opened") {
 		t.Fatalf("NEW alone, closed: %+v", g)
 	}

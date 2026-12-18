@@ -711,6 +711,14 @@ func gradeL97(r l97Run) l97Grade {
 		}
 		return g
 	}
+	// An EOS run with no empty-answer cell or no back-out cell has not measured what the files' advice rests on.
+	for _, need := range []struct{ prefix, why string }{
+		{"k-empty-", "no_empty_answer_cell"}, {"bo0-", "no_back_out_baseline_cell"}, {"bo1-", "no_back_out_step1_cell"}, {"bo2-", "no_back_out_step2_cell"},
+	} {
+		if g.Verdict == "PASS" && !slices.ContainsFunc(r.Cells, func(o l96Obs) bool { return strings.HasPrefix(o.ID, need.prefix) }) {
+			g.Verdict, g.Why = l96NotMeasured, need.why
+		}
+	}
 	g.Unsafe = slices.ContainsFunc(fails, func(id string) bool { return strings.HasPrefix(id, "n-") || strings.HasPrefix(id, "u-") })
 	g.Summary = l97EOSSummary(r.Cells, g.Cells, g.Unsafe)
 	g.Old = l97OldSummary(r.Cells, g.Cells)
