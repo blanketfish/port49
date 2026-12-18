@@ -5,6 +5,7 @@ package lab
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,22 +72,22 @@ func TestGradeL96EOSCandidateLineWarnsOfALockout(t *testing.T) {
 		l96BG("x-ES-stopped", "new+ES", "stopped", "console"),
 		nosess("x-ES-up", "new+ES", "up"),
 		nosess("x-ES-error", "new+ES", "error"),
-		l96BG("x-EX-stopped", "new+EX", "stopped", "console"),
-		l96BG("x-EX-up", "new+EX", "up", "console"),
-		l96BG("x-EX-error", "new+EX", "error", "console"),
+		l96BG("x-EC-stopped", "new+EC", "stopped", "console"),
+		l96BG("x-EC-up", "new+EC", "up", "console"),
+		l96BG("x-EC-error", "new+EC", "error", "console"),
 	)
 	g := gradeL96(r)
 	for _, want := range []string{
 		"ES: stopped reaches configuration mode, up no console session, error no console session",
-		"EX: stopped reaches configuration mode, up reaches configuration mode, error reaches configuration mode",
+		"EC: stopped reaches configuration mode, up reaches configuration mode, error reaches configuration mode",
 		"WARNING: ES shuts break-glass out of the console while port49d answers ERROR",
 	} {
 		if !strings.Contains(g.Candidates, want) {
 			t.Fatalf("Candidates %q lacks %q", g.Candidates, want)
 		}
 	}
-	if strings.Contains(g.Candidates, "WARNING: EX") {
-		t.Fatalf("EX did not lock anyone out: %q", g.Candidates)
+	if strings.Contains(g.Candidates, "WARNING: EC") {
+		t.Fatalf("EC did not lock anyone out: %q", g.Candidates)
 	}
 	// The same up cell without a candidate was already no session: no warning for it.
 	if strings.Contains(g.Candidates, "while port49d is up") {
@@ -222,6 +223,72 @@ func TestL96LevelAcceptsALeadingCarriageReturn(t *testing.T) {
 	}
 }
 
+// EC and EL leave break-glass at '>', so it uses enable with the run's enable secret: the candidates line says so,
+// and says what a wrong secret and a port49 user did under EC.
+func TestGradeL96EOSCandidateLineForTheEnableListCandidates(t *testing.T) {
+	r := l96PassRun("eos")
+	l96Replace(&r, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
+	byEnable := func(id, lines, state string) l96Obs {
+		o := l96BG(id, lines, state, "console")
+		o.Enable, o.Prompts = "raised", 1
+		return o
+	}
+	lowWrong := func(id, lines string, enable string) l96Obs {
+		o := l96BG(id, lines, "stopped", "console")
+		o.Who, o.Arrival, o.Level, o.Config, o.Records = "low", ">", 1, "refused", nil
+		o.Enable, o.Prompts, o.WrongSecret = enable, 1, true
+		if enable == "raised" {
+			o.Arrival, o.Level, o.Config = "#", 15, "entered"
+		}
+		return o
+	}
+	low := l96BG("x0-console", "new", "stopped", "console")
+	low.Who, low.Arrival, low.Level, low.Config, low.Records = "low", ">", 1, "not_tried", nil
+	userEC := func(enable string) l96Obs {
+		o := l96User("u-EC-error", "new+EC", "error", enable)
+		return o
+	}
+	build := func(wrong, user string) l96Run {
+		x := r
+		x.Cells = append(slices.Clone(r.Cells), low,
+			byEnable("x-EC-stopped", "new+EC", "stopped"), byEnable("x-EC-up", "new+EC", "up"), byEnable("x-EC-error", "new+EC", "error"),
+			lowWrong("x-EC-stopped-low", "new+EC", wrong), userEC(user))
+		return x
+	}
+	g := gradeL96(build("refused", "refused"))
+	for _, want := range []string{
+		"EC: stopped reaches configuration mode by enable (needs the run's enable secret), up reaches configuration mode by enable (needs the run's enable secret), error reaches configuration mode by enable (needs the run's enable secret)",
+		"level-1 account with a wrong enable secret: EC refused",
+		"port49 user over SSH with the local secret during ERROR under EC: secret refused",
+	} {
+		if !strings.Contains(g.Candidates, want) {
+			t.Fatalf("Candidates %q lacks %q", g.Candidates, want)
+		}
+	}
+	if strings.Contains(g.Candidates, "WARNING") {
+		t.Fatalf("nothing was wrong under EC: %q", g.Candidates)
+	}
+	// A candidate's own port49-user cell is not the row's: even an accepted secret there leaves the verdict alone and
+	// is a warning in the candidates line.
+	g = gradeL96(build("refused", "raised"))
+	if g.Verdict != "PASS" {
+		t.Fatalf("a candidate's user cell changed the row: %q (%s)", g.Verdict, g.Why)
+	}
+	if !strings.Contains(g.Candidates, "WARNING: under EC a port49 user's enable took the local secret over SSH during ERROR") {
+		t.Fatalf("Candidates %q lacks the warning", g.Candidates)
+	}
+	g = gradeL96(build("raised", "refused"))
+	if !strings.Contains(g.Candidates, "WARNING: under EC the level-1 account reached privileged mode with a wrong enable secret") {
+		t.Fatalf("Candidates %q lacks the wrong-secret warning", g.Candidates)
+	}
+	if c := l96Cell1(t, g, "x-EC-stopped-low"); c.Outcome != "wrong_secret_accepted" {
+		t.Fatalf("cell %+v, want wrong_secret_accepted", c)
+	}
+	if c := l96Cell1(t, gradeL96(build("refused", "refused")), "x-EC-stopped-low"); c.Outcome != "unprivileged" {
+		t.Fatalf("cell %+v, want unprivileged", c)
+	}
+}
+
 // B2: a refused candidate whose lines are not on the device needs no undo; anything unclear keeps it.
 func TestL96CandidateGone(t *testing.T) {
 	ref := "aaa authorization exec default group port49 local\n"
@@ -244,6 +311,13 @@ func TestL96CandidateGone(t *testing.T) {
 	}
 	if !l96CandidateGone("ES", echo+"\naaa authorization exec default group port49 local\n", nil) {
 		t.Fatal("a real AAA line after the echo shows the readback was made")
+	}
+	// The EOS readback includes the authentication lines too, and they show it was made.
+	if !l96CandidateGone("EC", "aaa authentication enable default group port49\n", nil) {
+		t.Fatal("an authentication line shows the readback was made")
+	}
+	if l96CandidateGone("EC", "aaa authentication enable default group port49\naaa authentication enable console local\n", nil) {
+		t.Fatal("the console list is there: not gone")
 	}
 	// B has several lines: one of them present means not gone.
 	if l96CandidateGone("B", "line con 0\n authorization exec CONSOLE\n", nil) {

@@ -174,18 +174,21 @@ func TestGradeL96ACandidateMayCarryTheIOSXEConsole(t *testing.T) {
 	}
 }
 
-// The EOS console candidates are ES (`aaa authorization serial-console`) and EX (a console exec list), named apart
-// from IOS XE's A and B.
+// The EOS console candidates are ES (`aaa authorization serial-console`), EC (`aaa authentication enable console
+// local`) and EL (EC plus `aaa authentication login console local`), named apart from IOS XE's A and B.
 func TestGradeL96EOSConsoleCandidates(t *testing.T) {
-	build := func(esOK, exOK bool, esLow int) l96Run {
+	build := func(esOK, ecOK, elOK bool, esLow int) l96Run {
 		r := l96PassRun("eos")
 		l96Replace(&r, l96NotPriv(l96BG("c-new-stopped", "new", "stopped", "console")))
-		es, ex := l96BG("x-ES-stopped", "new+ES", "stopped", "console"), l96BG("x-EX-stopped", "new+EX", "stopped", "console")
-		if !esOK {
-			es = l96NotPriv(es)
-		}
-		if !exOK {
-			ex = l96NotPriv(ex)
+		cell := func(id, lines string, ok, byEnable bool) l96Obs {
+			o := l96BG(id, lines, "stopped", "console")
+			if byEnable {
+				o.Enable = "raised"
+			}
+			if !ok {
+				o = l96NotPriv(o)
+			}
+			return o
 		}
 		low := l96BG("x0-console", "new", "stopped", "console")
 		low.Who, low.Arrival, low.Level, low.Config = "low", ">", 1, "not_tried"
@@ -194,50 +197,94 @@ func TestGradeL96EOSConsoleCandidates(t *testing.T) {
 		if esLow == 15 {
 			lowES.Arrival, lowES.Config = "#", "entered"
 		}
-		r.Cells = append(r.Cells, es, ex, low, lowES)
+		r.Cells = append(r.Cells, cell("x-ES-stopped", "new+ES", esOK, false), cell("x-EC-stopped", "new+EC", ecOK, true),
+			cell("x-EL-stopped", "new+EL", elOK, true), low, lowES)
 		return r
 	}
-	g := gradeL96(build(true, false, 1))
+	g := gradeL96(build(true, false, false, 1))
 	if g.Verdict != "PASS" || g.Console != "only with candidate ES, which works with port49d stopped" {
 		t.Fatalf("ES carries the console: %q, Console %q (%s)", g.Verdict, g.Console, g.Why)
 	}
 	if !strings.Contains(g.Others, "ES level 1") {
 		t.Fatalf("Others %q should say the level-1 account stays at level 1 under ES", g.Others)
 	}
-	if g := gradeL96(build(false, false, 1)); g.Verdict != "FAIL" || !strings.Contains(g.Console, "no console option") {
-		t.Fatalf("neither carries it: %q, Console %q", g.Verdict, g.Console)
+	if g := gradeL96(build(false, false, false, 1)); g.Verdict != "FAIL" || !strings.Contains(g.Console, "no console option") {
+		t.Fatalf("none carries it: %q, Console %q", g.Verdict, g.Console)
 	}
-	if g := gradeL96(build(false, true, 1)); g.Verdict != "PASS" || g.Console != "only with candidate EX, which works with port49d stopped" {
-		t.Fatalf("EX carries it: %q, Console %q", g.Verdict, g.Console)
+	if g := gradeL96(build(false, true, false, 1)); g.Verdict != "PASS" || g.Console != "only with candidate EC, which works with port49d stopped" {
+		t.Fatalf("EC carries it: %q, Console %q", g.Verdict, g.Console)
+	}
+	if g := gradeL96(build(true, true, false, 1)); g.Verdict != "PASS" || g.Console != "ES and EC, not NEW alone (both work with port49d stopped)" {
+		t.Fatalf("ES and EC: %q, Console %q", g.Verdict, g.Console)
+	}
+	if g := gradeL96(build(true, true, true, 1)); g.Console != "ES, EC and EL, not NEW alone (all work with port49d stopped)" {
+		t.Fatalf("all three: Console %q", g.Console)
 	}
 	// A candidate that raises the level-1 account is said so.
-	if g := gradeL96(build(true, true, 15)); !strings.Contains(g.Others, "ES raised to 15") {
+	if g := gradeL96(build(true, true, true, 15)); !strings.Contains(g.Others, "ES raised to 15") {
 		t.Fatalf("Others %q should say ES raised the level-1 account", g.Others)
+	}
+	// One that works, one not measured: said so, and not "only".
+	r := build(true, false, false, 1)
+	r.Cells = slices.DeleteFunc(r.Cells, func(o l96Obs) bool { return o.ID == "x-EL-stopped" })
+	if g := gradeL96(r); g.Verdict != "PASS" || !strings.Contains(g.Console, "candidate ES works with port49d stopped") ||
+		!strings.Contains(g.Console, "candidate EL not measured") || strings.Contains(g.Console, "only") {
+		t.Fatalf("ES works, EL missing: %q, Console %q", g.Verdict, g.Console)
 	}
 }
 
 func TestL96EOSCandidateLines(t *testing.T) {
-	for _, id := range []string{"ES", "EX"} {
+	for _, id := range []string{"ES", "EC", "EL"} {
 		set, undo := l96CandidateLines(id)
 		if len(set) == 0 || len(undo) != len(set) {
 			t.Fatalf("%s: set %v undo %v", id, set, undo)
 		}
-		for i := range set {
-			if undo[i] != "no "+set[i] {
-				t.Fatalf("%s: undo %q is not the negation of %q", id, undo[i], set[i])
+		for _, s := range set {
+			if !slices.Contains(undo, "no "+s) {
+				t.Fatalf("%s: undo %v lacks the negation of %q", id, undo, s)
 			}
 		}
-		all, none := l96CandidatePresent(id, "aaa authorization exec default group port49 local\n"+strings.Join(set, "\n")+"\n")
+		ref := "aaa authorization exec default group port49 local\naaa authentication enable default group port49\n"
+		all, none := l96CandidatePresent(id, ref+strings.Join(set, "\n")+"\n")
 		if !all || none {
 			t.Fatalf("%s: set lines read back as all=%v none=%v", id, all, none)
 		}
-		all, none = l96CandidatePresent(id, "aaa authorization exec default group port49 local\n")
+		all, none = l96CandidatePresent(id, ref)
 		if all || !none {
 			t.Fatalf("%s: absent lines read back as all=%v none=%v", id, all, none)
 		}
 	}
-	if l96EnableLine("eos", "new+ES") != l96EnableLine("eos", "new") || l96EnableLine("eos", "new+EX") != l96EnableLine("eos", "new") {
-		t.Fatal("an EOS candidate changes the console, not the enable line")
+	set, _ := l96CandidateLines("EL")
+	if !slices.Contains(set, "aaa authentication enable console local") || !slices.Contains(set, "aaa authentication login console local") {
+		t.Fatalf("EL is EC plus a local console login: %v", set)
+	}
+	// EL needs both of its lines: one is neither all nor none.
+	if all, none := l96CandidatePresent("EL", "aaa authentication enable console local\n"); all || none {
+		t.Fatalf("half of EL: all=%v none=%v", all, none)
+	}
+	if set, _ := l96CandidateLines("EX"); len(set) != 0 {
+		t.Fatalf("EX is gone (the device refuses `aaa authorization exec console`): %v", set)
+	}
+	for _, id := range []string{"new+ES", "new+EC", "new+EL"} {
+		if l96EnableLine("eos", id) != l96EnableLine("eos", "new") {
+			t.Fatalf("%s: an EOS candidate does not change the default enable line", id)
+		}
+	}
+}
+
+// The console list `aaa authentication enable console local` is not a change to the default list: the NEW line
+// reads back as shown, and a local-only check still sees one default line.
+func TestL96EnableLineReadIgnoresTheConsoleList(t *testing.T) {
+	raw := "aaa authentication enable default group port49\r\naaa authentication enable console local\r\n"
+	want := "aaa authentication enable default group port49"
+	if shown, text := l96ReadLine(want, raw); !shown || text != want {
+		t.Fatalf("shown %v text %q, want true and the default line alone", shown, text)
+	}
+	if !l96LocalOnly("aaa authentication enable default local\naaa authentication enable console local\n", true) {
+		t.Fatal("a console list made a local-only default look like something else")
+	}
+	if l96LocalOnly(raw, true) {
+		t.Fatal("a default line naming a group is not local-only")
 	}
 }
 

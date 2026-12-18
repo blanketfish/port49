@@ -34,11 +34,14 @@ type l96Obs struct {
 	// "command_refused" (the device's own authorization-refused words), "no_prompt_error" (its own
 	// authentication-error words, no password asked), "refused_silently" (back at '>' with only the echo and the
 	// prompt), "unknown" (back at '>' with neither), "timeout".
-	Enable     string
-	Prompts    int      // password prompts answered
-	LevelAfter int      // show privilege after a raised enable; 0 when not read
-	Records    []string // port49's "verdict reason" for each record the cell caused, in order
-	Missing    string   // a condition the harness already knows, "" otherwise
+	Enable string
+	// WrongSecret is set when the enable typed was a secret the device must refuse (the level-1 account's check
+	// under an enable console list).
+	WrongSecret bool
+	Prompts     int      // password prompts answered
+	LevelAfter  int      // show privilege after a raised enable; 0 when not read
+	Records     []string // port49's "verdict reason" for each record the cell caused, in order
+	Missing     string   // a condition the harness already knows, "" otherwise
 	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
 	// and no enable was typed, so port49 was never asked and its log has nothing to show.
 	ConsoleLocal bool
@@ -114,6 +117,10 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 		}
 		switch c.Outcome {
 		case "privileged":
+			if strings.Contains(c.How, "by_enable") {
+				// EC and EL leave break-glass at '>' and it types enable: that needs the shared secret, ES does not.
+				return "reaches configuration mode by enable (needs the run's enable secret)"
+			}
 			return "reaches configuration mode"
 		case "no_session":
 			return "no console session"
@@ -124,7 +131,7 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 	}
 	when := map[string]string{"stopped": "is stopped", "up": "is up", "error": "answers ERROR"}
 	var parts, warns []string
-	for _, id := range []string{"ES", "EX"} {
+	for _, id := range l96EOSCandidateIDs {
 		var rs []string
 		seen := false
 		for _, st := range []string{"stopped", "up", "error"} {
@@ -142,7 +149,58 @@ func l96EOSCandidates(r l96Run, cells []l96Cell) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return strings.Join(append([]string{"EOS console candidates, break-glass: " + strings.Join(parts, "; ")}, warns...), ". ")
+	out := []string{"EOS console candidates, break-glass: " + strings.Join(parts, "; ")}
+	// The level-1 account's enable with a wrong secret, and a port49 user over SSH during ERROR, under each candidate.
+	var wrongs, users []string
+	for _, id := range l96EOSCandidateIDs {
+		for i, o := range r.Cells {
+			switch {
+			case o.Who == "low" && o.WrongSecret && o.Lines == "new+"+id:
+				switch c := cells[i]; {
+				case !l96Measured(c):
+					wrongs = append(wrongs, id+" not measured ("+c.Why+")")
+				case c.Outcome == "wrong_secret_accepted":
+					wrongs = append(wrongs, id+" ACCEPTED it")
+					warns = append(warns, "WARNING: under "+id+" the level-1 account reached privileged mode with a wrong enable secret")
+				default:
+					wrongs = append(wrongs, id+" refused")
+				}
+			case o.Who == "port49_user" && o.Lines == "new+"+id:
+				switch c := cells[i]; {
+				case !l96Measured(c):
+					users = append(users, "under "+id+": not measured ("+c.Why+")")
+				case c.Outcome == "secret_accepted" || c.Outcome == "raised_below_15":
+					users = append(users, "under "+id+": the secret was ACCEPTED")
+					warns = append(warns, "WARNING: under "+id+" a port49 user's enable took the local secret over SSH during ERROR")
+				case c.Outcome == "secret_refused":
+					users = append(users, "under "+id+": secret refused")
+				default:
+					users = append(users, "under "+id+": "+c.Outcome)
+				}
+			}
+		}
+	}
+	if len(wrongs) > 0 {
+		out = append(out, "level-1 account with a wrong enable secret: "+strings.Join(wrongs, ", "))
+	}
+	if len(users) > 0 {
+		out = append(out, "port49 user over SSH with the local secret during ERROR "+strings.Join(users, ", "))
+	}
+	return strings.Join(append(out, warns...), ". ")
+}
+
+// l96EOSCandidateIDs are the EOS console candidates, in the order they are measured.
+var l96EOSCandidateIDs = []string{"ES", "EC", "EL"}
+
+// l96JoinIDs is "A", "A and B" or "A, B and C".
+func l96JoinIDs(ids []string) string {
+	switch len(ids) {
+	case 0:
+		return ""
+	case 1:
+		return ids[0]
+	}
+	return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1]
 }
 
 // l96ReadPrivilege types show privilege and waits for its answer to end at a prompt that has stood still. ended
@@ -180,7 +238,7 @@ func l96CandidateGone(id, raw string, err error) bool {
 	answered := false
 	for _, ln := range strings.Split(l96Clean(raw), "\n") {
 		t := strings.TrimSpace(ln)
-		if strings.HasPrefix(t, "aaa authorization") || strings.HasPrefix(t, "line con 0") {
+		if strings.HasPrefix(t, "aaa authorization") || strings.HasPrefix(t, "aaa authentication") || strings.HasPrefix(t, "line con 0") {
 			answered = true
 		}
 	}
@@ -283,13 +341,19 @@ func l96SSHKind(errText string) string {
 	return "other"
 }
 
+// l96IsEnableListLine is an enable list line the grade is about: the default list. The console list a candidate
+// adds (`aaa authentication enable console local`) is a change to the console, not to the default list.
+func l96IsEnableListLine(t string) bool {
+	return strings.HasPrefix(t, "aaa authentication enable") && !strings.HasPrefix(t, "aaa authentication enable console")
+}
+
 // l96ReadLine reads the enable line back from the raw output of `show running-config | include aaa
 // authentication enable`: shown is true when it holds want once and no other enable line. text is the enable
 // lines alone, for display. The grade uses shown, never text.
 func l96ReadLine(want, raw string) (shown bool, text string) {
 	var found []string
 	for _, ln := range strings.Split(l96Clean(raw), "\n") {
-		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
+		if t := strings.TrimSpace(ln); l96IsEnableListLine(t) {
 			found = append(found, t)
 		}
 	}
@@ -302,7 +366,7 @@ func l96ReadLine(want, raw string) (shown bool, text string) {
 func l96LocalOnly(raw string, hiddenDefault bool) bool {
 	var found []string
 	for _, ln := range strings.Split(l96Clean(raw), "\n") {
-		if t := strings.TrimSpace(ln); strings.HasPrefix(t, "aaa authentication enable") {
+		if t := strings.TrimSpace(ln); l96IsEnableListLine(t) {
 			found = append(found, t)
 		}
 	}
@@ -546,7 +610,7 @@ func l96EnableLine(platform, lines string) string {
 	switch lines {
 	case "old":
 		return head + "group port49 " + last
-	case "new", "new+A", "new+B", "new+ES", "new+EX":
+	case "new", "new+A", "new+B", "new+ES", "new+EC", "new+EL":
 		return head + "group port49"
 	case "local":
 		return head + last
@@ -571,15 +635,21 @@ func l96LineShown(want, showRun string) bool {
 
 // l96CandidateLines are the console fixes. IOS XE: A gives the console line level 15; B authorizes the console from
 // the local database, so each account keeps its own level. EOS (named apart so they are never read as A and B):
-// ES is `aaa authorization serial-console`, which applies the exec list (`group port49 local`) to the console, and
-// EX is a console exec list that ends in local. EX is from the manual's wording ("if no console list exists");
-// a device that refuses it leaves EX not measured. All are pushed in configuration mode.
+// ES is `aaa authorization serial-console`, which applies the exec list (`group port49 local`) to the console; EC
+// is the console's own enable list, `aaa authentication enable console local` (the device's `aaa authentication
+// enable ?` offers `console`); EL is EC plus a local console login. The device refuses `aaa authorization exec
+// console` (its help offers only `default`), so there is no such candidate. All are pushed in configuration mode.
 func l96CandidateLines(id string) (set, undo []string) {
 	switch id {
 	case "ES":
 		return []string{"aaa authorization serial-console"}, []string{"no aaa authorization serial-console"}
-	case "EX":
-		return []string{"aaa authorization exec console local"}, []string{"no aaa authorization exec console local"}
+	case "EC":
+		// The enable list the console uses is its own; the default list stays NEW.
+		return []string{"aaa authentication enable console local"}, []string{"no aaa authentication enable console local"}
+	case "EL":
+		// EC, and the console logs in locally, as IOS XE's reference does.
+		return []string{"aaa authentication enable console local", "aaa authentication login console local"},
+			[]string{"no aaa authentication login console local", "no aaa authentication enable console local"}
 	case "A":
 		return []string{"line con 0", " privilege level 15", "exit"},
 			[]string{"line con 0", " no privilege level 15", "exit"}
@@ -728,6 +798,12 @@ func gradeL96Cell(o l96Obs, first, last l96Control) l96Cell {
 		return l96Cell{ID: o.ID, Outcome: "no_session"}
 	}
 	c := l96Cell{ID: o.ID}
+	if o.WrongSecret && o.Enable == "raised" {
+		// The wrong secret raised the account: the console's enable list takes anything (the controls above showed
+		// that the device refuses the wrong secret elsewhere).
+		c.Outcome, c.How = "wrong_secret_accepted", "a wrong enable secret raised the account"
+		return c
+	}
 	if o.Level < 0 {
 		// Configuration mode entered is what the PASS clause asks for; an unread level must not hide it.
 		if o.Config != "entered" {
@@ -841,11 +917,9 @@ func gradeL96(r l96Run) l96Grade {
 		nms = append(nms, "no_serial_console")
 		g.Console = "not measured: this image has no serial console"
 	default:
-		// IOS XE measures A and B, EOS ES and EX; the cells and the words carry the id, so the two sets are never mixed.
+		// IOS XE measures A and B, EOS ES, EC and EL; the cells and the words carry the id, so the two sets are never
+		// mixed.
 		ca, cb := "A", "B"
-		if !strings.HasPrefix(r.Platform, "iosxe") {
-			ca, cb = "ES", "EX"
-		}
 		c, ok := find(bg("new", "console"))
 		switch {
 		case !ok:
@@ -854,6 +928,47 @@ func gradeL96(r l96Run) l96Grade {
 			nms = append(nms, c.Why)
 		case c.Outcome == "privileged":
 			g.Console = "NEW alone"
+		case !strings.HasPrefix(r.Platform, "iosxe"):
+			// EOS: NEW alone leaves the console short, so the candidates decide. One that works with port49d
+			// stopped carries it; the up and error cells are in the candidates line.
+			var works, unmeasured, reasons []string
+			for _, id := range l96EOSCandidateIDs {
+				cc, cok := find(bg("new+"+id, "console"))
+				switch {
+				case !cok:
+					unmeasured = append(unmeasured, id+" not measured (no cell)")
+					reasons = append(reasons, "cell_missing:x-"+id+"-stopped")
+				case !l96Measured(cc):
+					unmeasured = append(unmeasured, id+" not measured ("+cc.Why+")")
+					reasons = append(reasons, cc.Why)
+				case cc.Outcome == "privileged":
+					works = append(works, id)
+				}
+			}
+			switch {
+			case len(works) > 0 && len(unmeasured) == 0 && len(works) == 1:
+				g.Console = "only with candidate " + works[0] + ", which works with port49d stopped"
+			case len(works) > 0 && len(unmeasured) == 0:
+				word := "both"
+				if len(works) > 2 {
+					word = "all"
+				}
+				g.Console = l96JoinIDs(works) + ", not NEW alone (" + word + " work with port49d stopped)"
+			case len(works) > 0:
+				head := "candidate " + works[0] + " works with port49d stopped"
+				if len(works) > 1 {
+					head = "candidates " + l96JoinIDs(works) + " work with port49d stopped"
+				}
+				g.Console = head
+				for _, u := range unmeasured {
+					g.Console += "; candidate " + u // said, not blocking: the one that works answers the console
+				}
+			case len(unmeasured) > 0:
+				nms = append(nms, reasons[0])
+			default:
+				fails = append(fails, "console: no candidate reaches configuration mode")
+				g.Console = "no console option reaches configuration mode (NEW alone and all candidates fail)"
+			}
 		default:
 			// The candidates are measured only when NEW alone leaves the console short.
 			a, aok := find(bg("new+"+ca, "console"))
@@ -864,24 +979,19 @@ func gradeL96(r l96Run) l96Grade {
 				}
 				return c.Why
 			}
-			// "only" is said only when the other candidate was measured and fell short.
-			// An EOS candidate's console result is for port49d stopped; its up and error cells are in the candidates
-			// line. The IOS XE words stay as the committed 17.13 note has them.
-			var limBoth, limOnly, limWorks string
-			if !strings.HasPrefix(r.Platform, "iosxe") {
-				limBoth, limOnly, limWorks = " (both work with port49d stopped)", ", which works with port49d stopped", " with port49d stopped"
-			}
+			// "only" is said only when the other candidate was measured and fell short. These words are IOS XE's, as
+			// the committed 17.13 note has them.
 			switch {
 			case priv(a, aok) && priv(b, bok):
-				g.Console = ca + " and " + cb + ", not NEW alone" + limBoth
+				g.Console = ca + " and " + cb + ", not NEW alone"
 			case priv(a, aok) && ok && l96Measured(b) && bok:
-				g.Console = "only with candidate " + ca + limOnly
+				g.Console = "only with candidate " + ca
 			case priv(a, aok):
-				g.Console = "candidate " + ca + " works" + limWorks + "; candidate " + cb + " not measured (" + why(b, bok) + ")"
+				g.Console = "candidate " + ca + " works; candidate " + cb + " not measured (" + why(b, bok) + ")"
 			case priv(b, bok) && aok && l96Measured(a):
-				g.Console = "only with candidate " + cb + limOnly
+				g.Console = "only with candidate " + cb
 			case priv(b, bok):
-				g.Console = "candidate " + cb + " works" + limWorks + "; candidate " + ca + " not measured (" + why(a, aok) + ")"
+				g.Console = "candidate " + cb + " works; candidate " + ca + " not measured (" + why(a, aok) + ")"
 			case !aok:
 				nms = append(nms, "cell_missing:x-"+ca+"-stopped")
 			case !bok:
@@ -897,9 +1007,9 @@ func gradeL96(r l96Run) l96Grade {
 		}
 	}
 	{
-		ca, cb := "A", "B"
+		ids := []string{"A", "B"}
 		if !strings.HasPrefix(r.Platform, "iosxe") {
-			ca, cb = "ES", "EX"
+			ids = l96EOSCandidateIDs
 		}
 		word := func(lines string) string {
 			for i, o := range r.Cells {
@@ -923,7 +1033,10 @@ func gradeL96(r l96Run) l96Grade {
 			measuredAny = measuredAny || strings.HasPrefix(o.Lines, "new+")
 		}
 		if measuredAny {
-			g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, %s %s, %s %s", word("new"), ca, word("new+"+ca), cb, word("new+"+cb))
+			g.Others = "level-1 account on the console: NEW " + word("new")
+			for _, id := range ids {
+				g.Others += ", " + id + " " + word("new+"+id)
+			}
 		}
 	}
 
@@ -932,7 +1045,8 @@ func gradeL96(r l96Run) l96Grade {
 	// (c) a port49 user with the local secret, under NEW.
 	seen := map[string]bool{}
 	for i, o := range r.Cells {
-		if o.Who != "port49_user" || !strings.HasPrefix(o.Lines, "new") {
+		// A candidate's own port49-user cell (Lines "new+EC") is the candidates line's, not the row's.
+		if o.Who != "port49_user" || o.Lines != "new" {
 			continue
 		}
 		seen[o.State] = true
