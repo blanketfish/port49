@@ -185,8 +185,8 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 			if from, held := holder[a]; held && from != name {
 				add(Change{Kind: AddressMoved, Device: name, Platform: n.Platform, Address: a.String(), From: from,
 					To: name, Security: true})
-			} else if from, was := freed[a]; !held && was && from != name && before[name] == nil {
-				// The same in two steps. On a device already known, the address_added says it.
+			} else if from, was := freed[a]; !held && was && from != name && before[name] == nil && back[name] == nil {
+				// The same in two steps. On a device already known, or one that comes back, the address_added says it.
 				add(Change{Kind: AddressReused, Device: name, Platform: n.Platform, Address: a.String(), From: from,
 					To: name, Security: true})
 			}

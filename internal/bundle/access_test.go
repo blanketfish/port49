@@ -185,6 +185,9 @@ func TestANewNameAtAnAddressThatAnotherDeviceHad(t *testing.T) {
 			{sw("sw1", "10.0.1.5", "dc2"), sw("sw1b", "10.0.1.1", "dc1")}}, time.Hour, []string{"address_reused"}},
 		{"to a device already known", []step{{sw("sw1", "10.0.1.1", "dc2"), sw("sw2", "10.0.1.2", "dc1")}, {sw("sw2", "10.0.1.2", "dc1")},
 			{sw("sw2", "10.0.1.1 10.0.1.2", "dc1")}}, time.Hour, []string{"address_added"}},
+		// It is compared with its old record, so one ticket is enough.
+		{"to a device that comes back", []step{{sw("sw1", "10.0.1.1", "dc2"), sw("sw2", "10.0.1.2", "dc1")}, {},
+			{sw("sw2", "10.0.1.1", "dc1")}}, time.Hour, []string{"address_added"}},
 		{"the same name again", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1", "10.0.1.1", "dc2")}}, time.Hour, nil},
 		{"an address nobody had", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.7", "dc1")}}, time.Hour, nil},
 		{"just before 30 days", []step{{sw("sw1", "10.0.1.1", "dc2")}, {}, {sw("sw1b", "10.0.1.1", "dc1")}}, 30*day - time.Second,
