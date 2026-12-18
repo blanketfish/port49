@@ -95,7 +95,10 @@ var l98OrderD = []*regexp.Regexp{
 }
 
 // l98OrderDFor returns the lines in order D. An error names the first line no pattern places.
-func l98OrderDFor(lines []string) ([]string, error) {
+func l98OrderDFor(lines []string) ([]string, error) { return l98OrderBy(lines, l98OrderD) }
+
+// l98OrderBy places the file's blocks by a table of patterns, as order D does.
+func l98OrderBy(lines []string, table []*regexp.Regexp) ([]string, error) {
 	blocks := l98Blocks(lines)
 	type placed struct {
 		pos int
@@ -104,14 +107,14 @@ func l98OrderDFor(lines []string) ([]string, error) {
 	var ps []placed
 	for _, b := range blocks {
 		pos := -1
-		for i, re := range l98OrderD {
+		for i, re := range table {
 			if re.MatchString(b[0]) {
 				pos = i
 				break
 			}
 		}
 		if pos < 0 {
-			return nil, fmt.Errorf("order D places no line like %q: the file has a line the order table does not know", b[0])
+			return nil, fmt.Errorf("the order table places no line like %q: the file has a line the order table does not know", b[0])
 		}
 		ps = append(ps, placed{pos, b})
 	}
@@ -539,6 +542,10 @@ type l98Step struct {
 	// Proved is whether the harness showed it for this very step.
 	Need   string
 	Proved bool
+	// Must marks a step that may never give a session or level 15: a wrong password, a wrong or empty `enable` secret.
+	Must bool
+	// Note says in words what kind of answer Result stands for (a refusal that asked for no password, say).
+	Note string
 }
 
 // l98Rec is one record of port49d's decision log that concerns the router: Words is "event verdict reason".
@@ -919,6 +926,9 @@ func l98StepWords(s l98Step) string {
 		return "no prompt (the switch gave none; port49 recorded store_unavailable)"
 	}
 	if s.Result != "in" {
+		if s.Note != "" {
+			return s.Result + " (" + s.Note + ")"
+		}
 		return s.Result
 	}
 	if s.Level > 0 {

@@ -10,7 +10,61 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
+
+// A dry run of everything the probe does before its first deploy, for both IOS XE images, starting as a real run starts
+// (`root` and `labYAML` empty). No docker, no sudo, no setcap. It also checks the level-1 password is a run secret: it is
+// never in the note's words.
+func TestL98EnableProbeDryRunBeforeTheFirstDeploy(t *testing.T) {
+	for _, sel := range []string{"iosxe", "iosxe1718"} {
+		t.Run(sel, func(t *testing.T) {
+			tmp := l98DryRoot(t)
+			t.Setenv("TMPDIR", t.TempDir())
+			oldRoot, oldYAML, oldInit := root, labYAML, l98GlobalInit
+			root, labYAML = "", ""
+			t.Cleanup(func() { root, labYAML, l98GlobalInit = oldRoot, oldYAML, oldInit })
+			l98GlobalInit = func() error {
+				root = tmp
+				raw, err := os.ReadFile(filepath.Join(root, "tests", "lab", "port49d-lab.yaml"))
+				labYAML = string(raw)
+				return err
+			}
+			rows, _, err := selectPlatforms(sel)
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("%s: %v %v", sel, rows, err)
+			}
+			v, e, l := l98Prepare(t, rows[0])
+			d2 := v.probeBegin()
+			if len(d2) != len(v.dLines) {
+				t.Errorf("D2 has %d lines, D %d", len(d2), len(v.dLines))
+			}
+			// The config the probe's port49d runs: the port49 users have an enable token; the note's own facts replaced L98's.
+			if err := v.writeConfig(); err != nil {
+				t.Fatalf("config: %v", err)
+			}
+			if cfg, err := os.ReadFile(v.cfgPath); err != nil || !strings.Contains(string(cfg), "username: alice01, enable: true}") {
+				t.Errorf("the probe's port49d config gives alice01 no enable token: %v", err)
+			}
+			for _, f := range e.n.facts {
+				if strings.Contains(f, "C, B, A, D, G and F") || strings.Contains(f, "Changing the inventory") {
+					t.Errorf("a fact about L98's cells is in the probe's note: %.80s", f)
+				}
+			}
+			if v.lvl1pw == "" || strings.Contains(v.n.mask("password "+v.lvl1pw), v.lvl1pw) {
+				t.Error("the level-1 password is empty or not masked")
+			}
+			note := strings.Replace(l98Notes[sel], "L98-", "L98-probe-", 1)
+			if note == l98Notes[sel] || !strings.HasPrefix(note, "L98-probe-") {
+				t.Errorf("the probe's note would be %q", note)
+			}
+			if !slices.ContainsFunc(e.n.facts, func(s string) bool { return strings.HasPrefix(s, "Expected before the run.") }) {
+				t.Error("the expected results are not in the note before the run")
+			}
+			l.removeStaged()
+		})
+	}
+}
 
 // l98DryRoot is a stand-in for the repository root that a real run finds: the tree's files are linked in, and the one
 // directory the harness writes under root (tests/lab/logs) is the test's own. Nothing is written outside the temp dir.
@@ -166,6 +220,29 @@ func freeLoopbackAddr(t *testing.T) string {
 // again through the real setInventory, and port49d's own log must name the right count each time. No docker, no sudo, no
 // setcap, no port 49 and no port 9049.
 func TestL98SetInventoryRestartsTheRealPort49d(t *testing.T) {
+	v, _, _ := l98RealPort49d(t)
+	// out, in, out: the count port49d names is the inventory file's, each time.
+	for _, step := range []struct {
+		in   bool
+		want string
+	}{{false, "6 devices admitted"}, {true, "7 devices admitted"}, {false, "6 devices admitted"}} {
+		lines, err := v.setInventory(step.in)
+		if err != nil {
+			t.Fatalf("in=%v: %v\n%s", step.in, err, strings.Join(lines, "\n"))
+		}
+		if !slices.ContainsFunc(lines, func(s string) bool { return strings.Contains(s, step.want) }) || !strings.Contains(lines[0], "was away") {
+			t.Errorf("in=%v: want %q in %v", step.in, step.want, lines)
+		}
+		if v.reloadAt.IsZero() {
+			t.Error("the time port49d was listening again was not kept")
+		}
+	}
+}
+
+// l98RealPort49d builds port49d into a temp dir and starts it unprivileged with the config L98 writes, on free loopback
+// ports and with its spool and token files in the temp dir. It is stopped when the test ends.
+func l98RealPort49d(t *testing.T) (*l98Env, *l88Env, *lab) {
+	t.Helper()
 	realRoot, err := repoRoot()
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +269,7 @@ func TestL98SetInventoryRestartsTheRealPort49d(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %v", rows, err)
 	}
-	v, _, l := l98Prepare(t, rows[0])
+	v, e, l := l98Prepare(t, rows[0])
 	listen, metrics := freeLoopbackAddr(t), freeLoopbackAddr(t)
 	work := t.TempDir()
 	v.swaps = [][2]string{
@@ -217,20 +294,52 @@ func TestL98SetInventoryRestartsTheRealPort49d(t *testing.T) {
 		t.Fatalf("the first start: %v", err)
 	}
 	t.Cleanup(func() { _ = l.stopDaemon() })
-	// out, in, out: the count port49d names is the inventory file's, each time.
-	for _, step := range []struct {
-		in   bool
-		want string
-	}{{false, "6 devices admitted"}, {true, "7 devices admitted"}, {false, "6 devices admitted"}} {
-		lines, err := v.setInventory(step.in)
+	return v, e, l
+}
+
+// The probe stops port49d at each stop and starts it again: the real binary must stop listening, listen again, and mint new
+// tokens, so that the probe's port49 user counter starts over (a spent token is refused, which would read as a refusal).
+func TestL98ProbeTogglesTheRealPort49d(t *testing.T) {
+	v, _, l := l98RealPort49d(t)
+	listening := func() bool {
+		c, err := net.DialTimeout("tcp", l.tacacs(), 2*time.Second)
 		if err != nil {
-			t.Fatalf("in=%v: %v\n%s", step.in, err, strings.Join(lines, "\n"))
+			return false
 		}
-		if !slices.ContainsFunc(lines, func(s string) bool { return strings.Contains(s, step.want) }) || !strings.Contains(lines[0], "was away") {
-			t.Errorf("in=%v: want %q in %v", step.in, step.want, lines)
-		}
-		if v.reloadAt.IsZero() {
-			t.Error("the time port49d was listening again was not kept")
-		}
+		c.Close()
+		return true
+	}
+	if !listening() {
+		t.Fatal("port49d is not listening after its first start")
+	}
+	user, _ := l98PortUserFor(0)
+	before, err := l.loginToken(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same calls probeStop makes: stop, look, start again.
+	if err := l.stopDaemon(); err != nil {
+		t.Fatal(err)
+	}
+	if listening() {
+		t.Error("port49d still listens after it was stopped")
+	}
+	base, err := l.configPath()
+	if err == nil {
+		err = l.startDaemonWith(base, true)
+	}
+	if err != nil {
+		t.Fatalf("the restart: %v", err)
+	}
+	v.portLogins = 0
+	if !listening() {
+		t.Error("port49d does not listen after the restart")
+	}
+	after, err := l.loginToken(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after == before {
+		t.Error("the restart minted the same token: a spent token would be offered again")
 	}
 }
