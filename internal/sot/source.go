@@ -350,16 +350,20 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 	names := make(map[string]bool, len(raws))
 	l := listing{parts: []part{{s, p, names}}}
 	m := s.cfg.Mapping
-	if m.places, err = s.places(ctx, p, api, raws); err != nil {
-		return listing{}, err
-	}
-	s.sayUnknownFields(p, api, raws)
-	s.mu.Lock()
-	m.onTLS = s.onTLS
-	s.mu.Unlock()
 	if out == nil {
 		out = newWithheld()
 	}
+	in := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool {
+		id := keyOf(raw, "id")
+		return len(out.hidden[id])+len(out.unchecked[id]) > 0
+	})
+	if m.places, err = s.places(ctx, p, api, in); err != nil {
+		return listing{}, err
+	}
+	s.sayUnknownFields(p, api, in)
+	s.mu.Lock()
+	m.onTLS = s.onTLS
+	s.mu.Unlock()
 	if len(out.hidden) > 0 {
 		l.fail = append(l.fail, out.fail)
 	}

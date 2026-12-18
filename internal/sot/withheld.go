@@ -20,7 +20,7 @@ const maxWithheld = 3
 
 // fleet is every device published now, whichever source it came from. It is never written to.
 type fleet struct {
-	names map[string]bool
+	names map[string]admission.Device
 	at    map[netip.Addr]string
 }
 
@@ -31,9 +31,9 @@ func (s *Source) PublishedAnywhere(devices []admission.Device, ok bool) {
 	}
 	var f *fleet
 	if ok {
-		f = &fleet{names: map[string]bool{}, at: map[netip.Addr]string{}}
+		f = &fleet{names: map[string]admission.Device{}, at: map[netip.Addr]string{}}
 		for _, d := range devices {
-			f.names[d.Name] = true
+			f.names[d.Name] = d
 			for _, a := range d.Addresses {
 				f.at[a] = d.Name
 			}
@@ -87,12 +87,17 @@ func (s *Source) addresses(p Profile, raw, rest map[string]any) []netip.Addr {
 	return slices.Concat(d.Addresses, r.Addresses)
 }
 
+func (f *fleet) has(name string) bool {
+	_, ok := f.names[name]
+	return ok
+}
+
 // served is whether port49 serves the device now, by its name or under another one, and then at which address.
 func (f *fleet) served(name string, addresses []netip.Addr) (byName bool, at netip.Addr, as string) {
 	if f == nil {
 		return false, netip.Addr{}, ""
 	}
-	if f.names[name] {
+	if f.has(name) {
 		return true, netip.Addr{}, name
 	}
 	for _, a := range addresses {
@@ -231,10 +236,12 @@ func tooManyNew(n int) string {
 
 // judgeWithheld fails the read if its lists together leave out too many devices for a hidden field, or every one.
 func (l listing) judgeWithheld() error {
-	var hidden []string
+	var hidden []map[string]any
+	var permissions []string
 	for _, w := range l.inv.Withheld {
 		if w.Cause == "" {
-			hidden = append(hidden, w.Device.Name)
+			hidden = append(hidden, map[string]any{"name": w.Device.Name})
+			permissions = append(permissions, w.Permissions...)
 		}
 	}
 	if len(hidden) == 0 && len(l.inv.Devices) == 0 && len(l.inv.Withheld) > 0 {
@@ -248,9 +255,16 @@ func (l listing) judgeWithheld() error {
 	err := l.fail[0]()
 	why := ". Without them this source would give no device at all"
 	if len(hidden) > maxWithheld {
-		why = tooManyNew(len(hidden)) + ", virtual machines included"
+		why = tooManyNew(len(hidden)) + ", virtual machines included: " + strings.Join(safeNames(hidden), ", ")
 	}
 	if e := (*hiddenError)(nil); errors.As(err, &e) {
+		// e is about one of the two lists.
+		slices.Sort(permissions)
+		for _, p := range slices.Compact(permissions) {
+			if !strings.Contains(e.text, p) {
+				why += ". The token's user also needs view permission on " + p
+			}
+		}
 		return &hiddenError{e.text + why}
 	}
 	return err

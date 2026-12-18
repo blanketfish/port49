@@ -163,11 +163,14 @@ func (s *Source) LastPublished(devices []admission.Device) {
 	s.published = byName
 }
 
-// wasPublished is the published device raw names.
+// wasPublished is the published device raw names, also one that another source gave: someone may move a device here.
 func (s *Source) wasPublished(raw map[string]any) (admission.Device, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, ok := s.published[str(raw["name"])]
+	if !ok && s.fleet != nil {
+		d, ok = s.fleet.names[str(raw["name"])]
+	}
 	return d, ok
 }
 
@@ -400,7 +403,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 	enough := func() bool {
 		in := s.inForce()
 		return len(f.devices) > 0 && (in == nil || !f.mayBeNew(p) || f.n > maxWithheld || len(f.devices) >= f.n ||
-			slices.ContainsFunc(f.devices, func(d map[string]any) bool { return in.names[str(d["name"])] }))
+			slices.ContainsFunc(f.devices, func(d map[string]any) bool { return in.has(str(d["name"])) }))
 	}
 	// The devices that had a value first, then the new ones, then the rest.
 	ranked := [3][]map[string]any{}
@@ -681,7 +684,7 @@ func (s *Source) stillStuck(ctx context.Context, p Profile) error {
 	ctx, cancel := checkContext(ctx)
 	defer cancel()
 	raw, err := s.c.graphqlDevice(ctx, p, s.cfg.Mapping.selection(p), at.id)
-	if in := s.inForce(); in != nil && raw != nil && !in.names[str(raw["name"])] {
+	if in := s.inForce(); in != nil && raw != nil && !in.has(str(raw["name"])) {
 		return nil // it may be left out by now
 	}
 	if err != nil || raw == nil || !at.w.none(p, raw) || !at.w.byFilter && !s.cfg.Mapping.keeps(p, "graphql", raw) {
@@ -732,6 +735,11 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 				if s.loses(p, f.wanted, raw) {
 					served[str(raw["name"])] = true
 				}
+			}
+		}
+		for _, d := range f.devices {
+			if _, _, as := s.inForce().served(str(d["name"]), s.addresses(p, d, d)); as != "" {
+				served[str(d["name"])] = true // also under another name
 			}
 		}
 		wayOut = wayOut && raws != nil && !wholeList && !f.byFilter && f.key != "interfaces" && len(f.devices) > 0

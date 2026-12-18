@@ -344,6 +344,11 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 			t.Errorf("%s: it had none before: %d, %v", name, n, err)
 		}
 
+		bare := published(3) // served, and nothing to lose
+		for i := range bare {
+			bare[i] = admission.Device{Name: bare[i].Name}
+		}
+		src.PublishedAnywhere(bare, true)
 		s.View.None = map[int][]string{1: {"platform"}, 2: {"platform"}, 3: {"platform"}}
 		_, err = fetch(src)
 		want(t, name+": no platform", err, "no device has a platform, and port49 could not check")
@@ -588,7 +593,7 @@ func TestARestartAcceptsRemovedInterfaces(t *testing.T) {
 // A check that breaks again after it worked is said again.
 func TestACheckThatBreaksAgainIsSaidAgain(t *testing.T) {
 	src, s, out := source(t, "netbox-4", 3, "graphql", activeOnly)
-	src.PublishedAnywhere(published(3), true)
+	src.PublishedAnywhere([]admission.Device{{Name: "leaf-002"}}, true)
 	s.View.None = map[int][]string{2: {"platform"}}
 	for _, broken := range []bool{true, true, false, true} {
 		s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
@@ -636,6 +641,7 @@ func TestTheFilterIsNoWayOutOfAHiddenRole(t *testing.T) {
 // A short sync_timeout leaves the sync the time to go on after a slow check.
 func TestASlowCheckLeavesTimeForTheSync(t *testing.T) {
 	src, s, _ := source(t, "netbox-4", 3, "graphql", activeOnly)
+	src.PublishedAnywhere([]admission.Device{{Name: "leaf-002"}}, true) // served without a platform, so nothing is lost
 	s.View.None = map[int][]string{2: {"platform"}}
 	s.View.Answer = func(_ http.ResponseWriter, r *http.Request) bool {
 		return (r.URL.Query().Has("id") || r.URL.Query().Has("platform_id")) && hangs(r)
@@ -656,6 +662,7 @@ func TestACopyKnowsWhatTheSourceKnowsAndLeavesItAlone(t *testing.T) {
 	}
 	src.LastPublished(published(3))
 	src.machines = &Source{cfg: src.cfg, c: src.c, said: map[string]bool{"x": true}, saidDevice: map[string]bool{}}
+	src.PublishedAnywhere(published(3), true)
 	before, beforeVMs := src.Copy(src.cfg.Log), src.machines.Copy(src.cfg.Log)
 	s.View.None = map[int][]string{1: {"interfaces"}, 2: {"interfaces"}, 3: {"interfaces"}}
 	var log bytes.Buffer
@@ -668,6 +675,7 @@ func TestACopyKnowsWhatTheSourceKnowsAndLeavesItAlone(t *testing.T) {
 	dry.ConfirmAgainst([]string{"leaf-009"})
 	dry.WasOnTLS(map[string]bool{"leaf-009": true})
 	dry.LastPublished(nil)
+	dry.PublishedAnywhere(nil, false)
 	if after := src.Copy(src.cfg.Log); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(src.machines.Copy(src.cfg.Log), beforeVMs) {
 		t.Errorf("a dry run changed the source:\n%+v\n%+v", after, before)
 	}
@@ -682,7 +690,7 @@ func TestACopyKnowsWhatTheSourceKnowsAndLeavesItAlone(t *testing.T) {
 			t.Errorf("Copy leaves out %s", name)
 		}
 	}
-	if n := v.NumField(); n != 13 {
+	if n := v.NumField(); n != 14 {
 		t.Errorf("Source has %d fields: does Copy copy the new one?", n)
 	}
 }

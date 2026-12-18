@@ -102,7 +102,7 @@ func TestADeviceThatIsServedIsNeverLeftOut(t *testing.T) {
 		says   []string
 	}{
 		"from another source":                   {published(3), "platform", []string{"leaf-003"}},
-		"renamed, at the same address":          {replaced, "platform", []string{"leaf-003 has 10.5.0.3, which port49 serves as sw-07 now"}},
+		"renamed, at the same address":          {replaced, "platform", []string{"leaf-003 has 10.5.0.3, which port49 serves as sw-07 now", "so don't take them out with this source's filter"}},
 		"renamed, and the address is hidden":    {replaced, "primary_ip4", []string{"leaf-003 has 10.5.0.3, which port49 serves as sw-07 now"}},
 		"nothing else in the source is visible": {[]admission.Device{{Name: "other"}}, "platform", []string{"of 3 devices", "would give no device at all"}},
 	} {
@@ -300,5 +300,84 @@ func TestASecondCountThatFailsLetsNoNewDeviceIn(t *testing.T) {
 	}
 	if out := leftOut(t, "recount", src, 3); namesIn(out) != "leaf-004:platform leaf-005:platform" || out[0].Cause == "" {
 		t.Errorf("%+v", out)
+	}
+}
+
+// Someone moves a device from the file to NetBox, and its tenant can't be checked or seen there: a deny on the tenant must not lose it.
+func TestADeviceThatMovesToThisSourceKeepsWhatItHad(t *testing.T) {
+	m := activeOnly
+	m.Map = map[string]string{"platform": "role.slug", "tenant": "platform.slug"}
+	fleet := published(5)
+	fleet[4].Attributes = map[string]string{"tenant": "blue"}
+	src, s, _ := source(t, "netbox-4", 5, "graphql", m)
+	src.LastPublished(published(4))
+	src.PublishedAnywhere(fleet, true)
+	s.View.Hidden = hides("platform", 5)
+	_, err := fetch(src)
+	want(t, "hidden", err, "leaf-005", "port49 serves 1 of them now, so don't take them out with this source's filter")
+	s.View.Answer = func(w http.ResponseWriter, r *http.Request) bool {
+		return (r.URL.Query().Has("platform_id") || r.URL.Query().Has("id")) && noAnswer(w, r)
+	}
+	_, err = fetch(src)
+	want(t, "not checked", err, "of 1 device (leaf-005) is gone, and port49 could not check")
+}
+
+// Both lists in one read, with one limit for both, and a line that names all.
+func TestDevicesAndVirtualMachinesAreLeftOutTogether(t *testing.T) {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
+		for _, devices := range []int{1, 2} {
+			f := readFields(t, stack)
+			f.only = &Filter{Status: []string{"active"}}
+			for _, vm := range slices.Concat(f.vms, f.restVMs, f.vmsDepth1) {
+				if vm["name"] == "leaf-01" {
+					vm["name"] = "vm-01" // a device has this name too
+				}
+			}
+			var names []string
+			hide := func(l []map[string]any, n int) {
+				for _, o := range l {
+					if n > 0 && o["platform"] != nil {
+						o["platform"], n = nil, n-1
+						names = append(names, str(o["name"]))
+					}
+				}
+			}
+			hide(f.graphql, devices)
+			hide(f.vms, 2)
+			src, _ := f.source(t, "graphql", 50, vmMap(stack))
+			src.PublishedAnywhere([]admission.Device{{Name: "other"}}, true)
+			inv, err := src.Fetch(t.Context())
+			if len(names) != devices+2 {
+				t.Fatalf("%s: hid %q", stack, names)
+			}
+			if devices == 1 {
+				if err != nil || len(inv.Withheld) != 3 {
+					t.Errorf("%s: %+v, %v", stack, inv.Withheld, err)
+				}
+				continue
+			}
+			want(t, stack+": four", err, append(names, "at most 3 new devices for this, and there are 4, virtual machines included")...)
+		}
+	}
+}
+
+// A device that is left out needs no location: one that the token can't see doesn't fail the sync for it.
+func TestADeviceLeftOutNeedsNoLocation(t *testing.T) {
+	for _, hidden := range []bool{false, true} {
+		f := readFields(t, "nautobot-2")
+		f.locations = drop(f.locations, "Building A")
+		n := 0
+		for _, d := range f.graphql {
+			if hidden && d["name"] == "room-a" {
+				d["platform"] = nil
+				n++
+			}
+		}
+		src, _ := f.source(t, "graphql", 50, siteMap("Site"))
+		src.PublishedAnywhere([]admission.Device{{Name: "other"}}, true)
+		inv, err := src.Fetch(t.Context())
+		if hidden != (err == nil) || len(inv.Withheld) != n {
+			t.Errorf("hidden %t: %+v, %v", hidden, inv.Withheld, err)
+		}
 	}
 }

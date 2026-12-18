@@ -198,8 +198,13 @@ source netbox: 1 device is left out, because the token can't see its platform: s
 ```
 
 The ticket alert [port49_inventory_devices_hidden](../reference/alerts.md#port49_inventory_devices_hidden) fires after 10 minutes.
-The limit is for each source, virtual machines included. The sync still fails if the filter reads the field, for `role` and `site` of
-devices on NetBox, at the first sync, or if port49 serves the device's name or address now, such as a switch that was replaced and renamed.
+The limit is for each source, virtual machines included. The sync still fails:
+
+- at the first sync;
+- if the filter reads the field;
+- for `role` and `site` of devices on NetBox;
+- on Nautobot, for a device below a location that the token can't see, if `map` uses `location_type.`;
+- if port49 serves the device's name or address now, such as a switch that was replaced and renamed.
 
 **If port49 can't check,** because NetBox or Nautobot doesn't answer that question, the sync goes on. New devices with an empty
 platform or attribute are left out until a check works, however many they are. Otherwise a deny that matches on the tenant

@@ -6036,6 +6036,9 @@ reading the list again; if one has its field now, or the question fails, the lis
 in the checks for one name or address twice, and for a claim on a held device's address. `port49_inventory_devices_hidden` (gauge, no label) is
 their number and raises a ticket after 10 minutes.
 
+A device left out needs no location. A new one below a hidden location, with `location_type.` in `map`, fails the sync. What a device
+had is compared with the bundle in force, whichever source gave the device.
+
 Otherwise a hidden field on one device fails the sync, and the error names the field, the devices and the
 permission. Where a published device has the address of a new one, it names both. An object whose value is empty (`platform: {network_driver: ""}`) is visible. A check
 that itself fails (REST answers with an error, or takes more than 30 s or a quarter of the time
