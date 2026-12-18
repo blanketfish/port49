@@ -8,11 +8,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/broker"
@@ -156,32 +153,19 @@ func checkFiles(cfg inventory.Config) (refusals []error, warnings []string) {
 // checkStateDir is whether the service can write its state_dir, or make it, and, as a warning, whether it would make its local
 // socket there.
 func checkStateDir(dir string) (warning string, err error) {
-	may := func(path string) error {
-		if err := unix.Faccessat(unix.AT_FDCWD, path, unix.W_OK|unix.X_OK, unix.AT_EACCESS); err != nil {
-			return fmt.Errorf("state_dir %s: user %d can't write to %s: %w. The service keeps its inventory there. As root, give the "+
-				"directory to the user port49-inventory runs as, with mode 0700", dir, fence.Geteuid(), path, err)
-		}
-		return nil
+	path, err := inventory.CheckWritable(dir)
+	if err != nil {
+		return "", fmt.Errorf("state_dir %s: user %d can't write to %s: %w. The service keeps its inventory there. As root, give the "+
+			"directory to the user port49-inventory runs as, with mode 0700", dir, fence.Geteuid(), path, err)
 	}
 	const noSocket = ". Until you change it, `port49-inventory sync` won't work on this host"
 	switch fi, err := os.Lstat(dir); {
-	case errors.Is(err, fs.ErrNotExist):
-		parent := filepath.Dir(dir)
-		for parent != "/" {
-			if _, err := os.Stat(parent); !errors.Is(err, fs.ErrNotExist) {
-				break
-			}
-			parent = filepath.Dir(parent)
-		}
-		return "", may(parent) // the start makes it, with mode 0700
 	case err != nil:
-		return "", fmt.Errorf("state_dir %s: %w", dir, err)
+		return "", nil // not there: the start makes it, with mode 0700
 	case fi.Mode().Type() == fs.ModeSymlink:
-		return fmt.Sprintf("state_dir %s is a symbolic link. Set it to the directory itself"+noSocket, dir), may(dir)
-	case !fi.IsDir():
-		return "", fmt.Errorf("state_dir %s is not a directory", dir)
+		return fmt.Sprintf("state_dir %s is a symbolic link. Set it to the directory itself"+noSocket, dir), nil
 	case fi.Mode().Perm() != 0o700:
-		return fmt.Sprintf("state_dir %s has mode %04o. Set it to 0700"+noSocket, dir, fi.Mode().Perm()), may(dir)
+		return fmt.Sprintf("state_dir %s has mode %04o. Set it to 0700"+noSocket, dir, fi.Mode().Perm()), nil
 	}
-	return "", may(dir)
+	return "", nil
 }

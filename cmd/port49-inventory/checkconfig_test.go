@@ -81,6 +81,10 @@ func TestCheckConfig(t *testing.T) {
 		"a state_dir without write": {state(0o500), 1, []string{"can't write to"}},
 		"a closed state_dir":        {state(0o700), 0, []string{"0 refusals, 2 not checked"}},
 		"no token file":             {netbox("file:DIR/token"), 1, []string{"sync[1]", "token_secret_ref"}},
+		"a token file that is far too long": {func(t *testing.T, f fixture) {
+			write(in("token"), strings.Repeat("x", 1<<14), 0o600)(t, f)
+			netbox("file:DIR/token")(t, f)
+		}, 1, []string{"token_secret_ref names a secret that is not "}},
 		"a token of the service's environment": {netbox("env:PORT49_NETBOX_TOKEN_NOT_SET"), 0,
 			[]string{"an env: reference", "sync[1]", "0 refusals, 3 not checked"}},
 		"a mirror": {replace("state_dir:", "mirror_dir: /nowhere\nstate_dir:"), 0, []string{"mirror_dir /nowhere"}},
