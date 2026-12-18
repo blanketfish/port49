@@ -1001,7 +1001,7 @@ func New(reg prometheus.Registerer) *Metrics {
 				"may have been used already."}),
 		TokenMintedAhead: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_token_minted_ahead_total",
 			Help: "Tokens issued more than a second in the future by this host's clock. The broker's clock is ahead of " +
-				"this port49d's, so every token lives longer or shorter by the difference."}),
+				"this port49d's, so that broker's tokens last longer here than they should."}),
 		StoreRestoreDetected: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "port49_store_restore_detected_timestamp_seconds",
 			Help: "The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if " +

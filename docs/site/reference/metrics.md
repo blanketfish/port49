@@ -308,7 +308,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_token_minted_ahead_total` | counter |  | Tokens issued more than a second in the future by this host's clock. The broker's clock is ahead of this port49d's, so every token lives longer or shorter by the difference. | [port49_token_clock_skew](alerts.md#port49_token_clock_skew) |
+| `port49_token_minted_ahead_total` | counter |  | Tokens issued more than a second in the future by this host's clock. The broker's clock is ahead of this port49d's, so that broker's tokens last longer here than they should. | [port49_token_clock_skew](alerts.md#port49_token_clock_skew) |
 
 ## tokens
 
