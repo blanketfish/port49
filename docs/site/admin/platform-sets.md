@@ -20,12 +20,12 @@ and `show` print the newest set unless you pass `--set` or the policy. Sets 1.1.
 
 ## What a policy with no platform set misses
 
-A policy with no `platform_set:` uses `1.0.0`. Compared with the newest set, `1.3.0`:
+A policy with no `platform_set:` uses `1.0.0`. Compared with the newest set, `1.4.0`:
 
 | Platform | What `1.0.0` lacks |
 |---|---|
-| `arista_eos` | Nothing. The settings are the same. |
-| `cisco_iosxe` | Nothing. The settings are the same. |
+| `arista_eos` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
+| `cisco_iosxe` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
 | `cisco_nxos` | Nothing. The settings are the same. |
 | `juniper_junos` | Your `permit` and `deny` rules and the role's `privilege:` are not sent. What a user can run depends on the login class on the device and on any `attributes:` in the policy. |
 
@@ -64,7 +64,7 @@ Work on a copy of the policy: port49 loads a change to the live file within seco
 and the inventory, run:
 
 ```sh
-port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
+port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
 It prints what the move changes:
@@ -74,7 +74,10 @@ It prints what the move changes:
 - each key a `platforms:` block keeps its own value for;
 - what the move would quarantine, or turn into a reply that refuses (a projection refusal).
 
-For a policy pinned to `1.1.0` with one Junos device:
+Moving to `1.4.0` always asks you to acknowledge two keys, `config_checks` of `arista_eos` and of `cisco_iosxe`, even if you
+have none of these devices. They change what `check-config` reports, and no reply.
+
+For a policy pinned to `1.1.0` with one Junos device, moved to `1.3.0` to keep the example short:
 
 ```text
 platform_set 1.1.0 -> 1.3.0
@@ -100,7 +103,7 @@ add `--write`, which rewrites the pin and nothing else. Then:
 
 ## Junos and the platform set {#junos-from-1-0-0}
 
-- **A new deployment:** put `platform_set: 1.3.0` in the policy from the start, before you add Junos devices.
+- **A new deployment:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
 - **Junos devices already in use, on a policy that names no set or names `1.0.0`:** don't change it on the live policy
   yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
   with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working

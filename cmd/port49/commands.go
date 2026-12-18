@@ -133,7 +133,7 @@ var commandExamples = map[string]string{
 	"platform list":                 "port49 platform list",
 	"platform show":                 "port49 platform show arista_eos",
 	"platform export":               "port49 platform export arista_eos > arista_eos.yaml",
-	"platform upgrade":              "port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0",
+	"platform upgrade":              "port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0",
 	"devices check-config":          "port49 devices check-config --policy policy.yaml --inventory inventory.yaml \\\n  --device leaf1 leaf1.conf",
 	"devices capabilities":          "port49 devices capabilities --policy policy.yaml --inventory inventory.yaml \\\n  --since 168h decisions.jsonl",
 	"keys status":                   "port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jsonl",
