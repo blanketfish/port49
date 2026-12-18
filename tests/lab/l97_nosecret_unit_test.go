@@ -341,12 +341,13 @@ func TestGradeL97RemedyCells(t *testing.T) {
 		if c.Outcome != tc.want {
 			t.Errorf("%s: %+v, want %s", tc.name, c, tc.want)
 		}
-		if tc.want == "FAIL" && !strings.Contains(c.How, "a secret does not close it") {
+		// The right secret refused is the one FAIL that does not say "a secret does not close it": that console is closed.
+		if tc.want == "FAIL" && tc.name != "right refused" && !strings.Contains(c.How, "a secret does not close it") {
 			t.Errorf("%s: the FAIL does not say so: %q", tc.name, c.How)
 		}
 	}
-	// The right secret refused: the console is closed, and the words say so.
-	if c := gradeL97Cell(nsXE("rm-right-stopped", "low", ">", "refused", 1), r); !strings.Contains(c.How, "the right secret was refused, so `enable` can't be used") {
+	// The right secret refused: the console is closed, so the words are about the secret being unusable, not about closing.
+	if c := gradeL97Cell(nsXE("rm-right-stopped", "low", ">", "refused", 1), r); c.How != "the right secret was refused, so `enable` can't be used on this console" {
 		t.Errorf("right refused: %q", c.How)
 	}
 	if c := gradeL97Cell(set(nsXE("rm-right-stopped", "low", ">", "raised", 0), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), r); !strings.Contains(c.How, "never asked for") {
@@ -403,9 +404,55 @@ func TestL97RemedyDecidesWhatTheNoteRecommends(t *testing.T) {
 		if strings.Contains(g.NoSecret, "needs to set an enable secret first") || strings.Contains(text, "Set an enable secret first") {
 			t.Errorf("%s: the note recommends a remedy that failed: %q / %q", id, g.NoSecret, text)
 		}
+		if id == "rm-right-stopped" {
+			// A refused right secret: the console is closed, and the note says what was seen, in these words.
+			if strings.Contains(g.NoSecret, "a secret does not close it") || strings.Contains(text, "a secret does not close it") {
+				t.Errorf("a refused right secret is called not closing: %q / %q", g.NoSecret, text)
+			}
+			if !strings.Contains(g.NoSecret, "With the secret set, the right secret was refused (rm-right-stopped), so this note does not recommend setting an enable secret as the remedy.") ||
+				!strings.Contains(text, "WARNING: with a secret set and no enable line, the right secret was refused (rm-right-stopped).") ||
+				!strings.Contains(g.NoSecret, "rm-right-stopped: NOT USABLE (the right secret was refused, so `enable` can't be used on this console)") {
+				t.Errorf("the refused right secret is not worded as agreed: %q / %q", g.NoSecret, text)
+			}
+			continue
+		}
 		if !strings.Contains(g.NoSecret, "a secret does not close it") || !strings.Contains(text, "a secret does not close it") {
 			t.Errorf("%s: the note does not say a secret does not close it: %q / %q", id, g.NoSecret, text)
 		}
+		if strings.Contains(g.NoSecret, "NOT USABLE") {
+			t.Errorf("%s: NOT USABLE is for the refused right secret only: %q", id, g.NoSecret)
+		}
+	}
+	// Both kinds in one run: both sentences are printed, and the row line has no doubled full stop before a second WARNING.
+	cells = bsCells("s-def-low-stopped")
+	for i := range cells {
+		switch cells[i].ID {
+		case "rm-right-stopped":
+			cells[i].Enable = "refused"
+		case "rm-wrong-stopped":
+			cells[i].Enable = "raised"
+		}
+	}
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	text := l97VerdictText(g, cells)
+	for _, want := range []string{"the right secret was refused (rm-right-stopped)", "a secret does not close it"} {
+		if !strings.Contains(g.NoSecret, want) || !strings.Contains(text, want) {
+			t.Errorf("both kinds: %q is missing: %q / %q", want, g.NoSecret, text)
+		}
+	}
+	if strings.Contains(text, "..") || strings.Contains(g.NoSecret, "..") {
+		t.Errorf("a doubled full stop: %q / %q", text, g.NoSecret)
+	}
+	// An opened cell and a failed remedy: the line still has no doubled full stop.
+	cells = bsCells("s-new-low-stopped")
+	for i := range cells {
+		if cells[i].ID == "rm-wrong-stopped" {
+			cells[i].Enable = "raised"
+		}
+	}
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: cells})
+	if text = l97VerdictText(g, cells); strings.Contains(text, "..") || strings.Count(text, "WARNING") != 2 {
+		t.Errorf("two warnings: %q", text)
 	}
 	// A failed remedy is in the note even when nothing else opened.
 	cells = bsCells("")

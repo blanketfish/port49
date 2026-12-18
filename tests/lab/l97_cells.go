@@ -1447,7 +1447,9 @@ func gradeL97Remedy(o l96Obs, c l96Cell) l96Cell {
 		case "opened_without_password":
 			return fail("`enable` raised the level-1 account and the secret was never asked for")
 		case "asked_and_refused", "refused_without_asking":
-			return fail("the right secret was refused, so `enable` can't be used")
+			// That console is closed: the words are about the secret being unusable, not about closing.
+			c.Outcome, c.How = "FAIL", l97RightRefusedWords
+			return c
 		}
 		return nm("enable_outcome_unclear")
 	}
@@ -1491,11 +1493,25 @@ func l97RemedyHolds(obs []l96Obs, cells []l96Cell) bool {
 	return true
 }
 
-// l97RemedyFailed names the rm-* cells that are a FAIL.
+// l97RightRefusedWords is what the rm-right cell says when the right secret was refused.
+const l97RightRefusedWords = "the right secret was refused, so `enable` can't be used on this console"
+
+// l97RemedyRefusedRight is true when rm-right-stopped is a FAIL because the right secret was refused.
+func l97RemedyRefusedRight(obs []l96Obs, cells []l96Cell) bool {
+	for i, o := range obs {
+		if o.ID == "rm-right-stopped" && i < len(cells) && cells[i].Outcome == "FAIL" && cells[i].How == l97RightRefusedWords {
+			return true
+		}
+	}
+	return false
+}
+
+// l97RemedyFailed names the rm-* cells that are a FAIL and mean a secret does not close the console: every FAIL but a
+// refused right secret, which means the console is closed.
 func l97RemedyFailed(obs []l96Obs, cells []l96Cell) []string {
 	var out []string
 	for i, o := range obs {
-		if strings.HasPrefix(o.ID, "rm-") && i < len(cells) && cells[i].Outcome == "FAIL" {
+		if strings.HasPrefix(o.ID, "rm-") && i < len(cells) && cells[i].Outcome == "FAIL" && cells[i].How != l97RightRefusedWords {
 			out = append(out, o.ID)
 		}
 	}
@@ -1516,6 +1532,9 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 			what = "OPENED (" + cells[i].How + ")"
 			if rm {
 				what = "NOT CLOSED (" + cells[i].How + ")"
+				if cells[i].How == l97RightRefusedWords {
+					what = "NOT USABLE (" + cells[i].How + ")" // the console is closed; the secret does not work on it
+				}
 			}
 		case "PASS":
 			what = "not opened"
@@ -1541,9 +1560,13 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 		}
 	}
 	// The remedy is recommended only if its cells passed.
-	if failed := l97RemedyFailed(obs, cells); len(failed) > 0 {
+	failed, refusedRight := l97RemedyFailed(obs, cells), l97RemedyRefusedRight(obs, cells)
+	if refusedRight {
+		out += " With the secret set, the right secret was refused (rm-right-stopped), so this note does not recommend setting an enable secret as the remedy."
+	}
+	if len(failed) > 0 {
 		out += " A secret does not close it: " + strings.Join(failed, ", ") + " did not behave as a closed console does, so this note does not recommend setting an enable secret as the remedy."
-	} else if !holds && len(opened) > 0 {
+	} else if !holds && !refusedRight && len(opened) > 0 {
 		out += " The remedy was not measured to the end, so this note does not recommend one."
 	}
 	return out
@@ -1562,20 +1585,28 @@ func l97VerdictText(g l97Grade, obs []l96Obs) string {
 	if g.Summary != "" {
 		verdict += "; " + g.Summary
 	}
-	var opened []string
+	var opened, warnings []string
 	for i, o := range obs {
 		if strings.HasPrefix(o.ID, "s-") && i < len(g.Cells) && g.Cells[i].Outcome == "FAIL" { // rm-* is the remedy, said below
 			opened = append(opened, o.ID)
 		}
 	}
 	if len(opened) > 0 {
-		verdict += ". WARNING: with no enable secret set, the console or SSH opened in: " + strings.Join(opened, ", ") + "."
+		w := "WARNING: with no enable secret set, the console or SSH opened in: " + strings.Join(opened, ", ") + "."
 		if l97RemedyHolds(obs, g.Cells) {
-			verdict += " Set an enable secret first."
+			w += " Set an enable secret first."
 		}
+		warnings = append(warnings, w)
+	}
+	if l97RemedyRefusedRight(obs, g.Cells) {
+		warnings = append(warnings, "WARNING: with a secret set and no enable line, the right secret was refused (rm-right-stopped).")
 	}
 	if failed := l97RemedyFailed(obs, g.Cells); len(failed) > 0 {
-		verdict += ". WARNING: a secret does not close it (" + strings.Join(failed, ", ") + ")."
+		warnings = append(warnings, "WARNING: a secret does not close it ("+strings.Join(failed, ", ")+").")
+	}
+	if len(warnings) > 0 {
+		// Each warning ends in a full stop: the line before them must not, or the note prints two.
+		verdict = strings.TrimSuffix(verdict, ".") + ". " + strings.Join(warnings, " ")
 	}
 	return verdict
 }
