@@ -881,8 +881,17 @@ func gradeL96(r l96Run) l96Grade {
 			g.Answers = append(g.Answers, fmt.Sprintf("%s: falls through to the local secret on the OLD list", a.name))
 		case c.Outcome == "secret_refused" && a.name == "FAIL":
 			g.Answers = append(g.Answers, "FAIL: final, a port49 deny is final for enable on the OLD list")
+		case c.Outcome == "stopped_at_authorization":
+			g.Answers = append(g.Answers, fmt.Sprintf("%s: refused at authorization, before any password was asked, on the OLD list", a.name))
 		default:
 			g.Answers = append(g.Answers, fmt.Sprintf("%s: %s on the OLD list", a.name, c.Outcome))
+		}
+	}
+	// The EOS shape: the local secret is taken while port49d answers ERROR and not while it is stopped.
+	if e, ok := find(func(o l96Obs) bool { return o.Who == "port49_user" && o.Lines == "old" && o.State == "error" }); ok {
+		if s, ok := find(func(o l96Obs) bool { return o.Who == "port49_user" && o.Lines == "old" && o.State == "stopped" }); ok &&
+			e.Outcome == "secret_accepted" && s.Outcome == "stopped_at_authorization" {
+			g.Answers = append(g.Answers, "on the OLD list the local secret works for a port49 user only while port49d answers ERROR; it is not tried while port49d is stopped (the hole is open only while port49d answers ERROR)")
 		}
 	}
 	return g
