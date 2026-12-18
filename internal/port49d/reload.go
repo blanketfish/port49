@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -1161,7 +1162,13 @@ func (r *reloader) rereadVerifyKeys() {
 			"start only; keeping the service and the keys in force\n", r.cfgPath)
 	default:
 		r.verifyKeys.Store(&keys)
-		r.sayf("SIGHUP: %d inventory verify key(s) in force\n", len(keys))
+		var ids []string
+		for _, k := range keys {
+			if id := bundle.KeyIDOf(k); !slices.Contains(ids, id) { // one key may be in two files
+				ids = append(ids, id)
+			}
+		}
+		r.sayf("SIGHUP: %d inventory verify key(s) in force: %s\n", len(ids), strings.Join(ids, ", "))
 		if cur := r.cfg.InventoryService; svc.URL != cur.URL || svc.CAFile != cur.CAFile ||
 			svc.TLSCertFile != cur.TLSCertFile || svc.TLSKeyFile != cur.TLSKeyFile || svc.StateDir != cur.StateDir ||
 			svc.MirrorDir != cur.MirrorDir || svc.PollInterval != cur.PollInterval {

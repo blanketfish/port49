@@ -97,38 +97,70 @@ pubkeys() { # the key's directory, port49d's volume, the broker's volume
     pub "$1/signing.pub" "$v/inventory-signing.pub"
   done
 }
-signedby() { # a saved inventory, a public key: whether the key signed it, by the id that it names
-  id=$(sed '/^-/d' "$2" | base64 -d | tail -c 32 | sha256sum | cut -c1-16)
-  grep -q "\"key_id\":\"ed25519:$id\"" "$1"
+keyid() { # a public key: the id by which a saved inventory names it
+  echo "ed25519:$(sed '/^-/d' "$1" | base64 -d | tail -c 32 | sha256sum | cut -c1-16)"
 }
-replacekey() { # the key's directory, port49d's volume, the broker's volume, the service's volume, its state
-  if [ ! -e "$2/inventory-signing.pub" ]; then
-    echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, remove the volumes inventory-state and broker-inventory and start again: port49d then serves no logins until the first sync works" >&2
-    exit 1
+# The service opens its saved inventory with signing.pub or with signing-old.pub, so signing-old.pub has
+# to be the key that signed it. This looks for that key wherever one may be left.
+serviceold() { # the service's volume, its state, "must" to stop if the file can't be read, port49d's volume, the broker's volume
+  saved=$2/published.json
+  [ -e "$saved" ] || saved=$2/history/$(ls "$2/history" 2>/dev/null | sort -n | tail -n 1)
+  id=
+  if [ -f "$saved" ]; then
+    id=$(grep -o '"key_id":"ed25519:[0-9a-f]\{16\}"' "$saved" 2>/dev/null | head -n 1 | cut -d '"' -f 4)
+    if [ -z "$id" ] && [ "$3" = must ]; then
+      echo "setup: can't tell which key signed the saved inventory ${saved#/vol/}: the file is damaged or unreadable. Nothing was changed. The page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+      exit 1
+    fi
   fi
-  if ! cmp -s "$2/inventory-signing.pub" "$2/inventory-signing-old.pub"; then
+  any=
+  for p in "$1/signing-old.pub" "$1/signing/signing.pub" "$1"/old-*.pub "$4"/inventory-signing*.pub "$5"/inventory-signing*.pub; do
+    [ -f "$p" ] || continue
+    [ -n "$any" ] || any=$p
+    if [ -n "$id" ] && [ "$(keyid "$p")" = "$id" ]; then
+      [ "$p" = "$1/signing-old.pub" ] || pub "$p" "$1/signing-old.pub"
+      return 0
+    fi
+  done
+  [ -z "$id" ] || echo "setup: the saved inventory of port49-inventory is signed with $id, and that key isn't here. If the service doesn't start, the page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  # the service's config names the file, so there has to be one
+  [ -e "$1/signing-old.pub" ] || pub "$any" "$1/signing-old.pub"
+}
+accepted() { # port49d's volume
+  new=$(keyid "$1/inventory-signing.pub") old=$(keyid "$1/inventory-signing-old.pub")
+  if [ "$new" = "$old" ]; then
+    echo "setup: after a SIGHUP, port49d and the broker accept only the signing key $new"
+  else
+    echo "setup: after a SIGHUP, port49d and the broker accept the signing keys $new (new) and $old (old). If the old one leaked, run forget-old-signing-key now"
+  fi
+}
+nokey() {
+  echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, start afresh: the page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  exit 1
+}
+replacekey() { # the service's volume, its state, port49d's volume, the broker's volume
+  [ -e "$3/inventory-signing.pub" ] || nokey
+  if ! cmp -s "$3/inventory-signing.pub" "$3/inventory-signing-old.pub"; then
     echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"First sync\" of the docs says" >&2
     exit 1
   fi
-  # The service needs the key that signed its saved inventory, and it has room for one old key.
-  saved=$5/published.json
-  [ -e "$saved" ] || saved=$5/history/$(ls "$5/history" 2>/dev/null | sort -n | tail -n 1)
-  if [ ! -e "$4/signing-old.pub" ] || [ ! -f "$saved" ] || signedby "$saved" "$2/inventory-signing.pub"; then
-    pub "$2/inventory-signing.pub" "$4/signing-old.pub"
-  elif ! signedby "$saved" "$4/signing-old.pub"; then
-    echo "setup: the saved inventory of port49-inventory is signed with a key that isn't here, so setup can't tell which old key the service needs. It goes on and leaves signing-old.pub as it is. If the service doesn't start, the page \"First sync\" of the docs has the steps under \"A lost or leaked signing key\"" >&2
-  elif [ -e "$1/signing.key" ]; then
-    echo "setup: no new key was made. port49-inventory hasn't signed anything with the last new key yet, and it still needs the one before to open its saved inventory. With another new key it wouldn't start. First start it (docker compose up -d --no-deps port49-inventory) and let a sync work (docker compose exec port49-inventory port49-inventory sync). Then run this again" >&2
-    exit 1
-  fi
-  # else the last new key is lost before it signed anything: the one before stays with the service
-  newkey "$1"
-  pubkeys "$1" "$2" "$3"
+  serviceold "$1" "$2" must "$3" "$4"
+  # A service that wasn't stopped may still sign with this one. The next start of setup finds it here.
+  pub "$3/inventory-signing.pub" "$1/old-$(keyid "$3/inventory-signing.pub" | cut -d : -f 2).pub"
+  newkey "$1/signing"
+  pubkeys "$1/signing" "$3" "$4"
+  accepted "$3"
 }
-forgetkey() { # port49d's volume, the broker's volume
-  for v in "$1" "$2"; do
-    pub "$v/inventory-signing.pub" "$v/inventory-signing-old.pub"
+forgetkey() { # the service's volume, its state, port49d's volume, the broker's volume
+  now=$1/signing/signing.pub # the readers don't have it yet if new-signing-key was interrupted
+  [ -e "$now" ] || now=$3/inventory-signing.pub
+  [ -e "$now" ] || nokey
+  serviceold "$1" "$2" must "$3" "$4"
+  for v in "$3" "$4"; do
+    [ "$now" = "$v/inventory-signing.pub" ] || pub "$now" "$v/inventory-signing.pub"
+    pub "$now" "$v/inventory-signing-old.pub"
   done
+  accepted "$3"
 }
 if [ "${PORT49_INVENTORY:-}" = service ]; then
   I=/vol/inventory-etc
@@ -147,11 +179,10 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
   dir /vol/port49d-etc /vol/broker-etc
   case "${1:-}" in
     new-signing-key)
-      replacekey "$I/signing" /vol/port49d-etc /vol/broker-etc "$I" /vol/inventory-state
+      replacekey "$I" /vol/inventory-state /vol/port49d-etc /vol/broker-etc
       exit 0 ;;
     forget-old-signing-key)
-      forgetkey /vol/port49d-etc /vol/broker-etc
-      echo "setup: port49d and the broker accept only the new signing key after a SIGHUP"
+      forgetkey "$I" /vol/inventory-state /vol/port49d-etc /vol/broker-etc
       exit 0 ;;
   esac
   signing "$I/signing" /vol/inventory-state /vol/broker-inventory /vol/port49d-etc/inventory-signing.pub
@@ -168,8 +199,8 @@ if [ "${PORT49_INVENTORY:-}" = service ]; then
       *) key "$f" "$I/$(basename "$f")" ;;
     esac
   done
+  serviceold "$I" /vol/inventory-state "" /vol/port49d-etc /vol/broker-etc
   pubkeys "$I/signing" /vol/port49d-etc /vol/broker-etc
-  [ -e "$I/signing-old.pub" ] || pub /vol/port49d-etc/inventory-signing-old.pub "$I/signing-old.pub"
 fi
 # `docker compose run --rm setup /usr/local/bin/setup.sh inventory` ends here: the configs that port49d
 # and the broker run with stay as they are, so a restart of one of them doesn't switch it. Both get the

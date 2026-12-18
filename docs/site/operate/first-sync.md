@@ -387,8 +387,7 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
         ```
 
     3. If the old key leaked, do step 5 now and then step 4. Until step 4 is through, the alert
-       [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire. Don't make another key before that:
-       `setup` refuses it while the service still needs the last one, and says what to do first.
+       [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire.
     4. Wait for the first devices that are signed with the new key. port49d and the broker have them when the first command prints a line,
        and the second one prints the same number three times:
 
@@ -406,6 +405,46 @@ Logins go on with the devices that port49d and the broker have. Don't restart th
         ```
 
     6. Save the new key as in [step 4 of the setup](#4-start-it).
+
+    Both `setup.sh` commands print the keys that port49d and the broker accept after the SIGHUP, and each of the two logs them too. If the
+    new key leaks as well, do step 5 and then start again at step 2.
+
+### If port49-inventory doesn't start {#service-does-not-start}
+
+After a restored backup or a damaged disk, its log can say that it can't open its saved inventory. Logins go on with the devices that
+port49d and the broker have.
+
+1. If you have the old signing key in a backup, put it back as above, and start the service.
+2. Otherwise let the service start without its saved inventory. It then reads all devices from NetBox again:
+
+    === "systemd"
+
+        ```sh
+        sudo systemctl stop port49-inventory
+        sudo mv /var/lib/port49-inventory /var/lib/port49-inventory.old
+        sudo install -d -o port49-inventory -g port49-inventory -m 0700 /var/lib/port49-inventory
+        sudo systemctl start port49-inventory
+        ```
+
+    === "Containers"
+
+        ```sh
+        docker compose stop port49-inventory
+        docker compose run --rm setup -c 'rm -rf /vol/inventory-state/*'
+        docker compose up -d
+        ```
+
+3. The service doesn't know the old devices any more, so port49d and the broker compare its first inventory with theirs. If they refuse it, see
+   [held changes](../admin/inventory.md#changed-keys).
+
+**With containers, if the volumes `port49d-etc`, `broker-etc` and `inventory-etc` are lost** and you have no backup of the key, start afresh. port49d
+then serves no logins until the first sync works:
+
+```sh
+docker compose stop port49-inventory port49d port49-broker
+docker compose run --rm setup -c 'rm -rf /vol/inventory-state/* /vol/broker-inventory/*'
+docker compose up -d
+```
 
 ## Replacing etcd's CA {#replacing-etcds-ca}
 
