@@ -856,7 +856,7 @@ time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} > -3
 
 **Severity:** ticket. **For:** none.
 
-An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the `inventory_change` record with kind transport_changed in the decision log: it names the device. If the change was a mistake, undo it in your source of truth.
+An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the `inventory_change` record with kind transport_changed in the decision log: it names the device. If it says `tls_unconfirmed` or `invalid`, port49d refuses the device until its transport in your source of truth says tls or tcp. If the change was a mistake, undo it in your source of truth.
 
 ```promql
 increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
