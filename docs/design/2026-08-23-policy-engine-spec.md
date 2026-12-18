@@ -5806,7 +5806,7 @@ Five triggers, not one (the webhook is plan 6c's, with the connectors):
   ticket.
 - **Webhook-driven refresh.** Both products emit outbound webhooks on device create and
   update, giving seconds for the common case without polling harder.
-- **An edit of `policy_file`**, once two looks 5 seconds apart agree on it. port49d takes the new policy as fast, and the bundle it has was made with the old one. A source that asks to be left alone is not read for it.
+- **An edit of `policy_file`**, once two looks 5 seconds apart agree on it. port49d takes the new policy as fast, and the bundle it has was made with the old one. The sync judges what each source last answered, and reads only a source not read since the start, so it works while a source is down.
 - **`port49-inventory sync`** on the service's host, and `port49 inventory sync` from elsewhere, on demand.
 - **Full sync at startup**, refusing to serve with no snapshot at all.
 

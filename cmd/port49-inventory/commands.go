@@ -39,7 +39,7 @@ var commandExamples = map[string]string{
 }
 
 var commandExits = map[string]string{
-	"port49-inventory check-config": "0 no problem found; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.",
+	"port49-inventory check-config": "0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.",
 	"port49-inventory healthcheck":  "0 the check passed; 1 it failed, or the flags are wrong.",
 	"port49-inventory sync":         "0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.",
 }

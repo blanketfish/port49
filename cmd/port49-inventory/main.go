@@ -471,9 +471,10 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 				s.Retry(ctx)
 			}
 		case <-policyTick.C:
-			// port49d takes the new policy within seconds and then waits for an inventory made with it.
+			// port49d takes the new policy within seconds and then waits for an inventory made with it. An edit changes no
+			// device, so it needs no answer from a source, which may be down.
 			if s.PolicyChanged() {
-				syncNow("policy")
+				syncNow("policy", inventory.LastReads)
 			}
 		case <-certTick.C:
 			for _, c := range certs {

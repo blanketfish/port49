@@ -1,11 +1,13 @@
 package inventory
 
 import (
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -52,7 +54,8 @@ func (l *LiveCert) Look() {
 	}
 	was := l.said
 	l.fault, l.said = "", false
-	if string(cert.Certificate[0]) == string(l.cur.Load().Certificate[0]) {
+	// The whole chain: a CA certificate below the service's own can be replaced alone.
+	if slices.EqualFunc(cert.Certificate, l.cur.Load().Certificate, bytes.Equal) {
 		if was {
 			fmt.Fprintf(l.log, "port49-inventory: the certificate in %s can be read again\n", l.certFile)
 		}

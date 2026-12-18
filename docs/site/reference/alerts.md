@@ -1204,7 +1204,7 @@ port49_start_took_unchecked_inventory == 1
 
 ### port49_inventory_server_cert_expiring {#port49_inventory_server_cert_expiring}
 
-**Severity:** ticket. **For:** none.
+**Severity:** ticket. **For:** 1h.
 
 The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
 
@@ -1212,7 +1212,7 @@ The inventory service's own certificate expires within 30 days, or has already e
 port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
-**Why this threshold:** Thirty days leaves time to renew it. Nothing needs a restart.
+**Why this threshold:** Thirty days leaves time to renew it. cert-manager renews a 90-day certificate at that moment, and the hour keeps that from opening a ticket. Nothing needs a restart.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
