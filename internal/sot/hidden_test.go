@@ -352,7 +352,7 @@ func TestAFailedCheckFailsOnlyWhatItWouldTakeAway(t *testing.T) {
 // permission, without a device.
 func TestACheckThatRunsOutOfTimeStillFails(t *testing.T) {
 	old := checkTime
-	checkTime = 200 * time.Millisecond
+	checkTime = 3 * time.Second // the count must fit, also on a slow machine with the race detector
 	defer func() { checkTime = old }()
 	src, s, _ := source(t, "netbox-4", 300, "graphql", activeOnly)
 	s.View.None = map[int][]string{}
@@ -361,10 +361,11 @@ func TestACheckThatRunsOutOfTimeStillFails(t *testing.T) {
 	}
 	s.View.Hidden = map[string]func(int) bool{"platform": func(i int) bool { return i == 300 }}
 	s.View.Answer = func(_ http.ResponseWriter, r *http.Request) bool {
-		if r.URL.Query().Has("id") {
-			time.Sleep(150 * time.Millisecond)
+		if !r.URL.Query().Has("id") {
+			return false
 		}
-		return false
+		<-r.Context().Done() // no answer until port49 gives up
+		return true
 	}
 	_, err := fetch(src)
 	want(t, "out of time", err, "the platform of 1 device, and port49 could not find out which", "dcim.platform")
