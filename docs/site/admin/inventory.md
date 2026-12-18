@@ -29,8 +29,10 @@ How to limit the risk:
   policy key group that matches its name (`match: {name: leaf1}`). A name pin outranks every CIDR and attribute group,
   and no attribute or address edit lifts it. Set it in the policy, not in the inventory record's `key_ref`, which the
   same writers can change.
-- Give a connector's token read access to devices and nothing more. A webhook's secret lets its holder trigger a sync
-  and nothing else.
+- Give a connector's token view permission only, on devices, platforms, sites or locations, roles and IP addresses. Add
+  interfaces if you set `addresses.interfaces`, and tags if you set `filter.tags`. The lab has tested only a superuser's
+  token, so check that the first sync finds every device. A webhook's secret lets its holder trigger a sync and nothing
+  else.
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
@@ -133,23 +135,37 @@ for each source. Every key is in the [service reference](../reference/config/por
 |---|---|---|
 | Name | The device's name | No |
 | Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
-| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. Use `platform_aliases` if your name differs from port49's. |
-| `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the location and role names. Nautobot 1.6: the site and role slugs. | No |
-| Anything else a policy scope matches, such as `tenant` or `pci` | A custom field you name in `map` | **Yes** |
+| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform, or map `platform: platform.name` (1.6: `platform.slug`). Use `platform_aliases` if your name differs from port49's. |
+| `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
+| Anything else a policy scope matches, such as `pci` | A custom field you name in `map`. The built-in tenant can't be read yet: copy it to a custom field. | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
 | TLS instead of a shared key | Not possible yet for a synced device ([#141](https://github.com/blanketfish/port49/issues/141)) | No |
 
+**Check these first.** Each device needs a name without spaces, a platform and a primary IP.
+
+- A device without a usable name or platform is left out, and the service's log names it or gives its position.
+- A device without a primary IP can't connect, and the sync doesn't say so.
+- Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.
+
+To read only your network devices, tag them and set `filter.tags`.
+
 **To match on something of your own,** make a custom field on devices in NetBox or Nautobot (text, number or
-true/false), then add it to `map`. A `map` replaces the built-in one, so list `platform`, `site` and `role` too if you
-use them:
+true/false), then add its key to `map`. A `map` replaces the built-in one. It must have `platform`, and `site` and
+`role` too if your policy uses them:
 
 ```yaml
     map:
       platform: platform.network_driver   # NetBox: platform.slug
-      site: location.name                 # NetBox: site.slug
-      role: role.name                     # NetBox: role.slug
+      site: location.name                 # NetBox and Nautobot 1.6: site.slug
+      role: role.name                     # NetBox and Nautobot 1.6: role.slug
       pci: custom_fields.pci
 ```
+
+- Use the field's key, not its label. NetBox calls it Name, and Nautobot calls it Key. A misspelled key gives no error,
+  only an attribute that is never set.
+- Values must match exactly, including upper and lower case. For a true/false field, write `pci: true` or `pci: false`
+  in the policy.
+- Fields that hold a list or link to another record don't work.
 
 A policy scope can then match `pci`. If the field is empty on a device, the attribute is unset there, and the scope's
 `on_missing:` decides ([Policy](policy.md)).
@@ -162,7 +178,11 @@ which port49 does not take for IOS XE:
       cisco_ios: cisco_iosxe
 ```
 
-Do this only if every device on that platform runs IOS XE.
+Do this only if every device on that platform runs IOS XE. If some run classic IOS, give the IOS XE devices their own
+platform in NetBox or Nautobot instead. Without the translation, port49 sends those devices no privilege level, and a
+scope that matches `cisco_iosxe` leaves them out.
+
+Restart the service after you change its configuration.
 
 Custom fields decide access here, so limit who can edit them
 ([Who may write the inventory](#who-may-write-the-inventory)).
