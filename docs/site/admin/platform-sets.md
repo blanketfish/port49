@@ -16,7 +16,7 @@ and `show` print the newest set unless you pass `--set` or the policy. Sets 1.1.
 | `1.1.0` | Junos renders your command rules into the session reply (`command_projection: junos_regex`): permission bits with their reach, carve-outs and the smallest bits a grant needs. |
 | `1.2.0` | `rpc_entry_denies: ["junoscript **", "op **"]` on Junos: where a deny is the only guard beneath a sent bit, the reply adds them, closing the CLI's `xml-mode` and `op url` routes into a native RPC and that session's NETCONF. |
 | `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos: a reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
-| `1.4.0` | `check-config` on `arista_eos` and `cisco_iosxe` reports an enable list that ends in any method that is not port49's (`local`, `enable`, `line` or `none`), where 1.3.0 read only `local` and `enable`. On `arista_eos` it also reports a console enable list ending in `local` when the configuration sets no `enable password` or `enable secret`: with none, anyone who can log in on the console gets full access and is never asked for a password. |
+| `1.4.0` | `check-config` on `arista_eos` and `cisco_iosxe` reports an enable list that ends in any method that is not port49's (`local`, `enable`, `line` or `none`), where 1.3.0 read only `local` and `enable`, and a login list that holds `none`. On `arista_eos` it also reports a console enable list that holds `none`, and one that holds `local` when the configuration sets no `enable password` or `enable secret`: with none, anyone who can log in on the console gets full access and is never asked for a password. |
 
 The [Junos page](devices/juniper-junos.md) lists the two images these were measured on and links each note.
 
@@ -34,6 +34,8 @@ The [Junos page](devices/juniper-junos.md) lists the two images these were measu
 
 !!! warning "Do not edit `platform_set` by hand"
     A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.
+
+Upgrade every port49 binary before you move the pin: a binary that does not have the new set cannot load a policy pinned to it.
 
 On a workstation that has the policy and the inventory, run:
 
