@@ -187,7 +187,7 @@ Every metric port49d and port49-broker export on `/metrics`, with its type, labe
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_issuing_ca_configured` | gauge |  | 1 when this broker is configured to issue certificates; alert on port49_issuing_ca_not_after_timestamp_seconds == 0 where this is 1. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
+| `port49_issuing_ca_configured` | gauge |  | 1 when this broker is configured to issue certificates; alert on port49_issuing_ca_not_after_timestamp_seconds <= time() where this is 1. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
 | `port49_issuing_ca_not_after_timestamp_seconds` | gauge |  | The Unix time the issuing CA in use expires; 0 when none is loaded. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
 
 ## key
