@@ -680,7 +680,8 @@ by address range, the devices get that group's key, and their logins fail.
 **After a restore:** if `state_dir` comes back from an old backup, port49-inventory compares with the inventory of that day. A
 change that was allowed since is held again, **with the key the devices had then**. port49d
 [refuses that inventory](#changed-keys) if it would give more than 3 devices an old key, and logins go on. Run
-`--dry-run`, and allow the list if the devices have the new keys.
+`--dry-run`, and allow the list if the devices have the new keys. Do it at once, and don't restart port49d before: a port49d
+that was down or restarted meanwhile, or missed the first inventory after the restore, can take the old keys.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, for example after the first update, every change of a
 key or transport is held, even of one device. It stays held until you allow it with `--allow-changes`.
