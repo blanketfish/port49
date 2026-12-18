@@ -30,10 +30,11 @@ func fix(proc, key string, err error) string {
 		return "; another process has that port: `sudo ss -ltnp` names it. " + other + ", so check before you stop it, " +
 			"or set " + key + " to a free port"
 	case errors.Is(err, syscall.EACCES):
-		return "; a port below 1024 needs the CAP_NET_BIND_SERVICE capability. The packaged port49d unit has it; for any " +
-			"other service, use a port of 1024 or above"
+		return "; a port below 1024 needs the CAP_NET_BIND_SERVICE capability. The packaged port49d unit has it; for " +
+			"port49-broker, port49-inventory or a metrics port, use 1024 or above"
 	case errors.Is(err, syscall.EADDRNOTAVAIL):
-		return "; no interface on this host has that address: correct it, or add the address to this host"
+		return "; no interface on this host has that address: correct it. If the address moves between servers, " +
+			"another one may hold it now, so do not add it here by hand"
 	case errors.As(err, &ae):
 		return "; write " + key + " as host:port"
 	}

@@ -1049,7 +1049,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			}
 			return Config{}, fmt.Errorf("%w; put the original key file back from a backup, or copy it from another "+
 				"port49 host: every port49d and port49-broker on one store needs the same key, and a new one cannot read "+
-				"what is stored. Create a key only for a new installation, before any of them has run", err)
+				"what is stored. Create a key only for a new installation, before port49 has run on any "+
+				"host that shares the store", err)
 		}
 		if err != nil {
 			return Config{}, err

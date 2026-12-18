@@ -30,8 +30,9 @@ func TestRefusedNamesTheKeyTheCauseAndTheFix(t *testing.T) {
 		{"in use", addr, inUse, "`sudo ss -ltnp` names it. It may be the TACACS+ server your devices use now, so " +
 			"check before you stop it, or set listen to a free port"},
 		{"no port", "127.0.0.1", noPort, "write listen as host:port"},
-		{"a low port", ":49", bind(syscall.EACCES), "needs the CAP_NET_BIND_SERVICE capability"},
-		{"another host's address", "192.0.2.1:49", bind(syscall.EADDRNOTAVAIL), "no interface on this host has that address"},
+		{"a low port", ":49", bind(syscall.EACCES), "for port49-broker, port49-inventory or a metrics port, use 1024 or above"},
+		{"another host's address", "192.0.2.1:49", bind(syscall.EADDRNOTAVAIL), "no interface on this host has that address: " +
+			"correct it. If the address moves between servers, another one may hold it now, so do not add it here by hand"},
 	} {
 		if tc.err == nil {
 			t.Fatalf("%s: the listen did not fail", tc.name)

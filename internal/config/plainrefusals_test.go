@@ -55,7 +55,7 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 		{"an encryption key of the wrong size", RoleDaemon, swap(keyLine, "secret_ref: env:T_PLAIN_SHORT"),
 			"encryption.current", "must be exactly 32 bytes"},
 		{"an unset variable", RoleDaemon, swap(keyLine, "secret_ref: env:T_PLAIN_UNSET"), "encryption.current.secret_ref",
-			"use file:/absolute/path, naming a file only the service can read"},
+			"use file:/absolute/path, naming a file that holds the same secret and that only the service can read"},
 		{"keys beside a policy", RoleDaemon, add("keys: {}\n"), "keys:", "move the block into /etc/port49/policy.yaml"},
 		{"no policy on etcd", RoleDaemon, swap("policy: {", "#"), "stores.directory.backend etcd needs a policy",
 			"set policy.file"},

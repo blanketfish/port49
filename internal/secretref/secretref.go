@@ -28,8 +28,9 @@ const (
 )
 
 // envFix recommends a file first: `systemctl show` gives a unit's Environment= to any local user.
-const envFix = "use file:/absolute/path, naming a file only the service can read, or set the variable for the service. " +
-	"Any local user can read an Environment= line in a systemd unit"
+// It says the same secret, because a new encryption key cannot read what is stored.
+const envFix = "use file:/absolute/path, naming a file that holds the same secret and that only the service can read, or " +
+	"set the variable for the service. Any local user can read an Environment= line in a systemd unit"
 
 // Ref is a parsed secret_ref. Name is the variable for env:, the absolute
 // path for file:.
