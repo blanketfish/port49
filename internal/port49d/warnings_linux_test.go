@@ -305,6 +305,19 @@ func TestAnUnknownPlatformIsAWarning(t *testing.T) {
 	}
 }
 
+// A platform's name is the inventory's text: a secret quoted in it is hidden in the check's line as in the start's.
+func TestAnUnknownPlatformsQuotedSecretIsHidden(t *testing.T) {
+	d := newDriftTree(t)
+	d.setInventory(t, "devices:\n  - {name: leaf1, platform: 'x \"snmp-server community Hunter2\"', addresses: [127.0.0.1]}\n"+
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
+	start, check := warned(t, d)
+	for _, said := range []string{start, check} {
+		if !strings.Contains(said, "is not one port49 knows") || strings.Contains(said, "Hunter2") {
+			t.Errorf("said:\n%s", said)
+		}
+	}
+}
+
 func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 	now := time.Now()
 	t.Run("the broker's", func(t *testing.T) {

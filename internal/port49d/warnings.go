@@ -85,7 +85,11 @@ func platformWarnings(cfg config.Config, pol *policy.Policy) []string {
 	}
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(count)) {
-		out = append(out, unknownPlatform(name, count[name], pol))
+		w := unknownPlatform(name, count[name], pol)
+		if pol != nil {
+			w = platform.RedactQuoted(pol.Redactions(), w) // stderr is a log, and the name is the inventory's text
+		}
+		out = append(out, w)
 	}
 	return out
 }
