@@ -141,7 +141,7 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if b := body("accessChecks"); !strings.Contains(b, `"authorize_session permit"`) || !strings.Contains(b, `"in_user_mode_unproved"`) {
 		t.Error("accessChecks blames the file for an arrival at the user prompt without port49's session permit")
 	}
-	if b := body("waitPrompt");!strings.Contains(b, "l98PromptOf(") {
+	if b := body("waitPrompt"); !strings.Contains(b, "l98PromptOf(") {
 		t.Error("waitPrompt no longer takes terminal codes off before it looks for a prompt")
 	}
 	if b := body("cellDstop"); !strings.Contains(b, "l98SSHResult(sshKind, st.need, step.Proved)") {
