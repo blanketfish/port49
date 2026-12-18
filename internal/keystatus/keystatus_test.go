@@ -277,6 +277,16 @@ func TestAQuietFleetDoesNotHoldARemovedDevicesKey(t *testing.T) {
 		return decision.Record{TS: t0.Add(-ago), Event: decision.EventInventoryChange, Device: &decision.Device{Name: name},
 			Change: &decision.Change{Kind: "address_added", Address: "10.1.0.5"}}
 	}
+	// edit is a quiet fleet, and one inventory edit of kind to the devices from from up to to.
+	edit := func(kind string, from, to int) []decision.Record {
+		recs := slices.Clone(before)
+		for _, d := range devices[from:to] {
+			r := change(time.Minute, d.Name)
+			r.Change = &decision.Change{Kind: kind}
+			recs = append(recs, r)
+		}
+		return recs
+	}
 	for _, c := range []struct {
 		what  string
 		recs  []decision.Record
@@ -290,6 +300,14 @@ func TestAQuietFleetDoesNotHoldARemovedDevicesKey(t *testing.T) {
 		{"one changed after the record, and logged in since", append(slices.Clone(since), change(30*time.Minute, "sw-0005")), ""},
 		{"one changed before the record", append(slices.Clone(before), change(90*time.Minute, "sw-0005")), ""},
 		{"one changed and one was never seen", append(slices.Clone(before[1:]), change(time.Minute, "sw-0005")), "sw-0005, sw-0000"},
+		{"one was added", edit("device_added", 5, 6), "sw-0005"},
+		{"one was given an address of another", edit("address_moved", 5, 6), "sw-0005"},
+		{"one is another platform", edit("platform_changed", 5, 6), "sw-0005"},
+		// A rotation gives every device a new key_ref. No such edit says that a device has a new name or address.
+		{"every key_ref changed", edit("key_ref_changed", 0, 2000), ""},
+		{"every device was admitted", edit("admission_changed", 0, 2000), ""},
+		{"every transport changed", edit("transport_changed", 0, 2000), ""},
+		{"every device joined a scope", edit("scope_joined", 0, 2000), ""},
 	} {
 		rep := Infer(append(slices.Clone(c.recs), removed), devices, keys, Options{Now: t0})
 		if held := len(rep.Rows[1].Devices) != 0; held != (c.login != "") {
@@ -324,7 +342,8 @@ func TestUnclearRecordsAreGroupedAndCut(t *testing.T) {
 	}
 	var out bytes.Buffer
 	rep.Write(&out, t0)
-	for text, n := range map[string]int{hidden + " at ": 20, " and 40 more": 2, "log in once to each of these: sw-00, ": 1,
+	// --list prints devices and no records, so only a cut list of devices names it.
+	for text, n := range map[string]int{hidden + " at ": 20, "--list": 1, "10.9.9.17 and 40 more\n": 2, " and 40 more": 2, "log in once to each of these: sw-00, ": 1,
 		"sw-09 and 2 more (--list prints every one). Then": 1, "never seen in the log: sw-00, ": 1, "sw-10, sw-11\n": 1} {
 		if got := strings.Count(out.String(), text); got != n {
 			t.Errorf("%q is there %d times, want %d", text, got, n)

@@ -3098,14 +3098,18 @@ A renamed device is in the log under its old name (#129). So where a record is u
 address now is one it may be from, whatever that device is called. Where the address changed hands after the record,
 or is no device's now, the sender may also have been renamed and renumbered. `keys status` then counts the version as
 in use, unless it is the current one, while a device is left that could be the sender: one never seen in the log under
-its present name, or one with an `inventory_change` after the record and no login since. A device seen under its
-present name by then, and not changed since, was another device all along, so a quiet fleet holds nothing. The case
-this misses: hardware given a name that another device had earlier in the log, where no change was logged and nobody
-has logged in to it since. The report groups these records by reason, names the devices to log in to once (ten, and
+its present name, or one with no login since and an `inventory_change` after the record of kind `device_added`,
+`address_added`, `address_moved` or `platform_changed`. The other kinds don't say that a name or an address is another
+device's, and a rotation gives the whole fleet a new `key_ref`. A device seen under its present name by then, and not
+changed so since, was another device all along, so a quiet fleet holds nothing. The case this misses: hardware given a
+name that another device had earlier in the log, where no change of those kinds was logged and nobody has logged in to
+it since. The report groups these records by reason, names the devices to log in to once (ten, and
 how many more; `--list` prints every one), and says which logs to pass.
 
-Every command that reads a log refuses a compressed one, known by its first bytes (gzip, zstd, xz, bzip2), with exit 1:
-without its records an old key would look free. A file that holds no record is named on stderr.
+Every command that reads a log refuses a compressed one, known by its first bytes (gzip, zstd, xz, bzip2,
+lz4, zip), with exit 1: without its records an old key would look free. A line that is no record is no failure, since a
+live log is often read in the middle of a write. `keys status` names the file in the report itself and says that an old
+key can look free, and the same for a file that holds no record; with `--list` both go to stderr.
 
 A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
 hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's

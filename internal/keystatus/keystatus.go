@@ -81,6 +81,9 @@ type Report struct {
 	Unclear []Unclear
 	// Gone is the devices in Rows that the inventory does not hold.
 	Gone map[string]bool
+	// Warnings is what the caller could not read of the logs, a sentence or
+	// two each, for Write to print.
+	Warnings []string
 }
 
 // LogIn is each device whose key version the log does not settle, once and in
@@ -193,7 +196,7 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			why := alike
 			if len(among) == 1 {
 				why = otherName
-				if platform.HideSecrets(among[0]) == r.Device.Name {
+				if finder.Logged(among[0]) == r.Device.Name {
 					why = elsewhere
 				}
 			}
@@ -445,6 +448,9 @@ func (r Report) Write(w io.Writer, now time.Time) {
 	if slices.ContainsFunc(r.Rows, func(row Row) bool { return row.State != "current" }) {
 		fmt.Fprintln(w, "This is only what the logs you passed show. Pass every port49d's log, rotated files too, from "+
 			"before the rotation began.")
+	}
+	for _, warning := range r.Warnings {
+		fmt.Fprintln(w, warning)
 	}
 	if len(r.Sources) == 0 {
 		return

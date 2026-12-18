@@ -1,6 +1,7 @@
 package logdevice
 
 import (
+	"fmt"
 	"net/netip"
 	"slices"
 	"testing"
@@ -111,6 +112,44 @@ func TestFindSaysWhenAnyDeviceMayHaveSentARecord(t *testing.T) {
 	} {
 		if _, _, others := New(devices, c.log).Find(c.rec); others != c.want {
 			t.Errorf("%s: %v, want %v", c.what, others, c.want)
+		}
+	}
+}
+
+// Reading a name for secrets is slow, so each is read once however many records and devices there are: a report on
+// 2,000 devices took half a minute when it was not (#129).
+func TestEachNameIsReadForSecretsOnce(t *testing.T) {
+	reads := map[string]int{}
+	hideSecrets = func(s string) string {
+		reads[s]++
+		return platform.HideSecrets(s)
+	}
+	t.Cleanup(func() { hideSecrets = platform.HideSecrets })
+	var devices []Device
+	var log []decision.Record
+	for i := range 20 {
+		name := fmt.Sprintf("Site %d access switch", i)
+		devices = append(devices, Device{Name: name, Addresses: addrs(fmt.Sprintf("10.0.0.%d", i))})
+		for range 3 {
+			log = append(log, decision.Record{TS: t0, Event: decision.EventInventoryChange, Device: &decision.Device{Name: name},
+				Change: &decision.Change{Kind: "device_added"}})
+		}
+	}
+	f := New(devices, log)
+	for range 50 {
+		f.Find(record(platform.HideSecrets("Key West 1"), "10.0.0.3"))
+		for _, d := range devices {
+			if !f.ChangedAfter(d.Name, t0.Add(-time.Hour)) || f.ChangedAfter(d.Name, t0) {
+				t.Fatalf("%s: its change is lost", d.Name)
+			}
+		}
+	}
+	if len(reads) != len(devices) {
+		t.Errorf("%d names read, want %d", len(reads), len(devices))
+	}
+	for name, n := range reads {
+		if n != 1 {
+			t.Errorf("%s: read %d times", name, n)
 		}
 	}
 }

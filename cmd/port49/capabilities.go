@@ -51,10 +51,17 @@ func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(p)
 	errOut.learn(p)
-	recs, unread, err := readLogs(fs.Name(), fs.Args(), stderr)
+	recs, gaps, err := readLogs(fs.Args())
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 devices capabilities:", err)
 		return 1
+	}
+	unread := 0
+	for _, g := range gaps {
+		unread += g.unread
+		if g.noRecords {
+			sayNoRecords(stderr, fs.Name(), g.name)
+		}
 	}
 	// Examples echoed from the log are redacted as port49d redacts a record:
 	// the platform's built-in patterns and the policy's own (spec §5.8).
@@ -171,22 +178,19 @@ func streamHealth(rep capability.Report, unread int) string {
 // A line that does not read as a record is counted, never quoted, and so is
 // one past maxLogLine: a huge line is not a reason to fail the report with
 // the exit code that pages on a finding. A compressed log is an error
-// (openLog), and one with no record is named on stderr as command's.
-func readLogs(command string, names []string, stderr io.Writer) (recs []decision.Record, unread int, err error) {
-	var none []string
+// (openLog). gaps is each log that was not read whole, for the caller to say.
+func readLogs(names []string) (recs []decision.Record, gaps []logGap, err error) {
 	for _, name := range names {
-		before := len(recs)
-		if err := readLog(name, &recs, &unread); err != nil {
-			return nil, 0, err
+		before, gap := len(recs), logGap{name: name}
+		if err := readLog(name, &recs, &gap.unread); err != nil {
+			return nil, nil, err
 		}
-		if !slices.ContainsFunc(recs[before:], func(r decision.Record) bool { return r.Event != "" }) {
-			none = append(none, name)
+		gap.noRecords = !slices.ContainsFunc(recs[before:], func(r decision.Record) bool { return r.Event != "" })
+		if gap.noRecords || gap.unread > 0 {
+			gaps = append(gaps, gap)
 		}
 	}
-	for _, name := range none {
-		sayNoRecords(stderr, command, name)
-	}
-	return recs, unread, nil
+	return recs, gaps, nil
 }
 
 func readLog(name string, recs *[]decision.Record, unread *int) error {

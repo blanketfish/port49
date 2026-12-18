@@ -14,6 +14,29 @@ var compressed = []struct{ format, start string }{
 	{"zstd", "\x28\xb5\x2f\xfd"},
 	{"xz", "\xfd7zXZ\x00"},
 	{"bzip2", "BZh"},
+	{"lz4", "\x04\x22\x4d\x18"},
+	{"zip", "PK\x03\x04"},
+}
+
+// logGap is what readLogs could not read of one log.
+type logGap struct {
+	name      string
+	unread    int  // lines that are no record
+	noRecords bool // the log gave none at all
+}
+
+// keyWarning is the gap as keys status says it: what the report does not
+// count may be a device's last login, on an old key.
+func (g logGap) keyWarning() string {
+	if g.noRecords {
+		return logName(g.name) + " holds no port49 log records, so an old key can look free. Check that it is port49d's log."
+	}
+	lines, they, still := "1 line", "It", "the line"
+	if g.unread > 1 {
+		lines, they, still = fmt.Sprintf("%d lines", g.unread), "They", "the lines"
+	}
+	return fmt.Sprintf("%s in %s could not be read. %s may be a device's last login, so an old key can look free. Run "+
+		"this again, and if %s still can't be read, check the file.", lines, logName(g.name), they, still)
 }
 
 // openLog opens a decision log, `-` for stdin. A compressed one is refused:

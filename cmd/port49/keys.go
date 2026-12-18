@@ -77,7 +77,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 			"its keys in port49d.yaml, and keys status reads only a policy's")
 		return 1
 	}
-	recs, unread, err := readLogs(fs.Name(), fs.Args(), stderr)
+	recs, gaps, err := readLogs(fs.Args())
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 keys status:", err)
 		return 1
@@ -102,15 +102,18 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses})
 	}
 	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
-	if *list {
-		for _, name := range rep.LogIn() {
-			fmt.Fprintln(stdout, name)
-		}
-	} else {
-		rep.Write(stdout, opt.Now)
+	for _, g := range gaps {
+		rep.Warnings = append(rep.Warnings, g.keyWarning())
 	}
-	if unread > 0 {
-		fmt.Fprintf(stderr, "port49 keys status: %d line(s) could not be read as records and were skipped\n", unread)
+	if !*list {
+		rep.Write(stdout, opt.Now)
+		return 0
+	}
+	for _, name := range rep.LogIn() {
+		fmt.Fprintln(stdout, name)
+	}
+	for _, warning := range rep.Warnings {
+		fmt.Fprintln(stderr, "port49 keys status:", warning) // stdout is a script's input
 	}
 	return 0
 }

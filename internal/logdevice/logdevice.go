@@ -13,33 +13,55 @@ import (
 	"github.com/blanketfish/port49/internal/platform"
 )
 
+// hideSecrets is slow on a name of many words, so a Finder reads each name
+// once (Logged). A test counts the reads.
+var hideSecrets = platform.HideSecrets
+
 // Device is an inventory device: its name and its addresses.
 type Device struct {
 	Name      string
 	Addresses []netip.Addr
 }
 
-// Finder finds devices by the records they are from.
+// Finder finds devices by the records they are from. It is for one goroutine.
 type Finder struct {
+	logged map[string]string // Logged's answers so far
 	names  map[string]bool
 	hidden map[string][]string      // a name as the log writes it → the devices that read so
 	at     map[netip.Addr][]string  // an address → the devices the inventory gives it
 	moved  map[netip.Addr]time.Time // an address → its latest inventory_change
 	// changed is a device's name as the log writes it → its latest
-	// inventory_change of any kind.
+	// inventory_change that may be another device under the name.
 	changed map[string]time.Time
+}
+
+// another is each kind of inventory_change after which a name may be another
+// device's, or an address may. A new key_ref, transport, scope or admission
+// says nothing of the kind, and a key rotation gives the whole fleet one.
+var another = map[string]bool{"device_added": true, "address_added": true, "address_moved": true, "platform_changed": true}
+
+// Logged is name as the log writes it.
+func (f *Finder) Logged(name string) string {
+	h, ok := f.logged[name]
+	if !ok {
+		h = hideSecrets(name)
+		f.logged[name] = h
+	}
+	return h
 }
 
 // New is a Finder over devices. log is every record at hand, whatever window
 // the caller reports on: an address that changed hands after a record does
 // not say whose the record is.
 func New(devices []Device, log []decision.Record) *Finder {
-	f := &Finder{names: map[string]bool{}, hidden: map[string][]string{}, at: map[netip.Addr][]string{},
-		moved: map[netip.Addr]time.Time{}, changed: map[string]time.Time{}}
+	f := &Finder{logged: map[string]string{}, names: map[string]bool{}, hidden: map[string][]string{},
+		at: map[netip.Addr][]string{}, moved: map[netip.Addr]time.Time{}, changed: map[string]time.Time{}}
+	has := map[string][]netip.Addr{} // a name as the log writes it → the addresses of the devices that read so
 	for _, d := range devices {
 		f.names[d.Name] = true
-		h := platform.HideSecrets(d.Name)
+		h := f.Logged(d.Name)
 		f.hidden[h] = append(f.hidden[h], d.Name)
+		has[h] = append(has[h], d.Addresses...)
 		for _, a := range d.Addresses {
 			f.at[a.Unmap()] = append(f.at[a.Unmap()], d.Name)
 		}
@@ -48,33 +70,31 @@ func New(devices []Device, log []decision.Record) *Finder {
 		if r.Event != decision.EventInventoryChange || r.Change == nil {
 			continue
 		}
-		if r.Device != nil {
-			if h := platform.HideSecrets(r.Device.Name); r.TS.After(f.changed[h]) {
-				f.changed[h] = r.TS
-			}
-		}
 		if a, err := netip.ParseAddr(r.Change.Address); err == nil {
 			f.change(a, r.TS)
 		}
+		if r.Device == nil || !another[r.Change.Kind] {
+			continue
+		}
+		h := f.Logged(r.Device.Name)
+		if r.TS.After(f.changed[h]) {
+			f.changed[h] = r.TS
+		}
 		// A device_added names no address: each the device has is new to it.
-		if r.Change.Kind == "device_added" && r.Device != nil {
-			h := platform.HideSecrets(r.Device.Name)
-			for _, d := range devices {
-				if platform.HideSecrets(d.Name) == h {
-					for _, a := range d.Addresses {
-						f.change(a, r.TS)
-					}
-				}
+		if r.Change.Kind == "device_added" {
+			for _, a := range has[h] {
+				f.change(a, r.TS)
 			}
 		}
 	}
 	return f
 }
 
-// ChangedAfter reports whether the log shows the inventory changing the
-// device name after at. One whose name reads the same there counts too.
+// ChangedAfter reports whether the log shows an inventory change after at
+// that may have given the name, or an address, to another device. One to a
+// device whose name reads the same there counts too.
 func (f *Finder) ChangedAfter(name string, at time.Time) bool {
-	return f.changed[platform.HideSecrets(name)].After(at)
+	return f.changed[f.Logged(name)].After(at)
 }
 
 func (f *Finder) change(a netip.Addr, at time.Time) {
