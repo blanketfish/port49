@@ -347,7 +347,7 @@ func TestGradeL98RowAndAnswer(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 	ans := l98Answer(r, g)
-	for _, want := range []string{"Paste first, then add the router to the inventory", "Take the router out of the inventory, and finish the paste", "Order D finished"} {
+	for _, want := range []string{"Paste first, then add the router to the inventory", "paste the whole file again", "Order D finished"} {
 		if !strings.Contains(ans, want) {
 			t.Errorf("the answer lacks %q: %s", want, ans)
 		}

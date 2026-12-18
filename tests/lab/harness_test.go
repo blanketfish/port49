@@ -322,6 +322,7 @@ type lab struct {
 	// is the port49d config every start of the daemon uses (a private inventory, a wildcard listener).
 	noTACACSGate bool
 	cfgOverride  string
+	topoOverride string // L98 EOS: a private copy of the topology whose startup-config is the staged file
 
 	once sync.Once
 	skip string // image absent: every test skips this platform
@@ -709,7 +710,12 @@ func repoRoot() (string, error) {
 	}
 }
 
-func (l *lab) topoPath() string { return filepath.Join(root, "tests", "lab", l.p.topo) }
+func (l *lab) topoPath() string {
+	if l.topoOverride != "" {
+		return l.topoOverride
+	}
+	return filepath.Join(root, "tests", "lab", l.p.topo)
+}
 
 // up deploys the topology, waits for the device, then starts the daemon. The
 // order matters twice over: port49d binds the clab bridge's .1 address, which
@@ -731,6 +737,9 @@ func (l *lab) startupConfigPath() (string, error) {
 			continue
 		}
 		p := strings.Trim(strings.TrimSpace(rest), `"'`)
+		if filepath.IsAbs(p) {
+			return filepath.Clean(p), nil
+		}
 		return filepath.Clean(filepath.Join(filepath.Dir(l.topoPath()), p)), nil
 	}
 	return "", fmt.Errorf("%s names no startup-config", l.topoPath())

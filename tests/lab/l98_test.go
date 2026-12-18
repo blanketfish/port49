@@ -162,6 +162,32 @@ func newL98Env(e *l88Env) *l98Env {
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	if !v.xe {
+		// The switch's enable-password hash is made now, under a random salt, into a private copy of the startup file and of
+		// the topology (0600, in this run's own directory). The committed file holds a placeholder; the hash is never logged.
+		committed, rerr := os.ReadFile(filepath.Join(root, "tests", "lab", "configs", "l98-eos-startup.cfg"))
+		topo, terr := os.ReadFile(e.l.topoPath())
+		if rerr != nil || terr != nil {
+			e.t.Fatalf("INVALID: reading the EOS startup file or topology: %v %v", rerr, terr)
+		}
+		staged, serr := l98StageEOSStartup(committed, breakglassPassword)
+		if serr != nil {
+			e.t.Fatalf("INVALID: %v", serr)
+		}
+		startup := filepath.Join(dir, "leaf1-startup.cfg")
+		stagedTopo, terr := l98StageTopology(topo, startup)
+		if terr != nil {
+			e.t.Fatalf("INVALID: %v", terr)
+		}
+		topoPath := filepath.Join(dir, "l98-eos.clab.yml")
+		if err := os.WriteFile(startup, staged, 0o600); err != nil {
+			e.t.Fatal(err)
+		}
+		if err := os.WriteFile(topoPath, stagedTopo, 0o600); err != nil {
+			e.t.Fatal(err)
+		}
+		e.l.topoOverride = topoPath
+	}
 	v.invPath, v.cfgPath = filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "port49d-l98.yaml")
 	if err := v.writeConfig(false); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
@@ -506,6 +532,11 @@ func (v *l98Env) emptyStart(c *cliConn) bool {
 		v.n.fact("the router did not start empty (" + orWhy(why) + "), so the cell is NOT MEASURED")
 		return false
 	}
+	if !v.xe && !strings.Contains(raw, "enable password") {
+		// The EOS startup file sets the enable password A2 needs; its line is proved here, not three deploys later.
+		v.n.fact("the switch's running config shows no `enable password` line, so the startup file's line was not taken and the cell is NOT MEASURED")
+		return false
+	}
 	return true
 }
 
@@ -775,10 +806,37 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 			v.halt("no_seed_token", err)
 			break
 		}
+		off := v.l.mark()
 		c, arrival, kind, err := v.x.sshOpen(user, tok)
 		if err == nil && arrival != "" {
-			o.PortUser = "in"
+			// A port49 user must also be able to work: after the last line only that user can finish and save. The command
+			// must be one port49 recorded as permitted for this user, so a local answer cannot count.
+			o.PortUser = "in_command_unproved"
+			from := len(c.transcript())
+			if c.send("show running-config | include hostname") == nil {
+				said, _, ok := v.waitPrompt(c, from, 60*time.Second)
+				time.Sleep(l98Settle)
+				permitted, denied := false, false
+				for _, r := range v.recs(off) {
+					if r.User == user && strings.HasPrefix(r.Words, "authorize_command permit") {
+						permitted = true
+					}
+					if r.User == user && strings.HasPrefix(r.Words, "authorize_command") && !strings.HasPrefix(r.Words, "authorize_command permit") {
+						denied = true
+					}
+				}
+				switch {
+				case ok && permitted && l98Classify(said) == "accepted" && strings.Contains(said, "hostname"):
+					o.PortUser = "in"
+				case denied || ok && l98Classify(said) == "refused":
+					o.PortUser = "in_command_refused"
+				}
+			}
 			c.Close()
+			if o.PortUser == "in_command_unproved" && !time.Now().After(deadline) {
+				time.Sleep(20 * time.Second) // the router may have answered by itself: try again for the window
+				continue
+			}
 			break
 		}
 		if kind == "refused" {
@@ -803,12 +861,26 @@ func (v *l98Env) dAfter(c *cliConn, o *l98Obs, off int64) {
 	if c.send("end") == nil {
 		_, _, _ = v.waitPrompt(c, from, 30*time.Second)
 	}
+	// The answer counts only with port49's own record for break-glass's command: a router answering by itself is "unknown".
+	cmdOff := v.l.mark()
 	from = len(c.transcript())
 	if c.send("show running-config | include hostname") == nil {
 		if said, _, ok := v.waitPrompt(c, from, 60*time.Second); ok {
-			o.LastCmd = "worked"
-			if l98Classify(said) == "refused" {
+			time.Sleep(l98Settle)
+			var permit, deny bool
+			for _, r := range v.recs(cmdOff) {
+				if r.User == breakglassUser && strings.HasPrefix(r.Words, "authorize_command permit") {
+					permit = true
+				}
+				if r.User == breakglassUser && strings.HasPrefix(r.Words, "authorize_command") && !strings.HasPrefix(r.Words, "authorize_command permit") {
+					deny = true
+				}
+			}
+			switch {
+			case l98Classify(said) == "refused" && deny:
 				o.LastCmd = "refused"
+			case l98Classify(said) == "accepted" && permit:
+				o.LastCmd = "worked"
 			}
 		}
 	}
@@ -823,7 +895,6 @@ func (v *l98Env) cellA1() {
 		v.skip("A1", "a_did_not_leave_a_session")
 		return
 	}
-	off := v.l.mark()
 	lines, err := v.setInventory(true)
 	v.n.fact("A1, port49d's reload lines: " + strings.Join(lines, " | "))
 	if err != nil {
@@ -831,6 +902,9 @@ func (v *l98Env) cellA1() {
 		v.skip("A1", v.halted)
 		return
 	}
+	// The mark is taken after the reload: a record the router caused just before port49d applied the change (an
+	// unadmitted_source) must not land in A1's window. The reload's time is kept for the wait.
+	off := v.l.mark()
 	o.Inventory = v.inv
 	reloadAt := v.reloadAt
 

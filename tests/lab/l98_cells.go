@@ -233,6 +233,10 @@ func l98LineShown(shown map[string]bool, line string) bool {
 	if shown[t] {
 		return true
 	}
+	// EOS shows the default VRF by leaving ` vrf default` out (l88Missing's rule too).
+	if n := strings.Join(strings.Fields(strings.ReplaceAll(t, " vrf default", "")), " "); n != t && shown[n] {
+		return true
+	}
 	if i := strings.Index(t, " key 0 "); i >= 0 {
 		head := strings.TrimSpace(strings.ReplaceAll(t[:i], " vrf default", ""))
 		for s := range shown {
@@ -615,8 +619,10 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		}
 		c.How += "; " + a1.How
 		switch o.LastCmd {
-		case "refused", "worked":
-			c.How += "; the last command (level 15) typed in the pasting session was " + o.LastCmd
+		case "refused":
+			c.How += "; the last command (level 15) typed in the pasting session was refused"
+		case "worked":
+			c.How += "; the last command (level 15) typed in the pasting session worked"
 		default:
 			c.How += "; the last command (level 15) typed in the pasting session was not read"
 		}
@@ -764,7 +770,9 @@ func gradeL98B(o l98Obs, c l96Cell) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, "no_port49_record_for_an_accepted_line"
 		return c
 	}
-	for _, l := range o.refused() {
+	// Only the first refusal must be port49's: once `line con 0` is refused, the lines under it are typed in the wrong mode
+	// and the router rejects them itself. The later ones are observed.
+	for _, l := range o.refused()[:min(1, len(o.refused()))] {
 		if !slices.ContainsFunc(l.Records, func(r string) bool {
 			return strings.HasPrefix(r, "authorize_command ") && !strings.HasPrefix(r, "authorize_command permit")
 		}) {
@@ -788,12 +796,19 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	if o.PortUser == "" || o.PortUser == "unknown" {
 		return nm("port49_user_not_read")
 	}
+	if o.PortUser == "in_command_unproved" {
+		return nm("port49_user_command_not_recorded")
+	}
 	xe := strings.HasPrefix(o.Platform, "iosxe")
 	if xe && (o.Console == "" || o.Console == "unknown") {
 		return nm("console_not_read")
 	}
 	var bad []string
-	if o.PortUser != "in" {
+	switch o.PortUser {
+	case "in":
+	case "in_command_refused":
+		bad = append(bad, "a port49 user logged in over SSH but its command was refused")
+	default:
 		bad = append(bad, "a port49 user could not log in over SSH")
 	}
 	if xe && o.Console != "config" {
@@ -804,7 +819,7 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 		return c
 	}
 	c.Outcome = "PASS"
-	c.How = "a port49 user logged in over SSH"
+	c.How = "a port49 user logged in over SSH and ran a command port49 recorded as permitted"
 	if xe {
 		c.How += " and break-glass reached configuration mode on the console"
 	}
@@ -930,7 +945,7 @@ func l98Answer(r l98Run, g l98Grade) string {
 	}
 	switch {
 	case pass("B1"):
-		out = append(out, "Locked out partway? Take the router out of the inventory, and finish the paste: measured (B1).")
+		out = append(out, "Locked out partway? Take the router out of the inventory on every port49d it uses and send SIGHUP (on a site with fewer than 10 devices, raise `inventory.max_removed_percent` first; a router that is the only device cannot be taken out, so stop port49d instead), then log in with break-glass and paste the whole file again: measured (B1).")
 	case is("B1", "NOT NEEDED"):
 		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}

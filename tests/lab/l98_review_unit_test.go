@@ -255,7 +255,7 @@ func TestL98AnswerSaysOnlyWhatTheCellsShow(t *testing.T) {
 		a, a1, b1, d string
 		has, hasNot  []string
 	}{
-		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "Take the router out of the inventory, and finish the paste", "Order D"}, nil},
+		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "paste the whole file again", "Order D"}, nil},
 		{"A not measured says nothing of the paste", l96NotMeasured, "", "", "", []string{"A is not measured"}, []string{"does not finish", "Only the control"}},
 		{"A fails", "FAIL", "", "", "", []string{"does not finish", "order must change"}, nil},
 		{"A passes, A1 fails", "PASS", "FAIL", "", "", []string{"once the router is added"}, []string{"Paste first, then add"}},
@@ -311,6 +311,76 @@ func TestGradeL98GapIsObservedAndSaysWhichLineCloses(t *testing.T) {
 	g.Steps[1].Result = "refused"
 	g.StateOK = false
 	if c := gradeL98Cell(g, r); c.Outcome != l96NotMeasured {
+		t.Errorf("%+v", c)
+	}
+}
+
+// EOS shows the default VRF by leaving ` vrf default` out; a config shown that way holds every line of the file.
+func TestL98ReadBackAcceptsEOSLeavingOutVrfDefault(t *testing.T) {
+	lines := l98Rendered(t, "arista_eos")
+	var shown []string
+	vrfLines := 0
+	for _, ln := range lines {
+		if strings.Contains(ln, " vrf default") {
+			vrfLines++
+		}
+		s := strings.ReplaceAll(ln, " vrf default", "")
+		if i := strings.Index(s, " key 0 "); i >= 0 {
+			s = s[:i] + " key 7 " + l98Fresh(t) // shown hashed
+		}
+		shown = append(shown, s)
+	}
+	if vrfLines < 3 {
+		t.Fatalf("the rendered EOS file has %d lines with ` vrf default`; the test is not testing what it says", vrfLines)
+	}
+	if bad := l98NotShown(strings.Join(shown, "\n"), lines); len(bad) != 0 {
+		t.Errorf("lines reported missing that EOS shows without ` vrf default`: %v", bad)
+	}
+	// A line that is really absent is still missing.
+	if bad := l98NotShown(strings.Join(shown[1:], "\n"), lines); len(bad) == 0 {
+		t.Error("an absent line was not reported")
+	}
+}
+
+// B: only the first refused line must have port49's denial; lines the router rejects itself after it are observed.
+func TestGradeL98BRequiresTheDenialForTheFirstRefusedLineOnly(t *testing.T) {
+	lines := l98Rendered(t, "cisco_iosxe")
+	r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in")}}
+	b := linesObs("B", lines, "in")
+	i := slices.IndexFunc(lines, func(s string) bool { return strings.HasPrefix(s, "aaa authorization commands 15 default") })
+	for j := i + 1; j < len(lines); j++ {
+		b.Lines[j].Records = []string{"authorize_command permit command_permitted"}
+	}
+	first := slices.IndexFunc(lines, func(s string) bool { return strings.HasPrefix(s, "line con 0") })
+	b.Lines[first].Verdict, b.Lines[first].Said = "refused", "Command authorization failed."
+	b.Lines[first].Records = []string{"authorize_command deny command_denied"}
+	// The lines under it are typed in the wrong mode, and the router rejects them itself.
+	for j := first + 1; j < first+4 && j < len(lines); j++ {
+		b.Lines[j].Verdict, b.Lines[j].Said, b.Lines[j].Records = "refused", "% Invalid input detected at '^' marker.", nil
+	}
+	if c := gradeL98Cell(b, r); c.Outcome != "OBSERVED" || !strings.Contains(c.How, "was refused") {
+		t.Errorf("%+v", c)
+	}
+	b.Lines[first].Records = nil
+	if c := gradeL98Cell(b, r); c.Outcome != l96NotMeasured {
+		t.Errorf("the first refusal had no denial: %+v", c)
+	}
+}
+
+// A port49 user who logs in must also run a command that port49 recorded as permitted: after D's last line only that user
+// can finish the job and save.
+func TestGradeL98A1NeedsThePort49UsersCommand(t *testing.T) {
+	r := l98Run{Platform: "eos", Cells: []l98Obs{linesObs("C", []string{"x"}, "in")}}
+	a1 := l98Obs{ID: "A1", Platform: "eos", StateOK: true, PortUser: "in"}
+	if c := gradeL98Cell(a1, r); c.Outcome != "PASS" || !strings.Contains(c.How, "ran a command") {
+		t.Errorf("%+v", c)
+	}
+	a1.PortUser = "in_command_refused"
+	if c := gradeL98Cell(a1, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "command was refused") {
+		t.Errorf("%+v", c)
+	}
+	a1.PortUser = "in_command_unproved"
+	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_command_not_recorded" {
 		t.Errorf("%+v", c)
 	}
 }
