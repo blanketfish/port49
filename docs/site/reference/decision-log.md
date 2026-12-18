@@ -11,51 +11,51 @@ port49 writes one JSON record for every decision it makes, and each record is on
 port49's own record of what it decided, for whom and against which rule. It is separate from the accounting
 records a device sends, which report what a device did. Every key is snake_case.
 
-Every record has the same envelope: `ts`, `event` and, for a decision, `verdict` and `reason`. The blocks
-that follow (`auth`, `device`, `session` and the rest) appear on the records they apply to. Most fields are
-left out of a record when they have no value, so a query must treat a missing key as "not set".
-
-A record that names its policy blob can be replayed offline and must give the same verdict. The
+Every record has `ts` and `event` and, for a decision, `verdict` and `reason`. The blocks that follow
+(`auth`, `device`, `session` and the rest) appear on the records they apply to. Most fields are left out of a
+record when they have no value, so a query must treat a missing key as "not set". The
 [reason codes](reason-codes.md) page lists every value of `reason`.
 
-The meanings are the policy-engine spec's own text, so a section or decision number in one points into [the spec](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md). A lab ID in a meaning is an entry of the spec's lab register, marked open or closed. It stays open until a lab test has measured the behavior it names, and a claim that cites an open entry is not yet measured.
+Some words come up often. To mint is to issue a token, and to redeem is to log in to a device with it. A
+context is port49's record of one open session. A policy blob is the compiled policy for one person on one
+device. With it, you can replay a logged decision offline and check that it gives the same verdict.
 
 ## Events
 
-A decision event records one decision, with a verdict and a reason.
+A decision event records one decision, with a verdict and a reason. `blob` is the one exception.
 
-| Event | Emitted by | What it decides |
+| Event | Written by | What it records |
 |---|---|---|
-| `mint` | broker | which grants matched, which roles composed, which blob resulted. A record a sweep page writes through the mint (`POST /v1/tokens` by `scope`) carries `sweep: {scope, after}`; the revocation re-check's records after the mint do not (§13 decision 42 ruling 4). A record of a device under a per-login requirement carries `per_login_mfa: {accept, reuse_for_seconds, levels, method, proved_at, reused}` (§5.1.5) |
-| `redeem` | daemon | whether a presented credential is valid, and creates the context |
-| `authorize_session` | daemon | the session and its returned attributes (§6) |
-| `authorize_command` | daemon | one command vector |
-| `escalate` | daemon | an `enable` exchange, attributed to the principal (§7) |
-| `refresh` | broker | whether a live context takes the policy now in force, or is revoked (§5.1.3); or, on a session refresh (`/v1/refresh`), whether it is extended, with `session.auth_time` and `session.session_expires` (§5.6); or, on a policy refresh, `session.session_expires` where the ceiling moved earlier. A context on a platform that never asks about a command carries `session.unreached: true` (decision 21). On a session refresh, a context under a requirement no proof covers is `deny per_login_mfa_required`, not extended (§5.1.5). A refresh record under a requirement carries `per_login_mfa: {…}` as the mint's does |
-| `revoke` | broker | a revocation by principal or by certificate (§5.1.4): what it reached, and the live contexts it could not; a revocation lifted; or, over HTTP, a principal ending its own sessions (`by: self`) or a `(device, username)` key ended (`by: key`), neither leaving a mark |
-| `identity` | broker | what `GET /v1/identity` resolved the caller to: `permit grants_matched` when its subject holds a grant unexpired now, else `deny no_grants_matched` (design document §17) |
-| `explain` | broker | a hypothetical decision `POST /v1/explain` answered, about the caller or, under `explain_others`, another principal: its verdict and reason are the answer given, or `deny api_right_missing`. It authorizes nothing, and replay passes over it |
-| `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
-| `per_login_mfa` | broker | whether a per-login proof posted to `POST /v1/mfa` is accepted (§5.1.5; §13 decision 45): `permit per_login_mfa_proved` or `deny per_login_mfa_refused`, carrying `per_login_mfa: {method, challenge_sha256}`. A proof the broker cannot judge (`store_unavailable`) records that |
-| `admin_touch` | broker | an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): `deny admin_touch_required` (a challenge was issued, nothing done), `permit admin_touch_proved` (the operation's own record follows), `deny admin_touch_refused` or `deny admin_touch_unavailable`, carrying `admin: {operation, target, challenge_sha256, why}`, where `why` is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: `no_roots`, `bearer`, `no_client_certificate`, `no_exporter`, `malformed_proof`, `unknown_challenge`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature`. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone |
-| `enroll` | broker | whether a person's TOTP second factor is enrolled (`POST /v1/sign-in/confirm`; §13 decision 47 ruling 4): `permit second_factor_enrolled`, carrying `auth.directory_password` and `sign_in: {source}`, or a deny with the sign-in's reasons. Every enrollment is alertable: inside an enrollment window a stolen password enrolls the thief's authenticator |
-| `blob` | broker | not a decision: the full compiled blob, emitted once per hash so replay depends on the log alone (§5.1.1) |
+| `mint` | port49-broker | Whether a person or workload gets a token for a device, and which grants and roles it came from. A request for a whole scope adds the `sweep` block. A device that asks for a second factor at every login adds the `per_login_mfa` block. |
+| `redeem` | port49d | Whether a login with a token is accepted. If it is, the session starts. |
+| `authorize_session` | port49d | Whether a session may start on the device, and which attributes the device is sent. |
+| `authorize_command` | port49d | Whether one command may run. |
+| `escalate` | port49d | Whether an enable request gets more privilege, and for whom. |
+| `refresh` | port49-broker | Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires` hold the new times. |
+| `revoke` | port49-broker | A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here. |
+| `identity` | port49-broker | The answer to `port49 identity`: who the caller is. The verdict is `permit` when the caller holds at least one grant that has not expired. |
+| `explain` | port49-broker | The answer to a "what if" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it. |
+| `issue` | port49-broker | Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The `certificate` block describes the certificate. After a refused password sign-in, `sign_in.failed` says which check failed. The password, the code and the name typed are never logged. |
+| `per_login_mfa` | port49-broker | Whether the second factor a person gave for a login is accepted. |
+| `admin_touch` | port49-broker | Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. `admin.why` gives the cause of a refusal. |
+| `enroll` | port49-broker | Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own. |
+| `blob` | port49-broker | The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict. |
 
 ### Report events
 
-A report event shares the envelope but is not a decision: it carries no verdict.
+A report event is not a decision, so it has no verdict.
 
-| Event | Emitted by | What it reports |
+| Event | Written by | What it records |
 |---|---|---|
-| `account` | daemon | A device's accounting record: what the device did, after the fact. It carries the `record` block and no `policy` block. |
-| `account_gap` | daemon | Accounting records port49 received and did not write to the log, with the `gap` block: the stage, how many and since when. A window with a gap cannot say a device did not ask. |
-| `unvalidated` | daemon | A packet no key validated, or a connection the listener refused or ended: the `unvalidated` block, with a diagnosis, the cleartext header fields and a hash of the body. Never the body. |
-| `inventory_change` | daemon and broker | One security-relevant change made by a policy or inventory swap, or by a start onto a changed bundle, in the `change` block, with the device in the `device` block. `port49_inventory_changes_total{kind}` counts them. |
-| `directory_forget` | broker | An operator ran `port49 directory forget` for a principal, which deleted the principal's directory membership and the entry it was pinned to. The `forget` block holds the entry. |
-| `second_factor_reset` | broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment. |
-| `sign_in_unlock` | broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held. |
-| `enrollments_import` | broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time. |
-| `generic_platform` | daemon | port49d serves an admitted device whose platform has no adapter, with the set's generic adapter. One record per such device at start and at each bundle swap. It carries no verdict, and the broker does not write it. |
+| `account` | port49d | What a device says it did, such as a command that was run. The details are in the `record` block. |
+| `account_gap` | port49d | Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run. |
+| `unvalidated` | port49d | A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds a hash of the packet's body, never the body. |
+| `inventory_change` | port49d and port49-broker | A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them. |
+| `directory_forget` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
+| `second_factor_reset` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment. |
+| `sign_in_unlock` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held. |
+| `enrollments_import` | port49-broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time. |
+| `generic_platform` | port49d | port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory. |
 
 ## Fields
 
@@ -64,20 +64,20 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `ts` | timestamp | When the record was written, as an RFC 3339 timestamp. |
 | `event` | string | What the record is about. The two events tables list each value: the decision events and what they decide, then the report events. |
 | `verdict` | string | `permit` or `deny`. Absent on the report events, which decide nothing, and on an `explain` that answered with a mint error. |
-| `reason` | string | Why the verdict is what it is: one value of the closed reason vocabulary. |
+| `reason` | string | Why the verdict is what it is: one of the [reason codes](reason-codes.md). |
 | `principal` | string | Who the decision was about. |
 | `auth.method` | string | How the caller authenticated. |
-| `auth.credential_sha256` | string | The SHA-256 of the credential presented on the wire. The credential itself is never logged. A mint record has no value here and carries `mint.token_sha256` for each token it issued. |
-| `auth.fingerprint` | string | The SHA-256 of a client certificate that the trust anchor verified and the broker then refused. It says whose certificate it was. Identity, not a secret. |
-| `auth.directory.source` | string | Where the directory membership this decision used came from: `fresh` (read from a server for this request) or `grace` (the stored membership, still inside the grace period). |
+| `auth.credential_sha256` | string | The SHA-256 of the credential the device sent. The credential itself is never logged. A `mint` record has `mint.token_sha256` instead, for each token it issued. |
+| `auth.fingerprint` | string | The SHA-256 of a client certificate that came from a trusted CA but that the broker refused. It tells you which certificate it was. It is not a secret. |
+| `auth.directory.source` | string | Where the directory membership this decision used came from: `fresh` (read from a server for this request) or `grace` (the saved membership, because no server answered). |
 | `auth.directory.verified_at` | string | When the membership was last verified against the directory. |
 | `auth.directory.server` | string | The directory server the membership was read from. |
 | `auth.directory.site` | string | The directory site the membership was read from. |
 | `auth.oidc.issuer` | string | The issuer of the verified OIDC token. |
 | `auth.oidc.sub` | string | The subject of the verified OIDC token. |
 | `auth.oidc.sid` | string | The identity provider's own session id, when the token carries one. |
-| `auth.oidc.amr` | list of string | The token's authentication methods references. Recorded because how someone authenticated cannot be established afterwards. No decision reads it. |
-| `auth.oidc.acr` | string | The token's authentication context class reference. Recorded and read by nothing. |
+| `auth.oidc.amr` | list of string | How the person authenticated, as the identity provider says in the token (authentication methods references). It is there for your information; no decision uses it. |
+| `auth.oidc.acr` | string | The level of sign-in the identity provider says it did (authentication context class reference). It is there for your information; no decision uses it. |
 | `auth.oidc.auth_time` | string | When the identity provider says the person authenticated. |
 | `auth.k8s.cluster` | string | The configured name of the cluster whose verifier accepted the service account token. |
 | `auth.k8s.issuer` | string | The issuer of the verified service account token. |
@@ -93,26 +93,26 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `device.nas` | string | The device's address as port49 saw it. |
 | `device.name` | string | The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`. A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule. |
 | `device.platform` | string | The device's platform in the inventory. |
-| `device.key_ref` | string | The key that validated the exchange. Set on every record of a validated exchange and on no other. A record from the TLS listener has none. |
-| `device.key_version` | integer | The version of that key. `port49 keys status` reads a rotation's phase-out from it. |
+| `device.key_ref` | string | The name of the shared key the device used. Only on records where a key validated the packet, so a device on TLS has none. |
+| `device.key_version` | integer | The version of that key. During a key rotation, `port49 keys status` uses it to show which devices still use the old version. |
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
 | `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
 | `session.username` | string | The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. |
 | `session.username_redacted` | boolean | `true` when the device sent a username that looks like a token and it was left out of `session.username`. |
-| `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the displaced context. A second login by the same principal joins the context and sets nothing here. |
-| `session.replaced_unreadable` | boolean | `true` when the replaced context could not be opened (sealed under a key that has left the two-key window, or failing authentication), so its id cannot be named. |
+| `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
+| `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
 | `session.revoked_at` | string | On a `redeem` refused `credential_revoked`, when the revocation that refused it was made. |
-| `session.privilege_clamped.from` | integer | The privilege level the context held before a login joined it. |
-| `session.privilege_clamped.to` | integer | The level it was lowered to, which is the newest login's ceiling. Another window's next command above this level is denied `privilege_exceeded`. |
-| `session.auth_time` | string | On a `refresh` record that moved it, the session's new authentication time. |
-| `session.session_expires` | string | On a `refresh` record that moved it, the session's new ceiling; on a `redeem` refused `session_expired`, the ceiling that refused it. |
-| `session.unreached` | boolean | `true` on a `refresh` record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The live session keeps what it had. |
+| `session.privilege_clamped.from` | integer | The privilege level the session had before a second login by the same person lowered it. |
+| `session.privilege_clamped.to` | integer | The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with `privilege_exceeded`. |
+| `session.auth_time` | string | On a `refresh` record that changed it, the new time the person authenticated. |
+| `session.session_expires` | string | When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed. |
+| `session.unreached` | boolean | `true` on a `refresh` record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The change does not reach the open session, which keeps the rules it had until the person logs in again. |
 | `session.port` | string | The port (tty) the device reported on this exchange. |
 | `session.rem_addr` | string | The remote address the device reported on this exchange. |
-| `session.privilege` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On other events, what that event says: a refresh's is the context's level and a redeem's is the login's start level. |
-| `session.held_privilege` | integer | The privilege level port49 held for the context when the request arrived, before any raise this request makes. Present on authorize records whose context was read and is this user's, denials included. Compare it with `session.privilege` to see what the device asked for against what port49 held. |
-| `request.service` | string | The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included, so it can be grouped by. It is checked against the platform's session services and nothing else. |
+| `session.privilege` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
+| `session.held_privilege` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.privilege`, the level the device asked at. |
+| `request.service` | string | The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service. |
 | `request.raw` | list of string | The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. |
 | `request.vector` | list of string | The request's command as a list of words. |
 | `request.redacted` | boolean | `true` when words were replaced with `«redacted»` before the record was written. A secret is never logged. |
@@ -134,26 +134,26 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `record.elapsed_time` | integer | The device's elapsed time for the task, when it sent one. |
 | `mint.token_sha256` | list of string | The SHA-256 of each token the mint issued. The token itself never appears in the log. |
 | `mint.ttl_seconds` | integer | How long the minted tokens live, in seconds. |
-| `mint.blob` | string | The hash of the policy blob the mint resulted in. |
+| `mint.blob` | string | The hash of the policy blob made for the token. |
 | `policy.bundle` | string | The policy version the blob was compiled from. |
-| `policy.blob` | string | The hash of the compiled blob the decision was made against. With `policy.bundle`, it is what makes the record replayable. |
+| `policy.blob` | string | The hash of the policy blob the decision used. You need it, with `policy.bundle`, to replay the decision. |
 | `policy.subject` | string | The subject that matched the principal. |
 | `policy.subjects` | list of string | Every subject that matched, sorted, when the principal matches more than one. `policy.subject` is then absent. |
 | `policy.grants.[].scope` | string | On a mint record, the scope of a grant that selected the device. |
 | `policy.grants.[].roles` | list of string | The roles that grant gives. |
 | `policy.grants.[].expires` | string | When the grant stops matching. Empty means never. |
 | `policy.matched_deny.rule` | list of string | The rule's terms as written. |
-| `policy.matched_deny.specificity` | list of integer | The specificity tuple the rule scored against this command. |
-| `policy.matched_deny.role` | string | The role that carries the rule. The rule is the deny that decided a `no_permit_dominates_deny`, or the most specific deny a permit overrode. |
+| `policy.matched_deny.specificity` | list of integer | How specific the rule is for this command, as a list of numbers. port49 compares these to decide whether a permit wins over a deny. |
+| `policy.matched_deny.role` | string | The role the rule is in. On a denial with `no_permit_dominates_deny`, this rule decided it. On a permit, it is the most specific deny that a permit won over. |
 | `policy.matched_permits.[].rule` | list of string | The rule's terms as written. |
-| `policy.matched_permits.[].specificity` | list of integer | The specificity tuple the rule scored against this command. |
-| `policy.matched_permits.[].role` | string | The role that carries the rule. The permits that matched the command are listed most specific first, and the first decided a permit. |
-| `policy.stage` | integer | The 1-based pipeline stage that a `pipe_stage_denied` refused. The stage's words are in `request.raw`. |
+| `policy.matched_permits.[].specificity` | list of integer | How specific the rule is for this command, as in `policy.matched_deny.specificity`. |
+| `policy.matched_permits.[].role` | string | The role the rule is in. The permits that matched the command are listed most specific first, and the first decided a permit. |
+| `policy.stage` | integer | On a denial with `pipe_stage_denied`, which filter after a pipe was refused: `1` is the first. Its words are in `request.raw`. |
 | `blob.hash` | string | The hash that names the blob. |
-| `blob.body` | object | On a `blob` record, the compiled blob whole, emitted once per hash, so replay depends on the log alone. |
-| `blob.redacted` | boolean | `true` when rule text in the body was redacted before it was logged. The body is then not the blob the hash names, and replay reports every record that names it unverifiable. |
+| `blob.body` | object | On a `blob` record, the whole compiled policy blob, written once for each hash. |
+| `blob.redacted` | boolean | `true` when port49 hid part of a rule in the body because it looked like a secret. The body then no longer matches the hash, so replay can't check the decisions that used this blob. |
 | `unvalidated.source` | string | The source address of a packet no key validated. |
-| `unvalidated.diagnosis` | string | Why the packet or connection is on this record. `no_known_key_matches`: no key of the device's `key_ref` validates it. `matches_retired`: a retired key validates it, and `unvalidated.version` says which. `unencrypted_refused`: the packet was not obfuscated. `not_tacacs`: the header is not TACACS+. `unadmitted_source`: the source address is not in the inventory. `malformed_after_validation`: the key validated and the body did not decode. `device_quarantined`: the device is admitted but quarantined by policy. `admission_refused`: the device is in the inventory and admission refused it. `admission_withdrawn`: a reload renamed, re-keyed or re-platformed the device of an open connection. `transport_mismatch`: the device reached the listener it does not speak. `tls_refused`: the TLS listener refused or ended the connection, and `unvalidated.tls_outcome` says why. `obfuscated_over_tls`: a packet over TLS with the unencrypted flag clear. |
+| `unvalidated.diagnosis` | string | Why the packet or connection is on this record. `no_known_key_matches`: the device uses a shared key that is not a version of its `key_ref`. `matches_retired`: the device still uses a retired key version, and `unvalidated.version` says which. `unencrypted_refused`: the packet was sent without a shared key. `not_tacacs`: the packet is not TACACS+. `unadmitted_source`: the source address is not in the inventory. `malformed_after_validation`: the key is right, but the packet's contents are broken. `device_quarantined`: the policy can't work on this device, so port49d does not answer it. `admission_refused`: the device is in the inventory, but port49d refuses it, for example because it has no key for it. `admission_withdrawn`: a new policy or inventory removed the device, or changed its name, key or platform, while its connection was open. `transport_mismatch`: the device is set to TLS and used the plain listener, or the other way round. `tls_refused`: the TLS listener refused or closed the connection, and `unvalidated.tls_outcome` says why. `obfuscated_over_tls`: a device on TLS also used a shared key, which the TLS standard for TACACS+ does not allow. |
 | `unvalidated.key_ref` | string | The key tried, when there was one. |
 | `unvalidated.version` | integer | The version of the key (the numbered version within the device's `key_ref`) that the packet matched, or that the connection speaks. During a key rotation, a `matches_retired` record carries the retired version a device is still using, which is how you find the devices that have not moved to the new key. Absent where no key matched. |
 | `unvalidated.type` | integer | The packet type in the header. |
@@ -163,45 +163,45 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `unvalidated.body_sha256` | string | The SHA-256 of the body. The body itself is never logged. |
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
-| `unvalidated.detail` | string | A bounded, printable note on a record from the TLS listener, or on a `transport_mismatch` record from either listener (which names the transport the device record says and the listener it reached). It is never a body. |
+| `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |
 | `unvalidated.cert_sha256` | string | On a record with `diagnosis: tls_refused`, the SHA-256 of the certificate the device sent, where it sent one. |
-| `server_msg` | string | The message the reply carried to the person at the device. A denial's names the rule that decided and does not echo the command. |
-| `gap.stage` | string | Where accounting records were dropped: `offer_refused` (answered `ERROR`, so the device may send the record again), `drain_unparseable` or `drain_set_aside` (answered `SUCCESS` and not in the log). |
-| `gap.records` | integer | How many accounting records were dropped at this stage. |
-| `gap.since` | string | The earliest arrival among the dropped records, as far as the spool knows it. |
-| `change.kind` | string | What changed. Only security-relevant changes are written: `device_added` (a device added and admitted), `admission_changed` (a device already in the inventory becoming admitted), `address_added` (an address added to a device already in the inventory), `address_moved` (an address that left one device and landed on another in the same swap: `change.address`, `change.from` the device that held it and `change.to` the device that holds it now), `key_ref_changed`, `transport_changed` and `platform_changed` (a device's key assignment, `transport` or `platform` changed), and `scope_joined` or `scope_left` (a device entering or leaving a scope with `security_log: true`). |
+| `server_msg` | string | The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command. |
+| `gap.stage` | string | Why the records are not in the log. `offer_refused`: port49d could not save them and told the device so; the device may send them again. `drain_unparseable`: port49d told the device they were saved, but could not read them back. `drain_set_aside`: port49d told the device they were saved, but could not write them to the log; they are in a file beside the spool. |
+| `gap.records` | integer | How many accounting records are missing for this cause. |
+| `gap.since` | string | When the first of the missing records arrived, as far as port49d knows. |
+| `change.kind` | string | What changed. Only changes that can affect who gets access are written: `device_added` (a new device that port49 serves), `admission_changed` (a device already in the inventory that port49 refused before and serves now), `address_added` (an address added to a device already in the inventory), `address_moved` (an address that moved from one device to another in the same change: `change.address`, `change.from` the device that held it and `change.to` the device that holds it now), `key_ref_changed`, `transport_changed` and `platform_changed` (a device's key assignment, `transport` or `platform` changed), and `scope_joined` or `scope_left` (a device entering or leaving a scope with `security_log: true`). |
 | `change.scope` | string | The scope involved, when the change names one. |
 | `change.address` | string | The address involved, when the change names one. |
 | `change.from` | string | The earlier value, on `key_ref_changed`, `transport_changed`, `platform_changed` and `admission_changed`; on `address_moved`, the device that held the address. |
 | `change.to` | string | The later value, on those kinds and on `device_added`, where it is `admitted`; on `address_moved`, the device that holds the address now. |
-| `change.from_bundle` | string | The policy version before the swap that made the change. |
+| `change.from_bundle` | string | The policy version before the change. |
 | `change.to_bundle` | string | The policy version after it. |
-| `forget.entry_id` | string | The id of the directory entry the principal was pinned to. |
+| `forget.entry_id` | string | The id of the directory entry port49 had on record for the principal. |
 | `forget.dn` | string | The distinguished name of that entry. |
 | `forget.verified_at` | string | When the entry was last verified or refused. |
 | `forget.refused` | boolean | `true` when the last answer for the entry was a refusal. |
 | `forget.origin` | string | Who asked for the principal to be forgotten. |
-| `sweep.scope` | string | On a mint record made through a sweep page, the scope the sweep walked. |
-| `sweep.after` | string | The page's cursor. |
+| `sweep.scope` | string | On a `mint` record from a request for every device in a scope (a sweep), the scope. |
+| `sweep.after` | string | A sweep gets its devices a page at a time. This is where the page started. |
 | `revocation.by` | string | What the revocation was made by, such as a principal or a certificate. |
 | `revocation.issuer` | string | The issuer of a certificate revoked by serial. |
 | `revocation.serial` | string | The serial of a certificate revoked by serial. |
 | `revocation.oidc_issuer` | string | The OIDC issuer of a session or subject ended by a back-channel logout or a revocation by `sid` or `sub`. |
 | `revocation.sid` | string | The OIDC session id that was ended. |
 | `revocation.sub` | string | The OIDC subject that was ended. |
-| `revocation.principals` | list of string | Every principal a logout reached, when its owner record named more than one. The record's `principal` is then the first. |
+| `revocation.principals` | list of string | Every principal a logout reached, when there was more than one. `principal` is then the first of them. |
 | `revocation.device` | string | The device a revocation was limited to. |
 | `revocation.username` | string | The username a revocation was limited to. |
 | `revocation.at` | string | When the revocation was made. |
 | `revocation.origin` | string | Who made the revocation. |
 | `revocation.contexts` | integer | How many live contexts it reached. Zero is left out. |
-| `revocation.token_keys` | integer | How many token keys it reached. Zero is left out. |
+| `revocation.token_keys` | integer | For how many device and username pairs it deleted unused tokens. Zero is left out. |
 | `revocation.connections` | integer | How many connections it ended. Zero is left out. |
 | `revocation.unreached.[].device` | string | A live context the revocation could not reach: its device. |
 | `revocation.unreached.[].username` | string | A live context the revocation could not reach: its username. |
-| `revocation.saved` | boolean | Whether `broker.revocations_file` was written. Present for a standing mark only: absent for a self or key revocation, which writes none, and on a broker that keeps no `revocations_file`. |
+| `revocation.saved` | boolean | Whether the revocation was saved to `broker.revocations_file`. Absent when there is nothing to save (`by: self` and `by: key`) and on a broker without that file. |
 | `revocation.error` | string | What went wrong, when something did. |
-| `explain.asked_by` | string | The principal that asked the hypothetical question. |
+| `explain.asked_by` | string | The principal that asked the question. |
 | `explain.asked_by_fingerprint` | string | The fingerprint of the certificate the asker presented. |
 | `explain.command` | boolean | `true` when the question was about a command. The command itself is never recorded. |
 | `explain.mint_error` | string | The mint error the broker would have answered instead of a token. The record then has no verdict. |
@@ -209,11 +209,11 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `certificate.issuer` | string | The distinguished name of the CA that issued it. |
 | `certificate.fingerprint` | string | Its SHA-256 fingerprint. |
 | `certificate.not_after` | string | When it expires. |
-| `per_login_mfa.accept` | list of string | On a mint or refresh record under a per-login requirement, the proof methods the requirement accepts. |
+| `per_login_mfa.accept` | list of string | On a `mint` or `refresh` record for a device that asks for a second factor at every login, the methods it accepts. |
 | `per_login_mfa.reuse_for_seconds` | integer | How long a proof is reused for, in seconds. |
-| `per_login_mfa.levels` | list of string | The privilege levels the requirement covers. |
-| `per_login_mfa.method` | string | The method of the proof that covered the record, or of the proof a `per_login_mfa` record judged. |
-| `per_login_mfa.proved_at` | string | When the covering proof was made. |
+| `per_login_mfa.levels` | list of string | The privilege levels that need the second factor. |
+| `per_login_mfa.method` | string | The method the person used. |
+| `per_login_mfa.proved_at` | string | When the person gave the second factor. |
 | `per_login_mfa.reused` | boolean | `true` when an earlier proof was reused. |
 | `per_login_mfa.challenge_sha256` | string | On a `per_login_mfa` record, the SHA-256 of the challenge. The challenge itself is never logged. |
 | `admin.operation` | string | On an `admin_touch` record, the operation the proof was for. |
@@ -231,13 +231,13 @@ A report event shares the envelope but is not a decision: it carries no verdict.
 | `second_factor_reset.all` | boolean | `true` for a reset of every enrollment. |
 | `second_factor_reset.created` | boolean | `true` when the record is the creation of the enrollment store. |
 | `second_factor_reset.origin` | string | Who made the reset. |
-| `sign_in_unlock.failures` | integer | The failed-attempt count the answering broker held. Absent when its session store did not answer the clear: the unlock is then in force but the count is unknown, which is not zero. |
+| `sign_in_unlock.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
 | `sign_in_unlock.origin` | string | Who cleared the count. |
 | `enrollments_import.records` | integer | How many enrollment records the import wrote. |
 | `enrollments_import.exported_at` | string | When the imported export was made. |
 | `enrollments_import.replaced` | boolean | `true` when the import replaced an existing store. |
 | `enrollments_import.origin` | string | Who ran the import. |
-| `index_error` | string | What a failed session-index write cost, on the record for the session that lost it. That session is missing from the index, so a later revocation cannot find it. This is different from `revocation.unreached`, which lists live contexts a revocation found and could not reach. |
+| `index_error` | string | Why port49 could not add this session to the store's index. Without the index entry, a later revocation may not find the session. This is different from `revocation.unreached`, which lists live contexts a revocation found and could not reach. |
 
 ## The tls_outcome values {#tls_outcome}
 
@@ -245,18 +245,18 @@ A record from the RFC 9887 (TACACS+ over TLS) listener carries `transport: "tls"
 
 | `tls_outcome` | Means | Strike |
 |---|---|---|
-| `version_refused` | The ClientHello offered no TLS 1.3. | yes |
+| `version_refused` | The device did not offer TLS 1.3. | yes |
 | `no_client_certificate` | The device sent no certificate. | yes |
-| `unknown_ca` | Its chain reaches no `client_ca_file` anchor. | yes |
+| `unknown_ca` | The device's certificate does not come from a CA in `client_ca_file`. | yes |
 | `certificate_expired` | A certificate in its chain is expired or not yet valid. | yes |
-| `certificate_invalid` | Any other path error, a serverAuth-only leaf included. | yes |
+| `certificate_invalid` | The device's certificate, or one above it, is not valid for another reason, for example because it is only for servers (serverAuth). | yes |
 | `certificate_revoked` | A certificate in its chain is revoked. | yes |
-| `status_unavailable` | Its status could not be established under `on_unavailable: refuse`. A decline: the window stands until it lapses. | no |
-| `identity_mismatch` | The leaf does not name the device its source address is. | yes |
-| `sni_mismatch` | The ClientHello asked for a server name not in `server_names`. A decline: the window stands until it lapses. | no |
-| `early_data_refused` | The ClientHello carried `early_data` (RFC 9887 section 5.1.2). | yes |
-| `handshake_timeout` | No handshake within `handshake_timeout`. | yes |
-| `handshake_failed` | Anything else: a bad signature, a client abort. | yes |
+| `status_unavailable` | port49d could not tell whether the certificate is revoked, and `on_unavailable` is `refuse`. | no |
+| `identity_mismatch` | The certificate names another device than the one the inventory has at this address. | yes |
+| `sni_mismatch` | The device asked for a server name that is not in `server_names`. | no |
+| `early_data_refused` | The device sent TLS early data, which TACACS+ over TLS does not allow (RFC 9887 section 5.1.2). | yes |
+| `handshake_timeout` | The device did not finish the handshake within `handshake_timeout`. | yes |
+| `handshake_failed` | Any other cause, such as a bad signature or a device that gave up. | yes |
 
 Two more values are never in a record. They are label values of `port49_tls_handshakes_total` only, and both mean the device was admitted:
 
