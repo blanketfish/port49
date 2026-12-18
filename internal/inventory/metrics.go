@@ -1,6 +1,9 @@
 package inventory
 
-import "github.com/prometheus/client_golang/prometheus"
+import (
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+)
 
 // Metrics is what the service exports on metrics_listen. No label names a
 // device; source names are configuration, not device identity.
@@ -18,7 +21,14 @@ type Metrics struct {
 	SourceErrors *prometheus.CounterVec
 	// LeftOut is how many devices the last sync left out for a name or text
 	// that could not reach a line safely (Decided 10).
-	LeftOut     prometheus.Gauge
+	LeftOut prometheus.Gauge
+	// WithoutAddress is how many devices the last sync read that have no
+	// address: published, and never able to log in.
+	WithoutAddress prometheus.Gauge
+	// ServedLost counts devices a bundle stopped serving, because they lost
+	// their address or were left out. Only a device the bundle before it
+	// served raises it, so a new device never does.
+	ServedLost  prometheus.Counter
 	Published   prometheus.Gauge
 	PublishedAt prometheus.Gauge
 	Devices     prometheus.Gauge
@@ -55,7 +65,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		SourceErrors: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_source_errors_total",
 			Help: "Failed fetches from an inventory source, by source."}, []string{"source"}),
 		LeftOut: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_left_out",
-			Help: "Devices the last sync left out, because a name or another text of theirs holds characters that are not safe to print or pass on."}),
+			Help: "Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on."}),
 		Published: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_published_sequence",
 			Help: "The sequence number of the published inventory."}),
 		PublishedAt: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_published_timestamp_seconds",
@@ -75,10 +85,17 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Help: "1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout."}, []string{"source"})
 	m.GenericDevices = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_generic_platform_devices",
 		Help: "Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings."})
+	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
+		Help: "Devices in the last sync that have no address, so port49 can't serve them."})
+	m.ServedLost = prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_inventory_served_devices_lost_total",
+		Help: "Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts."})
 	m.Webhooks = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_webhooks_total",
 		Help: "Webhook deliveries, by source and outcome."}, []string{"source", "outcome"})
+	// process_start_time_seconds among them: the first sync can lose a device before the first scrape,
+	// so port49_inventory_served_device_lost reads the uptime too.
+	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
 		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.SourceHung, m.GenericDevices,
-		m.Webhooks)
+		m.WithoutAddress, m.ServedLost, m.Webhooks)
 	return m
 }

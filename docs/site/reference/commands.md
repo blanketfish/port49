@@ -301,7 +301,7 @@ Waits up to 1 minute for the service's answer.
 Ask the inventory service to sync now and say what it did.
 
 ```text
-port49 inventory sync --service URL --ca FILE --cert FILE --key FILE
+port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
 ```
 
 Waits up to 6 minutes for the service's answer.
@@ -312,6 +312,7 @@ Waits up to 6 minutes for the service's answer.
 | `--cert` | string | the client certificate the service names you by |
 | `--key` | string | its private key (owner-only) |
 | `--service` | string | the inventory service, https://host[:port] |
+| `--show-left-out` | nothing | also list every device that port49 can't serve, not only the first few: the ones left out, and the ones with no address |
 
 Exit codes: 0 the service published, or found nothing changed; 1 otherwise.
 

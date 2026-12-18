@@ -86,7 +86,7 @@ const usage = `usage:
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
                         (waits up to 1 minute for the service's answer)
-  port49 inventory sync --service URL --ca FILE --cert FILE --key FILE
+  port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
                         (waits up to 6 minutes for the service's answer)
   port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE [--from SEQUENCE] [--out FILE]
                         (--out is written 0600, never over an existing file)

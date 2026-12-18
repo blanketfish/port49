@@ -250,6 +250,10 @@ new name's access. Ask who edited the source of truth. Replacing a device or giv
 the alert too. For your most important devices, use `transport: tls` or give each one its own key by name: the
 other device then can't log in as them.
 
+For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
+the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
+address or its platform in the source of truth. The next sync brings it back.
+
 **Don't:** restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.
 
 #### etcd
@@ -1187,6 +1191,18 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 ```
 
 **Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+
+### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}
+
+**Severity:** ticket. **For:** none.
+
+A device that port49 served has lost its address in the source of truth, or the inventory service had to leave it out, for example because it has no platform. Logins through port49 fail on that device. The inventory service's log names it and gives the reason. If nobody meant the change, correct the device in the source of truth, and the next sync brings it back.
+
+```promql
+increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+```
+
+**Why this threshold:** One is enough, because logins through port49 worked on that device and now fail. A new device without an address never raises it, so a rack of PDUs stays quiet. When too many devices are lost at once, the sync is refused instead (`port49_inventory_sync_refused`).
 
 ### etcd_no_leader {#etcd_no_leader}
 

@@ -252,6 +252,8 @@ func DeviceProblem(d admission.Device) string {
 	switch {
 	case !DeviceNameOK(d.Name):
 		return "has a name that is not 1 to 253 bytes of printable ASCII without a space"
+	case d.Platform == "":
+		return "has no platform"
 	case !NameOK(d.Platform):
 		return "has a platform that is not 1 to 255 bytes of printable ASCII without a space"
 	case d.Transport != "" && !NameOK(d.Transport):

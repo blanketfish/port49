@@ -113,6 +113,25 @@ at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/
 [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md)). When a webhook is lost,
 a newly racked device cannot be admitted for up to one `interval`.
 
+### Devices port49 can't serve {#left-out-devices}
+
+port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
+print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
+service's log has one line for each reason, and repeats it only when the devices change:
+
+```text
+source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Give each a primary IP, or leave them out with filter.tags or filter.has_primary_ip: true
+```
+
+For PDUs and other devices that never log in, this is normal. To quiet the line, filter them out. `filter.tags` keeps
+only devices that have every tag you name, so tag the devices first. A device with no printable name is shown by its
+place in the list the source returned, counted from 0: `#3`.
+
+To see every device, run `port49 inventory sync --show-left-out` with the same flags as above.
+
+When a device that port49 served loses its address or is left out, the log names it and the ticket alert
+[port49_inventory_served_device_lost](../reference/alerts.md#port49_inventory_served_device_lost) fires.
+
 ### A NetBox or Nautobot source
 
 Most fleets need no custom fields. This is enough to start:
