@@ -287,6 +287,16 @@ func (c checkRun) one(device, file string) int {
 		}
 	}
 	for _, f := range findings {
+		if f.Absent && !hasHostname(config) {
+			// The finding stands on a line the configuration lacks, and a partial capture (`| section aaa`) lacks
+			// lines for no fault of the device's: it is a note, not a failure. The line it waits for may be a
+			// password's, so nothing of it is named.
+			fmt.Fprintf(stdout, "note: %s:%d: the configuration has no hostname line, so it may be a partial capture "+
+				"that left the enable password out. This console enable list ends in local, and with no enable password "+
+				"set anyone who can log in on the console gets full access. Capture the whole show running-config and "+
+				"check again, or check on the device that an enable password is set\n", file, f.Line)
+			continue
+		}
 		failed++
 		check := dialect.ConfigChecks[f.Check]
 		if platform.ShippedConfigCheck(check) {
