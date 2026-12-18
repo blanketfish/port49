@@ -1,0 +1,3511 @@
+[
+  {
+    "step": "devices_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list(pagination: {offset: 0, limit: 50}) { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "148",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "79a75b4c-7e81-492c-93ff-cb87daf9ca65"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.device_list'. Did you mean 'position'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 15
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "devices_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list { id name status platform { slug } role { slug } tenant { id name slug } site { slug } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "914",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "a05b37e8-aa20-4352-8ce5-6cfed9cfc2ac"
+    },
+    "body": {
+      "data": {
+        "device_list": [
+          {
+            "id": "1",
+            "name": "leaf-01",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": {
+              "slug": "leaf"
+            },
+            "tenant": {
+              "id": "1",
+              "name": "blue",
+              "slug": "blue"
+            },
+            "site": {
+              "slug": "dc1"
+            },
+            "primary_ip4": {
+              "address": "10.0.1.5/32"
+            },
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": "4.31.2F"
+            },
+            "tags": [
+              {
+                "slug": "port49"
+              }
+            ],
+            "interfaces": [
+              {
+                "name": "Loopback0",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.1.6/32"
+                  }
+                ]
+              },
+              {
+                "name": "Management1",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.1.5/32"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "2",
+            "name": "leaf-02",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": {
+              "slug": "leaf"
+            },
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "3",
+            "name": "pdu-01",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": {
+              "slug": "leaf"
+            },
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "132",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "0ba453cd-e100-4b14-a29b-3b864d168688"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.virtual_machine_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 24
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list { id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "30360",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "96d52da3-d714-4ba9-ab34-6a30272a8d0f"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": {
+              "slug": "leaf"
+            },
+            "tenant": {
+              "slug": "blue"
+            },
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": {
+              "address": "10.0.2.5/32"
+            },
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": "10.2"
+            },
+            "tags": [
+              {
+                "slug": "port49"
+              }
+            ],
+            "interfaces": [
+              {
+                "name": "loopback",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.6/32"
+                  }
+                ]
+              },
+              {
+                "name": "mgmt",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.5/32"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "2",
+            "name": "fw-02",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": null,
+            "cluster": {
+              "name": "cluster-nowhere"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "4",
+            "name": "fw-03",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "3",
+            "name": "leaf-01",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "5",
+            "name": "vm-001",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "6",
+            "name": "vm-002",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "7",
+            "name": "vm-003",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "8",
+            "name": "vm-004",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "9",
+            "name": "vm-005",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "10",
+            "name": "vm-006",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "11",
+            "name": "vm-007",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "12",
+            "name": "vm-008",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "13",
+            "name": "vm-009",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "14",
+            "name": "vm-010",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "15",
+            "name": "vm-011",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "16",
+            "name": "vm-012",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "17",
+            "name": "vm-013",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "18",
+            "name": "vm-014",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "19",
+            "name": "vm-015",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "20",
+            "name": "vm-016",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "21",
+            "name": "vm-017",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "22",
+            "name": "vm-018",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "23",
+            "name": "vm-019",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "24",
+            "name": "vm-020",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "25",
+            "name": "vm-021",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "26",
+            "name": "vm-022",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "27",
+            "name": "vm-023",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "28",
+            "name": "vm-024",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "29",
+            "name": "vm-025",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "30",
+            "name": "vm-026",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "31",
+            "name": "vm-027",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "32",
+            "name": "vm-028",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "33",
+            "name": "vm-029",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "34",
+            "name": "vm-030",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "35",
+            "name": "vm-031",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "36",
+            "name": "vm-032",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "37",
+            "name": "vm-033",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "38",
+            "name": "vm-034",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "39",
+            "name": "vm-035",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "40",
+            "name": "vm-036",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "41",
+            "name": "vm-037",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "42",
+            "name": "vm-038",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "43",
+            "name": "vm-039",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "44",
+            "name": "vm-040",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "45",
+            "name": "vm-041",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "46",
+            "name": "vm-042",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "47",
+            "name": "vm-043",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "48",
+            "name": "vm-044",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "49",
+            "name": "vm-045",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "50",
+            "name": "vm-046",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "51",
+            "name": "vm-047",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "52",
+            "name": "vm-048",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "53",
+            "name": "vm-049",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "54",
+            "name": "vm-050",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "55",
+            "name": "vm-051",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "56",
+            "name": "vm-052",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "57",
+            "name": "vm-053",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "58",
+            "name": "vm-054",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "59",
+            "name": "vm-055",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "60",
+            "name": "vm-056",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "61",
+            "name": "vm-057",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "62",
+            "name": "vm-058",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "63",
+            "name": "vm-059",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "64",
+            "name": "vm-060",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "65",
+            "name": "vm-061",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "66",
+            "name": "vm-062",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "67",
+            "name": "vm-063",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "68",
+            "name": "vm-064",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "69",
+            "name": "vm-065",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "70",
+            "name": "vm-066",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "71",
+            "name": "vm-067",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "72",
+            "name": "vm-068",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "73",
+            "name": "vm-069",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "74",
+            "name": "vm-070",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "75",
+            "name": "vm-071",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "76",
+            "name": "vm-072",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "77",
+            "name": "vm-073",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "78",
+            "name": "vm-074",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "79",
+            "name": "vm-075",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "80",
+            "name": "vm-076",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "81",
+            "name": "vm-077",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "82",
+            "name": "vm-078",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "83",
+            "name": "vm-079",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "84",
+            "name": "vm-080",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "85",
+            "name": "vm-081",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "86",
+            "name": "vm-082",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "87",
+            "name": "vm-083",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "88",
+            "name": "vm-084",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "89",
+            "name": "vm-085",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "90",
+            "name": "vm-086",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "91",
+            "name": "vm-087",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "92",
+            "name": "vm-088",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "93",
+            "name": "vm-089",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "94",
+            "name": "vm-090",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "95",
+            "name": "vm-091",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "96",
+            "name": "vm-092",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "97",
+            "name": "vm-093",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "98",
+            "name": "vm-094",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "99",
+            "name": "vm-095",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "100",
+            "name": "vm-096",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "101",
+            "name": "vm-097",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "102",
+            "name": "vm-098",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "103",
+            "name": "vm-099",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "104",
+            "name": "vm-100",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "105",
+            "name": "vm-101",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "106",
+            "name": "vm-102",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "107",
+            "name": "vm-103",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "108",
+            "name": "vm-104",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "109",
+            "name": "vm-105",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "110",
+            "name": "vm-106",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "111",
+            "name": "vm-107",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "112",
+            "name": "vm-108",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "113",
+            "name": "vm-109",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "114",
+            "name": "vm-110",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "115",
+            "name": "vm-111",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "116",
+            "name": "vm-112",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "117",
+            "name": "vm-113",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "118",
+            "name": "vm-114",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "119",
+            "name": "vm-115",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "120",
+            "name": "vm-116",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "121",
+            "name": "vm-117",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "122",
+            "name": "vm-118",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "123",
+            "name": "vm-119",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "124",
+            "name": "vm-120",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_2_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 50, limit: 50}) { id name } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "132",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "528decb8-98d1-4751-be11-8b878d1c4584"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.virtual_machine_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 24
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_2_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list { id name } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "3521",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "6cbb613d-6528-473a-b090-d9e5e8beda54"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01"
+          },
+          {
+            "id": "2",
+            "name": "fw-02"
+          },
+          {
+            "id": "4",
+            "name": "fw-03"
+          },
+          {
+            "id": "3",
+            "name": "leaf-01"
+          },
+          {
+            "id": "5",
+            "name": "vm-001"
+          },
+          {
+            "id": "6",
+            "name": "vm-002"
+          },
+          {
+            "id": "7",
+            "name": "vm-003"
+          },
+          {
+            "id": "8",
+            "name": "vm-004"
+          },
+          {
+            "id": "9",
+            "name": "vm-005"
+          },
+          {
+            "id": "10",
+            "name": "vm-006"
+          },
+          {
+            "id": "11",
+            "name": "vm-007"
+          },
+          {
+            "id": "12",
+            "name": "vm-008"
+          },
+          {
+            "id": "13",
+            "name": "vm-009"
+          },
+          {
+            "id": "14",
+            "name": "vm-010"
+          },
+          {
+            "id": "15",
+            "name": "vm-011"
+          },
+          {
+            "id": "16",
+            "name": "vm-012"
+          },
+          {
+            "id": "17",
+            "name": "vm-013"
+          },
+          {
+            "id": "18",
+            "name": "vm-014"
+          },
+          {
+            "id": "19",
+            "name": "vm-015"
+          },
+          {
+            "id": "20",
+            "name": "vm-016"
+          },
+          {
+            "id": "21",
+            "name": "vm-017"
+          },
+          {
+            "id": "22",
+            "name": "vm-018"
+          },
+          {
+            "id": "23",
+            "name": "vm-019"
+          },
+          {
+            "id": "24",
+            "name": "vm-020"
+          },
+          {
+            "id": "25",
+            "name": "vm-021"
+          },
+          {
+            "id": "26",
+            "name": "vm-022"
+          },
+          {
+            "id": "27",
+            "name": "vm-023"
+          },
+          {
+            "id": "28",
+            "name": "vm-024"
+          },
+          {
+            "id": "29",
+            "name": "vm-025"
+          },
+          {
+            "id": "30",
+            "name": "vm-026"
+          },
+          {
+            "id": "31",
+            "name": "vm-027"
+          },
+          {
+            "id": "32",
+            "name": "vm-028"
+          },
+          {
+            "id": "33",
+            "name": "vm-029"
+          },
+          {
+            "id": "34",
+            "name": "vm-030"
+          },
+          {
+            "id": "35",
+            "name": "vm-031"
+          },
+          {
+            "id": "36",
+            "name": "vm-032"
+          },
+          {
+            "id": "37",
+            "name": "vm-033"
+          },
+          {
+            "id": "38",
+            "name": "vm-034"
+          },
+          {
+            "id": "39",
+            "name": "vm-035"
+          },
+          {
+            "id": "40",
+            "name": "vm-036"
+          },
+          {
+            "id": "41",
+            "name": "vm-037"
+          },
+          {
+            "id": "42",
+            "name": "vm-038"
+          },
+          {
+            "id": "43",
+            "name": "vm-039"
+          },
+          {
+            "id": "44",
+            "name": "vm-040"
+          },
+          {
+            "id": "45",
+            "name": "vm-041"
+          },
+          {
+            "id": "46",
+            "name": "vm-042"
+          },
+          {
+            "id": "47",
+            "name": "vm-043"
+          },
+          {
+            "id": "48",
+            "name": "vm-044"
+          },
+          {
+            "id": "49",
+            "name": "vm-045"
+          },
+          {
+            "id": "50",
+            "name": "vm-046"
+          },
+          {
+            "id": "51",
+            "name": "vm-047"
+          },
+          {
+            "id": "52",
+            "name": "vm-048"
+          },
+          {
+            "id": "53",
+            "name": "vm-049"
+          },
+          {
+            "id": "54",
+            "name": "vm-050"
+          },
+          {
+            "id": "55",
+            "name": "vm-051"
+          },
+          {
+            "id": "56",
+            "name": "vm-052"
+          },
+          {
+            "id": "57",
+            "name": "vm-053"
+          },
+          {
+            "id": "58",
+            "name": "vm-054"
+          },
+          {
+            "id": "59",
+            "name": "vm-055"
+          },
+          {
+            "id": "60",
+            "name": "vm-056"
+          },
+          {
+            "id": "61",
+            "name": "vm-057"
+          },
+          {
+            "id": "62",
+            "name": "vm-058"
+          },
+          {
+            "id": "63",
+            "name": "vm-059"
+          },
+          {
+            "id": "64",
+            "name": "vm-060"
+          },
+          {
+            "id": "65",
+            "name": "vm-061"
+          },
+          {
+            "id": "66",
+            "name": "vm-062"
+          },
+          {
+            "id": "67",
+            "name": "vm-063"
+          },
+          {
+            "id": "68",
+            "name": "vm-064"
+          },
+          {
+            "id": "69",
+            "name": "vm-065"
+          },
+          {
+            "id": "70",
+            "name": "vm-066"
+          },
+          {
+            "id": "71",
+            "name": "vm-067"
+          },
+          {
+            "id": "72",
+            "name": "vm-068"
+          },
+          {
+            "id": "73",
+            "name": "vm-069"
+          },
+          {
+            "id": "74",
+            "name": "vm-070"
+          },
+          {
+            "id": "75",
+            "name": "vm-071"
+          },
+          {
+            "id": "76",
+            "name": "vm-072"
+          },
+          {
+            "id": "77",
+            "name": "vm-073"
+          },
+          {
+            "id": "78",
+            "name": "vm-074"
+          },
+          {
+            "id": "79",
+            "name": "vm-075"
+          },
+          {
+            "id": "80",
+            "name": "vm-076"
+          },
+          {
+            "id": "81",
+            "name": "vm-077"
+          },
+          {
+            "id": "82",
+            "name": "vm-078"
+          },
+          {
+            "id": "83",
+            "name": "vm-079"
+          },
+          {
+            "id": "84",
+            "name": "vm-080"
+          },
+          {
+            "id": "85",
+            "name": "vm-081"
+          },
+          {
+            "id": "86",
+            "name": "vm-082"
+          },
+          {
+            "id": "87",
+            "name": "vm-083"
+          },
+          {
+            "id": "88",
+            "name": "vm-084"
+          },
+          {
+            "id": "89",
+            "name": "vm-085"
+          },
+          {
+            "id": "90",
+            "name": "vm-086"
+          },
+          {
+            "id": "91",
+            "name": "vm-087"
+          },
+          {
+            "id": "92",
+            "name": "vm-088"
+          },
+          {
+            "id": "93",
+            "name": "vm-089"
+          },
+          {
+            "id": "94",
+            "name": "vm-090"
+          },
+          {
+            "id": "95",
+            "name": "vm-091"
+          },
+          {
+            "id": "96",
+            "name": "vm-092"
+          },
+          {
+            "id": "97",
+            "name": "vm-093"
+          },
+          {
+            "id": "98",
+            "name": "vm-094"
+          },
+          {
+            "id": "99",
+            "name": "vm-095"
+          },
+          {
+            "id": "100",
+            "name": "vm-096"
+          },
+          {
+            "id": "101",
+            "name": "vm-097"
+          },
+          {
+            "id": "102",
+            "name": "vm-098"
+          },
+          {
+            "id": "103",
+            "name": "vm-099"
+          },
+          {
+            "id": "104",
+            "name": "vm-100"
+          },
+          {
+            "id": "105",
+            "name": "vm-101"
+          },
+          {
+            "id": "106",
+            "name": "vm-102"
+          },
+          {
+            "id": "107",
+            "name": "vm-103"
+          },
+          {
+            "id": "108",
+            "name": "vm-104"
+          },
+          {
+            "id": "109",
+            "name": "vm-105"
+          },
+          {
+            "id": "110",
+            "name": "vm-106"
+          },
+          {
+            "id": "111",
+            "name": "vm-107"
+          },
+          {
+            "id": "112",
+            "name": "vm-108"
+          },
+          {
+            "id": "113",
+            "name": "vm-109"
+          },
+          {
+            "id": "114",
+            "name": "vm-110"
+          },
+          {
+            "id": "115",
+            "name": "vm-111"
+          },
+          {
+            "id": "116",
+            "name": "vm-112"
+          },
+          {
+            "id": "117",
+            "name": "vm-113"
+          },
+          {
+            "id": "118",
+            "name": "vm-114"
+          },
+          {
+            "id": "119",
+            "name": "vm-115"
+          },
+          {
+            "id": "120",
+            "name": "vm-116"
+          },
+          {
+            "id": "121",
+            "name": "vm-117"
+          },
+          {
+            "id": "122",
+            "name": "vm-118"
+          },
+          {
+            "id": "123",
+            "name": "vm-119"
+          },
+          {
+            "id": "124",
+            "name": "vm-120"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "clusters_site_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ cluster_list { id name site { slug } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "129",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "0d741ca7-1eb1-48fb-82c2-e7225beb5a7d"
+    },
+    "body": {
+      "data": {
+        "cluster_list": [
+          {
+            "id": "1",
+            "name": "cluster-dc1",
+            "site": {
+              "slug": "dc1"
+            }
+          },
+          {
+            "id": "2",
+            "name": "cluster-nowhere",
+            "site": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "clusters_scope_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ cluster_list { id name scope_type } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "145",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "7e792ba3-a134-4d35-94eb-6014695d1cae"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Cannot query field 'scope_type' on type 'ClusterType'. Did you mean 'class_type'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 26
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "clusters_scope_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ cluster_list { id name } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "95",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Fri, 18 Dec 2026 14:25:50 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "5d73a38f-8a90-4016-89f8-e1ff0fd6269f"
+    },
+    "body": {
+      "data": {
+        "cluster_list": [
+          {
+            "id": "1",
+            "name": "cluster-dc1"
+          },
+          {
+            "id": "2",
+            "name": "cluster-nowhere"
+          }
+        ]
+      }
+    }
+  }
+]
