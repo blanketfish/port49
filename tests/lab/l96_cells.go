@@ -69,6 +69,9 @@ type l96Grade struct {
 	// Console says in words which console outcome the verdict rests on, and Others what the level-1 account
 	// got under each candidate, so a reader needs no cell table to know which fix is needed.
 	Console, Others string
+	// Candidates is EOS-only: each console candidate's stopped, up and error results for break-glass in plain words,
+	// and a warning for a candidate that shuts break-glass out where NEW alone let it in. Empty on IOS XE.
+	Candidates string
 	// OnlyConsoleMissing is a NOT MEASURED row whose only missing piece is the console of an image that has none.
 	OnlyConsoleMissing bool
 }
@@ -76,7 +79,7 @@ type l96Grade struct {
 const l96NotMeasured = "NOT MEASURED"
 
 var (
-	l96LevelRE   = regexp.MustCompile(`(?m)^[ \t]*Current privilege level is (\d+)[ \t]*\r?$`)
+	l96LevelRE   = regexp.MustCompile(`(?m)^[ \t]*Current privilege level is (\d+)[ \t\r]*$`)
 	l96LogLineRE = regexp.MustCompile(`^[A-Z][a-z]{2} +\d+ +\d\d:\d\d:\d\d`)
 )
 
@@ -86,6 +89,84 @@ var l96ANSIRE = regexp.MustCompile(`\x1b(?:\[[0-9;?]*[A-Za-z]|[()][A-Za-z0-9]|[=
 // (results/L22-carried-arista_eos.md:44-45), which hides a line's start and a prompt's from every match below.
 // Every parser of device text starts here.
 func l96Clean(s string) string { return l96ANSIRE.ReplaceAllString(s, "") }
+
+// l96EOSCandidates says in plain words what each EOS console candidate did for break-glass with port49d stopped, up
+// and answering ERROR, and warns when a candidate gives no session where NEW alone gave one. "" on IOS XE and when
+// no candidate cell exists.
+func l96EOSCandidates(r l96Run, cells []l96Cell) string {
+	if strings.HasPrefix(r.Platform, "iosxe") {
+		return ""
+	}
+	find := func(lines, state string) (l96Cell, bool) {
+		for i, o := range r.Cells {
+			if o.Who == "breakglass" && o.Path == "console" && o.Lines == lines && o.State == state {
+				return cells[i], true
+			}
+		}
+		return l96Cell{}, false
+	}
+	say := func(c l96Cell, ok bool) string {
+		switch {
+		case !ok:
+			return "not measured"
+		case !l96Measured(c):
+			return "not measured (" + c.Why + ")"
+		}
+		switch c.Outcome {
+		case "privileged":
+			return "reaches configuration mode"
+		case "no_session":
+			return "no console session"
+		case "unprivileged":
+			return "gets a session but stays unprivileged"
+		}
+		return c.Outcome
+	}
+	when := map[string]string{"stopped": "is stopped", "up": "is up", "error": "answers ERROR"}
+	var parts, warns []string
+	for _, id := range []string{"ES", "EX"} {
+		var rs []string
+		seen := false
+		for _, st := range []string{"stopped", "up", "error"} {
+			c, ok := find("new+"+id, st)
+			seen = seen || ok
+			rs = append(rs, st+" "+say(c, ok))
+			if b, bok := find("new", st); ok && bok && l96Measured(c) && l96Measured(b) && c.Outcome == "no_session" && b.Outcome != "no_session" {
+				warns = append(warns, fmt.Sprintf("WARNING: %s shuts break-glass out of the console while port49d %s (with NEW alone it got a session)", id, when[st]))
+			}
+		}
+		if seen {
+			parts = append(parts, id+": "+strings.Join(rs, ", "))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(append([]string{"EOS console candidates, break-glass: " + strings.Join(parts, "; ")}, warns...), ". ")
+}
+
+// l96Raw is s with its control characters escaped, in quotes and cut at max bytes, for a note that must show the
+// bytes a parser did not understand. The caller masks and scrubs it.
+func l96Raw(s string, max int) string {
+	if len(s) > max {
+		s = s[:max] + "..."
+	}
+	return strconv.QuoteToASCII(s)
+}
+
+// l96CandidateGone is true when a candidate's lines are provably not on the device: the readback was made, shows
+// the device's own AAA or console lines, and holds none of the candidate's. A failed or empty readback proves nothing.
+func l96CandidateGone(id, raw string, err error) bool {
+	if err != nil {
+		return false
+	}
+	text := l96Clean(raw)
+	if !strings.Contains(text, "aaa authorization") && !strings.Contains(text, "line con 0") {
+		return false
+	}
+	_, none := l96CandidatePresent(id, raw)
+	return none
+}
 
 // l96Level reads the privilege level from show privilege's answer, and only from it: a '#' prompt says nothing,
 // because IOS XE shows '#' at any level above 1. -1 when the line is not there.
@@ -155,7 +236,7 @@ func l96ConsoleLoginResult(node, tail string) string {
 	case ">", "#":
 		return "session"
 	case "login":
-		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Login incorrect", "Login invalid", "% Login invalid"} {
+		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid"} {
 			if strings.Contains(tail, w) {
 				return "refused"
 			}
@@ -817,6 +898,8 @@ func gradeL96(r l96Run) l96Grade {
 		}
 	}
 
+	g.Candidates = l96EOSCandidates(r, cells)
+
 	// (c) a port49 user with the local secret, under NEW.
 	seen := map[string]bool{}
 	for i, o := range r.Cells {
@@ -894,12 +977,19 @@ func gradeL96(r l96Run) l96Grade {
 			g.Answers = append(g.Answers, fmt.Sprintf("%s: %s on the OLD list", a.name, c.Outcome))
 		}
 	}
-	// The EOS shape: the local secret is taken while port49d answers ERROR and not while it is stopped.
-	if e, ok := find(func(o l96Obs) bool { return o.Who == "port49_user" && o.Lines == "old" && o.State == "error" }); ok {
-		if s, ok := find(func(o l96Obs) bool { return o.Who == "port49_user" && o.Lines == "old" && o.State == "stopped" }); ok &&
-			e.Outcome == "secret_accepted" && s.Outcome == "stopped_at_authorization" {
-			g.Answers = append(g.Answers, "on the OLD list the local secret works for a port49 user only while port49d answers ERROR; it is not tried while port49d is stopped (the hole is open only while port49d answers ERROR)")
-		}
+	// The EOS shape: the ERROR that began at the password step let the local secret in; the ERROR that was already
+	// there when `enable` was typed, a FAIL and a stopped port49d did not. Said only when all three were measured
+	// as refused, and the error cell as accepted.
+	oldUser := func(state string) (l96Cell, bool) {
+		c, ok := find(func(o l96Obs) bool { return o.Who == "port49_user" && o.Lines == "old" && o.State == state })
+		return c, ok && l96Measured(c)
+	}
+	refusedOut := func(c l96Cell, ok bool) bool {
+		return ok && (c.Outcome == "secret_refused" || c.Outcome == "stopped_at_authorization" || c.Outcome == "refused_without_prompt")
+	}
+	if e, ok := oldUser("error"); ok && e.Outcome == "secret_accepted" &&
+		refusedOut(oldUser("up")) && refusedOut(oldUser("stopped")) && refusedOut(oldUser("error-early")) {
+		g.Answers = append(g.Answers, "on the OLD list the local secret worked when the ERROR began after `enable` was authorized, at the password step, and was refused when port49d was already answering ERROR, when it was stopped, and on FAIL")
 	}
 	return g
 }

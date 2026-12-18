@@ -495,9 +495,9 @@ func TestGradeL96NoConsoleIsNotAPass(t *testing.T) {
 	}
 }
 
-// The EOS run: with the OLD list a port49 user's enable took the local secret while port49d answered ERROR, and was
-// refused at authorization while port49d was stopped. The note says the hole is open only during ERROR.
-func TestGradeL96SaysTheHoleIsOpenOnlyDuringError(t *testing.T) {
+// The EOS run: the stopped answer is said in words. (The wording of the ERROR timing is
+// TestGradeL96SaysWhenTheErrorBeganOnOldList.)
+func TestGradeL96NamesAStoppedRefusalAtAuthorization(t *testing.T) {
 	r := l96PassRun("eos")
 	r.Cells = append(r.Cells,
 		l96User("u-old-fail", "old", "up", "refused"),
@@ -509,14 +509,6 @@ func TestGradeL96SaysTheHoleIsOpenOnlyDuringError(t *testing.T) {
 	if !strings.Contains(joined, "ERROR: falls through to the local secret on the OLD list") ||
 		!strings.Contains(joined, "unreachable: refused at authorization") {
 		t.Fatalf("answers %v should name each outcome in words", g.Answers)
-	}
-	if !strings.Contains(joined, "open only while port49d answers ERROR") {
-		t.Fatalf("answers %v should say the hole is open only during ERROR", g.Answers)
-	}
-	// Not said when the stopped cell also fell through.
-	l96Replace(&r, l96User("u-old-stopped", "old", "stopped", "raised"))
-	if joined := strings.Join(gradeL96(r).Answers, "\n"); strings.Contains(joined, "only while") {
-		t.Fatalf("answers %q claim a narrow hole when stopped also fell through", joined)
 	}
 }
 
