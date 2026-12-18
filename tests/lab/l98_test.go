@@ -7,10 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -147,8 +145,9 @@ type l98Env struct {
 	eosOff  []string
 
 	invPath, cfgPath string
-	inv              string // "in" or "out": what the inventory file says now
-	reloadAt         time.Time
+	inv              string      // "in" or "out": what the inventory file says now
+	reloadAt         time.Time   // when port49d was listening again after the last change of inventory
+	swaps            [][2]string // extra exact replacements for port49d's config (a test points the listeners at its own)
 	pasteC           *cliConn
 	held             *l96Console // a console held since before the cell's paste: logged in, then reset before each check
 	resetOK          bool        // the held console was reset (and proved so) since the last change; the next check uses it
@@ -238,7 +237,7 @@ func newL98Env(e *l88Env) *l98Env {
 		e.l.topoOverride = topoPath
 	}
 	v.invPath, v.cfgPath = filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "port49d-l98.yaml")
-	if err := v.writeConfig(false); err != nil {
+	if err := v.writeConfig(); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
 	e.l.cfgOverride = v.cfgPath
@@ -247,15 +246,15 @@ func newL98Env(e *l88Env) *l98Env {
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
 		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is never saved.")
-	e.n.fact("Taking a router out of the inventory is tried first with port49d's default `inventory.max_removed_percent` (10): port49d refuses a reload that removes more than that share of the devices, and the lab has seven. When it refuses, the harness raises the limit to 100 in port49d's config and sends SIGHUP again, which is what a small site has to do; each refusal and each reload line is in the note. A site whose only device is the router cannot take it out at all (port49d never loads an inventory with no device), and has to stop port49d instead.")
+	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. Order D is the alternative order: %s.", len(v.lines), "servers and group; console block; enable line; login and exec lists; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
 	return v
 }
 
 // writeConfig is the standing port49d config for this run: the lab's own, listening on every address and reading a private
-// inventory. raised adds the removal limit a small site has to set. The staging of the lab's private files is done here,
-// so the daemon reads this very file and a SIGHUP re-reads what this writes.
-func (v *l98Env) writeConfig(raised bool) error {
+// inventory. The staging of the lab's private files is done here, so the daemon reads this very file. swaps are further
+// exact replacements: a test of the restart points the listeners and the files at its own.
+func (v *l98Env) writeConfig() error {
 	base, err := v.l.derivedConfig("", platformSessionAttributes[v.l.p.name], "")
 	if err != nil {
 		return err
@@ -265,20 +264,14 @@ func (v *l98Env) writeConfig(raised bool) error {
 		return err
 	}
 	out := string(raw)
-	for _, r := range [][2]string{
+	for _, r := range append([][2]string{
 		{`listen: "172.100.100.1:49"`, `listen: "0.0.0.0:49"`},
 		{"inventory_file: tests/lab/inventory-lab.yaml", "inventory_file: " + v.invPath},
-	} {
+	}, v.swaps...) {
 		if !strings.Contains(out, r[0]) {
 			return fmt.Errorf("tests/lab/port49d-lab.yaml has no line %q to replace", r[0])
 		}
 		out = strings.Replace(out, r[0], r[1], 1)
-	}
-	if strings.Contains(out, "\ninventory:") {
-		return fmt.Errorf("tests/lab/port49d-lab.yaml already has an inventory: block")
-	}
-	if raised {
-		out += "\ninventory:\n  max_removed_percent: 100\n"
 	}
 	if out, err = stagePrivateFiles(out); err != nil {
 		return err
@@ -313,69 +306,59 @@ func (v *l98Env) writeInventory(in bool) error {
 	return nil
 }
 
-// reload sends SIGHUP and returns port49d's log lines about it, up to the inventory's own line. refused is whether that
-// line says the reload was refused.
-func (v *l98Env) reload() (lines []string, refused bool, err error) {
+// restartDaemon stops port49d cleanly and starts it again on the same config, waits until it listens (the harness's own
+// health check), and returns how long it was away and the lines of its log that name the devices it admitted.
+func (v *l98Env) restartDaemon() (away time.Duration, admitted []string, err error) {
 	var off int64
 	if fi, e := os.Stat(v.l.errPath); e == nil {
 		off = fi.Size()
 	}
-	if v.l.daemon == nil || v.l.daemon.Process == nil {
-		return nil, false, fmt.Errorf("no port49d this run started to reload")
+	stopped := time.Now()
+	if err := v.l.stopDaemon(); err != nil {
+		return 0, nil, err
 	}
+	base, err := v.l.configPath()
+	if err == nil {
+		err = v.l.startDaemonWith(base, true)
+	}
+	if err != nil {
+		return time.Since(stopped), nil, err
+	}
+	// Listening again: this is the moment A1's wait for the first record counts from.
 	v.reloadAt = time.Now()
-	if err := syscall.Kill(v.l.daemon.Process.Pid, syscall.SIGHUP); err != nil {
-		return nil, false, err
-	}
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) {
-		if buf, e := os.ReadFile(v.l.errPath); e == nil && int64(len(buf)) > off {
-			lines = nil
-			for _, ln := range strings.Split(string(buf[off:]), "\n") {
-				if ln = strings.TrimSpace(ln); ln != "" {
-					lines = append(lines, v.n.mask(ln))
-				}
-				if strings.Contains(ln, "inventory reload") || strings.Contains(ln, "reloaded together") || strings.Contains(ln, "reload (") && strings.Contains(ln, "refused") {
-					return lines, strings.Contains(ln, "refused"), nil
-				}
+	away = v.reloadAt.Sub(stopped)
+	if buf, e := os.ReadFile(v.l.errPath); e == nil && int64(len(buf)) > off {
+		for _, ln := range strings.Split(string(buf[off:]), "\n") {
+			if strings.Contains(ln, "devices admitted") {
+				admitted = append(admitted, v.n.mask(strings.TrimSpace(ln)))
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
 	}
-	return lines, false, fmt.Errorf("no inventory reload line within 30 s of the SIGHUP")
+	return away, admitted, nil
 }
 
-// setInventory changes the inventory under a running port49d and reloads it. Taking the router out is tried at port49d's
-// default limit first; a refusal is kept and the limit is raised, as a small site has to.
+// setInventory changes the inventory under port49d by restarting it; no reload is measured. The inventory file is written, port49d is stopped cleanly and started on the
+// same config, and the change counts only when its own log says it admitted as many devices as the file holds. The lines
+// returned are what the note records, including how long port49d was away.
 func (v *l98Env) setInventory(in bool) ([]string, error) {
 	if err := v.writeInventory(in); err != nil {
 		return nil, err
 	}
-	lines, refused, err := v.reload()
+	raw, err := os.ReadFile(v.invPath)
+	if err != nil {
+		return nil, err
+	}
+	want := l98InventoryDevices(string(raw))
+	away, admitted, err := v.restartDaemon()
+	lines := []string{fmt.Sprintf("port49d was stopped and started again with the inventory %s the router; it was away %s and listening again at the end of that", v.inv, away.Round(100*time.Millisecond))}
+	lines = append(lines, admitted...)
 	if err != nil {
 		return lines, err
 	}
-	if !refused {
-		return lines, nil
+	if !l98AdmittedIs(admitted, want) {
+		return lines, fmt.Errorf("port49d's log does not say it admitted %d devices after the restart", want)
 	}
-	said := lines
-	if err := v.writeConfig(true); err != nil {
-		return said, err
-	}
-	lines, refused, err = v.reload()
-	if err == nil && !refused && !slices.ContainsFunc(lines, func(s string) bool {
-		return strings.Contains(s, "inventory reloaded") || strings.Contains(s, "reloaded together")
-	}) {
-		lines, refused, err = v.reload() // the first SIGHUP re-read the limit; the next one applies the inventory
-	}
-	all := append(said, lines...)
-	if err != nil {
-		return all, err
-	}
-	if refused {
-		return all, fmt.Errorf("port49d refused the inventory change at the raised limit too: %s", strings.Join(lines, " | "))
-	}
-	return all, nil
+	return lines, nil
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -404,7 +387,7 @@ func (v *l98Env) fresh(in bool) bool {
 	v.portLogins = 0 // the daemon starts again with new tokens
 	v.l.down()
 	v.l.resetForRedeploy()
-	if err := v.writeConfig(false); err != nil {
+	if err := v.writeConfig(); err != nil {
 		v.halt("config_not_written", err)
 		return false
 	}
@@ -975,7 +958,7 @@ func (v *l98Env) cellB1() {
 	v.lockout(&o)
 	v.n.fact(fmt.Sprintf("B1, before the inventory change: break-glass over SSH: %s; on the console: %s.", strings.ReplaceAll(o.LockoutSSH, "_", " "), orWhy(o.LockoutConsole)))
 	lines, err := v.setInventory(false)
-	v.n.fact("B1, port49d's reload lines: " + strings.Join(lines, " | "))
+	v.n.fact("B1, the change of inventory: " + strings.Join(lines, " | "))
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("B1", v.halted)
@@ -1115,14 +1098,15 @@ func (v *l98Env) cellA1() {
 		return
 	}
 	lines, err := v.setInventory(true)
-	v.n.fact("A1, port49d's reload lines: " + strings.Join(lines, " | "))
+	v.n.fact("A1, the change of inventory: " + strings.Join(lines, " | "))
+	v.n.fact("A1: while the router was not in the inventory, port49d counted a strike against it for each connection it declined and refused its next ones for a while (internal/daemon/server/conn.go, from the code, not measured here). That memory is lost when port49d is restarted, so the time to the first record below may be shorter than after a change that a running port49d picks up without a restart.")
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("A1", v.halted)
 		return
 	}
-	// The mark is taken after the reload: a record the router caused just before port49d applied the change (an
-	// unadmitted_source) must not land in A1's window. The reload's time is kept for the wait.
+	// The mark is taken after the restart: a record the router caused just before port49d applied the change (an
+	// unadmitted_source) must not land in A1's window. The time port49d was listening again is kept for the wait.
 	off := v.l.mark()
 	o.Inventory = v.inv
 	reloadAt := v.reloadAt
@@ -1169,7 +1153,7 @@ func (v *l98Env) cellA1() {
 		o.FirstRecordIn = d
 	}
 	o.StateOK, _ = l98InventoryProved("in", words)
-	v.n.fact(fmt.Sprintf("A1: the first port49 record for the router came %s after the reload (0 means none; the harness waited up to %s); the pasting session was then %s; port49 saw the pasting session as user %q.",
+	v.n.fact(fmt.Sprintf("A1: the first port49 record for the router came %s after port49d was listening again (0 means none; the harness waited up to %s); the pasting session was then %s; port49 saw the pasting session as user %q.",
 		o.FirstRecordIn.Round(time.Second), l98FirstRec, o.PasteSession, o.PasteUser))
 	v.add(o)
 }
@@ -1182,7 +1166,7 @@ func (v *l98Env) cellA2() {
 	}
 	o := v.base("A2")
 	lines, err := v.setInventory(false)
-	v.n.fact("A2, port49d's reload lines: " + strings.Join(lines, " | "))
+	v.n.fact("A2, the change of inventory: " + strings.Join(lines, " | "))
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("A2", v.halted)

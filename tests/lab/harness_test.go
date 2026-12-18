@@ -324,6 +324,8 @@ type lab struct {
 	cfgOverride  string
 	topoOverride string   // L98 EOS: a private copy of the topology whose startup-config is the staged file
 	stagedFiles  []string // files a test staged for this lab, removed by teardown after the destroy
+	// A test of the harness itself can run the real port49d on other addresses; both empty is every real run.
+	tacacsOverride, metricsOverride string
 
 	once sync.Once
 	skip string // image absent: every test skips this platform
@@ -1177,7 +1179,7 @@ func (l *lab) startDaemonWith(cfgPath string, resume bool) error {
 	// still holds its socket on the bridge address even across a destroy and
 	// redeploy, and it would answer this device's AAA with its own spent
 	// tokens — measurements of the wrong process, with no symptom that says so.
-	if c, err := net.DialTimeout("tcp", tacacsAddr, 2*time.Second); err == nil {
+	if c, err := net.DialTimeout("tcp", l.tacacs(), 2*time.Second); err == nil {
 		c.Close()
 		return fmt.Errorf("something is already listening on %s, most likely a port49d left by an interrupted run. "+
 			"It would answer this device's AAA instead of the daemon this run starts. Find and stop it:\n"+
@@ -1260,7 +1262,7 @@ func (l *lab) startDaemonWith(cfgPath string, resume bool) error {
 	// once locked, 20s at L35's 60s, before port49d listens (plan 7d).
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		if daemonHealthy() {
+		if l.healthy() {
 			if l.splitActive {
 				return nil
 			}
@@ -1412,6 +1414,35 @@ func (l *lab) writeDelayConfig(t *testing.T, d time.Duration) string {
 		t.Fatalf("write %s: %v", path, err)
 	}
 	return path
+}
+
+// tacacs and healthy are the daemon's listener and its health check. A lab keeps the standing addresses unless a test points
+// it at others (L98's test of its restart runs the real port49d on loopback ports, with no bridge and no port 49).
+func (l *lab) tacacs() string {
+	if l.tacacsOverride != "" {
+		return l.tacacsOverride
+	}
+	return tacacsAddr
+}
+
+func (l *lab) healthy() bool {
+	if l.tacacsOverride == "" && l.metricsOverride == "" {
+		return daemonHealthy()
+	}
+	resp, err := (&http.Client{Timeout: 2 * time.Second}).Get("http://" + l.metricsOverride + "/healthz")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	c, err := net.DialTimeout("tcp", l.tacacs(), 2*time.Second)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
 }
 
 func daemonHealthy() bool {
@@ -1599,7 +1630,7 @@ func (l *lab) stopDaemon() error {
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		c, err := net.DialTimeout("tcp", tacacsAddr, 2*time.Second)
+		c, err := net.DialTimeout("tcp", l.tacacs(), 2*time.Second)
 		if err != nil {
 			return nil
 		}

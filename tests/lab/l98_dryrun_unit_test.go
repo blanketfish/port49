@@ -3,8 +3,11 @@
 package lab
 
 import (
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,6 +56,9 @@ func TestL98GuardHaltsBeforeADeploy(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %v", rows, err)
 	}
+	// An image that does not exist, so that if the guard ever stops working the deploy stops by itself instead of starting a
+	// real containerlab topology without the lab lock.
+	rows[0].image = "port49-test/no-such-image:none"
 	v, _, l := l98Prepare(t, rows[0])
 	// A clear lab passes the guard.
 	if err := labGuardAt(filepath.Join(tmp, "no-such-sentinel"), tmp, 1); err != nil {
@@ -99,16 +105,14 @@ func TestL98DryRunBeforeTheFirstDeploy(t *testing.T) {
 			if root != tmp || labYAML == "" {
 				t.Fatalf("the set-up did not run first: root %q", root)
 			}
-			// The inventory with the router in and out, and the config with and without the raised limit.
+			// The inventory with the router in and out, and the config.
 			for _, in := range []bool{true, false} {
 				if err := v.writeInventory(in); err != nil {
 					t.Errorf("inventory in=%v: %v", in, err)
 				}
 			}
-			for _, raised := range []bool{false, true} {
-				if err := v.writeConfig(raised); err != nil {
-					t.Errorf("config raised=%v: %v", raised, err)
-				}
+			if err := v.writeConfig(); err != nil {
+				t.Errorf("config: %v", err)
 			}
 			if len(v.lines) == 0 || len(v.dLines) != len(v.lines) || len(v.dRaw) < len(v.dLines) {
 				t.Errorf("rendered %d lines, order D %d, with comments %d", len(v.lines), len(v.dLines), len(v.dRaw))
@@ -143,5 +147,90 @@ func TestL98DryRunBeforeTheFirstDeploy(t *testing.T) {
 			}
 			l.removeStaged()
 		})
+	}
+}
+
+// freeLoopbackAddr is a free high port on 127.0.0.1.
+func freeLoopbackAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+// The restart is run for real: port49d is built into a temp dir and started unprivileged with the config L98 writes, its
+// listeners moved to free loopback ports and its spool and token files into the temp dir. The inventory goes in, out and in
+// again through the real setInventory, and port49d's own log must name the right count each time. No docker, no sudo, no
+// setcap, no port 49 and no port 9049.
+func TestL98SetInventoryRestartsTheRealPort49d(t *testing.T) {
+	realRoot, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "port49d")
+	build := exec.Command("go", "build", "-o", bin, "./cmd/port49d")
+	build.Dir = realRoot
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building port49d: %v\n%s", err, out)
+	}
+	tmp := l98DryRoot(t)
+	t.Setenv("TMPDIR", t.TempDir())
+	oldRoot, oldYAML, oldInit, oldBin := root, labYAML, l98GlobalInit, daemonBin
+	root, labYAML, daemonBin = "", "", bin
+	t.Cleanup(func() { root, labYAML, l98GlobalInit, daemonBin = oldRoot, oldYAML, oldInit, oldBin })
+	l98GlobalInit = func() error {
+		root = tmp
+		raw, err := os.ReadFile(filepath.Join(root, "tests", "lab", "port49d-lab.yaml"))
+		labYAML = string(raw)
+		return err
+	}
+	rows, _, err := selectPlatforms("iosxe")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	v, _, l := l98Prepare(t, rows[0])
+	listen, metrics := freeLoopbackAddr(t), freeLoopbackAddr(t)
+	work := t.TempDir()
+	v.swaps = [][2]string{
+		{`listen: "0.0.0.0:49"`, `listen: "` + listen + `"`},
+		{`metrics_listen: "` + metricsAddr + `"`, `metrics_listen: "` + metrics + `"`},
+		{"spool_path: " + spoolPath, "spool_path: " + filepath.Join(work, "spool.jsonl")},
+		{"seed_token_file: /tmp/port49-lab-tokens.jsonl", "seed_token_file: " + filepath.Join(work, "tokens.jsonl")},
+	}
+	l.tacacsOverride, l.metricsOverride = listen, metrics
+	l.cfgOverride = v.cfgPath
+	if err := v.writeConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.writeInventory(true); err != nil {
+		t.Fatal(err)
+	}
+	base, err := l.configPath()
+	if err == nil {
+		err = l.startDaemonWith(base, false)
+	}
+	if err != nil {
+		t.Fatalf("the first start: %v", err)
+	}
+	t.Cleanup(func() { _ = l.stopDaemon() })
+	// out, in, out: the count port49d names is the inventory file's, each time.
+	for _, step := range []struct {
+		in   bool
+		want string
+	}{{false, "6 devices admitted"}, {true, "7 devices admitted"}, {false, "6 devices admitted"}} {
+		lines, err := v.setInventory(step.in)
+		if err != nil {
+			t.Fatalf("in=%v: %v\n%s", step.in, err, strings.Join(lines, "\n"))
+		}
+		if !slices.ContainsFunc(lines, func(s string) bool { return strings.Contains(s, step.want) }) || !strings.Contains(lines[0], "was away") {
+			t.Errorf("in=%v: want %q in %v", step.in, step.want, lines)
+		}
+		if v.reloadAt.IsZero() {
+			t.Error("the time port49d was listening again was not kept")
+		}
 	}
 }

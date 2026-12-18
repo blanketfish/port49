@@ -169,3 +169,25 @@ func l98AtExecPrompt(node, text string) bool {
 	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r", ""), " \n"), "\n")
 	return strings.TrimSpace(lines[len(lines)-1]) == node+"#" || strings.HasSuffix(strings.TrimSpace(lines[len(lines)-1]), node+"#") && !strings.Contains(lines[len(lines)-1], "(")
 }
+
+var l98DeviceLine = regexp.MustCompile(`\{\s*name:\s*[A-Za-z0-9_.-]+\s*,`)
+
+// l98InventoryDevices counts the devices an inventory file holds (one `- {name: ..., ...}` line each).
+func l98InventoryDevices(text string) int { return len(l98DeviceLine.FindAllString(text, -1)) }
+
+var l98AdmittedRE = regexp.MustCompile(`(\d+) devices admitted`)
+
+// l98AdmittedIs is whether port49d's last "N devices admitted" line says want.
+func l98AdmittedIs(lines []string, want int) bool {
+	last := -1
+	for _, l := range lines {
+		if m := l98AdmittedRE.FindStringSubmatch(l); m != nil {
+			n := 0
+			for _, c := range m[1] {
+				n = n*10 + int(c-'0')
+			}
+			last = n
+		}
+	}
+	return last == want
+}

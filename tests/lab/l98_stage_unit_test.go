@@ -160,8 +160,27 @@ func TestL98AnswerSaysWhatFAndB1Showed(t *testing.T) {
 	b1o.LockoutSSH, b1o.LockoutConsole = "commands_refused", "level1"
 	r := l98Run{Platform: "iosxe", Cells: []l98Obs{linesObs("C", lines, "in"), b, b1o}}
 	b1 := l98Answer(r, gradeL98(r))
-	if !strings.Contains(b1, "measured (B1). Do it on every port49d the router uses.") || strings.Contains(b1, "send SIGHUP (") {
+	if !strings.Contains(b1, "restart port49d with the changed inventory") || !strings.Contains(b1, "Do it on every port49d the router uses.") ||
+		strings.Contains(b1, "SIGHUP") || strings.Contains(b1, "max_removed_percent") {
 		t.Errorf("the B1 sentence: %q", b1)
+	}
+}
+
+// The restart counts only when port49d's own log names the number of devices the inventory file holds.
+func TestL98InventoryCountAndAdmittedLine(t *testing.T) {
+	inv := "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [1.1.1.1]}\n  - {name: xe1,  platform: cisco_iosxe, addresses: [1.1.1.2]}\n"
+	if n := l98InventoryDevices(inv); n != 2 {
+		t.Errorf("%d devices", n)
+	}
+	log := "port49d: listening on 0.0.0.0:49, metrics on 127.0.0.1:9049, 2 devices admitted"
+	if !l98AdmittedIs([]string{log}, 2) || l98AdmittedIs([]string{log}, 3) {
+		t.Error("the count in the log is not read")
+	}
+	if l98AdmittedIs(nil, 2) || l98AdmittedIs([]string{"port49d: started"}, 2) {
+		t.Error("no line naming the devices is no proof")
+	}
+	if !l98AdmittedIs([]string{"x 7 devices admitted", log}, 2) {
+		t.Error("the last line counts")
 	}
 }
 

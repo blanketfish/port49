@@ -437,9 +437,8 @@ type l98Obs struct {
 	PasteSession  string // the pasting session, asked for a command after the router joined the inventory: "refused", "worked", "closed" or "unknown"
 	PasteUser     string // the username port49 recorded for the pasting session, "" if none
 	FirstRecordIn time.Duration
-	Reload        string // port49d's reload line for an inventory change
-	NoRecords     bool   // the cell needed port49's record for each line after authorization came on, and a line had none
-	Local         bool   // a line was accepted by the router answering itself with no port49 record (the 30 to 39 s window)
+	NoRecords     bool // the cell needed port49's record for each line after authorization came on, and a line had none
+	Local         bool // a line was accepted by the router answering itself with no port49 record (the 30 to 39 s window)
 
 	NotNeeded      bool   // B1: B had no refused line, so there was no lockout to recover from
 	LockoutSSH     string // B1, before the inventory change: "refused_login", "commands_refused", "worked", "unknown"; "" when not read
@@ -1082,7 +1081,7 @@ func l98Answer(r l98Run, g l98Grade) string {
 	}
 	switch {
 	case pass("B1"):
-		out = append(out, "Locked out partway? Take the router out of the inventory and send SIGHUP, then log in with break-glass and paste the whole file again: measured (B1). Do it on every port49d the router uses. With fewer than 10 devices, raise `inventory.max_removed_percent` first. If the router is the only device, stop port49d instead.")
+		out = append(out, "Locked out partway? Take the router out of the inventory and restart port49d with the changed inventory, then log in with break-glass and paste the whole file again: measured (B1, with one port49d stopped and started again). Do it on every port49d the router uses.")
 	case is("B1", "NOT NEEDED"):
 		out = append(out, "B was not refused at any line, so there was no lockout to recover from (B1 not needed).")
 	}
