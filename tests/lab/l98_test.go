@@ -2049,11 +2049,9 @@ func (v *l98Env) pasteOneWrite(c *cliConn, raw []string, o *l98Obs) {
 		l.Verdict = "no_answer"
 	} else {
 		seg := v.n.mask(c.transcript()[from:])
-		l.Verdict = l98Classify(seg)
-		o.PasteRefused = l98RefusedInPaste(seg, v.node)
-		if len(o.PasteRefused) > 0 {
-			l.Verdict = "refused"
-		}
+		// The verdict is the refusals read off the lines the device printed as its own: never the whole transcript, which holds
+		// the file's comments echoed back, and they quote what a refusal looks like.
+		l.Verdict, o.PasteRefused = l98PasteVerdict(seg, v.node)
 		var refused []string
 		for _, r := range o.PasteRefused {
 			refused = append(refused, r.Words)

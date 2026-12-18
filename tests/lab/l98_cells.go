@@ -268,7 +268,7 @@ func l98RefusedInPaste(transcript, node string) []l98Refusal {
 			switch rest := m[1]; {
 			case rest == "":
 			case strings.HasPrefix(rest, "%"):
-				if l98Classify(rest) == "refused" {
+				if l98IsRefusalLine(rest) {
 					out = append(out, l98Refusal{Cmd: last, Words: rest})
 				}
 			default:
@@ -276,7 +276,10 @@ func l98RefusedInPaste(transcript, node string) []l98Refusal {
 			}
 			continue
 		}
-		if t != "" && l98Classify(t) == "refused" {
+		// The device's words about a refusal start with "%". An echoed comment starts with "!", and the rest of one that wrapped at
+		// the terminal's width, which can quote what a refusal looks like, is not a refusal: it does not start with "%" and
+		// holds no backtick.
+		if l98IsRefusalLine(t) {
 			out = append(out, l98Refusal{Cmd: last, Words: t})
 		}
 	}
@@ -585,6 +588,29 @@ func l98EmptyConfig(raw string) (bool, string) {
 }
 
 var l98RefusalRE = regexp.MustCompile(`(?i)invalid input|command authorization failed|authorization (failed|denied)|incomplete command|ambiguous command|unknown command|% ?error|% ?access denied|permission denied`)
+
+// l98RefusalStart is how a line the device prints as a refusal begins, with or without the "%": the words come first. A phrase
+// that is only somewhere in a line does not count here (l98IsRefusalLine).
+var l98RefusalStart = regexp.MustCompile(`(?i)^%?\s*(invalid input|command authorization failed|authorization (failed|denied)|incomplete command|ambiguous command|unknown command|error|access denied|permission denied)`)
+
+// l98IsRefusalLine says whether one line of a paste's transcript is the device refusing a command. It must begin with the refusal
+// (the device's words start a line), and hold no backtick: the reference files' comments quote what a refusal looks like in
+// backticks, the device echoes them, and a comment wrapped at the terminal's width can leave a quoted refusal at the start of
+// a line. Its warnings ("authorization without the global command ... is useless") are not refusals.
+func l98IsRefusalLine(t string) bool {
+	t = strings.TrimSpace(t)
+	return t != "" && !strings.Contains(t, "`") && l98RefusalStart.MatchString(t) && l98Classify(t) == "refused"
+}
+
+// l98PasteVerdict is the verdict of a paste in one write, and its refused commands, from what the device printed: only the lines
+// that are the device's own refusals count, never the whole transcript, which holds the file's comments echoed back.
+func l98PasteVerdict(transcript, node string) (string, []l98Refusal) {
+	refused := l98RefusedInPaste(transcript, node)
+	if len(refused) > 0 {
+		return "refused", refused
+	}
+	return "accepted", nil
+}
 
 // l98Warning is a line the device prints for a line it took: IOS XE's four "useless" lines before `aaa authorization
 // console` is in. It is not a refusal.

@@ -101,3 +101,60 @@ func TestL98LegacyOrderIsTheOneInF5C8F341(t *testing.T) {
 		t.Error("a line the old order does not know was placed silently")
 	}
 }
+
+// echoedPaste is what a device prints for a paste in one write: every line echoed at the config prompt, wrapped at width columns
+// when it is longer (width 0: not wrapped). At the line numbered refuseAt (counted over the lines that are not comments or
+// blanks, from 1; 0 for none) the device adds a refusal after the echo.
+func echoedPaste(raw []string, node string, width, refuseAt int) string {
+	var b strings.Builder
+	n := 0
+	for _, ln := range raw {
+		echo := node + "(config)#" + ln
+		for width > 0 && len(echo) > width {
+			b.WriteString(echo[:width] + "\r\n")
+			echo = echo[width:]
+		}
+		b.WriteString(echo + "\r\n")
+		if t := strings.TrimSpace(ln); t != "" && !strings.HasPrefix(t, "!") && !strings.HasPrefix(t, "#") {
+			n++
+			if n == refuseAt {
+				b.WriteString("% Invalid input detected at '^' marker.\r\n")
+			}
+		}
+	}
+	return b.String() + node + "(config)#"
+}
+
+// What the old reading did: it classified the whole echoed transcript, and the files' comments quote a refusal.
+func TestL98ClassifyingTheWholeEchoedTranscriptWouldHaveRefusedACleanPaste(t *testing.T) {
+	raw := l98WithComments(t, "cisco_iosxe")
+	if l98Classify(echoedPaste(raw, "xe1", 0, 0)) != "refused" {
+		t.Skip("the comments no longer quote a refusal in words the classifier knows; the test below then checks nothing either")
+	}
+}
+
+// The files' comments quote what a refused line looks like ("% Invalid input detected"). F pastes them, the device echoes them,
+// and a clean paste must still read as accepted, wrapped or not; one real refusal must still be found and name its command.
+func TestL98PasteOfTheRealFilesWithTheirCommentsIsNotRefused(t *testing.T) {
+	for _, tc := range []struct{ ref, node string }{{"cisco_iosxe", "xe1"}, {"arista_eos", "leaf1"}} {
+		raw := l98WithComments(t, tc.ref)
+		if !slices.ContainsFunc(raw, func(s string) bool { return strings.Contains(s, "% Invalid input") }) {
+			t.Fatalf("%s: the file's comments no longer quote a refusal, so this test checks nothing", tc.ref)
+		}
+		var cmds []string
+		for _, ln := range raw {
+			if t := strings.TrimSpace(ln); t != "" && !strings.HasPrefix(t, "!") && !strings.HasPrefix(t, "#") {
+				cmds = append(cmds, ln)
+			}
+		}
+		for _, width := range []int{0, 80, 60, 64, 70, 75, 90, 100, 120, 132} {
+			if v, got := l98PasteVerdict(echoedPaste(raw, tc.node, width, 0), tc.node); v != "accepted" || len(got) != 0 {
+				t.Errorf("%s width %d: a clean paste read as %s: %+v", tc.ref, width, v, got)
+			}
+			v, got := l98PasteVerdict(echoedPaste(raw, tc.node, width, 5), tc.node)
+			if v != "refused" || len(got) != 1 || strings.TrimSpace(got[0].Cmd) != strings.TrimSpace(cmds[4]) || !strings.HasPrefix(got[0].Words, "% Invalid input") {
+				t.Errorf("%s width %d: one refusal at the fifth command, got %+v (want the command %q)", tc.ref, width, got, strings.TrimSpace(cmds[4]))
+			}
+		}
+	}
+}
