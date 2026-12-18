@@ -468,10 +468,35 @@ func newL88Note(p platform, transport string, secrets ...string) *l88Note {
 }
 
 func (n *l88Note) cell(id, verdict, observation, evidence string) {
-	n.cells = append(n.cells, l88Cell{id, verdict, observation, evidence})
+	n.cells = append(n.cells, l88Cell{id, verdict, l88NoControl(observation), l88NoControl(evidence)})
 }
 
-func (n *l88Note) fact(f string) { n.facts = append(n.facts, f) }
+func (n *l88Note) fact(f string) { n.facts = append(n.facts, l88NoControl(f)) }
+
+// l88NoControl is s with no control character but newline, the one place every fact and cell is written through:
+// a terminal code (ESC sequences) is dropped, a tab becomes four spaces, a carriage return goes, and any other
+// control character is shown as \xNN. A note with a NUL or an ESC in it is data to `file`, not text.
+func l88NoControl(s string) string {
+	s = l96ANSIRE.ReplaceAllString(s, "")
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n':
+			b.WriteRune(r)
+		case r == '\t':
+			b.WriteString("    ")
+		case r == '\r':
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&b, `\x%02x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// l88HasControl is a control character other than newline anywhere in s.
+func l88HasControl(s string) bool { return l88NoControl(s) != s }
 
 // l88Metric is a port49 metric name: not a secret, so the long-run mask leaves it.
 var l88Metric = regexp.MustCompile(`^port49_[a-z0-9_]+$`)
@@ -550,6 +575,9 @@ func (n *l88Note) render() (string, error) {
 		}
 	}
 	out := b.String() + n.raw
+	if l88HasControl(out) {
+		return "", errors.New("the L88 note still holds a control character other than newline; it is not written")
+	}
 	for _, s := range n.secrets {
 		if s != "" && strings.Contains(out, s) {
 			return "", errors.New("the L88 note still holds a secret after masking; it is not written")

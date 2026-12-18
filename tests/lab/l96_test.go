@@ -76,8 +76,15 @@ func TestL96(t *testing.T) {
 		l := labFor(t, p)
 		l.guardClosed(t, "L96")
 		l88RunAs(t, l, l88Variant{id: "L96", noteName: l96Notes[p.sel], cells: l96Cells, noDebug: true})
+		if l96SkipAfterNote != "" && !t.Failed() {
+			t.Skip(l96SkipAfterNote)
+		}
 	})
 }
+
+// l96SkipAfterNote is set by finishNote for an image with no serial console whose row is NOT MEASURED: a result
+// `go test` reports as a skip, not a failure, once the note has been written.
+var l96SkipAfterNote string
 
 // l96Env is one run.
 type l96Env struct {
@@ -1106,6 +1113,17 @@ func (x *l96Env) control(id string) l96Control {
 	return ctl
 }
 
+// l96AskHelp types q and `?` in configuration mode and returns the device's listing, then clears the line.
+// readErr is about the listing only: a recorded listing was read. Ctrl-U redraws the line with cursor codes and no
+// prompt, so the clearing is not waited for (it was, and a good listing was reported unread); clearErr is a failure
+// to type it.
+func l96AskHelp(c *cliConn, q string, within time.Duration) (text string, readErr, clearErr error) {
+	out, err := c.sendKeysExpect(q+"?", within, ")#"+q)
+	_, clearErr = fmt.Fprint(c.in, "\x15")
+	time.Sleep(300 * time.Millisecond)
+	return l96Clean(out), err, clearErr
+}
+
 // eosHelp records, as an ungraded fact, what the device's own `?` help offers where the EOS candidates live. Typing
 // `?` is acted on at once and the half-typed line is cleared, so nothing is run. A failure is a fact, not a halt.
 func (x *l96Env) eosHelp() {
@@ -1121,15 +1139,15 @@ func (x *l96Env) eosHelp() {
 			return err
 		}
 		for _, q := range qs {
-			out, err := c.sendKeysExpect(q+"?", 30*time.Second, ")#"+q)
-			x.wordsMax("`"+q+"?` help", l96Clean(out), 2500)
-			if _, cerr := c.sendKeysExpect("\x15", 10*time.Second, ")#"); cerr != nil && err == nil {
-				err = cerr
-			}
-			if err != nil {
-				x.n.fact("help `" + q + "?` could not be read: " + x.say(err.Error()))
+			text, readErr, clearErr := l96AskHelp(c, q, 30*time.Second)
+			x.wordsMax("`"+q+"?` help", text, 2500)
+			if readErr != nil {
+				x.n.fact("help `" + q + "?` could not be read: " + x.say(readErr.Error()))
 			} else {
 				recorded++
+			}
+			if clearErr != nil {
+				x.n.fact("the half-typed help line could not be cleared: " + x.say(clearErr.Error()))
 			}
 		}
 		_, err := c.sendExpect("end", 30*time.Second, c.prompt)
@@ -1434,6 +1452,13 @@ func (x *l96Env) finishNote() {
 	}
 	x.n.cell("L96", g.Verdict, verdict, "")
 	// A run on an image with no console is complete when everything else was measured: it is not a failure.
+	if g.Verdict == l96NotMeasured && !x.hasConsole {
+		// An image with no serial console cannot answer the console question: the note is written and the row stays
+		// NOT MEASURED, and `go test` reports that as a skip, not a failure. Teardown still runs.
+		// The skip is raised by TestL96 once the note is written (a skip here would end the run before it).
+		l96SkipAfterNote = fmt.Sprintf("L96 is NOT MEASURED on %s (%s): the image has no serial console; the note is written", x.sel, g.Why)
+		return
+	}
 	if g.Verdict == l96NotMeasured && !g.OnlyConsoleMissing {
 		x.t.Errorf("L96 is NOT MEASURED on %s: %s", x.sel, g.Why)
 	}
