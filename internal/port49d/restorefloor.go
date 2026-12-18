@@ -397,8 +397,17 @@ func (f *restoreFloor) saveIfDirty() {
 // store's own deadline (the longer of witnessEvery and callTimeout), and saves
 // the record each second, until ctx ends: the watch alone can wait at a
 // revision a store restored without --bump-revision has not reached, and never
-// tell.
-func (f *restoreFloor) keep(ctx context.Context, s *etcdstore.Store, callTimeout time.Duration) {
+// tell. sawKeys is told the store's key record whenever a read answers with
+// one (keyWatch.saw).
+func (f *restoreFloor) keep(ctx context.Context, s *etcdstore.Store, callTimeout time.Duration,
+	sawKeys func(etcdstore.SealKeys)) {
+	readBoth := func(ctx context.Context) (etcdstore.RestoreRead, error) {
+		r, err := s.RestoreRead(ctx)
+		if err == nil && r.SealKeys != nil {
+			sawKeys(*r.SealKeys)
+		}
+		return r, err
+	}
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() { defer wg.Done(); s.FollowWitness(ctx, f.followed) }()
@@ -414,7 +423,7 @@ func (f *restoreFloor) keep(ctx context.Context, s *etcdstore.Store, callTimeout
 		case <-save.C:
 			f.saveIfDirty()
 		case <-read.C:
-			f.pass(ctx, callTimeout, s.RestoreRead)
+			f.pass(ctx, callTimeout, readBoth)
 		}
 	}
 }

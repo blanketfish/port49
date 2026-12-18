@@ -729,7 +729,7 @@ func TestARaisedAlarmIsGaugedWhileTheStoreIsAway(t *testing.T) {
 	proxy.Hang(true)
 	defer proxy.Hang(false)
 	alarm := newKeyAlarm()
-	alarm.warn(storedWindow{current: "enc2"}, func() {})
+	alarm.raise(storedKey{current: "enc2"}, false, func() {})
 	m := metrics.New(prometheus.NewRegistry())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
