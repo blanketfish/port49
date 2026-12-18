@@ -78,7 +78,7 @@ func TestTheLineNamesTheNewDevices(t *testing.T) {
 	rig.src.inv = inv
 	rig.out.Reset()
 	rig.sync(t)
-	if want := ". 5 of them are new: zz-1, zz-2, zz-3 and 2 more (port49 "; len(linesWith(rig.out.String(), want)) != 1 {
+	if want := ". 5 of them are new: zz-1, zz-2, zz-3 and 2 more (port49-inventory "; len(linesWith(rig.out.String(), want)) != 1 {
 		t.Fatalf("want %q in:\n%s", want, rig.out)
 	}
 }
