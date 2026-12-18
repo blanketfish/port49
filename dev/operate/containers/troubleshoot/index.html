@@ -3808,8 +3808,8 @@ own when etcd does.</p>
 <td>the file in <code>local/</code> differs from the one in the volume: restore the original, or add a new version file</td>
 </tr>
 <tr>
-<td>The broker's first write fails on a root-owned volume, which you filled by hand</td>
-<td>the broker cannot write <code>marks.json</code> or the witness</td>
+<td>port49-broker will not start: a volume you made by hand is owned by root</td>
+<td><code>broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown 65532:65532 /var/lib/port49-broker and chmod 0700 /var/lib/port49-broker</code>. A <code>:ro</code> mount says <code>read-only file system</code> instead: mount it read-write</td>
 <td><code>docker compose logs port49-broker</code></td>
 <td><code>docker run --rm -v &lt;volume&gt;:/s alpine:3.22 sh -c 'chown 65532:65532 /s &amp;&amp; chmod 0700 /s'</code></td>
 </tr>

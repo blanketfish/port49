@@ -3756,6 +3756,11 @@ field or reference that is wrong, never a value.</p>
 <td>Not serving yet: the body says why (<code>starting</code>, <code>waiting for the store</code>, <code>draining</code>). It does not name the store; <code>port49d store-status</code> does.</td>
 </tr>
 <tr>
+<td>A broker pod crash-loops with <code>broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...</code> or <code>... read-only file system; ...</code></td>
+<td><code>kubectl logs --previous &lt;pod&gt;</code></td>
+<td><code>no space left on device</code>: the volume is full. Grow <code>broker.state.size</code> if the storage class allows expansion, or free space. <code>read-only file system</code>: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with <code>Init:Error</code> (see that row).</td>
+</tr>
+<tr>
 <td>Admin call 503</td>
 <td>the broker log</td>
 <td>No attestation roots configured: set <code>broker.attestationRootsConfigMap</code>.</td>

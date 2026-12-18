@@ -3813,6 +3813,12 @@ restart.</p>
 <td>nothing: it retries every ten seconds; start etcd</td>
 </tr>
 <tr>
+<td>port49-broker will not start: <code>state_dir</code> points outside <code>StateDirectory=</code>, or someone chowned it</td>
+<td><code>broker.state_dir &lt;dir&gt; cannot be written by this process (uid N): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown N:G &lt;dir&gt; and chmod 0700 &lt;dir&gt;</code></td>
+<td><code>journalctl -u port49-broker -b</code></td>
+<td>chown the directory the line names, for example <code>sudo chown port49-broker: &lt;dir&gt; &amp;&amp; sudo chmod 0700 &lt;dir&gt;</code>, or point <code>state_dir</code> back at <code>/var/lib/port49-broker</code>. A <code>read-only file system</code> line means the unit's sandbox (<code>ProtectSystem</code>) makes that path read-only: keep <code>state_dir</code> inside <code>StateDirectory=</code>. <code>port49-broker check-config</code> as the service user shows an ownership fault; a sandbox fault shows only under the unit</td>
+</tr>
+<tr>
 <td>A key file is missing after a restart</td>
 <td><code>lstat ...: no such file</code></td>
 <td><code>journalctl -u port49d -b</code></td>
