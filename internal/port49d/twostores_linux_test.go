@@ -585,6 +585,8 @@ func TestADirectoryUnderAKeyThisRegionLacksRefusesTheStart(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "the directory store (etcd ") ||
 			!strings.Contains(err.Error(), "key-from-elsewhere") ||
 			!strings.Contains(err.Error(), "which this configuration does not hold") ||
+			!strings.Contains(err.Error(), "compare encryption.current on every port49 process. If this one has a wrong key, "+
+				"correct it here") || // before the advice that would let a wrong key start
 			!strings.Contains(err.Error(), "set encryption.previous to \"key-from-elsewhere\"") ||
 			strings.HasPrefix(err.Error(), "port49-broker:") { // main adds it
 			t.Fatalf("%v", err)
