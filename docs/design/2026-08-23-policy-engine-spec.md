@@ -9938,7 +9938,8 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   connection's TLS exporter value (`EXPORTER-port49-per-login-mfa`), with that key's YubiKey PIV
   attestation, the token's attestation certificate (slot f9), and the session key's attestation.
   The broker verifies: the f9 certificate to `broker.identity.per_login_mfa.hardware_key_touch.
-  attestation_roots_file`, whose self-signed certificates are the roots and whose others are
+  attestation_roots_file`, whose self-signed certificates are the roots (one that is not a CA certificate, a
+  version 1 one included, refuses the file: Go would let its key vouch for any other) and whose others are
   intermediates (`VerifyOptions.Intermediates`), so a firmware whose attestation hierarchy has an
   intermediate under a newer Yubico root verifies once the operator lists both (the chain depth
   per firmware is *provisional on L60*; port49 ships Yubico's roots and the PIV intermediates under

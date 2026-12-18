@@ -284,28 +284,70 @@ func TestASlotMustNameTheDeviceAsItsIssuer(t *testing.T) {
 	}
 }
 
-// TestAnAnchorWithoutTheCABitIsStillARoot: trust comes from the operator
-// listing the certificate, not from its basic constraints.
-func TestAnAnchorWithoutTheCABitIsStillARoot(t *testing.T) {
+// A root says which keys are on a real YubiKey. A self-signed certificate that
+// is not a CA is refused there: a version 1 one would otherwise act as a CA, so
+// whoever held its key could attest a software key as a hardware one.
+func TestARootMustBeACA(t *testing.T) {
+	now := time.Now()
+	old, oldKey, err := testpki.V1Certificate("old server", now.Add(-time.Hour), now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the refusal prevents: Verify takes a forged device certificate that ends at it.
+	devKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(2),
+		Subject:   pkix.Name{CommonName: "YubiKey PIV Attestation F9"},
+		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Minute)}, old, &devKey.PublicKey, oldKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(old)
+	forged := slotCert(t, device, devKey, slotOpts{serial: 1, pin: PINOnce, touch: TouchAlways})
+	if _, err := Verify(Anchors{Roots: pool}, device, forged, now); err != nil {
+		t.Fatalf("a version 1 root no longer vouches for a device (%v); this test's reason is gone", err)
+	}
+
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "no CA bit"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	noCA, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := x509.ParseCertificate(der); c.BasicConstraintsValid {
+	if c, _ := x509.ParseCertificate(noCA); c.BasicConstraintsValid {
 		t.Fatal("the certificate has basic constraints; the test means it not to")
 	}
-	a, err := ParseAnchors(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(a.Roots.Subjects()) != 1 || len(a.Intermediates.Subjects()) != 0 { //nolint:staticcheck // counting only
-		t.Errorf("roots %d, intermediates %d; want 1 and 0", len(a.Roots.Subjects()), len(a.Intermediates.Subjects())) //nolint:staticcheck
+	good, _, _ := yubicoLike(t)
+	block := func(der []byte) []byte { return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}) }
+	for name, c := range map[string]struct {
+		pem     []byte
+		subject string
+	}{
+		"version 1":                 {block(old.Raw), "CN=old server"},
+		"no CA bit":                 {block(noCA), "CN=no CA bit"},
+		"version 1 after a good CA": {append(good.PEM(), block(old.Raw)...), "CN=old server"},
+	} {
+		_, err := ParseAnchors(c.pem)
+		if err == nil {
+			t.Errorf("%s: taken as a root", name)
+			continue
+		}
+		for _, want := range []string{c.subject + " is not a CA certificate", "remove it from the file"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %q does not say %q", name, err, want)
+			}
+		}
 	}
 }
 

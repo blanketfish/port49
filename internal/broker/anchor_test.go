@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/asn1"
 	"encoding/pem"
 	"math/big"
 	"os"
@@ -17,54 +16,14 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// v1Certificate is a self-signed X.509 version 1 certificate, which has no
-// extensions and so cannot say whether it is a CA. x509.CreateCertificate
-// writes version 3 alone, so this one is put together from its parts.
-func v1Certificate(t *testing.T, cn string) (*x509.Certificate, ed25519.PrivateKey) {
-	t.Helper()
-	pub, key, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	must := func(b []byte, err error) asn1.RawValue {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return asn1.RawValue{FullBytes: b}
-	}
-	alg := pkix.AlgorithmIdentifier{Algorithm: asn1.ObjectIdentifier{1, 3, 101, 112}} // Ed25519
-	name := must(asn1.Marshal(pkix.Name{CommonName: cn}.ToRDNSequence()))
-	now := time.Now().UTC().Truncate(time.Second)
-	tbs := must(asn1.Marshal(struct {
-		Serial   *big.Int
-		Alg      pkix.AlgorithmIdentifier
-		Issuer   asn1.RawValue
-		Validity struct{ NotBefore, NotAfter time.Time }
-		Subject  asn1.RawValue
-		Key      asn1.RawValue
-	}{big.NewInt(1), alg, name, struct{ NotBefore, NotAfter time.Time }{now.Add(-time.Hour), now.Add(time.Hour)},
-		name, must(x509.MarshalPKIXPublicKey(pub))}))
-	der := must(asn1.Marshal(struct {
-		TBS asn1.RawValue
-		Alg pkix.AlgorithmIdentifier
-		Sig asn1.BitString
-	}{tbs, alg, asn1.BitString{Bytes: ed25519.Sign(key, tbs.FullBytes), BitLength: 8 * ed25519.SignatureSize}}))
-	c, err := x509.ParseCertificate(der.FullBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Version != 1 {
-		t.Fatalf("version %d, want 1", c.Version)
-	}
-	return c, key
-}
-
 // The anchor says who may vouch for a person. A certificate that is not a CA
 // is refused there: a version 1 one would otherwise act as a CA, so whoever
 // held its key could sign in as anyone in the policy.
 func TestAnAnchorMustBeACA(t *testing.T) {
-	old, key := v1Certificate(t, "old server")
+	old, key, err := testpki.V1Certificate("old server", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// What the refusal prevents: Go verifies a chain that ends at it.
 	pub, _, err := ed25519.GenerateKey(rand.Reader)

@@ -16,6 +16,8 @@ import (
 	"math"
 	"math/big"
 	"time"
+
+	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // Touch policies, as the attestation extension encodes them.
@@ -75,8 +77,8 @@ type Anchors struct {
 // (comments before, between or after) is ignored, as openssl does, so a note
 // appended to the bundle cannot take hardware_key_touch away fleet-wide. A PEM
 // block that is not a CERTIFICATE is an error, and so are a certificate that
-// does not parse, a BEGIN line with no END, and a bundle with no self-signed
-// root.
+// does not parse, a self-signed one that is not a CA, a BEGIN line with no END,
+// and a bundle with no self-signed root.
 func ParseAnchors(b []byte) (Anchors, error) {
 	a := Anchors{Roots: x509.NewCertPool(), Intermediates: x509.NewCertPool()}
 	roots, blocks := 0, 0
@@ -103,6 +105,17 @@ func ParseAnchors(b []byte) (Anchors, error) {
 			return Anchors{}, fmt.Errorf("pivattest: anchors hold a certificate that does not parse: %w", err)
 		}
 		if selfSigned(c) {
+			// Go lets a version 1 root sign for others, though it cannot say
+			// it is a CA: the holder of an old server's key could pass a key
+			// in a file off as one on a security key.
+			if !c.BasicConstraintsValid || !c.IsCA {
+				why := ""
+				if c.Version < 3 {
+					why = fmt.Sprintf(" (it is an X.509 version %d certificate, which cannot say it is one)", c.Version)
+				}
+				return Anchors{}, fmt.Errorf("pivattest: %s is not a CA certificate%s, so it cannot vouch for security "+
+					"keys; remove it from the file", printsafe.Line(c.Subject.String(), 200), why)
+			}
 			a.Roots.AddCert(c)
 			roots++
 		} else {
@@ -125,7 +138,7 @@ func ParseAnchors(b []byte) (Anchors, error) {
 }
 
 // selfSigned: the subject is the issuer and the certificate's own key signed
-// it. The CA bit is not asked for; trust comes from the operator listing it.
+// it. ParseAnchors then asks that it is a CA.
 func selfSigned(c *x509.Certificate) bool {
 	return bytes.Equal(c.RawSubject, c.RawIssuer) &&
 		c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil
