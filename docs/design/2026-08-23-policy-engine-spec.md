@@ -3094,12 +3094,20 @@ since, and names them: when the log does not say, no version is shown as free to
 whose hidden name fits a record from an address not its own is unclear too. `policy replay` takes no device where
 two fit.
 
+A renamed device is in the log under its old name (#129). So where a record is unclear, the device that has its
+address now is one it may be from, whatever that device is called. Where the address changed hands after the record,
+or is no device's now, the sender may also have been renamed and renumbered: `keys status` then counts the version as
+in use until every device in the inventory has used a key since, unless the version is the current one. The report
+says that logging in once to each device it names settles it, and which logs to pass.
+
 A name is read more narrowly than a command. A keyword counts whole, or from three letters of it, and a
 hyphenated one only past its first part: `Building K floor 2` and `Corp Auth CA` print in full, where a command's
-`k X` is hidden. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
+`k X` is hidden. A name has keywords of its own, which are no device's command and count whole alone: `passwd`,
+`pwd`, `psk`, `apikey`, `api_key`, `api-key`, `auth-key` and `bearer` (#128). `pw` is not one, since `PW 100 to
+core2` is a pseudowire. An IP address, alone, with a prefix length or with a port, is never redacted in a quoted value
 or a name, not even after a keyword. The cost: an ordinary name with such a keyword before its last word loses
-every word after it. Those are whole `key`, `password`, `secret` or `token`, and `pass` or `sec`: `Key Services
-Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, and a SPIFFE ID or a service account
+every word after it. Those are whole `key`, `password`, `secret`, `token` and the words above, and `pass` or `sec`:
+`Key Services Root`, `Password Reset Team`, `Token Admins`, `Pass 2 repeater`, `Sec Ops`, `PWD Garage 3`, and a SPIFFE ID or a service account
 in a namespace named `key` or `password`. Two such names can read the same. What is not hidden: a secret pasted
 alone, with no word beside it; one after a one- or two-letter keyword, or after `auth` or `encrypt`; and one that
 is itself written as an IP address.

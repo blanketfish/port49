@@ -128,17 +128,28 @@ A policy edit that removes a version or moves it to `retired` resets connections
 strike. `port49 policy test` reports an `accept` version with no `retire_after` as indefinitely accepted, which is what
 rotation exists to prevent.
 
-To see who is still on the old version, run this wherever you have the policy, the inventory and port49d's log. Look for
-each device and the version it last presented:
+To see who is still on the old version, run this wherever you have the policy, the inventory and the logs. Pass every
+port49d's log, rotated files too, from before the rotation began. Unpack a compressed file first. A log left out can hide a device that is still on the
+old version. Look for each device and the version it last presented:
 
 ```sh
-port49 keys status --policy policy.yaml --inventory inventory.yaml /var/log/port49/port49d.log
+port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
 ```
 
-It infers the version from each device's latest validated login. If the log hides part of two devices' names and they read
-the same, it uses the device's address. If that doesn't settle it, the report lists devices that "cannot be told apart in
-the log" and keeps the older version counted as in use. Check each of those devices yourself before you retire the
-version.
+It infers the version from each device's latest validated login.
+
+??? info "When the report can't tell which device a record is from"
+    The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
+    is in the log under its old name. The report then uses the device's address. Where that doesn't settle it, the
+    version the record used counts as in use, and the report says why:
+
+    - `cannot be told apart in the log`: any of the devices it lists may have sent it.
+    - `logged from its address under another name`: the device was probably renamed.
+    - `logged from an address that is not theirs in the inventory`: the device was probably renumbered.
+    - `logged by a device the inventory does not show`: the device is gone, or was both renamed and renumbered.
+
+    To settle the first three, log in once to each device the line lists, then run the report again with the new log
+    added. For the last, do the same for every device in the inventory that has not logged in since.
 
 The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts
