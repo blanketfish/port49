@@ -3975,9 +3975,12 @@ file, never an edit.</p>
 </div>
 <div class="tabbed-block">
 <p>The device keys Secret holds one entry per key version. Give each version its own name, such as <code>core_v1</code> and
-<code>core_v2</code>. The policy's <code>secret_ref</code> points at it. Never overwrite a version that is still in use. Recreate the
-Secret with both <code>--from-file</code> entries, never a literal, or add a remote key and an entry to the
-ExternalSecret.</p>
+<code>core_v2</code>. The policy's <code>secret_ref</code> points at it. Never overwrite a version that is still in use.</p>
+<p>Put <code>~/port49-secrets</code> from the install back from where you saved it, because the Secret needs the old keys too. Then make the new key there:</p>
+<div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v2<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>Recreate the Secret with both <code>--from-file</code> entries, never a literal, or add a remote key and an entry to the
+ExternalSecret. Then save <code>~/port49-secrets</code> again, and delete it here.</p>
 </div>
 </div>
 </div>
@@ -4147,11 +4150,14 @@ starts clean and the old key stays gone.</p>
 </div>
 <div class="tabbed-block">
 <p>The Secret holds each key as its own file, and <code>encryption.key</code> and <code>encryption.previous.key</code> name them. For step 1,
-add <code>encryption-e2</code> to the Secret (32 bytes, <code>--from-file</code>, never a literal), keep the old <code>encryption.key</code>, and
+put <code>~/port49-secrets</code> from the install back from where you saved it, because the Secret needs the old key too. Then make the new key there:</p>
+<div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>Add <code>encryption-e2.key</code> to the Secret as <code>encryption-e2</code> (<code>--from-file</code>, never a literal), keep the old <code>encryption.key</code>, and
 upgrade with <code>--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2</code>. For step 2, upgrade with
 <code>--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=&lt;old id&gt;
 --set encryption.previous.key=encryption.key</code>. For step 3, remove <code>encryption.previous</code> and the old file. The chart
-refuses a <code>previous</code> with no file, the same id, or the same file as <code>current</code>.</p>
+refuses a <code>previous</code> with no file, the same id, or the same file as <code>current</code>. Save <code>~/port49-secrets</code> again after step 1, and delete it here.</p>
 </div>
 </div>
 </div>

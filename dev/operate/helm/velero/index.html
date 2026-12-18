@@ -3825,13 +3825,13 @@ repository key protects the volumes and nothing else. Protect the bucket like th
    Secret itself when it starts and finds none. A repository made under the default key keeps it, so a
    backup made first is encrypted with a key everyone knows. Generate the key and create the Secret from
    a file, never from a value on the command line:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">umask</span><span class="w"> </span><span class="m">077</span>
-head<span class="w"> </span>-c<span class="w"> </span><span class="m">32</span><span class="w"> </span>/dev/urandom<span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>&gt;<span class="w"> </span>repository-password
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>~/port49-secrets
+<span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>head<span class="w"> </span>-c<span class="w"> </span><span class="m">32</span><span class="w"> </span>/dev/urandom<span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>&gt;<span class="w"> </span>~/port49-secrets/repository-password<span class="o">)</span>
 kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>velero
-kubectl<span class="w"> </span>-n<span class="w"> </span>velero<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>velero-repo-credentials<span class="w"> </span>--from-file<span class="o">=</span>repository-password<span class="o">=</span>./repository-password
+kubectl<span class="w"> </span>-n<span class="w"> </span>velero<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>velero-repo-credentials<span class="w"> </span>--from-file<span class="o">=</span>repository-password<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/repository-password"</span>
 velero<span class="w"> </span>install<span class="w"> </span>...
 </code></pre></div>
-<p>Keep a copy outside the cluster: a restore into a new cluster needs it. If Velero already runs and
+<p>Keep a copy outside the cluster, and outside any repository: a restore into a new cluster needs it. If Velero already runs and
 has made no backup, delete the Secret Velero made, create yours, and restart the Velero deployment.</p>
 </li>
 <li>

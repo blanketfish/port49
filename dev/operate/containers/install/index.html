@@ -3945,6 +3945,7 @@ files into a volume of its own, so no volume holds both etcd identities:</p>
    example policy's <code>secret_ref</code> points at. Use a new name for each version and never overwrite one that is in
    use.</li>
 </ol>
+<p>Run these commands from <code>deploy/compose/</code>. git ignores <code>local/</code> there, and nowhere else:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/local/secrets:/s"</span><span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>key<span class="w"> </span>sealing<span class="w"> </span>--dir<span class="w"> </span>/s<span class="w"> </span>--daemon-user<span class="w"> </span><span class="m">0</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="m">0</span>
 

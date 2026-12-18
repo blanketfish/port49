@@ -5598,7 +5598,7 @@ port49 login [--config FILE] [--broker URL] --delete-key
 </table>
 <p>Example:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>workload<span class="w"> </span>token<span class="w"> </span>--broker<span class="w"> </span>https://broker.example.com:8443<span class="w"> </span>--broker-ca<span class="w"> </span>ca.pem<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--cert<span class="w"> </span>backup.pem<span class="w"> </span>--key<span class="w"> </span>backup-key.pem<span class="w"> </span>--out<span class="w"> </span>tokens.tsv<span class="w"> </span>leaf1<span class="w"> </span>leaf2
+<span class="w">  </span>--cert<span class="w"> </span>backup.pem<span class="w"> </span>--key<span class="w"> </span>backup-key.pem<span class="w"> </span>--out<span class="w"> </span>~/tokens.tsv<span class="w"> </span>leaf1<span class="w"> </span>leaf2
 </code></pre></div>
 <p>Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.</p>
 <h3 id="port49-workload-identity">port49 workload identity<a class="headerlink" href="#port49-workload-identity" title="Permanent link">&para;</a></h3>
