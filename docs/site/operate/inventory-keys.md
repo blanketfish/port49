@@ -59,7 +59,8 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
 === "systemd"
 
-    1. On the service's host, make the key. The command refuses a directory that already has one:
+    1. On the service's host, make the key. The command refuses a directory that already has one. If `signing-2` is there from
+       the last time, take `signing-3` in all steps:
 
         ```sh
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
@@ -89,6 +90,9 @@ The service signs with the new key only after a sync that works. So if NetBox or
         sudo systemctl reload port49d port49-broker
         sudo journalctl -u port49d -u port49-broker -b | grep 'verify key(s) in force'
         ```
+
+        **If the old key leaked,** a port49d that has to restart before step 4 is through serves no logins. Then name the old key again beside the new one, as
+        for a lost key, and restart it. It starts with its saved devices. Until you take the old key out again, after step 4, that host accepts it.
 
     3. On the service's host, set in `/etc/port49-inventory/port49-inventory.yaml`:
 
@@ -137,7 +141,8 @@ The service signs with the new key only after a sync that works. So if NetBox or
         docker compose up -d --no-deps --force-recreate port49-inventory
         ```
 
-    3. If the old key leaked, do step 5 now and then step 4. Until step 4 is through, the alert
+    3. If the old key leaked, do step 5 now and then step 4. If port49d restarts in between, it waits for the first sync that works, and serves no
+       logins until then. Until step 4 is through, the alert
        [port49_inventory_bundle_refused](../reference/alerts.md#port49_inventory_bundle_refused) can fire.
     4. Wait for the first devices that are signed with the new key. port49d and the broker have them when the first command prints a line,
        and the second one prints the same number three times:
@@ -226,6 +231,8 @@ that the stolen certificate doesn't have, it no longer fits. This works while Ne
 
 === "systemd"
 
+    If you are making a new signing key too, finish that first, up to step 4. Before that, a restarted port49d serves no logins.
+
     1. Look at the names in the old certificate:
 
         ```sh
@@ -276,7 +283,7 @@ that the stolen certificate doesn't have, it no longer fits. This works while Ne
         ```
 
         These steps use the name `port49-inventory.port49.svc.cluster.local`, which leads to the same Service. If the old certificate has it, or a wildcard
-        that covers it, or if your cluster has another domain than `cluster.local`, make a Service with another name for the same pod, and use its name.
+        that covers it, or if your cluster has another domain than `cluster.local`, make a Service with another name for the same pod, with `publishNotReadyAddresses: true`, and use its name.
 
     2. Issue a certificate from etcd's CA with a **new** private key, for the new name and the old one. With cert-manager, add the name and let it make a
        new private key. Otherwise put `tls.crt` and `tls.key` into `~/port49-inventory-tls`, and run:

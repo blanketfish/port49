@@ -75,7 +75,7 @@ signing() { # the key's directory, then the files and directories that show that
   shift
   for p in "$@"; do
     [ -f "$p" ] || [ -n "$(ls -A "$p" 2>/dev/null | grep -v -x control.sock || true)" ] || continue
-    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume. The stack stays as it is. Restore the key from your backup, or make a new one: the page \"First sync\" of the docs has the commands under \"A lost or leaked signing key\"" >&2
+    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume. The stack stays as it is. Restore the key from your backup, or make a new one: the page \"A lost or leaked inventory key\" of the docs has the commands" >&2
     exit 1
   done
   newkey "$at"
@@ -109,7 +109,7 @@ serviceold() { # the service's volume, its state, "must" to stop if the file can
   if [ -f "$saved" ]; then
     id=$(grep -o '"key_id":"ed25519:[0-9a-f]\{16\}"' "$saved" 2>/dev/null | head -n 1 | cut -d '"' -f 4)
     if [ -z "$id" ] && [ "$3" = must ]; then
-      echo "setup: can't tell which key signed the saved inventory ${saved#/vol/}: the file is damaged or unreadable. Nothing was changed. The page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+      echo "setup: can't tell which key signed the saved inventory ${saved#/vol/}: the file is damaged or unreadable. Nothing was changed. The page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
       exit 1
     fi
   fi
@@ -122,7 +122,7 @@ serviceold() { # the service's volume, its state, "must" to stop if the file can
       return 0
     fi
   done
-  [ -z "$id" ] || echo "setup: the saved inventory of port49-inventory is signed with $id, and that key isn't here. If the service doesn't start, the page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  [ -z "$id" ] || echo "setup: the saved inventory of port49-inventory is signed with $id, and that key isn't here. If the service doesn't start, the page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
   # the service's config names the file, so there has to be one
   [ -e "$1/signing-old.pub" ] || pub "$any" "$1/signing-old.pub"
 }
@@ -135,7 +135,7 @@ accepted() { # what port49d and the broker accepted before, port49d's volume
   echo "setup: logins go on. Don't restart port49d or the broker until port49-inventory has signed with the new key"
 }
 nokey() {
-  echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, start afresh: the page \"First sync\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, start afresh: the page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
   exit 1
 }
 replacekey() { # the service's volume, its state, port49d's volume, the broker's volume
