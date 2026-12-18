@@ -395,6 +395,11 @@ func TestGradeL98A1PortUserAtTheUserPrompt(t *testing.T) {
 	if c := gradeL98Cell(a1, r); c.Outcome != "FAIL" || !strings.Contains(c.How, "at the user prompt") {
 		t.Errorf("%+v", c)
 	}
+	// The FAIL blames the file only with port49's session permit; without it the user at `>` proves nothing.
+	a1.PortUser = "in_user_mode_unproved"
+	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_user_at_the_user_prompt_without_a_session_permit_record" {
+		t.Errorf("%+v", c)
+	}
 	a1.PortUser = "in_no_prompt"
 	if c := gradeL98Cell(a1, r); c.Outcome != l96NotMeasured || c.Why != "port49_permitted_the_command_but_no_prompt_came_back" {
 		t.Errorf("%+v", c)

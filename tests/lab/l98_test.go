@@ -1075,7 +1075,7 @@ func (v *l98Env) cellB1() {
 func (v *l98Env) accessChecks(o *l98Obs) {
 	o.PortUser = "unknown"
 	kept := false // the device's words for a command that did not work are kept once
-	first := true // the arrival and the enable answer go in the note once, not at every retry
+	first := true // the arrival and the level go in the note once, not at every retry
 	deadline := time.Now().Add(l98FirstRec)
 	for {
 		// Every login is a new user with a token not used before: a token port49 has spent is refused the second time, and
@@ -1103,7 +1103,15 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 			if arrival == ">" {
 				// A port49 user lands at the privileged prompt where port49 answers priv-lvl=15 (L16, EOS: `leaf1#`,
 				// `show privilege` says 15). At the user prompt the grant did not take, and the shipped file is at fault.
-				o.PortUser = "in_user_mode"
+				// It blames the file only where port49 recorded permitting the session: otherwise the router's own
+				// answer came first and says nothing about the file.
+				time.Sleep(l98Settle)
+				o.PortUser = "in_user_mode_unproved"
+				for _, r := range v.recs(off) {
+					if r.User == user && strings.HasPrefix(r.Words, "authorize_session permit") {
+						o.PortUser = "in_user_mode"
+					}
+				}
 				c.Close()
 				break
 			}
