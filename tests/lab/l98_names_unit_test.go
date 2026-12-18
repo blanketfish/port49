@@ -144,8 +144,8 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if b := body("waitPrompt"); !strings.Contains(b, "l98PromptOf(") {
 		t.Error("waitPrompt no longer takes terminal codes off before it looks for a prompt")
 	}
-	if b := body("cellDstop"); !strings.Contains(b, "l98ShareProof(") || !strings.Contains(b, "stateOff") {
-		t.Error("Dstop no longer takes a state's proof from the records of both of its steps")
+	if b := body("cellDstop"); !strings.Contains(b, "l98ConsoleStepProof(") || !strings.Contains(b, "l98StepFact(") || strings.Contains(b, "ShareProof") {
+		t.Error("Dstop no longer grades a console step by its own records (one narrow ERROR rule) or no longer writes each step as a fact")
 	}
 	if b := body("cellDstop"); !strings.Contains(b, "l98SSHResult(sshKind, st.need, step.Proved)") {
 		t.Error("Dstop no longer reads a missing prompt from port49's own record")

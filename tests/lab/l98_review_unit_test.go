@@ -433,33 +433,54 @@ func TestL98PromptOfReadsAPromptBehindTerminalCodes(t *testing.T) {
 
 // EOS run 2 (Dstop): the console never asks port49d, so with port49d answering ERROR its step has no store_unavailable record
 // of its own; the SSH login in the same state has. The state is shown by the records of the state's steps together.
-func TestL98ShareProofAcrossTheStatesSteps(t *testing.T) {
-	steps := []l98Step{
-		{Label: "SSH, port49d answering ERROR", Result: "no_prompt", Need: "port49_error", Proved: true},
-		{Label: "console, port49d answering ERROR", Result: "in", Need: "port49_error"},
-		{Label: "SSH, port49d up", Result: "refused", Need: "port49_up"},
+//
+// The shipped EOS file leaves its two `console local` lines out, so its console does ask port49d (L96, c-new-error recorded
+// store_unavailable). A console step with no record at all under ERROR is therefore unexplained, not proof: it is graded
+// only when port49d is listening and the SSH step just before proved ERROR, and the note says port49 recorded nothing for it.
+func TestL98ConsoleStepProof(t *testing.T) {
+	errRec := []string{"authorize_session deny store_unavailable"}
+	for _, tc := range []struct {
+		name      string
+		need      string
+		sshProved bool
+		listening bool
+		recs      []string
+		proved    bool
+		noted     bool
+	}{
+		{"ERROR, its own record", "port49_error", true, true, errRec, true, false},
+		{"ERROR, no record, SSH proved just before: graded, with a note", "port49_error", true, true, nil, true, true},
+		{"ERROR, no record, SSH not proved", "port49_error", false, true, nil, false, false},
+		{"ERROR, no record, port49d not listening", "port49_error", true, false, nil, false, false},
+		{"ERROR, some other record, not store_unavailable", "port49_error", true, true, []string{"redeem deny token_not_found"}, false, false},
+		// "up" and "stopped" keep their own proof: a proved SSH step beside an "up" console with no record proves nothing.
+		{"up, no record, SSH proved", "port49_up", true, true, nil, false, false},
+		{"up, its own record", "port49_up", false, true, []string{"redeem deny token_not_found"}, true, false},
+		{"stopped, nothing listening and no record", "stopped", false, false, nil, true, false},
+		{"stopped, but listening", "stopped", true, true, nil, false, false},
+	} {
+		proved, note := l98ConsoleStepProof(tc.need, tc.sshProved, tc.listening, tc.recs)
+		if proved != tc.proved || (note != "") != tc.noted {
+			t.Errorf("%s: proved %v, note %q", tc.name, proved, note)
+		}
 	}
-	// The state's records, taken over both of its steps, show the state: the console step is proved too.
-	l98ShareProof(steps[:2], "port49_error", l98StepProved("port49_error", []string{"authorize_session deny store_unavailable"}, true))
-	if !steps[1].Proved {
-		t.Error("the console step in the state was not proved by the state's records")
+	if _, note := l98ConsoleStepProof("port49_error", true, true, nil); !strings.Contains(note, "recorded nothing for this login") || !strings.Contains(note, "L96") {
+		t.Errorf("%q", note)
 	}
-	// A state the records do not show proves nothing, for either step, and a step already proved stays proved.
-	other := []l98Step{{Need: "port49_up", Proved: true}, {Need: "port49_up"}}
-	l98ShareProof(other, "port49_up", false)
-	if !other[0].Proved || other[1].Proved {
-		t.Errorf("%+v", other)
+}
+
+// Every Dstop step's result, level, records and whether port49d listened are written as a fact, whatever the cell's grade.
+func TestL98StepFact(t *testing.T) {
+	s := l98Step{Label: "console, port49d answering ERROR", Result: "in", Level: 15, Need: "port49_error"}
+	got := l98StepFact(s, []string{"authorize_session deny store_unavailable"}, true)
+	for _, want := range []string{"console, port49d answering ERROR", "in at level 15", "authorize_session deny store_unavailable", "port49d was listening"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
 	}
-	// Only steps that claim the state are touched.
-	mixed := []l98Step{{Need: "port49_error"}, {Need: "stopped"}}
-	l98ShareProof(mixed, "port49_error", true)
-	if !mixed[0].Proved || mixed[1].Proved {
-		t.Errorf("%+v", mixed)
-	}
-	// And the cell then grades.
-	o := l98Obs{ID: "Dstop", Platform: "eos", Steps: steps[:2]}
-	if c := gradeL98Steps(o, l96Cell{}); c.Outcome != "OBSERVED" {
-		t.Errorf("%+v", c)
+	got = l98StepFact(l98Step{Label: "SSH, port49d stopped", Result: "refused"}, nil, false)
+	if !strings.Contains(got, "no port49 record") || !strings.Contains(got, "port49d was not listening") {
+		t.Errorf("%q", got)
 	}
 }
 

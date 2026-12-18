@@ -242,15 +242,32 @@ func l98SSHResult(kind, need string, proved bool) string {
 	return "unknown"
 }
 
-// l98ShareProof marks the steps that claim the state need as proved when the state's records, taken over all of its steps
-// together, show it. A console that uses a local list never asks port49d, so on its own it leaves no record of the state; the
-// SSH login in the same state does. A step that was proved on its own stays proved.
-func l98ShareProof(steps []l98Step, need string, stateProved bool) {
-	for i := range steps {
-		if steps[i].Need == need && stateProved {
-			steps[i].Proved = true
-		}
+// l98ConsoleStepProof says whether a console step's state is shown, and the note to put with it. A console step is proved by
+// its own records (l98StepProved). The one exception is ERROR: the shipped file's console asks port49d (L96 saw it record
+// store_unavailable), so a console step with no record at all is unexplained; it is graded, with a note saying so, only when
+// port49d is listening and the SSH step just before it in the same state proved ERROR. "up" and "stopped" never borrow.
+func l98ConsoleStepProof(need string, sshProved, listening bool, recs []string) (proved bool, note string) {
+	if l98StepProved(need, recs, listening) {
+		return true, ""
 	}
+	if need == "port49_error" && listening && sshProved && len(recs) == 0 {
+		return true, "port49 recorded nothing for this login, although L96 saw the console ask port49d under ERROR"
+	}
+	return false, ""
+}
+
+// l98StepFact is a step's result, level, port49's records for it and whether port49d was listening, as a sentence for the
+// note, written for every step whatever the cell's grade.
+func l98StepFact(s l98Step, recs []string, listening bool) string {
+	seen := "no port49 record"
+	if len(recs) > 0 {
+		seen = "port49 recorded " + strings.Join(recs, ", ")
+	}
+	state := "port49d was not listening"
+	if listening {
+		state = "port49d was listening"
+	}
+	return fmt.Sprintf("Dstop, %s: %s; %s; %s.", s.Label, l98StepWords(s), seen, state)
 }
 
 // l98StepProved says whether the state a console or SSH step claims was shown: port49 recorded something of the right

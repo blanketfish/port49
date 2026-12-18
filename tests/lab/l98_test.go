@@ -1622,7 +1622,6 @@ func (v *l98Env) cellDstop() {
 			o.Missing = "state_" + st.state + "_not_entered"
 			break
 		}
-		stateOff := v.l.mark() // the state's own records, over both of its steps
 		stepOff := v.l.mark()
 		step := l98Step{Label: "SSH, " + st.label, Result: "unknown", Need: st.need}
 		sshKind := ""
@@ -1636,20 +1635,27 @@ func (v *l98Env) cellDstop() {
 			v.x.words("Dstop, SSH, "+st.label+", the error", err.Error())
 		}
 		time.Sleep(l98Settle)
-		step.Proved = v.stepProof(st.need, stepOff)
+		sshRecs, listening := v.records(stepOff), l96Accepts()
+		step.Proved = l98StepProved(st.need, sshRecs, listening)
 		if sshKind != "" {
 			step.Result = l98SSHResult(sshKind, st.need, step.Proved)
 			v.n.fact(fmt.Sprintf("Dstop, SSH, %s: break-glass did not open a session: the SSH error was %q.", st.label, sshKind))
 		}
 		o.Steps = append(o.Steps, step)
+		v.n.fact(l98StepFact(step, sshRecs, listening))
+		sshProved := step.Proved
 		stepOff = v.l.mark()
 		step = v.consoleStep("console, "+st.label, breakglassUser, breakglassPassword)
 		time.Sleep(l98Settle)
-		step.Need, step.Proved = st.need, v.stepProof(st.need, stepOff)
+		consRecs, listening := v.records(stepOff), l96Accepts()
+		var why string
+		step.Need = st.need
+		step.Proved, why = l98ConsoleStepProof(st.need, sshProved, listening, consRecs)
 		o.Steps = append(o.Steps, step)
-		// The console uses a local list and never asks port49d, so it leaves no record of the state on its own; the SSH
-		// login in the same state does. The state is shown by the records of both steps together.
-		l98ShareProof(o.Steps[len(o.Steps)-2:], st.need, v.stepProof(st.need, stateOff))
+		v.n.fact(l98StepFact(step, consRecs, listening))
+		if why != "" {
+			v.n.fact("Dstop, " + step.Label + ": " + why + ".")
+		}
 	}
 	v.x.faultOn = false
 	v.x.toBase()

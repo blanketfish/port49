@@ -31,8 +31,15 @@ func l98EraseCommands(xe bool) []string {
 	return []string{"write erase", "erase startup-config"}
 }
 
-// l98EraseTook says whether the words a switch printed for an erase command are not a refusal.
+// l98EraseTook says whether the words a switch printed for an erase command hold no refusal: no refusal phrase, and no line
+// that starts "% " (how both platforms word an error; a "%SYS-" syslog line has no space and is not one). It does not show the
+// erase happened; the read of startup-config afterwards does.
 func l98EraseTook(words string) bool {
+	for _, ln := range strings.Split(words, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(ln), "% ") {
+			return false
+		}
+	}
 	lower := strings.ToLower(words)
 	for _, no := range []string{"invalid input", "incomplete command", "ambiguous command", "authorization denied", "authorization failed"} {
 		if strings.Contains(lower, no) {

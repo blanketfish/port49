@@ -163,6 +163,8 @@ func TestL98EraseCommands(t *testing.T) {
 		{"", true},
 		{"Erasing the nvram filesystem will remove all configuration files! Continue? [confirm][OK]Erase of nvram: complete", true},
 		{"% Invalid input", false},
+		{"sw1#write erase\n% Something the switch worded its own way\nsw1#", false},
+		{"Erase of nvram: complete\n%SYS-7-NV_BLOCK_INIT: Initialized the geometry of nvram", true},
 		{"% Incomplete command", false},
 		{"% Ambiguous command", false},
 		{"Authorization denied for command 'write erase': port49: not allowed", false},
