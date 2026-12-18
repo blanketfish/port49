@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
@@ -31,7 +32,8 @@ func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string,
 		case cfg.InventoryService != nil:
 			w += "Check the source port49-inventory reads"
 		case cfg.Policy == nil && cfg.Role == config.RoleDaemon:
-			w += "Add your devices to it, then restart port49d" // with a policy the file is watched
+			// With a policy the file is watched.
+			w += "Add your devices to it, then restart port49d " + advice.StoreFirst
 		default:
 			w += "Add your devices to it"
 		}
@@ -117,7 +119,7 @@ func serverCertWarning(leaf *x509.Certificate, file string, now time.Time) strin
 	case leaf == nil:
 	case now.After(leaf.NotAfter):
 		return fmt.Sprintf("broker: server certificate expired at %s (tls_cert_file %s); logins will fail until you "+
-			"replace it and restart", leaf.NotAfter.UTC().Format(time.RFC3339), file)
+			"replace it and restart "+advice.StoreFirst, leaf.NotAfter.UTC().Format(time.RFC3339), file)
 	case now.Before(leaf.NotBefore):
 		return fmt.Sprintf("broker: server certificate is not valid until %s (tls_cert_file %s); logins will fail "+
 			"until then; check this host's clock", leaf.NotBefore.UTC().Format(time.RFC3339), file)
@@ -140,7 +142,7 @@ func brokerWarnings(bc *config.BrokerConfig, f *brokerFiles, now time.Time) []st
 		switch {
 		case now.After(a.cert.NotAfter):
 			out = append(out, fmt.Sprintf("%s %s: the CA certificate %s expired at %s, so %s signs in with a "+
-				"certificate from it is refused. Put the CA's renewed certificate in the file and restart",
+				"certificate from it is refused. Put the CA's renewed certificate in the file and restart "+advice.StoreFirst,
 				a.key, a.file, name, a.cert.NotAfter.UTC().Format(time.RFC3339), who))
 		case now.Before(a.cert.NotBefore):
 			out = append(out, fmt.Sprintf("%s %s: the CA certificate %s is not valid until %s, so %s signs in "+

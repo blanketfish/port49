@@ -6918,14 +6918,16 @@ admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attes
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
 are loaded, so every admin operation will be refused until they are. Set
 broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and
-restart the process, or fix the file it names and reload (the broker's log from its start says what is
-wrong with it)`; port49d says the same,
+restart the process after checking that the store is reachable, because a start waits for it, or fix the
+file it names and reload (the broker's log from its start says what is wrong with it)`; port49d says the same,
 as `port49d:`, when its broker is in process. When the file is named but cannot be used, the start also
 says, once and earlier: `the attestation roots file <path> cannot be used (<why>). Until it can, admin
 operations and hardware-key touches are refused. If the file is missing, copy Yubico's roots to that
 path ..., then run systemctl reload <process> (or send it SIGHUP). If you change the setting to
-another path, restart <process> instead: a reload re-reads only the path it started with`, where
-`<process>` is the one running (`port49-broker`, or `port49d` with its broker inside). A SIGHUP re-reads
+another path, restart <process> instead, after checking that the store is reachable, because a start waits
+for it: a reload re-reads only the path it started with`, where `<process>` is the one running
+(`port49-broker`, or `port49d` with its broker inside). Every line of either process that asks for a restart
+says those words (`internal/advice`): a start with its store away serves nobody. A SIGHUP re-reads
 the file at the path the process started with, because the config file is not read again; a reload that
 fails with no roots loaded says `no attestation roots are loaded, so admin operations stay refused`
 and repeats that line, and with roots loaded it keeps them. `check-config` prints the same fault as a

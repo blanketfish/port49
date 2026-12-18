@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
@@ -1658,8 +1659,8 @@ func brokerWording(line string) string {
 func brokerStartWording(line string) string {
 	return strings.ReplaceAll(brokerWording(line),
 		strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml"),
-		"raise inventory.max_removed_percent in port49-broker.yaml and restart port49-broker, which reads it at its "+
-			"start (a SIGHUP is not read until the start has passed)")
+		"raise inventory.max_removed_percent in port49-broker.yaml and restart port49-broker "+advice.StoreFirst+
+			" (a SIGHUP is not read until the start has passed)")
 }
 
 // unguardedAtStart ends the line of a reload the guard refused (pre-flight

@@ -9,6 +9,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/store"
 )
@@ -111,7 +112,7 @@ func keepLost(ctx context.Context, feed store.MarkFeed, enforced *store.Marks,
 // feed delivers, and a lift after it is delivered as a lift (task 14
 // review I-2).
 func keptSayer(out io.Writer, when string) func([]store.Revocation) {
-	return keptSayerAs(out, "port49d", "this port49d", when, ", or restart this port49d")
+	return keptSayerAs(out, "port49d", "this port49d", when, ", or restart this port49d "+advice.StoreFirst)
 }
 
 // keptSayerAs is keptSayer for proc, the process its lines begin with,

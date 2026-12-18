@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/policy"
@@ -151,7 +152,7 @@ func (b *Broker) AdminTouchUnavailable() string {
 	}
 	return "no attestation roots are loaded, so every admin operation will be refused until they are. " +
 		"Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file to Yubico's roots file and " +
-		"restart the process, or fix the file it names and reload (the broker's log from its start says what is " +
+		"restart the process " + advice.StoreFirst + ", or fix the file it names and reload (the broker's log from its start says what is " +
 		"wrong with it)"
 }
 

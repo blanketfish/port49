@@ -85,7 +85,8 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 		overwrite(t, d.b.ClientCAFile, string(expired.PEM()))
 		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
 			`: the CA certificate CN=Staff CA expired at \S+, so everyone who signs in with a certificate from it is `+
-			`refused\. Put the CA's renewed certificate in the file and restart`))
+			`refused\. Put the CA's renewed certificate in the file and restart after checking that the store is `+
+			`reachable, because a start waits for it`))
 	})
 	t.Run("people's before its time", func(t *testing.T) {
 		d := newDriftTree(t)
@@ -236,7 +237,7 @@ func TestAnEmptyInventoryIsAWarning(t *testing.T) {
 
 	path, start, check := warnedNoPolicy(t, "devices: []\n")
 	line := "inventory_file " + path + " lists no devices, so port49d refuses every device that connects. Add your devices " +
-		"to it, then restart port49d"
+		"to it, then restart port49d after checking that the store is reachable, because a start waits for it"
 	if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "warning: "+line+"\n") {
 		t.Errorf("with no policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
 	}
@@ -312,7 +313,8 @@ func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 		overwrite(t, d.b.TLSCertFile, c)
 		overwrite(t, d.b.TLSKeyFile, k)
 		wantWarning(t, d, regexp.MustCompile(`broker: server certificate expired at \S+ \(tls_cert_file `+
-			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it and restart`))
+			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it and restart after checking `+
+			`that the store is reachable, because a start waits for it`))
 	})
 	t.Run("the broker's before its time", func(t *testing.T) {
 		d := newDriftTree(t)

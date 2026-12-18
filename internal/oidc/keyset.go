@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -390,7 +391,7 @@ func (s *KeySet) sayStale(fetched time.Time, held int, err error, now time.Time)
 		s.c.Say("identity: %s: no key refreshed within broker.identity.jwks_max_age (%s; the last at %s); every "+
 			"token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins "+
 			"and live device sessions are unaffected; to accept the held keys meanwhile, raise "+
-			"broker.identity.jwks_max_age (up to 720h) and restart %s", iss, s.c.MaxAge,
+			"broker.identity.jwks_max_age (up to 720h) and restart %s "+advice.StoreFirst, iss, s.c.MaxAge,
 			fetched.UTC().Format(time.RFC3339), cmp.Or(s.c.Proc, "the broker's process"))
 	default:
 		s.c.Say("identity: %s: keys not refreshed since %s (the last error: %s); tokens signed by the %d keys "+

@@ -21,6 +21,8 @@ import (
 	"math/big"
 	"net/url"
 	"time"
+
+	"github.com/blanketfish/port49/internal/advice"
 )
 
 // The files, in the broker's state directory (decision 43 ruling 14).
@@ -136,7 +138,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 	case err != nil:
 		c.Unavailable = fmt.Errorf("%s is not usable: %v", CertFile, err)
 		lines = append(lines, fmt.Sprintf("%s is not usable (%v), so no certificate is issued and none it issued is "+
-			"trusted; fix it and restart", CertFile, err))
+			"trusted; fix it and restart "+advice.StoreFirst, CertFile, err))
 	case cert == nil:
 		c.Unavailable = fmt.Errorf("%s is missing", CertFile)
 		lines = append(lines, CertFile+" is missing, so no certificate is issued and none it issued is trusted: on a "+
@@ -149,16 +151,16 @@ func Load(f Files, now time.Time) (*CA, []string) {
 	case !now.Before(cert.NotAfter):
 		c.Unavailable = fmt.Errorf("%s expired at %s", CertFile, rfc(cert.NotAfter))
 		lines = append(lines, fmt.Sprintf("%s expired at %s, so no certificate is issued and none it issued is "+
-			"trusted: run rotate-issuer twice, restarting every broker after each, to make and promote another",
-			CertFile, rfc(cert.NotAfter)))
+			"trusted: to make and promote another, run rotate-issuer twice, each time restarting every broker "+
+			advice.StoreFirst, CertFile, rfc(cert.NotAfter)))
 	default:
 		c.Cert = cert
 		c.Trusted = append(c.Trusted, cert)
 		if c.signer, err = readKey(f, KeyFile, cert); err != nil {
 			c.Unavailable = fmt.Errorf("%s is not usable: %v", KeyFile, err)
 			line := fmt.Sprintf("%s is not usable (%v), so no certificate is issued; the certificates "+
-				"already issued are trusted; restore it beside %s (0600, the broker's user's) and restart",
-				KeyFile, err, CertFile)
+				"already issued are trusted; restore it beside %s (0600, the broker's user's) and restart "+
+				advice.StoreFirst, KeyFile, err, CertFile)
 			if errors.Is(err, errNotTheKey) {
 				// The key may be the right one, with the certificate left
 				// behind: a rotation's promotion copied in part.
@@ -175,8 +177,8 @@ func Load(f Files, now time.Time) (*CA, []string) {
 		case err != nil:
 			lines = append(lines, fmt.Sprintf("%s is not usable (%v), so %s is not trusted", o.name, err, o.what))
 		case cert != nil && !now.Before(cert.NotAfter):
-			lines = append(lines, fmt.Sprintf("%s has expired (%s), so %s is not trusted; remove it and restart",
-				o.name, rfc(cert.NotAfter), o.what))
+			lines = append(lines, fmt.Sprintf("%s has expired (%s), so %s is not trusted; remove it and restart "+
+				advice.StoreFirst, o.name, rfc(cert.NotAfter), o.what))
 		case cert != nil:
 			c.Trusted = append(c.Trusted, cert)
 			if o.name == PreviousCertFile {
@@ -186,7 +188,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 				rfc(cert.NotAfter))
 			if o.name == PreviousCertFile {
 				line += "; remove " + PreviousCertFile + " once every certificate it issued has expired " +
-					"(certificate_lifetime after the promotion), and restart"
+					"(certificate_lifetime after the promotion), and restart " + advice.StoreFirst
 			}
 			lines = append(lines, line)
 		}
