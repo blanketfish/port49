@@ -2449,6 +2449,18 @@ data or argument, and an `unvalidated` record never carries it (decision 52 ruli
 when it was token-shaped or near-token-shaped (a 20+ character base62 run with a digit, an
 uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10).
 
+`purpose` is on a `mint` record, permit or deny, whose request gave one (`POST /v1/tokens`, `port49
+workload token --purpose`): the caller's own words for what the tokens are for. It is recorded and
+never consulted: no policy input, no metric label. It is read only once the caller is authenticated
+and the request decodes, so a request refused before then leaves none, and the revocation re-check's
+records after the mint do not carry it, as they carry no `sweep`. It is cleaned, never refused,
+because a label must not stop a job: one line of at most 200 bytes, cut between two characters and
+marked `…`, with each control, format and line-separator character as `?`. A purpose that holds a
+token, or a run near one as `session.username` judges it, is `«redacted»` whole, judged before the
+cut and with every control and non-ASCII character left out, so that none inside a token hides it. A
+URL's password and its credential parameters are `«redacted»` too. Any other secret in it cannot be
+recognized, and is logged.
+
 `session.privilege` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
 the request's header: the level the device asked at. `session.held_privilege` is the context's
 level when the request arrived, before any raise the request makes — the number `privilege_exceeded`
@@ -6786,7 +6798,11 @@ exchange used a version other than `current`, with when, lists inventory devices
 lists sources whose packets validated against nothing — separating a retired version, unknown
 material, an unadmitted source, a refused device, and traffic that is not TACACS+ at all (§10).
 A device on an old version that the inventory no longer holds is marked so, and one it has on `transport: tls`
-is marked `set to TLS in the inventory` (#132). `--list` prints only the
+is marked `set to TLS in the inventory` (#132). A record with a part of the name hidden may be from a device on TLS
+too (#135): while only such devices may have sent it, the version is shown as used by them, marked, and no login is
+asked for, since one over TLS uses no key. A device on TLS may also have been renamed and renumbered since, so such a
+record from an address no device has keeps its version in use while one may have sent it; `--list` then says that it
+can't name the device. `--list` prints only the
 devices whose version the log does not settle, one name a line, for a script that logs in to each once. Its note of
 the devices still on an old version counts those on TLS apart and says to check that they connect over TLS before the
 key is retired: one needs no new key once every port49d has loaded that inventory, but one set back to `tcp` needs a

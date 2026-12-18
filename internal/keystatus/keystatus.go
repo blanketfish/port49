@@ -47,7 +47,7 @@ type Options struct {
 	From, Now time.Time
 	// TLS is the inventory devices with no key to phase out. One may have used
 	// a key before, and may not have connected over TLS yet.
-	TLS []string
+	TLS []Device
 }
 
 // Row is one key version: the devices whose latest validated exchange used
@@ -86,6 +86,9 @@ type Report struct {
 	// those the inventory has on TLS, which OldTLS counts.
 	Old    []string
 	OldTLS int
+	// Unnamed is whether a version that is not current counts as in use by a
+	// device the log doesn't identify, where no login settles it.
+	Unnamed bool
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
 	Warnings []string
@@ -123,6 +126,9 @@ const (
 	identified = "logged by a device that was since removed, or renamed and given a new address"
 )
 
+// setToTLS marks a device whose transport in the inventory is tls.
+const setToTLS = "set to TLS in the inventory"
+
 type latest struct {
 	ref     string
 	version int
@@ -138,9 +144,15 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			byAddr[a] = d.Name
 		}
 	}
-	known := make([]logdevice.Device, len(devices))
-	for i, d := range devices {
-		known[i] = logdevice.Device{Name: d.Name, Addresses: d.Addresses}
+	// A device now on TLS may have sent an old record too.
+	var known []logdevice.Device
+	for _, d := range devices {
+		known = append(known, logdevice.Device{Name: d.Name, Addresses: d.Addresses})
+	}
+	tls := map[string]bool{}
+	for _, d := range opt.TLS {
+		known = append(known, logdevice.Device{Name: d.Name, Addresses: d.Addresses})
+		tls[d.Name] = true
 	}
 	finder := logdevice.New(known, recs)
 	last := map[string]latest{}
@@ -266,12 +278,13 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		held[d.Name] = true
 	}
 	rep.Marks = map[string]string{}
+	oldTLS := &names{}
 	for _, name := range slices.Sorted(maps.Keys(last)) {
 		use(name, last[name])
-		onTLS := slices.Contains(opt.TLS, name)
+		onTLS := tls[name]
 		switch {
 		case onTLS:
-			rep.Marks[name] = "set to TLS in the inventory"
+			rep.Marks[name] = setToTLS
 		// A name with a part hidden may be a device's that the inventory holds.
 		case !held[name] && !strings.Contains(name, platform.Redacted):
 			rep.Marks[name] = "not in the inventory"
@@ -280,7 +293,7 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		switch {
 		case rep.Rows[rows[verKey{l.ref, l.version}]].State == "current":
 		case onTLS:
-			rep.OldTLS++
+			oldTLS.add(name)
 		default:
 			rep.Old = append(rep.Old, name)
 		}
@@ -294,11 +307,11 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		records[why].add(record)
 		logins[why].add(login...)
 	}
-	// renamed is each device that may have sent a record of at under a name it
-	// has no more: one the inventory changed after it and that has used no key
+	// renamed is each of devices that may have sent a record of at under a name
+	// it has no more: one the inventory changed after it and that has used no key
 	// since, then one never seen under its own name. A device seen under its
 	// own name by then, and not changed since, was another one all along.
-	renamed := func(at time.Time) []string {
+	renamed := func(devices []Device, at time.Time) []string {
 		var changed, never []string
 		for _, d := range devices {
 			l, seen := last[d.Name]
@@ -316,25 +329,44 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			cmp.Compare(a.logged, b.logged))
 	}) {
 		u := unclear[k]
-		login := &names{}
+		// Of those that used no key since, a login settles the record only for
+		// one that still uses a key.
+		login, onTLS := &names{}, &names{}
 		for _, n := range u.among {
-			if !last[n].at.After(u.at) {
+			switch {
+			case last[n].at.After(u.at):
+			case tls[n]:
+				onTLS.add(n)
+			default:
 				login.add(n)
 			}
 		}
-		fits := len(login.list) > 0
+		from := u.among // the devices the version is shown as used by
+		if len(login.list) == 0 {
+			from = onTLS.list
+		}
+		fits := len(from) > 0
 		// Where another device may have sent it, each that may have been
 		// renamed since counts too. An unknown sender holds back no version
 		// that is current.
 		i, declared := rows[verKey{k.ref, k.version}]
-		unknown := k.logged != "" && !(declared && rep.Rows[i].State == "current")
+		current := declared && rep.Rows[i].State == "current"
+		unknown := k.logged != "" && !current
+		if fits && len(login.list) == 0 {
+			rep.Marks[strings.Join(from, " or ")] = setToTLS
+			if !current {
+				oldTLS.add(from...)
+			}
+		}
 		if unknown {
-			login.add(renamed(u.at)...)
+			login.add(renamed(devices, u.at)...)
 		}
 		if !fits {
-			if len(login.list) > 0 || unknown && len(devices) == 0 {
+			// No login is asked of a device on TLS, but it may be the sender.
+			if len(login.list) > 0 || unknown && (len(devices) == 0 || len(renamed(opt.TLS, u.at)) > 0) {
 				use(k.logged, latest{k.ref, k.version, u.at})
 				say(identified, k.logged, login.list)
+				rep.Unnamed = rep.Unnamed || len(login.list) == 0
 			}
 			continue // each device it may be from has used a key since
 		}
@@ -342,12 +374,13 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			maybe[n] = true
 		}
 		// One device's latest use, of this version, is not a second device.
-		l, seen := last[u.among[0]]
-		if len(u.among) > 1 || !seen || l.ref != k.ref || l.version != k.version {
-			use(strings.Join(u.among, " or "), latest{k.ref, k.version, u.at})
+		l, seen := last[from[0]]
+		if len(from) > 1 || !seen || l.ref != k.ref || l.version != k.version {
+			use(strings.Join(from, " or "), latest{k.ref, k.version, u.at})
 		}
 		say(u.why, strings.Join(u.among, " or "), login.list)
 	}
+	rep.OldTLS = len(oldTLS.list)
 	for _, why := range []string{alike, otherName, elsewhere, identified} {
 		if records[why] != nil {
 			rep.Unclear = append(rep.Unclear, Unclear{why, records[why].list, logins[why].list})
