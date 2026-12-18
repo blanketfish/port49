@@ -44,6 +44,24 @@ func TestCheckSaysWhatTheLoadSays(t *testing.T) {
 			}
 			return c, k
 		},
+		"no certificate in the certificate file": func(t *testing.T) (string, string) {
+			c, k := writePair(t)
+			if err := os.WriteFile(c, []byte("junk\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return c, k
+		},
+		"the key in the certificate file": func(t *testing.T) (string, string) {
+			_, k := writePair(t)
+			return k, k
+		},
+		"a certificate that does not parse": func(t *testing.T) (string, string) {
+			c, k := writePair(t)
+			if err := os.WriteFile(c, []byte("-----BEGIN CERTIFICATE-----\nanVuaw==\n-----END CERTIFICATE-----\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return c, k
+		},
 		"world-readable key": func(t *testing.T) (string, string) {
 			c, k := writePair(t)
 			if err := os.Chmod(k, 0o644); err != nil {
@@ -65,7 +83,10 @@ func TestCheckSaysWhatTheLoadSays(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cert, key := mk(t)
 			_, lerr := LoadX509KeyPair(cert, key)
-			cerr := CheckX509KeyPair(cert, key)
+			leaf, cerr := CheckX509KeyPair(cert, key)
+			if (leaf == nil) != (cerr != nil) {
+				t.Errorf("certificate %v with error %v", leaf, cerr)
+			}
 			if fmt.Sprint(lerr) != fmt.Sprint(cerr) {
 				t.Errorf("LoadX509KeyPair %v, CheckX509KeyPair %v", lerr, cerr)
 			}
@@ -85,7 +106,7 @@ func TestCheckSaysWhatTheLoadSays(t *testing.T) {
 func TestCheckX509KeyPairDoesNotMatchThePair(t *testing.T) {
 	cert, _ := writePair(t)
 	_, otherKey := writePair(t)
-	if err := CheckX509KeyPair(cert, otherKey); err != nil {
+	if _, err := CheckX509KeyPair(cert, otherKey); err != nil {
 		t.Fatalf("a mismatched pair is the start's to refuse: %v", err)
 	}
 	if _, err := LoadX509KeyPair(cert, otherKey); err == nil {

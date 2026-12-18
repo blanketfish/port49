@@ -7,12 +7,15 @@ package capability
 
 import (
 	"fmt"
+	"maps"
+	"net/netip"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/logdevice"
 	"github.com/blanketfish/port49/internal/platform"
 )
 
@@ -46,6 +49,8 @@ type Device struct {
 	// Quarantine is the first cause the device is quarantined for at the
 	// report's end, empty where it is admitted (spec §10).
 	Quarantine string `json:"quarantine,omitempty"`
+	// Addresses say whose a record is where the log hides a part of the name.
+	Addresses []netip.Addr `json:"-"`
 }
 
 // wire is the platform whose exec records d's are read as.
@@ -146,9 +151,15 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 	var rep Report
 	type ctxKey struct{ device, ctx string }
 	byDevice := map[string][]decision.Record{} // the inventory's devices only
-	for _, d := range devices {
-		byDevice[d.Name] = nil
+	known := make([]logdevice.Device, len(devices))
+	for i, d := range devices {
+		known[i] = logdevice.Device{Name: d.Name, Addresses: d.Addresses}
 	}
+	finder := logdevice.New(known, records)
+	unclear := map[string]map[string]int{} // a device → the devices a record may be from, itself included → such records
+	// authorized is looked up by the name as the log writes it: a device that
+	// reads the same has its own ctx_id, and an authorization is never missed.
+	logged := finder.Logged
 	authorized := map[ctxKey][]string{} // context → each authorized command, as text
 	for _, r := range records {
 		if r.Event == decision.EventAccountGap && r.Gap != nil {
@@ -164,7 +175,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		// it: a command straddling From was asked about, and cutting its
 		// request away would accuse a correctly configured device (spec §9).
 		if r.Event == decision.EventAuthorizeCommand && r.Device != nil && r.Session != nil && r.Request != nil {
-			k := ctxKey{r.Device.Name, r.Session.CtxID}
+			k := ctxKey{logged(r.Device.Name), r.Session.CtxID}
 			authorized[k] = append(authorized[k], text(r.Request.Vector))
 		}
 		if !opt.From.IsZero() && r.TS.Before(opt.From) {
@@ -179,8 +190,18 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		if r.Device == nil {
 			continue
 		}
-		if recs, ok := byDevice[r.Device.Name]; ok {
-			byDevice[r.Device.Name] = append(recs, r)
+		name, among, _ := finder.Find(r)
+		if len(among) == 1 && logged(among[0]) == r.Device.Name {
+			name, among = among[0], nil // the one device of the name, from another address
+		}
+		if name != "" {
+			byDevice[name] = append(byDevice[name], r)
+		}
+		for _, n := range among {
+			if unclear[n] == nil {
+				unclear[n] = map[string]int{}
+			}
+			unclear[n][strings.Join(among, " or ")]++
 		}
 	}
 	if !opt.From.IsZero() {
@@ -261,7 +282,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 				if cmd == "" {
 					continue
 				}
-				if !slices.ContainsFunc(authorized[ctxKey{d.Name, r.Session.CtxID}], func(a string) bool {
+				if !slices.ContainsFunc(authorized[ctxKey{logged(d.Name), r.Session.CtxID}], func(a string) bool {
 					return a != "" && strings.Contains(cmd, a)
 				}) {
 					_, vector, _ := platform.RedactRecord(opt.Redactor(d.Platform), r.AcctRecord.Raw, r.AcctRecord.Vector)
@@ -298,7 +319,11 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 			row.Notes = append(row.Notes, fmt.Sprintf("qualified: account_gap records overlapping this window say %d "+
 				"accounting records port49 received are not in the log, so a reconciliation finding is possible, not certain", n))
 		}
-		if row.Device.Quarantine == "" && !seen {
+		for _, among := range slices.Sorted(maps.Keys(unclear[d.Name])) {
+			row.Notes = append(row.Notes, fmt.Sprintf("records in the window from %s: %d. The log does not say which device "+
+				"sent them, so they are counted for none of these and nothing is inferred from them", among, unclear[d.Name][among]))
+		}
+		if row.Device.Quarantine == "" && !seen && len(unclear[d.Name]) == 0 {
 			note := "never seen: no TACACS+ record in the window, so nothing is inferred"
 			if unvalidated > 0 {
 				// It asked, and nothing it sent validated: a key mismatch

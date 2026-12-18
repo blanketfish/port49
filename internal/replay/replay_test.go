@@ -394,6 +394,38 @@ func TestARedactedBlobEventLeavesItsRecordsUnverifiable(t *testing.T) {
 	}
 }
 
+// A record whose device or platform name the log hid a part of replays: the platform is compared as the log writes
+// it, and session attributes that hold the name cannot be verified, which is not a divergence.
+func TestARecordWhoseDeviceNameIsHiddenReplays(t *testing.T) {
+	const dev, plat = "leaf 1 password Hunter2", "x password Hunter3"
+	for _, tc := range []struct {
+		attribute string
+		want      Status
+	}{{"priv-lvl=15", Agree}, {"home-directory*/home/{device}", Unverifiable}} {
+		b := engine.Blob{Bundle: "sha256:policy", Platform: plat, Normalize: engine.Normalize{PipeToken: "|"},
+			Privilege: "admin", Attributes: []string{tc.attribute},
+			Rules: []engine.Rule{{Verdict: engine.Permit, Rule: "show **", Role: "r"}}}
+		body, hash, err := engine.Encode(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		attrs, err := b.SessionAttributes(engine.Values{Principal: "user:a@example.com", Username: "a", Device: dev})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var log bytes.Buffer
+		sink := decision.NewJSONLines(&log)
+		sink.Emit(decision.Record{Event: decision.EventBlob, Blob: &decision.Blob{Hash: hash, Body: body}})
+		sink.Emit(decision.Record{Event: decision.EventAuthorizeSession, Verdict: decision.VerdictPermit,
+			Reason: b.SessionReason(), Principal: "user:a@example.com", Session: &decision.Session{Username: "a"},
+			Device: &decision.Device{Name: platform.HideSecrets(dev), Platform: platform.HideSecrets(plat)},
+			Reply:  &decision.Reply{Attributes: attrs}, Policy: &decision.Policy{Bundle: b.Bundle, Blob: hash}})
+		if res := replayAll(t, log.String()); len(res) != 1 || res[0].Status != tc.want {
+			t.Errorf("%s: %+v, want %s", tc.attribute, res, tc.want)
+		}
+	}
+}
+
 // A session answered with a projection's fail-closed reply replays to the
 // same reason and reply, and editing its reason to context_matched diverges;
 // so does the other way round, a context_matched session edited to

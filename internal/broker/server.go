@@ -14,7 +14,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
-	"github.com/blanketfish/port49/internal/printsafe"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // MaxConns caps the broker's open connections. Every agent holds one for its
@@ -297,7 +297,7 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 			why = fmt.Sprintf(" (it is an X.509 version %d certificate, which cannot say it is one)", c.Version)
 		}
 		return nil, fmt.Errorf("%s: %s is not a CA certificate%s; put the CA that issues the client certificates in this file",
-			path, printsafe.Line(c.Subject.String(), 200), why)
+			path, platform.Subject(c), why)
 	}
 	return anchors[0], nil
 }

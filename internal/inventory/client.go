@@ -99,7 +99,7 @@ func CheckClient(rawURL, caFile, certFile, keyFile string) error {
 	if _, err := checkClientInputs(rawURL, caFile); err != nil {
 		return clean(err)
 	}
-	if err := keyfile.CheckX509KeyPair(certFile, keyFile); err != nil {
+	if _, err := keyfile.CheckX509KeyPair(certFile, keyFile); err != nil {
 		return clean(fmt.Errorf("tls_cert_file %s, tls_key_file %s: %w", certFile, keyFile, err))
 	}
 	return nil

@@ -669,7 +669,7 @@ func TestCheckServicesSaysACapitalizedServiceWasEdited(t *testing.T) {
 // (review I4).
 func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
 	s11, _ := Set("1.1.0")
-	s13, _ := Set("1.3.0")
+	s13, _ := Set(DefaultSet) // the set the advice names: the newest, whose Junos adapter is 1.3.0's
 	for _, svc := range []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh", "xnm-ssh",
 		"web-management", "extension-service", "dhcp-local-server", "ftp", "service-deployment"} {
 		capture := []byte("set version 1\nset system services " + svc + "\n")
@@ -678,7 +678,7 @@ func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
 			t.Errorf("%s: %+v %v", svc, f, err)
 			continue
 		}
-		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to 1.3.0")
+		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to "+DefaultSet)
 		want := slices.Contains([]string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}, svc)
 		if offers && !strings.Contains(f[0].Says, "--write changes only the policy file: review and deploy the "+
 			"policy, because the device is covered only after that") {

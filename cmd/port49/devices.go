@@ -292,7 +292,15 @@ func (c checkRun) one(device, file string) int {
 		if platform.ShippedConfigCheck(check) {
 			// A set's check reads a method list or an authentication order:
 			// the line is echoed, redacted.
-			fmt.Fprintf(stdout, "CONFIG: %s:%d: %s: %s\n", file, f.Line, redact(f.Text), platform.PlainSays(check))
+			says := platform.PlainSays(check)
+			if f.Absent && !hasHostname(config) {
+				// The finding stands on a line the configuration lacks, and a capture with no hostname line may be
+				// partial: it may have left that line out. That comes first, so a partial capture is read as one. The
+				// line that opens the console is in the capture, so the finding still fails the run.
+				says = "The capture has no hostname line, so it may be partial and have left the enable password " +
+					"or secret out: capture the whole show running-config and check again. If it is the whole configuration, " + says
+			}
+			fmt.Fprintf(stdout, "CONFIG: %s:%d: %s: %s\n", file, f.Line, platform.EchoConfigLine(rules, f.Text), says)
 			continue
 		}
 		// A block's check may match any line, and the patterns are
@@ -315,6 +323,19 @@ func (c checkRun) one(device, file string) int {
 	if len(missing)+len(templateMissing) > 0 && !hasHostname(config) {
 		fmt.Fprintf(stdout, "note: the configuration has no hostname line, so it may be a partial capture (| section "+
 			"...), and a MISSING line may be in the part left out. Check the whole show running-config\n")
+	}
+	// A policy pinned to an older set silently lacks the checks a newer set added.
+	if sets := platform.Sets(); len(sets) > 0 {
+		if newest := sets[len(sets)-1]; newest != p.PlatformSet() {
+			older, _ := platform.Set(p.PlatformSet())
+			newer, _ := platform.Set(newest)
+			if slices.ContainsFunc(newer[d.Platform].ConfigChecks, func(c platform.ConfigCheck) bool {
+				return !slices.Contains(older[d.Platform].ConfigChecks, c)
+			}) {
+				fmt.Fprintf(stdout, "note: platform set %s is older than %s, which has config checks for %s that this set "+
+					"lacks: run port49 platform upgrade to see what moving the pin would change\n", p.PlatformSet(), newest, d.Platform)
+			}
+		}
 	}
 	// Half an adapter checks half: what it could not look for is said, so
 	// the summary line is not read as covering it.

@@ -82,6 +82,13 @@ func remove(t *testing.T, paths ...string) {
 	}
 }
 
+func overwrite(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // driftRows is one refusal each: the break, applied to a clean tree. The no-read test and the parity test
 // share it.
 var driftRows = []struct {
@@ -126,6 +133,18 @@ var driftRows = []struct {
 		})
 	}},
 	{"broker TLS key missing", func(t *testing.T, d *driftTree) { remove(t, d.b.TLSKeyFile) }},
+	{"broker certificate file with no certificate", func(t *testing.T, d *driftTree) {
+		overwrite(t, d.b.TLSCertFile, "junk\n")
+	}},
+	{"broker certificate that does not parse", func(t *testing.T, d *driftTree) {
+		overwrite(t, d.b.TLSCertFile, "-----BEGIN CERTIFICATE-----\nanVuaw==\n-----END CERTIFICATE-----\n")
+	}},
+	{"RFC 9887 certificate file with no certificate", func(t *testing.T, d *driftTree) {
+		overwrite(t, d.p.certFile, "junk\n")
+	}},
+	{"RFC 9887 certificate that does not parse", func(t *testing.T, d *driftTree) {
+		overwrite(t, d.p.certFile, "-----BEGIN CERTIFICATE-----\nanVuaw==\n-----END CERTIFICATE-----\n")
+	}},
 	{"client_ca_file missing", func(t *testing.T, d *driftTree) { remove(t, d.b.ClientCAFile) }},
 	{"RFC 9887 key missing", func(t *testing.T, d *driftTree) { remove(t, d.p.keyFile) }},
 	{"revocations file missing", func(t *testing.T, d *driftTree) {

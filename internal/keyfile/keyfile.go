@@ -14,6 +14,8 @@ package keyfile
 
 import (
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -181,20 +183,45 @@ func CheckSecret(path string) (int64, error) {
 }
 
 // CheckX509KeyPair is LoadX509KeyPair's refusals for the files, without reading the key: the
-// certificate is read (it is public), the key is checked by CheckSecret. It does not test that the two
-// match, which would need the key's bytes: that is the start's refusal alone.
-func CheckX509KeyPair(certFile, keyFile string) error {
+// certificate is read and parsed (it is public) and returned, the key is checked by CheckSecret. It does
+// not test that the two match, which would need the key's bytes: that is the start's refusal alone.
+func CheckX509KeyPair(certFile, keyFile string) (*x509.Certificate, error) {
+	var certPEM []byte
 	for attempt := 0; ; attempt++ {
-		if _, err := readCert(certFile); err != nil {
+		var err error
+		if certPEM, err = readCert(certFile); err != nil {
 			if attempt == 0 && errors.Is(err, fs.ErrNotExist) {
 				continue // as LoadX509KeyPair does
 			}
-			return err
+			return nil, err
 		}
 		break
 	}
-	_, err := CheckSecret(keyFile)
-	return err
+	if _, err := CheckSecret(keyFile); err != nil {
+		return nil, err
+	}
+	leaf, err := Leaf(certPEM)
+	if err != nil {
+		return nil, PairError(certFile, keyFile, err)
+	}
+	return leaf, nil
+}
+
+// Leaf is the server or client certificate in certPEM, its first CERTIFICATE block as tls.X509KeyPair takes
+// it, with that function's own error for a file holding none or one that does not parse.
+func Leaf(certPEM []byte) (*x509.Certificate, error) {
+	for rest := certPEM; ; {
+		var blk *pem.Block
+		if blk, rest = pem.Decode(rest); blk == nil {
+			break
+		}
+		if blk.Type == "CERTIFICATE" {
+			return x509.ParseCertificate(blk.Bytes)
+		}
+	}
+	// It judges the certificate input before the key, which is not given.
+	_, err := tls.X509KeyPair(certPEM, nil)
+	return nil, err
 }
 
 // ReadOwn reads a file port49 writes itself, or the operator holds for
