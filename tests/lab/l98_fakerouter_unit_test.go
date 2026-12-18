@@ -382,6 +382,9 @@ func (s *fakeSess) handle(line string) {
 		s.reply()
 	case t == "show running-config":
 		s.showConfig()
+	case (t == "configure terminal" || t == "configure") && !r.xe && s.level < 15:
+		// EOS refuses `configure` at the user prompt (L96 c-*; L98: break-glass over SSH with no AAA starts there too).
+		s.reply("% Invalid input")
 	case t == "configure terminal" || t == "configure":
 		s.mode = "config"
 		s.reply("Enter configuration commands, one per line.  End with CNTL/Z.")
@@ -600,6 +603,29 @@ func (s *fakeSess) config(line, t string) {
 		return
 	}
 	s.mode, s.block = "config", ""
+	if strings.HasPrefix(t, "no ") {
+		// `no X` takes X off (a line that starts with X, key and all, and the indented lines under it). The fake does not
+		// know which `no` forms a real router refuses: not measured.
+		target := strings.TrimPrefix(t, "no ")
+		var kept []string
+		dropping := false
+		for _, ln := range r.lines {
+			head := !strings.HasPrefix(ln, " ")
+			switch {
+			case head && (strings.TrimSpace(ln) == target || strings.HasPrefix(ln, target+" ")):
+				dropping = true
+				continue
+			case head:
+				dropping = false
+			case dropping:
+				continue
+			}
+			kept = append(kept, ln)
+		}
+		r.lines = kept
+		s.reply()
+		return
+	}
 	for _, p := range []string{"tacacs server ", "aaa group server tacacs+ ", "line con 0"} {
 		if strings.HasPrefix(t, p) {
 			s.mode, s.block = "block", t
@@ -732,6 +758,11 @@ func fakeStopEnvBeforeTheNote(t *testing.T, sel string) (*l98Env, *fakeRouter) {
 	t.Cleanup(func() {
 		l96Quiet, l98Settle, l98ConfigWait, l98ConsoleWindowAfter = oldQ, oldS, oldW, oldCW
 		l98WaitForAll, l98WaitForNext, l96ConsoleWake, l96SSHPromptWait, l98ConsoleLook = oldWA, oldWN, oldCS, oldSSH, oldLook
+	})
+	oldOwn, oldStep, oldEvery, oldWin, oldGap := l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap
+	l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = 10*time.Millisecond, 2*time.Second, 50*time.Millisecond, 2*time.Second, 10*time.Millisecond
+	t.Cleanup(func() {
+		l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = oldOwn, oldStep, oldEvery, oldWin, oldGap
 	})
 	r := newFakeRouter(t, v)
 	t.Cleanup(func() { v.l.removeStaged() })

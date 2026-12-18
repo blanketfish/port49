@@ -46,10 +46,12 @@ const (
 	l98LineWait = 90 * time.Second // one pasted line's answer
 	l98FirstRec = 5 * time.Minute  // how long A1 and D wait for port49 to answer the router (L88's 30 to 39 s window)
 	l98OneWrite = 5 * time.Minute  // cell F's single write
-	// l98RouterOwnWait is waited after port49d is restarted in B1 and A2: a router that tried port49d during the gap
-	// answers by itself for 30 to 39 s (L88) and would leave those cells with no record to prove the inventory.
-	l98RouterOwnWait = 45 * time.Second
 )
+
+// l98RouterOwnWait is waited after port49d is restarted in B1 and A2: a router that tried port49d during the gap
+// answers by itself for 30 to 39 s (L88) and would leave those cells with no record to prove the inventory. A test of the
+// harness shortens it; a real run never does.
+var l98RouterOwnWait = 45 * time.Second
 
 // l98GlobalInit is the once-per-run setup every platform needs (the repository root, the daemon config, the built binary and
 // its capability). A deploy runs it, but L98 reads files under root before its first deploy, so it runs first here, through
