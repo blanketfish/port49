@@ -700,6 +700,85 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 	}
 }
 
+// The console lines the references ship are the ones L96 measured: IOS XE's candidate B and EOS's EL, line for line
+// (l96CandidateLines is what the harness pushed). Nothing else of a candidate ships, and no file carries an enable
+// secret. Lists are defined before the console line uses them, and EOS says to set the secret before its console
+// lines, so a paste stopped partway does not leave a half-set console.
+func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
+	read := func(name string) (body string, top []string, block []string) {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		inLine := false
+		for _, ln := range strings.Split(string(b), "\n") {
+			t := strings.TrimRight(ln, " \t")
+			switch {
+			case t == "" || strings.HasPrefix(t, "!"):
+			case strings.HasPrefix(t, " "):
+				if inLine {
+					block = append(block, t)
+				}
+			default:
+				inLine = t == "line con 0"
+				top = append(top, t)
+			}
+		}
+		return string(b), top, block
+	}
+	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
+		_, top, block := read(name)
+		set, _ := l96CandidateLines("B")
+		inBlock := false
+		for _, l := range set {
+			switch {
+			case l == "line con 0":
+				inBlock = true
+			case l == "exit":
+				inBlock = false
+			case inBlock:
+				if !slices.Contains(block, l) {
+					t.Errorf("%s: the `line con 0` block lacks %q (measured as candidate B)", name, l)
+				}
+			default:
+				if !slices.Contains(top, l) {
+					t.Errorf("%s: lacks %q (measured as candidate B)", name, l)
+				}
+			}
+		}
+		// A list is defined before the line that uses it.
+		for _, l := range []string{"aaa authorization exec CONSOLE local", "aaa authorization commands 15 CONSOLE local"} {
+			if slices.Index(top, l) < 0 || slices.Index(top, l) > slices.Index(top, "line con 0") {
+				t.Errorf("%s: %q must come before `line con 0`", name, l)
+			}
+		}
+	}
+	for _, name := range []string{"arista_eos.cfg", "arista_eos-tls.cfg"} {
+		body, top, _ := read(name)
+		set, _ := l96CandidateLines("EL")
+		first := len(body)
+		for _, l := range set {
+			if !slices.Contains(top, l) {
+				t.Errorf("%s: lacks %q (measured as candidate EL)", name, l)
+			}
+			if i := strings.Index(body, "\n"+l+"\n"); i >= 0 && i < first {
+				first = i
+			}
+		}
+		if i := strings.Index(body, "SET THE SWITCH'S ENABLE SECRET FIRST"); name == "arista_eos.cfg" && (i < 0 || i > first) {
+			t.Errorf("%s: the enable-secret warning must come before the console lines", name)
+		}
+		if name == "arista_eos-tls.cfg" && !strings.Contains(body, "Set the switch's own enable secret first") {
+			t.Errorf("%s: no enable-secret warning", name)
+		}
+		for _, l := range top {
+			if strings.HasPrefix(l, "enable ") || strings.Contains(l, "serial-console") {
+				t.Errorf("%s: %q does not belong in a reference (a secret, or a candidate EL does not use)", name, l)
+			}
+		}
+	}
+}
+
 func TestL96EnableLineForms(t *testing.T) {
 	for _, p := range []string{"eos", "ceos436", "iosxe", "iosxe1718"} {
 		if l96EnableLine(p, "new+A") != l96EnableLine(p, "new") || l96EnableLine(p, "new+B") != l96EnableLine(p, "new") {
