@@ -7,11 +7,13 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/policy"
@@ -136,6 +138,45 @@ func TestAFirstInventoryWithTheSameDevicesIsTakenAndSaid(t *testing.T) {
 	rig.receive(rig.doc(t, 1, sitePolicy, 0, atSite("room", 1, 20)...))
 	if rig.r.onFile || rig.r.seq != 1 || !strings.Contains(rig.out.String(), "port49-inventory has the same devices as the inventory_file") {
 		t.Fatalf("%s", rig.out.String())
+	}
+}
+
+// Otherwise the move would be a way around the ticket: remove a device with it, and add it under another name afterwards.
+func TestTheFirstInventoryRemembersRemovedDevicesAndFreedAddresses(t *testing.T) {
+	for _, role := range []config.Role{config.RoleDaemon, config.RoleBroker} {
+		rig := movedRig(t, role)
+		proc := procOf(rig.r.cfg)
+		rig.r.baseline = filepath.Join(safeDir(t), "baseline.json")
+		// One that was removed while the file was still in use.
+		rig.r.removed = []bundle.RemovedDevice{{BaselineDevice: bundle.BaselineDevice{Name: "earlier"}, At: rig.now}}
+		devices := atSite("room", 1, 19)
+		devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.0.7.1")}
+		rig.receive(rig.doc(t, 1, sitePolicy, 0, devices...))
+		if rig.r.onFile {
+			t.Fatalf("%s still uses the old file: %s", proc, rig.out.String())
+		}
+		kept, ok, err := readBaseline(rig.r.baseline)
+		if err != nil || !ok {
+			t.Fatalf("%s kept no baseline: %v", proc, err)
+		}
+		var removed, freed []string
+		for _, d := range kept.Removed {
+			removed = append(removed, d.Name)
+		}
+		for _, f := range kept.Freed {
+			freed = append(freed, f.Device+" "+f.Address.String())
+		}
+		slices.Sort(removed)
+		slices.Sort(freed)
+		if !slices.Equal(removed, []string{"earlier", "sw20"}) || !slices.Equal(freed, []string{"sw1 10.0.0.1", "sw20 10.0.0.20"}) {
+			t.Fatalf("%s kept removed %v, freed %v", proc, removed, freed)
+		}
+		renamed := atSite("room", 20, 20)[0]
+		renamed.Name = "other"
+		rig.receive(rig.doc(t, 2, sitePolicy, 0, append(devices, renamed)...))
+		if n := testutil.ToFloat64(rig.m.InventoryChanges.WithLabelValues("address_reused")); n != 1 {
+			t.Errorf("%s: %v tickets for a new name at sw20's old address: %s", proc, n, rig.out.String())
+		}
 	}
 }
 
