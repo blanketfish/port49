@@ -89,8 +89,7 @@ To take port49 off an IOS XE router, follow
 [Take port49 off the router](../../docs/site/admin/devices/cisco-ios-xe.md#take-port49-off-the-router).
 
 The steps and the order of the lines were measured over plain TCP only (L98), on IOS XE 17.13.01a and 17.18.02 and on vEOS-lab
-4.31.2F, with one port49d that was restarted to load each change of the inventory. On 17.18.02 the file went in line by line, and
-not in one go.
+4.31.2F, with one port49d that was restarted to load each change of the inventory.
 
 ## Lines the lab never ran
 

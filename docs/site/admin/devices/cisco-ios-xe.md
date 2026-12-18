@@ -116,7 +116,7 @@ no aaa authorization exec CONSOLE local
 
 Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped ([L97-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md)).
 
-The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), [L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)). On 17.18.02 the file went in line by line, and not in one go. The lab had one port49d and restarted it to load each change of the inventory.
+The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), [L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md)). The lab had one port49d and restarted it to load each change of the inventory.
 
 ## Take port49 off the router
 
