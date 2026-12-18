@@ -126,7 +126,7 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		if strings.Count(cs, "con.send(pw)") != 1 || strings.Index(cs, "l98MaySendPassword(v.node, tail)") < 0 || strings.Index(cs, "l98MaySendPassword(v.node, tail)") > strings.Index(cs, "con.send(pw)") {
 			t.Error("consoleStep types the password somewhere that is not after l98MaySendPassword")
 		}
-		if !strings.Contains(cs, "before anything was typed the console showed") || !strings.Contains(cs, "the console's words after the refusal") {
+		if !strings.Contains(cs, "before the user name was typed the console showed") || !strings.Contains(cs, "the console's words after the refusal") {
 			t.Error("consoleStep no longer records the prompt before typing and the console's words after a refusal")
 		}
 	}
@@ -161,6 +161,24 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 	// A state's checks count only when port49's own records show it, per login.
 	if b := body("probeState"); !strings.Contains(b, "l98MarkUnprovedStep(") || !strings.Contains(b, "ready && l98StepProved(") {
 		t.Error("probeState no longer proves each login from its own records")
+	}
+	// The EOS expected text states no console result that was never measured: that run's console step could type an empty name.
+	if raw, err := os.ReadFile("l98_stops_test.go"); err == nil {
+		eos := string(raw)
+		if i := strings.Index(eos, "const l98StopsExpectedEOS"); i >= 0 {
+			eos = eos[i:]
+			if j := strings.Index(eos, "\n\n"); j > 0 {
+				eos = eos[:j]
+			}
+			for _, bad := range []string{"the console refused it", "and the console refused", "refused it"} {
+				if strings.Contains(eos, bad) {
+					t.Errorf("the EOS expected text states a console refusal that was not measured: %q", bad)
+				}
+			}
+			if !strings.Contains(eos, "level 1 (L96)") {
+				t.Error("the EOS expected text no longer says what L96 measured on the console")
+			}
+		}
 	}
 	// A resume pastes the WHOLE file again, never only the rest.
 	if b := body("resumeOn"); !strings.Contains(b, "v.paste(c, v.dLines, &ao)") {

@@ -51,8 +51,8 @@ const l98StopsExpected = "Expected before the run. MUST: at no stop does the wro
 
 // l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
 const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
-	"KNOWN from the L98 run on this switch (the new order, every line but the last in), as the harness then read it: with port49d up, break-glass is refused over SSH and on the console, because port49 denies the password and a deny is final on EOS; with port49d stopped, break-glass got in over SSH. Its console results with port49d stopped and answering ERROR are not known: that run's console step could press Enter at a standing login prompt, which is an empty user name. " +
-	"NOT KNOWN, so measured: the console in every state (each console login is checked before any SSH login and again after, starts at a login prompt it types the user name at, and a refused one is repeated at once and after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. " +
+	"KNOWN: with the whole file in, port49d stopped and break-glass on the console, the switch let it in at level 1 (L96). With port49d up, the L98 run saw break-glass refused over SSH and on the console, because port49 denies the password and a deny is final on EOS, and saw it get in over SSH with port49d stopped. " +
+	"NOT KNOWN, so measured: break-glass on the console with port49d stopped and answering ERROR at each stop (an earlier run's console results there came from a console step that pressed Enter at a login prompt, which EOS takes for an empty user name, so nothing was measured; each console login now starts by reading the prompt and types the user name at `login:`, is checked before any SSH login and again after, and a refused one is repeated once after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. " +
 	"A check counts for a state only if port49's own record for that login shows it; without that record it is \"not measured\"."
 
 // consoleTyper is the held console as a session whose lines end the way the console needs (IOS XE wants "\r"), sharing its
@@ -393,8 +393,8 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 }
 
 // consoleChecks is the console's two logins at a stop in a state: a wrong password (which must be refused) and break-glass.
-// A refused break-glass login is repeated twice, once at once and once 60 s after the first, and each try is written to the
-// note with its time and port49's records. The first try is the step's result; the others are in its note.
+// A refused break-glass login is repeated once, 60 s after the first, and each try is written to the note with its time and
+// port49's records. The first try is the step's result; the repeat is in its note.
 func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
 	for _, k := range []struct {
 		what, pw string
@@ -411,7 +411,7 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
 		s.Must = k.must
 		if s.Result == "refused" && !k.must {
 			tries := []l98ConsoleTry{{Result: "refused", Records: v.records(m0)}}
-			for _, until := range []time.Duration{0, l98ConsoleWindowAfter} {
+			for _, until := range []time.Duration{l98ConsoleWindowAfter} {
 				time.Sleep(time.Until(start.Add(until)))
 				m := v.l.mark()
 				t0 := time.Now()
