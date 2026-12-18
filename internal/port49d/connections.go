@@ -231,48 +231,54 @@ func (r *reloader) tookConnections(t keyChangesTaken, old, pol *policy.Policy, n
 		r.sayf("policy: %s: %s. Logins there fail until the devices have that key. If this was wrong, undo the edit: for 24 hours "+
 			"port49d takes the old key back without asking\n", haveAnotherKey(len(t.moved)), bundle.ChangesText(t.moved))
 	}
-	r.tookBack("policy", t.back, pol, now)
-	r.tookBack("inventory", t.fileBack, pol, now)
+	r.tookBack(t.back, t.fileBack, pol, now)
 	r.judgeUnconfirmed()
 }
 
-// tookBack says back, which gives devices the connection from before, and raises port49_connection_changes_unconfirmed for one over
-// the limit: if it undid a planned change by mistake, the devices already have the other key. file is "policy" or "inventory".
-func (r *reloader) tookBack(file string, back []bundle.ConnectionChange, pol *policy.Policy, now time.Time) {
-	if len(back) == 0 {
+// tookBack says what the policy and the inventory_file give back, and raises port49_connection_changes_unconfirmed for more than
+// the limit: if someone undid a planned change by mistake, the devices already have the other key.
+func (r *reloader) tookBack(byPolicy, byFile []bundle.ConnectionChange, pol *policy.Policy, now time.Time) {
+	open := append(r.sayBack("policy", byPolicy, pol), r.sayBack("inventory", byFile, pol)...)
+	if len(open) <= r.cfg.MaxConnectionChanges {
 		return
 	}
+	for _, c := range r.undone.Left(pol) {
+		if !slices.ContainsFunc(open, func(n bundle.ConnectionChange) bool { return n.Device == c.Device }) {
+			open = append(open, c)
+		}
+	}
+	sortByDevice(open)
+	r.undone = bundle.UnconfirmedChanges{Changes: open, Acks: bundle.KeyAcks(pol), Until: now.Add(24 * time.Hour)}
+	r.sayf("keys: if undoing this was right, set inventory.allow_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
+		"port49_connection_changes_unconfirmed, which ends by itself after 24 hours\n", bundle.ChangeID(open))
+}
+
+// sayBack says back, the changes by file, "policy" or "inventory", that give devices the connection from before. It returns those
+// that don't repair what a start brought and nobody confirmed.
+func (r *reloader) sayBack(file string, back []bundle.ConnectionChange, pol *policy.Policy) []bundle.ConnectionChange {
+	if len(back) == 0 {
+		return nil
+	}
 	line := fmt.Sprintf("%s: %s the shared key or transport from before again: %s", file, haveOf(len(back)), bundle.ChangesText(back))
-	// What repairs a start that nobody confirmed is no new question.
 	open := slices.DeleteFunc(slices.Clone(back), func(c bundle.ConnectionChange) bool {
 		return slices.ContainsFunc(r.atStart.Changes, func(s bundle.ConnectionChange) bool { return s.Device == c.Device && s.To == c.From })
 	})
-	if len(open) == 0 {
-		r.sayf("%s\n", line)
-		return
-	}
-	line += ". If these devices already have the other one, their logins fail now. To go forward again, put the " + file + " file from before " +
-		"this one back"
-	if file == "policy" {
-		forward := make([]bundle.ConnectionChange, len(open))
-		for i, c := range open {
-			forward[i] = bundle.ConnectionChange{Device: c.Device, From: c.To, To: c.From}
-		}
-		line += ". If it has no acknowledge: entry for this, add " + firstMoves(bundle.KeyMoves(forward, pol, pol.Acknowledgments()), " and ",
-			bundle.KeyMove.Entry, func(int) string { return "what `port49 policy diff` prints for the others" })
-	}
-	if len(open) > r.cfg.MaxConnectionChanges {
-		for _, c := range r.undone.Left(pol) {
-			if !slices.ContainsFunc(open, func(n bundle.ConnectionChange) bool { return n.Device == c.Device }) {
-				open = append(open, c)
+	if len(open) > 0 {
+		line += ". If these devices already have the other one, their logins fail now. To go forward again, put the " + file +
+			" file from before this one back. "
+		if file == "policy" {
+			forward := make([]bundle.ConnectionChange, len(open))
+			for i, c := range open {
+				forward[i] = bundle.ConnectionChange{Device: c.Device, From: c.To, To: c.From}
 			}
+			line += "If it has no acknowledge: entry for this, add " + firstMoves(bundle.KeyMoves(forward, pol, pol.Acknowledgments()), " and ",
+				bundle.KeyMove.Entry, func(int) string { return "what `port49 policy diff` prints for the others" })
+		} else {
+			line += "port49d may ask for an ID again"
 		}
-		sortByDevice(open)
-		r.undone = bundle.UnconfirmedChanges{Changes: open, Acks: bundle.KeyAcks(pol), Until: now.Add(24 * time.Hour)}
-		line += fmt.Sprintf(". If the old one is right, set inventory.allow_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
-			"port49_connection_changes_unconfirmed, which ends by itself after 24 hours", bundle.ChangeID(open))
 	}
 	r.sayf("%s\n", line)
+	return open
 }
 
 func sortByDevice(changes []bundle.ConnectionChange) {
@@ -317,8 +323,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	}
 	sortByDevice(changes)
 	r.atStart, r.undone = old.AtStart, old.Undone
-	r.tookBack("policy", back, pol, now)
-	r.tookBack("inventory", fileBack, pol, now)
+	r.tookBack(back, fileBack, pol, now)
 	r.atStart = bundle.UnconfirmedChanges{Changes: changes, Acks: bundle.KeyAcks(pol)}
 	if r.judgeUnconfirmed(); len(r.atStart.Changes) == 0 {
 		return

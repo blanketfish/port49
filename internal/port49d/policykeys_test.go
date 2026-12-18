@@ -534,3 +534,31 @@ func TestARenamedSiteWithTheWrongKeyIsThePolicys(t *testing.T) {
 		t.Errorf("at a start: gauge %v: %s", unconfirmed(next), next.out.String())
 	}
 }
+
+// Both files are undone in one reload. Each has its line, and one ID covers both.
+func TestAnUndoOfBothFilesAsksForOneID(t *testing.T) {
+	rig := splitRig(t, sitePolicy, 8)
+	rig.r.cfg.MaxConnectionChanges = 100
+	room, moved := siteFile(atSite("room", 1, 8)...), siteFile(append(atSite("core", 1, 4), atSite("room", 5, 8)...)...)
+	rig.writeInventory(t, moved)
+	rig.pollTwice()
+	rig.write(t, roomToCore())
+	rig.pollTwice()
+	rig.write(t, sitePolicy)
+	rig.writeInventory(t, room)
+	mark := len(rig.out.String())
+	rig.sighupWith(t, "max_connection_changes: 3")
+	out := rig.out.String()[mark:]
+	if rig.keyOf("sw1") != "k" || rig.keyOf("sw5") != "k" || unconfirmed(rig) != 8 {
+		t.Fatalf("gauge %v: %s", unconfirmed(rig), out)
+	}
+	inOrder(t, out, "policy: 4 devices have", "add {key_from: k, key_to: core, devices: 4,", "inventory: 4 devices have", "may ask for an ID again",
+		"keys: if undoing this was right, set inventory.allow_changes: ")
+	if n := strings.Count(out, "set inventory.allow_changes: "); n != 1 {
+		t.Fatalf("%d IDs: %s", n, out)
+	}
+	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	if unconfirmed(rig) != 0 {
+		t.Fatalf("the ID did not end the alert: %s", rig.out.String())
+	}
+}
