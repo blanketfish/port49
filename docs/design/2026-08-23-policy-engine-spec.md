@@ -9921,7 +9921,9 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   attestation_roots_file`, whose self-signed certificates are the roots and whose others are
   intermediates (`VerifyOptions.Intermediates`), so a firmware whose attestation hierarchy has an
   intermediate under a newer Yubico root verifies once the operator lists both (the chain depth
-  per firmware is *provisional on L60*); each slot attestation's signature by f9 (checked
+  per firmware is *provisional on L60*; port49 ships Yubico's roots and the PIV intermediates under
+  its newer root at `/usr/share/port49/yubico-piv-attestation-roots.pem`, decision 63 ruling 2); each slot
+  attestation's signature by f9 (checked
   directly, since some f9 certificates carry no basic constraints: go-piv v2.6.0
   `piv/key.go:241-247` documents and works around it); the touch attestation's key is the signing
   key and its touch policy byte is `0x02` (always; OID 1.3.6.1.4.1.41482.3.8); the session
@@ -12215,7 +12217,7 @@ measured. (5) The refusals that named a server command's home (`port49 keys diag
 init-enrollments` and `export`) are removed too, under the same pre-beta rule of no deprecation shims: `port49`
 prints its usage for them.
 
-**63. Broker start: a writable state_dir** (docs fix list item 38-39; Ryan, 2026-12-07). Ruling 1: `port49-broker`
+**63. Broker start: a writable state_dir, and shipped attestation roots** (docs fix list item 38-39; Ryan, 2026-12-07). Ruling 1: `port49-broker`
 refuses to start, and `port49-broker check-config` refuses, a `broker.state_dir` its own process cannot write. Right
 after the config loads, with the owner check and before the metrics listener, the inventory cold start (which can
 wait on a service that is down and would hide this line), preflight and etcd, it creates a probe file there (`.port49-broker-write-check-*`, mode
@@ -12231,7 +12233,38 @@ error, the error and a pointer to the disk and the mount. It names no secret. Th
 serves both, as `check-config` runs the start's own checks as the service user. `port49d` has no such check: its
 broker's directory was made by `init-revocations` as port49d's user, and refusing port49d's start would stop TACACS+
 for every device over a fault that touches revocation writes alone; an inventory `state_dir` persist failure is
-already said and counted (`port49_inventory_persist_failed`). Ruling 2: Part A (shipped attestation roots), PR 2.
+already said and counted (`port49_inventory_persist_failed`).
+
+Ruling 2: **the packages, the image and the chart ship Yubico's PIV attestation roots, and every shipped broker config
+names them**, so an admin call works on a fresh install with a YubiKey. The file is
+`packaging/yubico/yubico-piv-attestation-roots.pem` in the repository and
+`/usr/share/port49/yubico-piv-attestation-roots.pem` in the `port49-server` deb and rpm (root-owned, 0644, in a 0755
+directory), in the image (the same, set explicitly so a builder's umask cannot make the broker's file check refuse it),
+and, as `share/port49/yubico-piv-attestation-roots.pem`, in the server tarball. It holds seven certificates, fetched
+over HTTPS from `developers.yubico.com/PKI/` (`yubico-piv-ca-1.pem`, `yubico-ca-1.pem` and the PIV part of
+`yubico-intermediate.pem`): the two roots ("Yubico PIV Root CA Serial 263751", for firmware before 5.7.4, and "Yubico
+Attestation Root 1", for 5.7.4 and later) and the five intermediates between Root 1 and the PIV attestation
+certificates (the two directly under Root 1, and those whose subject says "PIV Attestation"). Nothing from the FIDO,
+OpenPGP, SD or YubiHSM branches ships. Only the self-signed certificates are trusted (`pivattest.ParseAnchors`); an
+intermediate in the file adds no trust of its own. **Yubico publishes no fingerprints**, and the PKI directory page
+itself returns 404, so the pins rest on HTTPS to `developers.yubico.com`, on Yubico's description at
+`/PIV/Introduction/PIV_attestation.html`, and on each intermediate verifying under a root already pinned. Every
+certificate is pinned by SHA-256 in `internal/pivattest/yubicoroots_test.go`, which also requires the file's
+`# SHA-256:` comments to match. `go run ./tests/ci/cmd/yubicoroots check` (`make yubico-roots-check`) fetches the
+files named in the file's `# Source:` comments (HTTPS to `developers.yubico.com` only), keeps the PIV set, and exits 1
+when it differs, naming each new certificate; a certificate it cannot place is reported, never dropped; a fetch error
+exits 2. `release.yml`'s `check` job runs it, so a changed set or an unreachable Yubico fails the release, and
+`yubico-roots-update` rewrites the file and still exits 1 until a person has compared each new certificate and edited
+the pinned list (RELEASING.md). The shipped `port49-broker.yaml` files and the chart use the `broker.identity` form
+(`humans: [{type: x509, trust_anchor_file: ...}]` with `per_login_mfa.hardware_key_touch.attestation_roots_file`)
+instead of the `client_ca_file` shorthand, because the two are refused together; the shorthand resolves to the same
+single x509 anchor, so who can sign in does not change (a test loads each shipped config both ways and compares
+them). The chart always renders it: `broker.attestationRootsConfigMap`, when set, replaces the image's file with the
+operator's own (Yubico's certificates plus theirs). There is no built-in default path: an unset key still means no
+roots. An unreadable file still never refuses the start. A broker with a policy subject that holds an admin-level
+right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
+later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
+verify, until L60 cell (c) closes (decision 45 ruling 12 stays provisional on L60).
 
 ---
 
