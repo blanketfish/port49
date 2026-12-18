@@ -62,7 +62,7 @@ Recompute each such threshold when you change the setting it follows.
 | The issuing CA expires within 90 days | `port49_issuing_ca_expiring` | ticket | none | Ninety days is a CA rollover's lead time; a CA already at 0 is the page above, not this ticket. |
 | A key version that devices still present nears its `retire_after`: the first step of an alarm whose severity rises as the date approaches | `port49_key_retirement_within_7d` | ticket | none | A week is a change window; the series carry no device identity, the log names the devices. |
 | The same key version within a day of its `retire_after`, or past it: the alarm's last step | `port49_key_retirement_within_1d` | page | none | A day is the last working shift; a version past retire_after with devices on it is refusing them now. |
-| An admin call refused its hardware-key touch proof: `port49_admin_touch_total{outcome="refused"}` | `port49_admin_touch_refused` | page | none | Someone holds an admin credential without the touch; no benign cause repeats. |
+| An admin call refused its hardware-key touch proof: `port49_admin_touch_total{outcome="refused"}` | `port49_admin_touch_refused` | page | none | Someone may hold an admin credential without the security key, so one is enough to ask about. A prompt that expired or a call made with a bearer token counts too; `admin.why` in the `admin_touch` record says which. |
 | A policy in force with users whose grants port49 cannot express exactly on a device platform, so their sessions there may run only the commands port49 could express: `port49_policy_fail_closed_compositions` > 0 | `port49_policy_fail_closed_compositions` | ticket | none | A standing condition of the policy, not an incident; a ticket the author sees. |
 | A policy file on disk that is refused or will not settle: `port49_policy_file_refused == 1` | `port49_policy_file_refused` | ticket | 5m | An edit in progress is refused for seconds; five minutes is a file that stayed wrong. |
 | A policy swap or grant expiry that has not yet reached every live login context: 1 from the change until its settle pass | `port49_policy_refresh_pending` | ticket | 2m | A pass takes seconds; two minutes is a stuck settle pass. |
@@ -109,7 +109,7 @@ Recompute each such threshold when you change the setting it follows.
 | A directory server down: `port49_directory_server_up == 0` for a while | `port49_directory_server_down` | ticket | 10m | Ten minutes: one server down is a degraded pool, not an outage. |
 | Group names that two directory groups share: `port49_directory_group_names_ambiguous > 0` | `port49_directory_group_names_ambiguous` | ticket | 5m | A gauge over the last hour; the grants naming those groups are not given. |
 | The broker's password enrollment store lost or never reached: `port49_directory_enrollment_store_ok == 0 or absent()` | `port49_directory_enrollment_store_lost` | page | 2m | The gauge is absent until the store first answers, and a broker that has never reached it is the case to catch. `port49_directory_password_configured` is 1 only on a broker with the verifier, so a broker without one never matches the absent arm. |
-| An accounting spool dropping records | `port49_accounting_spool_drops` | page | none | Accounting records are an audit trail; no drop is acceptable. |
+| An accounting spool dropping records | `port49_accounting_spool_drops` | page | none | Accounting records are an audit trail; no drop is acceptable. The `stage` label says what it cost: `offer_refused` was answered `ERROR`, so the device may send the record again; `drain_unparseable` and `drain_set_aside` were answered `SUCCESS` and are missing from the log. |
 | Decision log writes refused: the log must be complete, never sampled | `port49_decision_log_write_failures` | page | none | The log is the audit trail; a refused write counts per attempt. |
 | An inventory sync that failed: the service retains the previous bundle and alarms | `port49_inventory_sync_failing` | ticket | 10m | Syncs repeat; ten minutes is several failed ones. |
 | An inventory sync that was refused: the service keeps the last good snapshot and alarms | `port49_inventory_sync_refused` | ticket | 5m | A refused sync is a bad source document; five minutes is not a race with its fix. |
@@ -230,8 +230,8 @@ file until it holds the key you intend.
 
 #### Policy, mint and admin calls
 
-**Do this:** for `port49_admin_touch_refused` (a stolen token or a broken key) and
-`port49_per_login_mfa_refused` (a run of MFA proofs did not verify), read the `admin_touch` or
+**Do this:** for `port49_admin_touch_refused` (an admin command failed its security-key check) and
+`port49_per_login_mfa_refused` (several MFA checks failed), read the `admin_touch` or
 `per_login_mfa` records for the principal and ask the person; revoke if it was not them. For a policy ticket,
 `port49 policy test` names the users whose sessions are limited this way, and a refused policy file means an older policy
 is still serving: fix the file or its directory's mode.
@@ -271,8 +271,8 @@ Don't skip re-issuing the revocations a restore lost.
 
 #### Directory and password sign-in
 
-**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every live
-session is denied `context_stale`. For a lost enrollment store, restore the file or run
+**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every
+session port49 could not check is denied `context_stale`. For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
@@ -299,7 +299,8 @@ treat `foreign` as a port49 bug before you check the device's local accounts
 #### Inventory
 
 **Do this:** read the inventory service's log. The fleet keeps authenticating on the snapshot in force, and
-no login is refused because of it. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
+no login is refused because of it. The exception is a port49d that has no snapshot yet
+(`port49_inventory_snapshot_age_seconds` is NaN): it does not serve devices until it gets one. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
 For the page `port49_inventory_address_moved`, an address left one device and landed on another in a single
