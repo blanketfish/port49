@@ -149,6 +149,11 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 To read only your network devices, tag them and set `filter.tags`.
 
+**Virtual machines aren't read.** A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
+reaches port49 ([#144](https://github.com/blanketfish/port49/issues/144)). List it in a second source of `type: file`.
+Do the same for a device that reaches port49 from an address your source doesn't hold, such as one behind NAT, and keep
+that device out of the synced source with a filter: one name in two sources stops the sync.
+
 **To match on something of your own,** make a custom field on devices in NetBox or Nautobot (text, number or
 true/false), then add its key to `map`. A `map` replaces the built-in one. It must have `platform`, and `site` and
 `role` too if your policy uses them:
