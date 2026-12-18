@@ -38,7 +38,7 @@ _intro: |
   port49d check-config: 1 refusal, 3 not checked; a start would fail: fix each refusal above
   ```
 
-  A clean tree ends `0 refusals, N not checked; the offline checks pass`. A `warning:` line is a fault the start goes on with, such as an expired server certificate, in the words the start uses; with warnings and no refusal the total ends `0 refusals, 1 warning, N not checked; a start would go on: read each warning above`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
+  A clean tree ends `0 refusals, N not checked; the offline checks pass`. A `warning:` line is a fault the start goes on with, such as an expired certificate, an empty inventory or an unknown platform, in the words the start uses; with warnings and no refusal the total ends `0 refusals, 1 warning, N not checked; a start would go on: read each warning above`. The exit code is 0 with no refusal, 1 with any, and 2 for a usage error. A warning or a "not checked" line never changes it: 0 says the offline checks pass, and the "not checked" lines say what is left.
 
   Run as root, the check refuses and prints the `sudo -u` line to run instead, because the owner and group of each file are judged by who runs it. Pass `--as-root` for a port49d that runs as root.
 

@@ -182,6 +182,41 @@ func warnedNoPolicy(t *testing.T, inventory string) (path, start, check string) 
 	return path, out.String(), chk.String()
 }
 
+func TestAnEmptyInventoryIsAWarning(t *testing.T) {
+	d := newDriftTree(t)
+	path := d.setInventory(t, "devices: []\n")
+	wantWarning(t, d, regexp.MustCompile(`inventory_file `+regexp.QuoteMeta(path)+` lists no devices, so port49d refuses `+
+		`every device that connects\. Add your devices to it`))
+
+	path, start, check := warnedNoPolicy(t, "devices: []\n")
+	line := "inventory_file " + path + " lists no devices, so port49d refuses every device that connects. Add your devices " +
+		"to it, then restart port49d"
+	if !strings.Contains(start, "port49d: "+line+"\n") || !strings.Contains(check, "warning: "+line+"\n") {
+		t.Errorf("with no policy, want %s\nstart:\n%s\ncheck:\n%s", line, start, check)
+	}
+
+	// port49-broker serves no device, and an inventory service's bundle is not a file to edit.
+	for _, c := range []struct {
+		cfg  config.Config
+		from string
+		want string
+	}{
+		{config.Config{Role: config.RoleBroker}, "inventory_file /i.yaml",
+			"inventory_file /i.yaml lists no devices, so this broker can issue no login. Add your devices to it"},
+		{config.Config{InventoryService: &config.InventoryServiceConfig{}}, "the inventory service's bundle 3",
+			"the inventory service's bundle 3 lists no devices, so port49d refuses every device that connects. Check the " +
+				"source port49-inventory reads"},
+	} {
+		if got := configWarnings(c.cfg, nil, c.from); len(got) != 1 || got[0] != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+	// An inventory not read yet is not an empty one.
+	if got := configWarnings(config.Config{}, nil, ""); len(got) != 0 {
+		t.Errorf("an inventory not read: %q", got)
+	}
+}
+
 func TestAnUnknownPlatformIsAWarning(t *testing.T) {
 	const known = "arista_eos, cisco_iosxe, cisco_nxos, juniper_junos"
 	const inventory = "devices:\n  - {name: leaf1, platform: arista, addresses: [127.0.0.1]}\n" +

@@ -6941,6 +6941,7 @@ row here before the code.
 | the `tls_listener` server certificate is expired | devices that check it refuse the listener |
 | every CA certificate in `tls_listener.client_ca_file` is expired | every device's certificate is refused; one old CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
+| the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
 | the inventory has a platform port49 has no adapter for, with a policy or without | its devices may be refused (§8, "Unknown platforms"); one line per platform with its count, the one near name if there is one, and no device's name |
 | `per_login_mfa.idp_mfa` is set and the policy has no `per_login_mfa` at any level | nobody is asked for a second factor (§5.1.5) |
 

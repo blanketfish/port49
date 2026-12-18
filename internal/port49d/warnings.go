@@ -22,6 +22,21 @@ import (
 // for one not read yet.
 func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string) []string {
 	var out []string
+	if inventoryFrom != "" && len(cfg.Inventory.Devices) == 0 {
+		w := inventoryFrom + " lists no devices, so port49d refuses every device that connects. "
+		if cfg.Role == config.RoleBroker {
+			w = inventoryFrom + " lists no devices, so this broker can issue no login. "
+		}
+		switch {
+		case cfg.InventoryService != nil:
+			w += "Check the source port49-inventory reads"
+		case cfg.Policy == nil && cfg.Role == config.RoleDaemon:
+			w += "Add your devices to it, then restart port49d" // with a policy the file is watched
+		default:
+			w += "Add your devices to it"
+		}
+		out = append(out, w)
+	}
 	if b := cfg.Broker; b != nil && b.Identity != nil && b.Identity.PerLoginMFA != nil && b.Identity.PerLoginMFA.IdPMFA &&
 		pol != nil && !pol.AsksMFA() {
 		out = append(out, "broker.identity.per_login_mfa.idp_mfa is set, but the policy asks nobody for a second factor "+
