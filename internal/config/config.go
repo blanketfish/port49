@@ -787,6 +787,20 @@ func ReadRegular(path string, max int64) ([]byte, error) {
 	return raw, nil
 }
 
+// ReadConfigFile is ReadRegular for a server's own config file, its error saying that this is the file and
+// what to do.
+func ReadConfigFile(path string) ([]byte, error) {
+	raw, err := ReadRegular(path, MaxConfigSize)
+	switch {
+	case err == nil:
+		return raw, nil
+	case errors.Is(err, fs.ErrPermission):
+		return nil, fmt.Errorf("the config file cannot be read: %w; the user this runs as (uid %d) needs read access "+
+			"to it and to the directories above it", err, os.Geteuid())
+	}
+	return nil, fmt.Errorf("the config file cannot be read: %w; check the path, or name another with --config", err)
+}
+
 // Load reads port49d.yaml, under the daemon's role.
 func Load(path string) (Config, error) { return LoadWith(path, RoleDaemon, secretref.New()) }
 
@@ -804,7 +818,7 @@ func LoadWith(path string, role Role, res *secretref.Resolver) (Config, error) {
 func LoadBroker(path string) (Config, error) { return LoadWith(path, RoleBroker, secretref.New()) }
 
 func load(path string, role Role, res *secretref.Resolver) (Config, error) {
-	raw, err := ReadRegular(path, MaxConfigSize)
+	raw, err := ReadConfigFile(path)
 	if err != nil {
 		return Config{}, err
 	}
@@ -850,15 +864,16 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	hasPolicy := f.Broker != nil || f.Policy != nil
 	switch svc := f.InventoryOpts.Service; {
 	case svc != nil && c.InventoryFile != "":
-		return Config{}, fmt.Errorf("config: name inventory_file or inventory.service, not both: two inventory " +
-			"sources would be the disagreement the bundle exists to prevent (spec §10)")
+		return Config{}, fmt.Errorf("config: name inventory_file or inventory.service, not both: the two could " +
+			"list different devices, so remove the one you do not use")
 	case svc == nil && c.InventoryFile == "":
-		return Config{}, fmt.Errorf("config: inventory_file or inventory.service is required")
+		return Config{}, fmt.Errorf("config: inventory_file or inventory.service is required: it is the list of " +
+			"your devices; set inventory_file to a YAML file that lists them, or inventory.service to use port49-inventory")
 	case svc != nil:
 		if !hasPolicy {
-			return Config{}, fmt.Errorf("config: inventory.service needs a policy (broker.policy_file or " +
-				"policy.file): port49d applies the service's inventory against the policy it admits from (spec §13, " +
-				"decision 29)")
+			return Config{}, fmt.Errorf("config: inventory.service needs a policy: the inventory service sends " +
+				"devices, and the policy says which key each one uses; set policy.file, or broker.policy_file with a " +
+				"broker: block")
 		}
 		if c.InventoryService, err = checkService(*svc); err != nil {
 			return Config{}, err
@@ -917,7 +932,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 
 	if role == RoleBroker && f.Broker == nil {
 		return Config{}, errors.New("config: broker: is required in port49-broker.yaml: its listener, TLS files, " +
-			"policy_file and state_dir (plan 7e, Ruling 2)")
+			"policy_file and state_dir")
 	}
 	if f.Broker != nil {
 		if c.Broker, err = checkBroker(c, *f.Broker, role); err != nil {
@@ -967,13 +982,13 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 	if role == RoleDaemon && c.Stores.Session.Backend == BackendEtcd && c.Lab != nil && len(c.Lab.SeedTokens) > 0 {
 		return Config{}, errors.New("config: lab.seed_tokens: lab seed tokens are minted by port49-broker on etcd; " +
-			"move lab.seed_tokens and lab.seed_token_file into port49-broker.yaml (plan 7e)")
+			"move lab.seed_tokens and lab.seed_token_file into port49-broker.yaml")
 	}
 
 	switch {
 	case f.Keys != nil && c.Policy != nil: // `keys: {}` too (pre-flight M10)
-		return Config{}, fmt.Errorf("config: keys: is the policy file's when port49d has a policy (spec §10; "+
-			"decision 53 ruling 3): move the block into %s and remove it here", c.Policy.File)
+		return Config{}, fmt.Errorf("config: keys: belongs in the policy file when port49d has a policy: move the "+
+			"block into %s and remove it here", c.Policy.File)
 	case role == RoleDaemon && c.Policy == nil:
 		if err := resolveKeys(&c, raw); err != nil {
 			return Config{}, err
@@ -986,9 +1001,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	// and context in the store would be sealed under an all-zero AES-256 key,
 	// with no error and no panic.
 	if f.Encryption.Current.SecretRef == "" {
-		return Config{}, fmt.Errorf("config: encryption.current is required: it is the key every token, receipt " +
-			"and context is sealed under at rest (design §8); name an id and the secret_ref holding " +
-			"its 32 bytes")
+		return Config{}, fmt.Errorf("config: encryption.current is required: port49 encrypts every token and " +
+			"session it stores with this key; set an id, and a secret_ref naming a file that holds exactly 32 bytes")
 	}
 	for _, k := range []struct {
 		what string
@@ -1026,6 +1040,10 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		// exported it. That is the difference between editing a secret and
 		// editing a systemd file at 3am.
 		size, err := c.resolveInto(fmt.Sprintf("%s.secret_ref (id %q)", k.what, k.ref.ID), k.ref.SecretRef)
+		if errors.Is(err, fs.ErrNotExist) {
+			return Config{}, fmt.Errorf("%w; restore this key file, because a new key cannot read what port49 has "+
+				"already stored; only on a first install, create it as the install guide shows", err)
+		}
 		if err != nil {
 			return Config{}, err
 		}
@@ -1034,12 +1052,10 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			// A 33- or 34-byte key with no newline passes here and is the start's to refuse. An env:
 			// reference (size -1) is not looked up.
 			if size >= 0 && (size < 32 || size > 34) {
-				return Config{}, fmt.Errorf("config: %s (id %q): the secret %s names must be exactly 32 bytes for "+
-					"AES-256, got %d", k.what, k.ref.ID, k.ref.SecretRef, size)
+				return Config{}, wrongKeySize(k.what, k.ref, size)
 			}
 		} else if s := c.secrets[k.ref.SecretRef].Bytes(); len(s) != 32 {
-			return Config{}, fmt.Errorf("config: %s (id %q): the secret %s names must be exactly 32 bytes for "+
-				"AES-256, got %d", k.what, k.ref.ID, k.ref.SecretRef, len(s))
+			return Config{}, wrongKeySize(k.what, k.ref, int64(len(s)))
 		}
 	}
 	// The id is what a sealed record is labelled with, so two keys under one id
@@ -1096,7 +1112,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	// are read once, here, and a device none admits refuses the start.
 	for _, g := range inv.KeyGroups {
 		if _, ok := c.Keys[g.KeyRef]; !ok {
-			return Config{}, fmt.Errorf("config: key group references key_ref %q which is not in keys", g.KeyRef)
+			return Config{}, fmt.Errorf("config: a key_groups entry in %s names key_ref %q, which keys: does not "+
+				"define: add that key under keys:, or correct the name", c.InventoryFile, g.KeyRef)
 		}
 	}
 	for _, d := range inv.Devices {
@@ -1110,7 +1127,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		}
 		if d.KeyRef != "" {
 			if _, ok := c.Keys[d.KeyRef]; !ok {
-				return Config{}, fmt.Errorf("config: device %q pins key_ref %q which is not in keys", d.Name, d.KeyRef)
+				return Config{}, fmt.Errorf("config: device %q in %s names key_ref %q, which keys: does not define: "+
+					"add that key under keys:, or correct the name", d.Name, c.InventoryFile, d.KeyRef)
 			}
 		}
 	}
@@ -1148,11 +1166,19 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			}
 		}
 		if !resolved {
-			return Config{}, fmt.Errorf("inventory: device %q matches no key group", d.Name)
+			return Config{}, fmt.Errorf("inventory: device %q matches no key group, so port49d has no shared key for "+
+				"it: add a key_groups entry in %s that covers its address, or give the device a key_ref", d.Name,
+				c.InventoryFile)
 		}
 	}
 	c.Inventory, c.Admission = inv, trie
 	return c, nil
+}
+
+// wrongKeySize refuses an encryption key that is not 32 bytes, at the config key what.
+func wrongKeySize(what string, ref encKeyYAML, size int64) error {
+	return fmt.Errorf("config: %s (id %q): %s holds %d bytes, and the key must be exactly 32 bytes; check that it names "+
+		"the right secret and that the whole key was copied", what, ref.ID, ref.SecretRef, size)
 }
 
 // daemonDefaults fills what port49d alone has: the TACACS+ listener, the
@@ -1265,7 +1291,8 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 		fi, err := os.Stat(b.StateDir)
 		if err != nil || !fi.IsDir() {
 			return nil, fmt.Errorf("config: broker.state_dir %s must be a directory that exists: port49-broker keeps "+
-				"its verified CRLs there; create it, owned by port49-broker's user, mode 0700", b.StateDir)
+				"its revocations and its certificate authority key there. If the broker has run here before, mount the "+
+				"volume that holds it; on a first install, create it, owned by port49-broker's user, mode 0700", b.StateDir)
 		}
 		// Fenced as broker.revocations_file is (ownRevocationsFile): what
 		// the broker keeps there is its own, so no other user may write the
@@ -1316,9 +1343,10 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	x509 := b.ClientCAFile != "" || b.WorkloadCAFile != ""
 	switch {
 	case b.CertificateStatus == nil && x509:
-		return nil, fmt.Errorf("config: broker.certificate_status is required with any x509 verifier " +
-			"(broker.client_ca_file, or x509 under broker.identity): name the CRLs or OCSP responder that say " +
-			"whether a client certificate is revoked, or set certificate_status: {disabled: true} to check none (spec §5.1.4)")
+		return nil, fmt.Errorf("config: broker.certificate_status is required when people or workloads sign " +
+			"in with certificates (broker.client_ca_file, or type x509 under broker.identity): set crls or ocsp, which " +
+			"say whether a certificate was revoked. {disabled: true} checks neither, so a certificate your CA revoked " +
+			"keeps working until you also run `port49 revoke --cert`; use it only for a trial")
 	case b.CertificateStatus != nil && !x509:
 		return nil, errors.New("config: broker.certificate_status: no x509 verifier is configured, so no client " +
 			"certificate is checked; remove it")
@@ -1389,7 +1417,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 func brokerRefusals(f fileConfig) error {
 	for _, c := range brokerRefusalTable(f) {
 		if c.set {
-			return fmt.Errorf("config: %s is not port49-broker.yaml's: %s (plan 7e)", c.key, c.why)
+			return fmt.Errorf("config: %s does not belong in port49-broker.yaml, so remove it: %s", c.key, c.why)
 		}
 	}
 	return nil
@@ -1432,7 +1460,7 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"platforms", len(f.Platforms) > 0, "session services are port49d's"},
 		{"policy:", f.Policy != nil, "port49-broker's policy is broker.policy_file"},
 		{"broker.revocations_file", f.Broker != nil && f.Broker.RevocationsFile != "",
-			"on etcd the store keeps the marks (decision 36); remove it"},
+			"on etcd the store keeps the revocations"},
 		{"stores.directory.etcd.daemon", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
 			(f.Stores.Directory.Etcd.Daemon != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
 		{"stores.session.etcd.daemon", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
@@ -1862,7 +1890,7 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(f); err != nil && err != io.EOF {
-		return fmt.Errorf("%w; check the key spelling against the port49d.yaml schema", decodeFault(err))
+		return fmt.Errorf("%w; %s", decodeFault(err), yamlfault.Fix(err))
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)
@@ -1936,14 +1964,13 @@ func decodeChecked(raw []byte, role Role, path string) (fileConfig, error) {
 		// Each is port49-broker.yaml's, and would be ignored here.
 		if f.Broker != nil && f.Broker.StateDir != "" {
 			return f, errors.New("config: broker.state_dir is port49-broker.yaml's: the in-process broker " +
-				"keeps its CRLs beside broker.revocations_file; remove it (plan 7e)")
+				"keeps its CRLs beside broker.revocations_file; remove it")
 		}
 	}
 
 	if f.ReceiptTTL != 0 {
 		return f, fmt.Errorf("config: receipt_ttl was replaced by receipt_idle_ttl (default 15m) " +
-			"and receipt_max_age (default 2h) when the receipt became a sliding window (spec §13, decision 15); " +
-			"remove the key and set those")
+			"and receipt_max_age (default 2h): remove receipt_ttl, and set those two if their defaults do not suit you")
 	}
 	return f, nil
 }
@@ -1966,7 +1993,7 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 	out := StoreConfig{Backend: or(s.Backend, BackendMemory), PacketDeadline: orD(s.PacketDeadline, 2*time.Second)}
 	if out.PacketDeadline < 100*time.Millisecond || out.PacketDeadline > 2*time.Second {
 		return StoreConfig{}, fmt.Errorf(at+".packet_deadline %v: must be 100ms to 2s, so a device hears port49's "+
-			"answer before its own TACACS+ timeout, which is about 3s on Junos (spec §15, L13)", out.PacketDeadline)
+			"answer before its own TACACS+ timeout, which is about 3s on Junos", out.PacketDeadline)
 	}
 	switch out.Backend {
 	case BackendMemory:
@@ -1994,8 +2021,8 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.Opaque != "" || u.User != nil ||
 			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 			return StoreConfig{}, fmt.Errorf(at+".etcd.endpoints[%d] must be https://host:port, with no user "+
-				"information, path, query or fragment: port49d authenticates to etcd by client certificate "+
-				"(decision 35)", i)
+				"information, path, query or fragment: port49 signs in to etcd with a client certificate, "+
+				"which needs TLS", i)
 		}
 	}
 	e.Prefix = or(e.Prefix, "/port49/")
@@ -2034,7 +2061,7 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 		// its administrator, past every role (Ruling T11-a).
 		if certCN(id.id.CertFile) == "root" {
 			return StoreConfig{}, fmt.Errorf("%s.cert_file: its CN is \"root\", etcd's administrator, which "+
-				"bypasses every role: give the component a certificate of its own (decision 35)", id.name)
+				"bypasses every role: give the component a certificate of its own", id.name)
 		}
 	}
 	switch e.Roles = or(e.Roles, RolesEnforced); e.Roles {
@@ -2081,12 +2108,11 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 	// (Ruling 5).
 	if c := e.ContextCacheSet; c != nil {
 		if c.TTL == 0 {
-			return StoreConfig{}, errors.New(at + ".etcd.context_cache.ttl is not set: the cache's ttl is explicit " +
-				"configuration (design §12); set it, or remove " + at + ".etcd.context_cache for no cache")
+			return StoreConfig{}, errors.New(at + ".etcd.context_cache.ttl is not set, and the cache has no " +
+				"default: set it to 100ms to 1m0s, or remove " + at + ".etcd.context_cache for no cache")
 		}
 		if c.TTL < 100*time.Millisecond || c.TTL > time.Minute {
-			return StoreConfig{}, fmt.Errorf(at+".etcd.context_cache.ttl %v: must be 100ms to 1m0s (\"seconds, not "+
-				"minutes\": design §12)", c.TTL)
+			return StoreConfig{}, fmt.Errorf(at+".etcd.context_cache.ttl %v: must be 100ms to 1m0s", c.TTL)
 		}
 		e.ContextCache = *c
 	}
@@ -2137,16 +2163,16 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 	switch role {
 	case RoleBroker:
 		if e.Broker == nil {
-			return StoreConfig{}, errors.New(at + ".etcd.broker is missing: port49-broker authenticates to etcd as " +
-				"itself (decision 35)")
+			return StoreConfig{}, errors.New(at + ".etcd.broker is missing: port49-broker signs in to etcd as a user of " +
+				"its own; set cert_file and key_file there to that user's certificate and key")
 		}
 		if e.Daemon != (EtcdIdentity{}) {
 			return StoreConfig{}, errors.New(at + ".etcd.daemon: the daemon's identity is port49d's alone; remove " +
-				"it from port49-broker.yaml (plan 7e)")
+				"it from port49-broker.yaml")
 		}
 		if s.Etcd.HealthSet != nil {
 			return StoreConfig{}, errors.New(at + ".etcd.health is port49d's: port49-broker never closes a listener " +
-				"on the store (design §12); remove it from port49-broker.yaml")
+				"on the store; remove it from port49-broker.yaml")
 		}
 		if s.Etcd.ContextCacheSet != nil {
 			return StoreConfig{}, errors.New(at + ".etcd.context_cache is port49d's: port49-broker serves no device; " +
@@ -2154,21 +2180,21 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 		}
 	default:
 		if hasBroker {
-			return StoreConfig{}, errors.New(at + ".backend: etcd runs the broker as its own process (plan 7e): " +
+			return StoreConfig{}, errors.New(at + ".backend: etcd runs the broker as its own process: " +
 				"move the broker: block, with " + at + ".etcd.broker, into port49-broker.yaml and start port49-broker; " +
 				"name the policy port49d admits from under policy: (file, watch_interval)")
 		}
 		if !hasPolicy {
-			return StoreConfig{}, errors.New(at + ".backend etcd needs the policy port49d admits from: name it " +
-				"under policy: (file, watch_interval) (plan 7e)")
+			return StoreConfig{}, errors.New(at + ".backend etcd needs a policy: it says which devices port49d serves " +
+				"and with which keys; set policy.file to the same policy file port49-broker uses")
 		}
 		if e.Broker != nil {
 			return StoreConfig{}, errors.New(at + ".etcd.broker: the broker's identity is port49-broker's alone; " +
-				"remove it from port49d.yaml (plan 7e)")
+				"remove it from port49d.yaml")
 		}
 		if e.Daemon == (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.daemon is missing: port49d authenticates to etcd as " +
-				"itself (decision 35)")
+			return StoreConfig{}, errors.New(at + ".etcd.daemon is missing: port49d signs in to etcd as a user of its " +
+				"own; set cert_file and key_file there to that user's certificate and key")
 		}
 		// The checks are port49d's, so the bound is too: the broker cannot
 		// set health and loads with any call_timeout.
@@ -2229,7 +2255,7 @@ func readableFile(name, path string) error {
 var removedSecretKeys = map[string]string{
 	"secret_env":   "secret_ref (write secret_ref: env:NAME)",
 	"password_env": "password_secret_ref (write password_secret_ref: env:NAME)",
-	"key_refs":     "the policy's keys: block (decision 53 ruling 3)",
+	"key_refs":     "the policy file's keys: block",
 }
 
 // RemovedKeys is the names of removedSecretKeys, sorted: the docs lint (tests/ci) keeps every
@@ -2350,14 +2376,14 @@ func moveEnableUsernames(c *Config, overrides map[string]PlatformConfig) error {
 		if v == "" {
 			continue
 		}
-		moved := fmt.Sprintf("platforms.%s.enable_username moved to the policy file in plan 5: write it under "+
+		moved := fmt.Sprintf("platforms.%s.enable_username moved to the policy file: write it under "+
 			"`platforms: {%s: {enable_username: ...}}` there, where `port49 policy test` reads it as port49d does",
 			name, name)
 		if v == platform.EnableEnab {
 			// Told only to move it, the operator would learn on the second
 			// try that the policy file refuses it too (task 8 review minor 1).
-			return fmt.Errorf("config: %s; enab is refused there too until a tests/lab/results/ note shows a "+
-				"device sending it (spec §7, L3), so delete the line", moved)
+			return fmt.Errorf("config: %s; enab is refused there too, because port49 has seen no device send it, so "+
+				"delete the line", moved)
 		}
 		if v != platform.EnablePrincipal {
 			return fmt.Errorf("config: %s", moved)
@@ -2500,8 +2526,8 @@ func removedAdminSocket(raw []byte) error {
 	top := doc.Content[0]
 	for i := 0; i+1 < len(top.Content); i += 2 {
 		if k := top.Content[i]; k.Kind == yaml.ScalarNode && k.Value == "admin_socket" {
-			return fmt.Errorf("line %d: admin_socket was removed: admin operations go over the broker API with a "+
-				"security key press (spec §5.1.6); delete the key", k.Line)
+			return fmt.Errorf("line %d: admin_socket was removed: admin commands such as `port49 revoke` now go to "+
+				"the broker and need a security key press; delete the line", k.Line)
 		}
 	}
 	return nil

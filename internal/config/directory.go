@@ -193,7 +193,7 @@ func checkDirectory(y directoryYAML, getenv func(string) string, x509Human bool)
 		d.Nested = directory.Nested(y.NestedGroups)
 	case "":
 		return nil, fmt.Errorf("config: %snested_groups is required: in_chain (Active Directory), recursive (port49 "+
-			"walks member) or direct (the groups are flat); design §10", p)
+			"walks member) or direct (the groups are flat)", p)
 	default:
 		return nil, fmt.Errorf("config: %snested_groups %q: in_chain, recursive or direct", p, y.NestedGroups)
 	}
@@ -314,7 +314,7 @@ func checkMapping(m mappingYAML) (directory.Mapping, error) {
 	repointed := kind.Strong() && m.Attribute != "" && m.Attribute != kind.DefaultAttribute()
 	if repointed && !m.AllowWeak {
 		return directory.Mapping{}, fmt.Errorf("config: %sattribute %s: repointing %s makes it as strong as %s; set "+
-			"allow_weak: true and list the issuers it is pinned to (design §7)", p, m.Attribute, kind, m.Attribute)
+			"allow_weak: true and list the issuers it is pinned to", p, m.Attribute, kind, m.Attribute)
 	}
 	for i, iss := range m.Issuers {
 		if _, err := ldap.ParseDN(iss); err != nil || !strings.Contains(iss, "=") || !directory.ValidPin(iss) {
@@ -324,16 +324,16 @@ func checkMapping(m mappingYAML) (directory.Mapping, error) {
 	}
 	if repointed && len(out.Issuers) == 0 {
 		return directory.Mapping{}, fmt.Errorf("config: %sissuers: a repointed strong mapping is pinned to its "+
-			"issuers; list at least one (design §7)", p)
+			"issuers; list at least one", p)
 	}
 	if !kind.Strong() {
 		if !m.AllowWeak {
 			return directory.Mapping{}, fmt.Errorf("config: %skind %s is a weak mapping: set allow_weak: true and list "+
-				"the issuers it is pinned to (design §7)", p, kind)
+				"the issuers it is pinned to", p, kind)
 		}
 		if len(out.Issuers) == 0 {
 			return directory.Mapping{}, fmt.Errorf("config: %sissuers: a weak mapping is pinned to its issuers; list "+
-				"at least one (design §7)", p)
+				"at least one", p)
 		}
 	}
 	return out, nil
@@ -371,8 +371,7 @@ func checkWorkloadMapping(d oidc.WorkloadDirectory, trustDomains []string, userF
 	const p = "broker.identity.machines[].directory."
 	switch {
 	case directory.MappingKind(d.Kind) != directory.MapSPIFFEID:
-		return nil, fmt.Errorf("config: %skind %q: spiffe_id, the one kind a workload's mapping takes (spec §13 "+
-			"decision 41)", p, d.Kind)
+		return nil, fmt.Errorf("config: %skind %q: set it to spiffe_id, the one kind a workload's mapping takes", p, d.Kind)
 	case d.Attribute == "":
 		return nil, fmt.Errorf("config: %sattribute is required: no schema has one for a SPIFFE ID; name the "+
 			"attribute your directory administrators reserve for it", p)
@@ -380,10 +379,9 @@ func checkWorkloadMapping(d oidc.WorkloadDirectory, trustDomains []string, userF
 		return nil, fmt.Errorf("config: %sattribute %q: not an attribute descriptor", p, d.Attribute)
 	case !d.AllowWeak:
 		return nil, fmt.Errorf("config: %s: spiffe_id is a weak mapping: set allow_weak: true and list the issuers "+
-			"it is pinned to (design §7)", strings.TrimSuffix(p, "."))
+			"it is pinned to", strings.TrimSuffix(p, "."))
 	case len(d.Issuers) == 0:
-		return nil, fmt.Errorf("config: %sissuers: a weak mapping is pinned to its issuers; list at least one "+
-			"(design §7)", p)
+		return nil, fmt.Errorf("config: %sissuers: a weak mapping is pinned to its issuers; list at least one", p)
 	}
 	for i, iss := range d.Issuers {
 		if _, err := ldap.ParseDN(iss); err != nil || !strings.Contains(iss, "=") || !directory.ValidPin(iss) {

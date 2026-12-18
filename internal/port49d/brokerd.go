@@ -29,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
 	"github.com/blanketfish/port49/internal/store"
@@ -499,7 +500,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	m := metrics.New(reg)
 	mln, err := net.Listen("tcp", cfg.MetricsListen)
 	if err != nil {
-		return fmt.Errorf("metrics listener on %s: %w", cfg.MetricsListen, err)
+		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)
 	}
 	defer mln.Close()
 	// /readyz is the broker's own (broker.ReadyStarting until it serves),
@@ -806,7 +807,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 
 	bln, err := net.Listen("tcp", brokerSrv.Addr)
 	if err != nil {
-		return fmt.Errorf("broker listener on %s: %w", brokerSrv.Addr, err)
+		return listenfault.Refused(procOf(cfg), "broker.listen", brokerSrv.Addr, err)
 	}
 	// Capped as port49d's broker listener is (pre-flight F1; decision 32).
 	// It accepts nothing until Serve's first Accept, so every mark the load

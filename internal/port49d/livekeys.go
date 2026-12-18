@@ -141,15 +141,16 @@ func (k *liveKeys) versions(pol *policy.Policy, all bool, visit func(at, text st
 				// Before anything is read: a policy writer must not choose which of
 				// the host's secrets becomes a device key (decision 53 ruling 12).
 				// An env: name is not printed: a secret pasted where one goes parses as one.
-				if fault(fmt.Errorf("%s %s is outside key_secret_refs (%s): a policy names only the "+
-					"secrets port49d.yaml allows it (decision 53 ruling 12)", at, r.ForRefusal(), k.allow)) {
+				if fault(fmt.Errorf("%s %s is outside key_secret_refs (%s), the only places "+
+					"port49d.yaml lets a policy take device keys from; move the key to one of them", at, r.ForRefusal(),
+					k.allow)) {
 					return refs, errs
 				}
 				continue
 			}
 			if was, ok := k.seen[ref][v.Version]; ok && was != text {
 				if fault(fmt.Errorf("keys.%s version %d names secret_ref %s, but port49d has held %s for %s "+
-					"version %d since it started; a version's reference never changes (spec §10), so add a new version "+
+					"version %d since it started; a version's reference never changes, so add a new version "+
 					"instead", ref, v.Version, text, was, ref, v.Version)) {
 					return refs, errs
 				}

@@ -67,9 +67,9 @@ func TestDirectoryRefusals(t *testing.T) {
 		want string
 	}{
 		{"no nested_groups", func(d *directoryYAML) { d.NestedGroups = "" },
-			"broker.directory.nested_groups is required: in_chain (Active Directory), recursive (port49 walks member) or direct (the groups are flat); design §10"},
+			"broker.directory.nested_groups is required: in_chain (Active Directory), recursive (port49 walks member) or direct (the groups are flat)"},
 		{"a weak mapping without opt-in", func(d *directoryYAML) { d.CertificateMapping = mappingYAML{Kind: "san_email"} },
-			"broker.directory.certificate_mapping.kind san_email is a weak mapping: set allow_weak: true and list the issuers it is pinned to (design §7)"},
+			"broker.directory.certificate_mapping.kind san_email is a weak mapping: set allow_weak: true and list the issuers it is pinned to"},
 		{"a weak mapping with no issuers", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "san_upn", AllowWeak: true}
 		}, "certificate_mapping.issuers"},
@@ -99,7 +99,7 @@ func TestDirectoryRefusals(t *testing.T) {
 		{"a strong kind repointed without opt-in", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "sid", Attribute: "description"}
 		}, "broker.directory.certificate_mapping.attribute description: repointing sid makes it as strong as description; " +
-			"set allow_weak: true and list the issuers it is pinned to (design §7)"},
+			"set allow_weak: true and list the issuers it is pinned to"},
 		{"a strong kind repointed with opt-in and no issuers", func(d *directoryYAML) {
 			d.CertificateMapping = mappingYAML{Kind: "issuer_serial", Attribute: "description", AllowWeak: true}
 		}, "certificate_mapping.issuers"},

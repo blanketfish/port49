@@ -642,7 +642,7 @@ func TestEncryptionKeyIsRequiredAnd32Bytes(t *testing.T) {
 	if err == nil {
 		t.Fatal("a non-32-byte key must be refused")
 	}
-	for _, want := range []string{`"v2"`, "32 bytes", "got 9"} {
+	for _, want := range []string{`"v2"`, "exactly 32 bytes", "holds 9 bytes"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("a short key must be refused by name and length: the error must contain %q, got %v", want, err)
 		}
@@ -1478,7 +1478,7 @@ func TestAPrintedConfigCarriesNoSecret(t *testing.T) {
 // ResolveSecret names the key the caller reads, not a fixed one.
 func TestResolveSecretNamesTheCallersKey(t *testing.T) {
 	_, err := Config{}.ResolveSecret("keys.k.current.secret_ref", "env:T_RESOLVE_SECRET_UNSET")
-	if err == nil || !strings.Contains(err.Error(), "keys.k.current.secret_ref the environment variable it names is not set") ||
+	if err == nil || !strings.Contains(err.Error(), "keys.k.current.secret_ref names an environment variable that is not set") ||
 		strings.Contains(err.Error(), "T_RESOLVE_SECRET_UNSET") || strings.Contains(err.Error(), "bind") {
 		t.Fatalf("%v", err)
 	}
@@ -1512,13 +1512,13 @@ func TestKeysBesideAPolicyIsRefused(t *testing.T) {
 	} {
 		raw := withPolicy(base) + keys
 		_, err := loadDaemonRole(t, raw)
-		if err == nil || !strings.Contains(err.Error(), "keys: is the policy file's") {
+		if err == nil || !strings.Contains(err.Error(), "keys: belongs in the policy file when port49d has a policy: move the block into ") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	raw := strings.Replace(brokerRoleYAML(t), "inventory_file:", "key_refs: [k]\ninventory_file:", 1)
 	if _, err := loadBrokerRole(t, raw); err == nil ||
-		!strings.Contains(err.Error(), "key_refs was replaced by the policy's keys: block") {
+		!strings.Contains(err.Error(), "key_refs was replaced by the policy file's keys: block") {
 		t.Errorf("key_refs in port49-broker.yaml: %v", err)
 	}
 }

@@ -285,8 +285,8 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 			for _, d := range p.PrincipalDomains {
 				if slices.ContainsFunc(h.PrincipalDomains, func(x string) bool { return strings.EqualFold(x, d) }) {
 					return nil, fmt.Errorf("config: broker.identity.humans[%d].principal_domains: %s is also "+
-						"broker.identity.humans[%d]'s: a password beside an identity provider is a downgrade an "+
-						"attacker picks (decision 47 D8)", pi, d, i)
+						"broker.identity.humans[%d]'s, so an attacker could choose the password over your "+
+						"identity provider; remove the domain from one of them", pi, d, i)
 				}
 			}
 		}
@@ -300,10 +300,10 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 	if out.Issuance == nil && !idpMFA {
 		for i, h := range y.Humans {
 			if h.Type == "oidc" {
-				return nil, fmt.Errorf("config: broker.identity.humans[%d] (oidc): a person's ID token is taken only "+
-					"to issue a certificate or, beside an x509 humans verifier, as a per_login_mfa.idp_mfa proof; set "+
-					"issuance (`issuance: {}` takes its defaults), add an x509 humans verifier with idp_mfa, or remove "+
-					"this verifier (decision 56 ruling 4)", i)
+				return nil, fmt.Errorf("config: broker.identity.humans[%d] (oidc): nobody could sign in with this "+
+					"provider, because port49 issues no certificates; add `issuance: {}` under broker.identity so that a "+
+					"sign-in gets one. To use the provider only as a second factor, add a type x509 entry under humans "+
+					"and set per_login_mfa.idp_mfa", i)
 			}
 		}
 	}
@@ -318,11 +318,10 @@ func checkPasswordSignIn(at string, v identityVerifierYAML) (*oidc.PasswordSignI
 	switch v.SecondFactor {
 	case "totp":
 	case "":
-		return nil, fmt.Errorf("config: %s.second_factor is required: totp, the one second factor a password "+
-			"sign-in takes (decision 47)", at)
+		return nil, fmt.Errorf("config: %s.second_factor is required: a password alone never signs anyone "+
+			"in; set it to totp, the only one supported", at)
 	default:
-		return nil, fmt.Errorf("config: %s.second_factor %q: totp is the one second factor (decision 47)", at,
-			v.SecondFactor)
+		return nil, fmt.Errorf("config: %s.second_factor %q: set it to totp, the only one supported", at, v.SecondFactor)
 	}
 	domains, err := principalDomains(at, v.PrincipalDomains)
 	if err != nil {
@@ -509,7 +508,7 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 				"scopes are a human verifier's; a machine's principal is app:<azp>, a client listed in clients", at)
 		case len(v.Clients) == 0:
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.clients is required: each client_id that may be a "+
-				"machine principal, with its sub at the provider (decision 39 ruling 21)", at)
+				"machine principal, with its sub at the provider", at)
 		}
 		for i, c := range v.Clients {
 			ca := fmt.Sprintf("%s.clients[%d]", at, i)
@@ -618,7 +617,7 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 					for _, c := range b.Clients {
 						if slices.ContainsFunc(a.Clients, func(x oidc.MachineClient) bool { return x.ClientID == c.ClientID }) {
 							return fmt.Errorf("config: %s.clients: %s is also %s's, at another issuer: two issuers "+
-								"would give one principal (decision 39 ruling 22)", name(at[i]), c.ClientID, name(at[j]))
+								"would give one principal", name(at[i]), c.ClientID, name(at[j]))
 						}
 					}
 				}
@@ -628,7 +627,7 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 				for _, d := range b.PrincipalDomains {
 					if slices.Contains(a.PrincipalDomains, d) {
 						return fmt.Errorf("config: %s.principal_domains: %s is also %s's, at another issuer: two issuers "+
-							"would give one principal (decision 39 ruling 22)", name(at[i]), d, name(at[j]))
+							"would give one principal", name(at[i]), d, name(at[j]))
 					}
 				}
 				continue
@@ -641,7 +640,7 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 					"lists', and refused", name(at[i]), b.Audience, name(at[j]))
 			case humans && a.PrincipalClaim != b.PrincipalClaim:
 				return fmt.Errorf("config: %s.principal_claim %s differs from %s's (%s) at one issuer: one sub would "+
-					"be two principals (decision 39 ruling 24)", name(at[i]), b.PrincipalClaim, name(at[j]), a.PrincipalClaim)
+					"be two principals", name(at[i]), b.PrincipalClaim, name(at[j]), a.PrincipalClaim)
 			}
 		}
 	}
@@ -814,7 +813,7 @@ func distinctClusters(ks, os []oidc.VerifierConfig, y identityYAML) error {
 		for _, o := range os {
 			if issuerForm(o.Issuer) == issuerForm(b.Issuer) {
 				return fmt.Errorf("config: %s.issuer %s is also %s's, a k8s verifier's: one issuer is one cluster's "+
-					"or one provider's (decision 49 ruling 3)", oidcAt(o.Issuer), o.Issuer, at(i))
+					"or one provider's", oidcAt(o.Issuer), o.Issuer, at(i))
 			}
 		}
 		for j := range i {
@@ -822,14 +821,14 @@ func distinctClusters(ks, os []oidc.VerifierConfig, y identityYAML) error {
 			switch {
 			case a.Issuer == b.Issuer:
 				return fmt.Errorf("config: %s.issuer %s is also %s's: each cluster needs its own "+
-					"--service-account-issuer (kubeadm's default is the same on every cluster) (decision 49 ruling 3)",
+					"--service-account-issuer (kubeadm's default is the same on every cluster)",
 					at(i), b.Issuer, at(j))
 			case issuerForm(a.Issuer) == issuerForm(b.Issuer):
 				return fmt.Errorf("config: %s.issuer and %s.issuer differ only by a trailing slash or by case in the "+
 					"scheme or host; list each issuer once, spelled as the cluster spells it", at(i), at(j))
 			case a.Cluster == b.Cluster && a.JWKS != b.JWKS:
-				return fmt.Errorf("config: %s.cluster %s is also %s's: each cluster's name is its own (decision 49 "+
-					"ruling 1); two verifiers share one only on the same jwks, one cluster under two issuers",
+				return fmt.Errorf("config: %s.cluster %s is also %s's: each cluster's name is its own; "+
+					"two verifiers share one only on the same jwks, one cluster under two issuers",
 					at(i), b.Cluster, at(j))
 			case a.Cluster != b.Cluster && a.JWKS == b.JWKS:
 				return fmt.Errorf("config: %s and %s read one jwks, so they are one cluster under two issuers: give "+

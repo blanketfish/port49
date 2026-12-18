@@ -230,7 +230,7 @@ func probeWritable(path string) error {
 	created := os.IsNotExist(statErr)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
-		return fmt.Errorf("acct: cannot write the accounting spool at %s: %w", path, err)
+		return spoolRefused(path, err)
 	}
 	f.Close()
 	if created {
@@ -240,12 +240,18 @@ func probeWritable(path string) error {
 	return nil
 }
 
+// spoolRefused is the one refusal of a spool file this process cannot write.
+func spoolRefused(path string, err error) error {
+	return fmt.Errorf("accounting.spool_path %s cannot be written: %w; port49d keeps accounting records there and will "+
+		"not start without it: its directory must exist and be writable by the user port49d runs as (uid %d)", path,
+		err, os.Geteuid())
+}
+
 // CheckSpool is probeWritable's refusal without creating anything: access(2) with the process's
 // effective ids on the file when it exists, else on its directory, with the same line for the same fault.
 func CheckSpool(path string) error {
 	refused := func(err error) error {
-		return fmt.Errorf("acct: cannot write the accounting spool at %s: %w", path,
-			&fs.PathError{Op: "open", Path: path, Err: err})
+		return spoolRefused(path, &fs.PathError{Op: "open", Path: path, Err: err})
 	}
 	target, mode := path, uint32(unix.W_OK)
 	if fi, err := os.Stat(path); err != nil { // Stat, as the probe: a link is followed

@@ -56,6 +56,7 @@ import (
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyring"
+	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -494,7 +495,7 @@ func startPolicy(cfg config.Config, raw []byte, inventoryFrom string) (*policy.P
 			fix = "the inventory came from the inventory service, so check the source of truth it syncs from " +
 				"and the service's sync log for what changed"
 		}
-		cause := fmt.Sprintf("the bundle admits none of the %d device(s) in the inventory "+
+		cause := fmt.Sprintf("the policy admits none of the %d device(s) in the inventory, so every login would fail "+
 			"(%s: %s); check key_groups and "+bundle.KeyRefsFile+", and %s; "+bundle.StopFleet,
 			n, r.Device.Name, r.Refused, fix)
 		if cfg.Role == config.RoleBroker {
@@ -559,8 +560,8 @@ func parseBundle(cfg config.Config, raw []byte, inv admission.Inventory) (*polic
 		return nil, err
 	}
 	if !pol.KeysDeclared() {
-		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s knows no key name (decision 53 "+
-			"ruling 3); add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS",
+		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s has no shared keys for your "+
+			"devices; add one beside key_groups, or write `keys: {}` if every device connects over TLS",
 			policyKey(cfg), cfg.Policy.File, procOf(cfg))
 	}
 	return pol, nil
@@ -880,7 +881,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// the same reason.
 	mln, err := net.Listen("tcp", cfg.MetricsListen)
 	if err != nil {
-		return fmt.Errorf("metrics listener on %s: %w", cfg.MetricsListen, err)
+		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)
 	}
 	// rd is /readyz: 200 while the TACACS+ listener serves, and 503 with
 	// why before it opens and from the start of shutdown.
@@ -1413,7 +1414,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			closeMetrics()
 			stopSpool()
 			<-spoolDone
-			return err
+			return listenfault.Refused(procOf(cfg), "listen", cfg.Listen, err)
 		}
 	}
 	if tl != nil {
@@ -1422,7 +1423,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			closeMetrics()
 			stopSpool()
 			<-spoolDone
-			return fmt.Errorf("tls_listener.listen %s: %w", cfg.TLSListener.Listen, err)
+			return listenfault.Refused(procOf(cfg), "tls_listener.listen", cfg.TLSListener.Listen, err)
 		}
 	}
 	// The broker binds before anything says "listening": a line claiming
@@ -1436,7 +1437,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			closeMetrics()
 			stopSpool()
 			<-spoolDone
-			return fmt.Errorf("broker listener on %s: %w", brokerSrv.Addr, err)
+			return listenfault.Refused(procOf(cfg), "broker.listen", brokerSrv.Addr, err)
 		}
 		// Capped globally, so connections to the broker cannot take the file
 		// descriptors the TACACS+ listener needs (pre-flight F1), and per

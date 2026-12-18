@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -27,6 +28,35 @@ func Of(err error) error {
 		parts[i] = faultAt(e, typeCategory(e))
 	}
 	return errors.New(strings.Join(parts, "; "))
+}
+
+// Fix is what to do about err, a yaml.v3 decode error, to follow Of's text: each kind of fault in it
+// once. Like Of it quotes nothing of the document.
+func Fix(err error) string {
+	var te *yaml.TypeError
+	if !errors.As(err, &te) {
+		switch syntaxCategory(err.Error()) {
+		case categoryAnchor:
+			return "put quotes around a value that starts with * or &"
+		case categoryTag:
+			return "put quotes around a value that starts with !"
+		}
+		return "look on that line and the one before it for a tab, a wrong indent, or a bracket or quote that is not closed"
+	}
+	var fixes []string
+	for _, e := range te.Errors {
+		fix := "check the value against the configuration reference"
+		switch typeCategory(e) {
+		case categoryUnknown:
+			fix = "check the key's spelling and indentation against the configuration reference"
+		case categoryTwice:
+			fix = "remove one of the two"
+		}
+		if !slices.Contains(fixes, fix) {
+			fixes = append(fixes, fix)
+		}
+	}
+	return strings.Join(fixes, "; ")
 }
 
 // Described is err, a yaml.v3 decode error, as a strict decode of a policy
@@ -85,12 +115,31 @@ func coreTag(tag string) string {
 	return "custom tag"
 }
 
-// typeName is t if it reads as a Go type name, else "a type".
-func typeName(t string) string {
-	if goTypeName.MatchString(t) {
-		return t
+// tagWords is each core tag as an operator would call the value.
+var tagWords = map[string]string{"!!str": "text", "!!int": "a number", "!!bool": "true or false",
+	"!!float": "a number", "!!null": "nothing", "!!map": "a block of keys", "!!seq": "a list",
+	"!!timestamp": "a date", "!!binary": "binary data", "!!merge": "a merge key"}
+
+// typeWords is the Go type a value was decoded into, as an operator would call it. t is never shown.
+func typeWords(t string) string {
+	t = strings.TrimLeft(t, "*")
+	switch {
+	case !goTypeName.MatchString(t):
+		return "a different kind of value"
+	case strings.HasPrefix(t, "[]"):
+		return "a list"
+	case strings.HasPrefix(t, "map["):
+		return "a block of keys"
+	case t == "string":
+		return "text"
+	case t == "bool":
+		return "true or false"
+	case t == "time.Duration":
+		return "a duration with its unit, such as 60s,"
+	case strings.HasPrefix(t, "int"), strings.HasPrefix(t, "uint"), strings.HasPrefix(t, "float"):
+		return "a number"
 	}
-	return "a type"
+	return "a different kind of value"
 }
 
 func describeEntry(e string) string {
@@ -107,11 +156,11 @@ func describeEntry(e string) string {
 			if tag == "custom tag" {
 				return at + "cannot decode a value with a custom tag"
 			}
-			return at + "cannot " + v[1] + " a " + tag + " value into " + typeName(rest[i+len(" into "):])
+			return at + "found " + tagWords[tag] + " where " + typeWords(rest[i+len(" into "):]) + " belongs"
 		}
 	}
-	if f := entryField.FindStringSubmatch(rest); f != nil {
-		return at + "an unknown field in type " + typeName(f[1])
+	if entryField.MatchString(rest) {
+		return at + "an unknown field; check the key's spelling and indentation"
 	}
 	if k := entryKey.FindStringSubmatch(rest); k != nil {
 		return at + "a mapping key already defined at line " + k[1]
@@ -130,6 +179,14 @@ func faultAt(msg, category string) string {
 	return category
 }
 
+// The categories Fix has an answer for.
+const (
+	categoryTwice   = "a key given twice"
+	categoryUnknown = "an unknown field"
+	categoryAnchor  = "an unknown anchor or alias"
+	categoryTag     = "an unknown tag"
+)
+
 // typeCategory names one *yaml.TypeError entry. It reads the message only to
 // choose among fixed strings; a secret that happens to contain one of these
 // phrases changes the category, never what is printed.
@@ -139,9 +196,9 @@ func typeCategory(msg string) string {
 	case strings.HasPrefix(msg, " cannot unmarshal "):
 		return "a value of the wrong type"
 	case strings.Contains(msg, " already set in type "), strings.HasPrefix(msg, " mapping key "):
-		return "a key given twice"
+		return categoryTwice
 	case strings.HasPrefix(msg, " field "):
-		return "an unknown field"
+		return categoryUnknown
 	}
 	return "a value that does not fit the schema"
 }
@@ -150,9 +207,9 @@ func syntaxCategory(msg string) string {
 	switch {
 	case strings.HasPrefix(msg, "yaml: unknown anchor"), strings.HasPrefix(msg, "yaml: anchor"),
 		strings.Contains(msg, "aliasing"):
-		return "an unknown anchor or alias"
+		return categoryAnchor
 	case strings.Contains(msg, " tag"):
-		return "an unknown tag"
+		return categoryTag
 	}
 	return "a yaml syntax error"
 }
@@ -192,7 +249,7 @@ func replacedIn(n *yaml.Node, replaced map[string]string) error {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			k := n.Content[i]
 			if by, ok := replaced[k.Value]; ok && k.Kind == yaml.ScalarNode {
-				return fmt.Errorf("line %d: %s was replaced by %s (decision 53 ruling 1)", k.Line, k.Value, by)
+				return fmt.Errorf("line %d: %s was replaced by %s", k.Line, k.Value, by)
 			}
 		}
 	}

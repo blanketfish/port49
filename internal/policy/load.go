@@ -372,8 +372,8 @@ func Parse(raw []byte, env Env) (*Policy, error) {
 func (p *Policy) buildKeys(f file) error {
 	if f.Keys == nil {
 		if bareKeys(p.raw) {
-			return errors.New("keys: is empty; write `keys: {}` for a fleet all on TLS, or the key sets " +
-				"(decision 53 ruling 3)")
+			return errors.New("keys: is empty; list your devices' shared keys there, or write `keys: {}` if every " +
+				"device connects over TLS")
 		}
 		return nil // no keys: block
 	}
@@ -446,11 +446,7 @@ func decodeFile(raw []byte) (file, error) {
 		// A type error quotes the value it could not decode, and the value
 		// may be a rule or a secret in it: the line and the kind of fault say
 		// where (spec §5.8; yamlfault.Described builds them from an allowlist).
-		decoded := yamlfault.Described(err)
-		if strings.Contains(decoded.Error(), "time.Duration") {
-			return f, fmt.Errorf("%s; durations need a unit, e.g. 60s", decoded)
-		}
-		return f, decoded
+		return f, yamlfault.Described(err)
 	}
 	// A second document would be ignored by a single Decode, and an ignored
 	// `---` followed by a `scopes:` block is a policy that reads as scoped and

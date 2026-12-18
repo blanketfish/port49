@@ -24,13 +24,13 @@ func (p *Policy) buildKeyGroups(f file) error {
 		// Mid-migration: this file's block wins, so a reload or restart
 		// between adding it here and deleting it there loads (plan 6a C3).
 		p.notices = append(p.notices, fmt.Sprintf("key_groups: the inventory file's block (%d group(s)) is "+
-			"ignored, since the policy file has its own; delete it from the inventory file (spec §10)",
+			"ignored, since the policy file has its own; delete it from the inventory file",
 			len(p.env.InventoryKeyGroups)))
 	case len(f.KeyGroups) == 0:
 		p.keyGroups = slices.Clone(p.env.InventoryKeyGroups)
 		if len(p.keyGroups) > 0 {
 			p.notices = append(p.notices, "key_groups are read from the inventory file; move the block into "+
-				"the policy file, where key assignment is reviewed (spec §10)")
+				"the policy file, where key assignment is reviewed")
 		}
 		return nil
 	}
@@ -77,24 +77,24 @@ func (p *Policy) buildKeyGroups(f file) error {
 		}
 		switch {
 		case terms > 1:
-			return fmt.Errorf("%s: match on exactly one of name, cidr or attributes: each tier is its own group (spec §10)", at)
+			return fmt.Errorf("%s: match on exactly one of name, cidr or attributes: each tier is its own group", at)
 		case terms == 0:
 			return fmt.Errorf("%s: matches on neither name, cidr nor attributes, so it would admit the whole fleet under %s; "+
 				"give it one", at, kg.KeyRef)
 		case kg.Name != "":
 			if prev, dup := names[kg.Name]; dup {
-				return fmt.Errorf("%s: %s and %s tie for device %s (spec §10); keep one", at, prev, kg, kg.Name)
+				return fmt.Errorf("%s: %s and %s tie for device %s; keep one", at, prev, kg, kg.Name)
 			}
 			names[kg.Name] = kg.String()
 		case kg.CIDR.IsValid():
 			if prev, dup := cidrs[kg.CIDR]; dup {
-				return fmt.Errorf("%s: %s and %s tie for every device in %s (spec §10); keep one", at, prev, kg, kg.CIDR)
+				return fmt.Errorf("%s: %s and %s tie for every device in %s; keep one", at, prev, kg, kg.CIDR)
 			}
 			cidrs[kg.CIDR] = kg.String()
 		default:
 			key := matchKey(kg.Attributes)
 			if prev, dup := attrs[key]; dup {
-				return fmt.Errorf("%s: %s and %s tie for every device they match (spec §10); keep one", at, prev, kg)
+				return fmt.Errorf("%s: %s and %s tie for every device they match; keep one", at, prev, kg)
 			}
 			attrs[key] = kg.String()
 		}
@@ -140,7 +140,7 @@ func (p *Policy) admit(file) error {
 				// A refused entry carries no key_ref, since a reader takes one as
 				// admitted; the text names the key instead (Task 3 review M3).
 				r.Refused, r.Refusal = fmt.Sprintf("is assigned key_ref %s, which the policy's keys: block does not "+
-					"define, so it fails closed (spec §10)", r.KeyRef), admission.RefusedUnknownKey
+					"define, so port49d has no shared key for it", r.KeyRef), admission.RefusedUnknownKey
 				r.KeyRef = ""
 			}
 		}

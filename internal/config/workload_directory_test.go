@@ -73,8 +73,8 @@ func TestWorkloadDirectoryRefusals(t *testing.T) {
 	}{
 		"no broker.directory": {mappedLists, false,
 			"broker.identity.machines[].directory maps workload certificates through broker.directory, which is not configured"},
-		"no kind":    {edit("          kind: spiffe_id\n", ""), true, `broker.identity.machines[].directory.kind "": spiffe_id`},
-		"other kind": {edit("kind: spiffe_id", "kind: issuer_serial"), true, `directory.kind "issuer_serial": spiffe_id`},
+		"no kind":    {edit("          kind: spiffe_id\n", ""), true, `broker.identity.machines[].directory.kind "": set it to spiffe_id`},
+		"other kind": {edit("kind: spiffe_id", "kind: issuer_serial"), true, `directory.kind "issuer_serial": set it to spiffe_id`},
 		"no attribute": {edit("          attribute: uid\n", ""), true,
 			"broker.identity.machines[].directory.attribute is required: no schema has one for a SPIFFE ID"},
 		"a bad attribute": {edit("attribute: uid", "attribute: \"u id\""), true, "not an attribute descriptor"},

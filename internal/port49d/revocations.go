@@ -48,6 +48,10 @@ const maxRevocationsFile = 1 << 20
 // missing file beside it was lost, not never written (pre-flight C1).
 func markerOf(path string) string { return path + ".created" }
 
+// emptyCost is the last resort for a revocations file that is lost for good, with what it costs.
+const emptyCost = `Writing {"revocations": []} there starts with none, and everyone revoked so far can log in again: ` +
+	"do it only if there is no backup, then revoke them again"
+
 // readRevocations reads the file behind the write fence, its own name never
 // a link (fence.ReadNoLink): whoever could write it could lift a revocation
 // at the next restart. The directory is fenced first, whether or not the
@@ -67,9 +71,8 @@ func readRevocations(path string) ([]store.Revocation, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		switch _, merr := os.Lstat(markerOf(path)); {
 		case merr == nil:
-			return nil, errors.New(`is missing, and its marker says port49d held revocations here; port49d will ` +
-				`not start without them: restore the file, or, if they are truly lost, write {"revocations": []} ` +
-				`on purpose`)
+			return nil, errors.New("is missing, and its marker says port49d held revocations here; port49d will " +
+				"not start without them: mount the volume that holds the file, or restore it from backup. " + emptyCost)
 		case !errors.Is(merr, fs.ErrNotExist):
 			return nil, merr
 		}
@@ -85,7 +88,7 @@ func readRevocations(path string) ([]store.Revocation, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("does not load as a revocations file (%v); port49d will not start without "+
-			`the revocations it holds: restore it, or write {"revocations": []} on purpose`, err)
+			"the revocations it holds: restore it from backup. "+emptyCost, err)
 	}
 	out := make([]store.Revocation, 0, len(f.Revocations))
 	for i, e := range f.Revocations {
@@ -243,7 +246,7 @@ func initRevocations(path, cfgPath string) (created bool, err error) {
 	switch _, err := os.Lstat(markerOf(abs)); {
 	case err == nil:
 		return false, fmt.Errorf("is missing, and its marker %s says port49d held revocations here: init never "+
-			`re-creates a lost file; restore it from backup, or write {"revocations": []} on purpose`, markerOf(abs))
+			"re-creates a lost file; restore it from backup. "+emptyCost, markerOf(abs))
 	case !errors.Is(err, fs.ErrNotExist):
 		return false, err
 	}

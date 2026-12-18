@@ -389,7 +389,7 @@ The check prints no policy notices, such as an accepted key version with no `ret
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
 | `policy` | port49-broker's policy is broker.policy_file |
-| `broker.revocations_file` | on etcd the store keeps the marks (decision 36); remove it |
+| `broker.revocations_file` | on etcd the store keeps the revocations |
 | `stores.directory.etcd.daemon` | the daemon's etcd identity is port49d's alone |
 | `stores.session.etcd.daemon` | the daemon's etcd identity is port49d's alone |
 | `lab.fault_file` | the lab's fault switch is port49d's |

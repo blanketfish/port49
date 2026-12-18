@@ -248,8 +248,8 @@ func TestANetboxSourceLoadsWithItsDefaults(t *testing.T) {
 // never.
 func TestASecretIsNamedByItsKey(t *testing.T) {
 	_, err := loadString(t, minimalConfig+netboxSource)
-	if err == nil || !strings.Contains(err.Error(), "sync[1].token_secret_ref the environment variable it names is "+
-		"not set") || strings.Contains(err.Error(), "PORT49_TEST_NETBOX_TOKEN") {
+	if err == nil || !strings.Contains(err.Error(), "sync[1].token_secret_ref names an environment variable "+
+		"that is not set") || strings.Contains(err.Error(), "PORT49_TEST_NETBOX_TOKEN") {
 		t.Fatalf("unset: %v", err)
 	}
 	t.Setenv("PORT49_TEST_NETBOX_TOKEN", "Token "+testToken)

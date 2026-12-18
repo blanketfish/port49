@@ -178,8 +178,7 @@ func decodeFile(raw []byte, path string) (fileConfig, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && err != io.EOF {
-		return f, fmt.Errorf("port49-inventory: %s: %w; check the key spelling against the "+
-			"port49-inventory.yaml schema", path, yamlfault.Of(err))
+		return f, fmt.Errorf("port49-inventory: %s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
 	}
 	// A second document after --- would be ignored silently: refused, in
 	// fixed text, so none of it is echoed.
@@ -194,7 +193,7 @@ func decodeFile(raw []byte, path string) (fileConfig, error) {
 // bounded, strictly decoded, a decode error printed as its line and a
 // category only.
 func Load(path string) (Config, error) {
-	raw, err := config.ReadRegular(path, config.MaxConfigSize)
+	raw, err := config.ReadConfigFile(path)
 	if err != nil {
 		return Config{}, err
 	}

@@ -324,7 +324,8 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 			said.say(out, fmt.Sprintf("%s: %v; %s; trying again (%s)", w.proc, err, w.closed, storeScheduleText))
 		case !deadline.IsZero() && !w.clock().Before(deadline):
 			return nil, fmt.Errorf("%s: etcd at %s did not answer within %s.start_timeout (%v); not "+
-				"starting", w.what, w.eps, w.at, w.startTimeout)
+				"starting. Check that etcd is running and that this host can reach it", w.what, w.eps, w.at,
+				w.startTimeout)
 		default:
 			wait := "until it answers"
 			if !deadline.IsZero() {
@@ -438,8 +439,9 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		return nil
 	}, store.ErrCompacted); err != nil {
 		if errors.Is(err, store.ErrRefused) {
-			err = &storeFault{errors.New("store: the daemon's role cannot read lw/, the ledger record: apply " +
-				"port49d store-roles (plan 7e) as etcd's root, then start again")}
+			err = &storeFault{errors.New("store: port49d's etcd user may not read lw/, where port49 records the " +
+				"newest version of each session: run `port49d store-roles`, apply the commands it prints as etcd's root, " +
+				"then start port49d again")}
 		}
 		return fail(err)
 	}
@@ -449,8 +451,9 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// mend: a store fault.
 	if err := retry(func() error { _, err := d.RestoreRead(ctx); return err }); err != nil {
 		if errors.Is(err, store.ErrRefused) {
-			err = &storeFault{errors.New("store: the daemon's role cannot read meta/witness, " +
-				"which the restore floor reads: apply port49d store-roles (plan 7e) as etcd's root, then start again")}
+			err = &storeFault{errors.New("store: port49d's etcd user may not read meta/witness, which shows " +
+				"whether etcd was restored from a backup: run `port49d store-roles`, apply the commands it prints as " +
+				"etcd's root, then start port49d again")}
 		}
 		return fail(err)
 	}
@@ -1108,7 +1111,8 @@ func checkIdentityAt(at string, id config.EtcdIdentity, now time.Time) error {
 	// The start's own words for a certificate file with no certificate in it: tls.X509KeyPair judges the
 	// certificate input first, and a key input is the next stage, which the check does not reach.
 	if _, err := tls.X509KeyPair(certPEM, nil); err != nil && strings.Contains(err.Error(), "certificate input") {
-		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile, err)
+		return fmt.Errorf("%s (cert_file %s, key_file %s): %w", at, id.CertFile, id.KeyFile,
+			keyfile.PairError(id.CertFile, id.KeyFile, err))
 	}
 	// The leaf is the first CERTIFICATE block, as tls.X509KeyPair takes it; other blocks are skipped.
 	for rest := certPEM; ; {
@@ -1201,7 +1205,8 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 			if errors.Is(err, etcdstore.ErrNotSeparated) {
 				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role); run 'port49d store-roles --config …' "+
-					"and apply its output as etcd's root, or set %s.roles: unenforced to run without them",
+					"and apply its output as etcd's root. %s.roles: unenforced starts without them, and then anyone who "+
+					"steals port49d's etcd key can lift revocations; use it only for a trial",
 					at, leaves["daemon"].Subject.CommonName, err, at)
 			}
 			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, leaves["daemon"].Subject.CommonName, err)

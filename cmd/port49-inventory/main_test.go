@@ -599,7 +599,8 @@ func TestAWebhookListenInUseRefusesTheStart(t *testing.T) {
 	defer func() { stderr = e }()
 	stderr = &out
 	err = run(context.Background(), f.cfg, make(chan os.Signal))
-	if err == nil || !strings.HasPrefix(err.Error(), "webhook_listen "+taken.Addr().String()+": ") {
+	if err == nil || !strings.HasPrefix(err.Error(), "webhook_listen "+taken.Addr().String()+
+		" could not be opened, so port49-inventory is not starting: ") {
 		t.Fatalf("run: %v", err)
 	}
 }

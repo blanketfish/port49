@@ -370,7 +370,7 @@ func TestAWorkloadOnlyX509NeedsCertificateStatus(t *testing.T) {
 		t.Fatalf("broker %+v", c.Broker)
 	}
 	noStatus := strings.Replace(brokerWithIdentity(block), "  certificate_status: {disabled: true}\n", "", 1)
-	if _, err := loadWith(t, noStatus); err == nil || !strings.Contains(err.Error(), "broker.certificate_status is required with any x509 verifier") {
+	if _, err := loadWith(t, noStatus); err == nil || !strings.Contains(err.Error(), "broker.certificate_status is required when people or workloads sign in with certificates") {
 		t.Fatalf("no certificate_status: %v", err)
 	}
 }
@@ -435,9 +435,9 @@ func TestIssuanceLoads(t *testing.T) {
 // and nowhere else (decision 56 ruling 4), so a human oidc verifier with
 // neither loads nowhere: the broker could sign no one in with it.
 func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
-	const want = "broker.identity.humans[1] (oidc): a person's ID token is taken only to issue a certificate or, beside " +
-		"an x509 humans verifier, as a per_login_mfa.idp_mfa proof; set issuance (`issuance: {}` takes its defaults), " +
-		"add an x509 humans verifier with idp_mfa, or remove this verifier"
+	const want = "broker.identity.humans[1] (oidc): nobody could sign in with this provider, because port49 issues no " +
+		"certificates; add `issuance: {}` under broker.identity so that a sign-in gets one. To use the provider only as a " +
+		"second factor, add a type x509 entry under humans and set per_login_mfa.idp_mfa"
 	if _, err := loadWith(t, brokerWithIdentityRaw(twoLists)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("no issuance, no idp_mfa: got %v, want %q", err, want)
 	}
@@ -460,7 +460,7 @@ func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
 `
 	noStatus := strings.Replace(brokerWithIdentityRaw(oidcOnly), "  certificate_status: {disabled: true}\n", "", 1)
 	if _, err := loadWith(t, noStatus); err == nil || !strings.Contains(err.Error(), "broker.identity.humans[0] (oidc)") ||
-		!strings.Contains(err.Error(), "beside an x509 humans verifier") {
+		!strings.Contains(err.Error(), "add a type x509 entry under humans") {
 		t.Fatalf("an oidc human with idp_mfa and no x509: got %v", err)
 	}
 	// hardware_key_touch alone is not an idp_mfa.
@@ -556,7 +556,7 @@ func TestTheDirectoryPasswordVerifier(t *testing.T) {
 	}{
 		{"defaults", base, ""},
 		{"no second factor", strings.Replace(base, "        second_factor: totp\n", "", 1), "second_factor is required"},
-		{"another second factor", strings.Replace(base, "totp", "sms", 1), `second_factor "sms": totp`},
+		{"another second factor", strings.Replace(base, "totp", "sms", 1), `second_factor "sms": set it to totp`},
 		{"no domains", strings.Replace(base, "        principal_domains: [example.com]\n", "", 1), "principal_domains"},
 		{"no issuance", strings.Replace(base, "    issuance: {}\n", "", 1), "broker.identity.issuance"},
 		{"two", strings.Replace(base, "    issuance: {}\n", `      - type: directory_password
@@ -697,7 +697,7 @@ func TestK8sRefusals(t *testing.T) {
 		"no cluster":   {"  identity:\n    machines: [{" + strings.Replace(ok, "cluster: l69_a, ", "", 1) + "}]\n", "broker.identity.machines[0].cluster is required"},
 		"bad cluster":  {"  identity:\n    machines: [{" + strings.Replace(ok, "cluster: l69_a", "cluster: US-East", 1) + "}]\n", "broker.identity.machines[0].cluster must match"},
 		"cluster twice": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(b, "cluster: l69_b", "cluster: l69_a", 1) + ", namespaces: [backup]}]\n",
-			"broker.identity.machines[1].cluster l69_a is also broker.identity.machines[0]'s: each cluster's name is its own (decision 49 ruling 1)"},
+			"broker.identity.machines[1].cluster l69_a is also broker.identity.machines[0]'s: each cluster's name is its own"},
 		"one jwks, two names": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(strings.Replace(ok, "l69_a", "l69_c", 1), "https://l69-a", "https://l69-new", 1) + "}]\n",
 			"read one jwks, so they are one cluster under two issuers"},
 		"http jwks":                      {"  identity:\n    machines: [{" + strings.Replace(ok, "https://10.0.0.10", "http://10.0.0.10", 1) + "}]\n", "broker.identity.machines[0].jwks must be an https URL"},

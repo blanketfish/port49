@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -36,6 +37,46 @@ func TestOfNamesTheLineAndCategoryOnly(t *testing.T) {
 		got := Of(err).Error()
 		if !strings.Contains(got, c.want) || strings.Contains(got, secret[:6]) {
 			t.Errorf("%q: got %q, want %q and no document text", c.body, got, c.want)
+		}
+	}
+}
+
+// Fix says what to do about each kind of fault once, and Described calls a value what an operator would;
+// neither quotes the document or names a Go type.
+func TestFixAndDescribedSayItPlainly(t *testing.T) {
+	const secret = "Hunter2-pasted"
+	type sub struct{ X int }
+	type doc struct {
+		List []string      `yaml:"list"`
+		Wait time.Duration `yaml:"wait"`
+		N    int           `yaml:"n"`
+		Sub  sub           `yaml:"sub"`
+	}
+	for _, c := range []struct{ body, fix, described string }{
+		{"list: [" + secret + "\n", "a bracket or quote that is not closed", "a yaml syntax error"},
+		{"list: *" + secret + "\n", "quotes around a value that starts with *", "an unknown anchor"},
+		{secret + ": 1\n" + secret + "x: 2\n", "check the key's spelling and indentation against the configuration reference",
+			"line 1: an unknown field; check the key's spelling and indentation"},
+		{"n: 1\nn: 2\n", "remove one of the two", "line 2: a mapping key already defined at line 1"},
+		{"list: " + secret + "\n", "check the value against the configuration reference", "line 1: found text where a list belongs"},
+		{"wait: 60\n", "check the value against the configuration reference",
+			"line 1: found a number where a duration with its unit, such as 60s, belongs"},
+		{"n: [1]\n", "check the value against the configuration reference", "line 1: found a list where a number belongs"},
+		{"sub: " + secret + "\n", "check the value against the configuration reference",
+			"line 1: found text where a different kind of value belongs"},
+	} {
+		dec := yaml.NewDecoder(strings.NewReader(c.body))
+		dec.KnownFields(true)
+		err := dec.Decode(new(doc))
+		if err == nil {
+			t.Fatalf("%q decoded", c.body)
+		}
+		fix, described := Fix(err), Described(err).Error()
+		if !strings.Contains(fix, c.fix) || strings.Count(fix, c.fix) != 1 || !strings.Contains(described, c.described) {
+			t.Errorf("%q: fix %q, described %q", c.body, fix, described)
+		}
+		if s := fix + described; strings.Contains(s, "Hunter2") || strings.Contains(s, "!!") || strings.Contains(s, "time.") {
+			t.Errorf("%q: %s", c.body, s)
 		}
 	}
 }

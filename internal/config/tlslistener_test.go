@@ -149,7 +149,7 @@ func TestTheBrokerRefusesATLSListener(t *testing.T) {
 	// brokerRefusals runs right after the decode, before any required key
 	// is asked for.
 	_, err := LoadBroker(p)
-	if err == nil || !strings.Contains(err.Error(), "tls_listener is not port49-broker.yaml's") {
+	if err == nil || !strings.Contains(err.Error(), "tls_listener does not belong in port49-broker.yaml, so remove it") {
 		t.Fatalf("port49-broker.yaml with tls_listener: %v", err)
 	}
 }
@@ -299,7 +299,7 @@ func TestTheBrokerRefusesAnEmptyTLSListenerAsPort49ds(t *testing.T) {
 	if err := os.WriteFile(p, []byte("tls_listener:\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadBroker(p); err == nil || !strings.Contains(err.Error(), "tls_listener is not port49-broker.yaml's") {
+	if _, err := LoadBroker(p); err == nil || !strings.Contains(err.Error(), "tls_listener does not belong in port49-broker.yaml, so remove it") {
 		t.Fatalf("empty tls_listener in the broker file: %v", err)
 	}
 }
