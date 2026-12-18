@@ -124,14 +124,19 @@ func TestL98HarnessCallsItsRules(t *testing.T) {
 	if !strings.Contains(string(src), "the console line has `login local` and `exec-timeout 0 0`") {
 		t.Error("the IOS XE note no longer says what the console line had before the paste")
 	}
-	if b := body("accessChecks"); !strings.Contains(b, `"in_user_mode"`) || !strings.Contains(b, `c.sendExpect("terminal length 0"`) ||
-		!strings.Contains(b, "words = c.transcript()[from:]") || strings.Contains(b, "enableAt(") {
+	if b := body("accessChecks"); !strings.Contains(b, `"in_user_mode"`) || !strings.Contains(b, `c.send("terminal length 0")`) ||
+		strings.Contains(b, "enableAt(") {
 		t.Error("accessChecks must stop at the user prompt, turn the pager off, and keep the bytes when no prompt comes back")
 	}
 	// The mark for the command's record comes after the commands typed before it, or their permits would count for it.
 	if b := body("accessChecks"); !(strings.Index(b, `"terminal length 0"`) < strings.Index(b, "off = v.l.mark()") &&
 		strings.Index(b, "off = v.l.mark()") < strings.Index(b, `c.send("show running-config | include hostname")`)) {
 		t.Error("accessChecks takes the mark for the port49 user's command before `terminal length 0` and `show privilege`")
+	}
+	// The first command gets its own check, the log settles before the mark, and the note takes the bytes, not `said`.
+	if b := body("accessChecks"); !strings.Contains(b, "time.Sleep(l98Settle) // their records are in the log before the mark is taken") ||
+		!strings.Contains(b, "words := c.transcript()[from:]") || !strings.Contains(b, "the port49 user's `terminal length 0`") {
+		t.Error("accessChecks must check `terminal length 0`, let the log settle before the mark, and keep the bytes")
 	}
 	if b := body("waitPrompt"); !strings.Contains(b, "l98PromptOf(") {
 		t.Error("waitPrompt no longer takes terminal codes off before it looks for a prompt")

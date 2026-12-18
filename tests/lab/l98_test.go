@@ -536,6 +536,16 @@ func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said, p
 	return "", "", false
 }
 
+// lastBytes is a note sentence with the last bytes the switch sent, escape codes shown as they are, scrubbed and masked as
+// l96Raw does: a failed wait is never guessed at.
+func (v *l98Env) lastBytes(where, text string) string {
+	clean, _ := l96Scrub(text, withRunSecrets(v.x.n.secrets))
+	if len(clean) > 400 {
+		clean = clean[len(clean)-400:]
+	}
+	return fmt.Sprintf("%s: the last bytes the switch sent were %s", where, v.n.mask(l96Raw(clean, 400)))
+}
+
 // config puts a session in configuration mode and says so only when the prompt is a configuration prompt.
 func (v *l98Env) config(c *cliConn) bool {
 	cmd := "configure"
@@ -1099,24 +1109,39 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 			}
 			// Before the command: no pager, and the level in the note. Their own commands are authorized too, so the
 			// mark for the command's record is taken after both: their permits can never count for it.
-			_, _ = c.sendExpect("terminal length 0", 30*time.Second, v.node+"#")
+			tl0 := len(c.transcript())
+			tl0ok := c.send("terminal length 0") == nil
+			if tl0ok {
+				_, _, tl0ok = v.waitPrompt(c, tl0, 30*time.Second)
+			}
+			if !tl0ok {
+				// The first command already gets no prompt: its bytes are the evidence, and the `show` is not typed.
+				if !kept {
+					kept = true
+					v.n.fact(v.lastBytes(o.ID+", the port49 user's `terminal length 0`", c.transcript()[tl0:]))
+				}
+				c.Close()
+				if time.Now().After(deadline) {
+					break
+				}
+				time.Sleep(20 * time.Second)
+				continue
+			}
 			if first {
 				lvl, _ := v.x.readLevel(c)
 				v.n.fact(fmt.Sprintf("%s: the port49 user %s: `show privilege` says %d.", o.ID, user, lvl))
 			}
 			first = false
+			time.Sleep(l98Settle) // their records are in the log before the mark is taken
 			off = v.l.mark()
 			from := len(c.transcript())
 			if c.send("show running-config | include hostname") == nil {
 				said, _, ok := v.waitPrompt(c, from, 60*time.Second)
-				words := said
-				if !ok {
-					// No prompt came back: the bytes the switch did send are the evidence (said stays empty, so the
-					// echoed command can never be read as an answer).
-					words = c.transcript()[from:]
-					if !kept {
-						v.n.fact(o.ID + ": no prompt came back within 60 s of the port49 user's command.")
-					}
+				// Always the bytes the switch sent: `said` leaves out the first line and is empty without a prompt, so
+				// the echoed command can never be read as an answer.
+				words := c.transcript()[from:]
+				if !ok && !kept {
+					v.n.fact(o.ID + ": no prompt came back within 60 s of the port49 user's command.")
 				}
 				time.Sleep(l98Settle)
 				permitted, denied := false, false
@@ -1139,12 +1164,7 @@ func (v *l98Env) accessChecks(o *l98Obs) {
 				}
 				if o.PortUser != "in" && !kept {
 					kept = true
-					// The last bytes the switch sent, escape codes shown as they are: a failed wait is never guessed at.
-					clean, _ := l96Scrub(words, withRunSecrets(v.x.n.secrets))
-					if len(clean) > 400 {
-						clean = clean[len(clean)-400:]
-					}
-					v.n.fact(fmt.Sprintf("%s, the port49 user's command: the last bytes the switch sent were %s", o.ID, v.n.mask(l96Raw(clean, 400))))
+					v.n.fact(v.lastBytes(o.ID+", the port49 user's command", words))
 				}
 			}
 			c.Close()
@@ -1591,6 +1611,9 @@ func (v *l98Env) cellDstop() {
 			sc.Close()
 		} else {
 			sshKind = kind
+			// The error ends "what it said was: ...": the switch's own words, scrubbed and masked. The grade does not
+			// depend on them.
+			v.x.words("Dstop, SSH, "+st.label+", the error", err.Error())
 		}
 		time.Sleep(l98Settle)
 		step.Proved = v.stepProof(st.need, stepOff)
