@@ -511,6 +511,33 @@ func TestCheckConfigReadsEveryConsoleList(t *testing.T) {
 	}
 }
 
+// A policy pinned to an older platform set gets one line saying a newer set has checks this one lacks, and how to look.
+// The line never changes the exit code, and a policy on the newest set gets none.
+func TestCheckConfigHintsAtANewerSet(t *testing.T) {
+	const hint = "note: platform set 1.3.0 is older than 1.4.0, which has config checks for arista_eos that this set lacks: " +
+		"run port49 platform upgrade to see what moving the pin would change\n"
+	body := "hostname leaf-01\n" +
+		"username breakglass privilege 15 role network-admin secret 0 x\n" +
+		"aaa authorization exec default group port49 local\n" +
+		"aaa authorization commands all default group port49 local\n"
+	for _, tc := range []struct {
+		pin  string
+		want bool
+	}{{"1.3.0", true}, {"1.4.0", false}} {
+		pol, inv := checkConfigFixture(t, "platform_set: "+tc.pin+"\n")
+		cfg := filepath.Join(t.TempDir(), "leaf-01.cfg")
+		if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out, errb bytes.Buffer
+		code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
+		got := strings.Contains(out.String(), "note: platform set "+tc.pin+" is older than")
+		if code != 0 || got != tc.want || (tc.want && !strings.Contains(out.String(), hint)) {
+			t.Errorf("pin %s: code %d, hint %v, want %v\n%s%s", tc.pin, code, got, tc.want, out.String(), errb.String())
+		}
+	}
+}
+
 // --config goes with a projected platform alone: it is the template
 // classes' idle-timeout, and a platform that projects nothing has none.
 func TestCheckConfigTakesConfigOnlyOnAProjectedPlatform(t *testing.T) {

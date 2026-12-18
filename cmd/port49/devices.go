@@ -323,6 +323,19 @@ func (c checkRun) one(device, file string) int {
 		fmt.Fprintf(stdout, "note: the configuration has no hostname line, so it may be a partial capture (| section "+
 			"...), and a MISSING line may be in the part left out. Check the whole show running-config\n")
 	}
+	// A policy pinned to an older set silently lacks the checks a newer set added.
+	if sets := platform.Sets(); len(sets) > 0 {
+		if newest := sets[len(sets)-1]; newest != p.PlatformSet() {
+			older, _ := platform.Set(p.PlatformSet())
+			newer, _ := platform.Set(newest)
+			if slices.ContainsFunc(newer[d.Platform].ConfigChecks, func(c platform.ConfigCheck) bool {
+				return !slices.Contains(older[d.Platform].ConfigChecks, c)
+			}) {
+				fmt.Fprintf(stdout, "note: platform set %s is older than %s, which has config checks for %s that this set "+
+					"lacks: run port49 platform upgrade to see what moving the pin would change\n", p.PlatformSet(), newest, d.Platform)
+			}
+		}
+	}
 	// Half an adapter checks half: what it could not look for is said, so
 	// the summary line is not read as covering it.
 	if len(dialect.LocalAccounts) == 0 {
