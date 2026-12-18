@@ -249,7 +249,7 @@ func newL98Env(e *l88Env) *l98Env {
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
-		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is never saved.")
+		map[string]string{"iosxe": ", G and F", "iosxe1718": " and G", "eos": ", Dstop and F"}[v.sel] + ", and the config is saved only by the save check at the end of D, F and A1 (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. Order D is the alternative order: %s.", len(v.lines), "servers and group; console block; enable line; login and exec lists; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
 	if v.xe {
@@ -429,7 +429,7 @@ func (v *l98Env) fresh(in bool) bool {
 // bury the prompt a console login waits for. It is pushed over SSH once the launcher has reported "Startup complete",
 // not put in the startup config: the vrnetlab launcher holds the serial console until it reads CVAC-4-CONFIG_DONE there,
 // and with console logging off that line may never come (run 1: the console was silent in every IOS XE cell). It is not
-// the shipped file, and the config is never saved.
+// the shipped file, and the config is saved only by the save check (l98_save_test.go).
 func (v *l98Env) quietConsole() bool {
 	done := false
 	for end := time.Now().Add(3 * time.Minute); !done && time.Now().Before(end); time.Sleep(5 * time.Second) {
@@ -1230,6 +1230,8 @@ func (v *l98Env) dAfter(c *cliConn, o *l98Obs, off int64) {
 			}
 		}
 	}
+	// Last of all: who can save, and whether the startup config then holds the file's AAA lines.
+	v.saveCheck(c, o)
 }
 
 // cellA1: the router joins the inventory after the paste. The pasting session is asked for a command until port49 has
@@ -1286,6 +1288,10 @@ func (v *l98Env) cellA1() {
 			break
 		}
 		time.Sleep(10 * time.Second)
+	}
+	// The pasting session is still open here: who can save, before it is closed.
+	if v.pasteC != nil && o.PasteSession != "closed" {
+		v.saveCheck(v.pasteC, &o)
 	}
 	v.closePaste()
 

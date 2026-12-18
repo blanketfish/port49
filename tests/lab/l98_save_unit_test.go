@@ -1,0 +1,177 @@
+package lab
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// The save check: after the last line, who can run `write memory`, shown by the AAA lines in `show startup-config`, not by
+// the command printing OK. These are the pure parts; the lab part is in l98_test.go.
+
+func TestL98AAALinesAreTheFilesAAACommands(t *testing.T) {
+	file := l98Rendered(t, "cisco_iosxe")
+	aaa := l98AAALines(file)
+	if len(aaa) < 10 {
+		t.Fatalf("%d AAA lines", len(aaa))
+	}
+	for _, ln := range aaa {
+		if !strings.HasPrefix(ln, "aaa ") {
+			t.Errorf("%q is not an AAA line", ln)
+		}
+	}
+	// The servers and the console lines are not AAA lines: the check is about the lines that decide who gets in.
+	for _, ln := range aaa {
+		if strings.Contains(ln, "tacacs server") || strings.HasPrefix(ln, "line con") {
+			t.Errorf("%q", ln)
+		}
+	}
+}
+
+func TestL98SaveShown(t *testing.T) {
+	file := []string{"aaa new-model", "tacacs server p1", "aaa authentication login default group port49 local", "aaa authorization console"}
+	// Nothing saved: IOS XE says there is no startup config, or the filtered view is empty.
+	for _, raw := range []string{"startup-config is not present", "", "xe1#show startup-config | include aaa\r\nxe1#"} {
+		if p, total, _ := l98SaveShown(raw, file); p != 0 || total != 3 {
+			t.Errorf("%q: %d of %d", raw, p, total)
+		}
+	}
+	if _, _, absent := l98SaveShown("startup-config is not present", file); !absent {
+		t.Error("a missing startup-config is not read as absent")
+	}
+	// All of them, with the device's own echo and prompt around them.
+	all := "show startup-config | include aaa\r\naaa new-model\r\naaa authentication login default group port49 local\r\naaa authorization console\r\nxe1#"
+	if p, total, absent := l98SaveShown(all, file); p != 3 || total != 3 || absent {
+		t.Errorf("%d of %d, absent %v", p, total, absent)
+	}
+	// Two of three.
+	if p, _, _ := l98SaveShown("aaa new-model\naaa authorization console\n", file); p != 2 {
+		t.Errorf("%d", p)
+	}
+	// A line that is only a prefix of a file line is not that line.
+	if p, _, _ := l98SaveShown("aaa authentication login default group port49 local extra\n", file); p != 0 {
+		t.Errorf("a longer line counted: %d", p)
+	}
+}
+
+func TestL98SaveOutcome(t *testing.T) {
+	read := func(a l98SaveAttempt) l98SaveAttempt { a.Read, a.Total = true, 10; return a }
+	for _, tc := range []struct {
+		name string
+		a    l98SaveAttempt
+		want string
+	}{
+		{"refused, nothing changed", read(l98SaveAttempt{Ran: "refused"}), "refused"},
+		{"saved: all the lines, none before", read(l98SaveAttempt{Ran: "ran", After: 10}), "saved"},
+		{"ran, nothing in the file", read(l98SaveAttempt{Ran: "ran"}), "not_saved"},
+		{"ran, some of the lines", read(l98SaveAttempt{Ran: "ran", After: 4}), "partly_saved"},
+		// The one before had saved them: this one proves nothing.
+		{"saved before, saved after", read(l98SaveAttempt{Ran: "ran", Before: 10, After: 10}), "not_provable"},
+		{"some before, all after", read(l98SaveAttempt{Ran: "ran", Before: 3, After: 10}), "not_provable"},
+		// A refusal after which the file grew is not a refusal we can read.
+		{"refused but the file grew", read(l98SaveAttempt{Ran: "refused", After: 5}), "unknown"},
+		{"no readback", l98SaveAttempt{Ran: "ran", Total: 10, After: 10}, "unknown"},
+		{"no answer", read(l98SaveAttempt{Ran: "no_prompt"}), "unknown"},
+		{"not tried", read(l98SaveAttempt{Ran: "not_tried"}), "unknown"},
+	} {
+		if got := l98SaveOutcome(tc.a); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The save sentence is in the cell's words once, for D, F and A1, and never moves the verdict.
+func TestL98SaveSentenceIsInTheCellOnce(t *testing.T) {
+	r := l98Run{Platform: "iosxe", Cells: []l98Obs{pasted("C", 5)}}
+	save := []l98SaveAttempt{{Who: "the pasting session", Ran: "refused", Read: true, Total: 10}, {Who: "a port49 user over SSH", Ran: "ran", Read: true, Total: 10, After: 10}}
+	for _, id := range []string{"D", "F"} {
+		o := pasted(id, 5)
+		o.Save = save
+		c := gradeL98Cell(o, r)
+		if c.Outcome != "PASS" || strings.Count(c.How, "`write memory`:") != 1 || !strings.Contains(c.How, "a port49 user over SSH saved it (10 of 10 AAA lines") {
+			t.Errorf("%s: %+v", id, c)
+		}
+		o.Save = nil
+		if c := gradeL98Cell(o, r); c.Outcome != "PASS" || strings.Contains(c.How, "write memory") {
+			t.Errorf("%s with no save check: %+v", id, c)
+		}
+	}
+	a1 := l98Obs{ID: "A1", Platform: "iosxe", StateOK: true, PortUser: "in", Console: "config", Save: save}
+	if c := gradeL98Cell(a1, r); c.Outcome != "PASS" || strings.Count(c.How, "`write memory`:") != 1 {
+		t.Errorf("A1: %+v", c)
+	}
+	// Whatever the save check found, the verdict does not move.
+	a1.Save = []l98SaveAttempt{{Who: "the pasting session", Ran: "no_prompt"}}
+	if c := gradeL98Cell(a1, r); c.Outcome != "PASS" {
+		t.Errorf("an unread save check moved the verdict: %+v", c)
+	}
+}
+
+// The lab part is read from its source: where the check runs, in which order, and that it erases first when lines are held.
+func TestL98SaveCheckHarnessKeepsItsRules(t *testing.T) {
+	read := func(name string) string {
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	main, save := read("l98_test.go"), read("l98_save_test.go")
+	between := func(s, from, to string) string {
+		i := strings.Index(s, from)
+		if i < 0 {
+			t.Fatalf("no %q", from)
+		}
+		j := strings.Index(s[i:], to)
+		if j < 0 {
+			t.Fatalf("no %q after %q", to, from)
+		}
+		return s[i : i+j]
+	}
+	// D and F end in dAfter, which saves last of all; A1 saves while the pasting session is still open.
+	if d := between(main, "func (v *l98Env) dAfter(", "\n}\n"); !strings.Contains(d, "v.saveCheck(c, o)") {
+		t.Error("dAfter no longer runs the save check")
+	}
+	a1 := between(main, "func (v *l98Env) cellA1(", "func (v *l98Env) cellA2(")
+	if i, j := strings.Index(a1, "v.saveCheck(v.pasteC, &o)"), strings.Index(a1, "v.closePaste()"); i < 0 || j < 0 || i > j {
+		t.Error("A1 must save before it closes the pasting session")
+	}
+	// The order: the pasting session, a port49 user over SSH, then (IOS XE) break-glass on the console.
+	sc := between(save, "func (v *l98Env) saveCheck(", "\n}\n")
+	i, j, k := strings.Index(sc, `"the pasting session"`), strings.Index(sc, `"a port49 user over SSH"`), strings.Index(sc, `"break-glass on the console"`)
+	if i < 0 || j < i || k < j || !strings.Contains(sc, "if v.xe {") {
+		t.Error("the save check must try the pasting session, a port49 user, then (IOS XE) the console")
+	}
+	// Before a try the startup config must hold none of the file's AAA lines, or the try can't be credited.
+	if !strings.Contains(sc, "v.eraseStartup(rc)") || !strings.Contains(sc, "cur.present > 0") {
+		t.Error("the save check no longer erases the startup config when an earlier try left the lines there")
+	}
+}
+
+func TestL98SaveSentence(t *testing.T) {
+	as := []l98SaveAttempt{
+		{Who: "the pasting session", Ran: "refused", Read: true, Total: 10},
+		{Who: "a port49 user over SSH", Ran: "ran", Read: true, Total: 10, After: 10},
+		{Who: "break-glass on the console", Ran: "ran", Read: true, Total: 10, After: 10, Asked: true, Words: "Destination filename [startup-config]?"},
+	}
+	got := l98SaveSentence(as)
+	for _, want := range []string{
+		"`write memory`: the pasting session was refused",
+		"a port49 user over SSH saved it (10 of 10 AAA lines are in startup-config)",
+		"break-glass on the console saved it",
+		"the router asked: Destination filename [startup-config]?",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	// Nothing was saved by anyone else.
+	if !strings.Contains(l98SaveSentence(as[:1]), "refused") || l98SaveSentence(nil) != "" {
+		t.Error("the sentence for one attempt or none")
+	}
+	// An unprovable attempt says why, in words.
+	np := l98SaveSentence([]l98SaveAttempt{{Who: "break-glass on the console", Ran: "ran", Read: true, Total: 10, Before: 10, After: 10}})
+	if !strings.Contains(np, "not shown: startup-config already held the lines") {
+		t.Errorf("%q", np)
+	}
+}

@@ -494,6 +494,9 @@ type l98Obs struct {
 	Steps          []l98Step
 	PasteRefused   []l98Refusal // F: the commands the device refused in the one-write paste, with its words
 	NotShownText   []string     // the lines the config did not show, as text
+
+	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
+	Save []l98SaveAttempt
 }
 
 // l98Step is one thing a cell looked at: a login, and what it got. Result is "in", "refused" or "unknown"; Level is the
@@ -1034,6 +1037,9 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	c.How = "a port49 user logged in over SSH and ran a command port49 recorded as permitted"
 	if xe {
 		c.How += " and break-glass reached configuration mode on the console"
+	}
+	if s := l98SaveSentence(o.Save); s != "" {
+		c.How += "; " + s
 	}
 	return c
 }
