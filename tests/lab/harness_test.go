@@ -1609,15 +1609,18 @@ func (l *lab) stopDaemon() error {
 	return fmt.Errorf("port49d was stopped but something is still listening on %s after 30s", tacacsAddr)
 }
 
-func (l *lab) down() {
+// down returns false when the destroy failed: the topology file must then stay, for a later destroy by hand.
+func (l *lab) down() bool {
 	_ = l.stopDaemon()
 	if l.deployed {
 		out, err := exec.Command("sudo", "-n", "containerlab", "destroy", "-t", l.topoPath(), "--cleanup").CombinedOutput()
+		l.deployed = false
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "lab: %s: destroy failed: %v\n%s\n", l.p.name, err, out)
+			return false
 		}
-		l.deployed = false
 	}
+	return true
 }
 
 // labFor returns the platform, deploying it on first use. It skips when the

@@ -68,9 +68,44 @@ func TestL98EveryCellNameIsOneTheHarnessMakes(t *testing.T) {
 // The order of teardown: the lab is destroyed from its staged topology, and only then is the staged file removed.
 func TestL98TearDownDestroysBeforeItRemoves(t *testing.T) {
 	var order []string
-	l98TearDown(func() { order = append(order, "down") }, func() { order = append(order, "remove") })
+	l98TearDown(func() bool { order = append(order, "down"); return true }, func() { order = append(order, "remove") })
 	if !slices.Equal(order, []string{"down", "remove"}) {
 		t.Errorf("%v", order)
+	}
+	// A destroy that failed keeps the files: the topology is what a later destroy by hand needs.
+	order = nil
+	l98TearDown(func() bool { order = append(order, "down"); return false }, func() { order = append(order, "remove") })
+	if !slices.Equal(order, []string{"down"}) {
+		t.Errorf("the files were removed after a failed destroy: %v", order)
+	}
+}
+
+// The harness calls the two rules the functions above test: a source scan, since the harness code needs a device.
+func TestL98HarnessCallsItsRules(t *testing.T) {
+	src, err := os.ReadFile("l98_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := func(name string) string {
+		s := string(src)
+		i := strings.Index(s, "func (v *l98Env) "+name+"(")
+		if i < 0 {
+			t.Fatalf("no %s", name)
+		}
+		rest := s[i:]
+		if j := strings.Index(rest[1:], "\nfunc "); j >= 0 {
+			rest = rest[:j+1]
+		}
+		return rest
+	}
+	if b := body("clearConsoleLine"); !strings.Contains(b, "l98AtExecPrompt(") || strings.Count(b, "l98AtExecPrompt(") < 2 {
+		t.Error("clearConsoleLine no longer checks for the exec prompt before and after `end`")
+	}
+	if b := body("accessChecks"); !strings.Contains(b, "l98PortUserFor(v.portLogins)") || strings.Contains(b, `"alice01"`) || !strings.Contains(b, "v.portLogins++") {
+		t.Error("accessChecks no longer takes a new port49 user for each login")
+	}
+	if b := body("resetConsole"); !strings.Contains(b, "l98ConsoleWasReset(") {
+		t.Error("resetConsole no longer proves the reset from the console's text")
 	}
 }
 

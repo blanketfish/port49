@@ -80,9 +80,11 @@ func l98StagedHash(staged []byte) string {
 
 // l98TearDown puts a lab down and only then removes its staged files: the destroy reads the staged topology, so removing
 // it first would leave the switch up and the next run refusing to start.
-func l98TearDown(down, remove func()) {
-	down()
-	remove()
+// down reports whether the destroy worked; when it did not, the files stay so the switch can still be destroyed by hand.
+func l98TearDown(down func() bool, remove func()) {
+	if down() {
+		remove()
+	}
 }
 
 var l98HashRE = regexp.MustCompile(`\$(?:aes1|14|1|5|6|8|9)\$\S*`)
