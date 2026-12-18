@@ -334,6 +334,46 @@ entries:
     env: {PORT49_LAB_REMEASURE: L93}
     timeout_minutes: 60
     notes: [tests/lab/results/L93-cisco_xrd.md]
+  # TestL96 runs one image at a time (the platform selector names exactly one), so each image is an entry.
+  # The ceos436 entry's row stays NOT MEASURED by design: the image has no serial console. TestL96 writes the
+  # note and then skips the platform's subtest; lab-regress counts only a top-level SKIP as a skipped entry
+  # (a platform subtest skip is not one), so the entry needs no -allow-skip.
+  - id: L96-iosxe
+    measured_minutes: 14.4
+    target: lab-l96
+    run: '^TestL96$'
+    platforms: iosxe
+    rows: [L96]
+    env: {PORT49_LAB_REMEASURE: L96}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L96-cisco_iosxe.md]
+  - id: L96-iosxe1718
+    measured_minutes: 15.5
+    target: lab-l96
+    run: '^TestL96$'
+    platforms: iosxe1718
+    rows: [L96]
+    env: {PORT49_LAB_REMEASURE: L96}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L96-cisco_iosxe-iosxe1718.md]
+  - id: L96-eos
+    measured_minutes: 7.9
+    target: lab-l96
+    run: '^TestL96$'
+    platforms: eos
+    rows: [L96]
+    env: {PORT49_LAB_REMEASURE: L96}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L96-arista_eos.md]
+  - id: L96-ceos436
+    measured_minutes: 5.5
+    target: lab-l96
+    run: '^TestL96$'
+    platforms: ceos436
+    rows: [L96]
+    env: {PORT49_LAB_REMEASURE: L96}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L96-arista_ceos.md]
   # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
   # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59

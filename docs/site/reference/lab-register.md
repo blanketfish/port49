@@ -602,6 +602,6 @@ Results notes: [L95-cisco_xrd.md](https://github.com/blanketfish/port49/blob/mai
 
 ### [L96](#l96): Break-glass and enable with no local fallback {#l96}
 
-**Open.** The reference configuration's enable list ending in a local method (OLD) against ending at `group port49` (NEW), with port49d up, stopped, and answering ERROR.
+**Closed**, measured 2026-12-18. The reference configuration's enable list ending in a local method (OLD) against ending at `group port49` (NEW), with port49d up, stopped, and answering ERROR.
 
 Results notes: [L96-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_ceos.md), [L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md), [L96-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md), [L96-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md)

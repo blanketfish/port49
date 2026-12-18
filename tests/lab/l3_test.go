@@ -620,6 +620,6 @@ func l3Caveats(l *lab) string {
 		"- Any " + l.p.name + " release but the one named above, and every platform family this lab does not " +
 		"deploy. The families it does are " + otherPlatformNames(l.p.name) + ", each in its own L3 note where " +
 		"that platform has an enable exchange at all.\n" +
-		"- Whether a device that is refused an enable falls back to a local enable secret, which is L4's question " +
-		"asked of the enable method list rather than the login one.\n"
+		"- Whether a device that is refused an enable falls back to a local enable secret: L4 asked it of the login " +
+		"list, and L96 asked it of the enable list (see tests/lab/results/L96-*.md).\n"
 }

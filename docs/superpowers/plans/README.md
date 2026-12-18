@@ -3269,8 +3269,9 @@ labpcap audit fails.
   break-glass is refused until port49d stops. §15 L59 closed 2026-12-17 (`tests/lab/results/L59-*-juniper_*.md`):
   under set 1.2.0's reply REST, the XML API and `outbound-ssh` are closed, `/config` is unreadable over
   `scp`, `sftp` and `ftp`, `xml-mode netconf` is refused with NETCONF off, and a readonly can write a file
-  with `| save` or the pager's `s`, on both images. §15 L96 opened: the enable list without a local
-  fallback; the reference files wait for it.
+  with `| save` or the pager's `s`, on both images. §15 L96 closed 2026-12-18
+  (`tests/lab/results/L96-*.md`): the enable list without a local fallback; the reference files wait for Ryan's
+  ruling on the console option.
 - **7f:**
   - Go-dark proper: the N-failures/M-passes listener control replaces Ruling 11's coarse
     close-and-wait.
