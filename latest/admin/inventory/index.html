@@ -4438,7 +4438,21 @@ It also waits for the failing source if:</p>
 <p>Logins still go on. Get the source working again. If it is gone for good, take it out of <code>port49-inventory.yaml</code>. That removes
 its devices from port49, so it needs a <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>
 of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.</p>
-<p><a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> names each source that it couldn't read, and exits 1.</p>
+<p><strong><a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> goes on without a source that fails.</strong> If you took a stolen device out of a file while NetBox is
+down, run it, and the removal is published. It names each source that it has no answer from and exits 3. If a device moved from the failing source
+to another one, the sync is refused, and the message says how to let the other changes through. <code>--dry-run</code> and
+<code>--allow-changes</code> need an answer from every source.</p>
+<details class="info">
+<summary>If you run the command from a script or a schedule</summary>
+<p>Exit code 3 isn't a crash. Running the command again doesn't help for a source that is down: port49-inventory reads that one
+again by itself. If the output says that a source was not read because another one used up <a href="../../reference/config/port49-inventory/#sync_timeout"><code>sync_timeout</code></a>, run it again.</p>
+<ul>
+<li><strong>systemd:</strong> set <code>SuccessExitStatus=3</code>, as long as you use the alert
+  <a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a>.</li>
+<li><strong>Kubernetes:</strong> a Job takes every code but 0 as a failure and starts again, up to <code>backoffLimit</code>, 6 by default. Set
+  <code>backoffLimit: 0</code>, or a <code>podFailurePolicy</code> for 3.</li>
+</ul>
+</details>
 <h3 id="token-permissions">The token's permissions<a class="headerlink" href="#token-permissions" title="Permanent link">&para;</a></h3>
 <p>Give the token's user <strong>view</strong> permission on these, and nothing else:</p>
 <table>
