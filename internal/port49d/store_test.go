@@ -464,7 +464,8 @@ func TestTheSayerGivesTheRotationAdviceUnderAnUnheldKey(t *testing.T) {
 		say := unopenableSayer("port49d", crypt.Keys{Current: crypt.Key{ID: "v2"}}, &out, time.Now)
 		say("context", "v1", why)
 		got := out.String()
-		if !strings.Contains(got, `set encryption.previous to "v1"`) || strings.Contains(got, "earlier port49") ||
+		if !strings.Contains(got, `sealed under key id "v1"`) || !strings.Contains(got, keyAdvice) ||
+			strings.Contains(got, "earlier port49") ||
 			strings.Contains(got, "put back") {
 			t.Fatalf("%v: %q", why, got)
 		}
