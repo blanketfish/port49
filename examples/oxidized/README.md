@@ -124,20 +124,25 @@ and all are true.
   user's alone, and keep `PORT49_TTL` to one sweep.
 - **`projection` and `projection_netconf_closed` on `juniper_junos`**, with platform set 1.1.0 or
   newer, which the starter policies use. port49 sends Junos the rules of `config_backup_junos` at
-  login: every `show` command, and nothing else. The reply is 85 bytes, well under the 255 that
+  login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
   [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size).
   The user has no NETCONF session, which Oxidized does not need.
 - **`unenforced_rules` on `juniper_junos`**, with platform set 1.0.0, which a policy that names no
   `platform_set` gets. There the rules of `config_backup_junos` are not sent, and the device's own
-  login class for `svc-oxidized` limits the backup. Read the
-  [steps for Junos](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0)
+  login class for `svc-oxidized` limits the backup. Read
+  [Junos and the platform set](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0)
   before you change the set.
 
-A Junos backup has run only under set 1.0.0 ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49), vJunos-router 23.4R2-S2.1 and vSRX), where port49
-was asked about no command. Not measured: a backup on a newer set, which commands Oxidized's `junos`
-model sends, and whether passwords are in the backup, since port49 does not send Junos's `secret`
-permission for this role. Back up one Junos device and read the result before you rely on it. Once you
-know the commands, you can replace `show **` with them.
+**A Junos backup on set 1.3.0 hasn't been tried.** One has run only under set 1.0.0 ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49), vJunos-router
+23.4R2-S2.1 and vSRX), where port49 was asked about no command.
+
+- **A long backup may be cut short.** The newer set refuses `set cli screen-length 0`, the command that
+  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
+  the configuration on the device, to its last line.
+- **Passwords may be missing from it**, since port49 does not send Junos's `secret` permission for this
+  role.
+- Which commands Oxidized's `junos` model sends isn't measured either. Once you know them, you can
+  replace `show **` with them.
 
 ## 6. Check before cron
 

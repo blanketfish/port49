@@ -32,8 +32,8 @@ A platform port49 ships no settings for gets the same generic ones in every set.
 
 port49d and the broker print a notice at start and at each reload while the policy names no set. `check-config` and
 `port49 policy test` print it too. It refuses nothing. To choose a set, follow [Move to a newer set](#move-to-a-newer-set).
-With Junos devices, follow [Junos: from 1.0.0 to a newer set](#junos-from-1-0-0): in the wrong order, the change can
-leave people unable to run commands on those devices.
+With Junos devices, read [Junos and the platform set](#junos-from-1-0-0) first: in the wrong order, the change can lock
+people out of those devices.
 
 ## What was measured
 
@@ -53,6 +53,9 @@ The [Junos page](devices/juniper-junos.md) lists the two images these were measu
 
 !!! warning "Do not edit `platform_set` by hand"
     A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.
+
+Junos devices already in use on `1.0.0`, or on a policy that names no set? Read
+[Junos and the platform set](#junos-from-1-0-0) instead.
 
 Work on a copy of the policy: port49 loads a change to the live file within seconds. On a workstation that has the copy
 and the inventory, run:
@@ -90,47 +93,36 @@ add `--write`, which rewrites the pin and nothing else. Then:
    gated key is acknowledged.
 2. Add the [`acknowledge:`](policy-review.md#acknowledge) entries it asks for, each with a reason a reviewer can read.
 3. Run `port49 policy diff` again and look for a pass.
-4. Have the copy reviewed, then deploy it as the policy. Coming from `1.0.0` with Junos devices, follow the next section
-   first.
+4. Have the copy reviewed, then deploy it as the policy.
 
-### Junos: from 1.0.0 to a newer set {#junos-from-1-0-0}
+## Junos and the platform set {#junos-from-1-0-0}
 
-This change sends command rules to devices that had none. Deploy the policy first, then change the devices. In the other
-order, people who log in through port49 can run almost nothing until the policy arrives.
+- **A new deployment:** put `platform_set: 1.3.0` in the policy from the start, before you add Junos devices.
+- **Junos devices already in use, on a policy that names no set or names `1.0.0`:** don't change it on the live policy
+  yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
+  with its own broker and store, and one device. The [container trial](../operate/containers/trial.md) has both.
 
-1. Work on a copy of the policy. port49 loads a change to the live file within seconds.
-2. If a role or grant sets `local-user-name` or another login attribute for Junos, the new set refuses it. Replace it
-   with `permit` and `deny` rules.
-3. Run `port49 platform upgrade` on the copy with `--write`, then
-   `port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml`, and add the entries it asks for.
-4. Check how long each reply is. Run `port49 policy test --policy copy.yaml --inventory inventory.yaml` and read the
-   `projection` lines: each gives the size of what port49 sends that subject, such as `the reply is 263 bytes`. If it is
-   over 255, follow [A reply over 255 bytes](#junos-reply-size) before you go on.
-5. Make sure one person who will do the work has a role that permits everything, and that you have console access and a
-   working local account. With `authentication-order tacplus` alone, the device takes the local account only while port49
-   does not answer.
-6. Deploy the policy. Open sessions keep what they had. New logins get the rules, but the device's own class can still
-   allow more until step 7.
-7. On one device, keep a session open, load the output of
-   `port49 platform export --classes --config port49d.yaml juniper_junos`, and use `commit confirmed`. Log in as each kind
-   of user, then `commit`. Then do the other devices.
+### A reply over 255 bytes {#junos-reply-size}
 
-#### A reply over 255 bytes {#junos-reply-size}
-
-On Junos hardware, a reply over 255 bytes in total may lock the user out.
+On Junos hardware, a login reply over 255 bytes may lock the user out. `port49 policy test` prints the size of each reply
+to a device that gets its rules at login, such as `the reply is 272 bytes`, and warns over 255.
 
 !!! warning "Unmeasured: a reply over 255 bytes on hardware"
-    An operator has seen this lock-out on hardware in production. The lab has not measured hardware
+    The limit comes from a production report on Junos hardware, and it isn't known which total counts. port49 counts the
+    whole body of the reply: 6 bytes, 1 for each attribute, and the attributes. The lab has not measured hardware
     ([L78](../reference/lab-register.md#l78), open). It saw no lock-out on two virtual images.
 
-It takes very little: a role with `permit: ["show **"]` and `deny: ["show configuration **"]` is 263 bytes on `1.3.0`. On
+It takes very little: a role with `permit: ["show **"]` and `deny: ["show configuration **"]` is 272 bytes on `1.3.0`. On
 `1.0.0` port49 sends nothing for it.
 
 - **Shorten the role.** Replace the deny with a short list of permits. `permit: ["show version", "show interfaces **",
-  "show route **"]` is 109 bytes. Do not only remove the deny: that also permits what it denied.
-- **If you can't,** try it before you deploy: the live policy reaches every device at once. Run a second port49d with the
-  copy, point one hardware device at it, and log in there as that user, with another session open and the console at
-  hand. If the login fails, don't deploy the copy.
+  "show route **"]` is 118 bytes. Do not only remove the deny: that also permits what it denied.
+- **If you can't,** try it apart from the live system, with its own broker and store, and one hardware device. Log in as
+  that user with another session open and the console at hand. If the login fails, don't deploy that policy. A second
+  port49d on the live store proves nothing, because the live broker decides what is sent.
 
-A person who matches several subjects gets one reply made from all of them, which `policy test` does not add up. For them,
-run `port49 explain` with `--principal`, `--device` and `--show-attributes`, and add up the attributes it prints.
+`the reply is at least` means that a name is sent which `policy test` can't know, such as the user name of someone in a
+directory group. Add its length yourself.
+
+Someone in several subjects gets one reply made from all of them. To see its size, add one made-up subject with all their
+roles and grant attributes to a scratch copy of the policy, run `policy test` on it, and don't deploy that copy.

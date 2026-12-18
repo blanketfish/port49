@@ -828,13 +828,11 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	patterns []platform.Redaction, secrets []string) []deviceFinding {
 	// What the device is told at each instant: a quarantine or a refused
 	// mint is none, reported as one.
-	replies, sizes := make([]*projection.Result, len(instants)), make([]int, len(instants))
+	replies, sizes := make([]*projection.Result, len(instants)), make([]string, len(instants))
 	for i, at := range instants {
 		if res, err := p.resolve(p.subs[name], d, at); err == nil && res.Projection != nil {
 			replies[i] = res.Projection
-			for _, a := range res.Attributes {
-				sizes[i] += len(a.Attribute)
-			}
+			sizes[i] = p.replySize(p.subs[name], d, res)
 		}
 	}
 	// What each reply reports: its composition, and a warning for each allow
@@ -848,7 +846,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 		}
 		if pr.FailClosed == "" {
 			reports[i] = append(reports[i], item{FindingProjection,
-				projectionMessage(*pr, patterns, secrets) + replySize(sizes[i])})
+				projectionMessage(*pr, patterns, secrets) + sizes[i]})
 		} else {
 			kind, msg := refusedMessage(*pr, patterns, secrets)
 			reports[i] = append(reports[i], item{kind, msg})
@@ -897,13 +895,64 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	return out
 }
 
-// replySize says how long a reply's attributes are together. Over 255 bytes
-// hardware Junos has locked users out in production; the lab saw no lock-out
-// on two VM images (L78, open for hardware).
-func replySize(n int) string {
-	says := fmt.Sprintf("; the reply is %d bytes", n)
-	if n > 255 {
-		says += ": on Junos hardware more than 255 may lock the user out, so try this user on one device first"
+// ReplySizeWarning follows the size of a reply that is, or may be, over 255
+// bytes. Ryan saw the lock-out on hardware Junos in production; the lab saw
+// none on two VM images (L78, open for hardware).
+const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
+	"hardware, and which total it counts isn't known, so before you deploy read " +
+	"https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
+
+// replySize says how long the session reply of res, sub's on d, is on the
+// wire: the body, which is 6 bytes, 1 for each attribute and the attributes,
+// each placeholder filled as port49d fills it. A finding covers every device
+// of d's class and every identity of the subject, so the longest counts. A
+// group's members are not known here: their placeholders count as nothing, and
+// the text says so.
+func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution) string {
+	uses := func(placeholder string) bool {
+		return slices.ContainsFunc(res.Blob.Attributes, func(a string) bool { return strings.Contains(a, placeholder) })
+	}
+	devices := []string{d.Name}
+	if uses("{device}") {
+		class := p.classOf(d, p.scopeNames)
+		for _, other := range p.env.Devices {
+			if p.classOf(other, p.scopeNames) == class {
+				devices = append(devices, other.Name)
+			}
+		}
+	}
+	values := map[string][]string{"{username}": {res.Username}, "{principal}": sub.Identity, "{device}": devices,
+		"{privilege}": {res.Blob.Privilege}}
+	n, what := 6+len(res.Blob.Attributes), "the reply"
+	for _, a := range res.Blob.Attributes {
+		n += len(a)
+	}
+	var unknown []string
+	for _, ph := range engine.Placeholders {
+		if !uses(ph) {
+			continue
+		}
+		longest := 0
+		for i, v := range values[ph] {
+			longest = max(longest, len(v))
+			if i > 0 && len(v) != len(values[ph][0]) {
+				what = "the longest reply"
+			}
+		}
+		if longest == 0 && ph != "{privilege}" {
+			unknown = append(unknown, ph)
+		}
+		for _, a := range res.Blob.Attributes {
+			n += strings.Count(a, ph) * (longest - len(ph))
+		}
+	}
+	says := fmt.Sprintf("; %s is %d bytes", what, n)
+	if len(unknown) > 0 {
+		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
+			strings.Join(unknown, " and "))
+	}
+	if n > 255 || len(unknown) > 0 {
+		says += ReplySizeWarning
 	}
 	return says
 }
@@ -1229,7 +1278,7 @@ func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 					"send %s of its roles (%d) there: %s", name, d.Platform, rulesNotSent, len(res.Blob.Rules), deviceRules)
 				if p.newestSends(d.Platform) {
 					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them. Before you change "+
-						"it, read %s", p.set, platform.DefaultSet, JunosSetSteps)
+						"it, read %s", p.set, platform.DefaultSet, JunosSetPage)
 				}
 				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: msg})
 				break

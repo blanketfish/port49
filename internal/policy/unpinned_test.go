@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
 
 // A policy that names no platform set gets the oldest, and the notice says what that costs the devices in this
@@ -38,9 +40,11 @@ func TestThePlatformSetNotice(t *testing.T) {
 	}{
 		{"four Junos devices", "", env(), []string{"names no platform_set", "set 1.0.0, the oldest",
 			"4 devices on juniper_junos are not sent", "permit and deny rules", "login class", "any attributes: in this policy",
-			"Do not add platform_set: " + platform.DefaultSet + " to the live policy file yet", "unable to run commands", JunosSetSteps},
-			// The steps are on the page: half of them here could lock people out.
-			[]string{"changes nothing", "--write", "--classes"}},
+			". Do not add platform_set to a live policy yet: moving Junos devices already in use has not been measured, and the " +
+				"wrong order can lock people out. First try it apart from the live system, with its own broker and store, and " +
+				"one device: " + JunosSetPage},
+			// No command to run: half the steps here could lock people out.
+			[]string{"changes nothing", "--write", "--classes", "port49 platform", "port49 policy"}},
 		{"one Junos device", "", one, []string{"1 device on juniper_junos is not sent"}, []string{"1 devices"}},
 		{"a platform based on Junos", "platforms:\n  srx_variant: {based_on: juniper_junos}\n", variant,
 			[]string{"1 device on srx_variant is not sent"}, []string{"juniper_junos"}},
@@ -78,41 +82,112 @@ func TestThePlatformSetNotice(t *testing.T) {
 	}
 }
 
-// policy test says how long each reply is, and what a long one can do: a readonly role with one deny is over 255
-// bytes on the newest set, and the same role with a short list of permits is not.
+// policy test says how long each reply is, and the number is the length of what port49d's encoder makes for the
+// longest principal, username and device name the policy and inventory hold.
 func TestTheProjectionReportSaysTheReplySize(t *testing.T) {
-	for role, want := range map[string]string{
-		`permit: ["show **"], deny: ["show configuration **"]`: "; the reply is 263 bytes: on Junos hardware more than " +
-			"255 may lock the user out, so try this user on one device first",
-		`permit: ["show version", "show interfaces **", "show route **"]`: "; the reply is 109 bytes",
+	const (
+		long     = "user:a.much.longer.name@engineering.example.com"
+		people   = "subjects:\n  - {name: s, identity: [\"user:a@example.com\", \"" + long + "\"], username: a, token_ttl: 60s}\n"
+		group    = "subjects:\n  - {name: s, group: netops, token_ttl: 60s}\n"
+		readonly = `permit: ["show version"]`
+	)
+	variant := env()
+	for i := range variant.Devices {
+		if variant.Devices[i].Platform == "juniper_junos" {
+			variant.Devices[i].Platform = "srx_variant"
+		}
+	}
+	long2 := env()
+	long2.Devices[5].Name = "srx-fw-with-a-much-longer-name-05"
+	for _, c := range []struct {
+		name, head, role, subjects, grant string
+		env                               Env
+		principal, username, device       string // what the longest reply is filled with
+		says                              string // how the size is said, with N for the number
+		over                              bool
+	}{
+		{"a deny", "", `permit: ["show **"], deny: ["show configuration **"]`, subjOK, "", env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", true},
+		{"a short list of permits", "", `permit: ["show version", "show interfaces **", "show route **"]`, subjOK, "", env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"a role's attribute", "", readonly + `, attributes: {juniper_junos: ["home-directory*/role"]}`, subjOK, "", env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"a grant adds an attribute", "", readonly, subjOK, `{juniper_junos: ["home-directory*/grant"]}`, env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"a grant's attribute in place of the role's", "", readonly + `, attributes: {juniper_junos: ["home-directory*/role"]}`,
+			subjOK, `{juniper_junos: ["home-directory*/the/grants/longer/one"]}`, env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"a platform based on Junos", "platforms:\n  srx_variant: {based_on: juniper_junos}\n", readonly, subjOK,
+			`{srx_variant: ["home-directory*/grant"]}`, variant,
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"one principal and the level", "", readonly, subjOK,
+			`{juniper_junos: ["home-directory*/{principal}/{username}/{privilege}"]}`, env(),
+			"user:a@example.com", "a", "srx-fw-04", "the reply is N bytes", false},
+		{"the longer of two principals", "", readonly, people, `{juniper_junos: ["home-directory*{principal}{principal}"]}`, env(),
+			long, "a", "srx-fw-04", "the longest reply is N bytes", false},
+		{"the longest device name", "", readonly, subjOK, `{juniper_junos: ["home-directory*/{device}"]}`, long2,
+			"user:a@example.com", "a", long2.Devices[5].Name, "the longest reply is N bytes", false},
+		// Nobody knows offline who is in a group: what is sent is longer than the number.
+		{"a group", "", readonly, group, `{juniper_junos: ["home-directory*{principal}/{username}"]}`, env(),
+			"", "", "srx-fw-04", "the reply is at least N bytes, plus the {username} and {principal} port49d fills in at login", true},
 	} {
-		p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+"roles:\n  - {name: r, privilege: readonly, "+
-			role+"}\n"+subjOK+grantOK), env())
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The size is the sum of what explain prints.
-		res, err := p.ResolveSubject("s", p.env.Devices[4], noon)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sum := 0
-		for _, a := range res.Attributes {
-			sum += len(a.Attribute)
-		}
-		if !strings.Contains(want, fmt.Sprintf("is %d bytes", sum)) {
-			t.Errorf("%s: the attributes are %d bytes", role, sum)
-		}
-		n := 0
-		for _, f := range p.Projections(noon) {
-			if f.Kind == FindingProjection {
-				if n++; !strings.HasSuffix(f.Message, want) {
-					t.Errorf("does not end %q: %s", want, f.Message)
+		t.Run(c.name, func(t *testing.T) {
+			grant := "grants:\n  - {subject: s, scope: all_devices, roles: [r]}\n"
+			if c.grant != "" {
+				grant = "grants:\n  - {subject: s, scope: all_devices, roles: [r], attributes: " + c.grant + "}\n"
+			}
+			p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+c.head+scopeOK+
+				"roles:\n  - {name: r, privilege: readonly, "+c.role+"}\n"+c.subjects+grant), c.env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := p.ResolveSubject("s", p.env.Devices[4], noon)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attrs, err := res.Blob.SessionAttributes(engine.Values{Username: c.username, Principal: c.principal, Device: c.device})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sent := wire.AuthorResponse{Status: wire.AuthorStatusPassAdd}
+			for _, a := range attrs {
+				sent.Args = append(sent.Args, []byte(a))
+			}
+			n := len(sent.Encode())
+			want := "; " + strings.ReplaceAll(c.says, "N", fmt.Sprint(n))
+			if c.over {
+				want += ReplySizeWarning
+			}
+			reports := 0
+			for _, f := range p.Projections(noon) {
+				if f.Kind == FindingProjection {
+					if reports++; !strings.HasSuffix(f.Message, want) {
+						t.Errorf("does not end %q: %s", want, f.Message)
+					}
 				}
 			}
+			if reports != 1 {
+				t.Errorf("%d reports", reports)
+			}
+			if c.over && c.principal != "" && n <= 255 {
+				t.Errorf("%d bytes is not over the limit", n)
+			}
+		})
+	}
+}
+
+// The warning starts where the encoded reply passes 255 bytes, and not where the attributes alone do.
+func TestTheReplySizeWarningCountsWhatIsSent(t *testing.T) {
+	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+subjOK+grantOK)
+	for length, warned := range map[int]bool{248: false, 249: true} { // and 6 bytes, and 1 for the attribute
+		res := Resolution{Blob: engine.Blob{Attributes: []string{strings.Repeat("x", length)}}}
+		if got := p.replySize(p.subs["s"], p.env.Devices[4], res); strings.Contains(got, "lock the user out") != warned {
+			t.Errorf("%d: %s", length, got)
 		}
-		if n != 1 {
-			t.Errorf("%d reports", n)
+	}
+	for _, want := range []string{"production report", "Junos hardware", "which total", "#junos-reply-size"} {
+		if !strings.Contains(ReplySizeWarning, want) {
+			t.Errorf("the warning does not say %q", want)
 		}
 	}
 }
@@ -139,7 +214,7 @@ func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 			t.Errorf("%s: %s", name, msg)
 		}
 	}
-	if newer := "platform set " + platform.DefaultSet + " sends them. Before you change it, read " + JunosSetSteps; len(said) != 2 ||
+	if newer := "platform set " + platform.DefaultSet + " sends them. Before you change it, read " + JunosSetPage; len(said) != 2 ||
 		!strings.Contains(said["juniper_junos"], newer) || strings.Contains(said["nokia_srlinux"], newer) {
 		t.Errorf("%q", said)
 	}

@@ -161,9 +161,9 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The notice links to the steps, and the page names the newest set where it says what to move to.
-	_, anchor, _ := strings.Cut(policy.JunosSetSteps, "#")
-	for _, want := range []string{"{#" + anchor + "}", "the newest set, `" + platform.DefaultSet + "`",
+	// The messages link to sections that are there, and the page names the newest set where it says what to move to.
+	_, anchor, _ := strings.Cut(policy.JunosSetPage, "#")
+	for _, want := range []string{"{#" + anchor + "}", "{#junos-reply-size}", "the newest set, `" + platform.DefaultSet + "`",
 		"--to " + platform.DefaultSet + "\n"} {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the page does not say %q", want)

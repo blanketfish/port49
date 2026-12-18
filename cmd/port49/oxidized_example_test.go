@@ -25,7 +25,7 @@ func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 	const keys = "key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: k}]\n" +
 		"keys: {k: {current: {version: 1, secret_ref: \"file:/run/port49/keys/k\"}}}\n"
 	for set, report := range map[string]string{
-		platform.DefaultSet:  "narrow shape, bits view view-configuration; deny-commands: everything; allow-commands: show **; the reply is ",
+		platform.DefaultSet:  "narrow shape, bits view view-configuration; deny-commands: everything; allow-commands: show **; the reply is 94 bytes\n",
 		platform.UnpinnedSet: "report: unenforced_rules: ",
 	} {
 		pol := filepath.Join(dir, set+".yaml")
@@ -33,6 +33,7 @@ func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
   - {subject: svc_oxidized, device: srx-01, command: "show version", expect: permit}
   - {subject: svc_oxidized, device: srx-01, command: "show system license keys", expect: permit}
   - {subject: svc_oxidized, device: srx-01, command: "configure", expect: deny}
+  - {subject: svc_oxidized, device: srx-01, command: "set cli screen-length 0", expect: deny}
   - {subject: svc_oxidized, device: leaf-01, command: "show interfaces", expect: deny}
 `
 		if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {

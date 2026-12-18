@@ -498,7 +498,7 @@ func TestProjectionFindings(t *testing.T) {
 	}
 	want := `subject "s" on juniper_junos: capability shape, bits view; refused by the bits, sent as nothing: ` +
 		`show configuration **; beyond the level's bits, not sent: clear counters; the device refuses what port49 ` +
-		`permits, e.g. these probe commands: clear counters; the reply is 21 bytes`
+		`permits, e.g. these probe commands: clear counters; the reply is 28 bytes`
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("%q", got)
 	}
@@ -1107,7 +1107,8 @@ func TestThePredictionFollowsTheMeasuredAllowsPastTheBits(t *testing.T) {
 		}
 	}
 	_, probes, _ := strings.Cut(msg, "these probe commands: ")
-	if probes != "show configuration" || strings.Contains(msg, "unmeasured") || strings.Contains(msg, "may refuse") {
+	probes, size, _ := strings.Cut(probes, "; the reply is ")
+	if probes != "show configuration" || size != "292 bytes"+ReplySizeWarning || strings.Contains(msg, "unmeasured") || strings.Contains(msg, "may refuse") {
 		t.Errorf("projection finding: %q", msg)
 	}
 }

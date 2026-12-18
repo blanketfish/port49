@@ -14,10 +14,10 @@ const (
 	deviceRules  = "what a user can run there depends on the login class on the device and on any attributes: in this policy"
 )
 
-// JunosSetSteps is the page with the order of the move that first sends a Junos device its command rules. Done in
-// another order it leaves people logged in with almost nothing they can run, so a message links to the steps and
-// gives none of them.
-const JunosSetSteps = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0"
+// JunosSetPage says what to do with Junos devices already in use on the oldest set. The move that first sends them
+// their command rules has not been measured, and in the wrong order it leaves people logged in with almost nothing
+// they can run, so a message links here and gives no command.
+const JunosSetPage = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0"
 
 // PlatformSetNotice says which platform set a policy that names none gets, and what that costs the devices the
 // inventory has; "" for a policy that names one. It refuses nothing: such a policy renders the same on every
@@ -46,10 +46,10 @@ func (p *Policy) PlatformSetNotice() string {
 		if total == 1 {
 			are = "is"
 		}
-		return says + fmt.Sprintf("%s %s not sent %s in this policy: %s. Set %s sends them. Do not add platform_set: "+
-			"%s to the live policy file yet: done in the wrong order, the change can leave people unable to run commands "+
-			"on those devices. Follow %s", strings.Join(on, " and "), are, rulesNotSent, deviceRules, platform.DefaultSet,
-			platform.DefaultSet, JunosSetSteps)
+		return says + fmt.Sprintf("%s %s not sent %s in this policy: %s. Do not add platform_set to "+
+			"a live policy yet: moving Junos devices already in use has not been measured, and the wrong order can lock "+
+			"people out. First try it apart from the live system, with its own broker and store, and one device: %s",
+			strings.Join(on, " and "), are, rulesNotSent, deviceRules, JunosSetPage)
 	}
 	if len(p.env.Devices) > 0 && !changed {
 		says += fmt.Sprintf("Set %s, the newest, changes nothing for the devices you have now. ", platform.DefaultSet)
