@@ -55,7 +55,7 @@ type Result struct {
 	Reason  string            `json:"reason,omitempty"`
 	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
 	source string
-	// refusedBy is the sources a refusal is about: every one when it names none.
+	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
 	refusedBy []string
 }
 
@@ -124,8 +124,8 @@ type Syncer struct {
 	// failing is each source whose last fetch failed, and why, as last said: another source that works must not
 	// clear the gauge or hide the line.
 	failing map[string]string
-	// refusedBy is the sources of a refusal in force, and unsourced is a failure or a refusal in force that no
-	// configured source can mend. read is when each source was last asked, and tried when a sync last began.
+	// refusedBy is the sources to read again for a refusal in force, and unsourced is a failure or a refusal in force that no
+	// configured source can mend. read is when each source's last read ended, and tried when the last sync did.
 	refusedBy []string
 	unsourced bool
 	read      map[string]time.Time
@@ -474,9 +474,10 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) 
 	defer s.mu.Unlock()
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
-	s.tried = s.Now()
 	res := s.sync(bounded, ctx, only)
+	s.tried = s.Now()
 	if res.Outcome == OutcomeFailed && ctx.Err() != nil {
+		s.unsourced = true // a source may have recovered, and no gauge says so yet: the next Retry judges what was read
 		return res, true
 	}
 	// A sync that did not publish leaves the bundle published as it was: if
@@ -536,8 +537,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		got, cached := s.fetched[src.Name()]
 		if !cached || len(only) == 0 || slices.Contains(only, src.Name()) {
 			var err error
-			s.read[src.Name()] = s.Now()
-			if got, err = s.fetch(ctx, caller, src, prev); err != nil {
+			got, err = s.fetch(ctx, caller, src, prev)
+			s.read[src.Name()] = s.Now() // after the fetch, which may take as long as Retry's pause
+			if err != nil {
 				if caller.Err() == nil {
 					s.Metrics.SourceErrors.WithLabelValues(src.Name()).Inc()
 				}
@@ -622,9 +624,10 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	}
 	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile); err != nil {
 		by := s.names()
-		if over := (overBound{}); errors.As(err, &over) {
-			// Empty when the source left the config: reading the others again doesn't mend that.
-			by = slices.DeleteFunc(by, func(name string) bool { return name != over.source })
+		// Every source, since the devices one lost may be in another now. None when the source left the config:
+		// reading the others doesn't mend that.
+		if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
+			by = nil
 		}
 		return held(Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by})
 	}

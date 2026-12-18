@@ -38,11 +38,15 @@ type memSource struct {
 	inv   admission.Inventory
 	err   error
 	reads int
+	took  func() // what a read does to the clock
 }
 
 func (m *memSource) Name() string { return m.name }
 func (m *memSource) Fetch(context.Context) (admission.Inventory, error) {
 	m.reads++
+	if m.took != nil {
+		m.took()
+	}
 	return m.inv, m.err
 }
 
@@ -512,16 +516,16 @@ func TestARefusedSourceIsReadAgainSoon(t *testing.T) {
 	refused := func(rig *syncRig) bool { return testutil.ToFloat64(rig.s.Metrics.SyncRefused) == 1 }
 	syncOne := func(rig *syncRig, name string) { rig.s.Sync(context.Background(), "schedule", name) }
 
-	rig, b, after := retryRig(t) // too many removed: source a alone
+	rig, b, after := retryRig(t) // too many removed: both, since the devices may be in b now
 	rig.src.inv = devices(1)
 	if syncOne(rig, "a"); !refused(rig) {
 		t.Fatal("not refused")
 	}
-	if got := after(5 * time.Minute); got != "a" {
-		t.Errorf("over the limit: read %q, want a", got)
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("over the limit: read %q, want ab", got)
 	}
 	rig.src.inv = devices(2)
-	if got := after(5 * time.Minute); got != "a" || refused(rig) {
+	if got := after(5 * time.Minute); got != "ab" || refused(rig) {
 		t.Errorf("a is whole again: read %q, refused %v", got, refused(rig))
 	}
 
@@ -548,6 +552,72 @@ func TestARefusedSourceIsReadAgainSoon(t *testing.T) {
 	}
 	if got := after(5 * time.Minute); got != "ab" {
 		t.Errorf("one address twice: read %q, want ab", got)
+	}
+}
+
+// A device that moves from a to b is refused while only a has been read, and the first retry settles it.
+func TestADeviceThatMovesBetweenSourcesIsSettledByOneRetry(t *testing.T) {
+	rig, b, after := retryRig(t)
+	moved := rig.src.inv.Devices[1]
+	rig.src.inv = devices(1)
+	b.inv.Devices = append(b.inv.Devices, moved)
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+		t.Fatalf("%+v", res)
+	}
+	if got := after(5 * time.Minute); got != "ab" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 ||
+		rig.s.Current().Doc.Sequence != 2 {
+		t.Errorf("read %q, bundle %d\n%s", got, rig.s.Current().Doc.Sequence, rig.out)
+	}
+}
+
+// A source that left the config has too many devices to drop: no other source's answer can mend that, so none is read.
+func TestARefusalForASourceOutOfTheConfigReadsNone(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.s.Sources = rig.s.Sources[:1]
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+		t.Fatalf("%+v", res)
+	}
+	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 1 {
+		t.Errorf("read %q", got)
+	}
+}
+
+// A read that takes the whole sync_timeout is followed by a pause, so the other sources get their turn.
+func TestTheRetryPauseStartsAfterTheRead(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.src.err = errors.New("a is slow")
+	rig.src.took = func() { now := rig.s.Now().Add(5 * time.Minute); rig.s.Now = func() time.Time { return now } }
+	rig.s.Sync(context.Background(), "schedule", "a")
+	rig.src.took = nil
+	end := rig.s.Now()
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{{30 * time.Second, ""}, {5 * time.Minute, "a"}} {
+		rig.s.Now = func() time.Time { return end.Add(c.d) }
+		if got := after(0); got != c.want {
+			t.Errorf("%s after the read: read %q, want %q", c.d, got, c.want)
+		}
+	}
+}
+
+// A sync that its caller ends after a source recovered says nothing, so the next retry brings the gauge down.
+func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.src.err = errors.New("a is down")
+	rig.s.Sync(context.Background(), "schedule", "a")
+	rig.src.err = nil
+	b := rig.s.Sources[1]
+	rig.s.Sources[1] = blockSource{name: "b"}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	rig.s.Sync(ctx, "api")
+	rig.s.Sources[1] = b
+	if testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
+		t.Fatal("the cut-off sync moved the gauge, so this tests nothing")
+	}
+	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Errorf("read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
 	}
 }
 
