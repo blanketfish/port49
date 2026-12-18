@@ -454,6 +454,25 @@ func TestTheServerPackagesCarryYubicoRoots(t *testing.T) {
 	if out := run(t, "tar", "-xzOf", tarball, "share/port49/yubico-piv-attestation-roots.pem"); out != string(src) {
 		t.Errorf("the server tarball's share/port49/yubico-piv-attestation-roots.pem differs from packaging/yubico")
 	}
+	// Owner and mode are in the archive, so root unpacking it keeps root as the owner (the broker's
+	// file check refuses a file anyone else owns). The default LICENSE must survive the files list.
+	listing := run(t, "tar", "-tvzf", tarball)
+	for _, name := range []string{"share/port49/yubico-piv-attestation-roots.pem", "LICENSE"} {
+		found := false
+		for _, ln := range strings.Split(listing, "\n") {
+			f := strings.Fields(ln)
+			if len(f) < 6 || strings.TrimPrefix(f[len(f)-1], "./") != name {
+				continue
+			}
+			found = true
+			if f[0] != "-rw-r--r--" || f[1] != "root/root" {
+				t.Errorf("the server tarball's %s is %s %s, want -rw-r--r-- root/root", name, f[0], f[1])
+			}
+		}
+		if !found {
+			t.Errorf("the server tarball does not hold %s", name)
+		}
+	}
 }
 
 func TestTheDarwinClientArchivesExist(t *testing.T) {

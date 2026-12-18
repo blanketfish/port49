@@ -47,6 +47,47 @@ func goreleaser(t *testing.T) map[string]nfpm {
 	return out
 }
 
+// The server tarball lists its extra files itself, which drops GoReleaser's default LICENSE and README, so
+// both are named; and every one carries owner root, group root and mode 0644. Without `info`, GoReleaser
+// keeps the builder's uid and mode, and root unpacking the tarball would leave Yubico's roots owned by a
+// user the broker's file check refuses.
+func TestTheServerTarballFilesAreRootOwned(t *testing.T) {
+	var g struct {
+		Archives []struct {
+			ID    string `yaml:"id"`
+			Files []struct {
+				Src  string `yaml:"src"`
+				Dst  string `yaml:"dst"`
+				Info struct {
+					Owner string `yaml:"owner"`
+					Group string `yaml:"group"`
+					Mode  int    `yaml:"mode"`
+				} `yaml:"info"`
+			} `yaml:"files"`
+		} `yaml:"archives"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, ".goreleaser.yaml")), &g); err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, a := range g.Archives {
+		if a.ID != "server" {
+			continue
+		}
+		for _, f := range a.Files {
+			have[f.Src] = true
+			if f.Info.Owner != "root" || f.Info.Group != "root" || f.Info.Mode != 0o644 {
+				t.Errorf("the server tarball's %s has info %+v, want owner root, group root, mode 0644", f.Src, f.Info)
+			}
+		}
+	}
+	for _, want := range []string{"packaging/yubico/yubico-piv-attestation-roots.pem", "LICENSE", "README.md"} {
+		if !have[want] {
+			t.Errorf("the server tarball does not list %s", want)
+		}
+	}
+}
+
 func TestTheGoreleaserPackagesNameRealFiles(t *testing.T) {
 	pk := goreleaser(t)
 	if len(pk) != 2 {
