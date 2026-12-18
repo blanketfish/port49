@@ -327,8 +327,20 @@ func (x *l96Env) toStopped() {
 	x.cur = "stopped"
 }
 
+// l96AcceptsFn is set by a test of the harness itself that plays port49d; nil in every real run.
+var l96AcceptsFn func() bool
+
+// l96SSHPromptWait is how long an SSH session is given to show its first prompt.
+var l96SSHPromptWait = 60 * time.Second
+
+// l96ConsoleWake is how long a silent console is given before the line ending is changed.
+var l96ConsoleWake = 15 * time.Second
+
 // accepts is whether port49d's TACACS+ port takes a connection now.
 func l96Accepts() bool {
+	if l96AcceptsFn != nil {
+		return l96AcceptsFn()
+	}
 	c, err := net.DialTimeout("tcp", tacacsAddr, 2*time.Second)
 	if err != nil {
 		return false
@@ -418,7 +430,7 @@ func (x *l96Env) sshOpen(user, pw string) (c *cliConn, arrival, kind string, err
 		return nil, "", l96SSHKind(err.Error()), err
 	}
 	c.prompt = x.node + "#"
-	out, err := c.expect(60*time.Second, x.node+">", x.node+"#")
+	out, err := c.expect(l96SSHPromptWait, x.node+">", x.node+"#")
 	if err != nil {
 		c.Close()
 		return nil, "", "timeout", err
@@ -501,7 +513,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 	}
 	c := l96Console{cliConn: raw, nl: "\n"}
 	c.prompt = x.node + "#"
-	kind, _ := l96WaitEnd(c, x.node, 0, 15*time.Second)
+	kind, _ := l96WaitEnd(c, x.node, 0, l96ConsoleWake)
 	if kind == "" {
 		// consoleCLI typed "\n"; a serial line may want "\r".
 		c.nl = "\r"
@@ -510,7 +522,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 			c.Close()
 			return l96Console{}, werr
 		}
-		if kind, _ = l96WaitEnd(c, x.node, from, 15*time.Second); kind == "" {
+		if kind, _ = l96WaitEnd(c, x.node, from, l96ConsoleWake); kind == "" {
 			x.words("console, before login: what it showed after both line endings", c.transcript())
 			c.Close()
 			return l96Console{}, fmt.Errorf("console_unreachable: no prompt after \\n or \\r within 15 s")

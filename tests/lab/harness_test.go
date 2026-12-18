@@ -327,6 +327,12 @@ type lab struct {
 	// A test of the harness itself can run the real port49d on other addresses; both empty is every real run.
 	tacacsOverride, metricsOverride string
 
+	// A test of the harness itself can play a router instead of a deployed one (L98's fake router); all nil is every real run.
+	simSSH     func(user, pw string) (*cliConn, error)
+	simConsole func() (*cliConn, error)
+	simStop    func() error
+	simStart   func(cfgPath string, resume bool) error
+
 	once sync.Once
 	skip string // image absent: every test skips this platform
 	err  error  // setup failed: every test fails this platform
@@ -1175,6 +1181,9 @@ func privateCopy(cfg, anchor, dir, name string) (string, bool, error) {
 // invalidate every offset an earlier mark() handed out, and the records the
 // run has already measured against would simply vanish.
 func (l *lab) startDaemonWith(cfgPath string, resume bool) error {
+	if l.simStart != nil {
+		return l.simStart(cfgPath, resume)
+	}
 	// Refuse to run beside a daemon this run does not own. A leftover port49d
 	// still holds its socket on the bridge address even across a destroy and
 	// redeploy, and it would answer this device's AAA with its own spent
@@ -1606,6 +1615,9 @@ func (l *lab) removeStaged() {
 // anything still bound to it, and a device that reached a socket in TIME_WAIT
 // from the previous daemon would be measured against the wrong condition.
 func (l *lab) stopDaemon() error {
+	if l.simStop != nil {
+		return l.simStop()
+	}
 	if l.daemon != nil && l.daemon.Process != nil {
 		// SIGINT, not Kill: port49d installs signal.NotifyContext for SIGINT and
 		// SIGTERM (internal/port49d), and on either it stops the listener and drains

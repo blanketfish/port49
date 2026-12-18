@@ -11,10 +11,10 @@ import (
 
 // l98ConsoleWindowAfter is how long after a console login typed under ERROR the harness keeps port49's records and port49d's
 // own log, and l98ConsoleWindowBefore how long before it.
-const (
-	l98ConsoleWindowBefore = 5 * time.Second
-	l98ConsoleWindowAfter  = 60 * time.Second
-)
+const l98ConsoleWindowBefore = 5 * time.Second
+
+// l98ConsoleWindowAfter is a variable only so the fake router's test can shorten it; a real run never changes it.
+var l98ConsoleWindowAfter = 60 * time.Second
 
 // l98KeepRecords is the records as JSON lines, as the log wrote them, with the mint records left out: they carry what a
 // person minted, and no question about a login needs them.

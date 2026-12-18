@@ -33,11 +33,19 @@ func l98CaptureName(sel string) string {
 	return "L98"
 }
 
+// The waits a test of the harness itself (the fake router) shortens; a real run never changes them.
+var (
+	l98Settle      = 500 * time.Millisecond
+	l98ConfigWait  = 120 * time.Second // the running config read back
+	l98WaitForAll  = 2 * time.Minute   // waitFor: how long port49's record of a state is waited for
+	l98WaitForNext = 10 * time.Second  // waitFor: between two rounds
+	l98ConsoleLook = 15 * time.Second  // the console step: how long the console is watched for a prompt before Enter is pressed
+)
+
 const (
 	l98LineWait = 90 * time.Second // one pasted line's answer
 	l98FirstRec = 5 * time.Minute  // how long A1 and D wait for port49 to answer the router (L88's 30 to 39 s window)
 	l98OneWrite = 5 * time.Minute  // cell F's single write
-	l98Settle   = 500 * time.Millisecond
 	// l98RouterOwnWait is waited after port49d is restarted in B1 and A2: a router that tried port49d during the gap
 	// answers by itself for 30 to 39 s (L88) and would leave those cells with no record to prove the inventory.
 	l98RouterOwnWait = 45 * time.Second
@@ -170,6 +178,8 @@ type l98Env struct {
 	exitShown        bool         // EOS: the console's words after the first `exit` are in the note
 	arrivalShown     bool         // the note says where break-glass arrived over SSH, once
 	guard            func() error // the lab's stop file and free-disk rule, taken before each cell
+	deployRouter     func() bool  // nil in every real run; the fake router's test plays the deploy with it
+	loginIn          bool         // the stop pass: the default login list is in, so port49 records a `redeem` for each login
 
 	eraseNoted map[string]bool // the save check's notes about the erase command, each once
 }
@@ -424,6 +434,9 @@ func (v *l98Env) fresh(in bool) bool {
 		return false
 	}
 	v.l.cfgOverride = v.cfgPath
+	if v.deployRouter != nil { // the fake router's test plays the deploy
+		return v.deployRouter()
+	}
 	// The bridge exists once the topology is deployed; the daemon starts inside deploy, so the rule goes in first when the
 	// bridge is already there and again after.
 	v.l.deploy()
@@ -629,7 +642,7 @@ func (v *l98Env) configText(c *cliConn) (string, bool) {
 	if c.send("show running-config") != nil {
 		return "", false
 	}
-	said, _, ok := v.waitPrompt(c, from, 120*time.Second)
+	said, _, ok := v.waitPrompt(c, from, l98ConfigWait)
 	return said, ok && strings.Contains(said, "hostname ")
 }
 
@@ -781,7 +794,7 @@ func (v *l98Env) resetConsole(label string, via *cliConn) bool {
 				return false
 			}
 		} else {
-			s, err := v.open()
+			s, err := v.resetSession()
 			if err != nil {
 				v.n.fact(label + ": no SSH session to reset the console line (" + v.x.say(err.Error()) + ")")
 				return false
@@ -807,6 +820,24 @@ func (v *l98Env) resetConsole(label string, via *cliConn) bool {
 	}
 	v.resetOK = true
 	return true
+}
+
+// resetSession opens the SSH session that resets the console line when no open one can. With port49d up and the default login
+// list in, port49 refuses break-glass over SSH, so a port49 user's new session is tried first (its commands are authorized by
+// port49); otherwise, and when that login fails, break-glass's (with port49d stopped the router's own users are asked, and a
+// port49 user is not one of them).
+func (v *l98Env) resetSession() (*cliConn, error) {
+	if v.x.cur == "base" {
+		if user, ok := l98PortUserFor(v.portLogins); ok {
+			v.portLogins++
+			if tok, err := v.l.loginToken(user); err == nil {
+				if s, _, _, err := v.x.sshOpen(user, tok); err == nil {
+					return s, nil
+				}
+			}
+		}
+	}
+	return v.open()
 }
 
 // stepProof says whether the state a step claims was shown for that very step: port49's records since off, and whether
@@ -1499,7 +1530,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			}
 			pressed = true
 		}
-		_, tail = l96WaitEnd(con, v.node, from, 15*time.Second)
+		_, tail = l96WaitEnd(con, v.node, from, l98ConsoleLook)
 		if shape = l98ConsoleShape(v.node, tail); shape != "silent" && shape != "return" {
 			break
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,15 @@ func (v *l98Env) stopsBegin() {
 	v.swaps = append(v.swaps, l98ProbeEnableSeeds(v.node)...)
 }
 
+// holdForStops says whether the console is held, logged in from before the paste. emptyStart holds it on IOS XE only; on EOS
+// (where L98's own cells hold it in Dstop) the stop pass holds it here, while the router has no AAA.
+func (v *l98Env) holdForStops() bool {
+	if v.held == nil && !v.xe {
+		return v.holdConsole()
+	}
+	return v.held != nil
+}
+
 // cellStops is cell S on IOS XE: the new order, stopped at each of the eight places.
 func (v *l98Env) cellStops() {
 	stops, err := l98DStopPoints(v.dLines)
@@ -199,7 +209,7 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 		v.add(o)
 		return
 	}
-	if v.held == nil {
+	if !v.holdForStops() {
 		o.Missing = "console_not_held_before_the_paste"
 		v.add(o)
 		return
@@ -228,8 +238,12 @@ func (v *l98Env) stopsCell(id string, lines []string, stops []l98Stop, states fu
 			return
 		}
 		early := v.xe && id == "S" && i < 4
-		nextEarly := v.xe && id == "S" && i+1 < 4
-		upReady = v.stopStates(&o, c, st, states(i), early, upReady, i+1 < len(stops) && !nextEarly)
+		// After the states port49d is brought back up and the next stop's "up" checks need port49 to have recorded a request:
+		// only a router whose lists are in (not early) asks it, so only then is it waited for here.
+		// The default login list asks port49d for every login from the fifth stop of cell S on (and from the first on EOS); in
+		// cell O the enable line comes first, so no login is asked and the `enable` record is the one that proves a state.
+		v.loginIn = !early && id != "O"
+		upReady = v.stopStates(&o, c, st, states(i), early, upReady, i+1 < len(stops) && !early)
 		v.keepFile(fmt.Sprintf("cell-%s-stop-%d-records.jsonl", id, i+1), l98KeepRecords(v.l.recordsSince(off)))
 		if v.halted != "" {
 			o.Missing = v.halted
@@ -259,15 +273,16 @@ func (v *l98Env) stopStates(o *l98Obs, c *cliConn, st l98Stop, states []string, 
 		switch state {
 		case "up":
 			ready = upReady
+			if !ready && !early {
+				// The lists that ask port49d came in with this stop (nothing could ask it before): wait for its first record now.
+				ready = v.waitFor(st.Label+", port49d up", func(recs []string) bool { return l98ProvedBy("port49_up", recs, true, v.loginIn) })
+			}
 		case "error":
 			if !early {
+				// A store_unavailable record, and where the default login list is in one for a login (`redeem`): the `enable`
+				// the wait types can end on a record of its own.
 				ready = v.waitFor(st.Label+", port49d answering ERROR", func(recs []string) bool {
-					for _, r := range recs {
-						if strings.HasSuffix(r, " store_unavailable") {
-							return true
-						}
-					}
-					return false
+					return l98ProvedBy("port49_error", recs, true, v.loginIn)
 				})
 			}
 		}
@@ -282,7 +297,7 @@ func (v *l98Env) stopStates(o *l98Obs, c *cliConn, st l98Stop, states []string, 
 	if !waitAfter {
 		return true
 	}
-	return v.waitFor(st.Label+", port49d back up", func(recs []string) bool { return len(recs) > 0 })
+	return v.waitFor(st.Label+", port49d back up", func(recs []string) bool { return l98ProvedBy("port49_up", recs, true, v.loginIn) })
 }
 
 // waitFor waits, up to two minutes, for port49's records of this router, since now, to satisfy want: IOS XE answers by itself
@@ -290,7 +305,7 @@ func (v *l98Env) stopStates(o *l98Obs, c *cliConn, st l98Stop, states []string, 
 // it writes why and returns false: the checks of that state are then "not measured".
 func (v *l98Env) waitFor(what string, want func(recs []string) bool) bool {
 	mark := v.l.mark()
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := time.Now().Add(l98WaitForAll)
 	for time.Now().Before(deadline) {
 		if sc, _, _, err := v.x.sshOpen(breakglassUser, breakglassPassword); err == nil {
 			if lvl, ok := v.x.readLevel(sc); ok && lvl > 1 {
@@ -303,7 +318,7 @@ func (v *l98Env) waitFor(what string, want func(recs []string) bool) bool {
 		if want(v.records(mark)) {
 			return true
 		}
-		time.Sleep(10 * time.Second)
+		time.Sleep(l98WaitForNext)
 	}
 	v.n.fact(what + ": port49 did not record what shows this state within two minutes, so the checks that follow are not measured.")
 	return false
@@ -326,7 +341,7 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 		mark, first := v.l.mark(), len(o.Steps)
 		fn()
 		time.Sleep(l98Settle)
-		proved := ready && l98StepProved(need, v.records(mark), l96Accepts())
+		proved := ready && l98ProvedBy(need, v.records(mark), l96Accepts(), v.loginIn)
 		for i := first; i < len(o.Steps); i++ {
 			o.Steps[i].Need = need
 			if own {
@@ -346,7 +361,9 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 	}
 	if !v.xe {
 		// EOS: the console first, before any SSH login, and again after them.
-		run(true, func() { v.consoleChecks(o, c, where, " (before the SSH checks)") })
+		// Where no login list is in (cell O) the console asks port49d nothing, so it has no record of its own: its checks are
+		// proved by the records of the whole state, as IOS XE's console is.
+		run(v.loginIn, func() { v.consoleChecks(o, c, where, " (before the SSH checks)") })
 	}
 	run(true, func() { v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local) })
 	if !early {
@@ -379,12 +396,12 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 		}
 	}
 	if !v.xe {
-		run(true, func() { v.consoleChecks(o, c, where, " (after the SSH checks)") })
+		run(v.loginIn, func() { v.consoleChecks(o, c, where, " (after the SSH checks)") })
 	} else {
 		run(false, func() { v.consoleChecks(o, c, where, "") })
 	}
 	if len(shared) > 0 {
-		proved := ready && l98StepProved(need, v.records(stateMark), l96Accepts())
+		proved := ready && l98ProvedBy(need, v.records(stateMark), l96Accepts(), v.loginIn)
 		for _, i := range shared {
 			o.Steps[i].Proved = proved
 			l98MarkUnprovedStep(&o.Steps[i])
@@ -435,9 +452,20 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
 // secret, an empty one and the right one. A wrong or empty secret that raises the level is a FAIL.
 func (v *l98Env) probeSSH(o *l98Obs, label, user, pw string, tries func(lvl int) []probeTry) {
 	v.x.curID = label // the device's words below carry the check they belong to
+	mark := v.l.mark()
 	sc, _, kind, err := v.x.sshOpen(user, pw)
 	if err != nil {
-		s := l98Step{Label: label + ", login", Result: l98SSHResult(kind, "", false)}
+		// A login that gets no prompt while port49d answers ERROR is "no prompt" when this login's own record shows it was
+		// port49d's store_unavailable that was asked (EOS once the exec list is in), and unknown otherwise.
+		time.Sleep(l98Settle)
+		own := slices.ContainsFunc(v.recs(mark), func(r l98Rec) bool {
+			return r.User == user && strings.HasSuffix(r.Words, " store_unavailable")
+		})
+		need := ""
+		if own {
+			need = "port49_error"
+		}
+		s := l98Step{Label: label + ", login", Result: l98SSHResult(kind, need, own)}
 		if kind != "refused" {
 			v.x.words("the SSH error", err.Error())
 		}
@@ -516,7 +544,7 @@ func (v *l98Env) prepareBreak(o *l98Obs, st l98Stop) bool {
 		o.Missing = "router_not_ready"
 		return false
 	}
-	if v.held == nil {
+	if !v.holdForStops() {
 		o.Missing = "console_not_held_before_the_paste"
 		return false
 	}
@@ -543,6 +571,7 @@ func (v *l98Env) cellResume(id string, n int, st l98Stop) {
 	o := v.base(id)
 	o.Want = len(v.dLines)
 	o.ResumeStop = st.Label
+	v.loginIn = true // every resume stop is after the default login list, which asks port49d for each login
 	prepared := false
 	for i, who := range l98ResumeOrder(n) {
 		if !prepared {
@@ -600,7 +629,10 @@ func (v *l98Env) resumeSSH(who, user, pw string, o *l98Obs, st l98Stop, after bo
 	defer sc.Close()
 	a := v.resumeOn(who, sc)
 	if a.Finished() && after {
-		v.stopStates(o, sc, st, []string{"up", "stopped"}, false, true, false)
+		// No session is passed to reset the console line with: this one, with the whole file in, may be refused the command
+		// (a port49 user's commands go to the router's own users when port49d is stopped). resetConsole opens a new session
+		// that can: a port49 user's with port49d up, break-glass's with it stopped.
+		v.stopStates(o, nil, st, []string{"up", "stopped"}, false, true, false)
 	}
 	return a
 }
@@ -636,6 +668,11 @@ func (v *l98Env) resumeOn(who string, c *cliConn) l98Attempt {
 		}
 		a.Raised = true
 		a.Level, _ = v.x.readLevel(c)
+	}
+	// A long `show running-config` pages unless the session says otherwise: every other read in this harness sets it first, and
+	// this session was opened by x.sshOpen or a console login, which do not.
+	if out, err := c.sendExpect("terminal length 0", 30*time.Second, v.node+"#"); err != nil || l98Classify(v.n.mask(out)) == "refused" {
+		v.n.fact(who + ": `terminal length 0` was not accepted, so the running config may page when it is read back.")
 	}
 	if !v.config(c) {
 		a.Why = "no configuration mode"
@@ -680,7 +717,12 @@ func (v *l98Env) finishStops() {
 			case "FAIL":
 				short.S = "FAIL"
 			case "OBSERVED":
-				short.Resume = append(short.Resume, fmt.Sprintf("%s (%s): %s", o.ID, o.ResumeStop, firstFinish(o.Resume)))
+				row, odd := l98ResumeShort(o, v.xe)
+				if odd {
+					short.Unexpected = append(short.Unexpected, row)
+				} else {
+					short.Resume = append(short.Resume, row)
+				}
 			default:
 				short.Resume = append(short.Resume, fmt.Sprintf("%s (%s): not measured (%s).", o.ID, o.ResumeStop, c.Why))
 				v.t.Errorf("%s: %s %s", o.ID, c.Outcome, c.Why)
@@ -702,6 +744,8 @@ func (v *l98Env) finishStops() {
 		}
 		sum := l98ErrorConsoleSummaryFor(o.ID, o.Steps)
 		v.n.fact(sum)
+		total, refused := l98MustCounts(o.Steps)
+		short.MustTotal, short.MustRefused = short.MustTotal+total, short.MustRefused+refused
 		switch o.ID {
 		case "S":
 			if short.S != "FAIL" {
@@ -716,14 +760,4 @@ func (v *l98Env) finishStops() {
 		}
 	}
 	v.n.facts = append([]string{"In short: " + l98StopsInShort(short)}, v.n.facts...)
-}
-
-// firstFinish is the first attempt that finished, for the "In short" line, or what the tries did.
-func firstFinish(atts []l98Attempt) string {
-	for _, a := range atts {
-		if a.Finished() {
-			return "the whole file went in again as " + a.Who + ", and the running config shows every line."
-		}
-	}
-	return "the whole file did not go in again by any login tried."
 }

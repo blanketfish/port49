@@ -274,34 +274,151 @@ func l98GradeResume(o l98Obs) l96Cell {
 // l98AfterWords says what an operator can do once the whole file went in again: who gets in with port49d up, and whether
 // break-glass gets in over SSH with it stopped. A check whose state was not shown is "not measured", never a result.
 func l98AfterWords(steps []l98Step) string {
-	find := func(state, kind string) string {
-		for _, s := range steps {
-			if strings.Contains(s.Label, "port49d "+state+", ") && strings.Contains(s.Label, kind) {
-				if s.Result == "not measured" || s.Result == "unknown" {
-					return kind + " not measured"
-				}
-				return kind + " " + l98StepWords(s)
-			}
-		}
+	if len(steps) == 0 {
 		return ""
 	}
-	names := map[string]string{"port49 user over SSH, login": "a port49 user over SSH", "break-glass over SSH, login": "break-glass over SSH", "console, break-glass": "break-glass on the console"}
 	var parts []string
-	for _, st := range []struct {
-		state string
-		kinds []string
-	}{{"up", []string{"port49 user over SSH, login", "break-glass over SSH, login", "console, break-glass"}}, {"stopped", []string{"break-glass over SSH, login"}}} {
+	for _, st := range l98AfterChecks(steps) {
 		var rows []string
-		for _, k := range st.kinds {
-			if w := find(st.state, k); w != "" {
-				rows = append(rows, strings.Replace(w, k, names[k], 1))
+		for _, c := range st.checks {
+			switch {
+			case c.step == nil:
+				rows = append(rows, c.name+" not checked")
+			case c.step.Result == "not measured" || c.step.Result == "unknown":
+				rows = append(rows, c.name+" not measured")
+			default:
+				s := *c.step
+				if strings.Contains(s.Note, "asked for") {
+					s.Note = "" // what the console asked for is in the cell's table, not in this sentence
+				}
+				rows = append(rows, c.name+" "+l98StepWords(s))
 			}
 		}
-		if len(rows) > 0 {
-			parts = append(parts, fmt.Sprintf("with port49d %s: %s", st.state, strings.Join(rows, "; ")))
-		}
+		parts = append(parts, fmt.Sprintf("with port49d %s: %s", st.state, strings.Join(rows, "; ")))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// l98AfterCheck is one login an operator makes after the file went in again, with the step that measured it (nil when the cell
+// has none).
+type l98AfterCheck struct {
+	name string
+	kind string // "port49 user", "ssh", "console"
+	step *l98Step
+}
+
+type l98AfterState struct {
+	state  string
+	checks []l98AfterCheck
+}
+
+// l98AfterChecks finds, for each state after a resume, the steps of the logins an operator makes: a port49 user over SSH (with
+// port49d up), break-glass over SSH, and break-glass on the console. EOS checks its console twice (before and after the SSH
+// checks) and labels them so, so both are looked for; a login the cell has no step for is there with a nil step.
+func l98AfterChecks(steps []l98Step) []l98AfterState {
+	var out []l98AfterState
+	for _, state := range []string{"up", "stopped"} {
+		in := "port49d " + state + ", "
+		find := func(match func(label string) bool) *l98Step {
+			for i := range steps {
+				if strings.Contains(steps[i].Label, in) && match(steps[i].Label) {
+					return &steps[i]
+				}
+			}
+			return nil
+		}
+		st := l98AfterState{state: state}
+		if state == "up" {
+			st.checks = append(st.checks, l98AfterCheck{"a port49 user over SSH", "port49 user", find(func(l string) bool { return strings.Contains(l, ", port49 user over SSH, login") })})
+		}
+		st.checks = append(st.checks, l98AfterCheck{"break-glass over SSH", "ssh", find(func(l string) bool { return strings.Contains(l, ", break-glass over SSH, login") })})
+		console := func(when string) *l98Step {
+			return find(func(l string) bool {
+				return strings.Contains(l, ", console"+when+", break-glass") && strings.HasSuffix(l, ", break-glass")
+			})
+		}
+		before, after := console(" (before the SSH checks)"), console(" (after the SSH checks)")
+		if before == nil && after == nil {
+			st.checks = append(st.checks, l98AfterCheck{"break-glass on the console", "console", console("")})
+		} else {
+			st.checks = append(st.checks,
+				l98AfterCheck{"break-glass on the console (before the SSH checks)", "console", before},
+				l98AfterCheck{"break-glass on the console (after the SSH checks)", "console", after})
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+// l98AfterUnintended lists what the logins after a resume did that nobody intended: with port49d up a port49 user in, break-glass
+// refused over SSH, and on the console in on IOS XE (its console list is the router's own users) and refused on EOS (port49 is
+// asked first and a deny is final); with port49d stopped break-glass in over SSH and on the console. A check that was not
+// measured is not a result and is not listed.
+func l98AfterUnintended(steps []l98Step, xe bool) []string {
+	var out []string
+	for _, st := range l98AfterChecks(steps) {
+		for _, c := range st.checks {
+			if c.step == nil || c.step.Result == "not measured" || c.step.Result == "unknown" || c.step.Result == "no_prompt" {
+				continue
+			}
+			want := "in"
+			switch {
+			case st.state == "up" && c.kind == "ssh":
+				want = "refused"
+			case st.state == "up" && c.kind == "console" && !xe:
+				want = "refused"
+			}
+			if c.step.Result != want {
+				out = append(out, fmt.Sprintf("%s with port49d %s was %s, where %s was expected", c.name, st.state, l98StepWords(*c.step), want))
+			}
+		}
+	}
+	return out
+}
+
+// l98ResumeShort is the "In short" row of a resume cell: which login finished the paste, what the logins did after it, and
+// whether any of them did what nobody intended (odd). The try with the router taken out of the inventory runs no checks after
+// it, and the row says so.
+func l98ResumeShort(o l98Obs, xe bool) (row string, odd bool) {
+	head := fmt.Sprintf("%s (%s): ", o.ID, o.ResumeStop)
+	var fin *l98Attempt
+	for i := range o.Resume {
+		if o.Resume[i].Finished() {
+			fin = &o.Resume[i]
+			break
+		}
+	}
+	if fin == nil {
+		return head + "the whole file did not go in again by any login tried.", false
+	}
+	row = "the whole file went in again as " + fin.Who + ", and the running config shows every line"
+	if strings.Contains(fin.Who, "taken out of the inventory") {
+		row += "; no checks were made after it, because the router was out of the inventory."
+		return head + row, false
+	}
+	row += "."
+	if after := l98AfterWords(o.Steps); after != "" {
+		row += " After it, " + after + "."
+	}
+	if un := l98AfterUnintended(o.Steps, xe); len(un) > 0 {
+		return head + "UNEXPECTED after the resume: " + strings.Join(un, "; ") + ". " + row, true
+	}
+	return head + row, false
+}
+
+// l98ProvedBy is l98StepProved for a group of checks where the default login list may be in (loginIn): the list asks port49
+// for every login, so the state is proved only if one of the records is port49's `redeem` of a login in that state. A record
+// of an `enable` alone can be there when the router let the login in by itself and asked port49d only for the secret.
+func l98ProvedBy(need string, recs []string, listening, loginIn bool) bool {
+	if !l98StepProved(need, recs, listening) {
+		return false
+	}
+	if !loginIn || (need != "port49_up" && need != "port49_error") {
+		return true
+	}
+	return slices.ContainsFunc(recs, func(r string) bool {
+		return strings.HasPrefix(r, "redeem ") && l98StepProved(need, []string{r}, true)
+	})
 }
 
 // l98MarkUnprovedStep turns a check whose state port49's own records did not show into "not measured": its result is never
@@ -327,18 +444,41 @@ func l98MarkUnprovedStep(s *l98Step) {
 type l98StopsInShortInput struct {
 	S, O         string
 	ErrorConsole string
-	Resume       []string
+	// MustTotal and MustRefused count the checks that must be refused (a wrong console password, a wrong or empty `enable`
+	// secret) in cells S and O, and how many of them were measured as refused: a cell is OBSERVED when any one check was
+	// measured, so the sentence says how many were.
+	MustTotal, MustRefused int
+	// Unexpected are the resume rows where a login after the paste did what nobody intended; they come first.
+	Unexpected []string
+	Resume     []string
 }
 
-// l98StopsInShort is the note's first line. It says no wrong password or secret gave a session only when the cells that tried
-// them were both observed.
+// l98MustCounts counts the steps that must be refused, and those of them that were.
+func l98MustCounts(steps []l98Step) (total, refused int) {
+	for _, s := range steps {
+		if s.Must {
+			total++
+			if s.Result == "refused" {
+				refused++
+			}
+		}
+	}
+	return total, refused
+}
+
+// l98StopsInShort is the note's first line. It says no wrong password or secret gave a session only for the checks that were
+// measured, and how many were not.
 func l98StopsInShort(in l98StopsInShortInput) string {
-	var parts []string
+	parts := slices.Clone(in.Unexpected)
 	switch {
 	case in.S == "FAIL" || in.O == "FAIL":
 		parts = append(parts, "a wrong console password or a wrong or empty `enable` secret gave a session or level 15: see the cell that says FAIL.")
+	case in.S == "OBSERVED" && in.O == "OBSERVED" && in.MustTotal > 0 && in.MustRefused == in.MustTotal:
+		parts = append(parts, fmt.Sprintf("no wrong console password and no wrong or empty `enable` secret gave a session or level 15 in any state tried: all %d of those checks were refused.", in.MustTotal))
+	case in.S == "OBSERVED" && in.O == "OBSERVED" && in.MustRefused > 0:
+		parts = append(parts, fmt.Sprintf("none of the wrong console passwords and wrong or empty `enable` secrets that were measured gave a session or level 15 (%d refused, %d not measured).", in.MustRefused, in.MustTotal-in.MustRefused))
 	case in.S == "OBSERVED" && in.O == "OBSERVED":
-		parts = append(parts, "no wrong console password and no wrong or empty `enable` secret gave a session or level 15 in any state tried.")
+		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: none of the %d checks was measured as refused.", in.MustTotal))
 	default:
 		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: cell S was %s and cell O was %s.", in.S, in.O))
 	}

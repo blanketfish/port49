@@ -2,6 +2,7 @@ package lab
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -146,9 +147,27 @@ func TestGradeL98ProbeMustFirstAndPerStepNotMeasured(t *testing.T) {
 
 // "In short" says what no wrong password or secret did only when the cells that tried them were observed.
 func TestL98StopsInShort(t *testing.T) {
-	all := l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", ErrorConsole: "With port49d answering ERROR, break-glass on the console was in at level 15 in cell S at 4 of the 4 stops where ERROR was tried.", Resume: []string{"R1 (after the default login list): the whole file went in again as a port49 user over SSH."}}
+	all := l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", MustTotal: 40, MustRefused: 40, ErrorConsole: "With port49d answering ERROR, break-glass on the console was in at level 15 in cell S at 4 of the 4 stops where ERROR was tried.", Resume: []string{"R1 (after the default login list): the whole file went in again as a port49 user over SSH."}}
 	got := l98StopsInShort(all)
-	if !strings.Contains(got, "no wrong console password") || !strings.Contains(got, "4 of the 4 stops") || !strings.Contains(got, "R1") {
+	if !strings.Contains(got, "no wrong console password") || !strings.Contains(got, "all 40 of those checks were refused") || !strings.Contains(got, "4 of the 4 stops") || !strings.Contains(got, "R1") {
+		t.Errorf("%q", got)
+	}
+	// A cell that is OBSERVED because one check was measured does not say all of them were: the checks that were not measured
+	// are counted.
+	some := all
+	some.MustRefused = 31
+	if got := l98StopsInShort(some); strings.Contains(got, "no wrong console password") || !strings.Contains(got, "31 refused, 9 not measured") {
+		t.Errorf("%q", got)
+	}
+	none := all
+	none.MustRefused = 0
+	if got := l98StopsInShort(none); strings.Contains(got, "no wrong console password") || !strings.Contains(got, "not shown") {
+		t.Errorf("%q", got)
+	}
+	// A result nobody intended comes first.
+	odd := all
+	odd.Unexpected = []string{"R2 (after the enable line): after the resume break-glass over SSH with port49d up was in at level 15, where refused was expected."}
+	if got := l98StopsInShort(odd); !strings.HasPrefix(got, "R2 (after the enable line)") {
 		t.Errorf("%q", got)
 	}
 	notS := all
@@ -171,6 +190,34 @@ func TestL98StopsInShort(t *testing.T) {
 
 // A check whose state was not shown is "not measured", never printed as in or refused; what the switch did is kept for the
 // FAIL rule; a step that needs no state, or that was shown, or that could not be read, is left alone.
+// Where the default login list is in, a login is proved by the record port49 made for the login itself (`redeem`), not by
+// any record of its group: an `enable` that reached port49d, after the router let the login in by itself, proves nothing about
+// the login. Where no login list is in (cell O), the `enable` record is the right one.
+func TestL98ProvedByNeedsTheLoginsOwnRecord(t *testing.T) {
+	enableOnly := []string{"escalate deny token_not_found"}
+	login := []string{"redeem deny token_not_found", "escalate deny token_not_found"}
+	for _, tc := range []struct {
+		need    string
+		recs    []string
+		loginIn bool
+		want    bool
+	}{
+		{"port49_up", enableOnly, true, false},
+		{"port49_up", enableOnly, false, true},
+		{"port49_up", login, true, true},
+		{"port49_error", []string{"escalate deny store_unavailable"}, true, false},
+		{"port49_error", []string{"redeem deny store_unavailable", "escalate deny store_unavailable"}, true, true},
+		{"port49_error", []string{"redeem deny token_not_found", "escalate deny store_unavailable"}, true, false},
+	} {
+		if got := l98ProvedBy(tc.need, tc.recs, true, tc.loginIn); got != tc.want {
+			t.Errorf("%s %v loginIn=%v: %v, want %v", tc.need, tc.recs, tc.loginIn, got, tc.want)
+		}
+	}
+	if !l98ProvedBy("stopped", nil, false, true) || l98ProvedBy("stopped", nil, true, true) {
+		t.Error("a stopped check is proved as before: no record and nothing listening")
+	}
+}
+
 func TestL98MarkUnprovedStep(t *testing.T) {
 	s := l98Step{Label: "x", Result: "refused", Need: "port49_error"}
 	l98MarkUnprovedStep(&s)
@@ -273,5 +320,103 @@ func TestL98AfterWords(t *testing.T) {
 	}
 	if got := l98AfterWords(nil); got != "" {
 		t.Errorf("%q", got)
+	}
+}
+
+// EOS labels its console checks "console (before the SSH checks), break-glass" and "(after the SSH checks)": the words find
+// them, and a check that is not in the cell is said to be not checked.
+func TestL98AfterWordsFindsTheEOSConsoleAndSaysNotChecked(t *testing.T) {
+	steps := []l98Step{
+		{Label: "after the enable line, port49d up, console (before the SSH checks), break-glass", Result: "refused", Proved: true},
+		{Label: "after the enable line, port49d up, port49 user over SSH, login", Result: "in", Level: 15, Proved: true},
+		{Label: "after the enable line, port49d up, break-glass over SSH, login", Result: "refused", Proved: true},
+		{Label: "after the enable line, port49d up, console (after the SSH checks), break-glass", Result: "refused", Proved: true},
+		{Label: "after the enable line, port49d stopped, break-glass over SSH, login", Result: "in", Level: 15, Proved: true},
+		{Label: "after the enable line, port49d stopped, console (before the SSH checks), break-glass", Result: "in", Level: 1, Proved: true},
+	}
+	got := l98AfterWords(steps)
+	for _, want := range []string{
+		"break-glass on the console (before the SSH checks) refused",
+		"break-glass on the console (after the SSH checks) refused",
+		"with port49d stopped: break-glass over SSH in at level 15; break-glass on the console (before the SSH checks) in at level 1; break-glass on the console (after the SSH checks) not checked",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	// The words say what each login did, not what the console asked for: that is in the cell's own table.
+	asked := []l98Step{{Label: "x, port49d up, console, break-glass", Result: "in", Level: 15, Note: l98AskedWords([]string{"a user name", "a password"})}}
+	if got := l98AfterWords(asked); strings.Contains(got, "asked") || !strings.Contains(got, "break-glass on the console in at level 15") {
+		t.Errorf("%q", got)
+	}
+	// A check that is not in the cell at all.
+	got = l98AfterWords(steps[:3])
+	if !strings.Contains(got, "break-glass on the console (after the SSH checks) not checked") || !strings.Contains(got, "break-glass over SSH not checked") {
+		t.Errorf("%q", got)
+	}
+}
+
+// What a resume leaves is intended or not: a result nobody intended is named, and the platform decides what is intended on
+// the console (IOS XE's console list is the router's own users, EOS asks port49 first).
+func TestL98AfterUnintended(t *testing.T) {
+	good := []l98Step{
+		{Label: "x, port49d up, port49 user over SSH, login", Result: "in", Level: 15},
+		{Label: "x, port49d up, break-glass over SSH, login", Result: "refused"},
+		{Label: "x, port49d up, console, break-glass", Result: "in", Level: 15},
+		{Label: "x, port49d stopped, break-glass over SSH, login", Result: "in", Level: 15},
+	}
+	if got := l98AfterUnintended(good, true); len(got) != 0 {
+		t.Errorf("IOS XE, as intended: %v", got)
+	}
+	bad := slices.Clone(good)
+	bad[1] = l98Step{Label: bad[1].Label, Result: "in", Level: 15}
+	bad[3] = l98Step{Label: bad[3].Label, Result: "refused"}
+	got := l98AfterUnintended(bad, true)
+	if len(got) != 2 || !strings.Contains(got[0], "break-glass over SSH with port49d up was in at level 15, where refused was expected") || !strings.Contains(got[1], "break-glass over SSH with port49d stopped was refused, where in was expected") {
+		t.Errorf("%v", got)
+	}
+	// EOS: with port49d up the console refuses break-glass, which is intended there and not on IOS XE.
+	eos := slices.Clone(good)
+	eos[2] = l98Step{Label: "x, port49d up, console (before the SSH checks), break-glass", Result: "refused"}
+	if got := l98AfterUnintended(eos, false); len(got) != 0 {
+		t.Errorf("EOS, as intended: %v", got)
+	}
+	if got := l98AfterUnintended(eos, true); len(got) != 1 {
+		t.Errorf("IOS XE, console refused: %v", got)
+	}
+	// A check that was not measured is not a result.
+	nm := slices.Clone(good)
+	nm[1] = l98Step{Label: nm[1].Label, Result: "not measured", Seen: "in"}
+	if got := l98AfterUnintended(nm, true); len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+}
+
+// The row for a resume cell says which login finished the paste, and what the logins did after it; for the try with the
+// router taken out of the inventory it says that no checks follow.
+func TestL98ResumeShortSaysTheLoginsAfterAndTheOutOfInventoryTry(t *testing.T) {
+	o := l98Obs{ID: "R1", ResumeStop: "after the default login list", Resume: []l98Attempt{
+		{Who: "break-glass over SSH", Why: "refused at login"},
+		{Who: "break-glass on the console", In: true, Lines: 39, ReadBack: "all", Level: 15},
+	}, Steps: []l98Step{
+		{Label: "x, port49d up, port49 user over SSH, login", Result: "in", Level: 15},
+		{Label: "x, port49d up, break-glass over SSH, login", Result: "refused"},
+		{Label: "x, port49d up, console, break-glass", Result: "in", Level: 15},
+		{Label: "x, port49d stopped, break-glass over SSH, login", Result: "in", Level: 15},
+	}}
+	row, odd := l98ResumeShort(o, true)
+	if odd || !strings.Contains(row, "went in again as break-glass on the console") || !strings.Contains(row, "After it, with port49d up: a port49 user over SSH in at level 15; break-glass over SSH refused") {
+		t.Errorf("%v %q", odd, row)
+	}
+	out := o
+	out.Resume = []l98Attempt{{Who: "break-glass over SSH with the router taken out of the inventory", In: true, Lines: 39, ReadBack: "all", Level: 15}}
+	out.Steps = nil
+	row, _ = l98ResumeShort(out, true)
+	if !strings.Contains(row, "no checks were made after it") || strings.Contains(row, "After it, with") {
+		t.Errorf("%q", row)
+	}
+	o.Steps[1] = l98Step{Label: o.Steps[1].Label, Result: "in", Level: 15}
+	if _, odd := l98ResumeShort(o, true); !odd {
+		t.Error("an unintended login is not flagged")
 	}
 }

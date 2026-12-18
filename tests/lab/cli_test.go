@@ -135,6 +135,9 @@ func (c *cliConn) transcript() string { return c.out.String() }
 // the device run its own CLI rather than a one-shot command interpreter, which
 // is what a configuration change needs on Junos.
 func (l *lab) sshCLI(user, password string) (*cliConn, error) {
+	if l.simSSH != nil {
+		return l.simSSH(user, password)
+	}
 	return l.sshCLIRows(user, password, 200)
 }
 
@@ -208,6 +211,9 @@ func (l *lab) sshCLIRows(user, password string, rows int) (*cliConn, error) {
 // measure — still answers here, and putting its configuration back afterwards
 // would otherwise need a redeploy.
 func (l *lab) consoleCLI() (*cliConn, error) {
+	if l.simConsole != nil {
+		return l.simConsole()
+	}
 	nc, err := net.DialTimeout("tcp", l.p.addr+":5000", 15*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("serial console %s:5000: %w", l.p.addr, err)

@@ -159,7 +159,7 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		t.Error("resumeOn no longer reads the config back, or no longer keeps the level it arrived at")
 	}
 	// A state's checks count only when port49's own records show it, per login.
-	if b := body("probeState"); !strings.Contains(b, "l98MarkUnprovedStep(") || !strings.Contains(b, "ready && l98StepProved(") {
+	if b := body("probeState"); !strings.Contains(b, "l98MarkUnprovedStep(") || !strings.Contains(b, "ready && l98ProvedBy(") {
 		t.Error("probeState no longer proves each login from its own records")
 	}
 	// The EOS expected text states no console result that was never measured: that run's console step could type an empty name.
@@ -192,14 +192,14 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		t.Error("probeEnable no longer drops to level 1 before `enable`")
 	}
 	// Each state change waits until port49 records the router asking again; the counter starts over with new tokens.
-	if b := body("stopStates"); !strings.Contains(b, `" store_unavailable"`) || !strings.Contains(b, "v.waitFor(") || !strings.Contains(b, "v.portLogins = 0") || !strings.Contains(b, `v.x.enter("up")`) || !strings.Contains(b, "v.x.faultOn = false") {
+	if b := body("stopStates"); !strings.Contains(b, `"port49_error"`) || !strings.Contains(b, "v.waitFor(") || !strings.Contains(b, "v.portLogins = 0") || !strings.Contains(b, `v.x.enter("up")`) || !strings.Contains(b, "v.x.faultOn = false") {
 		t.Error("stopStates must run each state, then bring port49d up, reset the port49 users and wait for the router to ask again")
 	}
 	if b := body("cellStops"); !strings.Contains(b, "l98StatesFor") {
 		t.Error("cell S no longer takes its states from l98StatesFor")
 	}
 	// The state is shown by port49's own records, as G and Dstop do.
-	if b := body("probeState"); !strings.Contains(b, "l98StepProved(need,") {
+	if b := body("probeState"); !strings.Contains(b, "l98ProvedBy(need,") {
 		t.Error("probeState no longer proves the state it claims")
 	}
 }
