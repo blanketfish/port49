@@ -175,6 +175,7 @@ type verdict struct {
 	inv                     admission.Inventory
 	held, allowed, loosened []HeldChange
 	released                []string
+	replaced                string // replacedLine
 	state                   changeState
 }
 
@@ -191,9 +192,10 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 		was[name] = true
 	}
 	// Filled in, a held device has its old record and shows no change, so it stays on the list with the change that was shown.
-	var unseen []HeldChange
+	var unseen, shown []HeldChange
 	for _, l := range v.state.Shown {
 		if l.ID == v.state.HeldID {
+			shown = l.Changes
 			unseen = slices.DeleteFunc(slices.Clone(l.Changes), func(c HeldChange) bool { return !filled[c.Device] })
 		}
 	}
@@ -239,6 +241,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 		}
 	}
 	slices.Sort(v.released)
+	v.replaced = v.replacedLine(shown)
 	if len(v.held) > 0 {
 		id := bundle.ChangeID(v.held)
 		if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
@@ -247,6 +250,30 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 		v.state.HeldID = id
 	}
 	return v, nil
+}
+
+// replacedLine is the line about the devices of shown, the list held before this sync, that don't keep their old key because
+// the policy gives their old values another one now. Nothing the service could do keeps it: the inventory holds no key.
+func (v *verdict) replacedLine(shown []HeldChange) string {
+	var replaced []HeldChange
+	for _, c := range shown {
+		is, ok := v.next.Admitted(c.Device)
+		if !ok || is.Refused != "" || is.Device.EffectiveTransport() == admission.TransportTLS || !strings.HasPrefix(c.From, "key ") ||
+			"key "+is.KeyRef == c.From || slices.ContainsFunc(slices.Concat(v.allowed, v.loosened), func(o HeldChange) bool { return o.Device == c.Device }) {
+			continue
+		}
+		replaced = append(replaced, HeldChange{Device: c.Device, From: c.From, To: "key " + is.KeyRef})
+	}
+	if len(replaced) == 0 {
+		return ""
+	}
+	do, get := "don't", "them"
+	if len(replaced) == 1 {
+		do, get = "doesn't", "it"
+	}
+	return fmt.Sprintf("%s that this service holds back %s keep the old shared key any longer, because the policy now gives %s another one: "+
+		"%s. Logins there fail once port49d has this policy. Put the key groups for the old values back until the change is allowed or undone",
+		countOf(len(replaced)), do, get, bundle.ChangesText(replaced))
 }
 
 func releasedLine(device, why string) string {
@@ -381,6 +408,9 @@ func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	}
 	for _, l := range res.Released {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)
+	}
+	if res.KeysReplaced != "" {
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, res.KeysReplaced)
 	}
 	if res.HeldID != s.heldSaid && res.HeldID != "" {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, res.HeldSummary)

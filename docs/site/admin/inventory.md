@@ -689,7 +689,8 @@ big edit, or allow all of it.
 **Keep the key groups for the old values** until the change is allowed or undone, and don't delete them from the policy first.
 If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
 publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
-by address range, the devices get that group's key, and their logins fail.
+by address range, the devices get that group's key, and their logins fail. port49-inventory logs these devices, and port49d
+[refuses that policy](policy.md#changed-keys) if there are more than 3.
 
 **Not counted:** a new version of the same key, and a key set that accepts every key of the old one under the same
 `secret_ref`. So you can move a site without failed logins: list the old key under `accept` in the new key set first

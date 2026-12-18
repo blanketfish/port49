@@ -5886,6 +5886,9 @@ may change so in one hour.
   the device is released, with its new record, and a line names it with the reason. Of two devices with one address, the one
   held on its old address is released. A released device counts for the hour. Releasing one can free another's old address or take it, so this is repeated until
   it changes nothing.
+- **A policy edit can take the old key away** (decision 65): it gives a held device's old values another key, and the document assigns none. The
+  service goes on publishing, since stopping it would protect nothing and hold up removals, and says once which devices don't keep their
+  key. port49d refuses such a policy where it is over its own limit.
 - The hold runs before the bound above, which judges what would be published.
 - **A changed address is not counted.** A device that gets a wrong one can't log in either, but its key and transport stay.
 
