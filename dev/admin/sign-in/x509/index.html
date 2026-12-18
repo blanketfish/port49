@@ -3786,6 +3786,9 @@
 </code></pre></div>
 <p>A config with no <code>identity:</code> block can set <a href="../../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a> instead. It means the same, takes no OIDC, and
 cannot be used together with <code>identity:</code>.</p>
+<p>The file holds one certificate, and it must be a CA's. The broker refuses to start with any other kind, including an
+old version 1 certificate, which cannot say whether it is a CA. Run <a href="../../../reference/commands/#port49-broker-check-config"><code>port49-broker check-config</code></a> first (or
+<a href="../../../reference/commands/#port49d-check-config"><code>port49d check-config</code></a> if the broker runs inside port49d).</p>
 </li>
 <li>
 <p>Say how revocation is checked. <code>certificate_status</code> is required wherever a client certificate
