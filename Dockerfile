@@ -55,8 +55,8 @@ COPY --from=build /out/port49d /out/port49-broker /out/port49 /out/port49-invent
 # no group or other user; plan 7e, Ruling T15-b) on its first mount and on
 # every one after; no fsGroup-like step is needed. Each COPY names the
 # parent and so carries the directory itself with its mode: copying a
-# directory's contents into a new one gives it 0755 on the classic builder,
-# and COPY --chmod needs BuildKit.
+# directory's contents into a new one gives it 0755 on the classic builder.
+# (This file needs BuildKit anyway: the syntax line above, and COPY --chmod.)
 # Root-owned, so the broker's file check passes (see tests/image).
 COPY --from=build /out/tree/usr/share/port49/ /usr/share/port49/
 COPY --from=build --chown=65532:65532 /out/tree/var/lib/ /var/lib/
