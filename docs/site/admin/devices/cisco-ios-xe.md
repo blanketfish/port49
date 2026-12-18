@@ -49,7 +49,7 @@ On a router that doesn't use port49 yet:
 5. Log in on the console with break-glass before you close the SSH session.
 6. Log in over SSH as a port49 user, and save with `write memory`. Break-glass can save too, but only on the console. Once port49 serves the router, it refuses break-glass's commands over SSH, also in the session you pasted in.
 
-On a router that uses port49 already, paste with a port49 login that may configure it. A whole paste there wasn't measured. If you have no such login, follow [Locked out partway](#locked-out-partway).
+On a router that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a router that already had a finished file. If you have no such login, follow [Locked out partway](#locked-out-partway).
 
 What you may see, and why:
 
@@ -62,7 +62,7 @@ What you may see, and why:
 
 ### Locked out partway
 
-Log in again, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`. The router can stay in the inventory, and port49d can keep running. Use either login:
+Log in again, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in the inventory, and port49d can keep running. Use either login:
 
 - A port49 user over SSH, if theirs may configure the router. This works once the default exec list is in.
 - Break-glass on the console.
@@ -72,7 +72,7 @@ This was measured on 17.13.01a, each login at two places where the paste had sto
 If you have neither:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. Keep a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. If you can, have a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
 3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 
