@@ -83,6 +83,25 @@ func New(cfg Config) (*Source, error) {
 
 func (s *Source) Name() string { return s.cfg.Name }
 
+// Copy is a source that reads the same and knows what s knows, and whose reads leave nothing in s: for a dry run. It says
+// what it says to log. A new Source would not do: what a read takes for hidden depends on the reads before it.
+func (s *Source) Copy(log io.Writer) *Source {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
+		hadInterfaces: s.hadInterfaces}
+	out.cfg.Log = log
+	if s.stuckOn != nil {
+		at := *s.stuckOn
+		out.stuckOn = &at
+	}
+	if s.machines != nil {
+		out.machines = s.machines.Copy(log)
+	}
+	return out
+}
+
 // AddressWanted is the address this source's devices need.
 func (s *Source) AddressWanted() string { return s.cfg.Mapping.Addresses.Wanted() }
 

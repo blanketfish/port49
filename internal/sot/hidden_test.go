@@ -1,12 +1,14 @@
 package sot
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -633,5 +635,45 @@ func TestASlowCheckLeavesTimeForTheSync(t *testing.T) {
 	defer cancel()
 	if inv, err := src.Fetch(ctx); len(inv.Devices) != 3 || err != nil {
 		t.Errorf("%d, %v", len(inv.Devices), err)
+	}
+}
+
+// A dry run reads through a copy: it knows what the source knows, and leaves nothing in it.
+func TestACopyKnowsWhatTheSourceKnowsAndLeavesItAlone(t *testing.T) {
+	m := Mapping{Addresses: Addresses{AllInterfaces: true}}
+	src, s, _ := source(t, "nautobot-2", 3, "graphql", m)
+	if _, err := fetch(src); err != nil {
+		t.Fatal(err)
+	}
+	src.LastPublished(published(3))
+	src.machines = &Source{cfg: src.cfg, c: src.c, said: map[string]bool{"x": true}, saidDevice: map[string]bool{}}
+	before, beforeVMs := src.Copy(src.cfg.Log), src.machines.Copy(src.cfg.Log)
+	s.View.None = map[int][]string{1: {"interfaces"}, 2: {"interfaces"}, 3: {"interfaces"}}
+	var log bytes.Buffer
+	dry := src.Copy(&log)
+	dry.machines = nil
+	if _, err := fetch(dry); err == nil || !strings.Contains(err.Error(), "some had before") {
+		t.Errorf("the copy forgot what the source read: %v", err)
+	}
+	dry.note("only the copy says this")
+	dry.ConfirmAgainst([]string{"leaf-009"})
+	dry.WasOnTLS(map[string]bool{"leaf-009": true})
+	dry.LastPublished(nil)
+	if after := src.Copy(src.cfg.Log); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(src.machines.Copy(src.cfg.Log), beforeVMs) {
+		t.Errorf("a dry run changed the source:\n%+v\n%+v", after, before)
+	}
+	if !strings.Contains(log.String(), "only the copy says this") {
+		t.Errorf("%q", log.String())
+	}
+	// Every field a Source has is copied: one added later must be too.
+	v := reflect.ValueOf(src.Copy(src.cfg.Log)).Elem()
+	for i := range v.NumField() {
+		name := v.Type().Field(i).Name
+		if f := reflect.ValueOf(src).Elem().Field(i); name != "mu" && !f.IsZero() && v.Field(i).IsZero() {
+			t.Errorf("Copy leaves out %s", name)
+		}
+	}
+	if n := v.NumField(); n != 13 {
+		t.Errorf("Source has %d fields: does Copy copy the new one?", n)
 	}
 }
