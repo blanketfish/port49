@@ -24,10 +24,16 @@ func typeOf(path string) (string, bool) {
 // fieldOf is where path sits in a device on p, and whether p reads it. A type of location starts from the device's own.
 func (p Profile) fieldOf(path string) (field, bool) {
 	if _, ok := typeOf(path); ok {
-		return both("location", "id"), p.locations
+		own := append(slices.Clone(p.kind().place), "id")
+		return field{own, own}, p.locations
 	}
 	f, ok := p.fields[path]
 	return f, ok
+}
+
+// ownLocation is the id of the location raw itself is in, "" for none.
+func (p Profile) ownLocation(raw map[string]any) string {
+	return keyOf(asMap(lookup(raw, p.kind().place)), "id")
 }
 
 // location is one of the source's locations.
@@ -94,7 +100,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 			missing := map[string][]map[string]any{}
 			var none []map[string]any
 			for _, raw := range kept {
-				own := keyOf(asMap(raw["location"]), "id")
+				own := p.ownLocation(raw)
 				name, lacks := nearest(locations, own, wanted[attr])
 				switch {
 				case lacks != "":
@@ -106,7 +112,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				}
 			}
 			if len(missing) == 0 {
-				s.sayWithout(attr, mp[attr], none)
+				s.sayWithout(p, attr, mp[attr], none)
 				break
 			}
 			if err := s.askLocations(ctx, p, attr, missing, locations); err != nil {
@@ -154,7 +160,7 @@ func (s *Source) askLocations(ctx context.Context, p Profile, attr string, missi
 			product := productName(p.Product)
 			return fmt.Errorf("the token can't see a location above %s, so port49 can't tell the %s there, and this "+
 				"sync changed nothing. A device removed from %s also stays in port49 until this is fixed. In %[3]s, give the "+
-				"token's user view permission on dcim.location, for every location", devicesText(below, len(below)),
+				"token's user view permission on dcim.location, for every location", devicesText(p, below, len(below)),
 				attr, product)
 		}
 	}
@@ -162,7 +168,7 @@ func (s *Source) askLocations(ctx context.Context, p Profile, attr string, missi
 }
 
 // sayWithout says how many devices have no location of the type path names, when they are others than when last said.
-func (s *Source) sayWithout(attr, path string, devs []map[string]any) {
+func (s *Source) sayWithout(p Profile, attr, path string, devs []map[string]any) {
 	key, names := "without "+attr, strings.Join(safeNames(devs), " ")
 	s.mu.Lock()
 	changed := s.without[attr] != names
@@ -183,7 +189,7 @@ func (s *Source) sayWithout(attr, path string, devs []map[string]any) {
 	}
 	name, _ := typeOf(path)
 	s.noteAs(key, fmt.Sprintf("%s %s no location of the type %s above it, so %s is not set there, and a policy scope's "+
-		"on_missing decides about %s", devicesText(devs, len(devs)), have, strconv.Quote(name), attr, them))
+		"on_missing decides about %s", devicesText(p, devs, len(devs)), have, strconv.Quote(name), attr, them))
 }
 
 // someOf is names as a list, cut after ten.
@@ -217,8 +223,8 @@ func (s *Source) sayUnknownFields(p Profile, api string, raws []map[string]any) 
 			s.forget(note)
 			continue
 		}
-		s.noteAs(note, fmt.Sprintf("no device has a custom field %s, so the attribute %s is never set. Compare map.%[2]s in "+
-			"port49-inventory.yaml with the field's %s in %s, which is not its label, and check that the field is for devices",
-			key, attr, where, productName(p.Product)))
+		s.noteAs(note, fmt.Sprintf("no %s has a custom field %s, so the attribute %s is never set there. Compare map.%[3]s in "+
+			"port49-inventory.yaml with the field's %s in %s, which is not its label, and check that the field is for %s",
+			p.kind().one, key, attr, where, productName(p.Product), p.kind().many))
 	}
 }

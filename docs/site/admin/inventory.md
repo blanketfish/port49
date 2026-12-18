@@ -116,7 +116,8 @@ a newly racked device cannot be admitted for up to one `interval`.
 If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
 because a device may have moved from one to another. If two sources have the same device name, it reads those two.
-With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests.
+With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
+a second list, with requests of its own.
 
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
 others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
@@ -133,6 +134,8 @@ Give the token's user **view** permission on these, and nothing else:
 | Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
 | `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` | `dcim.interface` |
 | `filter.tags` | `extras.tag` | `extras.tag` | `extras.tag` |
+| `virtual_machines` | `virtualization.virtualmachine` | `virtualization.virtualmachine`, `virtualization.cluster` | `virtualization.virtualmachine`, `virtualization.cluster` |
+| `virtual_machines` with interface addresses | `virtualization.vminterface` | `virtualization.vminterface` | `virtualization.vminterface` |
 | The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` | `tenancy.tenant` |
 | `location_type.` in `map` | none | none | `dcim.locationtype`, and `dcim.location` for every location |
 
@@ -179,7 +182,8 @@ When devices are added to the list, the line names the new ones. To see every de
 
 A device whose name can't be printed is shown by its ID: a number in NetBox, such as `ID 1234`, and a longer one in
 Nautobot, such as `ID 2f1c7a3e-0000-4000-8000-00000000000a`. To find it, open `dcim/devices/<ID>/` under the source's
-`url`. A device from a file source is shown by its place in the file, counted from 0, such as `#3`.
+`url`. For `ID 7 (virtual machine)`, open `virtualization/virtual-machines/7/` instead. A device from a file source is
+shown by its place in the file, counted from 0, such as `#3`.
 
 When a device that port49 served loses its address or is left out, the log names it and the ticket alert
 [port49_inventory_served_device_lost](../reference/alerts.md#port49_inventory_served_device_lost) fires.
@@ -229,7 +233,8 @@ Only in two cases:
 - Your policy matches on something port49 can't read from a built-in field, such as `pci`, a rack, or NetBox's region.
 - You move devices from a shared key to TLS one by one.
 
-The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none:
+The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none. The same
+holds for virtual machines:
 
 | What port49 needs | Where it comes from | Custom field? |
 |---|---|---|
@@ -258,8 +263,8 @@ The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the 
 To read only your network devices, tag them and set `filter.tags`. A device you forget to tag
 [loses its logins](#filter-devices).
 
-**Virtual machines aren't read.** A virtual firewall or router that NetBox or Nautobot holds as a virtual machine never
-reaches port49 ([#144](https://github.com/blanketfish/port49/issues/144)). List it in a second source of `type: file`.
+**Virtual firewalls and routers** are often kept as virtual machines. port49 reads those only if you ask for them
+([how](#virtual-machines)).
 
 **Devices behind NAT** work only if each one has its own fixed address that port49 sees. If your source doesn't hold that
 address, list the device in a `type: file` source with it. `port49 ssh` connects to the same address, so the device must
@@ -354,6 +359,47 @@ scopes:
 A device without a tenant is not in this scope. The token must be allowed to view tenants
 ([The token's permissions](#token-permissions)).
 
+##### Virtual machines {#virtual-machines}
+
+To log in to a virtual firewall or router that NetBox or Nautobot holds as a virtual machine, tag it and add:
+
+```yaml
+    virtual_machines:
+      filter:
+        tags: [port49]
+```
+
+Before you restart port49-inventory, filter the list of virtual machines in NetBox or Nautobot by the same tag. It must
+show only the machines you log in to through port49.
+
+- **The tags are required**, because most virtual machines are servers that port49 has nothing to do with. `tags: []` reads
+  every one. `status` and `has_primary_ip` work as in the source's `filter`, which is for devices only.
+- **Keep ordinary servers out.** `max_removed_percent` is a share of everything the source gives. With 3,000 servers beside
+  100 network devices, a sync that loses all 100 devices isn't refused. Taking the servers out again is refused until you
+  [raise the limits](#a-deliberate-large-removal).
+- In Nautobot, a tag is made for certain content types. Virtual machines need one that has them among its content types.
+  With another tag Nautobot gives no error, so port49 finds no machine. The log then says `virtual_machines.filter keeps no
+  virtual machine`. The sync goes on, so you can also tag the first machine later.
+- The source's `map`, `addresses`, `platform_aliases` and transport settings apply to virtual machines too. Each one needs
+  a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.
+- `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the
+  location of the cluster. A virtual machine in a cluster without one has no `site`.
+- A custom field in `map` must be made for virtual machines as well as for devices.
+- If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
+  Rename one, or take the tag off.
+- If the list of virtual machines can't be read, the whole source fails, so that they don't look removed.
+- If you listed virtual machines in a `type: file` source:
+    1. Compare each one's address, platform, `site`, `role` and transport in the file with what port49 will read. If a
+       value that `key_groups` matches on differs, the virtual machine would get another shared key and its logins would
+       fail. Name it in the policy's `key_groups:` with the key it has now, such as
+       `{match: {name: fw-01}, key_ref: dc1_key}`, for port49d and for port49-inventory.
+    2. Turn `virtual_machines` on. The sync then stops, because each name is there twice, and logins go on.
+    3. Take them out of the file. If you do this before step 2, they lose their logins in between.
+- The token needs more permissions ([The token's permissions](#token-permissions)).
+- For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.
+- With `api: rest` on Nautobot 2 and 3, `site: location.name` can't be read for virtual machines. Use
+  `site: location_type.Site`, or leave `api` at its default.
+
 ##### A field of your own {#own-field}
 
 Make a custom field on devices in NetBox or Nautobot (text, number or
@@ -372,7 +418,7 @@ true/false), then add its key to `map`. A `map` replaces the built-in one. It mu
   key, the log says so once, and the attribute is never set:
 
     ```text
-    no device has a custom field pcl, so the attribute pci is never set. Compare map.pci in port49-inventory.yaml with the
+    no device has a custom field pcl, so the attribute pci is never set there. Compare map.pci in port49-inventory.yaml with the
     field's Key in Nautobot, which is not its label, and check that the field is for devices
     ```
 

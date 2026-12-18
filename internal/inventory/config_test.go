@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/secretref/secretreftest"
+	"github.com/blanketfish/port49/internal/sot"
 )
 
 const minimalConfig = `
@@ -491,5 +492,46 @@ func TestAPastedSecretAsAnEnvNameIsNeverPrinted(t *testing.T) {
 		if err == nil || strings.Contains(err.Error(), "FAKEtoken") || !strings.Contains(err.Error(), key) {
 			t.Errorf("%s: the refusal is missing, or names the pasted variable, or not its key", key)
 		}
+	}
+}
+
+// Virtual machines are read only when asked for, with a filter of their own whose tags must be written: [] is every one.
+func TestTheVirtualMachinesFilter(t *testing.T) {
+	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
+	if c, err := loadString(t, minimalConfig+netboxSource); err != nil || c.Sync[1].VirtualMachines != nil {
+		t.Fatalf("unset: %v, %v", c.Sync[1].VirtualMachines, err)
+	}
+	for text, want := range map[string]sot.Filter{
+		"{filter: {tags: [port49]}}": {Status: []string{"active"}, Tags: []string{"port49"}},
+		"{filter: {tags: [], status: [active, Staged], has_primary_ip: true}}": {Status: []string{"active", "staged"}, Tags: []string{},
+			HasPrimaryIP: true},
+	} {
+		c, err := loadString(t, minimalConfig+netboxSource+"    filter: {tags: [switch]}\n    virtual_machines: "+text+"\n")
+		if err != nil {
+			t.Errorf("%s: %v", text, err)
+			continue
+		}
+		if got := c.Sync[1].VirtualMachines; got == nil || fmt.Sprintf("%+v", *got) != fmt.Sprintf("%+v", want) ||
+			c.Sync[1].Mapping.Filter.Tags[0] != "switch" {
+			t.Errorf("%s: %+v", text, got)
+		}
+	}
+	const needs = "virtual_machines needs filter.tags: the tags a virtual machine must have, or [] to read every one"
+	for text, want := range map[string]string{
+		"{}":                               needs,
+		"{filter: {status: active}}":       needs,
+		"":                                 needs,
+		"{filter: {tags: [\"a\\u001b\"]}}": "virtual_machines.filter.tags[0] is not a tag",
+		"{filter: {tags: [], status: []}}": "virtual_machines.filter.status is empty",
+		"{filter: {tags: []}, map: {}}":    "an unknown field",
+	} {
+		if _, err := loadString(t, minimalConfig+netboxSource+"    virtual_machines: "+text+"\n"); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+	if _, err := loadString(t, strings.Replace(minimalConfig, "path: /etc/i/inventory.yaml}",
+		"path: /etc/i/inventory.yaml, virtual_machines: {filter: {tags: []}}}", 1)); err == nil ||
+		!strings.Contains(err.Error(), "are for netbox and nautobot sources") {
+		t.Errorf("a file source: %v", err)
 	}
 }

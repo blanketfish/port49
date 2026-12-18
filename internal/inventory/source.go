@@ -112,7 +112,8 @@ func NewSources(cfgs []SourceConfig, log io.Writer) ([]Source, error) {
 			out = append(out, FileSource{SourceName: c.Name, Path: c.Path})
 		case "netbox", "nautobot":
 			s, err := sot.New(sot.Config{Name: c.Name, Product: c.Type, URL: c.URL, CAFile: c.CAFile, Token: c.Token,
-				Profile: c.Profile, API: c.API, PageSize: c.PageSize, Mapping: c.Mapping, Log: log})
+				Profile: c.Profile, API: c.API, PageSize: c.PageSize, Mapping: c.Mapping,
+				VirtualMachines: c.VirtualMachines, Log: log})
 			if err != nil {
 				return nil, fmt.Errorf("port49-inventory: %w", err)
 			}

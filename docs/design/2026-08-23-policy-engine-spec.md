@@ -5897,6 +5897,16 @@ devices. An attribute a device does not give — a null custom field, or one tha
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
+**Virtual machines.** A `netbox` or `nautobot` source reads its virtual machines only with `virtual_machines:`, whose
+`filter.tags` must be written (`[]` is every one); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
+and the transport keys are the source's. A virtual machine is published as a device. Its `site` is NetBox's own field, the
+cluster's site on Nautobot 1.6, and the cluster's location on 2.x and 3.x (L99). The two lists are one read: if either
+fails the source fails, and a name that the filters keep in both fails the sync. A published name that is gone is
+confirmed in each list that lacks it, since the bundle doesn't say which one it came from. What the token may not view is
+checked per list, with the counts of virtual machines; a hidden cluster location is told by its count alone, since REST's
+list doesn't name it. A filter that keeps no virtual machine is no failure, and is said once, again only after it kept one:
+Nautobot answers a tag that virtual machines may not have with an empty list and no error (L99).
+
 **The site above a room.** `location_type.<type>` (Nautobot 2.x and 3.x) is the name of the nearest location of the type
 of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
 the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there

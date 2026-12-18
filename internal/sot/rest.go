@@ -24,7 +24,7 @@ import (
 // it at the page that shows it. The pages' bytes are bounded together by
 // maxFetch (M3).
 func (c *client) restDevices(ctx context.Context, p Profile, pageSize int) ([]map[string]any, bool, error) {
-	return c.restAll(ctx, restList{path: "/api/dcim/devices/", one: "device", many: "devices", depthOne: p.depthOne}, pageSize)
+	return c.restAll(ctx, restList{path: p.kind().path, one: p.kind().one, many: p.kind().many, depthOne: p.depthOne}, pageSize)
 }
 
 // restList is a list REST gives: its path, what a line calls one entry and several, and whether it needs ?depth=1.
@@ -180,7 +180,7 @@ func (c *client) restNamed(ctx context.Context, p Profile, name string, b *budge
 	if p.depthOne {
 		q.Set("depth", "1")
 	}
-	u := c.at("/api/dcim/devices/", q)
+	u := c.at(p.kind().path, q)
 	a, err := c.do(ctx, http.MethodGet, u, nil, false)
 	if err != nil {
 		return nil, err
@@ -199,14 +199,14 @@ func (c *client) restNamed(ctx context.Context, p Profile, name string, b *budge
 	dec.UseNumber()
 	if err := dec.Decode(&body); err != nil || body.Count == nil {
 		// Never the name: it is the source's text, and the body's.
-		return nil, errors.New("GET /api/dcim/devices/ by name is not the JSON asked for")
+		return nil, fmt.Errorf("GET %s by name is not the JSON asked for", p.kind().path)
 	}
 	for _, d := range body.Results {
 		// A filter a proxy or a release dropped answers the list's first
 		// page, which would read every device asked for as gone.
 		if n, _ := d["name"].(string); n != name {
-			return nil, errors.New("GET /api/dcim/devices/ by name answered a device of another name: the name " +
-				"filter was not applied, so a device cannot be confirmed gone")
+			return nil, fmt.Errorf("GET %s by name answered a %s of another name: the name filter was not applied, so a "+
+				"%[2]s cannot be confirmed gone", p.kind().path, p.kind().one)
 		}
 	}
 	return body.Results, nil

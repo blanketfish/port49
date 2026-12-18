@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -25,6 +26,17 @@ import (
 type recordedFields struct {
 	stack                                   string
 	graphql, rest, depth1, locations, types []map[string]any
+	// vms, restVMs and vmsDepth1 are the first page of virtual machines; truth is what the source really holds, by list
+	// and id, whatever the test hides from GraphQL.
+	vms, restVMs, vmsDepth1 []map[string]any
+	truth                   map[string]map[string]any
+	// only is the filter on virtual machines a source reads them with; nil reads none.
+	only *Filter
+	// failing is the paths that answer 500.
+	failing   []string
+	failQuery bool
+	// noTag is the filter of virtual machines by a tag answering 400, as for a tag there is none of.
+	noTag bool
 	// refused is the paths that answer 403 as for a missing permission.
 	refused []string
 	// added is locations that appear once the list was read.
@@ -63,6 +75,14 @@ func readFields(t *testing.T, stack string) *recordedFields {
 				for _, l := range b.Data {
 					f.graphql = l
 				}
+			case file == "graphql.json" && strings.HasPrefix(s.Step, "virtual_machines_") && !strings.HasPrefix(s.Step, "virtual_machines_2"):
+				for _, l := range b.Data {
+					f.vms = l[:min(len(l), 50)] // NetBox 3.7 gives all in one answer
+				}
+			case s.Step == "rest_vms_0":
+				f.restVMs = b.Results
+			case s.Step == "rest_vms_depth1_0":
+				f.vmsDepth1 = b.Results
 			case s.Step == "rest_devices_0":
 				f.rest = b.Results
 			case s.Step == "rest_devices_depth1_0":
@@ -76,6 +96,12 @@ func readFields(t *testing.T, stack string) *recordedFields {
 	}
 	if len(f.graphql) == 0 || len(f.rest) != len(f.graphql) {
 		t.Fatalf("%s: %d devices over GraphQL and %d over REST", stack, len(f.graphql), len(f.rest))
+	}
+	f.truth = map[string]map[string]any{}
+	for list, l := range map[string][]map[string]any{"/api/dcim/devices/": f.graphql, "/api/virtualization/virtual-machines/": f.vms} {
+		for _, o := range l {
+			f.truth[list+fmt.Sprint(o["id"])] = maps.Clone(o)
+		}
 	}
 	return f
 }
@@ -96,6 +122,18 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			w.WriteHeader(status)
 			json.NewEncoder(w).Encode(body)
 		}
+		if f.noTag && r.URL.Path == "/api/virtualization/virtual-machines/" && q.Has("tags") {
+			answer(http.StatusBadRequest, map[string]any{"tags": []string{"Select a valid choice."}})
+			return
+		}
+		if f.failQuery && r.URL.Path == "/api/virtualization/virtual-machines/" && len(q) > 1 {
+			answer(500, nil)
+			return
+		}
+		if slices.Contains(f.failing, r.URL.Path) {
+			answer(http.StatusInternalServerError, nil)
+			return
+		}
 		if slices.Contains(f.refused, r.URL.Path) {
 			answer(http.StatusForbidden, map[string]string{"detail": notAllowed})
 			return
@@ -104,14 +142,19 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 		switch r.URL.Path {
 		case "/graphql/", "/api/graphql/":
 			query, _ := io.ReadAll(r.Body)
-			limit, offset := len(f.graphql), 0
-			if m := regexp.MustCompile(`limit: (\d+), offset: (\d+)`).FindSubmatch(query); m != nil {
-				limit, _ = strconv.Atoi(string(m[1]))
-				offset, _ = strconv.Atoi(string(m[2]))
+			l, list := f.graphql, map[string]string{"netbox": "device_list", "nautobot": "devices"}[product]
+			if strings.Contains(string(query), "virtual_machine") {
+				l, list = f.vms, map[string]string{"netbox": "virtual_machine_list", "nautobot": "virtual_machines"}[product]
 			}
-			offset = min(offset, len(f.graphql))
-			answer(http.StatusOK, map[string]any{"data": map[string]any{
-				map[string]string{"netbox": "device_list", "nautobot": "devices"}[product]: f.graphql[offset:min(offset+limit, len(f.graphql))]}})
+			limit, offset := len(l), 0
+			if m := regexp.MustCompile(`limit: (\d+)`).FindSubmatch(query); m != nil {
+				limit, _ = strconv.Atoi(string(m[1]))
+			}
+			if m := regexp.MustCompile(`offset: (\d+)`).FindSubmatch(query); m != nil {
+				offset, _ = strconv.Atoi(string(m[1]))
+			}
+			offset = min(offset, len(l))
+			answer(http.StatusOK, map[string]any{"data": map[string]any{list: l[offset:min(offset+limit, len(l))]}})
 			return
 		case "/api/status/":
 			answer(http.StatusOK, status.Body)
@@ -120,6 +163,12 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			if all = f.rest; q.Get("depth") == "1" {
 				all = f.depth1
 			}
+		case "/api/virtualization/virtual-machines/":
+			if all = f.restVMs; q.Get("depth") == "1" {
+				all = f.vmsDepth1
+			}
+		case "/api/virtualization/interfaces/", "/api/dcim/interfaces/", "/api/ipam/ip-addresses/":
+			all = []map[string]any{{"id": 1}}
 		case "/api/dcim/locations/":
 			all = f.locations
 		case "/api/dcim/location-types/":
@@ -129,18 +178,36 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 		}
 		var kept []map[string]any
 		for _, o := range all {
-			keep := true
+			keep, real := true, f.truth[r.URL.Path+fmt.Sprint(o["id"])]
 			for k, v := range q {
 				switch k {
 				case "limit", "offset", "depth":
 				case "id":
 					keep = keep && slices.Contains(v, fmt.Sprint(o["id"]))
+				case "name":
+					keep = keep && o["name"] == v[0]
+				case "status":
+					st := real["status"]
+					if m, ok := st.(map[string]any); ok {
+						st = m["name"]
+					}
+					keep = keep && slices.ContainsFunc(v, func(v string) bool { return strings.EqualFold(v, fmt.Sprint(st)) })
+				case "tag", "tags":
+					for _, want := range v {
+						tags, _ := real["tags"].([]any)
+						keep = keep && slices.ContainsFunc(tags, func(t any) bool {
+							m, _ := t.(map[string]any)
+							return m["slug"] == want || m["name"] == want
+						})
+					}
+				case "location__isnull":
+					keep = keep && lookup(real, []string{"cluster", "location"}) == nil
 				default:
 					name, _, _ := strings.Cut(strings.TrimSuffix(k, "_id"), "__isnull")
 					if name == "has_primary_ip" {
-						keep = keep && o["primary_ip4"] == nil && o["primary_ip6"] == nil
+						keep = keep && (v[0] == "true") == (real["primary_ip4"] != nil || real["primary_ip6"] != nil)
 					} else {
-						keep = keep && o[name] == nil
+						keep = keep && real[name] == nil
 					}
 				}
 			}
@@ -149,6 +216,9 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			}
 		}
 		limit, _ := strconv.Atoi(q.Get("limit"))
+		if limit == 0 {
+			limit = 50
+		}
 		offset, _ := strconv.Atoi(q.Get("offset"))
 		end := min(offset+limit, len(kept))
 		var next any
@@ -163,7 +233,7 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 	}))
 	out := &bytes.Buffer{}
 	src, err := New(Config{Name: "sot", Product: product, URL: srv.URL, CAFile: ca, Token: NewSecret(token), API: api,
-		PageSize: pageSize, Mapping: m, Log: out})
+		PageSize: pageSize, Mapping: m, VirtualMachines: f.only, Log: out})
 	if err != nil {
 		t.Fatal(err)
 	}

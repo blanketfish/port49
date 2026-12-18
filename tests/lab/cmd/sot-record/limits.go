@@ -108,7 +108,8 @@ func countFilters(kind string) []string {
 }
 
 // vmCounts are the same questions about virtual machines, whose site, role and cluster may be empty too,
-// and about Nautobot's clusters, which hold the place.
+// and about Nautobot's clusters, which hold the place. On Nautobot the tag edge is made for devices alone:
+// as a filter it gives 0, where a tag that doesn't exist is refused.
 func vmCounts(kind string) (paths []string) {
 	const vms, clusters = "/api/virtualization/virtual-machines/?limit=1&", "/api/virtualization/clusters/?limit=1&"
 	filters := []string{"platform", "tenant", "role", "cluster", "primary_ip4", "primary_ip6"}
@@ -126,6 +127,7 @@ func vmCounts(kind string) (paths []string) {
 		paths = append(paths, vms+f+"__isnull=true", vms+f+"_id=null", vms+f+"=null")
 	}
 	return append(paths, vms+"has_primary_ip=false", vms+"has_interfaces=false", vms+tag+"=port49",
+		vms+tag+"=edge", vms+tag+"=port49_no_such_tag",
 		clusters+place+"__isnull=true", clusters+place+"_id=null", clusters+place+"=null")
 }
 
