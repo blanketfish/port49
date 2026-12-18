@@ -1478,7 +1478,9 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 		// A console that stands at a password prompt this step did not raise gets nothing typed at all (below).
 		shape, tail = "question", tr[max(0, len(tr)-300):]
 	}
-	for try := 0; try < 4 && shape == ""; try++ {
+	standing := shape == "question" // the prompt it stands at is already read: nothing is pressed to wake it
+	pressed := false                // this step pressed Enter to see a prompt
+	for try := 0; try < 4 && !standing; try++ {
 		from := len(con.transcript())
 		if try > 0 {
 			if try == 2 {
@@ -1487,13 +1489,29 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 			if con.send("") != nil {
 				break
 			}
+			pressed = true
 		}
 		_, tail = l96WaitEnd(con, v.node, from, 15*time.Second)
 		if shape = l98ConsoleShape(v.node, tail); shape != "silent" && shape != "return" {
 			break
 		}
 	}
-	v.n.fact(fmt.Sprintf("%s: before anything was typed the console showed %q (%s).", label, v.n.mask(l98PromptBefore(v.node, tail)), shape))
+	if !v.xe && pressed && shape == "question" && l96EndKind(v.node, tail) == "password" {
+		// With nothing known about the prompt, one Enter was pressed, and EOS took it as an empty user name and asks for a
+		// password. None goes out for nobody: an empty line leaves that prompt and brings `login:` back.
+		from := len(con.transcript())
+		if con.send("") != nil {
+			return s
+		}
+		var k string
+		k, tail = l96WaitEnd(con, v.node, from, 30*time.Second)
+		if k != "login" {
+			v.x.words(label+": the Enter pressed to see the prompt raised a password prompt for an empty name, and leaving it did not bring a login prompt", tail)
+			return s
+		}
+		v.n.fact(label + ": the Enter pressed to see the prompt was taken as an empty user name and raised a password prompt; an empty line left it, and the console is at the login prompt again.")
+	}
+	v.n.fact(fmt.Sprintf("%s: before the user name was typed the console showed %q (%s).", label, v.n.mask(l98PromptBefore(v.node, tail)), shape))
 	switch shape {
 	case "open_user", "open_priv":
 		// A prompt with no question asked, on a line that was just reset: the console is open. Its level is read; the next
