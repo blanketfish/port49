@@ -18,7 +18,7 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations:
-          summary: "Prometheus is not watching any port49d. Either no port49d is running and devices are using their local accounts, or the scrape job is missing or is not named port49d. First check that port49d is running. Then check the scrape job, because other port49d alerts cannot fire for a port49d that Prometheus does not watch."
+          summary: "Prometheus is not watching any port49d. Either no port49d is running and devices are using another TACACS+ server or their local accounts, or the scrape job is missing or is not named port49d. First check that port49d is running. Then check the scrape job, because other port49d alerts cannot fire for a port49d that Prometheus does not watch."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_target_absent"
       - alert: port49_broker_target_absent
         expr: "absent(up{job=\"port49-broker\"})"
@@ -46,7 +46,7 @@ groups:
         expr: "increase(port49_unvalidated_packets_total{diagnosis=\"unadmitted_source\"}[10m]) > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "port49d refused a connection from an address that is not in the inventory. If it is one of your devices, port49 logins on it fail. Find the address in the decision log (`unvalidated.source`). A device's address can change after an uplink failover, a renumbered loopback, or a missing source-interface or VRF setting: correct the device, or update its address in the inventory. If you do not recognize the address, find out what is connecting."
+          summary: "port49d refused a connection from an address that is not in the inventory. If it is one of your devices, port49 logins on it fail. Find the address in the decision log (`unvalidated.source`). If one of your devices now uses it, correct the device's source interface or update the inventory. If you do not recognize it, find out what is connecting."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_unadmitted_source"
   - name: port49_clock
     rules:
@@ -70,7 +70,7 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations:
-          summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, on the lines that start with issuance. If the files are missing, copy `issuing-ca.pem` and `issuing-ca.key` from a broker that has them, then restart this one. Run `port49-broker init-issuer` only on a new install: on a second broker it makes a different CA."
+          summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why and what to do: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_missing"
       - alert: port49_issuing_ca_expiring
         expr: "(port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1"
@@ -109,7 +109,7 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A process that was already running keeps the previous policy. A broker that has just started issues no tokens until the file is fixed. The process's log says what is wrong. Fix the file, and check it with `port49 policy test`."
+          summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. Do not restart port49d or a broker until it is fixed: port49d may not start, or may load the rejected policy, and a broker issues no tokens. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused"
       - alert: port49_policy_refresh_pending
         expr: "port49_policy_refresh_pending == 1"
@@ -158,7 +158,7 @@ groups:
         for: 1m
         labels: {severity: page}
         annotations:
-          summary: "A port49d or broker cannot reach the directory store, the etcd that holds revocations. Someone revoked in another region may still have access here, and password sign-ins here fail. If you run a single etcd for everything, port49 logins fail too. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection. Do not restart port49 to clear this: it would start from an older copy, or not serve at all."
+          summary: "A port49d or broker cannot reach the directory store, the etcd that holds revocations. Someone revoked in another region may still have access here. On a broker, password sign-ins and `port49 revoke` fail. With a single etcd, port49 logins fail too. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection. Do not restart port49: it may then not serve at all."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_directory_unreachable"
       - alert: port49_store_directory_stale
         expr: "(time() - port49_store_directory_confirmed_timestamp_seconds > 60) and on(instance) port49_store_directory_confirmed_timestamp_seconds > 0"
@@ -186,7 +186,7 @@ groups:
         for: 1m
         labels: {severity: ticket}
         annotations:
-          summary: "A port49d or broker has stopped receiving one kind of update from the store (the feed label says which). contexts is changes to open sessions: without them port49d can close its listeners, and devices then use local accounts. pins and logouts mean a broker misses directory resets and sign-outs from other regions. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection."
+          summary: "A port49d or broker has stopped receiving one kind of update from the store (see the feed label). Without `contexts`, port49d can close its listeners, and devices try their next TACACS+ server, then their local accounts. Without `pins` or `logouts`, a broker misses directory resets or sign-outs from other regions. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_down"
       - alert: port49_store_feed_legs_colocated
         expr: "port49_store_feed_legs_colocated == 1"
@@ -200,7 +200,7 @@ groups:
         for: 1m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 has paused one kind of request to the store because those requests kept failing (the pool label says which). On port49d, token or context means logins or commands fail, and port49d closes its listeners, so devices use local accounts. bulk does not affect logins. On a broker, new tokens, refreshes, revocations or password sign-ins fail. Run `port49d store-status` (`port49-broker store-status` on a broker) and fix the store. port49 tries again by itself."
+          summary: "port49 has paused one kind of request to the store because those requests kept failing (see the pool label). On port49d, token or context means logins or commands fail and it closes its listeners; bulk does not affect logins. On a broker, new tokens, refreshes, revocations or password sign-ins fail. Run `port49d store-status` (`port49-broker store-status` on a broker) and fix the store. port49 tries again by itself."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_circuit_open"
       - alert: port49_contexts_reindexed
         expr: "increase(port49_contexts_reindexed_total[10m]) > 0"
@@ -218,7 +218,7 @@ groups:
         expr: "increase(port49_store_calls_total{outcome=\"refused\"}[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "etcd is refusing port49's requests because of permissions (the component label says which process). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
+          summary: "etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_calls_refused"
       - alert: port49_store_keyspace_unheld
         expr: "(sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))"
@@ -231,19 +231,19 @@ groups:
         expr: "port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}
         annotations:
-          summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired (the component label says which process). Once it expires, that process can no longer connect to its store, and what it does fails: logins for port49d, new tokens for a broker. Install a renewed certificate, then restart that process, one replica at a time."
+          summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Renew it, then restart that process, one replica at a time."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_client_cert_expiring"
       - alert: port49_crypt_store_key_unknown
         expr: "port49_crypt_store_key_unknown == 1"
         labels: {severity: page}
         annotations:
-          summary: "port49 started without the encryption key its store was last written with. Open sessions saved under that key are refused until port49 has the key again. None is deleted. The log names the missing key. Set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. Never give a new key an old key's id."
+          summary: "port49 started without the encryption key its store was last written with, or could not tell which key that was. Open sessions saved under a missing key are refused until port49 has it again. None is deleted. The log says which key, if it can tell. Set it as `encryption.previous` and restart, or correct `PORT49_ENC_V1` if the key comes from there. Never give a new key an old key's id."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_store_key_unknown"
       - alert: port49_crypt_token_open_failures
         expr: "increase(port49_crypt_open_failures_total{record=\"token\"}[10m]) > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "port49 could not decrypt a login token in its store, so that token cannot be used to log in. This can happen when an encryption key is removed while tokens made with it are still in use, or when a record was changed outside port49. The person can get a new token with `port49 token`. If this repeats after a key change, set the old key as `encryption.previous` again and restart, one replica at a time."
+          summary: "port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. Either an encryption key was removed while its tokens were in use, or the record was changed outside port49. If this repeats after a key change, set the old key as `encryption.previous` again and restart, one replica at a time."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_token_open_failures"
       - alert: port49_directory_pins_unopenable
         expr: "port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1"
@@ -275,13 +275,13 @@ groups:
         expr: "port49_store_health_failures >= 5"
         labels: {severity: page}
         annotations:
-          summary: "port49d has closed its TACACS+ listeners because its session store stopped answering. Devices try their next TACACS+ server, then their local accounts. Run `port49d store-status` and bring etcd back. port49d opens its listeners again by itself, so a restart does not help."
+          summary: "port49d has closed its TACACS+ listeners because its session store, or the updates from it, stopped answering. Devices try their next TACACS+ server, then their local accounts. Run `port49d store-status` and bring etcd back. port49d opens its listeners again by itself, so a restart does not help."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_health_failures_close"
       - alert: port49_store_health_check_failing
         expr: "increase(port49_store_health_checks_total{outcome=\"fail\"}[10m]) > 60"
         labels: {severity: ticket}
         annotations:
-          summary: "Many of port49d's checks of its session store are failing. After 5 failures in a row (`etcd.health.close_after`) port49d closes its listeners, and devices use local accounts. Run `port49d store-status`, then check etcd's members, disks and network. Defragmenting an etcd member can also cause this while it runs."
+          summary: "Many of port49d's checks of its session store are failing. After 5 failures in a row (`etcd.health.close_after`) port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts. Run `port49d store-status`, then check etcd's members, disks and network. Defragmenting an etcd member can also cause this while it runs."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_health_check_failing"
       - alert: port49_context_cache_stale
         expr: "increase(port49_context_cache_lookups_total{outcome=\"stale\"}[5m]) > 0"
@@ -326,7 +326,7 @@ groups:
         expr: "time() - port49_crl_next_update_timestamp_seconds{component=\"tls_listener\"} > -3600"
         labels: {severity: ticket}
         annotations:
-          summary: "A certificate revocation list (CRL) that port49d uses for device certificates expires within an hour, or has already expired (the crl label says which). Once it expires, port49d cannot use it to check certificates, and by default it refuses devices it cannot check. Make sure the CA has published a new list and that port49d can download it."
+          summary: "A certificate revocation list (CRL) that port49d uses for device certificates expires within an hour, or has already expired (the crl label says which). Once it expires, port49d cannot use it to check certificates, and by default it refuses devices it cannot check. Make sure the CA has published a new list and that port49d can download or read it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crl_next_update_passed"
       - alert: port49_inventory_transport_changed
         expr: "increase(port49_inventory_changes_total{kind=\"transport_changed\"}[1h]) > 0"
@@ -366,7 +366,7 @@ groups:
         for: 2m
         labels: {severity: page}
         annotations:
-          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored from a backup (`meta/witness`). Some devices, such as IOS XE, refuse their local accounts too while this lasts. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Its log gives the error. If you need local accounts now, first check that you have a working local login for your devices, then stop port49d. No port49 login works until you start it again."
+          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). Some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Stopping port49d lets devices use local accounts, but first check that you have a working local login."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_redemption_restore_unjudged"
       - alert: port49_store_restore_detected
         expr: "(port49_store_restore_detected_timestamp_seconds > 0) and (time() - port49_store_restore_detected_timestamp_seconds < 86400)"
@@ -381,14 +381,14 @@ groups:
         for: 15m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. Nothing is refused yet. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+          summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
       - alert: port49_directory_refresh_half_ceiling
         expr: "(time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)"
         for: 15m
         labels: {severity: page}
         annotations:
-          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), every session it could not check has its commands refused. Get the broker, the directory servers and the store working before then. If you cannot, either stop port49d, so devices use local accounts (first check that you have a working local login for them), or set `session.staleness_ceiling: 0s` and restart port49d one replica at a time. With 0s, someone removed from the directory can keep access, so undo it afterwards. With the memory store, a restart ends every session."
+          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_half_ceiling"
       - alert: port49_directory_lookups_ambiguous
         expr: "increase(port49_directory_lookups_total{outcome=\"ambiguous\"}[10m]) > 0"
@@ -401,7 +401,7 @@ groups:
         for: 10m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 has stopped using a directory server because it failed several times in a row (the server label says which). port49 uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`). Check that server, the network to it, and the account port49 connects with. port49 keeps testing it and uses it again once it answers."
+          summary: "port49 has stopped using a directory server because it kept failing (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`). Check that server, the network to it, and port49's account on it. port49 uses it again once it answers."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_server_down"
       - alert: port49_directory_group_names_ambiguous
         expr: "port49_directory_group_names_ambiguous > 0"
@@ -415,19 +415,19 @@ groups:
         for: 2m
         labels: {severity: page}
         annotations:
-          summary: "A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why: the store may be lost, unreadable, not answering or never set up. If people had already enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: it makes an empty store, and everyone has to enroll again."
+          summary: "A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_enrollment_store_lost"
       - alert: port49_sign_ins_throttled
         expr: "increase(port49_sign_ins_total{outcome=\"throttled\"}[10m]) > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "port49 is blocking password sign-ins for a person or an address after too many failed attempts. Someone may be guessing passwords, or a script may have an old one. Look for sign_in_throttled in the decision log. The block ends by itself. If a real person is locked out, an admin can clear it with `port49 directory unlock`."
+          summary: "port49 is blocking password sign-ins for a person or an address after too many failed attempts. Someone may be guessing passwords, or a script may have an old one. Look for sign_in_throttled in the decision log. The block ends by itself. If a real person is locked out, an admin can clear it with `port49 directory unlock`. That does not clear a blocked address."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_sign_ins_throttled"
       - alert: port49_sign_ins_enrollment_store_lost
         expr: "increase(port49_sign_ins_total{outcome=\"enrollment_store_lost\"}[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "Someone tried to sign in with a password and was refused, because the broker's store of second factors is lost, unreadable or was never set up. Every password sign-in on that broker fails until this is fixed. Its log says why. If people had already enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: it makes an empty store, and everyone has to enroll again."
+          summary: "A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_sign_ins_enrollment_store_lost"
   - name: port49_accounting
     rules:
@@ -435,7 +435,7 @@ groups:
         expr: "increase(port49_accounting_spool_drops_total[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "port49d could not keep an accounting record (the stage label says where). With offer_refused, port49d told the device it failed, and the device may send the record again: check free space and permissions on `accounting.spool_path`. With drain_unparseable or drain_set_aside, the device was told the record was saved, but it is missing from the decision log. Set-aside records are in the file ending in .unencodable beside the spool: keep it."
+          summary: "port49d could not keep an accounting record (the stage label says where). With offer_refused, the device was told and may send it again: check free space and permissions on `accounting.spool_path`. With drain_unparseable or drain_set_aside, the device was told it was saved, but it is missing from the decision log. Keep any file ending in .unencodable beside the spool."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_accounting_spool_drops"
       - alert: port49_accounting_spool_disk_slow
         expr: "histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) > 0.010"
@@ -448,7 +448,7 @@ groups:
         expr: "increase(port49_decision_log_write_failures_total[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "port49 could not write to its decision log, so some logins and commands are being decided with no record of them. Those records cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full."
+          summary: "port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_decision_log_write_failures"
       - alert: port49_accounting_foreign
         expr: "increase(port49_accounting_attributions_total{attribution=\"foreign\"}[10m]) > 0"
@@ -477,7 +477,7 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "port49d rejected an inventory it was given. If it already had a good one, it keeps using it, so logins continue but recent device changes are not in force. A port49d that has just started and has no good one does not serve devices yet. Its log gives the reason. If the inventory service's signing key changed, add the new public key to `inventory.service.verify_key_files`."
+          summary: "A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_bundle_refused"
       - alert: port49_inventory_mirror_behind
         expr: "port49_inventory_mirror_behind == 1"
@@ -491,21 +491,21 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "port49d cannot save the current inventory to its own disk. Logins are not affected now. If port49d restarts while the inventory service is down, it starts with an older device list or waits without serving devices. Check free space and permissions on `inventory.service.state_dir` before you restart port49d."
+          summary: "A port49d or broker (the job label says which) cannot save the current inventory to its own disk. Logins are not affected now. If it restarts while the inventory service is down, it starts with an older device list or waits without serving. Check free space and permissions on `inventory.service.state_dir` before you restart it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_persist_failed"
       - alert: port49_inventory_snapshot_stale
         expr: "port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds"
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "port49d has not confirmed its device list for over a day, or has no device list yet. With an old list, logins continue, but port49d does not know about recent device changes. With no list (the value is NaN), port49d is not serving any device. Check that the inventory service is running and that port49d can reach it. port49d's log says what it is waiting for."
+          summary: "A port49d or broker (the job label says which) has not confirmed its device list for over a day, or has none yet. With an old list, logins continue without recent device changes. With none (the value is NaN), port49d serves no devices and a broker issues no tokens. Check that the inventory service is running and that this host can reach it. The log says what it is waiting for."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_snapshot_stale"
       - alert: port49_inventory_policy_mismatch
         expr: "port49_inventory_policy_mismatch == 1"
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "The inventory service and port49d have different policy files. port49d always uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem that port49d's policy would cause. Put the same policy file on both."
+          summary: "The inventory service has a different policy file from a port49d or broker (the job label says which). Each process uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem. Put the same policy file on all of them."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_policy_mismatch"
       - alert: port49_inventory_privilege_changes
         expr: "increase(port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added\"}[1h]) > 0 or (port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added\"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
@@ -517,7 +517,7 @@ groups:
         expr: "increase(port49_inventory_changes_total{kind=\"address_moved\"}[15m]) > 0 or (port49_inventory_changes_total{kind=\"address_moved\"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)"
         labels: {severity: page}
         annotations:
-          summary: "An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now treats the hardware at that address as the other device and applies that device's access rules to it. Replacing or renumbering a device causes this too. Find the `inventory_change` record with kind address_moved in the decision log: it names both devices. Ask who edited the source of truth, and undo the change if nobody meant it. Two separate edits that move an address do not raise this alert."
+          summary: "An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
   - name: etcd
     rules:
@@ -526,7 +526,7 @@ groups:
         for: 1m
         labels: {severity: page}
         annotations:
-          summary: "An etcd member has no leader. Either it lost contact with the other members, or too many members are down. If most members still work, port49 uses them, with pauses of up to 12 seconds. If not, the store has stopped, and when it is the session store, port49d closes its listeners and devices use local accounts. Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once."
+          summary: "An etcd member has no leader: it lost contact with the others, or too many members are down. If most still work, port49 uses them, with pauses of up to 12 seconds. If not, that store has stopped. If it is the session store, devices try their next TACACS+ server, then their local accounts. Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#etcd_no_leader"
       - alert: etcd_db_nearly_full
         expr: "etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8"
