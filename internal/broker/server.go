@@ -14,6 +14,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // MaxConns caps the broker's open connections. Every agent holds one for its
@@ -257,7 +258,7 @@ func LoadTLSAnchor(certFile, keyFile, anchorFile string) (tls.Certificate, *x509
 	return cert, anchor, nil
 }
 
-// ReadAnchor reads a trust anchor file: exactly one certificate, as
+// ReadAnchor reads a trust anchor file: exactly one certificate, a CA's, as
 // client_ca_file and each trust_anchor_file must hold (design §19 step 3;
 // plan 8 for the workload anchor).
 func ReadAnchor(path string) (*x509.Certificate, error) {
@@ -283,6 +284,16 @@ func ReadAnchor(path string) (*x509.Certificate, error) {
 	if len(anchors) != 1 {
 		return nil, fmt.Errorf("%s holds %d certificates; exactly one trust anchor is accepted (design §19 step 3)",
 			path, len(anchors))
+	}
+	// Go lets a version 1 root sign for others, though it cannot say it is a
+	// CA: the holder of an old server's key could sign in as anyone.
+	if c := anchors[0]; !c.BasicConstraintsValid || !c.IsCA {
+		why := ""
+		if c.Version < 3 {
+			why = fmt.Sprintf(" (it is an X.509 version %d certificate, which cannot say it is one)", c.Version)
+		}
+		return nil, fmt.Errorf("%s: %s is not a CA certificate%s; put the CA that issues the client certificates in this file",
+			path, printsafe.Line(c.Subject.String(), 200), why)
 	}
 	return anchors[0], nil
 }
