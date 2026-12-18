@@ -442,7 +442,7 @@ func l96EnableLine(platform, lines string) string {
 	switch lines {
 	case "old":
 		return head + "group port49 " + last
-	case "new", "new+A", "new+B":
+	case "new", "new+A", "new+B", "new+ES", "new+EX":
 		return head + "group port49"
 	case "local":
 		return head + last
@@ -465,10 +465,17 @@ func l96LineShown(want, showRun string) bool {
 	return false
 }
 
-// l96CandidateLines are the IOS XE console fixes: A gives the console line level 15; B authorizes the console from
-// the local database, so each account keeps its own level. Both are pushed in configuration mode.
+// l96CandidateLines are the console fixes. IOS XE: A gives the console line level 15; B authorizes the console from
+// the local database, so each account keeps its own level. EOS (named apart so they are never read as A and B):
+// ES is `aaa authorization serial-console`, which applies the exec list (`group port49 local`) to the console, and
+// EX is a console exec list that ends in local. EX is from the manual's wording ("if no console list exists");
+// a device that refuses it leaves EX not measured. All are pushed in configuration mode.
 func l96CandidateLines(id string) (set, undo []string) {
 	switch id {
+	case "ES":
+		return []string{"aaa authorization serial-console"}, []string{"no aaa authorization serial-console"}
+	case "EX":
+		return []string{"aaa authorization exec console local"}, []string{"no aaa authorization exec console local"}
 	case "A":
 		return []string{"line con 0", " privilege level 15", "exit"},
 			[]string{"line con 0", " no privilege level 15", "exit"}
@@ -729,7 +736,12 @@ func gradeL96(r l96Run) l96Grade {
 	case !r.HasConsole:
 		nms = append(nms, "no_serial_console")
 		g.Console = "not measured: this image has no serial console"
-	case strings.HasPrefix(r.Platform, "iosxe"):
+	default:
+		// IOS XE measures A and B, EOS ES and EX; the cells and the words carry the id, so the two sets are never mixed.
+		ca, cb := "A", "B"
+		if !strings.HasPrefix(r.Platform, "iosxe") {
+			ca, cb = "ES", "EX"
+		}
 		c, ok := find(bg("new", "console"))
 		switch {
 		case !ok:
@@ -740,8 +752,8 @@ func gradeL96(r l96Run) l96Grade {
 			g.Console = "NEW alone"
 		default:
 			// The candidates are measured only when NEW alone leaves the console short.
-			a, aok := find(bg("new+A", "console"))
-			b, bok := find(bg("new+B", "console"))
+			a, aok := find(bg("new+"+ca, "console"))
+			b, bok := find(bg("new+"+cb, "console"))
 			why := func(c l96Cell, ok bool) string {
 				if !ok {
 					return "no cell"
@@ -751,19 +763,19 @@ func gradeL96(r l96Run) l96Grade {
 			// "only" is said only when the other candidate was measured and fell short.
 			switch {
 			case priv(a, aok) && priv(b, bok):
-				g.Console = "A and B, not NEW alone"
+				g.Console = ca + " and " + cb + ", not NEW alone"
 			case priv(a, aok) && ok && l96Measured(b) && bok:
-				g.Console = "only with candidate A"
+				g.Console = "only with candidate " + ca
 			case priv(a, aok):
-				g.Console = "candidate A works; candidate B not measured (" + why(b, bok) + ")"
+				g.Console = "candidate " + ca + " works; candidate " + cb + " not measured (" + why(b, bok) + ")"
 			case priv(b, bok) && aok && l96Measured(a):
-				g.Console = "only with candidate B"
+				g.Console = "only with candidate " + cb
 			case priv(b, bok):
-				g.Console = "candidate B works; candidate A not measured (" + why(a, aok) + ")"
+				g.Console = "candidate " + cb + " works; candidate " + ca + " not measured (" + why(a, aok) + ")"
 			case !aok:
-				nms = append(nms, "cell_missing:x-A-stopped")
+				nms = append(nms, "cell_missing:x-"+ca+"-stopped")
 			case !bok:
-				nms = append(nms, "cell_missing:x-B-stopped")
+				nms = append(nms, "cell_missing:x-"+cb+"-stopped")
 			case !l96Measured(a):
 				nms = append(nms, a.Why)
 			case !l96Measured(b):
@@ -773,14 +785,12 @@ func gradeL96(r l96Run) l96Grade {
 				g.Console = "no console option reaches configuration mode (NEW alone and both candidates fail)"
 			}
 		}
-	default:
-		if need("c-new-stopped", bg("new", "console")) {
-			g.Console = "NEW alone"
-		} else if c, ok := find(bg("new", "console")); ok && l96Measured(c) {
-			g.Console = "NEW alone fails (no candidate on EOS)"
-		}
 	}
-	if strings.HasPrefix(r.Platform, "iosxe") {
+	{
+		ca, cb := "A", "B"
+		if !strings.HasPrefix(r.Platform, "iosxe") {
+			ca, cb = "ES", "EX"
+		}
 		word := func(lines string) string {
 			for i, o := range r.Cells {
 				if o.Who == "low" && o.Lines == lines && o.Path == "console" && o.State == "stopped" {
@@ -797,7 +807,7 @@ func gradeL96(r l96Run) l96Grade {
 			}
 			return "not measured"
 		}
-		g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, A %s, B %s", word("new"), word("new+A"), word("new+B"))
+		g.Others = fmt.Sprintf("level-1 account on the console: NEW %s, %s %s, %s %s", word("new"), ca, word("new+"+ca), cb, word("new+"+cb))
 	}
 
 	// (c) a port49 user with the local secret, under NEW.
