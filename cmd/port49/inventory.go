@@ -325,6 +325,8 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	svc := serviceFlags(fs)
+	showLeftOut := fs.Bool("show-left-out", false, "Also list every device that port49 can't serve: the ones it left out, "+
+		"with the reason, and the ones with no address. Nothing is listed if the sync is refused.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
@@ -357,7 +359,7 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	return printResult(stdout, res)
+	return printResult(stdout, res, *showLeftOut)
 }
 
 // diffWait is how long `port49 inventory diff --service` waits for the
@@ -388,8 +390,9 @@ func serviceDiff(svc *service, from int64, stdout, stderr io.Writer) int {
 
 // printResult is a sync's outcome as `port49 inventory sync` prints it, and
 // its exit code: 0 for published and unchanged, 1 otherwise. Every string
-// is the service's, so each is printed through inventory.Printable.
-func printResult(w io.Writer, res inventory.Result) int {
+// is the service's, so each is printed through inventory.Printable. full
+// lists every device port49 can't serve, after the lines that sum them up.
+func printResult(w io.Writer, res inventory.Result, full bool) int {
 	switch res.Outcome {
 	case "published":
 		fmt.Fprintf(w, "published bundle %d (%s): %s; %d quarantined\n", res.Sequence, inventory.Printable(res.Bundle),
@@ -405,9 +408,10 @@ func printResult(w io.Writer, res inventory.Result) int {
 			fmt.Fprintf(w, "  platform %s (%d device(s)) has no adapter in the policy and is served by the generic "+
 				"one, priv-lvl only (spec §8)\n", inventory.Printable(g.Platform), g.Devices)
 		}
-		for _, l := range res.LeftOut {
-			fmt.Fprintf(w, "  left out: %s\n", inventory.Printable(l))
+		for _, l := range res.LostDevices {
+			fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
 		}
+		printLeftOut(w, res, full)
 		return 0
 	case "unchanged":
 		fmt.Fprintf(w, "unchanged: bundle %d is current\n", res.Sequence)
@@ -415,6 +419,7 @@ func printResult(w io.Writer, res inventory.Result) int {
 			fmt.Fprintf(w, "  platform %s (%d device(s)) has no adapter in the policy and is served by the generic "+
 				"one, priv-lvl only (spec §8)\n", inventory.Printable(g.Platform), g.Devices)
 		}
+		printLeftOut(w, res, full)
 		return 0
 	}
 	still := "no bundle is published yet"
@@ -423,6 +428,22 @@ func printResult(w io.Writer, res inventory.Result) int {
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
 	return 1
+}
+
+// printLeftOut prints the lines that sum up the devices port49 can't serve and, with full, each one.
+func printLeftOut(w io.Writer, res inventory.Result, full bool) {
+	for _, l := range res.LeftOutSummary {
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
+	}
+	if !full {
+		return
+	}
+	for _, l := range res.LeftOut {
+		fmt.Fprintf(w, "  left out: %s\n", inventory.Printable(l))
+	}
+	for _, l := range res.WithoutAddress {
+		fmt.Fprintf(w, "  no address: %s\n", inventory.Printable(l))
+	}
 }
 
 // stringsFlag is a flag given once per value.

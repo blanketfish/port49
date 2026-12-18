@@ -143,7 +143,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 		}
 	}
 	if !check {
-		warnings := configWarnings(cfg, in.pol, inventoryFrom, time.Now())
+		warnings := append(configWarnings(cfg, in.pol, inventoryFrom, time.Now()), noLoginWarning(cfg)...)
 		if in.pol == nil || cfg.Role == config.RoleBroker {
 			// With a policy port49d says these as it writes their records (genericRecorder).
 			warnings = append(warnings, platformWarnings(cfg, in.pol)...)

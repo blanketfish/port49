@@ -469,11 +469,11 @@ groups:
         for: 10m
         labels: {severity: ticket}
         annotations:
-          summary: "The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new or changed devices are not picked up. The inventory service's log names what failed."
+          summary: "The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_sync_failing"
       - alert: port49_inventory_sync_refused
         expr: "port49_inventory_sync_refused == 1"
-        for: 5m
+        for: 10m
         labels: {severity: ticket}
         annotations:
           summary: "The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth."
@@ -525,6 +525,12 @@ groups:
         annotations:
           summary: "An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
+      - alert: port49_inventory_served_device_lost
+        expr: "increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
+        labels: {severity: ticket}
+        annotations:
+          summary: "A device that port49 served has lost its address in the source of truth, or the inventory service had to leave it out, for example because it has no platform. Logins through port49 fail on that device. The inventory service's log names it and gives the reason. If nobody meant the change, correct the device in the source of truth, and the next sync brings it back."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_served_device_lost"
   - name: etcd
     rules:
       - alert: etcd_no_leader

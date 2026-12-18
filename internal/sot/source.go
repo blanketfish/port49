@@ -63,6 +63,24 @@ func New(cfg Config) (*Source, error) {
 
 func (s *Source) Name() string { return s.cfg.Name }
 
+// AddressWanted is the address this source's devices need.
+func (s *Source) AddressWanted() string { return s.cfg.Mapping.Addresses.Wanted() }
+
+// Wanted is the address a device needs for a to find one.
+func (a Addresses) Wanted() string {
+	onInterface := "an IP address on an interface in addresses.interfaces"
+	if a.AllInterfaces {
+		onInterface = "an IP address on an interface"
+	}
+	switch {
+	case a.Primary && len(a.Interfaces) == 0 && !a.AllInterfaces:
+		return "a primary IP"
+	case a.Primary:
+		return "a primary IP or " + onInterface
+	}
+	return onInterface
+}
+
 // listing is one read of the list: the devices kept, the profile read with,
 // and the name of every device the list gave, kept or not.
 type listing struct {

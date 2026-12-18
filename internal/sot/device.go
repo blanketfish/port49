@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,6 +122,9 @@ func (m Mapping) selection(p Profile) selection {
 	return s
 }
 
+// idShape is an ID a line can show: NetBox's number or Nautobot's UUID.
+var idShape = regexp.MustCompile(`^[0-9A-Za-z-]{1,64}$`)
+
 // device is one source device as port49's, and whether the filter keeps it.
 // notes are what could not be read, said once each by the caller; each
 // names the device by its name only where the name can reach a line. A
@@ -131,6 +135,9 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	label := name
 	if !bundle.NameOK(name) {
 		label = "with an unusable name"
+		if id := keyOf(raw, "id"); idShape.MatchString(id) {
+			d.SourceID = id
+		}
 	}
 	var notes []string
 	status := strings.ToLower(str(lookup(raw, p.status.over(api))))

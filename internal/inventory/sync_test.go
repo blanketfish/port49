@@ -34,13 +34,19 @@ key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 
 // memSource is a source a test sets by hand.
 type memSource struct {
-	name string
-	inv  admission.Inventory
-	err  error
+	name  string
+	inv   admission.Inventory
+	err   error
+	reads int
+	took  func() // what a read does to the clock
 }
 
 func (m *memSource) Name() string { return m.name }
 func (m *memSource) Fetch(context.Context) (admission.Inventory, error) {
+	m.reads++
+	if m.took != nil {
+		m.took()
+	}
 	return m.inv, m.err
 }
 
@@ -362,6 +368,385 @@ func TestAFailingSourceKeepsTheBundleAndIsSaidOnce(t *testing.T) {
 	}
 }
 
+// twoSources is a rig with sources a (leaf-01, leaf-02) and b (leaf-b), each synced by name, as cmd/port49-inventory
+// does on each one's interval.
+func twoSources(t *testing.T) (rig *syncRig, b *memSource, syncOne func(string) Result, failing func() float64) {
+	t.Helper()
+	rig = newSyncRig(t, syncPolicy, devices(2))
+	b = &memSource{name: "b", inv: admission.Inventory{Devices: []admission.Device{{Name: "leaf-b", Platform: "arista_eos",
+		Addresses: []netip.Addr{netip.MustParseAddr("10.1.0.1")}, Transport: admission.TransportTCP}}}}
+	rig.s.Sources = append(rig.s.Sources, b)
+	return rig, b, func(name string) Result { return rig.s.Sync(context.Background(), "schedule", name) },
+		func() float64 { return testutil.ToFloat64(rig.s.Metrics.SyncFailing) }
+}
+
+// port49_inventory_sync_failing feeds an alert that waits 10 minutes, so another source that works must not clear it,
+// and the log names each failing source once.
+func TestASourceThatWorksDoesNotHideOneThatFails(t *testing.T) {
+	rig, b, syncOne, failing := twoSources(t)
+	rig.sync(t)
+	rig.out.Reset()
+	rig.src.err = errors.New("a is down")
+	for range 3 {
+		if res := syncOne("a"); res.Outcome != OutcomeFailed || failing() != 1 {
+			t.Fatalf("a fails: %+v, the gauge is %v", res, failing())
+		}
+		if res := syncOne("b"); res.Outcome != OutcomeUnchanged || failing() != 1 {
+			t.Fatalf("b works while a fails: %+v, the gauge is %v, want 1", res, failing())
+		}
+	}
+	if got := rig.out.String(); got != "port49-inventory: sync (schedule) failed; still publishing bundle 1: source a: a is down\n" {
+		t.Errorf("want a's failure once and nothing else:\n%s", got)
+	}
+
+	// b's changes are still published, and that doesn't clear a's failure or say it again.
+	b.inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.1.0.2")}
+	if res := syncOne("b"); res.Outcome != OutcomePublished || failing() != 1 {
+		t.Fatalf("b changed: %+v, the gauge is %v", res, failing())
+	}
+	syncOne("a")
+	if n := strings.Count(rig.out.String(), "a is down"); n != 1 {
+		t.Errorf("a's failure is said %d times:\n%s", n, rig.out)
+	}
+
+	// Both fail, each said once, and the gauge is 0 only when both work.
+	b.err = errors.New("b is down")
+	for range 2 {
+		syncOne("a")
+		syncOne("b")
+	}
+	for _, why := range []string{"source a: a is down", "source b: b is down"} {
+		if n := strings.Count(rig.out.String(), why); n != 1 {
+			t.Errorf("%q is said %d times:\n%s", why, n, rig.out)
+		}
+	}
+	rig.out.Reset()
+	rig.src.err = nil
+	if syncOne("a"); failing() != 1 || rig.out.String() != "port49-inventory: source a can be read again\n" {
+		t.Errorf("a works, b fails: the gauge is %v; said %q", failing(), rig.out)
+	}
+	rig.out.Reset()
+	b.err = nil
+	if syncOne("b"); failing() != 0 || rig.out.String() != "port49-inventory: source b can be read again\n" {
+		t.Errorf("both work: the gauge is %v; said %q", failing(), rig.out)
+	}
+}
+
+// Each reset connection has a local port of its own in its error, and one outage is still one line. Another cause, or
+// another server, is said.
+func TestAnErrorWithAnotherLocalPortIsTheSameFailure(t *testing.T) {
+	rig, _, syncOne, _ := twoSources(t)
+	rig.sync(t)
+	for _, c := range []struct {
+		err  string
+		said bool
+	}{
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40001->10.0.0.9:443: read: connection reset by peer", true},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40002->10.0.0.9:443: read: connection reset by peer", false},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40003->10.0.0.9:443: i/o timeout", true},
+		{"Post \"https://netbox/graphql/\": read tcp 10.0.0.5:40004->10.0.0.8:443: i/o timeout", true},
+		{"read tcp [2001:db8::5]:40005->[2001:db8::9]:443: i/o timeout", true},
+		{"read tcp [2001:db8::5]:40006->[2001:db8::9]:443: i/o timeout", false},
+		{"read tcp [fe80::5%eth0]:40007->[fe80::9%eth0]:443: i/o timeout", true},
+		{"read tcp [fe80::5%eth0]:40008->[fe80::9%eth0]:443: i/o timeout", false},
+		{"lookup netbox on 127.0.0.53:53: read udp 127.0.0.1:40009->127.0.0.53:53: i/o timeout", true},
+		{"lookup netbox on 127.0.0.53:53: read udp 127.0.0.1:40010->127.0.0.53:53: i/o timeout", false},
+	} {
+		rig.out.Reset()
+		rig.src.err = errors.New(c.err)
+		syncOne("a")
+		if said := strings.Contains(rig.out.String(), "source a: "+c.err); said != c.said || !c.said && rig.out.Len() > 0 {
+			t.Errorf("%s\nsaid %q, want it said: %v", c.err, rig.out, c.said)
+		}
+	}
+}
+
+// The source that recovers is named whatever the sync does next, and an old refusal isn't said a second time.
+func TestASourceThatRecoversIsAlwaysNamed(t *testing.T) {
+	for name, change := range map[string]func(rig *syncRig, b *memSource){
+		"nothing changed":        func(*syncRig, *memSource) {},
+		"a changed":              func(rig *syncRig, _ *memSource) { rig.src.inv = devices(3) },
+		"b is refused meanwhile": func(_ *syncRig, b *memSource) { b.inv.Devices[0].Name = "leaf-01" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig, b, syncOne, _ := twoSources(t)
+			rig.sync(t)
+			rig.src.err = errors.New("a is down")
+			syncOne("a")
+			change(rig, b)
+			syncOne("b")
+			rig.out.Reset()
+			rig.src.err = nil
+			syncOne("a")
+			got := rig.out.String()
+			if !strings.HasPrefix(got, "port49-inventory: source a can be read again\n") || strings.Contains(got, "both source") {
+				t.Errorf("said %q", got)
+			}
+		})
+	}
+}
+
+// retryRig is twoSources on a clock the test moves, each source with an interval of an hour, and what was read since the
+// last look.
+func retryRig(t *testing.T) (rig *syncRig, b *memSource, after func(time.Duration) string) {
+	t.Helper()
+	rig, b, _, _ = twoSources(t)
+	now := time.Now()
+	rig.s.Now = func() time.Time { return now }
+	rig.s.Intervals = map[string]time.Duration{"a": time.Hour, "b": time.Hour}
+	rig.sync(t)
+	return rig, b, func(d time.Duration) string {
+		now = now.Add(d)
+		rig.src.reads, b.reads = 0, 0
+		rig.s.Retry(context.Background())
+		return strings.Repeat("a", rig.src.reads) + strings.Repeat("b", b.reads)
+	}
+}
+
+// A failure is read again five minutes later, not at the next interval, so a short one is over before its alert's ten
+// minutes are. Only the source that fails is read.
+func TestAFailingSourceIsReadAgainSoon(t *testing.T) {
+	rig, b, after := retryRig(t)
+	if got := after(30 * time.Minute); got != "" {
+		t.Fatalf("all is well, and %q was read", got)
+	}
+	rig.src.err = errors.New("a is down")
+	rig.s.Sync(context.Background(), "schedule", "a")
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{{4 * time.Minute, ""}, {time.Minute, "a"}, {time.Minute, ""}, {4 * time.Minute, "a"}} {
+		if got := after(c.d); got != c.want {
+			t.Fatalf("read %q, want %q", got, c.want)
+		}
+	}
+	if n := strings.Count(rig.out.String(), "a is down"); n != 1 {
+		t.Errorf("said %d times", n)
+	}
+	rig.src.err = nil
+	if got := after(5 * time.Minute); got != "a" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Fatalf("a is back: read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
+	}
+	if got := after(time.Hour); got != "" {
+		t.Errorf("a is well, and %q was read", got)
+	}
+
+	// A source with an interval that short is left to its schedule.
+	rig.s.Intervals["b"] = 2 * time.Minute
+	b.err = errors.New("b is down")
+	rig.s.Sync(context.Background(), "schedule", "b")
+	if got := after(10 * time.Minute); got != "" {
+		t.Errorf("b has an interval of 2m, and %q was read", got)
+	}
+}
+
+// A refusal is read again as soon: the sources it names, or every one when it names none.
+func TestARefusedSourceIsReadAgainSoon(t *testing.T) {
+	refused := func(rig *syncRig) bool { return testutil.ToFloat64(rig.s.Metrics.SyncRefused) == 1 }
+	syncOne := func(rig *syncRig, name string) { rig.s.Sync(context.Background(), "schedule", name) }
+
+	rig, b, after := retryRig(t) // too many removed: both, since the devices may be in b now
+	rig.src.inv = devices(1)
+	if syncOne(rig, "a"); !refused(rig) {
+		t.Fatal("not refused")
+	}
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("over the limit: read %q, want ab", got)
+	}
+	rig.src.inv = devices(2)
+	if got := after(5 * time.Minute); got != "ab" || refused(rig) {
+		t.Errorf("a is whole again: read %q, refused %v", got, refused(rig))
+	}
+
+	b.inv.Devices[0].Name = "leaf-01" // one name in both: both
+	syncOne(rig, "b")
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("one name twice: read %q, want ab", got)
+	}
+	// A source that fails beside it doesn't keep the refused one from being read.
+	rig.src.err = errors.New("a is down")
+	if got := after(5*time.Minute) + after(time.Minute); got != "ab" {
+		t.Errorf("a fails, b is refused: read %q, want ab", got)
+	}
+	rig.src.err = nil
+	b.inv.Devices[0].Name = "leaf-b"
+	after(5 * time.Minute)
+	if after(5 * time.Minute); refused(rig) {
+		t.Error("still refused")
+	}
+
+	b.inv.Devices[0].Addresses = rig.src.inv.Devices[0].Addresses // one address twice: no source is named
+	if syncOne(rig, "b"); !refused(rig) {
+		t.Fatal("not refused")
+	}
+	if got := after(5 * time.Minute); got != "ab" {
+		t.Errorf("one address twice: read %q, want ab", got)
+	}
+}
+
+// A device that moves from a to b is refused while only a has been read, and the first retry settles it.
+func TestADeviceThatMovesBetweenSourcesIsSettledByOneRetry(t *testing.T) {
+	rig, b, after := retryRig(t)
+	moved := rig.src.inv.Devices[1]
+	rig.src.inv = devices(1)
+	b.inv.Devices = append(b.inv.Devices, moved)
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+		t.Fatalf("%+v", res)
+	}
+	if got := after(5 * time.Minute); got != "ab" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 ||
+		rig.s.Current().Doc.Sequence != 2 {
+		t.Errorf("read %q, bundle %d\n%s", got, rig.s.Current().Doc.Sequence, rig.out)
+	}
+}
+
+// A source that left the config has too many devices to drop: no other source's answer can mend that, so none is read.
+func TestARefusalForASourceOutOfTheConfigReadsNone(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.s.Sources = rig.s.Sources[:1]
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+		t.Fatalf("%+v", res)
+	}
+	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 1 {
+		t.Errorf("read %q", got)
+	}
+}
+
+// A read that takes the whole sync_timeout is followed by a pause, so the other sources get their turn.
+func TestTheRetryPauseStartsAfterTheRead(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.src.err = errors.New("a is slow")
+	rig.src.took = func() { now := rig.s.Now().Add(5 * time.Minute); rig.s.Now = func() time.Time { return now } }
+	rig.s.Sync(context.Background(), "schedule", "a")
+	rig.src.took = nil
+	end := rig.s.Now()
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{{30 * time.Second, ""}, {5 * time.Minute, "a"}} {
+		rig.s.Now = func() time.Time { return end.Add(c.d) }
+		if got := after(0); got != c.want {
+			t.Errorf("%s after the read: read %q, want %q", c.d, got, c.want)
+		}
+	}
+}
+
+// A sync that its caller ends after a source recovered says nothing, so the next retry brings the gauge down.
+func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
+	rig, _, after := retryRig(t)
+	rig.src.err = errors.New("a is down")
+	rig.s.Sync(context.Background(), "schedule", "a")
+	rig.src.err = nil
+	b := rig.s.Sources[1]
+	rig.s.Sources[1] = blockSource{name: "b"}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	rig.s.Sync(ctx, "api")
+	rig.s.Sources[1] = b
+	if testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
+		t.Fatal("the cut-off sync moved the gauge, so this tests nothing")
+	}
+	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Errorf("read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
+	}
+}
+
+// A fault that is no source's is tried again as soon, and no source is read for it.
+func TestAPolicyFaultIsTriedAgainSoon(t *testing.T) {
+	rig, _, after := retryRig(t)
+	good := rig.s.PolicyFile
+	rig.s.PolicyFile = filepath.Join(rig.dir, "gone.yaml")
+	rig.s.Sync(context.Background(), "schedule", "b")
+	rig.s.PolicyFile = good
+	if got := after(4 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 1 {
+		t.Fatalf("too soon: read %q", got)
+	}
+	if got := after(time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Errorf("read %q, the gauge is %v", got, testutil.ToFloat64(rig.s.Metrics.SyncFailing))
+	}
+}
+
+// A failure that is no source's is cleared by the next sync that works, and a source's failure outlives it.
+func TestAPolicyFaultBesideASourceFault(t *testing.T) {
+	rig, _, syncOne, failing := twoSources(t)
+	rig.sync(t)
+	good := rig.s.PolicyFile
+	rig.s.PolicyFile = filepath.Join(rig.dir, "gone.yaml")
+	if syncOne("b"); failing() != 1 {
+		t.Fatal("no policy file, and the gauge is 0")
+	}
+	rig.s.PolicyFile = good
+	if syncOne("b"); failing() != 0 {
+		t.Fatal("the policy file is back, and the gauge is 1")
+	}
+	rig.src.err = errors.New("a is down")
+	syncOne("a")
+	rig.s.PolicyFile = filepath.Join(rig.dir, "gone.yaml")
+	syncOne("b")
+	rig.s.PolicyFile = good
+	if syncOne("b"); failing() != 1 {
+		t.Fatal("a still fails, and the gauge is 0")
+	}
+	if want := "the policy and the other sources are as bundle 1 has them again, but the last read of a failed\n"; !strings.HasSuffix(rig.out.String(), want) {
+		t.Errorf("want %q last in:\n%s", want, rig.out)
+	}
+}
+
+// A sync that fails has judged nothing, so it doesn't clear a refusal, whose alert waits 5 minutes.
+func TestASourceThatFailsDoesNotHideARefusal(t *testing.T) {
+	rig, b, syncOne, failing := twoSources(t)
+	rig.sync(t)
+	rig.out.Reset()
+	b.inv.Devices[0].Name = "leaf-01" // in both sources
+	rig.src.err = errors.New("a is down")
+	for range 2 {
+		for _, name := range []string{"b", "a"} {
+			syncOne(name)
+			if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 1 {
+				t.Fatalf("after a sync of %s, port49_inventory_sync_refused is 0", name)
+			}
+		}
+		if failing() != 1 {
+			t.Fatal("port49_inventory_sync_failing is 0")
+		}
+	}
+	if n := strings.Count(rig.out.String(), "\n"); n != 2 {
+		t.Errorf("want the refusal and the failure once each:\n%s", rig.out)
+	}
+	b.inv.Devices[0].Name, rig.src.err = "leaf-b", nil
+	syncOne("b")
+	syncOne("a")
+	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 || failing() != 0 {
+		t.Error("both are well, and a gauge is 1")
+	}
+}
+
+// After a restart port49 doesn't know the devices of a source it hasn't read, and publishing without them would
+// remove them. So no source's changes are published until each has been read once, and the line says so.
+func TestAfterARestartASourceThatFailsHoldsTheOthers(t *testing.T) {
+	rig, b, _, _ := twoSources(t)
+	rig.sync(t)
+	again := rig.syncer(rig.s.Key)
+	again.Sources = rig.s.Sources
+	if err := again.Restore(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rig.out.Reset()
+	rig.src.err = errors.New("a is down")
+	b.inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.1.0.2")}
+	res := again.Sync(context.Background(), "schedule", "b")
+	if res.Outcome != OutcomeFailed || len(again.Current().Inv.Devices) != 3 || testutil.ToFloat64(again.Metrics.SyncFailing) != 1 {
+		t.Fatalf("%+v", res)
+	}
+	if want := "source a: a is down. It has not been read since the service started, so changes from the other sources " +
+		"wait for it too"; !strings.Contains(rig.out.String(), want) {
+		t.Errorf("want %q in:\n%s", want, rig.out)
+	}
+	rig.src.err = nil
+	if res := again.Sync(context.Background(), "schedule", "b"); res.Outcome != OutcomePublished {
+		t.Errorf("a is back: %+v", res)
+	}
+}
+
 // Spec §10: each source syncs on its own interval. A sync of one source
 // fetches it alone and rebuilds the bundle with the other's latest fetch.
 func TestASyncOfOneSourceKeepsTheOthersLatestFetch(t *testing.T) {
@@ -406,7 +791,8 @@ func TestAnUnusableDeviceIsLeftOutAndSaidByPosition(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, inv)
 	res := rig.sync(t)
 	if res.Outcome != "published" || len(res.LeftOut) != 1 || strings.Contains(rig.out.String(), "INJECTED") ||
-		!strings.Contains(rig.out.String(), "left out: source a: device #1") {
+		!strings.Contains(rig.out.String(), "source a: 1 device is left out") ||
+		!strings.Contains(rig.out.String(), ": #1. ") {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
 	if testutil.ToFloat64(rig.s.Metrics.LeftOut) != 1 {
@@ -586,7 +972,7 @@ func TestADeviceNewlyLeftOutIsSaidOnAnUnchangedSync(t *testing.T) {
 			t.Fatalf("%+v", res)
 		}
 	}
-	if n := strings.Count(rig.out.String(), "port49-inventory: bundle 1: left out: source a: device #3"); n != 1 {
+	if n := strings.Count(rig.out.String(), "port49-inventory: bundle 1: source a: 1 device is left out"); n != 1 {
 		t.Fatalf("said %d times: %q", n, rig.out)
 	}
 }

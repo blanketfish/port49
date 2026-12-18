@@ -5296,9 +5296,11 @@ that silently falls to its local method (the close is a quarantine's, measured o
 `tests/lab/results/quarantine-*.md`). One case refuses the start rather than a device: a bundle that
 admits none of a non-empty inventory — key groups declared in neither file, say — which no device
 caused. The same bundle at a reload, of either file, is refused whatever
-`inventory.max_removed_percent` says (below). port49d with no `broker:` block has no policy and
-keeps plan 1's behaviour: the inventory file's key groups, read at start, and a start refused by
-either fault.
+`inventory.max_removed_percent` says (below). port49d with no `broker:` and no `policy:` block has no
+policy and keeps plan 1's behaviour: the inventory file's key groups, read only at start, and a
+start refused by either fault. It never reloads the inventory or the device keys: SIGHUP says so and
+re-reads the `tls_listener` files alone, and `inventory.max_removed_percent` does nothing. Only the
+lab's seeded tokens log in there (§12, "Warnings at a start").
 
 RFC 9887 replaces the shared key with mutual TLS, so a device record MUST be able to express
 both: `transport: tcp` (the default, RFC 8907 under a shared key, served on `listen`) or
@@ -5858,6 +5860,16 @@ mistyped filter would otherwise silently deauthorize the fleet. Each port49d bou
 again by its own `inventory.max_removed_percent`, counting the same three: a deliberate large
 removal raises both.
 
+**One source of several that fails.** Its devices stay as it last gave them, and the others go on updating.
+`port49_inventory_sync_failing` is 1 while any source's last fetch failed, whatever the syncs of the others do, and a
+failed sync, which judged nothing, leaves `port49_inventory_sync_refused` as it was. A source whose fetch
+failed is read again 5 minutes after that fetch ended, or at its `interval` if that is shorter: both alerts wait 10
+minutes, so a short fault opens no ticket. The healthy sources keep to their own `interval`. After a refusal every
+source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
+those two. After the service restarts it holds
+no fetch of any source, so until each has been read once no sync publishes: a bundle without a source's devices would be
+their removal.
+
 **Platform slug translation.** Real installations say `eos`, `arista-eos`, `arista_eos`, or
 `veos`. The connector ships an alias table (those, and the netutils drivers Nautobot reports in
 `platform.network_driver`, such as `cisco_xe`), a source's `platform_aliases` adds to or overrides
@@ -5959,7 +5971,32 @@ sync:
 A device whose name is not 1–253 bytes of printable ASCII without a space
 (`bundle.DeviceNameOK`), or whose platform or attributes carry a control character, is left out of
 the sync, said and counted: it could not reach a record or a line safely, and the broker refuses
-to mint for such a name anyway.
+to mint for such a name anyway. So is a device with no platform. A device with no address stays in
+the bundle, where no login can reach it, since port49d admits by source address.
+
+The service says both kinds as one line for each source and reason, with the count and up to three
+names: of the devices that are new since the line was last said, or else the first. It says a line
+at the first sync after a start and when the set of devices changes, whatever their order. A device
+whose name cannot be printed is shown by its ID in NetBox or Nautobot. One with no ID either, as in
+a file source, is shown by its place in the list, and such devices are compared by their count. The
+line offers no filter: a filter that drops many devices is refused by `max_removed_percent`, one by
+tag drops a working device nobody tagged, and `has_primary_ip` drops a device that loses its
+address before it can be named or counted as lost. A device the bundle in force
+served and the next one does not, because it has no address left or was left out, gets a line by
+name, at most 20 for one sync. `POST /v1/sync` answers with `left_out` and `without_address`, every
+device of each kind; `left_out_summary`, the lines; and `lost_devices`, the devices served until
+now. The service exports, with no label:
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `port49_inventory_devices_left_out` | gauge | devices the last sync left out |
+| `port49_inventory_devices_without_address` | gauge | devices the last sync read that have no address |
+| `port49_inventory_served_devices_lost_total` | counter | devices served until a published bundle gave them no address or left them out |
+
+Neither gauge has an alert, because a count of devices that never log in, such as PDUs, is normal.
+The counter raises the ticket `port49_inventory_served_device_lost`. A device that was never
+served does not raise it, and a sync that is refused does not either, because the bundle in force
+still serves its devices.
 
 ### How a daemon refreshes its snapshot
 
@@ -7047,7 +7084,8 @@ warning (never a refusal) so a tarball install that skipped the file is not told
 same words as `<process> check-config: warning: ...`. A warning never changes the exit code; the total counts
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
-inventory file, a name with a part hidden (§5.8)) is `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
+inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent` set where no reload reads it) is
+`<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
 
@@ -7059,6 +7097,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CA certificate in `tls_listener.client_ca_file` is valid now: all expired, all not valid yet, or some of each | every device's certificate is refused; an old or a new CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
 | the inventory lists no devices (one not fetched yet is not checked) | port49d refuses every device that connects; port49-broker can issue no login |
+| port49d has no broker in it, its sessions are in memory, and `lab.seed_tokens` is not set | nobody can log in through it: nothing issues a token it can accept. With `lab.seed_tokens` the `lab:` row below is said alone |
 | the inventory has a platform port49 has no adapter for, with a policy or without | its devices get no privilege level, or with no policy the `shell` service alone, and may refuse the login (§8, "Unknown platforms"); one line per platform, its name quoted once, with its count, the one near name if there is one (with a policy), and no device's name: `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and some devices refuse the login. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy` |
 | `per_login_mfa.idp_mfa` is set, and the policy has no `per_login_mfa` at any level, or has one that covers no device a person has a grant on now (not judged with an empty inventory, or while a device's levels share no method) | nobody is asked for a second factor (§5.1.5) |
 | a `per_login_mfa` requirement no method this broker verifies satisfies | every login it applies to is denied `per_login_mfa_unavailable` (§5.1.5) |
@@ -7208,10 +7247,13 @@ first file changes again. A bundle with no key groups admits only pinned
 devices, as port49d reads it. An inventory decode error is printed as its line and a fixed
 category, and a bad address or CIDR by its position, never its text.
 
-**`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>`** asks the
+**`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>
+[--show-left-out]`** asks the
 inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints its outcome:
 `published`, with the sequence, the swap's summary and every security change marked `!`;
-`unchanged`; `refused`, with why; or `failed`. It exits 0 on `published` and `unchanged`, and 1
+`unchanged`; `refused`, with why; or `failed`. On `published` and `unchanged` it prints one line
+for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
+every such device. It exits 0 on `published` and `unchanged`, and 1
 otherwise. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.

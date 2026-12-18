@@ -384,6 +384,15 @@ func bound(key string, s safetyYAML, def int) (int, error) {
 	return *s.MaxRemovedPercent, nil
 }
 
+// Intervals is each configured source's interval, by name.
+func (c Config) Intervals() map[string]time.Duration {
+	out := map[string]time.Duration{}
+	for _, s := range c.Sync {
+		out[s.Name] = s.Interval
+	}
+	return out
+}
+
 // Bounds is each configured source's bound, by name.
 func (c Config) Bounds() map[string]int {
 	out := map[string]int{}

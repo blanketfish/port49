@@ -1,0 +1,194 @@
+package inventory
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/policy"
+	"github.com/blanketfish/port49/internal/sot"
+)
+
+// Addresser is a Source that reads its devices' addresses from a place of its own (sot.Source):
+// AddressWanted is what a device needs there, such as "a primary IP".
+type Addresser interface {
+	AddressWanted() string
+}
+
+var _ Addresser = (*sot.Source)(nil)
+
+const (
+	// namedInSummary is how many devices a summary line names.
+	namedInSummary = 3
+	// maxLostNamed is how many lost devices one sync names.
+	maxLostNamed = 20
+	// noAddress is the group of the devices that are published with no address.
+	noAddress = ""
+	// noKey is the key of a device known only by its place in the list, which moves when another
+	// device comes or goes: such devices are counted, and not told apart.
+	noKey = ""
+)
+
+// unserved is the devices of one source that port49 can't serve for one reason: why is
+// bundle.DeviceProblem's text, or noAddress.
+type unserved struct {
+	source, why string
+	// names is how a line shows each device, and keys, in the same order, what tells it from another.
+	names, keys []string
+	// wanted is the address a device of the source needs.
+	wanted string
+	// changed is whether the devices are others than when last said, and fresh the names of the new
+	// ones: none when all are, as on the first sync after a start.
+	changed bool
+	fresh   []string
+}
+
+// id is what the group is known by from one sync to the next.
+func (g unserved) id() string { return g.source + "\x00" + g.why }
+
+// group adds a device to groups' entry for src and why, made when it is the first.
+func group(groups []unserved, src Source, why, name, key string) []unserved {
+	i := slices.IndexFunc(groups, func(g unserved) bool { return g.source == src.Name() && g.why == why })
+	if i < 0 {
+		wanted := "an address in the source"
+		if a, ok := src.(Addresser); ok {
+			wanted = a.AddressWanted()
+		}
+		groups = append(groups, unserved{source: src.Name(), why: why, wanted: wanted})
+		i = len(groups) - 1
+	}
+	groups[i].names = append(groups[i].names, name)
+	groups[i].keys = append(groups[i].keys, key)
+	return groups
+}
+
+// compare sets changed and fresh against said, the sorted keys of each group last said. The order
+// of the devices doesn't count.
+func (g *unserved) compare(said map[string][]string) {
+	old, known := said[g.id()]
+	g.changed = !known || !slices.Equal(old, slices.Sorted(slices.Values(g.keys)))
+	if !known {
+		return
+	}
+	for i, key := range g.keys {
+		if _, was := slices.BinarySearch(old, key); !was && key != noKey {
+			g.fresh = append(g.fresh, g.names[i])
+		}
+	}
+	if len(g.fresh) == len(g.keys) {
+		g.fresh = nil
+	}
+}
+
+// line is the one line that says g. It names the new devices where some are, since those are what
+// changed, and otherwise the first. It offers no filter: the page says what one can break.
+func (g unserved) line() string {
+	const list = "port49 inventory sync --show-left-out lists them"
+	n := len(g.names)
+	devices, are, have, them, each := fmt.Sprintf("%d devices", n), "are", "have", "them", "each"
+	ignore, give, correct := "Ignore the ones nobody needs to log in to. ", "Give each of the others ",
+		"Correct that in the source for the others"
+	if n == 1 {
+		devices, are, have, them, each = "1 device", "is", "has", "it", "it"
+		ignore, give, correct = "If nobody needs to log in to it, ignore this. ", "Otherwise give it ",
+			"Otherwise correct that in the source"
+	}
+	var fault, advice string
+	switch g.why {
+	case noAddress:
+		fault, advice = fmt.Sprintf("%s no address, so port49 can't serve %s", have, them), give+g.wanted
+	default:
+		fault, advice = fmt.Sprintf("%s left out, so port49 can't serve %s, because %s %s", are, them, each, g.why), correct
+		if g.why == bundle.NoPlatform {
+			advice = give + "a platform"
+		}
+	}
+	named := ": " + firstOf(g.names)
+	if n > namedInSummary {
+		named += " (" + list + ")"
+	}
+	if f := len(g.fresh); f > 0 {
+		are := "are"
+		if f == 1 {
+			are = "is"
+		}
+		named = fmt.Sprintf(". %d of them %s new: %s (%s all)", f, are, firstOf(g.fresh), list)
+	}
+	return fmt.Sprintf("source %s: %s %s%s. %s%s", g.source, devices, fault, named, ignore, advice)
+}
+
+// firstOf is the first names of names, and how many more there are.
+func firstOf(names []string) string {
+	s := strings.Join(names[:min(len(names), namedInSummary)], ", ")
+	if more := len(names) - namedInSummary; more > 0 {
+		s += fmt.Sprintf(" and %d more", more)
+	}
+	return s
+}
+
+// summaries is each group's line.
+func summaries(groups []unserved) []string {
+	var out []string
+	for _, g := range groups {
+		out = append(out, g.line())
+	}
+	return out
+}
+
+// sayLeftOut says each group whose devices changed since it was last said.
+func (s *Syncer) sayLeftOut(res Result) {
+	said := map[string][]string{}
+	for _, g := range res.groups {
+		said[g.id()] = slices.Sorted(slices.Values(g.keys))
+		if g.changed {
+			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, g.line())
+		}
+	}
+	s.leftOutSaid = said
+}
+
+// problem is why a source's device was left out.
+type problem struct{ source, why string }
+
+// lost is a line for each device port49 could serve under old and can't under new, because it has
+// no address left or was left out, by name, and how many there are. source is the source of each
+// device new holds; problems is why each name was left out. At most maxLostNamed are named.
+func lost(old, new *policy.Policy, source map[string]string, problems map[string]problem) ([]string, int) {
+	bare := map[string]bool{}
+	for _, d := range new.Devices() {
+		bare[d.Name] = len(d.Addresses) == 0
+	}
+	line := map[string]string{}
+	for _, d := range old.Devices() {
+		if r, ok := old.Admitted(d.Name); !ok || r.Refused != "" || len(d.Addresses) == 0 {
+			continue // not served before
+		}
+		src, still := source[d.Name]
+		p, out := problems[d.Name]
+		switch {
+		case still && bare[d.Name]:
+			// Whether or not new still admits it: a key group by address no longer does, one by
+			// attribute does, and port49d finds a device by its address either way.
+			line[d.Name] = fmt.Sprintf("%s lost its address, so port49 no longer serves it. If nobody meant that, put its "+
+				"address back in source %s", d.Name, src)
+		case !still && out:
+			line[d.Name] = fmt.Sprintf("%s is left out because it %s, so port49 no longer serves it. If nobody meant that, "+
+				"correct it in source %s", d.Name, p.why, p.source)
+		}
+	}
+	names := make([]string, 0, len(line))
+	for name := range line {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var out []string
+	for _, name := range names[:min(len(names), maxLostNamed)] {
+		out = append(out, line[name])
+	}
+	if more := len(names) - maxLostNamed; more > 0 {
+		out = append(out, fmt.Sprintf("and %d more devices that port49 served before: port49 inventory sync "+
+			"--show-left-out lists every device it can't serve", more))
+	}
+	return out, len(names)
+}

@@ -39,7 +39,7 @@ a list.
 | <a id="policy_file"></a>`policy_file` | string | Required. The policy file. The service checks each new inventory against it before it publishes it. |
 | <a id="state_dir"></a>`state_dir` | string | Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`. |
 | <a id="mirror_dir"></a>`mirror_dir` | string | Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`. |
-| <a id="interval"></a>`interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. |
+| <a id="interval"></a>`interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../admin/inventory.md#when-a-sync-fails) after 5 minutes, if `interval` is longer. |
 
 ## `safety`
 

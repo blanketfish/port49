@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -40,11 +41,23 @@ type Result struct {
 	Summary     string              `json:"summary,omitempty"`
 	Changes     []bundle.Change     `json:"changes,omitempty"`
 	Quarantined []QuarantinedDevice `json:"quarantined,omitempty"`
-	LeftOut     []string            `json:"left_out,omitempty"`
+	// LeftOut is each device that is not in the bundle, with why.
+	LeftOut []string `json:"left_out,omitempty"`
+	// WithoutAddress is each device that is in the bundle with no address, so it can never log in.
+	WithoutAddress []string `json:"without_address,omitempty"`
+	// LeftOutSummary is one line for each source and reason, over both lists.
+	LeftOutSummary []string `json:"left_out_summary,omitempty"`
+	// LostDevices is a line for each device served until this bundle, at most maxLostNamed.
+	LostDevices []string `json:"lost_devices,omitempty"`
+	groups      []unserved
 	// Generic is each platform the service's policy has no adapter for, with
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
 	Reason  string            `json:"reason,omitempty"`
+	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
+	source string
+	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
+	refusedBy []string
 }
 
 // QuarantinedDevice is a device the service's policy quarantines in the
@@ -96,15 +109,28 @@ type Syncer struct {
 	VerifyKeys []ed25519.PublicKey
 	// Timeout bounds one sync (sync_timeout; pre-flight minor 10); zero is 5m.
 	Timeout time.Duration
-	State   State
-	Metrics *Metrics
-	Now     func() time.Time
-	Log     io.Writer
+	// Intervals is each source's interval, and RetryEvery how soon Retry reads one again after a failure or a
+	// refusal; zero is 5m.
+	Intervals  map[string]time.Duration
+	RetryEvery time.Duration
+	State      State
+	Metrics    *Metrics
+	Now        func() time.Time
+	Log        io.Writer
 
 	mu      sync.Mutex
 	current atomic.Pointer[Published]
-	// said is the last refusal or failure said, so each is said once.
+	// said is the last refusal, or failure that is no source's, said, so each is said once.
 	said string
+	// failing is each source whose last fetch failed, and why, as last said but for localAddr: another source that works must not
+	// clear the gauge or hide the line.
+	failing map[string]string
+	// refusedBy is the sources to read again for a refusal in force, and unsourced is a failure or a refusal in force that no
+	// configured source can mend. read is when each source's last read ended, and tried when the last sync did.
+	refusedBy []string
+	unsourced bool
+	read      map[string]time.Time
+	tried     time.Time
 	// mirrorMu guards the mirror's bookkeeping, never a read or write of it:
 	// mirrorOut is closed when the read or write last started returns, nil
 	// once it has, and mirrorAbandoned is set once it passed its deadline;
@@ -115,9 +141,9 @@ type Syncer struct {
 	mirrorAbandoned bool
 	mirrorSaid      string
 	mirrorDeadline  time.Duration
-	// leftOutSaid is the devices left out as last said, so an unchanged
-	// sync says only those newly left out.
-	leftOutSaid []string
+	// leftOutSaid is the devices port49 can't serve as last said, by source
+	// and reason, so each set is said when it changes (unserved.keys).
+	leftOutSaid map[string][]string
 	// fetched is each source's latest fetch, which a sync of another source
 	// merges with (spec §10: each source on its own interval).
 	fetched map[string]admission.Inventory
@@ -450,7 +476,9 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) 
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
 	res := s.sync(bounded, ctx, only)
+	s.tried = s.Now()
 	if res.Outcome == OutcomeFailed && ctx.Err() != nil {
+		s.unsourced = true // a source may have recovered, and no gauge says so yet: the next Retry judges what was read
 		return res, true
 	}
 	// A sync that did not publish leaves the bundle published as it was: if
@@ -465,8 +493,12 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) 
 		}
 	}
 	s.Metrics.Syncs.WithLabelValues(trigger, res.Outcome).Inc()
-	s.Metrics.SyncRefused.Set(b2f(res.Outcome == OutcomeRefused))
-	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed))
+	if res.Outcome != OutcomeFailed { // which judged nothing, so an earlier refusal stands
+		s.Metrics.SyncRefused.Set(b2f(res.Outcome == OutcomeRefused))
+		s.refusedBy = res.refusedBy
+	}
+	s.unsourced = res.Outcome == OutcomeFailed && res.source == "" || res.Outcome == OutcomeRefused && len(res.refusedBy) == 0
+	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed || len(s.failing) > 0))
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.Metrics.LastGood.Set(float64(s.Now().Unix()))
 	}
@@ -491,43 +523,76 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	var inv admission.Inventory
 	sources := map[string][]string{}
 	owner := map[string]string{}
-	var leftOut []string
+	var leftOut, bare []string
+	var groups []unserved
+	problems := map[string]problem{}
 	type owned struct {
 		src string
 		d   admission.Device
 	}
 	var kept []owned
 	if s.fetched == nil {
-		s.fetched = map[string]admission.Inventory{}
+		s.fetched, s.read = map[string]admission.Inventory{}, map[string]time.Time{}
 	}
 	for _, src := range s.Sources {
 		got, cached := s.fetched[src.Name()]
 		if !cached || len(only) == 0 || slices.Contains(only, src.Name()) {
 			var err error
-			if got, err = s.fetch(ctx, caller, src, prev); err != nil {
+			got, err = s.fetch(ctx, caller, src, prev)
+			s.read[src.Name()] = s.Now() // after the fetch, which may take as long as Retry's pause
+			if err != nil {
 				if caller.Err() == nil {
 					s.Metrics.SourceErrors.WithLabelValues(src.Name()).Inc()
 				}
-				return held(Result{Outcome: OutcomeFailed, Reason: "source " + src.Name() + ": " + oneLine(err)})
+				reason := "source " + src.Name() + ": " + oneLine(err)
+				if !cached && len(s.Sources) > 1 {
+					// Published without it, its devices would be removed.
+					reason += ". It has not been read since the service started, so changes from the other sources wait for it too"
+				}
+				return held(Result{Outcome: OutcomeFailed, Reason: reason, source: src.Name()})
 			}
+			s.worked(src.Name())
 			// Kept only once fetched whole: a failed fetch leaves the last one.
 			s.fetched[src.Name()] = got
 		}
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
 			if why := bundle.DeviceProblem(d); why != "" {
-				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), deviceLabel(i, d.Name), why))
+				label, key := deviceLabel(i, d.Name), d.Name
+				switch {
+				case label == d.Name:
+				case d.SourceID != "":
+					label = "ID " + d.SourceID
+					key = label
+				default:
+					key = noKey
+				}
+				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, why))
+				groups = group(groups, src, why, label, key)
+				problems[d.Name] = problem{src.Name(), why}
 				continue
+			}
+			if len(d.Addresses) == 0 {
+				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
+				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
 			kept = append(kept, owned{src.Name(), d})
 		}
 	}
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
+	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	for i := range groups {
+		groups[i].compare(s.leftOutSaid)
+	}
+	withLists := func(r Result) Result {
+		r.LeftOut, r.WithoutAddress, r.LeftOutSummary, r.groups = leftOut, bare, summaries(groups), groups
+		return r
+	}
 	for _, k := range kept {
 		if o, dup := owner[k.d.Name]; dup {
 			return held(Result{Outcome: OutcomeRefused, Reason: fmt.Sprintf("device %s is in both source %s and source %s; "+
-				"a device name is one device", k.d.Name, o, k.src)})
+				"a device name is one device", k.d.Name, o, k.src), refusedBy: []string{o, k.src}})
 		}
 		owner[k.d.Name] = k.src
 		inv.Devices = append(inv.Devices, k.d)
@@ -537,7 +602,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		slices.Sort(names)
 	}
 	if err := admission.Validate(inv.Devices); err != nil {
-		return held(Result{Outcome: OutcomeRefused, Reason: oneLine(err)})
+		return held(Result{Outcome: OutcomeRefused, Reason: oneLine(err), refusedBy: s.names()})
 	}
 	// The service judges admission with the policy's own key names (its keys:
 	// block), as port49d does (spec §10).
@@ -559,7 +624,13 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 		present[name] = true
 	}
 	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile); err != nil {
-		return held(Result{Outcome: OutcomeRefused, Reason: err.Error()})
+		by := s.names()
+		// Every source, since the devices one lost may be in another now. None when the source left the config:
+		// reading the others doesn't mend that.
+		if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
+			by = nil
+		}
+		return held(Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by})
 	}
 	now := s.Now()
 	quarantined := quarantinedIn(next, now)
@@ -575,7 +646,7 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	}
 	if prev != nil && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		countGeneric()
-		return held(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, LeftOut: leftOut, Generic: generic})
+		return held(withLists(Result{Outcome: OutcomeUnchanged, Quarantined: quarantined, Generic: generic}))
 	}
 	seq, err := s.nextSequence(prev)
 	if err != nil {
@@ -595,13 +666,14 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 	s.publish(p)
 	countGeneric()
 	if prevPol == nil {
-		return Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
-			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices)), Quarantined: quarantined, LeftOut: leftOut,
-			Generic: generic}
+		return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle,
+			Summary: fmt.Sprintf("first bundle: +%d device(s)", len(inv.Devices)), Quarantined: quarantined, Generic: generic})
 	}
+	named, n := lost(prevPol, next, owner, problems)
+	s.Metrics.ServedLost.Add(float64(n))
 	rep := bundle.Diff(prevPol, next, now)
-	return Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(), Changes: rep.Changes,
-		Quarantined: quarantined, LeftOut: leftOut, Generic: generic}
+	return withLists(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
+		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
 }
 
 // nextSequence is the sequence the next bundle is published as: above the
@@ -771,6 +843,57 @@ func quarantinedIn(next *policy.Policy, now time.Time) []QuarantinedDevice {
 	return out
 }
 
+// Retry reads again each source that fails or is refused, RetryEvery after it was last read: at its next interval a
+// short fault would already have opened a ticket. A source with a shorter interval is left to its schedule, and a fault
+// that is no source's is tried again without reading any. It returns at once when nothing is due or a sync runs.
+func (s *Syncer) Retry(ctx context.Context) {
+	if !s.mu.TryLock() {
+		return
+	}
+	every := s.RetryEvery
+	if every == 0 {
+		every = 5 * time.Minute
+	}
+	now := s.Now()
+	var due []string
+	for _, name := range s.names() {
+		_, fails := s.failing[name]
+		interval := s.Intervals[name]
+		if (fails || slices.Contains(s.refusedBy, name)) && (interval == 0 || interval > every) && now.Sub(s.read[name]) >= every {
+			due = append(due, name)
+		}
+	}
+	if len(due) == 0 && s.unsourced && now.Sub(s.tried) >= every {
+		due = []string{""} // no source has this name, so each one's last fetch is judged again
+	}
+	s.mu.Unlock()
+	if len(due) > 0 {
+		s.Sync(ctx, "retry", due...)
+	}
+}
+
+// names is every configured source's name.
+func (s *Syncer) names() []string {
+	var out []string
+	for _, src := range s.Sources {
+		out = append(out, src.Name())
+	}
+	return out
+}
+
+// worked forgets that source name failed, and says so. Called under mu.
+func (s *Syncer) worked(name string) {
+	if _, failed := s.failing[name]; !failed {
+		return
+	}
+	delete(s.failing, name)
+	fmt.Fprintf(s.Log, "port49-inventory: source %s can be read again\n", name)
+}
+
+// localAddr is this host's end of a connection in a network error, as in "read tcp 10.0.0.5:40001->10.0.0.9:443". Its
+// port differs at every try, which makes no failure a new one.
+var localAddr = regexp.MustCompile(`(\[[0-9A-Fa-f:.%\w-]+\]|[0-9.]+):\d+->`)
+
 // say writes what a sync did: a publication in full, a refusal or failure
 // once per distinct reason, and an unchanged sync only when it ends one.
 func (s *Syncer) say(trigger string, res Result) {
@@ -788,29 +911,40 @@ func (s *Syncer) say(trigger string, res Result) {
 			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: device %s (%s) is quarantined against the service's "+
 				"policy: %s\n", res.Sequence, q.Device, q.Platform, q.Cause)
 		}
-		for _, l := range res.LeftOut {
-			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: left out: %s\n", res.Sequence, l)
+		for _, l := range res.LostDevices {
+			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)
 		}
-		s.leftOutSaid = res.LeftOut
+		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	case OutcomeUnchanged:
 		if s.said != "" {
 			s.said = ""
-			fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the sources and the policy are as bundle %d has them "+
-				"again\n", trigger, res.Sequence)
+			if bad := slices.Sorted(maps.Keys(s.failing)); len(bad) > 0 {
+				fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the policy and the other sources are as bundle %d has "+
+					"them again, but the last read of %s failed\n", trigger, res.Sequence, strings.Join(bad, ", "))
+			} else {
+				fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the sources and the policy are as bundle %d has them "+
+					"again\n", trigger, res.Sequence)
+			}
 		}
 		// A device left out that leaves the bundle as it was is said too,
 		// once: the gauge alone would not name it.
-		for _, l := range res.LeftOut {
-			if !slices.Contains(s.leftOutSaid, l) {
-				fmt.Fprintf(s.Log, "port49-inventory: bundle %d: left out: %s\n", res.Sequence, l)
-			}
-		}
-		s.leftOutSaid = res.LeftOut
+		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	default:
-		if key := res.Outcome + "\x00" + res.Reason; key != s.said {
-			s.said = key
+		key, last := res.Outcome+"\x00"+res.Reason, s.said
+		if res.source != "" {
+			key, last = localAddr.ReplaceAllString(res.Reason, ""), s.failing[res.source]
+		}
+		if key != last {
+			if res.source == "" {
+				s.said = key
+			} else {
+				if s.failing == nil {
+					s.failing = map[string]string{}
+				}
+				s.failing[res.source] = key
+			}
 			still := "no bundle is published yet"
 			if res.Sequence > 0 {
 				still = fmt.Sprintf("still publishing bundle %d", res.Sequence)
