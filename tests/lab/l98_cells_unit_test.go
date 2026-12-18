@@ -355,6 +355,34 @@ func TestL98FreshCells(t *testing.T) {
 	}
 }
 
+// The two other lists in the opening facts name only the cells an image runs; EOS keeps its text.
+func TestL98RunCells(t *testing.T) {
+	for _, tc := range []struct{ sel, order, saved string }{
+		{"iosxe", "D and F", "D, F and A1"},
+		{"iosxe1718", "D", "D and A1"},
+		{"eos", "D, Dstop and F", "D, F and A1"},
+	} {
+		if got := l98RunCells(tc.sel, "D", "Dstop", "F"); got != tc.order {
+			t.Errorf("%s order: %q, want %q", tc.sel, got, tc.order)
+		}
+		if got := l98RunCells(tc.sel, "D", "F", "A1"); got != tc.saved {
+			t.Errorf("%s save: %q, want %q", tc.sel, got, tc.saved)
+		}
+	}
+}
+
+func TestL98NewOrderCells(t *testing.T) {
+	for sel, want := range map[string]string{
+		"iosxe":     "cells D and F paste",
+		"iosxe1718": "cell D pastes",
+		"eos":       "cells D, Dstop and F paste",
+	} {
+		if got := l98NewOrderCells(sel); got != want {
+			t.Errorf("%s: %q, want %q", sel, got, want)
+		}
+	}
+}
+
 // A console login says what the console asked, in order. An open console asked for nothing, and then no name and no password
 // were typed: the words must not say a wrong password was typed.
 func TestL98AskedWords(t *testing.T) {

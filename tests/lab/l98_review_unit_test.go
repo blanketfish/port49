@@ -564,7 +564,7 @@ func TestL98NoteNamesTheNewOrderAndClaimsOnlyWhatTheProbeSaw(t *testing.T) {
 		}
 	}
 	raw, _ := os.ReadFile("l98_test.go")
-	for _, want := range []string{"cells C, B and A paste the file in its own order", "D, Dstop and F paste the same lines in the new order", "break-glass could reach level 15 over SSH with port49d stopped"} {
+	for _, want := range []string{"cells C, B and A paste the file in its own order", "l98NewOrderCells(v.sel)", "break-glass could reach level 15 over SSH with port49d stopped"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("the opening fact lacks %q", want)
 		}
