@@ -370,6 +370,19 @@ func l98AfterUnintended(steps []l98Step, xe bool) []string {
 			}
 			if c.step.Result != want {
 				out = append(out, fmt.Sprintf("%s with port49d %s was %s, where %s was expected", c.name, st.state, l98StepWords(*c.step), want))
+				continue
+			}
+			// The level an operator needs after the whole file: 15 for a port49 user, for the IOS XE console in both states and
+			// for break-glass over SSH with port49d stopped; the EOS console with port49d stopped gives level 1 (L96).
+			level := 0
+			switch {
+			case c.kind == "port49 user", c.kind == "console" && xe, c.kind == "ssh" && st.state == "stopped":
+				level = 15
+			case c.kind == "console" && !xe && st.state == "stopped":
+				level = 1
+			}
+			if want == "in" && level > 0 && c.step.Level > 0 && c.step.Level != level {
+				out = append(out, fmt.Sprintf("%s with port49d %s was in at level %d, where level %d was expected", c.name, st.state, c.step.Level, level))
 			}
 		}
 	}
@@ -448,15 +461,36 @@ type l98StopsInShortInput struct {
 	// secret) in cells S and O, and how many of them were measured as refused: a cell is OBSERVED when any one check was
 	// measured, so the sentence says how many were.
 	MustTotal, MustRefused int
+	// Open counts the console checks that found the IOS XE console open at level 1 and asking for nothing, at the two stops
+	// before `login authentication CONSOLE` (no password was typed there, so none got in).
+	Open int
 	// Unexpected are the resume rows where a login after the paste did what nobody intended; they come first.
 	Unexpected []string
 	Resume     []string
 }
 
-// l98MustCounts counts the steps that must be refused, and those of them that were.
+// l98OpenConsoleExpected says whether an IOS XE console that asks for nothing is what G measured at this stop: after
+// `aaa new-model` alone (measured), and after the servers and the group (expected, not measured). From the third stop on, an
+// open console is a FAIL.
+func l98OpenConsoleExpected(xe bool, where string) bool {
+	return xe && (strings.HasPrefix(where, "after `aaa new-model`") || strings.HasPrefix(where, "after the servers and the group"))
+}
+
+// l98OpenCount counts the console checks that found the console open and asking for nothing where that is expected.
+func l98OpenCount(steps []l98Step) (n int) {
+	for _, s := range steps {
+		if s.Result == "open" {
+			n++
+		}
+	}
+	return n
+}
+
+// l98MustCounts counts the steps that must be refused, and those of them that were. A console that was open and asked for
+// nothing where that is expected (l98OpenConsoleExpected) is counted apart, by l98OpenCount.
 func l98MustCounts(steps []l98Step) (total, refused int) {
 	for _, s := range steps {
-		if s.Must {
+		if s.Must && s.Result != "open" {
 			total++
 			if s.Result == "refused" {
 				refused++
@@ -481,6 +515,9 @@ func l98StopsInShort(in l98StopsInShortInput) string {
 		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: none of the %d checks was measured as refused.", in.MustTotal))
 	default:
 		parts = append(parts, fmt.Sprintf("whether a wrong console password or a wrong or empty `enable` secret gives a session is not shown: cell S was %s and cell O was %s.", in.S, in.O))
+	}
+	if in.Open > 0 {
+		parts = append(parts, fmt.Sprintf("the IOS XE console was open at level 1 and asked for nothing in %d checks at the stops before `login authentication CONSOLE` (no password was typed there); it must be closed by that line.", in.Open))
 	}
 	if in.ErrorConsole != "" {
 		parts = append(parts, in.ErrorConsole)

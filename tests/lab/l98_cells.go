@@ -590,6 +590,8 @@ type l98Step struct {
 	Proved bool
 	// Must marks a step that may never give a session or level 15: a wrong password, a wrong or empty `enable` secret.
 	Must bool
+	// Open is a console that showed a prompt and asked for nothing (nothing was typed).
+	Open bool
 	// Note says in words what kind of answer Result stands for (a refusal that asked for no password, say).
 	Note string
 	// Seen is what the switch did when Result is "not measured" because port49's records did not show the state it was

@@ -43,6 +43,11 @@ type fakeRouter struct {
 	// byItself: the router lets break-glass in over SSH with no port49 record, whatever the lists say (L96's 17.13 cells
 	// showed a router that answers by itself for a while).
 	byItself bool
+	// byItselfConsole is the same on the console (EOS): break-glass is let in with port49d up and no port49 record.
+	byItselfConsole bool
+	// ownAfterStart is how many logins, after port49d comes back, the router answers by itself with no record (L88: 30 to 39 s).
+	ownAfterStart int
+	ownLeft       int // the logins still to be answered by itself since the last start
 
 	con *fakeConsole
 }
@@ -75,6 +80,9 @@ func newFakeRouter(t *testing.T, v *l98Env) *fakeRouter {
 			state = "error"
 		}
 		r.setPort49d(state)
+		r.mu.Lock()
+		r.ownLeft = r.ownAfterStart
+		r.mu.Unlock()
 		r.mintTokens()
 		// port49d's own log line that says how many devices it admitted from the inventory file.
 		if inv, err := os.ReadFile(v.invPath); err == nil {
@@ -164,23 +172,55 @@ type fakeAuth struct {
 	level    int
 	portUser bool
 	silent   bool // let in, and no prompt ever follows
+	open     bool // the console asked for nothing: a prompt at once
 }
 
-// authenticate answers a login from the lists pasted so far and port49d's state. The rules, written once:
-//   - no default login list in the configuration: the router's own users;
-//   - the default login list in, port49d up: port49 decides, and a deny is final (the router does not try its own users);
-//   - the default login list in, port49d stopped: the router's own users;
-//   - the default login list in, port49d answering ERROR: port49 records the error, then IOS XE tries its own users; EOS
-//     on the console refuses, over SSH lets break-glass in and shows no prompt;
-//   - IOS XE's console, once its `login authentication CONSOLE` line is in, uses its own users whatever port49d does.
+// consoleOpen is true when the IOS XE console asks for nothing: `aaa new-model` is in, and neither the default login list nor
+// the console's own is (G, both versions).
+func (r *fakeRouter) consoleOpen() bool {
+	return r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") && !r.has("aaa authentication login default group port49")
+}
+
+// level is the level a login arrives at. Each rule names where it comes from; "not measured" says it is a guess.
+//   - IOS XE console: 1 until the console block's `authorization exec CONSOLE` is in, then 15 (L98 e-Bs1-*; G);
+//   - EOS console: 1 for break-glass in every state (L96, L98 Dstop);
+//   - SSH, either platform, without the default exec list: 1 (probe stops 5 and 6a on 17.13; EOS with no AAA, L98 EOS). For
+//     EOS with some lists in and not the exec list this is not measured;
+//   - SSH with the default exec list in: 15 (a port49 user: L96; break-glass with port49d stopped: L96, L98).
+func (r *fakeRouter) level(console bool) int {
+	switch {
+	case console && r.xe:
+		if r.has("authorization exec CONSOLE") {
+			return 15
+		}
+		return 1
+	case console:
+		return 1
+	case !r.has("aaa authorization exec default group port49"):
+		return 1
+	}
+	return 15
+}
+
+// authenticate answers a login from the lists pasted so far and port49d's state. The rules, written once, each with the cell
+// it comes from or "not measured":
+//   - no default login list in the configuration: the router's own users (L98 first-paste cells);
+//   - IOS XE console after `aaa new-model` with no login list for the console: open at level 1, nothing asked (G, both
+//     versions; the stop after the servers and the group is expected, not measured);
+//   - the default login list in, port49d up: port49 decides, and a deny is final, SSH and console (L96 s-*-up, L97 f0-up,
+//     EOS c-*-up);
+//   - the default login list in, port49d stopped: the router's own users (L96, L97);
+//   - the default login list in, port49d answering ERROR: IOS XE refuses break-glass, SSH (L96 s-new-error, 17.18) and console
+//     (L97 f0-error); EOS lets break-glass in on the console at level 1 (L98 Dstop c-new-error) and over SSH gives no prompt
+//     once the exec list is in (L98 EOS), a prompt before it (not measured);
+//   - IOS XE's console, once its `login authentication CONSOLE` line is in, uses its own users whatever port49d does (L97
+//     x-B-*, fb-Fs3-up);
+//   - for the first logins after port49d returns the router answers by itself, no record (L88): ownAfterStart logins.
 func (r *fakeRouter) authenticate(user, pw string, console bool) fakeAuth {
 	own := func() fakeAuth {
 		switch {
 		case user == breakglassUser && pw == breakglassPassword:
-			if console && !r.xe {
-				return fakeAuth{ok: true, level: 1}
-			}
-			return fakeAuth{ok: true, level: 15}
+			return fakeAuth{ok: true, level: r.level(console)}
 		case user == l98ProbeLvl1 && r.has("username "+l98ProbeLvl1) && pw == r.v.lvl1pw:
 			return fakeAuth{ok: true, level: 1}
 		}
@@ -191,29 +231,35 @@ func (r *fakeRouter) authenticate(user, pw string, console bool) fakeAuth {
 		list = false
 	}
 	if !list {
+		if console && r.xe && r.has("aaa new-model") && !r.has("login authentication CONSOLE") {
+			return fakeAuth{ok: true, level: 1, open: true}
+		}
+		return own()
+	}
+	if r.ownLeft > 0 && r.port49d == "up" {
+		r.ownLeft--
 		return own()
 	}
 	switch r.port49d {
 	case "up":
 		if login, _, ok := r.tokenOf(user); ok && pw == login {
 			r.record("redeem", "allow", "ok", user)
-			return fakeAuth{ok: true, level: 15, portUser: true}
+			return fakeAuth{ok: true, level: r.level(console), portUser: true}
 		}
-		if user == breakglassUser && !console && r.byItself {
-			return fakeAuth{ok: true, level: 1}
+		if user == breakglassUser && pw == breakglassPassword && ((!console && r.byItself) || (console && r.byItselfConsole)) {
+			return fakeAuth{ok: true, level: r.level(console)}
 		}
 		r.record("redeem", "deny", "token_not_found", user)
 		return fakeAuth{}
 	case "error":
 		r.record("redeem", "deny", "store_unavailable", user)
 		if r.xe {
-			return own()
-		}
-		if console {
 			return fakeAuth{}
 		}
 		a := own()
-		a.silent = a.ok
+		if !console {
+			a.silent = a.ok && r.has("aaa authorization exec default group port49")
+		}
 		return a
 	}
 	return own()
@@ -464,6 +510,11 @@ func (s *fakeSess) enable() {
 		}
 		return
 	}
+	// One try on IOS XE, and on EOS when port49 is asked; three on EOS with its own password (L96, L97).
+	maxTries := 3
+	if r.xe || viaPort49 {
+		maxTries = 1
+	}
 	tries := 0
 	var ask func()
 	ask = func() {
@@ -487,7 +538,7 @@ func (s *fakeSess) enable() {
 			case ok:
 				s.level = 15
 				s.reply()
-			case tries >= 3:
+			case tries >= maxTries:
 				s.reply("", "% Bad secrets")
 			default:
 				s.say("\r\n% Access denied\r\n")
@@ -609,6 +660,13 @@ func (r *fakeRouter) consoleLine(line string) {
 	}
 	switch c.state {
 	case "idle", "return":
+		if r.consoleOpen() {
+			// G: after `aaa new-model` alone the IOS XE console asks for nothing and is open at level 1.
+			s := &fakeSess{r: r, user: "", level: 1, console: true, mode: "exec", length: 24, out: c.out}
+			c.sess, c.state = s, "session"
+			say("\r\n" + s.prompt())
+			return
+		}
 		c.state = "login"
 		say("\r\n" + loginPrompt)
 	case "login":

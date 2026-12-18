@@ -131,8 +131,8 @@ func TestL98ProbeHarnessKeepsItsRules(t *testing.T) {
 		}
 	}
 	// On EOS the console is checked before the SSH logins and again after them; a refused break-glass login is repeated.
-	if b := body("probeState"); strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)")`) < 0 ||
-		strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)")`) > strings.Index(b, "v.probeSSH(") ||
+	if b := body("probeState"); strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)"`) < 0 ||
+		strings.Index(b, `v.consoleChecks(o, c, where, " (before the SSH checks)"`) > strings.Index(b, "v.probeSSH(") ||
 		!strings.Contains(b, `" (after the SSH checks)"`) {
 		t.Error("probeState no longer checks the console before and after the SSH logins on EOS")
 	}

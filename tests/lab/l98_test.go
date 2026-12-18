@@ -1556,7 +1556,7 @@ func (v *l98Env) consoleStep(label, user, pw string) l98Step {
 		// A prompt with no question asked, on a line that was just reset: the console is open. Its level is read; the next
 		// reset ends the session.
 		lvl, _ := v.x.readLevel(con)
-		s.Result, s.Level = "in", lvl
+		s.Result, s.Level, s.Open = "in", lvl, true
 		s.Note = l98AskedWords(nil) // nothing was asked, so nothing was typed: the row must not say a wrong password was
 		return s
 	case "question":

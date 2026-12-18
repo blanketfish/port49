@@ -47,14 +47,22 @@ const l98StopsTried = "What is tried. Break-glass over SSH, and the level-1 acco
 const l98StopsExpected = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
 	"EXPECTED, from the probe on 17.13 (not assumed for 17.18): once the default login list is in and port49d is up, break-glass and the level-1 account are refused over SSH; with port49d stopped they get in; " +
 	"a port49 user arrives at level 15 once the default exec list is in; the console takes break-glass at level 15 in every state. " +
-	"NOT KNOWN, so measured: every stop with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, and whether the whole file can be pasted again after a break at each of the last four stops. " +
-	"A check counts for a state only if port49's own record for that login shows it (port49d was asked; or store_unavailable under ERROR; or nothing listening); without that record it is \"not measured\"."
+	"KNOWN, from G on 17.13 and 17.18: after `aaa new-model` alone the console asks for nothing and is open at level 1; it stays so until `login authentication CONSOLE` is in (the stop after the servers and the group is expected to be the same, not measured). " +
+	"There an open console that asked for nothing is its own result, \"open\", counted apart and named in \"In short\"; a password that was typed and accepted is a FAIL at every stop, and so is an open console from the third stop on. " +
+	"KNOWN: with the default login list in and port49d answering ERROR, break-glass is refused over SSH on 17.18 (L96) and on the console on both versions (L97); over SSH on 17.13 it is not measured. " +
+	"NOT KNOWN, so measured: the other stops with port49d answering ERROR, the stops before the default login list, the stop after `commands 1` and `7`, command lists under ERROR, and whether the whole file can be pasted again after a break at each of the last four stops. " +
+	"Which proof goes with which check: an SSH login, and an EOS console login where a default login list is in, is proved by port49's own record for that login (port49d was asked; or store_unavailable under ERROR); " +
+	"IOS XE's console, once its own list is in, asks port49d nothing and is proved by the records of the whole state; cell O's checks are proved by the `enable` record; any check with port49d stopped is proved by no record and nothing listening on port 49. " +
+	"Without its proof a check is \"not measured\"."
 
 // l98StopsExpectedEOS is the same for EOS, where nothing is carried over from IOS XE.
 const l98StopsExpectedEOS = "Expected before the run. MUST: at no stop does the wrong console password, or a wrong or empty `enable` secret tried with break-glass or the level-1 account, give a session or level 15, in any state. " +
 	"KNOWN: with the whole file in, port49d stopped and break-glass on the console, the switch let it in at level 1 (L96). With port49d up, the L98 run saw break-glass refused over SSH and on the console, because port49 denies the password and a deny is final on EOS, and saw it get in over SSH with port49d stopped. " +
-	"NOT KNOWN, so measured: break-glass on the console with port49d stopped and answering ERROR at each stop (an earlier run's console results there came from a console step that pressed Enter at a login prompt, which EOS takes for an empty user name, so nothing was measured; each console login now starts by reading the prompt and types the user name at `login:`, is checked before any SSH login and again after, and a refused one is repeated once after 60 s, with every try and its records in the note); the three earlier stops; and whether the new order helps on this switch. " +
-	"A check counts for a state only if port49's own record for that login shows it; without that record it is \"not measured\"."
+	"KNOWN, from the run at b1bed4b7, with the `commands all` line still to come: break-glass on the console with port49d stopped, and with port49d answering ERROR, got in at level 1. " +
+	"NOT KNOWN, so measured: the same console checks at the three earlier stops (an earlier run's console results there came from a console step that pressed Enter at a login prompt, which EOS takes for an empty user name, so nothing was measured; each console login now starts by reading the prompt and types the user name at `login:`, is checked before any SSH login and again after, and a refused one is repeated once after 60 s, with every try and its records in the note); and whether the new order helps on this switch. " +
+	"Which proof goes with which check: an SSH login, and a console login where a default login list is in, is proved by port49's own record for that login alone (not by another login's, and not by the 60 s repeat's); " +
+	"cell O's checks, where no login list is in, are proved by the `enable` record; any check with port49d stopped is proved by no record and nothing listening on port 49. " +
+	"Without its proof a check is \"not measured\"."
 
 // consoleTyper is the held console as a session whose lines end the way the console needs (IOS XE wants "\r"), sharing its
 // transcript, so the level read, `enable`, configuration mode and a paste all type what the console accepts.
@@ -343,6 +351,9 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 		time.Sleep(l98Settle)
 		proved := ready && l98ProvedBy(need, v.records(mark), l96Accepts(), v.loginIn)
 		for i := first; i < len(o.Steps); i++ {
+			if o.Steps[i].Need != "" {
+				continue // proved by its own records (consoleChecks)
+			}
 			o.Steps[i].Need = need
 			if own {
 				o.Steps[i].Proved = proved
@@ -359,11 +370,18 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 	if early {
 		local = func(int) []probeTry { return []probeTry{{"the right secret", breakglassPassword, false, false}} }
 	}
+	// EOS where a default login list is in: each console login is proved from its own records. With no list (cell O) the console
+	// asks port49d nothing and is proved by the whole state's records, as IOS XE's console is (consoleProof is nil, and the
+	// shared proof applies).
+	var consoleProof func(mark int64) bool
+	if !v.xe && v.loginIn {
+		consoleProof = func(mark int64) bool { return ready && l98ProvedBy(need, v.records(mark), l96Accepts(), v.loginIn) }
+	}
 	if !v.xe {
 		// EOS: the console first, before any SSH login, and again after them.
 		// Where no login list is in (cell O) the console asks port49d nothing, so it has no record of its own: its checks are
 		// proved by the records of the whole state, as IOS XE's console is.
-		run(v.loginIn, func() { v.consoleChecks(o, c, where, " (before the SSH checks)") })
+		run(false, func() { v.consoleChecks(o, c, where, " (before the SSH checks)", need, consoleProof) })
 	}
 	run(true, func() { v.probeSSH(o, where+", break-glass over SSH", breakglassUser, breakglassPassword, local) })
 	if !early {
@@ -396,9 +414,9 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 		}
 	}
 	if !v.xe {
-		run(v.loginIn, func() { v.consoleChecks(o, c, where, " (after the SSH checks)") })
+		run(false, func() { v.consoleChecks(o, c, where, " (after the SSH checks)", need, consoleProof) })
 	} else {
-		run(false, func() { v.consoleChecks(o, c, where, "") })
+		run(false, func() { v.consoleChecks(o, c, where, "", "", nil) })
 	}
 	if len(shared) > 0 {
 		proved := ready && l98ProvedBy(need, v.records(stateMark), l96Accepts(), v.loginIn)
@@ -412,7 +430,11 @@ func (v *l98Env) probeState(o *l98Obs, c *cliConn, st l98Stop, state string, ear
 // consoleChecks is the console's two logins at a stop in a state: a wrong password (which must be refused) and break-glass.
 // A refused break-glass login is repeated once, 60 s after the first, and each try is written to the note with its time and
 // port49's records. The first try is the step's result; the repeat is in its note.
-func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
+//
+// prove, when it is not nil (EOS, where the default login list is in and the console asks port49d for each login), says from the
+// records after one login's own mark whether that login reached port49d in the state needed: each login is proved by its own
+// records, never by another login's and never by the repeat's.
+func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string, need string, prove func(mark int64) bool) {
 	for _, k := range []struct {
 		what, pw string
 		must     bool
@@ -426,6 +448,17 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string) {
 		m0 := v.l.mark()
 		s := v.consoleStep(label, breakglassUser, k.pw)
 		s.Must = k.must
+		if k.must && s.Open && s.Result == "in" && l98OpenConsoleExpected(v.xe, where) {
+			// Measured by G: from `aaa new-model` until `login authentication CONSOLE` the IOS XE console asks for nothing
+			// and is open at level 1. That is not a wrong password that got in: nothing was typed. It is its own result.
+			s.Result = "open"
+			s.Note = fmt.Sprintf("level %d, %s", s.Level, l98AskedWords(nil))
+		}
+		if prove != nil {
+			time.Sleep(l98Settle)
+			s.Need, s.Proved = need, prove(m0)
+			l98MarkUnprovedStep(&s)
+		}
 		if s.Result == "refused" && !k.must {
 			tries := []l98ConsoleTry{{Result: "refused", Records: v.records(m0)}}
 			for _, until := range []time.Duration{l98ConsoleWindowAfter} {
@@ -746,6 +779,7 @@ func (v *l98Env) finishStops() {
 		v.n.fact(sum)
 		total, refused := l98MustCounts(o.Steps)
 		short.MustTotal, short.MustRefused = short.MustTotal+total, short.MustRefused+refused
+		short.Open += l98OpenCount(o.Steps)
 		switch o.ID {
 		case "S":
 			if short.S != "FAIL" {
