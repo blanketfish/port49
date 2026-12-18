@@ -30,15 +30,16 @@ import (
 // pre-flight I13).
 func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 devices capabilities", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
+	since := fs.Duration("since", 0, "Read only this much of the log, counted back from its newest record, such as 24h. "+
+		"Default: all of it.")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if files.missing() || fs.NArg() == 0 || *since < 0 {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	out, errOut, flush := redactOutput(stdout, stderr)

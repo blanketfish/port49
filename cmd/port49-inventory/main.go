@@ -43,10 +43,11 @@ func main() {
 	args := os.Args[1:]
 	// healthcheck loads no config and starts nothing; every path exits 0 or 1.
 	if len(args) > 0 && args[0] == "healthcheck" {
-		os.Exit(healthcheck.Command("port49-inventory", "/etc/port49-inventory/port49-inventory.yaml", ":9050", args[1:], os.Stderr))
+		os.Exit(healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args[1:], os.Stderr))
 	}
-	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "path to port49-inventory.yaml")
-	showVersion := flag.Bool("version", false, "print the version and exit")
+	cfgPath := flag.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The config file.")
+	showVersion := flag.Bool("version", false, "Print the version and exit.")
+	flag.Usage = func() { helpFor("port49-inventory").Print(os.Stderr, flag.CommandLine) }
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version.Line("port49-inventory"))

@@ -138,6 +138,9 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 		return k.device(args[1:])
 	case "inventory":
 		return k.inventory(args[1:])
+	case "-h", "-help", "--help":
+		helpFor("port49d key").Print(stderr, flag.NewFlagSet("", flag.ContinueOnError))
+		return 2
 	}
 	return k.usage("")
 }
@@ -375,14 +378,22 @@ func (k keyRun) install(p *placing, pairs [][2]string) int {
 // sealing is `key sealing`: the pair of sealing-key files, drawn, or installed from a copy.
 func (k keyRun) sealing(args []string) int {
 	fs := flag.NewFlagSet("key sealing", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	id := fs.String("id", "", "key id: encryption-<id>.key")
-	dir := fs.String("dir", defaultSecretsDir, "destination directory")
-	brokerDir := fs.String("broker-dir", "", "the broker's file goes here instead (default --dir)")
-	imp := fs.String("import", "", "install the pair from this 32-byte copy instead of drawing")
-	daemonUser := fs.String("daemon-user", "port49d", "owner of encryption.key")
-	brokerUser := fs.String("broker-user", "port49-broker", "owner of broker-encryption.key")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	id := fs.String("id", "", "A name for the key, when you change to a new one: the files are then encryption-ID.key and "+
+		"broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes "+
+		"the files: https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key says how to change "+
+		"keys without losing records.")
+	dir := fs.String("dir", defaultSecretsDir, "The directory to write the files to. It must exist. Default: "+
+		"/etc/port49/secrets.")
+	brokerDir := fs.String("broker-dir", "", "The directory for the broker's file, if it is another one. Default: --dir.")
+	imp := fs.String("import", "", "Use the key in this file, copied from another host, instead of making a new one. "+
+		"Delete the copy afterward.")
+	daemonUser := fs.String("daemon-user", "port49d", "The user port49d runs as, who will own encryption.key. A number is "+
+		"used as both the user and the group ID.")
+	brokerUser := fs.String("broker-user", "port49-broker", "The user the broker runs as, who will own "+
+		"broker-encryption.key. A number works as in --daemon-user.")
+	if helped, err := parse(fs, "port49d key sealing", args, k.err); helped {
+		return 2
+	} else if err != nil || fs.NArg() != 0 {
 		return k.usage("")
 	}
 	given := map[string]bool{}
@@ -516,11 +527,13 @@ func (k keyRun) device(args []string) int {
 		name, rest = args[0], args[1:]
 	}
 	fs := flag.NewFlagSet("key device", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	dir := fs.String("dir", defaultKeysDir, "destination directory")
-	own := fs.String("device-owner", "root", "owner of the file")
-	grp := fs.String("device-group", "port49d", "group of the file")
-	if err := fs.Parse(rest); err != nil {
+	dir := fs.String("dir", defaultKeysDir, "The directory to write the file to. It must exist. Default: /etc/port49/keys.")
+	own := fs.String("device-owner", "root", "The user who will own the file, by name or number.")
+	grp := fs.String("device-group", "port49d", "The group that may read the file, by name or number. port49d must be in "+
+		"it.")
+	if helped, err := parse(fs, "port49d key device", rest, k.err); helped {
+		return 2
+	} else if err != nil {
 		return k.usage("")
 	}
 	if name == "" && fs.NArg() == 1 {

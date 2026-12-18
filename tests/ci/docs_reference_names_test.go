@@ -181,7 +181,7 @@ func TestEveryFlagTheDocsGiveACommandExists(t *testing.T) {
 			}
 			// the longest command name the span starts with
 			name, rest := "", []string(nil)
-			for n := 2; n >= 1; n-- {
+			for n := 3; n >= 1; n-- {
 				if n <= len(f) {
 					if _, ok := flags[strings.Join(f[:n], " ")]; ok {
 						name, rest = strings.Join(f[:n], " "), f[n:]

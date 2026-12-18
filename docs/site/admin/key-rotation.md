@@ -286,7 +286,9 @@ re-sealed by the broker's scheduled directory pass (every `refresh_interval`); t
 !!! warning "Step 3 is the only step that loses data"
     Records still under the old key after step 3 do not open. A token is dropped and counted in
     `port49_crypt_open_failures_total{record="token"}`, a session's context is denied `store_unavailable`, and a
-    second factor is never treated as "not enrolled": run `port49 directory reset-second-factor` for it.
+    second factor is never treated as "not enrolled", so its owner can't sign in with a password. Put the old key back
+    as `previous` and restart the broker. Only if the key is gone, run `port49 directory reset-second-factor` for each
+    person. That replaces the record for good.
 
 ??? info "Second factors"
     With directory password sign-in, second-factor records and the enrollment mark are re-sealed by the scheduled pass.
@@ -347,7 +349,8 @@ This applies only when the broker issues certificates (`broker.identity.issuance
 must issue from the same CA: two files in `broker.state_dir`, `issuing-ca.pem` and `issuing-ca.key`. The store records
 the CA's fingerprint, never its key. First install is a step in each install guide: run `init-issuer` **once**, on one
 broker, then copy both files to the others and never run `init-issuer` on a second broker, which would make a different
-CA. Each broker's start prints `issuing as <subject> (sha256:<fingerprint>), valid until <date>`; the fingerprints must
+CA. If the CA was lost, don't run it either: restore both files from another broker or a backup, because certificates
+from the old CA don't work with a new one. Each broker's start prints `issuing as <subject> (sha256:<fingerprint>), valid until <date>`; the fingerprints must
 match on every broker.
 
 A broker whose CA does not match the record refuses to start, and the line, from `issuance:` in the broker's journal or

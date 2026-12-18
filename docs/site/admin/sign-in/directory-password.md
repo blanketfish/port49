@@ -97,7 +97,13 @@ A person with no authenticator enrolls at a sign-in whose password is right, onl
 | `enrollment.new_entries_for` | after the entry's creation (`whenCreated` or `createTimestamp`) | 336h |
 | `enrollment.reopen_for` | after `port49 directory reset-second-factor <principal>` | 24h |
 
-`port49 directory reset-second-factor --all` opens the reopen window for everyone. Outside every window the answer is
+`port49 directory reset-second-factor --all` opens the reopen window for everyone who has no working second factor.
+
+!!! warning "`--all` replaces second factors that can't be decrypted, for good"
+    If an encryption key was removed from the config too early, put it back as `encryption.previous` and restart the
+    broker instead. Those second factors then work again. After `--all` they are gone.
+
+Outside every window the answer is
 403 `enrollment_closed`. An entry with no creation time counts as outside its `new_entries_for` window, so a directory
 that supplies none never opens that window.
 
@@ -114,8 +120,9 @@ The enrollments live in a sealed file in `broker.state_dir`, or in etcd.
 If the store is missing or unreadable:
 
 1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in path keeps serving.
-2. Restore the store from backup with `port49 directory import`, or run `port49 directory reset-second-factor --all`
-   and let everyone enroll again.
+2. If the broker's log says a key is missing, put that key back as `encryption.previous` and restart the broker.
+   Otherwise restore the store from backup with `port49 directory import`. With no backup, run
+   `port49 directory reset-second-factor --all` and let everyone enroll again.
 3. `port49-broker export-enrollments` writes a copy for the backup
    ([Backup and restore](../../operate/backup-and-restore.md)).
 

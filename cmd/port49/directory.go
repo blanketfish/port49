@@ -27,22 +27,24 @@ var directoryStdin io.Reader = os.Stdin
 // the new entry is the same person first.
 func directoryCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand([]string{"directory"}, stderr)
 	}
 	name := "port49 directory " + args[0]
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	setHelp(fs, stderr)
 	var all, replace *bool
 	switch args[0] {
 	case "forget", "unlock":
 	case "reset-second-factor":
-		all = fs.Bool("all", false, "reopen enrollment for every entry with no active second factor, and replace a lost store")
+		all = fs.Bool("all", false, "Instead of one person, let everyone who has no working second factor set one up. It "+
+			"also replaces, for good, every second factor that can't be decrypted. If an encryption key was removed from the "+
+			"config, put it back instead. If the broker's file of second factors is lost, this starts an empty one, so "+
+			"everyone must set up again.")
 	case "import":
-		replace = fs.Bool("replace", false, "replace a store holding a second factor enrolled or reset after the export")
+		replace = fs.Bool("replace", false, "Import even if someone set up or reset a second factor after the export was "+
+			"made. Their change is lost, and an authenticator that was reset since then works again. Without it, the broker refuses such an export.")
 	default:
-		fmt.Fprint(stderr, usage)
-		return 2
+		return noCommand(append([]string{"directory"}, args...), stderr)
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
@@ -58,7 +60,7 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if fs.NArg() != want {
-		fmt.Fprint(stderr, usage)
+		fs.Usage()
 		return 2
 	}
 	switch args[0] {

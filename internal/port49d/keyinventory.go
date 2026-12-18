@@ -28,9 +28,10 @@ var inventoryKeySyncDir = func(dir string) error {
 // the old public half would strand it on the bundle in force.
 func (k keyRun) inventory(args []string) int {
 	flags := flag.NewFlagSet("key inventory", flag.ContinueOnError)
-	flags.SetOutput(k.err)
-	dir := flags.String("dir", "", "the directory to write signing.key and signing.pub into")
-	if err := flags.Parse(args); err != nil || *dir == "" || flags.NArg() != 0 {
+	dir := flags.String("dir", "", "The directory to write signing.key and signing.pub to. It must exist.")
+	if helped, err := parse(flags, "port49d key inventory", args, k.err); helped {
+		return 2
+	} else if err != nil || *dir == "" || flags.NArg() != 0 {
 		return k.usage("")
 	}
 	// Refuse before writing either, so a refusal never leaves one new file

@@ -20,11 +20,21 @@ Run all of these on your workstation, through your agent, after `port49 login`.
 
 | You want to stop | Run | Leaves a standing mark |
 |---|---|---|
-| a person or workload, everywhere | `port49 revoke --principal user:alice@example.com` | yes |
+| a person or workload, everywhere | `port49 revoke --principal user:alice@example.com` | yes, unless it is your own |
 | one certificate | `port49 revoke --cert alice.pem` | yes |
 | whoever holds one device login | `port49 revoke --device leaf1 --username alice` | no |
 | one OIDC session | `port49 revoke --sid <sid> --sid-issuer <issuer>` | no |
 | your own sessions | `port49 revoke --mine` | no |
+
+!!! warning "You can't lock your own account this way"
+    Naming your own principal only ends your sessions, as `--mine` does, and leaves no mark. If your own account is
+    stolen, ask someone else who has `revoke_others` to revoke it.
+    If you are the only admin, revoke the stolen certificate with `port49 revoke --cert FILE`. Nobody
+    can use it after that. That includes you, so you need another certificate to sign in again.
+
+!!! warning "After `--mine`, close a stranger's session before you log in again"
+    Your next login to a device also lets back in any session still open there under your user name. If someone else used
+    your token, close their session on the device first.
 
 What to expect from `--principal`:
 
@@ -77,6 +87,8 @@ What a certificate revocation does:
 
 ### A stolen laptop
 
+If the laptop is yours, ask another admin to do this.
+
 1. `port49 revoke --principal user:alice@example.com` now. It stops every mint, closes the person's held connections
    and refuses the agent's next request.
 2. Close the device sessions the report names, with the device's own tools. Why TACACS+ cannot do it is on
@@ -128,6 +140,9 @@ When the file could not be written, the report says `NOT saved to broker.revocat
 
 Run it on the broker host, with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and
 names the `sudo -u` line to use, because the files it writes belong to that user.
+
+After an offline `--lift`, another host's broker can put the revocation back when it starts, from its own copy. Once a
+broker is running, lift it again with `port49 revoke --lift`.
 
 === "systemd"
 

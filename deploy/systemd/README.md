@@ -174,6 +174,9 @@ Only when the broker issues certificates (OIDC and directory password do; x509 m
 sudo -u port49-broker port49-broker init-issuer
 ```
 
+If the CA was lost later on, don't run this again. Restore the two files below from another broker or a
+backup: certificates from the old CA don't work with a new one.
+
 Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy
 `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each, keeping them private:
 

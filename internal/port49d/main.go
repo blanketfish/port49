@@ -76,7 +76,7 @@ var daemonSubcommands = map[string]func(args []string) int{
 		return enrollmentsCmd("port49d", "export-enrollments", a, os.Stdout, os.Stderr)
 	},
 	"healthcheck": func(a []string) int {
-		return healthcheck.Command("port49d", "/etc/port49/port49d.yaml", ":9049", a, os.Stderr)
+		return healthcheck.Command(helpFor("port49d healthcheck"), "/etc/port49/port49d.yaml", ":9049", a, os.Stderr)
 	},
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
@@ -118,8 +118,9 @@ func Main(args []string) int {
 		}
 	}
 	fs := flag.NewFlagSet("port49d", flag.ContinueOnError)
-	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "path to port49d.yaml")
-	showVersion := fs.Bool("version", false, "print the version and exit")
+	setHelp(fs, "port49d", os.Stderr)
+	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "The config file.")
+	showVersion := fs.Bool("version", false, "Print the version and exit.")
 	if err := fs.Parse(args); err != nil {
 		// The exit codes flag.ExitOnError would have used.
 		if errors.Is(err, flag.ErrHelp) {
@@ -134,11 +135,7 @@ func Main(args []string) int {
 	// A subcommand after a flag (port49d --config X init-revocations) would
 	// otherwise start the daemon (pre-flight M20).
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: port49d [--config FILE], "+
-			"port49d init-revocations|init-issuer|rotate-issuer|init-enrollments|export-enrollments [--config FILE], "+
-			"port49d key sealing|device|inventory …, port49d check-config [--config FILE] [--as-root], port49d keys-diagnose --device NAME --capture FILE|-, "+
-			"port49d revoke --offline …, port49d store-status [--metrics ADDR], or port49d store-roles [--config FILE] (a subcommand comes first)")
-		return 2
+		return unexpectedWord("port49d", fs.Arg(0), DaemonSubcommands(), os.Stderr)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

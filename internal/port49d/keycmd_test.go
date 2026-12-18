@@ -647,7 +647,7 @@ func TestKeyUsage(t *testing.T) {
 	k := newKT(t)
 	for _, args := range [][]string{
 		{}, {"nope"}, {"sealing", "extra"}, {"device"}, {"device", "a", "b"}, {"sealing", "--no-such-flag"},
-		{"device", "core-v2", "--import", "x"}, {"sealing", "--import"}, {"sealing", "--help"},
+		{"device", "core-v2", "--import", "x"}, {"sealing", "--import"},
 	} {
 		_, errs, code := k.run(args...)
 		if code != 2 || !strings.Contains(errs, "usage: port49d key") {

@@ -89,7 +89,8 @@ port49 directory import < enrollments-<date>.json
 ```
 
 The import refuses when the store holds a second factor enrolled or reset after the export was taken,
-because it would undo it. `--replace` replaces the store anyway. An export sealed under a key the broker
+because it would undo it. `--replace` replaces the store anyway: those changes are lost, and an
+authenticator that was reset since the export works again. An export sealed under a key the broker
 does not hold is refused, and the message tells you to set that key as `encryption.previous`.
 
 !!! warning "Unmeasured"

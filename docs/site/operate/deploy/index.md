@@ -69,7 +69,8 @@ Run these once per etcd cluster, in this order. The Install guide for your deplo
     With a separate session store the command prints one section per etcd cluster, and you run each as that
     cluster's root. It prints an error and no commands, and exits 1, when the two components share a
     certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
-2. `port49-broker init-issuer`, on one broker only, when the broker issues certificates.
+2. `port49-broker init-issuer`, on one broker only, when the broker issues certificates. It is for a new install:
+   if the CA was lost, restore it from another broker or a backup.
 3. `port49-broker init-enrollments`, only for directory password sign-in, before the broker's first start.
 
 The people who sign in install the [client](../../use/install-client.md).

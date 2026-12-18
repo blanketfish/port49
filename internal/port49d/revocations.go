@@ -280,8 +280,9 @@ var initCreate = createExclusive
 // a relative path as Load does.
 func initRevocationsCmd(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("port49d init-revocations", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	cfgPath := flags.String("config", "/etc/port49/port49d.yaml", "path to port49d.yaml")
+	setHelp(flags, "port49d init-revocations", stderr)
+	cfgPath := flags.String("config", "/etc/port49/port49d.yaml", "The config file port49d starts with. Its "+
+		"broker.revocations_file says where the file goes.")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
