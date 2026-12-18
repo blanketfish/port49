@@ -63,7 +63,7 @@ func (rig *reloadRig) keyOf(device string) string {
 	return r.KeyRef
 }
 
-var allowID = regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{8})`)
+var allowID = regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16})`)
 
 // idSaid is the last ID that port49d printed.
 func (rig *reloadRig) idSaid(t *testing.T) string {

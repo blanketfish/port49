@@ -100,7 +100,7 @@ func InventoryConnectionChanges(old, base, new *policy.Policy, now time.Time) []
 func ChangeID(changes []ConnectionChange) string {
 	raw, _ := json.Marshal(changes)
 	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:4])
+	return hex.EncodeToString(sum[:8])
 }
 
 // ChangesText is changes by kind, the moves off TLS first, since they weaken security.
