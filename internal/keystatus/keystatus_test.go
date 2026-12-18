@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 var t0 = time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
@@ -64,6 +65,22 @@ func TestInferNamesTheDevicesARotationStallsOn(t *testing.T) {
 	}
 	if rep := Infer(recs, devices, keys, Options{Now: t0, From: t0.Add(-10 * time.Minute)}); len(rep.Rows[1].Devices) != 0 {
 		t.Fatalf("--since kept an older record: %+v", rep.Rows[1])
+	}
+}
+
+// A device whose name the log hides a part of is the inventory's device, in a log written before it did too.
+func TestADeviceWhoseNameIsHiddenIsSeen(t *testing.T) {
+	const name = "leaf 1 password Hunter2"
+	for _, logged := range []string{platform.HideSecrets(name), name} {
+		rep := Infer([]decision.Record{validated(t0, logged, 2)},
+			[]Device{{Name: name, KeyRef: "prod_key"}, {Name: "leaf 2 password Hunter3 x", KeyRef: "prod_key"}},
+			[]Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}}}}, Options{Now: t0})
+		if len(rep.Unseen) != 1 || rep.Unseen[0].Name != "leaf 2 password Hunter3 x" {
+			t.Errorf("unseen: %+v", rep.Unseen)
+		}
+		if got := strings.Join(rep.Rows[0].Devices, ","); got != "leaf 1 password "+platform.Redacted {
+			t.Errorf("the version's devices: %s", got)
+		}
 	}
 }
 

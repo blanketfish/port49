@@ -237,6 +237,22 @@ func TestNeverSeenIsNoRecordAtAll(t *testing.T) {
 	}
 }
 
+// A device whose name the log hides a part of is the inventory's device: seen, and each accounted command matched
+// with its authorization.
+func TestADeviceWhoseNameIsHiddenIsSeen(t *testing.T) {
+	const name = "leaf 1 password Hunter2"
+	var l logb
+	logged := platform.HideSecrets(name)
+	l.add(decision.EventAuthorizeSession, logged, "arista_eos", "c1", nil)
+	l.command(logged, "c1", decision.VerdictPermit, "show", "version")
+	l.account(logged, "c1", "resolved", "show", "version", "<cr>")
+	r := Infer(l.recs, []Device{{Name: name, Platform: "arista_eos", Supports: eos}}, Options{}).Rows[0]
+	if r.Unauthorized != 0 || len(r.Warnings) != 0 || strings.Contains(strings.Join(r.Notes, "\n"), "never seen") ||
+		!slices.Contains(r.Observed, Commands) {
+		t.Fatalf("%+v", r)
+	}
+}
+
 // A device only the broker's mints name never sent a TACACS+ packet: it is
 // never seen, and the note says tokens were minted for it, the one fact
 // worth knowing (its AAA may not point at port49). It stays a note.

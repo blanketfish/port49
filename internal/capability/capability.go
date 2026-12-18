@@ -146,8 +146,11 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 	var rep Report
 	type ctxKey struct{ device, ctx string }
 	byDevice := map[string][]decision.Record{} // the inventory's devices only
+	// The log hides a secret pasted into a name, and one written before it did
+	// holds the name whole: both sides are compared hidden.
+	logged := platform.HideSecrets
 	for _, d := range devices {
-		byDevice[d.Name] = nil
+		byDevice[logged(d.Name)] = nil
 	}
 	authorized := map[ctxKey][]string{} // context → each authorized command, as text
 	for _, r := range records {
@@ -164,7 +167,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		// it: a command straddling From was asked about, and cutting its
 		// request away would accuse a correctly configured device (spec §9).
 		if r.Event == decision.EventAuthorizeCommand && r.Device != nil && r.Session != nil && r.Request != nil {
-			k := ctxKey{r.Device.Name, r.Session.CtxID}
+			k := ctxKey{logged(r.Device.Name), r.Session.CtxID}
 			authorized[k] = append(authorized[k], text(r.Request.Vector))
 		}
 		if !opt.From.IsZero() && r.TS.Before(opt.From) {
@@ -179,8 +182,8 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		if r.Device == nil {
 			continue
 		}
-		if recs, ok := byDevice[r.Device.Name]; ok {
-			byDevice[r.Device.Name] = append(recs, r)
+		if recs, ok := byDevice[logged(r.Device.Name)]; ok {
+			byDevice[logged(r.Device.Name)] = append(recs, r)
 		}
 	}
 	if !opt.From.IsZero() {
@@ -191,7 +194,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 	}
 	for _, d := range devices {
 		row := Row{Device: d}
-		recs := byDevice[d.Name]
+		recs := byDevice[logged(d.Name)]
 		observed := map[string]bool{}
 		// pending counts, per context, the permitted configuration entries no
 		// authorization request has followed yet. A request in the context
@@ -261,7 +264,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 				if cmd == "" {
 					continue
 				}
-				if !slices.ContainsFunc(authorized[ctxKey{d.Name, r.Session.CtxID}], func(a string) bool {
+				if !slices.ContainsFunc(authorized[ctxKey{logged(d.Name), r.Session.CtxID}], func(a string) bool {
 					return a != "" && strings.Contains(cmd, a)
 				}) {
 					_, vector, _ := platform.RedactRecord(opt.Redactor(d.Platform), r.AcctRecord.Raw, r.AcctRecord.Vector)

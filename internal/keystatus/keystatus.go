@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // Device is an inventory device and the key_ref it is assigned.
@@ -120,8 +121,11 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		if r.Event == decision.EventUnvalidated || r.Device == nil || r.Device.Name == "" || r.Device.KeyVersion == 0 {
 			continue
 		}
-		if l, ok := last[r.Device.Name]; !ok || r.TS.After(l.at) {
-			last[r.Device.Name] = latest{r.Device.KeyRef, r.Device.KeyVersion, r.TS}
+		// The log hides a secret pasted into a name, and one written before it
+		// did holds the name whole: both sides are compared hidden.
+		name := platform.HideSecrets(r.Device.Name)
+		if l, ok := last[name]; !ok || r.TS.After(l.at) {
+			last[name] = latest{r.Device.KeyRef, r.Device.KeyVersion, r.TS}
 		}
 	}
 	var rep Report
@@ -160,7 +164,7 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		}
 	}
 	for _, d := range devices {
-		if _, ok := last[d.Name]; !ok {
+		if _, ok := last[platform.HideSecrets(d.Name)]; !ok {
 			rep.Unseen = append(rep.Unseen, d)
 		}
 	}
