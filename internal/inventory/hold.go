@@ -456,7 +456,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	bounded, cancel := context.WithTimeout(ctx, s.timeout())
 	defer cancel()
 	dry.mu.Lock()
-	res := dry.sync(bounded, ctx, nil, nil)
+	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
 	if len(res.Held) > 0 {

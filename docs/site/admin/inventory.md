@@ -121,6 +121,10 @@ because a device may have moved from one to another. If two sources have the sam
 With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
 a second list, with requests of its own.
 
+**If NetBox, Nautobot or a proxy limits requests,** it answers 429 or 503 and can say how long to wait (`Retry-After`).
+port49-inventory then leaves that source alone for that long, at most one hour. The log says until when. A webhook waits too, and its
+change is read afterwards. `port49 inventory sync` reads the source at once.
+
 **If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
 others. Logins go on, and
 [port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1. This also holds after a

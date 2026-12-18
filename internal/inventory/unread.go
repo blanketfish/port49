@@ -43,6 +43,7 @@ type UnreadSource struct {
 // unread is what the service knows of such a source: why its last read failed, and the line as last said.
 type unread struct {
 	why    string
+	key    string // why without what is another at each try
 	said   string
 	saidAt time.Time
 }
@@ -156,7 +157,7 @@ func (s *Syncer) sayUnread(res Result, now time.Time) {
 		if u == nil { // its last answer is in use, which syncLocked says
 			continue
 		}
-		if key := localAddr.ReplaceAllString(u.why, ""); key != u.said || now.Sub(u.saidAt) >= unreadAgain || now.Before(u.saidAt) {
+		if key := u.key; key != u.said || now.Sub(u.saidAt) >= unreadAgain || now.Before(u.saidAt) {
 			u.said, u.saidAt = key, now
 			fmt.Fprintf(s.Log, "port49-inventory: %s\n", l.Message)
 		}
