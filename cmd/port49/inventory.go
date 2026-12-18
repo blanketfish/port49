@@ -43,7 +43,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		"the devices out of service. port49d does the same, so use the number in your port49d.yaml "+
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
-		"shared key or transport. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
+		"shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
 	cfgPath := fs.String("config", "", "Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
@@ -350,8 +350,8 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 	svc := serviceFlags(fs)
 	showLeftOut := fs.Bool("show-left-out", false, "Also list every device that port49 can't serve: the ones it left out, "+
 		"with the reason, and the ones with no address. Nothing is listed if the sync is refused.")
-	dryRun := fs.Bool("dry-run", false, "Publish nothing. Show what a sync would change, and which new shared keys and "+
-		"transports it would hold back.")
+	dryRun := fs.Bool("dry-run", false, "Publish nothing. Show what a sync would change, and which new shared keys, "+
+		"transports and addresses it would hold back.")
 	allow := fs.String("allow-changes", "", "The ID of the held changes you looked at: sync, and let the ones on that list "+
 		"through. Change the devices right after, because their logins fail until they match.")
 	var devices stringsFlag
@@ -410,7 +410,7 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	if *allow != "" && len(res.Allowed) == 0 && !*asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
+	if *allow != "" && len(res.Allowed) == 0 && len(res.StillHeld) == 0 && !*asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
 		fmt.Fprintf(stdout, "no device has a change of this list any more, so nothing was let through\n")
 	}
 	if *asJSON {
@@ -427,9 +427,9 @@ func inventorySync(args []string, stdout, stderr io.Writer) int {
 var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // syncCode is a sync's exit code: 0 for published and unchanged, 3 for the same without an answer from every source, 1 otherwise.
-// It is 1 too for a dry run that would hold a change back.
+// It is 1 too for a dry run that would hold a change back, and if a change that was to be let through is held all the same.
 func syncCode(res inventory.Result) int {
-	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 || len(res.StillHeld) > 0 {
 		return 1
 	}
 	if len(res.Unread) > 0 {
@@ -456,16 +456,21 @@ func printHeld(w io.Writer, res inventory.Result) {
 	if res.KeysReplaced != "" {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(res.KeysReplaced))
 	}
-	if res.HeldSummary != "" {
-		fmt.Fprintf(w, "%s\n", inventory.Printable(res.HeldSummary))
+	for _, l := range []string{res.StillHeldSummary, res.HeldSummary, res.ClaimsSummary} {
+		if l != "" {
+			fmt.Fprintf(w, "%s\n", inventory.Printable(l))
+		}
 	}
 	if res.DryRun { // the summary names a few of them, and whoever allows the list has to see all
 		for _, offTLS := range []bool{true, false} { // the moves off TLS first, as in the summary
 			for _, c := range res.Held {
-				if (c.From == "tls") == offTLS {
-					fmt.Fprintf(w, "  held: %s\n", inventory.Printable(c.Device+": "+c.From+" → "+c.To))
+				if (c.From == "tls" && c.To != "tls") == offTLS {
+					fmt.Fprintf(w, "  held: %s\n", inventory.Printable(c.Device+": "+c.Text()))
 				}
 			}
+		}
+		for _, c := range res.Claims {
+			fmt.Fprintf(w, "  %s\n", inventory.Printable(c.Line()))
 		}
 	}
 }

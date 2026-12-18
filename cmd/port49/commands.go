@@ -75,7 +75,7 @@ var commandNotes = map[string]string{
 	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers.\n\n" +
-		"If many devices would get another shared key or move between TCP and TLS, the service holds that back and prints an " +
+		"If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an " +
 		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
 	"inventory export": "The other commands can then use the file as --inventory. Nothing is written if the " +
 		"signature doesn't match --verify-key.",

@@ -25,6 +25,8 @@ const (
 	maxLostNamed = 20
 	// noAddress is the group of the devices that are published with no address.
 	noAddress = ""
+	// oldAddressHeld is the group of the new devices that have the old address of a held device.
+	oldAddressHeld = "has the old address of a device whose change is held"
 	// noKey is the key of a device known only by its place in the list, which moves when another
 	// device comes or goes: such devices are counted, and not told apart.
 	noKey = ""
@@ -100,8 +102,11 @@ func (g unserved) line() string {
 		fault, advice = fmt.Sprintf("%s no address, so port49 can't serve %s", have, them), give+g.wanted
 	default:
 		fault, advice = fmt.Sprintf("%s left out, so port49 can't serve %s, because %s %s", are, them, each, g.why), correct
-		if g.why == bundle.NoPlatform {
+		switch g.why {
+		case bundle.NoPlatform:
 			advice = give + "a platform"
+		case oldAddressHeld:
+			ignore, advice = "", "Allow or undo that change, and port49 serves "+them
 		}
 	}
 	named := ": " + firstOf(g.names)

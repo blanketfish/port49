@@ -161,7 +161,7 @@ func TestTheOldKeyComesBackWithoutLeaveForADay(t *testing.T) {
 		if !c.back {
 			continue
 		}
-		if !strings.Contains(rig.out.String(), "20 devices have the shared key or transport from before again") {
+		if !strings.Contains(rig.out.String(), "20 devices have the shared key, transport or address from before again") {
 			t.Errorf("%s: not said: %s", name, rig.out.String())
 		}
 		// Once undone, the same edit needs leave again.
@@ -180,8 +180,8 @@ func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 	if rig.keyOf("sw1") != "core" || unconfirmed(rig) != 20 {
 		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key or transport: key k → core: 20 devices",
-		"undo the edit: for 24 hours after it, port49d takes the old keys back without asking", "inventory.allow_changes: ", "send SIGHUP")
+	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key, transport or address: key k → core: 20 devices",
+		"undo the edit: for 24 hours after it, port49d takes the old keys and addresses back without asking", "inventory.allow_changes: ", "send SIGHUP")
 	rig.write(t, sitePolicy)
 	rig.pollTwice()
 	if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 0 {
@@ -277,7 +277,7 @@ func TestThePolicysAndTheInventorysChangesAreOneCount(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || rig.keyOf("sw3") != "core" {
 		t.Fatalf("four changes went through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another shared key or transport, "+
+	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another shared key, transport or address, "+
 		"more than inventory.max_connection_changes (3). The policy: k → core (sw1, sw2). The inventory: key core → k: 2 devices",
 		"add {key_from: k, key_to: core, devices: 2,")
 	if strings.Contains(rig.out.String(), "allow_changes") {
@@ -327,7 +327,7 @@ func TestAnUndoneChangeIsSaidAndAlerted(t *testing.T) {
 		if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 20 {
 			t.Fatalf("down %t: gauge %v: %s", down, unconfirmed(rig), rig.out.String())
 		}
-		inOrder(t, rig.out.String(), "policy: 20 devices have the shared key or transport from before again: key core → k: 20 devices",
+		inOrder(t, rig.out.String(), "policy: 20 devices have the shared key, transport or address from before again: key core → k: 20 devices",
 			"their logins fail now", "put the policy file from before this one back", `add {key_from: k, key_to: core, devices: 20, reason: "..."}`,
 			"set inventory.allow_changes: ")
 		return rig

@@ -115,6 +115,16 @@ func (r *holdRig) sites() string {
 	return strings.Join(out, " ")
 }
 
+// addresses is each published device's first address, as "name=address".
+func (r *holdRig) addresses() string {
+	var out []string
+	for _, d := range r.s.Current().Inv.Devices {
+		out = append(out, d.Name+"="+d.Addresses[0].String())
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
+}
+
 func (r *holdRig) allow(t *testing.T, id string, devices ...string) Result {
 	t.Helper()
 	res, err := r.s.Allow(context.Background(), "user:alice@example.com", id, devices)
@@ -420,7 +430,7 @@ func TestADeviceWhoseOldKeyGroupIsGoneIsReleased(t *testing.T) {
 	if res.Outcome != OutcomePublished || len(res.Held) != 0 || strings.Contains(rig.sites(), "room") {
 		t.Fatalf("%+v %s", res, rig.sites())
 	}
-	if out := rig.out.String(); !strings.Contains(out, "leaf-01 gets its new shared key or transport, although the change was held") ||
+	if out := rig.out.String(); !strings.Contains(out, "leaf-01 gets its new shared key, transport or address, although the change was held") ||
 		!strings.Contains(out, "no key group") {
 		t.Errorf("%s", out)
 	}
@@ -445,48 +455,47 @@ func TestAHeldDeviceWhoseKeyComesFromItsAddressKeepsTheAddress(t *testing.T) {
 	if len(res.Held) != 10 || rig.device(t, "leaf-03").Addresses[0].String() != "10.0.0.3" {
 		t.Fatalf("%+v %+v", res.Held, rig.device(t, "leaf-03"))
 	}
-	// Within its range a device gets the new address.
+	// Within its range a device keeps the old address too.
 	inv := renumbered(20, 10)
 	inv.Devices[2].Addresses = []netip.Addr{netip.MustParseAddr("10.0.0.99")}
 	rig.src.inv = inv
-	if res := rig.sync(t); len(res.Held) != 9 || rig.device(t, "leaf-03").Addresses[0].String() != "10.0.0.99" {
+	if res := rig.sync(t); len(res.Held) != 10 || rig.device(t, "leaf-03").Addresses[0].String() != "10.0.0.3" {
 		t.Fatalf("%+v %+v", res.Held, rig.device(t, "leaf-03"))
-	}
-	// A new device has leaf-05's old address: leaf-05 is released, and nothing is refused.
-	inv.Devices = append(slices.Clone(inv.Devices), admission.Device{Name: "new-01", Platform: "arista_eos",
-		Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.5")}, Transport: admission.TransportTCP})
-	rig.src.inv = inv
-	rig.out.Reset()
-	res = rig.sync(t)
-	if res.Outcome != OutcomePublished || len(res.Held) != 8 || rig.device(t, "leaf-05").Addresses[0].String() != "10.20.0.5" ||
-		rig.device(t, "new-01").Addresses[0].String() != "10.0.0.5" {
-		t.Fatalf("%+v", res)
-	}
-	if !strings.Contains(rig.out.String(), "leaf-05 gets its new shared key or transport, although the change was held: "+
-		"new-01 has its old address now") {
-		t.Errorf("%s", rig.out)
 	}
 }
 
-// Each device takes the next one's address: releasing one releases the next, and it ends.
-func TestReleasingOneDeviceCanReleaseTheNext(t *testing.T) {
-	rig := newHoldRig(t, 1)
-	rig.src.inv = renumbered(0, 6)
-	rig.sync(t)
-	rig.later(2 * time.Hour)
-	inv := renumbered(20, 6)
-	// leaf-01 pins itself to the range by a site, and takes leaf-02's address. leaf-02 goes to the other range.
-	inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.0.0.2")}
+// Each device takes the next one's address, and the last one a new one. All are held, and port49 names who has whose address. Leave
+// for one isn't enough, and the answer names every device that has to go with it.
+func TestARangeThatMovesUpIsHeldAsAWhole(t *testing.T) {
+	rig := newHoldRig(t, 6)
+	inv := devices(6)
+	for i := range inv.Devices {
+		inv.Devices[i].Attributes = map[string]string{"site": "room"}
+		inv.Devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 0, byte(i + 2)})}
+	}
 	rig.src.inv = inv
 	res := rig.sync(t)
-	if res.Outcome != OutcomePublished {
+	if len(res.Held) != 6 || rig.addresses() != "leaf-01=10.0.0.1 leaf-02=10.0.0.2 leaf-03=10.0.0.3 leaf-04=10.0.0.4 leaf-05=10.0.0.5 leaf-06=10.0.0.6" {
+		t.Fatalf("%+v %s", res, rig.addresses())
+	}
+	if len(res.Claims) != 5 || testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 5 || strings.Count(rig.out.String(),
+		"port49 still treats whoever connects from 10.0.0.2 as leaf-02. The inventory says it's leaf-01 now") != 1 {
+		t.Fatalf("%+v\n%s", res.Claims, rig.out)
+	}
+	id := res.HeldID
+	res = rig.allow(t, id, "leaf-03")
+	if len(res.Allowed) != 0 || len(res.Held) != 6 || !slices.Equal(res.StillHeld, []string{"leaf-03"}) ||
+		!slices.Equal(res.AllowWith, []string{"leaf-04", "leaf-05", "leaf-06"}) {
 		t.Fatalf("%+v", res)
 	}
-	if rig.device(t, "leaf-01").Addresses[0].String() != "10.0.0.2" || rig.device(t, "leaf-02").Addresses[0].String() != "10.20.0.2" {
-		t.Errorf("%+v", rig.s.Current().Inv.Devices)
+	// What the answer says works, and the claims of the rest stay.
+	res = rig.allow(t, id, append(res.AllowWith, "leaf-03")...)
+	if len(res.Allowed) != 4 || len(res.Held) != 2 || len(res.StillHeld) != 0 || len(res.Claims) != 1 ||
+		rig.addresses() != "leaf-01=10.0.0.1 leaf-02=10.0.0.2 leaf-03=10.0.0.4 leaf-04=10.0.0.5 leaf-05=10.0.0.6 leaf-06=10.0.0.7" {
+		t.Fatalf("%+v %s", res, rig.addresses())
 	}
-	if len(res.Held) != 4 || len(res.Released) != 1 {
-		t.Errorf("held %+v, released %q", res.Held, res.Released)
+	if res = rig.allow(t, id); len(res.Held) != 0 || testutil.ToFloat64(rig.s.Metrics.AddressesClaimed) != 0 {
+		t.Fatalf("%+v", res)
 	}
 }
 
@@ -659,45 +668,6 @@ func TestAnEditOfTheOldKeyGroupReleasesNobody(t *testing.T) {
 	res := rig.sync(t)
 	if len(res.Held) != 10 || res.Held[0].From != "key net20" || len(res.Released) != 0 || strings.Contains(rig.sites(), "core") {
 		t.Fatalf("held %+v, released %q, %s", res.Held, res.Released, rig.sites())
-	}
-}
-
-// Two held devices want one address: the one held on it as its old address is released, the other isn't, and the released one
-// counts for the hour.
-func TestOnlyTheDeviceHeldOnItsOldAddressIsReleasedAndItCounts(t *testing.T) {
-	rig := newHoldRig(t, 1)
-	fleet := func(first string, site string) admission.Inventory {
-		inv := renumbered(0, 8)
-		for i := 1; i < 8; i++ {
-			inv.Devices[i].Attributes = map[string]string{"site": "room"}
-		}
-		inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr(first)}
-		inv.Devices[1].Attributes = map[string]string{"site": site}
-		return inv
-	}
-	rig.src.inv = fleet("10.0.0.1", "room")
-	rig.sync(t)
-	rig.later(2 * time.Hour)
-	moved := fleet("10.20.0.1", "core")
-	moved.Devices[1].Addresses = []netip.Addr{netip.MustParseAddr("10.0.0.1")}
-	for i := 2; i < 4; i++ {
-		moved.Devices[i].Attributes = map[string]string{"site": "core"}
-	}
-	rig.src.inv = moved
-	res := rig.sync(t)
-	if len(res.Held) != 3 || len(res.Released) != 1 || rig.device(t, "leaf-01").Addresses[0].String() != "10.20.0.1" ||
-		rig.device(t, "leaf-02").Attributes["site"] != "room" || rig.device(t, "leaf-02").Addresses[0].String() != "10.0.0.1" {
-		t.Fatalf("held %+v, released %q", res.Held, res.Released)
-	}
-	// The held ones are undone. Three more and the released one are four in the hour.
-	undone := fleet("10.20.0.1", "room")
-	rig.src.inv = undone
-	if res := rig.sync(t); len(res.Held) != 0 {
-		t.Fatalf("%+v", res.Held)
-	}
-	rig.set("core", "leaf-05", "leaf-06", "leaf-07")
-	if res := rig.sync(t); len(res.Held) != 3 {
-		t.Fatalf("the released device was not counted: %+v", res.Held)
 	}
 }
 

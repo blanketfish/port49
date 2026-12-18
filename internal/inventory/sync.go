@@ -55,11 +55,20 @@ type Result struct {
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
 	Reason  string            `json:"reason,omitempty"`
-	// Held is each change of a key or transport this sync held back, HeldID what allows them, and HeldSummary the line
-	// about them (spec §10, "Held changes of a key or transport").
+	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
+	// about them (spec §10, "Held changes").
 	Held        []HeldChange `json:"held,omitempty"`
 	HeldID      string       `json:"allow_id,omitempty"`
 	HeldSummary string       `json:"held_summary,omitempty"`
+	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
+	// line about them.
+	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
+	ClaimsSummary string         `json:"claimed_addresses_summary,omitempty"`
+	// StillHeld is each device whose change an operator allowed and that is held all the same, AllowWith the ones to allow together
+	// with them, and StillHeldSummary the line that says so.
+	StillHeld        []string `json:"still_held,omitempty"`
+	AllowWith        []string `json:"allow_with,omitempty"`
+	StillHeldSummary string   `json:"still_held_summary,omitempty"`
 	// Allowed is each change an operator let through with this sync, and Released a line for each device that could not
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
@@ -139,7 +148,7 @@ type Syncer struct {
 	Sources []Source
 	Bounds  map[string]int
 	Default int
-	// MaxConnectionChanges is how many devices may get another key or transport in an hour; more are held.
+	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
 	Key                  ed25519.PrivateKey
@@ -206,6 +215,7 @@ type Syncer struct {
 	changes    *changeState
 	changesSum [32]byte
 	heldSaid   string
+	claimsSaid []AddressClaim // as last logged
 	dry        bool
 	// goesOn is, in such a copy, each source a sync could do without.
 	goesOn map[string]bool
@@ -563,6 +573,7 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.keepReads()
 		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
+		s.Metrics.AddressesClaimed.Set(float64(len(res.Claims)))
 		s.sayHeld(res, allow)
 	}
 	return res, false
@@ -684,12 +695,31 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 			s.PolicyFile + ": " + oneLine(err)})
 	}
 	next, inv = v.next, v.inv
+	for _, k := range kept {
+		why, out := v.leftOut[k.d.Name]
+		if !out {
+			continue
+		}
+		sources[k.src] = slices.DeleteFunc(sources[k.src], func(name string) bool { return name == k.d.Name })
+		leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", k.src, k.d.Name, why))
+		i := slices.IndexFunc(s.Sources, func(src Source) bool { return src.Name() == k.src })
+		groups = group(groups, s.Sources[i], oldAddressHeld, k.d.Name, k.d.Name)
+	}
+	for i := range groups {
+		if groups[i].why == oldAddressHeld {
+			groups[i].compare(s.leftOutSaid)
+		}
+	}
+	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	withHeld := func(r Result) Result {
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
 			s.Now().Before(v.state.FullUntil))
 		r.KeysReplaced = v.replaced
+		r.StillHeld, r.AllowWith = v.stillHeld(allow)
+		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held) > 0 {
 			r.HeldID = bundle.ChangeID(v.held)
+			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, r.HeldID)
 		}
 		return withLists(r)
 	}

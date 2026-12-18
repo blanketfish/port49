@@ -114,7 +114,7 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 		t.Fatalf("said %d times: %s", n, out)
 	}
 	inOrder(t, out, "refused; still serving", "a stolen device that you remove from it stays in port49", "gives 4 devices another "+
-		"shared key or transport, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
+		"shared key, transport or address, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
 		"undo the edit", "`port49 inventory diff`", "set inventory.allow_changes: ", "send SIGHUP")
 	if strings.Contains(out, "port49 inventory sync") {
 		t.Fatalf("a file has no service to ask: %s", out)
@@ -203,9 +203,9 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 	}
 	_, out, _ := strings.Cut(rig.out.String(), "bundle 43) refused")
 	inOrder(t, out, "still serving", "a stolen device that you remove there stays in port49", "gives 50 devices another shared key",
-		"went back to or below 41", "a key they no longer have", "`port49 inventory sync --dry-run`",
+		"went back to or below 41", "a key or an address they no longer have", "`port49 inventory sync --dry-run`",
 		"`port49 inventory sync --allow-changes`", "Only if it holds nothing", "set inventory.allow_changes: ",
-		"If they are old keys, that stops those logins")
+		"If they are old ones, that stops those logins")
 	if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatal("port49_inventory_bundle_refused is not 1")
 	}

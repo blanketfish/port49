@@ -550,7 +550,7 @@ type InventoryLimits struct {
 	// MaxRemovedPercent is the largest share of the devices in force that a reload may take out of service: removed, or
 	// kept and newly refused admission. Default 10; 100 turns it off. An empty inventory is refused whatever it says.
 	MaxRemovedPercent int
-	// MaxConnectionChanges is how many devices a reload may give another shared key or transport. Default 3.
+	// MaxConnectionChanges is how many devices a reload may give another shared key, transport or address. Default 3.
 	MaxConnectionChanges int
 	// AllowChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
 	AllowChanges string
