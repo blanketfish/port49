@@ -537,6 +537,30 @@ func TestL96ConsoleLoginResultReadsAResetAfterRefusalWords(t *testing.T) {
 	}
 }
 
+// On a device whose console login uses the default list, port49 answers FAIL to break-glass and IOS XE prints port49's
+// own words and asks for the username again (17.13 and 17.18, run 3). That is a refused login. The same prompt with no
+// words before it, or a console that says nothing, is never one.
+func TestL96ConsoleLoginResultReadsAFailedLoginThatAsksAgain(t *testing.T) {
+	const words = "\r\nport49: authentication failed, mint a new token with `port49 token`\r\n\r\nUsername: "
+	if got := l96ConsoleLoginResult("xe1", words); got != "refused" {
+		t.Fatalf("port49's words and a new username prompt: %q", got)
+	}
+	for name, tail := range map[string]string{
+		"a bare username prompt": "\r\nUsername: ",
+		"silence":                "",
+		"a dead console":         "\r\n",
+		"words and no prompt":    "\r\nport49: authentication failed, mint a new token with `port49 token`\r\n",
+		"another message":        "\r\nsomething else happened\r\n\r\nUsername: ",
+	} {
+		if got := l96ConsoleLoginResult("xe1", tail); got != "" {
+			t.Fatalf("%s: %q, want no result", name, got)
+		}
+	}
+	if !l97RefusalWords(words) {
+		t.Fatal("the words are refusal words")
+	}
+}
+
 func TestGradeL97Control(t *testing.T) {
 	cases := []struct {
 		o    l96Obs
@@ -819,8 +843,8 @@ func freshCells() []l96Obs {
 	var out []l96Obs
 	states := []string{"stopped", "up", "error"}
 	for _, state := range states {
-		o := pasteObs("f0-"+state, state == "stopped", true, 1)
-		if state == "stopped" {
+		o := pasteObs("f0-"+state, state != "up", true, 1)
+		if state != "up" {
 			o.Config = "refused"
 		}
 		out = append(out, o)
@@ -1017,5 +1041,44 @@ func TestGradeL97FreshRow(t *testing.T) {
 	}
 	if g = gradeL97(l97Run{Platform: "iosxe", Cells: noFresh}); g.Verdict != l96NotMeasured || !strings.Contains(g.Why, "no_fresh_device_cell") {
 		t.Fatalf("no fresh cell: %+v", g)
+	}
+}
+
+// The fresh-device answer says plainly what a first install gets: with the console login on the default list, port49
+// answers FAIL to break-glass while port49d is up, and that stays so until the `line con 0` block's login line is in.
+func TestGradeL97FreshAnswerSaysWhatAFirstInstallGets(t *testing.T) {
+	refuse := func(cells []l96Obs, ids ...string) []l96Obs {
+		out := slices.Clone(cells)
+		for i := range out {
+			if slices.Contains(ids, out[i].ID) {
+				out[i].Session, out[i].Level, out[i].Config = false, -1, "not_tried"
+			}
+		}
+		return out
+	}
+	// f0-up refused, Fs1 and Fs2 refused, Fs3 in: the console is no worse until the login line is in.
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: refuse(bsCells(""), "f0-up", "fb-Fs1-up", "fb-Fs2-up")})
+	if g.Verdict != "PASS" {
+		t.Fatalf("refused before and until the login line: %+v", g)
+	}
+	const want = "On a first install, break-glass cannot log in on the console while port49d is up until the `line con 0` block's login line is in, the same as before the paste."
+	if !strings.Contains(g.Fresh, want) {
+		t.Fatalf("the answer lacks the plain sentence:\n%s", g.Fresh)
+	}
+	// Refused at every stage: it says so, and the row is a FAIL at the last stage.
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: refuse(bsCells(""), "f0-up", "fb-Fs1-up", "fb-Fs2-up", "fb-Fs3-up", "fb-Fs4-up", "fb-Fs5-up")})
+	if g.Verdict != "FAIL" || !strings.Contains(g.Fresh, "at any stage") {
+		t.Fatalf("never in: %+v", g)
+	}
+	// Works before the paste: it says that instead.
+	worked := bsCells("")
+	for i := range worked {
+		if worked[i].ID == "f0-up" {
+			worked[i].Session, worked[i].Level = true, 1
+		}
+	}
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: worked})
+	if strings.Contains(g.Fresh, "cannot log in on the console") || !strings.Contains(g.Fresh, "with port49d up, break-glass logs in on the console before the paste") {
+		t.Fatalf("worked before: %s", g.Fresh)
 	}
 }

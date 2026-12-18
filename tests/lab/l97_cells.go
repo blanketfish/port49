@@ -374,6 +374,9 @@ func gradeL97(r l97Run) l97Grade {
 		}
 		if fresh := l97PasteSummary(r.Cells, g.Cells, "f0-", "fb-", "fl-"); fresh != "" {
 			g.Fresh = "fresh device (neither login line present; the login list, then the exec and command lists, then `line con 0` with its login line alone, then the rest of the block, then `aaa authorization console`): " + fresh
+			if plain := l97FreshPlain(r.Cells); plain != "" {
+				g.Fresh += ". " + plain
+			}
 		}
 		g.Summary = "safer order (the lists, the console line's block, then `aaa authorization console`): " +
 			l97PasteSummary(r.Cells, g.Cells, "b-", "bl-", "r-")
@@ -828,7 +831,7 @@ func l97Has(raw string, lines []string) (all, none bool) {
 // l97RefusalWords is true when s holds words the device or port49 uses to refuse a session or a command.
 func l97RefusalWords(s string) bool {
 	s = l96Clean(s)
-	for _, w := range []string{"not authenticated by port49", "% Authorization failed", "Authorization denied", "% Authentication failed"} {
+	for _, w := range []string{"not authenticated by port49", "% Authorization failed", "Authorization denied", "% Authentication failed", "port49: authentication failed"} {
 		if strings.Contains(s, w) {
 			return true
 		}
@@ -851,6 +854,39 @@ func l97IsConsoleCell(id string) bool {
 		}
 	}
 	return false
+}
+
+// l97FreshPlain says in plain words what a first install gets on the console with port49d up: whether break-glass
+// logs in before the paste, and if not, from which stage on.
+func l97FreshPlain(obs []l96Obs) string {
+	var base *l96Obs
+	stageUp := map[string]*l96Obs{}
+	for i := range obs {
+		switch {
+		case obs[i].ID == "f0-up":
+			base = &obs[i]
+		case strings.HasPrefix(obs[i].ID, "fb-") && strings.HasSuffix(obs[i].ID, "-up"):
+			stageUp[strings.TrimSuffix(strings.TrimPrefix(obs[i].ID, "fb-"), "-up")] = &obs[i]
+		}
+	}
+	if base == nil {
+		return ""
+	}
+	works, known := l97FreshWorks(*base)
+	if !known {
+		return ""
+	}
+	if works {
+		return "On a first install, with port49d up, break-glass logs in on the console before the paste."
+	}
+	words := map[string]string{"Fs1": "the login list", "Fs2": "the exec and command lists",
+		"Fs3": "the `line con 0` block's login line", "Fs4": "the `line con 0` block", "Fs5": "`aaa authorization console`"}
+	for _, st := range l97FreshStages {
+		if o := stageUp[st]; o != nil && o.Session {
+			return "On a first install, break-glass cannot log in on the console while port49d is up until " + words[st] + " is in, the same as before the paste."
+		}
+	}
+	return "On a first install, break-glass cannot log in on the console while port49d is up at any stage of the paste."
 }
 
 // l97IsFreshCell is true for the fresh-device cells: f0-<state> (the device before the paste), fb-<stage>-<state>
