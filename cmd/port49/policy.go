@@ -872,18 +872,16 @@ func policyReplay(args []string, stdout, stderr io.Writer) int {
 		errOut.learn(p)
 		src = blobSource(p)
 	}
-	in := io.Reader(os.Stdin)
-	if name := fs.Arg(0); name != "-" {
-		f, err := os.Open(name)
-		if err != nil {
-			fmt.Fprintln(stderr, "port49 policy replay:", err)
-			return 1
-		}
-		defer f.Close()
-		in = f
-	}
-	results, err := replay.ReplayWith(in, *only, src)
+	in, closeLog, err := openLog(fs.Arg(0))
 	if err != nil {
+		fmt.Fprintln(stderr, "port49 policy replay:", err)
+		return 1
+	}
+	defer closeLog()
+	results, err := replay.ReplayWith(in, *only, src)
+	if errors.Is(err, replay.ErrNoRecords) {
+		sayNoRecords(stderr, fs.Name(), fs.Arg(0))
+	} else if err != nil {
 		fmt.Fprintln(stderr, "port49 policy replay:", err)
 		return 1
 	}

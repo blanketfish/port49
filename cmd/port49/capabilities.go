@@ -6,7 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -51,7 +51,7 @@ func devicesCapabilities(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(p)
 	errOut.learn(p)
-	recs, unread, err := readLogs(fs.Args())
+	recs, unread, err := readLogs(fs.Name(), fs.Args(), stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 devices capabilities:", err)
 		return 1
@@ -170,27 +170,31 @@ func streamHealth(rep capability.Report, unread int) string {
 // readLogs reads decision-log files, `-` for stdin, one JSON record a line.
 // A line that does not read as a record is counted, never quoted, and so is
 // one past maxLogLine: a huge line is not a reason to fail the report with
-// the exit code that pages on a finding.
-func readLogs(names []string) (recs []decision.Record, unread int, err error) {
+// the exit code that pages on a finding. A compressed log is an error
+// (openLog), and one with no record is named on stderr as command's.
+func readLogs(command string, names []string, stderr io.Writer) (recs []decision.Record, unread int, err error) {
+	var none []string
 	for _, name := range names {
+		before := len(recs)
 		if err := readLog(name, &recs, &unread); err != nil {
 			return nil, 0, err
 		}
+		if !slices.ContainsFunc(recs[before:], func(r decision.Record) bool { return r.Event != "" }) {
+			none = append(none, name)
+		}
+	}
+	for _, name := range none {
+		sayNoRecords(stderr, command, name)
 	}
 	return recs, unread, nil
 }
 
 func readLog(name string, recs *[]decision.Record, unread *int) error {
-	in := io.Reader(os.Stdin)
-	if name != "-" {
-		f, err := os.Open(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		in = f
+	rd, closeLog, err := openLog(name)
+	if err != nil {
+		return err
 	}
-	rd := bufio.NewReaderSize(in, 64*1024)
+	defer closeLog()
 	for {
 		line, long, err := nextLine(rd, maxLogLine)
 		if long {

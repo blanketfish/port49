@@ -75,7 +75,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 			"its keys in port49d.yaml, and keys status reads only a policy's")
 		return 1
 	}
-	recs, unread, err := readLogs(fs.Args())
+	recs, unread, err := readLogs(fs.Name(), fs.Args(), stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 keys status:", err)
 		return 1
