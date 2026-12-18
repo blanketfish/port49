@@ -6902,9 +6902,9 @@ root included, it changes nothing and refuses with one line naming `sudo -u <own
 (`port49-broker revoke --offline` writes through etcd and has no such file.) Live revocation goes
 through the API (§5.1.6).
 
-**`admin_socket`**, in port49d.yaml or port49-broker.yaml, is refused at load: `admin_socket was
-removed: admin operations go over the broker API with a security key press (spec §5.1.6); delete
-the key`. The rule "etcd requires admin_socket" is deleted. Where a policy subject holds an
+**`admin_socket`**, in port49d.yaml or port49-broker.yaml, is refused at load: ``admin_socket was
+removed: admin commands such as `port49 revoke` now go to the broker and need a security key press;
+delete the line`` (§5.1.6). The rule "etcd requires admin_socket" is deleted. Where a policy subject holds an
 admin-level right and no `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`
 is loaded, port49-broker says, at start and at every reload: `port49-broker: no attestation roots
 are loaded, so every admin operation will be refused until they are. Set
