@@ -139,7 +139,11 @@ for each source. Every key is in the [service reference](../reference/config/por
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map`. The built-in tenant can't be read yet: copy it to a custom field. | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
-| TLS instead of a shared key | Not possible yet for a synced device ([#141](https://github.com/blanketfish/port49/issues/141)) | No |
+| TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](#synced-transport)) | No, or one text field if you move over gradually |
+
+!!! warning "Nautobot 2.x and 3.x: two locations with the same name are one `site`"
+    If two sites each have a location named "Room 1", devices in both get `site: Room 1`. A scope for that `site` then
+    gives access to both rooms. Give each such location its own name, or set `site` from a custom field.
 
 **Check these first.** Each device needs a name without spaces, a platform and a primary IP.
 
