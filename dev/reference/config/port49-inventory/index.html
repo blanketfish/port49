@@ -3808,7 +3808,7 @@ a list.</p>
 <tr>
 <td><a id="syncers"></a><code>syncers</code></td>
 <td>list of string</td>
-<td>Identities that may read the bundle and start a sync (<code>POST /v1/sync</code>). Same form as <code>readers</code>.</td>
+<td>Identities that may read the bundle, start a sync (<code>POST /v1/sync</code>), and <a href="../../../admin/inventory/#held-changes">allow a held change</a> of a device's key or transport. Check which automation accounts are in the list. Same form as <code>readers</code>.</td>
 </tr>
 <tr>
 <td><a id="signing_key_file"></a><code>signing_key_file</code></td>
@@ -3861,6 +3861,11 @@ a list.</p>
 <td><a id="safety-max_removed_percent"></a><code>safety.max_removed_percent</code></td>
 <td>integer</td>
 <td>The largest share of one source's devices, in percent (<code>0</code> to <code>100</code>), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default <code>10</code>; <code>100</code> turns the limit off. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own.</td>
+</tr>
+<tr>
+<td><a id="safety-max_connection_changes"></a><code>safety.max_connection_changes</code></td>
+<td>integer</td>
+<td>How many devices may get another shared key, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone <a href="../../../admin/inventory/#held-changes">allows or undoes the change</a>. Default <code>3</code>; <code>0</code> holds every change.</td>
 </tr>
 </tbody>
 </table>

@@ -5827,7 +5827,8 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <p>Exit codes: 0 nothing needs a test or a fix; 1 something does, or a file does not load; 2 the flags are wrong.</p>
 <h3 id="port49-inventory-diff">port49 inventory diff<a class="headerlink" href="#port49-inventory-diff" title="Permanent link">&para;</a></h3>
 <p>Show what a new inventory changes, and whether port49d would accept it.</p>
-<div class="highlight"><pre><span></span><code>port49 inventory diff --policy FILE [--new-policy FILE] [--max-removed-percent N | --config PORT49D_YAML]
+<div class="highlight"><pre><span></span><code>port49 inventory diff --policy FILE [--new-policy FILE]
+                      [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
                       OLD_INVENTORY NEW_INVENTORY
 port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
 </code></pre></div>
@@ -5854,7 +5855,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--config</code></td>
 <td><code>PORT49D_YAML</code></td>
-<td>Read that percent from this port49d.yaml instead. No secret is read.</td>
+<td>Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.</td>
 </tr>
 <tr>
 <td><code>--from</code></td>
@@ -5865,6 +5866,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td><code>--key</code></td>
 <td><code>FILE</code></td>
 <td>The private key of --cert, a PEM file. It is refused if every user on this computer can read it.</td>
+</tr>
+<tr>
+<td><code>--max-connection-changes</code></td>
+<td><code>N</code></td>
+<td>Refuse a new inventory that gives more than this many devices another shared key or transport. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3.</td>
 </tr>
 <tr>
 <td><code>--max-removed-percent</code></td>
@@ -5893,9 +5899,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </code></pre></div>
 <h3 id="port49-inventory-sync">port49 inventory sync<a class="headerlink" href="#port49-inventory-sync" title="Permanent link">&para;</a></h3>
 <p>Make the inventory service read its sources now.</p>
-<div class="highlight"><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out]
+<div class="highlight"><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
+  [--dry-run | --allow-changes ID [--device NAME]...]
 </code></pre></div>
 <p>It waits up to 6 minutes. The service must list your certificate's name under syncers.</p>
+<p>If many devices would get another shared key or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.</p>
 <table>
 <thead>
 <tr>
@@ -5906,6 +5914,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </thead>
 <tbody>
 <tr>
+<td><code>--allow-changes</code></td>
+<td><code>ID</code></td>
+<td>The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match.</td>
+</tr>
+<tr>
 <td><code>--ca</code></td>
 <td><code>FILE</code></td>
 <td>A PEM file with the CA that issued the service's certificate. Needed even for a public CA.</td>
@@ -5914,6 +5927,21 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td><code>--cert</code></td>
 <td><code>FILE</code></td>
 <td>Your client certificate, a PEM file. The service must list its name: under syncers for <a href="./#port49-inventory-sync"><code>port49 inventory sync</code></a>, under readers or syncers for the other commands.</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td><code>NAME</code></td>
+<td>With --allow-changes: let through only this device's change. Give the flag again for each further device.</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>nothing</td>
+<td>Publish nothing. Show what a sync would change, and which new shared keys and transports it would hold back.</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>Print the service's whole answer as JSON. <code>allow_id</code> in it is the ID for --allow-changes.</td>
 </tr>
 <tr>
 <td><code>--key</code></td>
@@ -5936,7 +5964,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>https://port49-inventory.example.com:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--ca<span class="w"> </span>ca.pem<span class="w"> </span>--cert<span class="w"> </span>alice.pem<span class="w"> </span>--key<span class="w"> </span>alice-key.pem
 </code></pre></div>
-<p>Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer; 2 the flags are wrong.</p>
+<p>Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong.</p>
 <h3 id="port49-inventory-export">port49 inventory export<a class="headerlink" href="#port49-inventory-export" title="Permanent link">&para;</a></h3>
 <p>Save what the inventory service publishes as an inventory file.</p>
 <div class="highlight"><pre><span></span><code>port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE

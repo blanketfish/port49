@@ -4019,8 +4019,9 @@ a certificate for <code>leaf-01.example.com</code> needs <code>dns_suffixes: [ex
 therefore stop its logins until it has a new certificate.</p>
 </div>
 <p>Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
-A sync that flips a device from <code>tls</code> to <code>tcp</code> is recorded <code>transport_changed</code>; port49 does not block it
-(<a href="../../reference/alerts/#port49_inventory_transport_changed">alert</a>).</p>
+A sync that flips a device from <code>tls</code> to <code>tcp</code> is recorded <code>transport_changed</code>
+(<a href="../../reference/alerts/#port49_inventory_transport_changed">alert</a>). port49 does not block it for up to 3 devices in an hour.
+port49-inventory <a href="../../admin/inventory/#held-changes">holds</a> a larger change until someone allows it.</p>
 <p>What the <a href="../../reference/lab-register/#l73">L73</a> runs saw:</p>
 <table>
 <thead>

@@ -5189,6 +5189,13 @@
 <td></td>
 </tr>
 <tr>
+<td><code>port49_inventory_devices_held</code></td>
+<td>gauge</td>
+<td></td>
+<td>Devices whose new shared key or transport the service holds back until someone allows or undoes the change. They keep working as before.</td>
+<td><a href="../alerts/#port49_inventory_changes_held">port49_inventory_changes_held</a></td>
+</tr>
+<tr>
 <td><code>port49_inventory_devices_left_out</code></td>
 <td>gauge</td>
 <td></td>
@@ -5214,7 +5221,7 @@
 <td>gauge</td>
 <td></td>
 <td>1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing.</td>
-<td></td>
+<td><a href="../alerts/#port49_inventory_file_refused">port49_inventory_file_refused</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_generic_platform_devices</code></td>
