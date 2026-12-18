@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -126,12 +127,28 @@ type fakeProduct struct {
 	asView  int
 	admin   string         // when set, every token but this one and issue gets 401
 	limits  map[string]any // the last body sent to each permission
+	uwsgi   bool           // drop a request whose headers pass 4096 bytes, as Nautobot's own uwsgi.ini does
+}
+
+// dropped closes the connection without an answer when uWSGI would: its block holds the query twice.
+func (f *fakeProduct) dropped(w http.ResponseWriter, req *http.Request) bool {
+	if !f.uwsgi || len(req.RequestURI)+len(req.URL.RawQuery)+400 <= 4096 {
+		return false
+	}
+	conn, _, err := w.(http.Hijacker).Hijack()
+	if err == nil {
+		conn.Close()
+	}
+	return true
 }
 
 func (f *fakeProduct) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	raw, _ := io.ReadAll(req.Body)
+	if f.dropped(w, req) {
+		return
+	}
 	_, token, _ := strings.Cut(req.Header.Get("Authorization"), " ")
 	f.secrets[token] = true
 	view := token == f.issue
@@ -290,7 +307,8 @@ func TestALimitsSessionPutsEachPermissionBack(t *testing.T) {
 	for kind, like := range kinds {
 		t.Run(kind, func(t *testing.T) {
 			view, admin := secretHex(t), secretHex(t)
-			fake := &fakeProduct{issue: view, admin: admin, secrets: map[string]bool{}, limits: map[string]any{}}
+			fake := &fakeProduct{issue: view, admin: admin, secrets: map[string]bool{}, limits: map[string]any{},
+				uwsgi: like.product == "nautobot"}
 			srv := httptest.NewServer(fake)
 			defer srv.Close()
 			u, _ := url.Parse(srv.URL)
@@ -336,11 +354,36 @@ func TestALimitsSessionPutsEachPermissionBack(t *testing.T) {
 				t.Errorf("%d cases, want %d", len(got.Cases), want)
 			}
 			for _, a := range got.Cases[0].Answers {
+				if dropped := fake.uwsgi && a.Read == "rest_fifty_ids"; dropped != (a.Status == 0) ||
+					dropped && !strings.Contains(string(a.Body), "no answer: EOF") {
+					t.Errorf("%s: status %d, %s", a.Read, a.Status, a.Body)
+				}
 				if len(a.Body) == 0 {
 					t.Errorf("%s: the answer with every permission is not recorded in full", a.Read)
 				}
 			}
 		})
+	}
+}
+
+// A request with no answer ends the run with its step, method and path, and no credential.
+func TestARequestWithNoAnswerIsNamed(t *testing.T) {
+	const child = "SOT_RECORD_TEST_DROP"
+	if base := os.Getenv(child); base != "" {
+		r := &recorder{base: base, token: "lab-secret-value", scheme: "Token", client: http.DefaultClient, secrets: []string{"lab-secret-value"}}
+		r.call("a step", "GET", "/api/dcim/devices/?name=lab-secret-value", nil)
+		return
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, _ := w.(http.Hijacker).Hijack()
+		conn.Close()
+	}))
+	defer srv.Close()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestARequestWithNoAnswerIsNamed$")
+	cmd.Env = append(os.Environ(), child+"="+srv.URL)
+	out, err := cmd.CombinedOutput()
+	if err == nil || string(out) != "sot-record: STOPPED: a step: GET /api/dcim/devices/?name=<redacted>: no answer: EOF\n" {
+		t.Errorf("%v: %q", err, out)
 	}
 }
 

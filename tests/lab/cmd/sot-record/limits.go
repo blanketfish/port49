@@ -81,15 +81,16 @@ func limitCases(kind string) []limit {
 
 // countFilters are the ways to ask for the devices with a field empty, or with a tag or a status. Which
 // of them a release takes, and what it does with one it doesn't know, is what is recorded. Two filters
-// at once show whether it applies both: pdu-01 is active, has no tag and is the one without a platform,
-// so a combination with platform gives 0, and only leaf-02 has both tags.
+// at once show whether it applies both. pdu-01 is the one without a platform. It is active and has no tag
+// and no address, so an empty platform with active gives 1, and with port49, planned or an address 0.
+// Only leaf-02 has both tags.
 func countFilters(kind string) []string {
 	if kind == "netbox" {
 		return []string{"platform_id=null", "tenant_id=null", "primary_ip4_id=null", "primary_ip6_id=null",
 			"primary_ip4=null", "primary_ip6=null", "primary_ip4_id__n=null", "primary_ip6_id__n=null", "has_primary_ip=false",
 			"interfaces=false", "status=active", "tag=port49", "tag=port49_no_such_tag", "status=active&tag=port49", "port49_no_such_filter=1",
 			"tag=port49&platform_id=null", "status=planned&platform_id=null", "status=active&platform_id=null",
-			"tag=port49&tag=edge", "status=active&status=planned"}
+			"tag=port49&tag=edge", "status=active&status=planned", "has_primary_ip=true&platform_id=null"}
 	}
 	status, planned, tag := "Active", "Planned", "tags"
 	if kind == "nautobot1" {
@@ -102,7 +103,8 @@ func countFilters(kind string) []string {
 		tag + "=port49&platform__isnull=true", tag + "=port49&platform=null",
 		"status=" + planned + "&platform__isnull=true", "status=" + planned + "&platform=null",
 		"status=" + status + "&platform__isnull=true", "status=" + status + "&platform=null",
-		tag + "=port49&" + tag + "=edge", "status=" + status + "&status=" + planned}
+		tag + "=port49&" + tag + "=edge", "status=" + status + "&status=" + planned,
+		"has_primary_ip=true&platform__isnull=true", "has_primary_ip=true&platform=null"}
 }
 
 // vmCounts are the same questions about virtual machines, whose site, role and cluster may be empty too,
@@ -177,15 +179,19 @@ func limitsSeed(kind string, base []step) []step {
 // limitsPaths are the REST reads: the device list, two devices by id in one request, one interface and
 // one address, a count for each filter, and a location by its id.
 func limitsPaths(kind string) []read {
-	var gone strings.Builder
-	for i := range 48 {
-		gone.WriteString("&id=" + goneID(kind, i))
+	ids := func(n int) string {
+		path := "/api/dcim/devices/?id=@device.id&id=@device_2.id"
+		for i := range n - 2 {
+			path += "&id=" + goneID(kind, i)
+		}
+		return path + "&limit=50"
 	}
 	out := []read{
 		{name: "rest_devices", path: "/api/dcim/devices/?limit=50"},
 		{name: "rest_two_devices", path: "/api/dcim/devices/?id=@device.id&id=@device_2.id&limit=50"},
 		{name: "rest_one_device_gone", path: "/api/dcim/devices/?id=@device.id&id=" + goneID(kind, 0) + "&limit=50"},
-		{name: "rest_fifty_ids", path: "/api/dcim/devices/?id=@device.id&id=@device_2.id" + gone.String() + "&limit=50"},
+		{name: "rest_twenty_ids", path: ids(20)},
+		{name: fiftyIDs, path: ids(50)},
 		{name: "rest_interfaces", path: "/api/dcim/interfaces/?limit=1"},
 		{name: "rest_vm_interfaces", path: "/api/virtualization/interfaces/?limit=1"},
 		{name: "rest_addresses", path: "/api/ipam/ip-addresses/?limit=1"},
@@ -204,6 +210,10 @@ func limitsPaths(kind string) []read {
 	}
 	return out
 }
+
+// fiftyIDs is a read that Nautobot may drop without an answer: its uwsgi.ini allows 4096 bytes for the
+// headers and the URL, whose query counts twice, and an id is 36 characters.
+const fiftyIDs = "rest_fifty_ids"
 
 // goneID is the id of no object.
 func goneID(kind string, i int) string {
@@ -280,7 +290,9 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 			x, _ := r.callAs(rd.name, "POST", gqlPath, map[string]any{"query": rd.query}, auth, nil)
 			return x
 		}
+		r.mayDrop = rd.name == fiftyIDs
 		x, _ := r.callAs(rd.name, "GET", rd.path, nil, auth, nil)
+		r.mayDrop = false
 		return x
 	}
 
@@ -339,7 +351,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	all := measure("every permission", nil)
 	for _, a := range all.Answers {
 		every[a.Read] = a.Body
-		if !strings.HasPrefix(a.Read, countRead) && (a.Status != 200 || a.Count == 0 && !strings.HasSuffix(a.Read, "_by_id")) {
+		if !strings.HasPrefix(a.Read, countRead) && a.Read != fiftyIDs && (a.Status != 200 || a.Count == 0 && !strings.HasSuffix(a.Read, "_by_id")) {
 			problems = append(problems, fmt.Sprintf("with every permission %s answered %d with %d object(s)", a.Read, a.Status, a.Count))
 		}
 	}

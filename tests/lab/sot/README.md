@@ -96,11 +96,14 @@ tests/lab/sot/run.sh nautobot-3 limits
 
 | file in `limits/<stack>/` | what |
 |---|---|
-| `limits.json` | the device list over GraphQL and REST, one device by id, several ids in one request and one that is gone, one interface and one address, and the count of devices with a field empty (`count <filter>`), read with a token that can't write. Each case changes its permissions one way: without interfaces or addresses, with a permission limited to some objects or to none, with devices alone, with two missing at once on NetBox, and with no permission. An answer that is the same as with every permission is marked so, without its body |
+| `limits.json` | the device list over GraphQL and REST, one device by id, 2, 20 and 50 ids in one request and one that is gone, one interface and one address, and the count of devices with a field empty (`count <filter>`), read with a token that can't write. Each case changes its permissions one way: without interfaces or addresses, with a permission limited to some objects or to none, with devices alone, with two missing at once on NetBox, and with no permission. An answer that is the same as with every permission is marked so, without its body |
 | `vm-counts.json` | the count of virtual machines, and on Nautobot of clusters, with a field empty, as the superuser |
 | `wrong-token.json` | the reads of `limits.json`, without the counts, with a token the product doesn't know. NetBox 4 is asked with both kinds of token |
 | `seed.json` | the objects: those of the fields session without the 120 virtual machines, a second platform and tag on leaf-02, an IPv6 address on leaf-01, and on Nautobot leaf-03, whose platform has no `network_driver` |
 | `look-at.json` | as in the fields session |
+
+Nautobot may drop the request with 50 ids without an answer, because its URL is too long. That is recorded as
+status 0 and `no answer`. Any other request without an answer ends the run, and `run.sh` prints its step, method and path.
 
 The exit codes are the same too, and the recordings of the fields session are not touched.
 

@@ -12,6 +12,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -33,6 +34,7 @@ type recorder struct {
 	ids                               map[string]any
 	secrets                           []string
 	hosts                             []string // -url's and -proxy's host:port, the only hosts callURL dials
+	mayDrop                           bool     // the next call may get no answer, which is recorded and ends nothing
 }
 
 // exchange is one recorded call: what was asked, and everything the server
@@ -71,7 +73,18 @@ func (r *recorder) callAs(step, method, path string, body any, auth string, lear
 	req.Header.Set("Accept", "application/json")
 	resp, err := r.client.Do(req)
 	if err != nil {
-		fail("%s: %v", step, err)
+		// The error's own text has the whole URL before the cause.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		why := string(r.redact([]byte("no answer: " + err.Error())))
+		shown := string(r.redact([]byte(path)))
+		if !r.mayDrop {
+			fail("%s: %s %s: %s", step, method, shown, why)
+		}
+		body, _ := json.Marshal(why)
+		return exchange{Step: step, Method: method, Path: shown, Headers: map[string]string{}, Body: body}, nil
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
@@ -269,7 +282,7 @@ func (r *recorder) write(name string, v any) {
 }
 
 func fail(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "sot-record: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "sot-record: STOPPED: "+format+"\n", args...)
 	os.Exit(1)
 }
 

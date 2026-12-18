@@ -219,6 +219,15 @@ timeout "$limit" "$bin" -product "$product" -url "http://127.0.0.1:$port" -out "
 	-webhook-listen "$gw:18999" -auth-scheme "$scheme" "${flags[@]}" >>"$log" 2>&1 || rc=$?
 echo "run.sh: recorder exit $rc at $(date -u +%FT%TZ)" | tee -a "$log"
 grep -E '^sot-record: ((netbox|nautobot) at |LOOK AT: )' "$log" || true
+if [ "$rc" != 0 ]; then
+	# Why it stopped, and the last step before that. The recorder redacts both, and a line that holds a
+	# value of this run is left out all the same.
+	(umask 077; cut -d= -f2- "$envf" | grep . >"$tmp/values")
+	[ "$rc" = 124 ] && echo "run.sh: the recorder did not finish in $limit seconds"
+	grep -E '^(sot-record: |panic: )' "$log" | grep -vFf "$tmp/values" >"$tmp/said" || true
+	grep -vE '^(sot-record: STOPPED: |panic: )' "$tmp/said" | tail -1 | sed 's/^sot-record: /run.sh: the last step was: /' || true
+	grep -E '^(sot-record: STOPPED: |panic: )' "$tmp/said" || echo "run.sh: the recorder gave no reason; see $log"
+fi
 if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$rc" = 0 ]; then
 	# The recorder redacts; this checks it, by count alone. The patterns are in a
 	# 0600 file, and no match is printed.
