@@ -133,7 +133,13 @@ func (s *smoke) cellPolicyEdit(t *testing.T) {
 		t.Logf("%s in every pod %s after helm upgrade returned", what, time.Since(start).Round(time.Second))
 	}
 	original := readFile(t, s.policy)
-	t.Cleanup(func() { writeFile(t, s.policy, original) })
+	done := false
+	defer func() { // a cell that fails halfway leaves no refused policy for the cells after it
+		writeFile(t, s.policy, original)
+		if !done {
+			s.install()
+		}
+	}()
 	upgrade := func(policy string) {
 		t.Helper()
 		writeFile(t, s.policy, policy)
@@ -189,6 +195,7 @@ func (s *smoke) cellPolicyEdit(t *testing.T) {
 	everyPod("the first policy is in force again", func(p, _ string) bool {
 		return shapetest.Gauge(t, metrics[p], "port49_policy_file_refused") == 0
 	})
+	done = true
 	if after := identity(); after != before {
 		t.Errorf("a policy edit restarted or replaced a pod:\n%s\nthen\n%s", before, after)
 	}

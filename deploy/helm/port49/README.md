@@ -366,11 +366,11 @@ pod's log:
 ```sh
 sha256sum policy.yaml
 for pod in port49-port49d-0 port49-port49d-1 port49-broker-0 port49-broker-1; do
-  kubectl -n port49 logs "$pod" | grep -E 'policy (and inventory )?reload' | tail -n 1
+  kubectl -n port49 logs "$pod" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
 done
 ```
 
-`reloaded` with that hash means that it is. `refused` gives the reason. A pod that started after the edit has no such line,
+`reloaded` or `in force again` with that hash means that it is. `refused` gives the reason. A pod that started after the edit has no such line,
 because it read the file at its start. After a refusal, the policy before it stays in force, logins go on, and the alert
 [port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused) fires after
 5 minutes. For an inventory, look for `inventory reload` instead. The metric `port49_inventory_file_refused` is 1 while port49
@@ -384,7 +384,7 @@ with the one before, so it can lock out every device that the file leaves out.
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
 
-A change of the policy and of the config in one upgrade is a restart, so do the policy first and the config after it.
+A change of the policy and of the config in one upgrade is a restart, so do the policy first, and the config once the new policy is in force.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
