@@ -113,6 +113,12 @@ at its defaults ([NetBox](https://github.com/blanketfish/port49/blob/main/tests/
 [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md)). When a webhook is lost,
 a newly racked device cannot be admitted for up to one `interval`.
 
+**If one of several sources fails,** port49 keeps the devices it last read from that source and goes on updating from the
+others. After a restart of port49-inventory, it doesn't know the failing source's devices until it has read that source
+once. Until then it publishes no change from any source, because leaving those devices out would remove them. Logins go
+on in both cases, and
+[port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing) stays at 1.
+
 ### Devices port49 can't serve {#left-out-devices}
 
 port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't

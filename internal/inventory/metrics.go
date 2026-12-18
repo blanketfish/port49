@@ -11,12 +11,14 @@ type Metrics struct {
 	// Syncs counts syncs by trigger (startup, schedule, api, signal,
 	// webhook) and outcome (published, unchanged, refused, failed).
 	Syncs *prometheus.CounterVec
-	// SyncRefused is 1 while the last sync was refused — over a bound,
+	// SyncRefused is 1 while the last sync that read its sources was refused — over a bound,
 	// empty, admitting none, a device in two sources — and the bundle
 	// published is older than the sources: the alarm for a mistyped filter.
 	SyncRefused prometheus.Gauge
-	// SyncFailing is 1 while the last sync failed: a source, the policy
-	// file or the state directory did not answer.
+	// SyncFailing is 1 while any source's last fetch failed, or the last
+	// sync failed for the policy file or the state directory. It has no
+	// source label: the last two are no source's, the log names each
+	// source, and SourceErrors counts by source.
 	SyncFailing  prometheus.Gauge
 	SourceErrors *prometheus.CounterVec
 	// LeftOut is how many devices the last sync left out for a name or text
@@ -59,9 +61,9 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Syncs: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_syncs_total",
 			Help: "Syncs, by trigger and outcome."}, []string{"trigger", "outcome"}),
 		SyncRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_sync_refused",
-			Help: "1 while the last sync was refused, so the service still publishes an older inventory."}),
+			Help: "1 while the last sync that could read its sources was refused, so the service still publishes an older inventory."}),
 		SyncFailing: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_sync_failing",
-			Help: "1 while the last sync failed: a source, the policy file or the state directory did not answer."}),
+			Help: "1 while any source's last read failed, or the policy file or the state directory did not work at the last sync."}),
 		SourceErrors: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_source_errors_total",
 			Help: "Failed fetches from an inventory source, by source."}, []string{"source"}),
 		LeftOut: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_left_out",

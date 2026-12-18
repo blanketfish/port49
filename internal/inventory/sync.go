@@ -53,6 +53,8 @@ type Result struct {
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
 	Reason  string            `json:"reason,omitempty"`
+	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
+	source string
 }
 
 // QuarantinedDevice is a device the service's policy quarantines in the
@@ -111,8 +113,11 @@ type Syncer struct {
 
 	mu      sync.Mutex
 	current atomic.Pointer[Published]
-	// said is the last refusal or failure said, so each is said once.
+	// said is the last refusal, or failure that is no source's, said, so each is said once.
 	said string
+	// failing is each source whose last fetch failed, and why, as last said: another source that works must not
+	// clear the gauge or hide the line.
+	failing map[string]string
 	// mirrorMu guards the mirror's bookkeeping, never a read or write of it:
 	// mirrorOut is closed when the read or write last started returns, nil
 	// once it has, and mirrorAbandoned is set once it passed its deadline;
@@ -473,8 +478,10 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string) 
 		}
 	}
 	s.Metrics.Syncs.WithLabelValues(trigger, res.Outcome).Inc()
-	s.Metrics.SyncRefused.Set(b2f(res.Outcome == OutcomeRefused))
-	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed))
+	if res.Outcome != OutcomeFailed { // which judged nothing, so an earlier refusal stands
+		s.Metrics.SyncRefused.Set(b2f(res.Outcome == OutcomeRefused))
+	}
+	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed || len(s.failing) > 0))
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.Metrics.LastGood.Set(float64(s.Now().Unix()))
 	}
@@ -518,8 +525,14 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string) Result {
 				if caller.Err() == nil {
 					s.Metrics.SourceErrors.WithLabelValues(src.Name()).Inc()
 				}
-				return held(Result{Outcome: OutcomeFailed, Reason: "source " + src.Name() + ": " + oneLine(err)})
+				reason := "source " + src.Name() + ": " + oneLine(err)
+				if !cached && len(s.Sources) > 1 {
+					// Published without it, its devices would be removed.
+					reason += ". It has not been read since the service started, so changes from the other sources wait for it too"
+				}
+				return held(Result{Outcome: OutcomeFailed, Reason: reason, source: src.Name()})
 			}
+			s.worked(src.Name())
 			// Kept only once fetched whole: a failed fetch leaves the last one.
 			s.fetched[src.Name()] = got
 		}
@@ -805,6 +818,20 @@ func quarantinedIn(next *policy.Policy, now time.Time) []QuarantinedDevice {
 	return out
 }
 
+// worked forgets that source name failed, and says so while another still does. The last one to work is said by say.
+// Called under mu.
+func (s *Syncer) worked(name string) {
+	if _, failed := s.failing[name]; !failed {
+		return
+	}
+	delete(s.failing, name)
+	if len(s.failing) > 0 {
+		fmt.Fprintf(s.Log, "port49-inventory: source %s can be read again\n", name)
+		return
+	}
+	s.said = "source" // so that the next unchanged sync says that it ends a failure
+}
+
 // say writes what a sync did: a publication in full, a refusal or failure
 // once per distinct reason, and an unchanged sync only when it ends one.
 func (s *Syncer) say(trigger string, res Result) {
@@ -830,16 +857,32 @@ func (s *Syncer) say(trigger string, res Result) {
 	case OutcomeUnchanged:
 		if s.said != "" {
 			s.said = ""
-			fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the sources and the policy are as bundle %d has them "+
-				"again\n", trigger, res.Sequence)
+			if bad := slices.Sorted(maps.Keys(s.failing)); len(bad) > 0 {
+				fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the policy and the other sources are as bundle %d has "+
+					"them again, but the last read of %s failed\n", trigger, res.Sequence, strings.Join(bad, ", "))
+			} else {
+				fmt.Fprintf(s.Log, "port49-inventory: sync (%s): the sources and the policy are as bundle %d has them "+
+					"again\n", trigger, res.Sequence)
+			}
 		}
 		// A device left out that leaves the bundle as it was is said too,
 		// once: the gauge alone would not name it.
 		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	default:
-		if key := res.Outcome + "\x00" + res.Reason; key != s.said {
-			s.said = key
+		key, last := res.Outcome+"\x00"+res.Reason, s.said
+		if res.source != "" {
+			key, last = res.Reason, s.failing[res.source]
+		}
+		if key != last {
+			if res.source == "" {
+				s.said = key
+			} else {
+				if s.failing == nil {
+					s.failing = map[string]string{}
+				}
+				s.failing[res.source] = key
+			}
 			still := "no bundle is published yet"
 			if res.Sequence > 0 {
 				still = fmt.Sprintf("still publishing bundle %d", res.Sequence)

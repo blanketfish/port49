@@ -1089,7 +1089,7 @@ increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new or changed devices are not picked up. The inventory service's log names what failed.
+The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed.
 
 ```promql
 port49_inventory_sync_failing == 1
