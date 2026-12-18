@@ -60,12 +60,48 @@ type Profile struct {
 	customFields field
 	fields       map[string]field
 	defaultMap   map[string]string
+	// hides is what a token without the permission gets no value for, and no
+	// error, over the API (L99); nil on a release that hides nothing.
+	hides []related
+	// idsPerRequest is how many ?id= one REST request may carry.
+	idsPerRequest int
+	// tagFilter is REST's filter by tag.
+	tagFilter string
+}
+
+// related is one object a device names and a token may be forbidden to view: its key in a device over GraphQL and
+// REST, the key that REST's depth=1 leaves out of a hidden one, and the permission it needs.
+type related struct {
+	key, value string
+	// label is what a line calls it.
+	label, permission string
+	// empty is REST's filter for the devices that have none, "" where every device must have one.
+	empty string
 }
 
 var netboxFields = map[string]field{
 	"site.slug":     both("site", "slug"),
 	"role.slug":     both("role", "slug"),
 	"platform.slug": both("platform", "slug"),
+}
+
+// netboxHides is L99's, on 3.7.8 and 4.7.1; the filters are limits/netbox-4's.
+var netboxHides = []related{
+	{key: "platform", value: "slug", label: "platform", permission: "dcim.platform", empty: "platform_id=null"},
+	{key: "role", value: "slug", label: "role", permission: "dcim.devicerole"},
+	{key: "site", value: "slug", label: "site", permission: "dcim.site"},
+	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", empty: "primary_ip4_id=null"},
+	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", empty: "primary_ip6_id=null"},
+}
+
+// nautobotHides is L99's, on 2.4.43 and 3.2.6.
+var nautobotHides = []related{
+	{key: "platform", value: "name", label: "platform", permission: "dcim.platform", empty: "platform__isnull=true"},
+	{key: "role", value: "name", label: "role", permission: "extras.role"},
+	{key: "location", value: "name", label: "location", permission: "dcim.location"},
+	{key: "status", value: "name", label: "status", permission: "extras.status"},
+	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", empty: "primary_ip4__isnull=true"},
+	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", empty: "primary_ip6__isnull=true"},
 }
 
 var profiles = map[string]Profile{
@@ -76,13 +112,15 @@ var profiles = map[string]Profile{
 	NetBox37: {Name: NetBox37, Product: "netbox", graphqlPath: "/graphql/", list: "device_list", paging: pageNone,
 		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
 		customFields: both("custom_fields"), fields: netboxFields,
-		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"}},
+		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
+		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag"},
 	// L27, L30: NetBox 4.7.1 as 3.7.8, status "active" over GraphQL, paged
 	// by pagination: {offset, limit}.
 	NetBox4: {Name: NetBox4, Product: "netbox", graphqlPath: "/graphql/", list: "device_list", paging: pageNested,
 		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
 		customFields: both("custom_fields"), fields: netboxFields,
-		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"}},
+		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
+		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag"},
 	// L27, L30: Nautobot 1.6.32 takes device_role and site; network_driver
 	// over GraphQL only; _custom_field_data over GraphQL, custom_fields over
 	// REST; status {name} over GraphQL, {value, label} over REST.
@@ -107,7 +145,9 @@ var profiles = map[string]Profile{
 			"platform.name":           both("platform", "name"),
 			"platform.network_driver": both("platform", "network_driver"),
 		},
-		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name"}},
+		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name"},
+		// Nautobot's own uwsgi.ini takes 4096 bytes of URL and headers, the query counted twice, and an id is 36.
+		hides: nautobotHides, idsPerRequest: 20, tagFilter: "tags"},
 }
 
 // paths is the profile's vocabulary, sorted, for an error that names it.

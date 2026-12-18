@@ -74,6 +74,10 @@ type Server struct {
 	// proxy or a release that dropped the filter would. Not recorded: every
 	// L30 stack applied it.
 	IgnoreNameFilter bool
+	// View is what the token may not see, and what a device really lacks.
+	View View
+	// IPv6 is device i's primary_ip6 over GraphQL and REST, with its prefix length; absent is none.
+	IPv6 map[int]string
 
 	product, list, gqlPath string
 	status                 map[string]any
@@ -302,13 +306,21 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"detail": "Invalid token"})
 		return
 	}
+	if s.View.Before != nil {
+		s.View.Before(req)
+		s.mu.Lock()
+		devs = s.listLocked()
+		s.mu.Unlock()
+	}
 	list, offset := false, 0
 	switch {
+	case r.Method == http.MethodGet && s.View.Answer != nil && s.View.Answer(w, r):
+	case r.Method == http.MethodGet && s.counted(w, r, devs):
 	case r.Method == http.MethodGet && r.URL.Path == "/api/status/":
 		writeJSON(w, http.StatusOK, s.status)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/dcim/devices/":
 		s.rest(w, r, devs)
-		list = r.URL.Query().Get("limit") != "1" && !r.URL.Query().Has("name")
+		list = r.URL.Query().Get("limit") != "1" && !r.URL.Query().Has("name") && !r.URL.Query().Has("id")
 		offset, _ = strconv.Atoi(r.URL.Query().Get("offset"))
 	case r.Method == http.MethodPost && r.URL.Path == s.gqlPath:
 		list, offset = s.graphql(w, gql.Query, devs)
@@ -404,10 +416,15 @@ func (s *Server) rest(w http.ResponseWriter, r *http.Request, devs []dev) {
 	if name, ok := q["name"]; ok && !s.IgnoreNameFilter {
 		devs = s.named(devs, name[0])
 	}
+	devs, ok := s.filtered(devs, q)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"tag": []any{"Select a valid choice. That is not one of the available choices."}})
+		return
+	}
 	n := len(devs)
 	results := []any{}
 	for j := offset; j < n && j < offset+limit; j++ {
-		results = append(results, s.device(base, devs[j], "rest", shallow))
+		results = append(results, s.view(base, devs[j], "rest", shallow))
 	}
 	host := s.NextHost
 	if host == "" {
@@ -589,6 +606,8 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 	case s.GraphQL200Errors:
 		writeJSON(w, http.StatusOK, errorsOf(limitOffset...))
 		return false, 0
+	case s.one(w, query, sel, all):
+		return false, 0
 	case !isList || len(sel) != 1 || fields == nil:
 		// Not recorded: a query of anything but the device list.
 		writeJSON(w, http.StatusBadRequest, errorsOf("Cannot query field on type 'Query'."))
@@ -606,7 +625,7 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 		case shape == "name" && s.Stack != "netbox-4", shape == "exact" && s.Stack == "netbox-4":
 			named := []any{}
 			for _, d := range s.named(devs, name) {
-				named = append(named, project(s.device(s.gqlDev, d, "graphql", false), fields))
+				named = append(named, project(s.view(s.gqlDev, d, "graphql", false), fields))
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{s.list: named}})
 			return false, 0
@@ -679,9 +698,14 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 		writeJSON(w, http.StatusBadRequest, errorsOf("Not replayed: an argument shape the replay does not take."))
 		return false, 0
 	}
+	from := min(offset, len(devs))
+	if errs := s.nullErrors(devs[from:min(from+limit, len(devs))], fields, s.list); errs != nil {
+		writeJSON(w, http.StatusOK, errs)
+		return false, 0
+	}
 	page := []any{}
 	for j := offset; j < len(devs) && j < offset+limit; j++ {
-		page = append(page, project(s.device(s.gqlDev, devs[j], "graphql", false), fields))
+		page = append(page, project(s.view(s.gqlDev, devs[j], "graphql", false), fields))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{s.list: page}})
 	return true, offset
@@ -774,6 +798,9 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 	}
 	if api == "graphql" {
 		d["primary_ip6"] = nil
+	}
+	if a := s.IPv6[i]; a != "" {
+		d["primary_ip6"] = map[string]any{"id": ipID, "address": a, "display": a}
 	}
 	return d
 }

@@ -1527,6 +1527,34 @@ func TestARemovalIsConfirmedAgainstTheBundleInForce(t *testing.T) {
 	}
 }
 
+// publishedSource records the devices it is given before each Fetch.
+type publishedSource struct {
+	memSource
+	given [][]admission.Device
+}
+
+func (p *publishedSource) LastPublished(devices []admission.Device) {
+	p.given = append(p.given, devices)
+}
+
+// A source gets the devices the bundle in force holds from it, with their values, and none of another source's.
+func TestASourceIsGivenItsPublishedDevices(t *testing.T) {
+	rig := newSyncRig(t, syncPolicy, devices(3))
+	all := devices(3).Devices
+	a := &publishedSource{memSource: memSource{name: "a", inv: admission.Inventory{Devices: all[:2]}}}
+	b := &publishedSource{memSource: memSource{name: "b", inv: admission.Inventory{Devices: all[2:]}}}
+	rig.s.Sources = []Source{a, b}
+	for range 2 {
+		if res := rig.sync(t); res.Outcome == "refused" || res.Outcome == "failed" {
+			t.Fatalf("%+v", res)
+		}
+	}
+	if len(a.given) != 2 || len(a.given[0]) != 0 || len(a.given[1]) != 2 || a.given[1][0].Platform != all[0].Platform ||
+		len(b.given[1]) != 1 || b.given[1][0].Name != all[2].Name {
+		t.Fatalf("a got %+v\nb got %+v", a.given, b.given)
+	}
+}
+
 // baselineSource keeps its own baseline as sot.Source does: ConfirmAgainst
 // sets it, and a Fetch that returns replaces it with the names it read. Its
 // first Fetch after hold is set waits for release. seen is the baseline each

@@ -202,6 +202,24 @@ func onTLS(prev *Published) map[string]bool {
 	return names
 }
 
+// publishedFrom is the devices prev, the bundle in force, holds from source; none when there is no bundle.
+func publishedFrom(prev *Published, source string) []admission.Device {
+	if prev == nil {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, name := range prev.Doc.Sources[source] {
+		names[name] = true
+	}
+	var out []admission.Device
+	for _, d := range prev.Inv.Devices {
+		if names[d.Name] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // fetch is src.Fetch under ctx, the sync's bounded context, returning
 // within the bound and fetchGrace after it whatever src does (decision 31).
 // A source that has not returned by then is abandoned: the sync fails, the
@@ -248,6 +266,9 @@ func (s *Syncer) fetch(ctx, caller context.Context, src Source, prev *Published)
 	}
 	if k, ok := src.(TLSKeeper); ok {
 		k.WasOnTLS(onTLS(prev))
+	}
+	if k, ok := src.(PublishedKeeper); ok {
+		k.LastPublished(publishedFrom(prev, name))
 	}
 	ch, done := make(chan got, 1), make(chan struct{})
 	go func() {
