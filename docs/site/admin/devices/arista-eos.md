@@ -44,7 +44,7 @@ On a switch that doesn't use port49 yet:
 5. Log in over SSH as a port49 user, and save from there with `write memory`. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
 6. Decide whether you want [the console lines](#turn-on-the-console-lines). Without them, break-glass has no full access while port49d can't reach its store.
 
-On a switch that uses port49 already, paste with a port49 login that may configure it. A whole paste there wasn't measured. If you have no such login, follow [Locked out partway](#locked-out-partway).
+On a switch that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a switch that already had a finished file. If you have no such login, follow [Locked out partway](#locked-out-partway).
 
 ### Locked out partway
 

@@ -54,20 +54,26 @@ For IOS XE and EOS. On a device that doesn't use port49 yet:
 6. Log in over SSH as a port49 user, and save with `write memory`. On IOS XE break-glass can save too, but only on the
    console. Once port49 serves the device, it refuses break-glass's commands over SSH, also in the session you pasted in.
 
-On a device that uses port49 already, paste with a port49 login that may configure it. A whole paste there wasn't measured.
-If you have no such login, do the next steps.
+On a device that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was
+measured only after a paste that had broken off, not on a device that already had a finished file. If you have no such login,
+do the next steps.
 
 ### Locked out partway
 
 On EOS, if you have a port49 login that may configure the switch, use it first: log in over SSH, type `configure`, and paste
 the whole file again. The switch can stay in the inventory. If the prompt ends in `>`, type `enable` before `configure`: it
-asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line (L98). On
-IOS XE it hasn't been measured.
+asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line (L98).
 
-Without such a login:
+On IOS XE, log in again, type `configure terminal`, and paste the whole file again. For the `-tls` file, start at
+`aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in
+the inventory, and port49d can keep running. Use a port49 login over SSH that may configure the router, which works once the
+default exec list is in, or break-glass on the console. This was measured on 17.13.01a and
+17.18.02, over plain TCP, each login at two places where the paste had stopped (L98).
+
+Without such a login or console:
 
 1. Take the device out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../../docs/site/admin/inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On IOS XE, keep a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../../docs/site/admin/inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On IOS XE, have a way to the console if you can: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.
 3. Log in over SSH with break-glass, enter configuration mode as in step 2 above, and paste the whole file again.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 
