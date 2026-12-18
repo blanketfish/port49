@@ -136,10 +136,18 @@ func TestL98CommentFactSaysOnlyWhatTheCountsShow(t *testing.T) {
 		t.Errorf("%s", f)
 	}
 	// A paste that stopped early or was refused measured nothing about comments: no conclusion either way.
-	for _, asked := range []int{0, 1, 48} {
+	for _, asked := range []int{0, 1} {
 		f := l98CommentFact(47, asked, 0, false)
 		if !strings.Contains(f, "NOT MEASURED") || strings.Contains(f, "did NOT ask") || strings.Contains(f, "ASKED") {
 			t.Errorf("an unfinished paste, %d asked: %s", asked, f)
+		}
+	}
+	// More than one record is proof by itself: all 47 comments asked about and refused (the paste is break-glass's, so a
+	// refused comment is what F is there to find) is ASKED, though the paste did not finish cleanly.
+	for _, tc := range [][2]int{{48, 47}, {48, 0}, {2, 1}} {
+		f := l98CommentFact(47, tc[0], tc[1], false)
+		if !strings.Contains(f, "ASKED") || strings.Contains(f, "NOT MEASURED") || strings.Contains(f, "did NOT ask") {
+			t.Errorf("%d asked, %d refused, unfinished: %s", tc[0], tc[1], f)
 		}
 	}
 }

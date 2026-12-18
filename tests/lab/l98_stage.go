@@ -103,8 +103,11 @@ func l98CommentFact(trailing, asked, denied int, finished bool) string {
 	if trailing == 0 {
 		return ""
 	}
-	if !finished {
-		return fmt.Sprintf("F, comment lines: NOT MEASURED. The one-write paste did not finish cleanly (the device did not come back to its prompt, or it refused a line), so port49's %d command authorizations in the window say nothing about the %d comment lines that follow the file's last command.", asked, trailing)
+	// More than one record is proof by itself, whatever was refused: in order D only comments follow the line that turns
+	// command authorization on, and the paste is made as break-glass, so a refused comment is exactly what F is there to find.
+	// Only "did not ask" needs a paste that finished cleanly.
+	if !finished && asked <= 1 {
+		return fmt.Sprintf("F, comment lines: NOT MEASURED. The one-write paste did not finish cleanly (the device did not come back to its prompt, or it refused a line), so port49's %d command authorizations in the window (at most the line that turns authorization on) say nothing about the %d comment lines that follow the file's last command.", asked, trailing)
 	}
 	verdict := "the device did NOT ask port49 about the comment lines"
 	if asked > 1 {
