@@ -140,8 +140,9 @@ When a certificate's status cannot be established (a CRL source down past the li
     therefore stop its logins until it has a new certificate.
 
 Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
-A sync that flips a device from `tls` to `tcp` is recorded `transport_changed`; port49 does not block it
-([alert](../reference/alerts.md#port49_inventory_transport_changed)).
+A sync that flips a device from `tls` to `tcp` is recorded `transport_changed`
+([alert](../reference/alerts.md#port49_inventory_transport_changed)). port49 does not block it for up to 3 devices in an hour.
+port49-inventory [holds](../admin/inventory.md#held-changes) a larger change until someone allows it.
 
 What the [L73](../reference/lab-register.md#l73) runs saw:
 
