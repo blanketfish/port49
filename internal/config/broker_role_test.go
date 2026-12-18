@@ -430,3 +430,21 @@ func TestARemovalLimitThatDoesNothingIsSaid(t *testing.T) {
 		}
 	}
 }
+
+func TestAConnectionLimitThatDoesNothingIsSaid(t *testing.T) {
+	for _, key := range []string{"max_connection_changes: 5", "allow_changes: 7f3a91c2d4e5b608"} {
+		said := "inventory." + strings.Split(key, ":")[0] + " does nothing"
+		for extra, want := range map[string]bool{
+			"inventory: {" + key + "}\n":                          true,
+			"inventory: {" + key + "}\npolicy: {file: /p.yaml}\n": false,
+		} {
+			c, err := loadWith(t, extra)
+			if err != nil {
+				t.Fatalf("%q: %v", extra, err)
+			}
+			if got := strings.Contains(strings.Join(c.Notices, "\n"), said); got != want {
+				t.Errorf("%q: notices %q, want it said: %v", extra, c.Notices, want)
+			}
+		}
+	}
+}

@@ -28,7 +28,7 @@ import (
 // the inventory does to the bundle — devices, addresses, keys, admission and
 // scope membership, the security lines marked `!` as port49d writes them
 // inventory_change records — and whether port49d would load it, by the
-// checks its reload runs (bundle.Check; with --new-policy,
+// checks its reload runs (bundle.Check and the limit on changed keys; with --new-policy,
 // bundle.CheckAdmission for the policy's reload too). With --service it is
 // the service's diff instead: from bundle --from to the one it publishes.
 func inventoryDiff(args []string, stdout, stderr io.Writer) int {
@@ -40,14 +40,16 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	maxRemoved := fs.Int("max-removed-percent", 10, "Refuse a new inventory that takes more than this percent of "+
 		"the devices out of service. port49d does the same, so use the number in your port49d.yaml "+
 		"(inventory.max_removed_percent).")
-	cfgPath := fs.String("config", "", "Read that percent from this port49d.yaml instead. No secret is read.")
+	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
+		"shared key or transport. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
+	cfgPath := fs.String("config", "", "Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if svc.url != "" {
-		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "config"} {
+		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "max-connection-changes", "config"} {
 			if flagSet(fs, name) {
 				return cmdhelp.Wrong(fs, "--%s doesn't go with --service", name)
 			}
@@ -76,27 +78,33 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 2))
 	case *maxRemoved < 0 || *maxRemoved > 100:
 		return cmdhelp.Wrong(fs, "--max-removed-percent must be between 0 and 100")
+	case *maxChanged < 0:
+		return cmdhelp.Wrong(fs, "--max-connection-changes must be 0 or more")
 	}
 	if *cfgPath != "" && flagSet(fs, "max-removed-percent") {
 		return cmdhelp.Wrong(fs, "--config sets the bound from inventory.max_removed_percent; give one or the other")
 	}
+	if *cfgPath != "" && flagSet(fs, "max-connection-changes") {
+		return cmdhelp.Wrong(fs, "--config sets the limit from inventory.max_connection_changes; give one or the other")
+	}
 	if *newPol == "" {
 		*newPol = *polPath
 	}
-	// The policy's own keys: block names the keys; --config gives the bound.
-	bound := *maxRemoved
+	// The policy's own keys: block names the keys; --config gives the limits.
+	limits := config.InventoryLimits{MaxRemovedPercent: *maxRemoved, MaxConnectionChanges: *maxChanged}
 	if *cfgPath != "" {
 		raw, err := os.ReadFile(*cfgPath)
 		if err != nil {
 			fmt.Fprintln(stderr, "port49 inventory diff:", err)
 			return 1
 		}
-		bound, err = config.InventoryBound(raw)
+		limits, err = config.InventoryLimitsOf(raw)
 		if err != nil {
 			fmt.Fprintf(stderr, "port49 inventory diff: %s: %v\n", *cfgPath, err)
 			return 1
 		}
 	}
+	bound := limits.MaxRemovedPercent
 	env := policy.Env{}
 	oldInv, newInv := fs.Arg(0), fs.Arg(1)
 	old, err := bundle.Load(*polPath, oldInv, env)
@@ -116,6 +124,20 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	now := time.Now()
+	// check is what port49d's reload of the inventory alone refuses.
+	check := func(old, new *policy.Policy) error {
+		if err := bundle.Check(old, new, bound); err != nil {
+			return err
+		}
+		changes := bundle.ConnectionChanges(old, new, now)
+		id := bundle.ChangeID(changes)
+		if len(changes) <= limits.MaxConnectionChanges || id == limits.AllowChanges {
+			return nil
+		}
+		return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
+			"inventory.allow_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
+			bundle.TooManyConnectionChanges(changes, limits.MaxConnectionChanges), id)
+	}
 	if bytes.Equal(old.Raw(), new.Raw()) {
 		// One file changed: one inventory reload, against the policy in force,
 		// checked before the bundles are compared, as port49d does.
@@ -124,7 +146,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		if new.Bundle != old.Bundle {
 			printChanges(stdout, rep, new)
 		}
-		if err := bundle.Check(old, new, bound); err != nil {
+		if err := check(old, new); err != nil {
 			fmt.Fprintf(stdout, "refused: %v\n", err)
 			return 1
 		}
@@ -144,11 +166,11 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		reloadOrder(stdout, now, old, new,
 			func() (*policy.Policy, error) { return bundle.Load(*newPol, oldInv, env) },
 			func(mid *policy.Policy) error { return redacted(bundle.CheckAdmission(old, mid, bound, now), old, mid) },
-			func(mid *policy.Policy) error { return bundle.Check(mid, new, bound) },
+			func(mid *policy.Policy) error { return check(mid, new) },
 			"policy", "inventory"),
 		reloadOrder(stdout, now, old, new,
 			func() (*policy.Policy, error) { return bundle.Load(*polPath, newInv, env) },
-			func(mid *policy.Policy) error { return bundle.Check(old, mid, bound) },
+			func(mid *policy.Policy) error { return check(old, mid) },
 			func(mid *policy.Policy) error { return redacted(bundle.CheckAdmission(mid, new, bound, now), mid, new) },
 			"inventory", "policy"),
 	}

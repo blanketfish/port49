@@ -1113,13 +1113,25 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 5m.
 
-A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`.
+While this lasts, port49 gets no change from your source of truth, so a stolen device that you remove there stays in port49. A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`.
 
 ```promql
 port49_inventory_bundle_refused == 1
 ```
 
 **Why this threshold:** A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes.
+
+### port49_inventory_file_refused {#port49_inventory_file_refused}
+
+**Severity:** ticket. **For:** 5m.
+
+A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start.
+
+```promql
+port49_inventory_file_refused == 1
+```
+
+**Why this threshold:** A ticket, because port49 keeps using the inventory it has. An edit still under way is done within five minutes.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
