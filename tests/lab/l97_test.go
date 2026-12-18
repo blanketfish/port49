@@ -430,11 +430,7 @@ func (x *l96Env) l97EnableLast() []l96Obs {
 		if missing == "" {
 			missing = x.l97Apply(st)
 		}
-		states := []string{"stopped"}
-		if st == last {
-			states = all
-		}
-		for _, state := range states {
+		for _, state := range all {
 			add(x.l97Arrive("e-"+st+"-"+state, "old+"+st, state, breakglassUser, breakglassPassword, "breakglass", missing))
 		}
 	}
@@ -1148,7 +1144,11 @@ func (x *l96Env) l97Routed(state string) (ok bool, tries int, waited time.Durati
 }
 
 // l97Forget drops the saved proof: the daemon, the fault switch or the device's config changed, so it no longer stands.
-func (x *l96Env) l97Forget() { x.routedState, x.routedAt = "", time.Time{} }
+func (x *l96Env) l97Forget() {
+	x.routedState, x.routedAt = "", time.Time{}
+	x.proofGate.Clear() // what failed before the change says nothing about the device after it
+	x.faultOn = false   // a daemon restart or a fault change: enter switches the fault on again and forgets once
+}
 
 // l97Proved runs one local console cell between its two proofs. fresh makes a clean observation, run does the console
 // pass into it. A failed after-proof throws the pass away and does the cell again, up to l97MaxRedos times; the number

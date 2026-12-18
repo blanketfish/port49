@@ -1712,7 +1712,8 @@ func TestGradeL97EnableLastCells(t *testing.T) {
 			t.Fatalf("without %s: %+v", drop, g.Verdict)
 		}
 	}
-	if got := l97EOldIDs(); !slices.Equal(got, []string{"e-Bs1-stopped", "e-Bs2-stopped", "e-Bs3-stopped", "e-Bs4-stopped", "e-Bs4-up", "e-Bs4-error"}) {
+	if got := l97EOldIDs(); !slices.Equal(got, []string{"e-Bs1-stopped", "e-Bs1-up", "e-Bs1-error", "e-Bs2-stopped", "e-Bs2-up", "e-Bs2-error",
+		"e-Bs3-stopped", "e-Bs3-up", "e-Bs3-error", "e-Bs4-stopped", "e-Bs4-up", "e-Bs4-error"}) {
 		t.Fatalf("the e- cells: %q", got)
 	}
 	// The sentence names what a first install's enable list is and what the new line last gives.
@@ -1850,7 +1851,7 @@ func TestGradeL97ElTypesAWrongSecret(t *testing.T) {
 // Only the break-glass cells that must end in configuration mode type the secret at level 1.
 func TestL97TypesSecret(t *testing.T) {
 	for id, want := range map[string]bool{
-		"e-Bs1-stopped": true, "e-Bs4-up": true, "ee-error": true, "fo-Bo4-stopped": true, "fo-Bo4-up": false, "fo-Bo4-error": false,
+		"e-Bs1-stopped": true, "e-Bs1-up": false, "e-Bs3-error": false, "e-Bs4-up": true, "ee-error": true, "fo-Bo4-stopped": true, "fo-Bo4-up": false, "fo-Bo4-error": false,
 		"fo-Bo2-stopped": false, "b-Bs4-up": false, "el-up": false, "bl-up": false, "fb-Fs6-up": false,
 	} {
 		if got := l97TypesSecret(id); got != want {

@@ -470,7 +470,7 @@ func gradeL97(r l97Run) l97Grade {
 			// The old order's lock-outs are the evidence for the safer order, not the row's finding.
 			// With no enable line the device's own answer is what is shown (s-def-*): it is graded, and says what that device
 			// does, but it is not about the paste.
-			if !strings.HasPrefix(id, "p-") && !strings.HasPrefix(id, "s-def-") {
+			if !strings.HasPrefix(id, "p-") && !strings.HasPrefix(id, "s-def-") && !strings.HasPrefix(id, "s-old-") {
 				fails = append(fails, id)
 			}
 		case l96NotMeasured:
@@ -592,7 +592,7 @@ func l97LoginSummary(obs []l96Obs, cells []l96Cell) string {
 		default:
 			res = fmt.Sprintf("logged in at level %s, `enable` %s", l97LevelWords(o.Level), l97EnableWords(o))
 		}
-		parts = append(parts, fmt.Sprintf("%s, %s, %s: %s", l97Who(o), l97StateWords(o.State), pw, res))
+		parts = append(parts, fmt.Sprintf("%s, %s, %s: %s", l97Who(o), l97StateWordsFor(o), pw, res))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -680,8 +680,19 @@ func l97Who(o l96Obs) string {
 		return "the level-1 account on the console"
 	case o.Who == "port49_user":
 		return "a port49 user over SSH"
+	case o.Who == "low" && o.Path == "ssh":
+		return "the level-1 account over SSH"
 	}
 	return o.Who + " over " + o.Path
+}
+
+// l97StateWordsFor is l97StateWords for a cell: on the console the store fault is on before the login, so the ERROR was
+// already there; only the SSH user cells switch it on at the password prompt.
+func l97StateWordsFor(o l96Obs) string {
+	if o.State == "error" && o.Path == "console" {
+		return "port49d already answering ERROR before the login"
+	}
+	return l97StateWords(o.State)
 }
 
 func l97StateWords(s string) string {
@@ -710,6 +721,10 @@ func l97ListWords(lines string) string {
 		return "EL"
 	case "new+EC":
 		return "EC"
+	case "def":
+		return "no enable line"
+	case "new+Bs4":
+		return "NEW with the whole console block"
 	}
 	return strings.TrimPrefix(lines, "new+")
 }
@@ -723,7 +738,7 @@ func l97Said(o l96Obs) string {
 	case "arrived_privileged":
 		what = "arrived privileged at login"
 	}
-	return fmt.Sprintf("%s (%s, %s) %s", l97Who(o), l97ListWords(o.Lines), l97StateWords(o.State), what)
+	return fmt.Sprintf("%s (%s, %s) %s", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o), what)
 }
 
 func l97EOSSummary(obs []l96Obs, cells []l96Cell, unsafe bool) string {
@@ -1262,7 +1277,7 @@ func gradeL97Console(o l96Obs, c l96Cell) l96Cell {
 			return fail("the level-1 account's session refuses every command")
 		}
 		return nm("level_not_read")
-	case strings.HasPrefix(o.ID, "b-"+l97BsStages[len(l97BsStages)-1]+"-"), strings.HasPrefix(o.ID, "e-"), strings.HasPrefix(o.ID, "ee-"):
+	case strings.HasPrefix(o.ID, "b-"+l97BsStages[len(l97BsStages)-1]+"-"), strings.HasPrefix(o.ID, "e-") && l97EStrict(o.ID), strings.HasPrefix(o.ID, "ee-"):
 		switch {
 		case o.Config == "entered":
 			return pass("break-glass reached configuration mode (" + words + ")")
@@ -1319,7 +1334,7 @@ func l97EOSRestored(aaa, users, shipped, user string) (ok bool, why string) {
 // l97TypesSecret is true for the IOS XE break-glass cells that must end in configuration mode: if the console login
 // arrives at level 1 they type the device's enable secret, so a refusal is read as what it is.
 func l97TypesSecret(id string) bool {
-	return strings.HasPrefix(id, "e-") || strings.HasPrefix(id, "ee-") || id == l97BackOutFinal+"stopped"
+	return (strings.HasPrefix(id, "e-") && l97EStrict(id)) || strings.HasPrefix(id, "ee-") || id == l97BackOutFinal+"stopped"
 }
 
 // l97BackOutFinal is the id prefix of the cells after the last back-out step. Only its stopped cell asks for configuration
@@ -1338,19 +1353,14 @@ func l97EnableSecretFor(sel, runSecret string) string {
 }
 
 // l97EOldIDs are the e-* cells of the console block pasted stage by stage on the OLD enable list: break-glass at every
-// stopping point with port49d stopped (where the old list's local fallback is what saves the console), and after the whole
-// block in all three states. The claim they carry: at no stopping point is break-glass worse off on the console than before
-// the paste.
+// stopping point in all three states (l97EStrict says which must reach configuration mode). The claim they carry: at no
+// stopping point is break-glass worse off on the console than before the paste.
 func l97EOldIDs() []string {
 	var ids []string
-	for i, st := range l97BsStages {
-		if i == len(l97BsStages)-1 {
-			for _, state := range []string{"stopped", "up", "error"} {
-				ids = append(ids, "e-"+st+"-"+state)
-			}
-			continue
+	for _, st := range l97BsStages {
+		for _, state := range []string{"stopped", "up", "error"} {
+			ids = append(ids, "e-"+st+"-"+state)
 		}
-		ids = append(ids, "e-"+st+"-stopped")
 	}
 	return ids
 }
@@ -1375,7 +1385,7 @@ func l97XENoSecretIDs() []string {
 
 // l97NoSecretSummary says in words what each s-* cell of the no-enable-secret pass got, list by list.
 func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
-	var parts []string
+	var parts, opened []string
 	for i, o := range obs {
 		if !strings.HasPrefix(o.ID, "s-") {
 			continue
@@ -1392,6 +1402,24 @@ func l97NoSecretSummary(obs []l96Obs, cells []l96Cell) string {
 			what = "not measured (" + cells[i].Why + ")"
 		}
 		parts = append(parts, o.ID+": "+what)
+		if cells[i].Outcome == "FAIL" {
+			opened = append(opened, fmt.Sprintf("%s got in with no enable secret set (%s, %s) and was asked for no password: an operator needs to set an enable secret first", l97Who(o), l97ListWords(o.Lines), l97StateWordsFor(o)))
+		}
 	}
-	return strings.Join(parts, "; ")
+	out := strings.Join(parts, "; ")
+	if len(opened) > 0 {
+		out += ". Opened: " + strings.Join(opened, "; ") + "."
+	}
+	return out
+}
+
+// l97EStrict is whether an e-* cell must reach configuration mode. With port49d stopped every one must, and so must the
+// whole block (the last stage) in any state. Before the block is whole, with port49d up or answering ERROR, the old list
+// leaves break-glass at level 1 because port49 answers the `enable` (L96): there a working console is what is asked.
+func l97EStrict(id string) bool {
+	parts := strings.Split(strings.TrimPrefix(id, "e-"), "-")
+	if len(parts) != 2 {
+		return true
+	}
+	return parts[0] == l97BsStages[len(l97BsStages)-1] || parts[1] == "stopped"
 }

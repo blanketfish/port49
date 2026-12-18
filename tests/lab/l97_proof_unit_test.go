@@ -153,3 +153,19 @@ func TestL97ProbeRecordsOK(t *testing.T) {
 		}
 	}
 }
+
+// A change to the daemon, the fault switch or the config drops the saved proof and the give-up: a state that failed twice
+// may work after the change.
+func TestL97ForgetClearsTheGate(t *testing.T) {
+	x := &l96Env{}
+	x.routedState, x.routedAt = "up", time.Now()
+	x.proofGate.Record("up", false)
+	x.proofGate.Record("up", false)
+	if !x.proofGate.Blocked("up") {
+		t.Fatal("the gate should be shut after two failures")
+	}
+	x.l97Forget()
+	if x.proofGate.Blocked("up") || x.routedState != "" || !x.routedAt.IsZero() {
+		t.Fatalf("after a change: blocked %v, saved proof %q", x.proofGate.Blocked("up"), x.routedState)
+	}
+}

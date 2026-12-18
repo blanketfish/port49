@@ -139,6 +139,8 @@ type l96Env struct {
 	// a state up when its proof failed twice in a row.
 	deadline  time.Time
 	proofGate l97ProofGate
+	// faultOn is whether enter has the store fault on; the proof is dropped only when it changes.
+	faultOn bool
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -349,7 +351,10 @@ func (x *l96Env) enter(state string) bool {
 		if x.halt != "" {
 			return false
 		}
-		x.l97Forget()
+		if !x.faultOn {
+			x.l97Forget() // the fault switch changes now; while it stays on, what a proof showed still stands
+		}
+		x.faultOn = true
 		x.faults.set(x.t, "store_unavailable")
 		return l96Accepts()
 	case "stopped":
@@ -1121,6 +1126,7 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 		o.Enable = "command_refused" // port49 denied a command authorization: its own record is the evidence
 	}
 	if state == "error" || state == "error-early" {
+		x.l97Forget()
 		x.faults.set(x.t, "")
 	}
 	x.l.flushCapture(x.t)

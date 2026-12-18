@@ -16,6 +16,13 @@ func nsXE(id, who, arrival, enable string, prompts int) l96Obs {
 	o := pasteObs(id, true, true, 1)
 	o.Who, o.Arrival, o.Enable, o.Prompts, o.NoSecret = who, arrival, enable, prompts, true
 	o.Config = "refused"
+	o.Path = "console"
+	if strings.Contains(id, "-ssh-") {
+		o.Path = "ssh"
+	}
+	if parts := strings.Split(id, "-"); len(parts) > 2 && parts[0] == "s" {
+		o.Lines = map[string]string{"def": "def", "old": "old", "new": "new", "newB": "new+Bs4"}[parts[1]]
+	}
 	return o
 }
 
@@ -91,9 +98,9 @@ func TestGradeL97XENoSecretRow(t *testing.T) {
 		t.Fatalf("a clean run: %s %s", g.Verdict, g.Why)
 	}
 	// The level-1 account reaching privileged mode under the old list is the row's FAIL.
-	g = gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("s-old-low-stopped")})
-	if g.Verdict != "FAIL" || !strings.Contains(g.Why, "s-old-low-stopped") {
-		t.Fatalf("level-1 account privileged under the old list: %s %s", g.Verdict, g.Why)
+	g = gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("s-new-low-stopped")})
+	if g.Verdict != "FAIL" || !strings.Contains(g.Why, "s-new-low-stopped") {
+		t.Fatalf("level-1 account privileged under the new list: %s %s", g.Verdict, g.Why)
 	}
 	// On a device with no enable line the answer is the device's own, so it is shown and does not move the row.
 	g = gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("s-def-low-stopped")})
@@ -155,5 +162,69 @@ func TestL97TypedSecretIsTheOneTheDeviceHas(t *testing.T) {
 		if got := l97EnableSecretFor(sel, runs); got != want {
 			t.Errorf("%s: the harness would type %q, the device has %q", sel, got, want)
 		}
+	}
+}
+
+// On the console the store fault is on before the login: the ERROR is not "starting at the password step". Only the SSH
+// user cells, where the fault is switched on at the password prompt, keep those words.
+func TestL97StateWordsSayWhenTheErrorBegan(t *testing.T) {
+	con := l96Obs{State: "error", Path: "console"}
+	ssh := l96Obs{State: "error", Path: "ssh"}
+	if got := l97StateWordsFor(con); strings.Contains(got, "password step") || !strings.Contains(got, "already answering ERROR") {
+		t.Errorf("console: %q", got)
+	}
+	if got := l97StateWordsFor(ssh); !strings.Contains(got, "starting to answer ERROR at the password step") {
+		t.Errorf("ssh: %q", got)
+	}
+	if got := l97StateWordsFor(l96Obs{State: "up", Path: "console"}); got != "port49d up" {
+		t.Errorf("up: %q", got)
+	}
+}
+
+// The block pasted stage by stage on the old list. With port49d stopped break-glass must reach configuration mode at every
+// stopping point. With port49d up or answering ERROR, before the block is whole, the old list leaves break-glass at level 1
+// (port49 answers the `enable`, L96), so only a working console is asked there; the whole block gives level 15 everywhere.
+func TestGradeL97EOldStagesInUpAndError(t *testing.T) {
+	r := l97Run{Platform: "iosxe"}
+	for _, state := range []string{"up", "error"} {
+		for _, st := range []string{"Bs1", "Bs2", "Bs3"} {
+			id := "e-" + st + "-" + state
+			if c := gradeL97Cell(pasteObs(id, true, true, 1), r); c.Outcome != "PASS" {
+				t.Errorf("%s at level 1: %+v", id, c)
+			}
+			if c := gradeL97Cell(pasteObs(id, false, true, -1), r); c.Outcome != "FAIL" {
+				t.Errorf("%s locked out: %+v", id, c)
+			}
+		}
+		if c := gradeL97Cell(pasteObs("e-Bs4-"+state, true, true, 1), r); c.Outcome != "FAIL" {
+			t.Errorf("e-Bs4-%s at level 1 with the whole block on: %+v", state, c)
+		}
+	}
+	if c := gradeL97Cell(pasteObs("e-Bs2-stopped", true, true, 1), r); c.Outcome != "FAIL" {
+		t.Errorf("e-Bs2-stopped at level 1: %+v", c)
+	}
+}
+
+// s-old-* and s-def-* have their own sentence and do not move the row, like o-* on EOS; s-new-* and s-newB-* do. A cell
+// that opened says who got in, and that an operator must set an enable secret first.
+func TestL97NoSecretOpenedHasItsOwnSentence(t *testing.T) {
+	for _, tc := range []struct {
+		lock    string
+		verdict string
+	}{{"s-old-low-stopped", "PASS"}, {"s-def-low-stopped", "PASS"}, {"s-new-low-stopped", "FAIL"}, {"s-newB-ssh-stopped", "FAIL"}} {
+		g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells(tc.lock)})
+		if g.Verdict != tc.verdict {
+			t.Errorf("%s: row %s, want %s", tc.lock, g.Verdict, tc.verdict)
+		}
+		if !strings.Contains(g.NoSecret, "needs to set an enable secret first") || !strings.Contains(g.NoSecret, "got in") {
+			t.Errorf("%s: the sentence is missing: %q", tc.lock, g.NoSecret)
+		}
+	}
+	if g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("")}); strings.Contains(g.NoSecret, "got in") {
+		t.Errorf("nothing opened but the sentence says so: %q", g.NoSecret)
+	}
+	g := gradeL97(l97Run{Platform: "iosxe", Cells: bsCells("s-old-ssh-stopped")})
+	if !strings.Contains(g.NoSecret, "the level-1 account over SSH") || !strings.Contains(g.NoSecret, "the shipped list") {
+		t.Errorf("who and which list: %q", g.NoSecret)
 	}
 }
