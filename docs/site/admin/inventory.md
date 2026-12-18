@@ -639,6 +639,9 @@ previous inventory.
 3. Change the devices. **Their logins through port49 fail between step 2 and this step,** so keep the batch small and have the
    local login ready.
 
+`port49 inventory diff` exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
+so that it uses your limit and the ID in `inventory.allow_changes`.
+
 The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file. If
 you change the policy and the inventory together, use the ID from port49d's log line: `port49 inventory diff` checks one after
 the other, and can print a different one.

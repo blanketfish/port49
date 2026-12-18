@@ -6177,8 +6177,8 @@ may change so.
   or the document's `policy_sha256` is not the policy it is loaded with. The mirror's copy is judged so against the persisted
   copy at a start. port49d notices a `sequence` that is not higher also in a document that it refuses for its older date, and
   keeps the one in force in `sequence_went_back`, beside its copy in `inventory.service.state_dir`, so a restart doesn't forget
-  it. The file goes when a document is applied or the one in force is confirmed. One that can't be read counts as noticed. Not
-  noticed: a service restored while port49d is down, whose sequence is higher again by then, and a start without a persisted
+  it. The file goes when a document is applied or the one in force is confirmed. One that can't be read counts as noticed.
+  port49d starts and serves as ever where the file can't be read or written, and a line says so. Not noticed: a service restored while port49d is down, whose sequence is higher again by then, and a start without a persisted
   copy, which has nothing to compare with. A start with an `inventory_file` compares with nothing and counts nothing.
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.

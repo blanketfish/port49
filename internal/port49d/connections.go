@@ -81,8 +81,9 @@ func mirrorConnections(cfg config.Config, persisted, mirror *inventory.Published
 	d := distrust{service: true}
 	if mirror.Doc.Sequence <= persisted.Doc.Sequence {
 		d.wentBack = persisted.Doc.Sequence
-	} else if d.wentBack = readWentBack(cfg.InventoryService.StateDir, persisted.Doc.Sequence); d.wentBack > 0 {
-		// Noticed before this start, and the service's sequence has passed the one in force since.
+	} else if d.wentBack, _ = readWentBack(cfg.InventoryService.StateDir, persisted.Doc.Sequence); d.wentBack > 0 {
+		// Noticed before this start, and the service's sequence has passed the one in force since. startDocument says a file
+		// that can't be read.
 	} else if mirror.Doc.PolicySHA256 == pol.Source {
 		return nil
 	}
@@ -137,15 +138,19 @@ func writeWentBack(dir string, seq int64) error {
 	return inventory.WriteAtomic(dir, wentBackName, []byte(strconv.FormatInt(seq, 10)+"\n"), 0o600)
 }
 
-// readWentBack is the sequence in dir's file, 0 without one. One that can't be read is inForce: port49d then counts itself.
-func readWentBack(dir string, inForce int64) int64 {
+// readWentBack is the sequence in dir's file, 0 without one. One that can't be read is inForce, with why: port49d then counts
+// itself, and starts and serves as ever.
+func readWentBack(dir string, inForce int64) (int64, error) {
 	raw, err := fence.Read(filepath.Join(dir, wentBackName), 64, "record of the service's sequence")
 	if errors.Is(err, fs.ErrNotExist) {
-		return 0
+		return 0, nil
 	}
-	seq, perr := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
-	if err != nil || perr != nil || seq < 1 {
-		return inForce
+	if err != nil {
+		return inForce, err
 	}
-	return seq
+	seq, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil || seq < 1 {
+		return inForce, errors.New(wentBackName + " holds no sequence")
+	}
+	return seq, nil
 }

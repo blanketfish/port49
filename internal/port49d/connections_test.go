@@ -340,7 +340,7 @@ func TestAMirrorFromARestoredServiceIsNotTakenAtAStart(t *testing.T) {
 			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker) {
 				t.Errorf("%s, %s: started from %s: %s", name, procOf(cfg), got.from, rig.out.String())
 			}
-			if back := readWentBack(cfg.InventoryService.StateDir, 1); proc == config.RoleDaemon && (back == 41) != (name == "same sequence") {
+			if back, _ := readWentBack(cfg.InventoryService.StateDir, 1); proc == config.RoleDaemon && (back == 41) != (name == "same sequence") {
 				t.Errorf("%s: the service's next document would be judged with %d", name, back)
 			}
 			os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
@@ -379,23 +379,75 @@ func TestARestartDoesNotTrustTheMirrorOfARestoredService(t *testing.T) {
 		t.Fatalf("started from %s: %s", got.from, rig.out.String())
 	}
 	rig.with(func() { rig.r.startDocument(got.p, got.from) })
-	if back := readWentBack(rig.cfg.InventoryService.StateDir, 1); back != 0 || rig.r.wentBack != 0 {
+	if back, _ := readWentBack(rig.cfg.InventoryService.StateDir, 1); back != 0 || rig.r.wentBack != 0 {
 		t.Fatalf("the service is still not trusted: %d, %d", back, rig.r.wentBack)
 	}
 }
 
 func TestARecordOfTheSequenceThatCannotBeReadCounts(t *testing.T) {
 	dir := safeDir(t)
-	if back := readWentBack(dir, 41); back != 0 {
-		t.Errorf("no file: %d", back)
+	if back, err := readWentBack(dir, 41); back != 0 || err != nil {
+		t.Errorf("no file: %d, %v", back, err)
 	}
 	for _, body := range []string{"", "x", "-1", "0"} {
 		if err := os.WriteFile(filepath.Join(dir, wentBackName), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if back := readWentBack(dir, 41); back != 41 {
-			t.Errorf("%q: %d", body, back)
+		if back, err := readWentBack(dir, 41); back != 41 || err == nil {
+			t.Errorf("%q: %d, %v", body, back, err)
 		}
+	}
+}
+
+// The whole port49d starts and listens with a record it can't read, in a state_dir it can't write, and says so.
+func TestPort49dStartsWithARecordOfTheSequenceItCannotRead(t *testing.T) {
+	var out, log syncBuffer
+	e, o := stderr, stdout
+	t.Cleanup(func() { stderr, stdout = e, o })
+	stderr, stdout = &out, &log
+	b := brokerConfig(t, minimalPolicy+"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n").Broker
+	svc, key, _ := coldRig(t)
+	svc.URL = "https://127.0.0.1:1"
+	mustPersist(t, svc.StateDir, sealedDocAt(t, key, 41, 2, time.Now().Add(-time.Hour)))
+	if err := os.WriteFile(filepath.Join(svc.StateDir, wentBackName), []byte("?"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(svc.StateDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(svc.StateDir, 0o700) })
+	stop := runToListening(t, writeServiceRunConfig(t, b, svc, "", keyPath(t, key)), &out)
+	stop()
+	inOrder(t, out.String(), "port49d: inventory: state_dir "+svc.StateDir, "holds no sequence", "port49d starts and serves as usual",
+		"checks changes of keys itself")
+}
+
+// A state_dir that can't be written stops nothing: port49d refuses the old keys, serves on, says what it can't save, and takes
+// the repaired inventory.
+func TestPort49dServesOnWhenItCannotSaveThatTheSequenceWentBack(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes past a mode")
+	}
+	rig := newServiceRig(t, sitePolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("core", 1, 20)...))
+	dir := rig.cfg.InventoryService.StateDir
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 20)...))
+	inOrder(t, rig.out.String(), "port49d can't save that port49-inventory's sequence went back", "Mend state_dir now", "refused; still serving")
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 42, sitePolicy, 0, atSite("room", 1, 20)...))
+	if rig.keyOf("sw1") != "core" {
+		t.Fatalf("the old key is back: %s", rig.out.String())
+	}
+	rig.now = rig.now.Add(time.Minute)
+	rig.receive(rig.doc(t, 43, sitePolicy, 0, atSite("core", 1, 21)...))
+	if rig.keyOf("sw21") != "core" {
+		t.Fatalf("the repaired inventory was refused: %s", rig.out.String())
 	}
 }
 
