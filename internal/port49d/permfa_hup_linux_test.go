@@ -89,4 +89,29 @@ func TestPort49BrokerReReadsItsAttestationRootsAtSIGHUP(t *testing.T) {
 	if n := strings.Count(out.String(), applied+roots); n != 1 {
 		t.Fatalf("a bad file was said to be applied (%d lines):\n%s", n, out.String())
 	}
+
+	// A reload does not read the config again. Rewrite the config to name another roots file, which is
+	// good, and send SIGHUP: the broker still reads the path it started with (the bad file, so it keeps
+	// its roots again) and never the new one. The docs say a changed setting takes a restart; this is
+	// what makes that true.
+	other := filepath.Join(filepath.Dir(f.broker), "other-roots.pem")
+	if err := os.WriteFile(other, ca("third root"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	edited, err := os.ReadFile(f.broker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := strings.Replace(string(edited), "attestation_roots_file: "+roots, "attestation_roots_file: "+other, 1)
+	if moved == string(edited) {
+		t.Fatal("the config does not name the roots file to move")
+	}
+	if err := os.WriteFile(f.broker, []byte(moved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hup()
+	waitLine(t, &out, kept, 2)
+	if strings.Contains(out.String(), other) {
+		t.Fatalf("a SIGHUP followed the config to another roots path; the docs say that takes a restart:\n%s", out.String())
+	}
 }

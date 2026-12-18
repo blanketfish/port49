@@ -200,7 +200,9 @@ func TestAFailedReloadWithNoRootsLoadedSaysAdminCallsStayRefused(t *testing.T) {
 
 // A reload does not read the config file again. The process holds the identity block it started with, so
 // a changed attestation_roots_file setting is not seen until a restart: the docs say restart for that and
-// reload only for a file at the path already configured. This pins that, so the docs cannot drift.
+// reload only for a file at the path already configured. This pins only that the reload's own wiring
+// (addAttestationRootsReload) uses the identity block it was given; the running-broker test
+// TestPort49BrokerReReadsItsAttestationRootsAtSIGHUP pins that a rewritten config file is not followed.
 func TestAReloadKeepsTheRootsPathTheProcessStartedWith(t *testing.T) {
 	dir := t.TempDir()
 	oldPath, newPath := filepath.Join(dir, "old.pem"), filepath.Join(dir, "new.pem")
