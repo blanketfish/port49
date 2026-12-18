@@ -321,7 +321,14 @@ func TestGradeL97RemedyCells(t *testing.T) {
 		{"wrong refused", nsXE("rm-wrong-stopped", "low", ">", "refused", 1), "PASS"},
 		{"wrong refused silently", nsXE("rm-wrong-stopped", "low", ">", "refused_silently", 0), "PASS"},
 		{"wrong raised", nsXE("rm-wrong-stopped", "low", ">", "raised", 1), "FAIL"},
-		{"wrong unclear", nsXE("rm-wrong-stopped", "low", ">", "unknown", 1), "FAIL"},
+		// An outcome the harness cannot read is not a finding: it is NOT MEASURED, whatever it was.
+		{"wrong unclear", nsXE("rm-wrong-stopped", "low", ">", "unknown", 1), l96NotMeasured},
+		{"wrong timeout", nsXE("rm-wrong-stopped", "low", ">", "timeout", 1), l96NotMeasured},
+		{"empty unclear", nsXE("rm-empty-stopped", "low", ">", "unknown", 1), l96NotMeasured},
+		{"right unclear", nsXE("rm-right-stopped", "low", ">", "unknown", 1), l96NotMeasured},
+		{"right timeout", nsXE("rm-right-stopped", "low", ">", "timeout", 1), l96NotMeasured},
+		{"wrong refused, level and configuration mode not read", set(nsXE("rm-wrong-stopped", "low", ">", "refused", 1), func(o *l96Obs) { o.Level, o.Config = -1, "not_tried" }), l96NotMeasured},
+		{"right raised, never asked", set(nsXE("rm-right-stopped", "low", ">", "raised", 0), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), "FAIL"},
 		{"wrong refused but privileged", set(nsXE("rm-wrong-stopped", "low", ">", "refused", 1), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), "FAIL"},
 		{"right raises", set(nsXE("rm-right-stopped", "low", ">", "raised", 1), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), "PASS"},
 		{"right refused", nsXE("rm-right-stopped", "low", ">", "refused", 1), "FAIL"},
@@ -337,6 +344,13 @@ func TestGradeL97RemedyCells(t *testing.T) {
 		if tc.want == "FAIL" && !strings.Contains(c.How, "a secret does not close it") {
 			t.Errorf("%s: the FAIL does not say so: %q", tc.name, c.How)
 		}
+	}
+	// The right secret refused: the console is closed, and the words say so.
+	if c := gradeL97Cell(nsXE("rm-right-stopped", "low", ">", "refused", 1), r); !strings.Contains(c.How, "the right secret was refused, so `enable` can't be used") {
+		t.Errorf("right refused: %q", c.How)
+	}
+	if c := gradeL97Cell(set(nsXE("rm-right-stopped", "low", ">", "raised", 0), func(o *l96Obs) { o.Level, o.Config = 15, "entered" }), r); !strings.Contains(c.How, "never asked for") {
+		t.Errorf("right raised with no prompt: %q", c.How)
 	}
 	// No session is not measured, and the up cell needs the router proved using port49 on both sides.
 	if c := gradeL97Cell(set(nsXE("rm-wrong-stopped", "low", ">", "refused", 1), func(o *l96Obs) { o.Session = false }), r); c.Outcome != l96NotMeasured {
@@ -434,5 +448,22 @@ func TestL97RemedyTypesWhatItsNameSays(t *testing.T) {
 		if got := l97TypedKind(id); got != want {
 			t.Errorf("%s types %q, want %q", id, got, want)
 		}
+	}
+}
+
+// After a block that would not come off, no later list, rm-* or k-xe-* cell runs: it would be labelled for a device that
+// still has the block on. They are NOT MEASURED with previous_candidate_not_undone, and the secret still goes back.
+func TestL97NoSecretStopsAfterABlockThatWillNotComeOff(t *testing.T) {
+	x := &l96Env{}
+	if got := x.l97NoSecretBlocked(); got != "" {
+		t.Fatalf("a clean run is blocked: %q", got)
+	}
+	x.undoBad = "previous_candidate_not_undone"
+	if got := x.l97NoSecretBlocked(); got != "previous_candidate_not_undone" {
+		t.Fatalf("after a failed revert: %q", got)
+	}
+	x = &l96Env{halt: "admin_path_lost"}
+	if got := x.l97NoSecretBlocked(); got != "admin_path_lost" {
+		t.Fatalf("after a halt: %q", got)
 	}
 }

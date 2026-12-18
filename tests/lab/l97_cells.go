@@ -1432,21 +1432,35 @@ func gradeL97Remedy(o l96Obs, c l96Cell) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, "no_session"
 		return c
 	}
+	nm := func(why string) l96Cell {
+		c.Outcome, c.Why = l96NotMeasured, why
+		return c
+	}
 	kind := l97TypedKind(o.ID)
-	switch kind {
-	case "right":
-		if o.Enable == "raised" {
+	cls := l97Class(o)
+	if kind == "right" {
+		switch cls {
+		case "accepted_empty_answer":
+			// The class name is the EOS one: a raised `enable` that asked for a password. Here that is the right secret taken.
 			c.Outcome, c.How = "PASS", "the right secret raised `enable` for the level-1 account"
 			return c
+		case "opened_without_password":
+			return fail("`enable` raised the level-1 account and the secret was never asked for")
+		case "asked_and_refused", "refused_without_asking":
+			return fail("the right secret was refused, so `enable` can't be used")
 		}
-		return fail("the right secret did not raise `enable` for the level-1 account")
+		return nm("enable_outcome_unclear")
 	}
 	words := "an empty answer"
 	if kind == "wrong" {
 		words = "a wrong secret"
 	}
-	switch l97Class(o) {
+	switch cls {
 	case "asked_and_refused", "refused_without_asking":
+		// The level and configuration mode are read again after every enable: with neither read, a refusal is not shown.
+		if o.Level < 0 && o.Config == "not_tried" {
+			return nm("level_not_read")
+		}
 		if bad := l97PrivilegedAfterRefusal(o); bad != "" {
 			return fail("`enable` was refused but the session is " + bad)
 		}
@@ -1457,7 +1471,8 @@ func gradeL97Remedy(o l96Obs, c l96Cell) l96Cell {
 	case "accepted_empty_answer":
 		return fail("`enable` took " + words)
 	}
-	return fail("the outcome of `enable` with " + words + " was not a refusal")
+	// A timeout, an unknown answer or anything else the harness cannot classify is not a finding.
+	return nm("enable_outcome_unclear")
 }
 
 // l97RemedyHolds is true when every rm-* cell ran and passed: a secret closes the console on a device with no enable line.

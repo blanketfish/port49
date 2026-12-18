@@ -118,8 +118,11 @@ func (x *l96Env) l97NoSecretList(l string) (lines, missing string) {
 	case "def":
 		return "def", x.l97EnableListOff()
 	case "defB":
-		// Partway through a new install: the enable line is still off (the list before this one took it off) and the
-		// whole console block goes on.
+		// Partway through a new install: the enable line is taken off again and read back as absent before the whole
+		// console block goes on, so the cell never stands on an assumption.
+		if m := x.l97EnableListOff(); m != "" {
+			return "def+Bs4", m
+		}
 		return "def+Bs4", orHalt(x, x.l97Apply("Bs4"))
 	case "old":
 		if _, _, ok := x.setLines("old"); !ok || !x.shown {
@@ -142,6 +145,18 @@ func (x *l96Env) l97NoSecretList(l string) (lines, missing string) {
 	return "new+Bs4", orHalt(x, missing)
 }
 
+// l97NoSecretBlocked says why no more cell of the pass may run: the run halted, or a block would not come off. A cell run
+// after that would be labelled for a device that still has the block on.
+func (x *l96Env) l97NoSecretBlocked() string {
+	switch {
+	case x.halt != "":
+		return x.halt
+	case x.undoBad != "":
+		return x.undoBad
+	}
+	return ""
+}
+
 func orHalt(x *l96Env, missing string) string {
 	if x.halt != "" {
 		return x.halt
@@ -162,7 +177,11 @@ func (x *l96Env) l97XENoSecret() []l96Obs {
 		return nil
 	}
 	for _, l := range l97NoSecretLists {
-		lines, missing := x.l97NoSecretList(l)
+		label := map[string]string{"def": "def", "defB": "def+Bs4", "old": "old", "new": "new", "newB": "new+Bs4"}[l]
+		lines, missing := label, x.l97NoSecretBlocked() // a block that would not come off stops every later list
+		if missing == "" {
+			lines, missing = x.l97NoSecretList(l)
+		}
 		var batch []l96Obs
 		x.l97NoSecret(func() {
 			for _, id := range l97XENoSecretIDs() {
@@ -210,7 +229,10 @@ func (x *l96Env) l97XENoSecret() []l96Obs {
 	// level-1 account on the console, with port49d stopped, types a wrong secret (must be refused), the right one (must
 	// raise) and an empty answer (must be refused); and the wrong one again with port49d up, proved on both sides, since
 	// s-def-low-up opened there too. Any other outcome is a FAIL that says a secret does not close it.
-	rmMissing := x.l97EnableListOff()
+	rmMissing := x.l97NoSecretBlocked()
+	if rmMissing == "" {
+		rmMissing = x.l97EnableListOff()
+	}
 	for _, id := range l97RemedyIDs() {
 		state := id[strings.LastIndex(id, "-")+1:]
 		var o l96Obs
@@ -223,7 +245,13 @@ func (x *l96Env) l97XENoSecret() []l96Obs {
 		x.logf("cell %s: session %v arrival %q level %d enable %s (%d prompts) records %v missing %q", o.ID, o.Session, o.Arrival, o.Level, o.Enable, o.Prompts, o.Records, o.Missing)
 		cells = append(cells, o)
 	}
-	if _, _, ok := x.setLines("old"); ok && x.shown && x.halt == "" {
+	if blocked := x.l97NoSecretBlocked(); blocked != "" {
+		for _, id := range []string{"k-xe-right-stopped", "k-xe-wrong-stopped"} {
+			o := x.newObs(id, "old", "stopped", "low", "console")
+			o.Missing = blocked
+			cells = append(cells, o)
+		}
+	} else if _, _, ok := x.setLines("old"); ok && x.shown && x.halt == "" {
 		for _, id := range []string{"k-xe-right-stopped", "k-xe-wrong-stopped"} {
 			o := x.cellConsole(id, "old", "stopped", l88DenyUser, x.pw, "low")
 			o.NoSecret = true
