@@ -615,22 +615,17 @@ func (r *recorder) fields(gqlPath, hookURL, secret string) (problems []string, h
 	return problems, do(r.vmWebhookSteps(kind, hookURL, secret))
 }
 
-// permissions makes the view-only user and records what it reads with every permission, without
-// each, and with none, and that it can't write.
-func (r *recorder) permissions(kind, gqlPath string, reads []read, super map[string]json.RawMessage) (problems []string) {
-	user, auth, calls := r.viewOnly()
-	if x, _ := r.callAs("view_status", "GET", "/api/status/", nil, auth, nil); x.Status == 401 {
-		r.write("permissions.json", map[string]any{"calls": append(calls, x)})
-		return []string{"the product doesn't know the view-only token (401), so no permission was measured"}
-	}
-	none := permissionRun{Without: "every permission", Reads: r.compare(gqlPath, reads, super, auth)}
+// granted is one permission of the view-only user.
+type granted struct {
+	objectType string
+	id         any
+}
 
-	type granted struct {
-		objectType string
-		id         any
-	}
-	var have []granted
-	for _, t := range fieldsPermissions(kind) {
+func (g granted) path() string { return fmt.Sprintf("/api/users/permissions/%v/", g.id) }
+
+// grant gives user a permission to view each of types, one permission for each.
+func (r *recorder) grant(types []string, user any) (have []granted, calls []exchange, problems []string) {
+	for _, t := range types {
 		x := r.call("grant "+t, "POST", "/api/users/permissions/", map[string]any{"name": "view " + t, "enabled": true,
 			"object_types": []any{t}, "users": []any{user}, "actions": []any{"view"}})
 		calls = append(calls, x)
@@ -641,10 +636,25 @@ func (r *recorder) permissions(kind, gqlPath string, reads []read, super map[str
 		}
 		have = append(have, granted{t, made.ID})
 	}
+	return have, calls, problems
+}
+
+// permissions makes the view-only user and records what it reads with every permission, without
+// each, and with none, and that it can't write.
+func (r *recorder) permissions(kind, gqlPath string, reads []read, super map[string]json.RawMessage) (problems []string) {
+	user, auth, calls := r.viewOnly()
+	if x, _ := r.callAs("view_status", "GET", "/api/status/", nil, auth, nil); x.Status == 401 {
+		r.write("permissions.json", map[string]any{"calls": append(calls, x)})
+		return []string{"the product doesn't know the view-only token (401), so no permission was measured"}
+	}
+	none := permissionRun{Without: "every permission", Reads: r.compare(gqlPath, reads, super, auth)}
+
+	have, made, refused := r.grant(fieldsPermissions(kind), user)
+	calls, problems = append(calls, made...), append(problems, refused...)
 	all := permissionRun{Without: "nothing", Reads: r.compare(gqlPath, reads, super, auth)}
 	runs := []permissionRun{all}
 	for _, p := range have {
-		path := fmt.Sprintf("/api/users/permissions/%v/", p.id)
+		path := p.path()
 		off := r.call("off "+p.objectType, "PATCH", path, map[string]any{"enabled": false})
 		run := permissionRun{Without: p.objectType, Reads: r.compare(gqlPath, reads, super, auth)}
 		on := r.call("on "+p.objectType, "PATCH", path, map[string]any{"enabled": true})

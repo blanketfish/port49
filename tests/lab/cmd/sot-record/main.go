@@ -295,6 +295,7 @@ func main() {
 	pageLimit := flag.Int("page-limit", 50, "L30: the REST limit and the GraphQL page size")
 	proxy := flag.String("proxy", "", "L30: a reverse proxy's base URL in front of -url, to read one page through")
 	fields := flag.Bool("fields", false, "L99: record tenants, the location tree, virtual machines and a view-only token instead")
+	limits := flag.Bool("limits", false, "L99: record a view-only token whose permissions are limited, and a wrong token, instead")
 	flag.Parse()
 	token, secret := os.Getenv("L27_TOKEN"), os.Getenv("L27_WEBHOOK_SECRET")
 	if *product == "" || *base == "" || *out == "" || *listen == "" || token == "" || secret == "" {
@@ -356,6 +357,15 @@ func main() {
 		return len(hooks)
 	}
 
+	// lookAt says each problem. Each is an answer to read, and no reason to throw the recording away.
+	lookAt := func(problems []string) {
+		for _, p := range problems {
+			fmt.Printf("sot-record: LOOK AT: %s\n", p)
+		}
+		r.write("look-at.json", append([]string{}, problems...))
+		fmt.Printf("sot-record: %s at %s: recorded, %d thing(s) to look at\n", *product, *base, len(problems))
+	}
+
 	r.write("status.json", r.call("status", "GET", "/api/status/", nil))
 	r.write("api-root.json", r.call("api_root", "GET", "/api/", nil))
 	if *fields {
@@ -363,12 +373,11 @@ func main() {
 		if n := deliveries(calls); n != 3 {
 			problems = append(problems, fmt.Sprintf("%d webhook deliveries for virtual machines arrived, not 3", n))
 		}
-		// Each is an answer to read, and no reason to throw the recording away.
-		for _, p := range problems {
-			fmt.Printf("sot-record: LOOK AT: %s\n", p)
-		}
-		r.write("look-at.json", append([]string{}, problems...))
-		fmt.Printf("sot-record: %s at %s: fields recorded, %d thing(s) to look at\n", *product, *base, len(problems))
+		lookAt(problems)
+		return
+	}
+	if *limits {
+		lookAt(r.limits(gqlPath))
 		return
 	}
 	if *probeV1 {

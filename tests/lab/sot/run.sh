@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh: record one L27 stack (spec §15 L27, plan 6a Task 2). See README.md.
 #
-#   tests/lab/sot/run.sh <stack> [legacy|l30|l32|l33|e2e|fields]
+#   tests/lab/sot/run.sh <stack> [legacy|l30|l32|l33|e2e|fields|limits]
 #   stack: netbox-3.7 | netbox-4 | nautobot-1.6 | nautobot-2 | nautobot-3
 #
 # l30 (spec §15 L30, plan 6b Task 2) also seeds 120 devices, reads the list
@@ -17,6 +17,10 @@
 # The recording goes to tests/lab/logs first and replaces that directory only
 # when the run succeeds and holds none of the run's credentials.
 #
+# limits (L99 too) is shorter: permissions limited to some objects, a token that
+# can view devices alone, and a wrong token, into tests/lab/sot/limits/<stack>/
+# in the same way.
+#
 # Generates fresh random lab credentials into a 0600 env file outside the
 # repository, brings the stack up, waits (10 minute deadline) for
 # /api/status/, runs the recorder (10 minute deadline) with the stack's auth
@@ -26,7 +30,7 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-3.7|netbox-4|nautobot-1.6|nautobot-2|nautobot-3> [legacy|l30|l32|l33|e2e|fields]}
+stack=${1:?usage: run.sh <netbox-3.7|netbox-4|nautobot-1.6|nautobot-2|nautobot-3> [legacy|l30|l32|l33|e2e|fields|limits]}
 legacy=${2:-}
 case $stack in
 netbox-3.7) product=netbox port=18037 project=port49-l27-netbox37 ;;
@@ -37,8 +41,8 @@ nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
 *) echo "run.sh: unknown stack $stack" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | legacy | l30 | l32 | l33 | e2e | fields) ;;
-*) echo "run.sh: second argument is 'legacy', 'l30', 'l32', 'l33', 'e2e', 'fields' or nothing" >&2; exit 64 ;;
+"" | legacy | l30 | l32 | l33 | e2e | fields | limits) ;;
+*) echo "run.sh: second argument is 'legacy', 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits' or nothing" >&2; exit 64 ;;
 esac
 
 root=$(pwd)
@@ -99,10 +103,10 @@ l32 | l33 | e2e)
 	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	profile=(--profile l32)
 	;;
-fields)
-	out=$root/tests/lab/logs/fields-$stack
-	log=$root/tests/lab/logs/fields-$stack.log
-	flags=(-fields)
+fields | limits)
+	out=$root/tests/lab/logs/$legacy-$stack
+	log=$root/tests/lab/logs/$legacy-$stack.log
+	flags=("-$legacy")
 	limit=1800 # about 20 permission runs of every read
 	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	;;
@@ -164,7 +168,7 @@ umask 077
 	fi
 	# The view-only user's token. NetBox issues its own over the API, to the
 	# recorder; Nautobot's API gives a token only to its own user.
-	if [ "$legacy" = fields ] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
+	if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
 } >"$envf"
 set -a
 . "$envf"
@@ -215,7 +219,7 @@ timeout "$limit" "$bin" -product "$product" -url "http://127.0.0.1:$port" -out "
 	-webhook-listen "$gw:18999" -auth-scheme "$scheme" "${flags[@]}" >>"$log" 2>&1 || rc=$?
 echo "run.sh: recorder exit $rc at $(date -u +%FT%TZ)" | tee -a "$log"
 grep -E '^sot-record: ((netbox|nautobot) at |LOOK AT: )' "$log" || true
-if [ "$legacy" = fields ] && [ "$rc" = 0 ]; then
+if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$rc" = 0 ]; then
 	# The recorder redacts; this checks it, by count alone. The patterns are in a
 	# 0600 file, and no match is printed.
 	(umask 077; cut -d= -f2- "$envf" >"$tmp/values")
@@ -225,11 +229,11 @@ if [ "$legacy" = fields ] && [ "$rc" = 0 ]; then
 		rm -rf "$out" "$log"
 		exit 4
 	fi
-	final=$root/tests/lab/sot/fields/$stack
+	final=$root/tests/lab/sot/$legacy/$stack
 	mkdir -p "$(dirname "$final")"
 	rm -rf "$final"
 	mv "$out" "$final"
-	echo "run.sh: recorded in tests/lab/sot/fields/$stack" | tee -a "$log"
+	echo "run.sh: recorded in tests/lab/sot/$legacy/$stack" | tee -a "$log"
 fi
 case $legacy in l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; *) test="" ;; esac
 if [ "$rc" = 0 ] && [ -n "$test" ]; then

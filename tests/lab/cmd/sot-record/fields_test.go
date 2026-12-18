@@ -123,6 +123,8 @@ type fakeProduct struct {
 	issue   string
 	secrets map[string]bool
 	asView  int
+	admin   string         // when set, every token but this one and issue gets 401
+	limits  map[string]any // the last body sent to each permission
 }
 
 func (f *fakeProduct) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -142,8 +144,16 @@ func (f *fakeProduct) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	f.n++
 	answer := map[string]any{"id": f.n, "echo": string(raw) + " " + token}
+	if req.Method == "GET" {
+		answer["id"] = 0 // the same question has the same answer
+	}
 	status := http.StatusOK
+	if req.Method == "PATCH" && strings.Contains(req.URL.Path, "/users/permissions/") && f.limits != nil {
+		f.limits[req.URL.Path] = body
+	}
 	switch {
+	case f.admin != "" && !view && token != f.admin:
+		status = http.StatusUnauthorized
 	case strings.HasSuffix(req.URL.Path, "/graphql/"):
 		answer = map[string]any{"data": map[string]any{"list": []any{map[string]any{"id": 1, "name": token}}}}
 	case req.Method == "PATCH" && view:
@@ -161,6 +171,8 @@ func (f *fakeProduct) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 	case req.URL.Query().Get("username") != "":
 		answer = map[string]any{"results": []any{map[string]any{"id": 9}}}
+	case req.Method == "GET" && req.URL.Query().Get("limit") == "1":
+		answer = map[string]any{"count": 2, "results": []any{map[string]any{"id": 1}}}
 	case req.Method == "GET" && strings.Contains(req.URL.RawQuery, "limit=50") && req.URL.Query().Get("offset") == "":
 		answer = map[string]any{"count": 60, "next": "http://" + req.Host + req.URL.Path + "?limit=50&offset=50", "results": []any{map[string]any{"id": 1}}}
 	}
@@ -226,5 +238,78 @@ func TestAFieldsSessionWritesNoCredential(t *testing.T) {
 				t.Errorf("%d calls with the view-only token, want %d", fake.asView, want)
 			}
 		})
+	}
+}
+
+// Each limit of the limits session is put back before the next one, every case is recorded, and no
+// credential reaches a file, the made-up wrong one included.
+func TestALimitsSessionPutsEachPermissionBack(t *testing.T) {
+	for kind, like := range kinds {
+		t.Run(kind, func(t *testing.T) {
+			view, admin := secretHex(t), secretHex(t)
+			fake := &fakeProduct{issue: view, admin: admin, secrets: map[string]bool{}, limits: map[string]any{}}
+			srv := httptest.NewServer(fake)
+			defer srv.Close()
+			u, _ := url.Parse(srv.URL)
+			t.Setenv(viewTokenEnv, "")
+			if like.product == "nautobot" {
+				t.Setenv(viewTokenEnv, view)
+			}
+			r := &recorder{base: srv.URL, token: admin, scheme: "Token", product: like.product, legacy: like.legacy,
+				out: t.TempDir(), client: srv.Client(), ids: map[string]any{}, secrets: credentialParts(admin), hosts: []string{u.Host}}
+			if problems := r.limits("/graphql/"); len(problems) != 0 {
+				t.Errorf("problems: %q", problems)
+			}
+			if len(fake.limits) == 0 {
+				t.Error("no permission was limited")
+			}
+			for path, last := range fake.limits {
+				want := map[string]any{"enabled": true, "constraints": nil}
+				if !reflect.DeepEqual(last, want) {
+					t.Errorf("%s was left at %v", path, last)
+				}
+			}
+			files, _ := filepath.Glob(filepath.Join(r.out, "*.json"))
+			if len(files) != 3 {
+				t.Errorf("files: %v", files)
+			}
+			for _, f := range files {
+				b, err := os.ReadFile(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for s := range fake.secrets {
+					if s != "" && strings.Contains(string(b), s) {
+						t.Errorf("%s holds a credential", filepath.Base(f))
+					}
+				}
+			}
+			var got struct{ Cases []limitCase }
+			b, _ := os.ReadFile(filepath.Join(r.out, "limits.json"))
+			if err := json.Unmarshal(b, &got); err != nil {
+				t.Fatal(err)
+			}
+			if want := len(limitCases(kind)) + 3; len(got.Cases) != want {
+				t.Errorf("%d cases, want %d", len(got.Cases), want)
+			}
+			for _, a := range got.Cases[0].Answers {
+				if len(a.Body) == 0 {
+					t.Errorf("%s: the answer with every permission is not recorded in full", a.Read)
+				}
+			}
+		})
+	}
+}
+
+// A product that takes a wrong token, or a permission that doesn't come back, is said.
+func TestALimitsSessionSaysWhatWentWrong(t *testing.T) {
+	view, admin := secretHex(t), secretHex(t)
+	fake := &fakeProduct{issue: view, secrets: map[string]bool{}}
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	r := &recorder{base: srv.URL, token: admin, scheme: "Token", product: "netbox",
+		out: t.TempDir(), client: srv.Client(), ids: map[string]any{}, secrets: credentialParts(admin)}
+	if got := strings.Join(r.limits("/graphql/"), "\n"); !strings.Contains(got, "a wrong token") {
+		t.Errorf("a wrong token was answered 200 and nothing said so: %q", got)
 	}
 }

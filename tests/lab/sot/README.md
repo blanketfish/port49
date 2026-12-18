@@ -38,6 +38,7 @@ tests/lab/sot/run.sh netbox-4 l32         # L32: the connector as built through 
 tests/lab/sot/run.sh netbox-4 l33         # L33: webhook deliveries to port49-inventory; l33/netbox-4
 tests/lab/sot/run.sh netbox-4 e2e         # a device admitted end to end from the stack (with the vEOS topology)
 tests/lab/sot/run.sh netbox-3.7 fields    # L99: see "The fields session"; fields/netbox-3.7
+tests/lab/sot/run.sh netbox-3.7 limits    # L99: see "The limits session"; limits/netbox-3.7
 make lab-unit                              # the notes still name every recorded version and directory
 ```
 
@@ -80,6 +81,28 @@ The run exits 0 when it recorded, even with things to look at. On any other exit
 stays as it was. Exit 4 means that a credential of the run was found in the recording or its log, and
 both were deleted.
 
+## The limits session
+
+A shorter follow-up to the fields session, for the same five releases. It records how a forbidden
+object looks next to one that isn't there:
+
+```bash
+tests/lab/sot/run.sh netbox-3.7 limits
+tests/lab/sot/run.sh netbox-4 limits
+tests/lab/sot/run.sh nautobot-1.6 limits
+tests/lab/sot/run.sh nautobot-2 limits
+tests/lab/sot/run.sh nautobot-3 limits
+```
+
+| file in `limits/<stack>/` | what |
+|---|---|
+| `limits.json` | the device list over GraphQL and REST, two devices by id, one interface and one address, read with a token that can't write. Each case changes its permissions one way: without interfaces or addresses, with a permission limited to some objects or to none, with devices alone, and with no permission. An answer that is the same as with every permission is marked so, without its body |
+| `wrong-token.json` | the same reads with a token the product doesn't know. NetBox 4 is asked with both kinds of token |
+| `seed.json` | the objects: those of the fields session without the 120 virtual machines, and a second platform and tag on leaf-02 |
+| `look-at.json` | as in the fields session |
+
+The exit codes are the same too, and the recordings of the fields session are not touched.
+
 ## Credentials
 
 `run.sh` generates every value fresh per run into a 0600 env file outside the repository and never
@@ -92,7 +115,7 @@ prints one. No compose file holds a value: each reads `${L27_…:?}` and fails w
 | `L27_API_KEY`, `L27_API_TOKEN`, `L27_TOKEN_PEPPER` | NetBox 4 only (netbox-docker 5.1.1 provisions a v2 token, and only with a pepper) | 12, 40 and 60 random `[A-Za-z0-9]` |
 | `L27_TOKEN` (NetBox 4) | the recorder, with `-auth-scheme Bearer` | `nbt_<L27_API_KEY>.<L27_API_TOKEN>`, sent as `Authorization: Bearer <L27_TOKEN>` |
 | `L27_WEBHOOK_SECRET` | the recorder's webhook | `l27-lab-webhook-secret`: **public, lab only**, never use it anywhere else. It is fixed so 6b's verifier can be tested against the recorded `X-Hook-Signature`. |
-| `L99_VIEW_TOKEN` (Nautobot, `fields` only) | the view-only user | 40 hex, handed to Nautobot's shell on standard input. On NetBox the recorder asks the API for this token and keeps it in memory alone, as it does the user's password |
+| `L99_VIEW_TOKEN` (Nautobot, `fields` and `limits` only) | the view-only user | 40 hex, handed to Nautobot's shell on standard input. On NetBox the recorder asks the API for this token and keeps it in memory alone, as it does the user's password |
 
 Set `L27_ENV_DIR=<dir>` to keep the env file after the run, for a count-only audit that no value
 reached a committed file:
