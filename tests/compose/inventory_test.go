@@ -4,15 +4,21 @@ package compose
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
@@ -145,8 +151,10 @@ func TestComposeInventory(t *testing.T) {
 		t.Fatalf("the diff must name smoke1 and refuse the move (%v): %s", err, filtered(string(out)))
 	}
 	s.run("up", "-d")
+	s.ready(broker)
+	s.ready(daemon)
 	m := shapetest.Move{NetBox: nb, Self: gateway, Daemon: daemon, Broker: broker, Login: login, Sync: sync}
-	seq := m.Held(t, m.Run(t, filtered), filtered)
+	m.Held(t, m.Run(t, filtered), filtered)
 
 	// 3. The service may be down while the two restart. Another up keeps the signing key.
 	s.run("stop", "port49-inventory")
@@ -160,43 +168,151 @@ func TestComposeInventory(t *testing.T) {
 		t.Fatal("another up made another signing key")
 	}
 
-	// 4. Another signing key. The broker's copy is from the old one until the service has signed with the new one.
-	setup := func(step string) { s.run("run", "--rm", "setup", "/usr/local/bin/setup.sh", step) }
-	s.run("stop", "port49-inventory")
-	setup("new-signing-key")
-	s.run("kill", "-s", "HUP", "port49d", "port49-broker")
-	s.run("up", "-d", "--no-deps", "--force-recreate", "port49-inventory")
-	shapetest.WaitFor(t, "the service to sign with the new key", 2*time.Minute, func() bool {
-		return strings.Contains(s.run("logs", "--no-color", "port49-inventory"), "is the first one signed with the signing key")
-	})
-	m.Taken(t, seq)
-	setup("forget-old-signing-key")
-	s.run("kill", "-s", "HUP", "port49d", "port49-broker")
-	s.run("restart", "port49d", "port49-broker")
-	s.ready(broker)
-	s.ready(daemon)
-	login("after a new signing key", "leaf-01")
-
-	// The key is lost, and comes back from the backup that the page makes.
-	backup, err := s.compose("cp", "port49-inventory:/etc/port49-inventory/signing", "-").Output()
-	if err != nil {
-		t.Fatalf("the backup of the signing key: %v", err)
+	// 4. The commands of "A lost or leaked signing key" and "If port49-inventory doesn't start", as the page has them.
+	page := newPageCommands(t, s)
+	const (
+		makeBackup = "umask 077"
+		newKey     = "setup.sh new-signing-key"
+		forgetOld  = "setup.sh forget-old-signing-key"
+		putBack    = "tar x -C /vol/inventory-etc"
+		publicOnly = "tar xO signing/signing.pub"
+		emptyState = "find /vol/inventory-state -mindepth"
+		afresh     = "find /vol/inventory-state /vol/broker-inventory"
+	)
+	inSetup := func(script string) []byte {
+		t.Helper()
+		out, err := s.compose("run", "--rm", "-T", "setup", "-c", script).Output()
+		if err != nil {
+			t.Fatalf("%s: %v", script, err)
+		}
+		return out
 	}
-	key = volumeSHA256(t, "inventory-etc", "signing/signing.pub")
-	s.run("run", "--rm", "setup", "-c", "rm -r /vol/inventory-etc/signing")
+	current := func() string {
+		t.Helper()
+		return signingKeyID(t, inSetup("cat /vol/inventory-etc/signing/signing.pub"))
+	}
+	// taken waits until the service has signed with key, and port49d and the broker have kept an inventory signed with it.
+	taken := func(key string) {
+		t.Helper()
+		for _, at := range [][2]string{{"inventory-state", "published.json"}, {"port49d-spool", "inventory/bundle.json"}, {"broker-inventory", "bundle.json"}} {
+			shapetest.WaitFor(t, at[0]+" to hold an inventory signed with the key in use", 3*time.Minute, func() bool {
+				return volumeHolds(t, at[0], at[1], `"key_id":"`+key+`"`)
+			})
+		}
+		shapetest.WaitFor(t, "port49d and the broker to have the service's inventory", time.Minute, func() bool {
+			seq := shapetest.Gauge(t, "127.0.0.1:9051", "port49_inventory_published_sequence")
+			for _, at := range []string{daemon, broker} {
+				if shapetest.Gauge(t, at, "port49_inventory_bundle_sequence") != seq || shapetest.Gauge(t, at, "port49_inventory_bundle_refused") != 0 {
+					return false
+				}
+			}
+			return seq > 0
+		})
+		s.ready(broker)
+		s.ready(daemon)
+	}
+	// onlyAccept checks that port49d and the broker accept key and no other one.
+	onlyAccept := func(key string) {
+		t.Helper()
+		for _, volume := range []string{"port49d-etc", "broker-etc"} {
+			for _, file := range []string{"inventory-signing.pub", "inventory-signing-old.pub"} {
+				if got := signingKeyID(t, []byte(volumeFile(t, volume, file))); got != key {
+					t.Errorf("%s in %s is %s, and only %s is in use", file, volume, got, key)
+				}
+			}
+		}
+		lines := func(svc string) []string {
+			return regexp.MustCompile(`inventory verify key\(s\) in force: .*`).FindAllString(s.run("logs", "--no-color", svc), -1)
+		}
+		had := map[string]int{"port49d": len(lines("port49d")), "port49-broker": len(lines("port49-broker"))}
+		s.run("kill", "-s", "HUP", "port49d", "port49-broker")
+		for svc, n := range had {
+			var got []string
+			shapetest.WaitFor(t, svc+" to read its keys again", time.Minute, func() bool { got = lines(svc); return len(got) > n })
+			if last := strings.TrimSpace(got[len(got)-1]); last != "inventory verify key(s) in force: "+key {
+				t.Errorf("%s accepts more than the key in use, %s: %s", svc, key, last)
+			}
+		}
+	}
+	page.run(makeBackup)
+	first := current()
+	oldState := inSetup("cd /vol/inventory-state && tar c $(ls -A | grep -v control.sock)")
+
+	// The key leaked: the old one goes before the service has signed with the new one.
+	page.run(newKey)
+	page.run(forgetOld)
+	second := current()
+	if second == first {
+		t.Fatal("new-signing-key made no new key")
+	}
+	taken(second)
+	onlyAccept(second)
+	login("after a leaked signing key", "leaf-01")
+
+	// The service's state comes back from a backup that the first key signed, and that key is gone here: the service doesn't
+	// start. With the old public key it does, and nobody accepts the old key again.
+	s.run("stop", "port49-inventory")
+	restore := s.compose("run", "--rm", "-T", "setup", "-c",
+		"rm -f /vol/inventory-etc/signing-old.pub /vol/inventory-etc/old-*.pub && rm -rf /vol/inventory-state/* && tar x -C /vol/inventory-state")
+	restore.Stdin = bytes.NewReader(oldState)
+	if out, err := restore.CombinedOutput(); err != nil {
+		t.Fatalf("restoring the service's state: %v: %s", err, filtered(string(out)))
+	}
+	if out := s.run("run", "--rm", "setup"); !strings.Contains(out, "is signed with "+first+", and that key isn't here") {
+		t.Fatalf("setup doesn't name the missing key: %s", filtered(out))
+	}
+	s.run("up", "-d")
+	shapetest.WaitFor(t, "the service to say that it can't open its inventory", time.Minute, func() bool {
+		return strings.Contains(s.run("logs", "--no-color", "port49-inventory"), "holds a bundle the service cannot open")
+	})
+	page.run(publicOnly)
+	taken(second)
+	onlyAccept(second)
+	login("after the old public key came back", "leaf-01")
+
+	// The saved inventory is damaged. The two commands stop, until the state is emptied. Then they run again.
+	inSetup("echo damaged > /vol/inventory-state/published.json")
+	for _, command := range []string{newKey, forgetOld} {
+		if out, err := page.try(command); err == nil || !strings.Contains(out, "Nothing was changed") {
+			t.Fatalf("%s with a damaged inventory (%v): %s", command, err, filtered(out))
+		}
+	}
+	if current() != second {
+		t.Fatal("a command that stopped has made a key")
+	}
+	page.run(emptyState)
+	page.run(newKey)
+	page.run(forgetOld)
+	third := current()
+	if third == second {
+		t.Fatal("new-signing-key made no new key after the state was emptied")
+	}
+	taken(third)
+	onlyAccept(third)
+	login("after the state was emptied", "leaf-01")
+
+	// The key is lost, and comes back from the backup.
+	page.run(makeBackup)
+	inSetup("rm -r /vol/inventory-etc/signing")
 	if out, err := s.try("run", "--rm", "setup"); err == nil || !strings.Contains(out, "Restore the key from your backup") {
 		t.Fatalf("setup with a lost key (%v): %s", err, filtered(out))
 	}
-	restore := s.compose("run", "--rm", "-T", "setup", "-c", "tar x -C /vol/inventory-etc")
-	restore.Stdin = bytes.NewReader(backup)
-	if err := restore.Run(); err != nil {
-		t.Fatalf("restoring the signing key: %v", err)
-	}
-	s.run("up", "-d")
-	s.run("run", "--rm", "--no-deps", "port49-inventory", "check-config")
-	if volumeSHA256(t, "inventory-etc", "signing/signing.pub") != key {
+	page.run(putBack)
+	if current() != third {
 		t.Fatal("the restored signing key is another one")
 	}
+	s.run("run", "--rm", "--no-deps", "port49-inventory", "check-config")
+
+	// The three volumes with the keys are lost, and there is no backup.
+	inSetup("find /vol/port49d-etc /vol/broker-etc /vol/inventory-etc -mindepth 1 -maxdepth 1 -exec rm -rf {} +")
+	page.run(afresh)
+	fourth := current()
+	if fourth == third {
+		t.Fatal("a start without the old volumes has the old key")
+	}
+	taken(fourth)
+	onlyAccept(fourth)
+	login("after a start afresh", "leaf-01")
 
 	// 5. The way back.
 	s.inventory = false
@@ -204,4 +320,84 @@ func TestComposeInventory(t *testing.T) {
 	s.ready(broker)
 	s.ready(daemon)
 	login("back on the file", "smoke1")
+}
+
+// pageCommands runs the shell commands of the container tabs of First sync on the test's stack.
+type pageCommands struct {
+	t      *testing.T
+	s      stack
+	dir    string // has local/, as deploy/compose has for an operator
+	blocks []string
+}
+
+func newPageCommands(t *testing.T, s stack) pageCommands {
+	t.Helper()
+	raw, err := os.ReadFile("../../docs/site/operate/first-sync.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pageCommands{t: t, s: s, dir: t.TempDir()}
+	if err := os.Symlink(s.local, filepath.Join(p.dir, "local")); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
+		p.blocks = append(p.blocks, m[1])
+	}
+	return p
+}
+
+// try runs the one block of the page that contains text, as it is there.
+func (p pageCommands) try(text string) (string, error) {
+	p.t.Helper()
+	var found []string
+	for _, b := range p.blocks {
+		if strings.Contains(b, text) {
+			found = append(found, b)
+		}
+	}
+	if len(found) != 1 {
+		p.t.Fatalf("First sync has %d blocks of commands with %q, want one", len(found), text)
+	}
+	cmd := exec.Command("sh", "-ec", found[0])
+	cmd.Dir = p.dir
+	cmd.Env = append(p.s.compose().Env, "COMPOSE_PROJECT_NAME="+project,
+		"COMPOSE_FILE="+p.s.file+":"+filepath.Join(filepath.Dir(p.s.file), "compose.inventory.yaml"))
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func (p pageCommands) run(text string) {
+	p.t.Helper()
+	if out, err := p.try(text); err != nil {
+		p.t.Fatalf("the commands of First sync with %q: %v: %s", text, err, shapetest.Filtered("../..", out))
+	}
+}
+
+// signingKeyID is the id of the public key in a PEM file.
+func signingKeyID(t *testing.T, raw []byte) string {
+	t.Helper()
+	block, _ := pem.Decode(raw)
+	if block == nil {
+		t.Fatal("a public key isn't PEM")
+	}
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, ok := key.(ed25519.PublicKey)
+	if !ok {
+		t.Fatalf("a signing key of type %T", key)
+	}
+	return edkey.Ed25519KeyID(pub)
+}
+
+// volumeFile is a public file of a volume.
+func volumeFile(t *testing.T, volume, path string) string {
+	t.Helper()
+	out, err := exec.Command("docker", "run", "--rm", "-v", project+"_"+volume+":/v:ro", "--entrypoint", "cat",
+		"port49-setup:dev", "/v/"+path).Output()
+	if err != nil {
+		t.Fatalf("%s in %s: %v", path, volume, err)
+	}
+	return string(out)
 }
