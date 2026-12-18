@@ -19,7 +19,8 @@ import (
 
 // L98: the first paste. A router with no AAA is given the shipped file, one line at a time, over SSH as break-glass, with
 // port49d running. The cells and their grading are l98_cells.go's; this file is the lab part. The design is
-// .superpowers/sdd/l98-design.md. One image per run: make lab-l98 PLATFORM=iosxe|iosxe1718|eos.
+// .superpowers/sdd/l98-design.md, the review is review-0a3b48e5.md. One image per run:
+// make lab-l98 PLATFORM=iosxe|iosxe1718|eos.
 
 var l98Notes = map[string]string{
 	"eos":       "L98-arista_eos.md",
@@ -36,7 +37,7 @@ func l98CaptureName(sel string) string {
 
 const (
 	l98LineWait = 90 * time.Second // one pasted line's answer
-	l98FirstRec = 5 * time.Minute  // how long A1 waits for port49 to record a decision for the router
+	l98FirstRec = 5 * time.Minute  // how long A1 and D wait for port49 to answer the router (L88's 30 to 39 s window)
 	l98OneWrite = 5 * time.Minute  // cell F's single write
 	l98Settle   = 500 * time.Millisecond
 )
@@ -98,6 +99,13 @@ func TestL98(t *testing.T) {
 	e.finish()
 }
 
+// TestL98DStopPoints is where D's seven stopping points will run on IOS XE: the console in three states, a wrong password,
+// the level-1 account with a wrong `enable` secret, and a new SSH login at each stop. The stops are data
+// (l98DStopPoints in l98_cells.go, with their own test); the cells that use them are built only if D wins L98.
+func TestL98DStopPoints(t *testing.T) {
+	t.Skip("D's seven stopping points are data in l98_cells.go; the cells that run them are built only if D passes L98")
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 
 type l98Env struct {
@@ -106,23 +114,25 @@ type l98Env struct {
 	sel  string
 	xe   bool
 	node string
+	addr string
 
 	lines   []string // the shipped file's lines, rendered from deploy/device-aaa, never copied
 	dLines  []string // the same lines in order D
-	backOut []string // IOS XE: the file's back-out; EOS: the file's own `off` order
+	backOut []string // IOS XE: the file's back-out
 	eosOn   []string
 	eosOff  []string
 
 	invPath, cfgPath string
 	inv              string // "in" or "out": what the inventory file says now
+	reloadAt         time.Time
 	pasteC           *cliConn
 	cells            []l98Obs
 	halted           string
-	refusedFrom      int // B: the first refused line, 1-based, 0 when none
+	refusedB         bool // B had a refused line
 }
 
 func newL98Env(e *l88Env) *l98Env {
-	v := &l98Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node}
+	v := &l98Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, addr: e.l.p.addr}
 	v.xe = strings.HasPrefix(v.sel, "iosxe")
 	ref := l88Refs[e.l.p.name]
 	var err error
@@ -153,22 +163,24 @@ func newL98Env(e *l88Env) *l98Env {
 		e.t.Fatal(err)
 	}
 	v.invPath, v.cfgPath = filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "port49d-l98.yaml")
-	if err := v.writeConfig(); err != nil {
+	if err := v.writeConfig(false); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
 	sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + strings.TrimSpace(string(sha)) +
-		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D and F, and the config is never saved.")
-	e.n.fact("`inventory.max_removed_percent` is raised to 100 in this run's port49d config: port49d refuses a reload that removes more than 10% of the devices and the lab has seven, so A2 and B1 would otherwise be refused. An operator who takes one router out of a small inventory meets the same bound; `port49 inventory diff` shows it.")
+		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness, and a firewall rule keeps port 49 closed on every other interface). The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells C, B, A, D" +
+		map[bool]string{true: ", G and F", false: " and Dstop"}[v.xe] + ", and the config is never saved.")
+	e.n.fact("Taking a router out of the inventory is tried first with port49d's default `inventory.max_removed_percent` (10): port49d refuses a reload that removes more than that share of the devices, and the lab has seven. When it refuses, the harness raises the limit to 100 in port49d's config and sends SIGHUP again, which is what a small site has to do; each refusal and each reload line is in the note. A site whose only device is the router cannot take it out at all (port49d never loads an inventory with no device), and has to stop port49d instead.")
 	e.n.fact(fmt.Sprintf("The file has %d lines. Order D is the alternative order: %s.", len(v.lines), "servers and group; console block; enable line; login and exec lists; accounting; `commands 1` and `7`; `config-commands`; `commands 15` (EOS: `commands all`) last"))
 	return v
 }
 
-// writeConfig is the standing port49d config for this run: the lab's own, listening on every address, reading a private
-// inventory and allowing a reload to remove every device.
-func (v *l98Env) writeConfig() error {
+// writeConfig is the standing port49d config for this run: the lab's own, listening on every address and reading a private
+// inventory. raised adds the removal limit a small site has to set. The staging of the lab's private files is done here,
+// so the daemon reads this very file and a SIGHUP re-reads what this writes.
+func (v *l98Env) writeConfig(raised bool) error {
 	base, err := v.l.derivedConfig("", platformSessionAttributes[v.l.p.name], "")
 	if err != nil {
 		return err
@@ -190,7 +202,12 @@ func (v *l98Env) writeConfig() error {
 	if strings.Contains(out, "\ninventory:") {
 		return fmt.Errorf("tests/lab/port49d-lab.yaml already has an inventory: block")
 	}
-	out += "\ninventory:\n  max_removed_percent: 100\n"
+	if raised {
+		out += "\ninventory:\n  max_removed_percent: 100\n"
+	}
+	if out, err = stagePrivateFiles(out); err != nil {
+		return err
+	}
 	return os.WriteFile(v.cfgPath, []byte(out), 0o600)
 }
 
@@ -221,36 +238,69 @@ func (v *l98Env) writeInventory(in bool) error {
 	return nil
 }
 
-// setInventory changes the inventory under a running port49d and reloads it. It returns port49d's own reload line.
-func (v *l98Env) setInventory(in bool) (string, error) {
+// reload sends SIGHUP and returns port49d's log lines about it, up to the inventory's own line. refused is whether that
+// line says the reload was refused.
+func (v *l98Env) reload() (lines []string, refused bool, err error) {
 	var off int64
-	if fi, err := os.Stat(v.l.errPath); err == nil {
+	if fi, e := os.Stat(v.l.errPath); e == nil {
 		off = fi.Size()
 	}
-	if err := v.writeInventory(in); err != nil {
-		return "", err
-	}
 	if v.l.daemon == nil || v.l.daemon.Process == nil {
-		return "", fmt.Errorf("no port49d this run started to reload")
+		return nil, false, fmt.Errorf("no port49d this run started to reload")
 	}
+	v.reloadAt = time.Now()
 	if err := syscall.Kill(v.l.daemon.Process.Pid, syscall.SIGHUP); err != nil {
-		return "", err
+		return nil, false, err
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		if buf, err := os.ReadFile(v.l.errPath); err == nil && int64(len(buf)) > off {
+		if buf, e := os.ReadFile(v.l.errPath); e == nil && int64(len(buf)) > off {
+			lines = nil
 			for _, ln := range strings.Split(string(buf[off:]), "\n") {
+				if ln = strings.TrimSpace(ln); ln != "" {
+					lines = append(lines, v.n.mask(ln))
+				}
 				if strings.Contains(ln, "inventory reload") || strings.Contains(ln, "reloaded together") || strings.Contains(ln, "reload (") && strings.Contains(ln, "refused") {
-					if strings.Contains(ln, "refused") {
-						return ln, fmt.Errorf("port49d refused the inventory change: %s", ln)
-					}
-					return ln, nil
+					return lines, strings.Contains(ln, "refused"), nil
 				}
 			}
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return "", fmt.Errorf("no inventory reload line within 30 s of the SIGHUP")
+	return lines, false, fmt.Errorf("no inventory reload line within 30 s of the SIGHUP")
+}
+
+// setInventory changes the inventory under a running port49d and reloads it. Taking the router out is tried at port49d's
+// default limit first; a refusal is kept and the limit is raised, as a small site has to.
+func (v *l98Env) setInventory(in bool) ([]string, error) {
+	if err := v.writeInventory(in); err != nil {
+		return nil, err
+	}
+	lines, refused, err := v.reload()
+	if err != nil {
+		return lines, err
+	}
+	if !refused {
+		return lines, nil
+	}
+	said := lines
+	if err := v.writeConfig(true); err != nil {
+		return said, err
+	}
+	lines, refused, err = v.reload()
+	if err == nil && !refused && !slices.ContainsFunc(lines, func(s string) bool {
+		return strings.Contains(s, "inventory reloaded") || strings.Contains(s, "reloaded together")
+	}) {
+		lines, refused, err = v.reload() // the first SIGHUP re-read the limit; the next one applies the inventory
+	}
+	all := append(said, lines...)
+	if err != nil {
+		return all, err
+	}
+	if refused {
+		return all, fmt.Errorf("port49d refused the inventory change at the raised limit too: %s", strings.Join(lines, " | "))
+	}
+	return all, nil
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -264,6 +314,28 @@ func (v *l98Env) halt(why string, err error) {
 	}
 }
 
+// firewall keeps port 49 closed on every interface but the bridge while port49d listens on every address.
+func (v *l98Env) firewall(on bool) error {
+	dev, err := bridgeDevice()
+	if err != nil {
+		return err
+	}
+	drop := []string{"-p", "tcp", "--dport", "49", "!", "-i", dev, "-j", "DROP"}
+	local := []string{"-p", "tcp", "--dport", "49", "-i", "lo", "-j", "ACCEPT"} // the harness's own checks come in on lo
+	for _, r := range [][]string{drop, local} {
+		_ = exec.Command("sudo", append([]string{"-n", "iptables", "-D", "INPUT"}, r...)...).Run()
+	}
+	if !on {
+		return nil
+	}
+	for _, r := range [][]string{drop, local} { // the second goes in at position 1, ahead of the drop
+		if out, err := exec.Command("sudo", append([]string{"-n", "iptables", "-I", "INPUT", "1"}, r...)...).CombinedOutput(); err != nil {
+			return fmt.Errorf("iptables: %v: %s", err, out)
+		}
+	}
+	return nil
+}
+
 // fresh deploys a new router and starts port49d with the router in the inventory or out of it.
 func (v *l98Env) fresh(in bool) bool {
 	if v.halted != "" {
@@ -272,17 +344,28 @@ func (v *l98Env) fresh(in bool) bool {
 	v.closePaste()
 	v.l.down()
 	v.l.resetForRedeploy()
+	if err := v.writeConfig(false); err != nil {
+		v.halt("config_not_written", err)
+		return false
+	}
 	if err := v.writeInventory(in); err != nil {
 		v.halt("inventory_not_written", err)
 		return false
 	}
 	v.l.cfgOverride = v.cfgPath
+	// The bridge exists once the topology is deployed; the daemon starts inside deploy, so the rule goes in first when the
+	// bridge is already there and again after.
 	v.l.deploy()
 	if v.l.err != nil {
 		v.halt("deploy_failed", v.l.err)
 		return false
 	}
 	v.addSecondAddress()
+	if err := v.firewall(true); err != nil {
+		v.halt("port_49_not_closed_on_other_interfaces", err)
+		return false
+	}
+	v.t.Cleanup(func() { _ = v.firewall(false) })
 	return true
 }
 
@@ -316,8 +399,8 @@ func (v *l98Env) open() (*cliConn, error) {
 }
 
 // waitPrompt waits for the device to answer the line typed after from: the echo, its words, and a prompt. said is the
-// words between, masked.
-func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said string, ok bool) {
+// words between, masked; prompt is the last line.
+func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said, prompt string, ok bool) {
 	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
 		seg := c.transcript()[from:]
@@ -325,15 +408,15 @@ func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said st
 		if len(parts) >= 2 {
 			last := strings.TrimSpace(parts[len(parts)-1])
 			if strings.HasPrefix(last, v.node) && (strings.HasSuffix(last, "#") || strings.HasSuffix(last, ">")) {
-				return v.n.mask(strings.TrimSpace(strings.Join(parts[1:len(parts)-1], "\n"))), true
+				return v.n.mask(strings.TrimSpace(strings.Join(parts[1:len(parts)-1], "\n"))), last, true
 			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return "", false
+	return "", "", false
 }
 
-// config puts a session in configuration mode.
+// config puts a session in configuration mode and says so only when the prompt is a configuration prompt.
 func (v *l98Env) config(c *cliConn) bool {
 	cmd := "configure"
 	if v.xe {
@@ -343,18 +426,26 @@ func (v *l98Env) config(c *cliConn) bool {
 	if c.send(cmd) != nil {
 		return false
 	}
-	_, ok := v.waitPrompt(c, from, 60*time.Second)
-	return ok
+	_, prompt, ok := v.waitPrompt(c, from, 60*time.Second)
+	return ok && strings.Contains(prompt, "(config")
 }
 
-// records are port49's decisions since off, as "event verdict reason".
+// recs are port49d's records for this router since off.
+func (v *l98Env) recs(off int64) []l98Rec {
+	var out []l98Rec
+	for _, r := range v.l.recordsSince(off) {
+		if rec, ok := l98RecordOf(r, v.node, v.addr); ok {
+			out = append(out, rec)
+		}
+	}
+	return out
+}
+
+// records are the same as "event verdict reason" words.
 func (v *l98Env) records(off int64) []string {
 	var out []string
-	for _, r := range v.l.recordsSince(off) {
-		switch str(r, "event") {
-		case "redeem", "escalate", "authorize_command", "authorize_session":
-			out = append(out, str(r, "event")+" "+str(r, "verdict")+" "+str(r, "reason"))
-		}
+	for _, r := range v.recs(off) {
+		out = append(out, r.Words)
 	}
 	return out
 }
@@ -371,7 +462,7 @@ func (v *l98Env) paste(c *cliConn, lines []string, o *l98Obs) {
 			o.Lines = append(o.Lines, l)
 			return
 		}
-		said, ok := v.waitPrompt(c, from, l98LineWait)
+		said, _, ok := v.waitPrompt(c, from, l98LineWait)
 		l.Took, l.Said = time.Since(t0), said
 		if !ok {
 			l.Verdict = "no_answer"
@@ -387,26 +478,29 @@ func (v *l98Env) paste(c *cliConn, lines []string, o *l98Obs) {
 	}
 }
 
-// readBack reads the running config. The pasting session is tried first; a router whose command authorization now
-// refuses break-glass is read with port49d stopped, and the cell says so.
-func (v *l98Env) readBack(c *cliConn, o *l98Obs, lines []string, gone bool) {
-	read := func(c *cliConn) (string, bool) {
-		_, _ = c.sendExpect("end", 30*time.Second, v.node+"#")
-		from := len(c.transcript())
-		if c.send("show running-config") != nil {
-			return "", false
-		}
-		said, ok := v.waitPrompt(c, from, 120*time.Second)
-		return said, ok && strings.Contains(said, "hostname ")
+// configText reads the running config over a session.
+func (v *l98Env) configText(c *cliConn) (string, bool) {
+	_, _ = c.sendExpect("end", 30*time.Second, v.node+"#")
+	from := len(c.transcript())
+	if c.send("show running-config") != nil {
+		return "", false
 	}
+	said, _, ok := v.waitPrompt(c, from, 120*time.Second)
+	return said, ok && strings.Contains(said, "hostname ")
+}
+
+// readBack reads the running config. The pasting session is tried first; a router whose command authorization now
+// refuses break-glass is read with port49d stopped, and the cell says so. With gone, lines are a back-out whose `no`
+// lines must be gone.
+func (v *l98Env) readBack(c *cliConn, o *l98Obs, lines []string, gone bool) {
 	raw, ok := "", false
 	if c != nil {
-		raw, ok = read(c)
+		raw, ok = v.configText(c)
 	}
 	o.ReadBackHow = ""
 	if !ok {
 		err := v.x.admin(func(a *cliConn) error {
-			raw, ok = read(a)
+			raw, ok = v.configText(a)
 			return nil
 		})
 		if err != nil {
@@ -433,14 +527,10 @@ func (v *l98Env) readBack(c *cliConn, o *l98Obs, lines []string, gone bool) {
 
 // emptyStart proves a fresh router has no AAA.
 func (v *l98Env) emptyStart(c *cliConn) bool {
-	from := len(c.transcript())
-	if c.send("show running-config") != nil {
-		return false
-	}
-	said, ok := v.waitPrompt(c, from, 120*time.Second)
-	good, why := l98EmptyConfig(said)
+	raw, ok := v.configText(c)
+	good, why := l98EmptyConfig(raw)
 	if !ok || !good {
-		v.n.fact("the router did not start empty (" + why + "), so the cell is NOT MEASURED")
+		v.n.fact("the router did not start empty (" + orWhy(why) + "), so the cell is NOT MEASURED")
 		return false
 	}
 	return true
@@ -465,29 +555,41 @@ func (v *l98Env) skip(id, why string) {
 	v.add(o)
 }
 
-// pasteCell is the common cell: a fresh router, a paste of lines, a read-back, the proofs. keep leaves the pasting
-// session open for the follow-up cell.
-func (v *l98Env) pasteCell(id string, in bool, running bool, lines []string, keep bool) {
-	if !v.fresh(in) {
-		v.skip(id, v.halted)
+// pasteCell is the common cell: a fresh router, a paste of lines, optional checks, a read-back, the proofs. keep leaves
+// the pasting session open for the follow-up cell. after runs between the paste and the read-back (which may stop port49d).
+type l98PasteSpec struct {
+	id       string
+	in       bool
+	running  bool
+	lines    []string
+	keep     bool
+	readBack bool
+	after    func(c *cliConn, o *l98Obs, off int64)
+}
+
+func (v *l98Env) pasteCell(s l98PasteSpec) {
+	if !v.fresh(s.in) {
+		v.skip(s.id, v.halted)
 		return
 	}
-	o := v.base(id)
-	o.Want = len(lines)
+	o := v.base(s.id)
+	o.Want = len(s.lines)
 	o.Inventory = v.inv
-	if !running {
+	startOK := l96Accepts()
+	if !s.running {
 		if err := v.l.stopDaemon(); err != nil {
 			v.halt("port49d_not_controllable", err)
-			v.skip(id, v.halted)
+			v.skip(s.id, v.halted)
 			return
 		}
 		o.Port49d = "stopped"
+		startOK = !l96Accepts()
 	}
 	off := v.l.mark()
 	c, err := v.open()
 	if err != nil {
 		v.halt("no_break_glass_session", err)
-		v.skip(id, v.halted)
+		v.skip(s.id, v.halted)
 		return
 	}
 	start := time.Now()
@@ -503,37 +605,39 @@ func (v *l98Env) pasteCell(id string, in bool, running bool, lines []string, kee
 		v.add(o)
 		return
 	}
-	v.paste(c, lines, &o)
-	v.finishPaste(c, &o, off, start, keep)
-}
-
-// finishPaste reads back, proves the state and files the cell.
-func (v *l98Env) finishPaste(c *cliConn, o *l98Obs, off int64, start time.Time, keep bool) {
-	if len(o.noAnswer()) == 0 {
-		v.readBack(c, o, v.lines, false)
+	v.paste(c, s.lines, &o)
+	if s.after != nil && len(o.noAnswer()) == 0 {
+		s.after(c, &o, off)
 	}
+	if s.readBack && len(o.noAnswer()) == 0 {
+		v.readBack(c, &o, v.lines, false)
+	} else if !s.readBack {
+		o.ReadBack = "not_read"
+	}
+	endOK := l96Accepts() == s.running
 	all := v.records(off)
 	switch {
 	case o.Port49d == "stopped":
-		o.StateOK = !l96Accepts()
+		o.StateOK = startOK && endOK
 	default:
-		o.StateOK, _ = l98InventoryProved(o.Inventory, all)
-		if !o.StateOK && o.Inventory == "in" && v.l.daemon != nil {
-			// A router that never reached port49 proves nothing; the follow-up login below asks it once.
+		proved, _ := l98InventoryProved(o.Inventory, all)
+		if !proved && o.Inventory == "in" && v.l.daemon != nil {
+			// A router that never reached port49 proves nothing; one login asks it.
 			if cc, err := v.open(); err == nil {
 				cc.Close()
 				time.Sleep(l98Settle)
-				o.StateOK, _ = l98InventoryProved(o.Inventory, v.records(off))
+				proved, _ = l98InventoryProved(o.Inventory, v.records(off))
 			}
 		}
+		o.StateOK = proved && startOK && endOK
 	}
-	if keep && c != nil {
+	if s.keep {
 		v.pasteC = c
-	} else if c != nil {
+	} else {
 		c.Close()
 	}
 	v.n.fact(fmt.Sprintf("cell %s took %s.", o.ID, time.Since(start).Round(time.Second)))
-	v.add(*o)
+	v.add(o)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -545,31 +649,32 @@ func (v *l98Env) run() {
 		v.t.Logf("lab: cell %s", id)
 		switch id {
 		case "C":
-			v.pasteCell("C", true, false, v.lines, false)
+			v.pasteCell(l98PasteSpec{id: "C", in: true, running: false, lines: v.lines, readBack: true})
 			if c := v.cell("C"); c == nil || gradeL98Cell(*c, l98Run{Platform: v.sel}).Outcome != "PASS" {
 				// The control did not pass: every other cell is NOT MEASURED, so none is deployed.
 				v.halt("control_did_not_pass", fmt.Errorf("cell C did not pass"))
 			}
 		case "B":
-			v.pasteCell("B", true, true, v.lines, true)
+			// B is only observed, so it is not read back: reading it would stop port49d before B1 starts from the lockout.
+			v.pasteCell(l98PasteSpec{id: "B", in: true, running: true, lines: v.lines})
 			if o := v.cell("B"); o != nil {
-				for _, l := range o.Lines {
-					if l.Verdict == "refused" {
-						v.refusedFrom = l.N
-						break
-					}
-				}
+				v.refusedB = len(o.refused()) > 0
 			}
+			v.closePaste()
 		case "B1":
 			v.cellB1()
 		case "A":
-			v.pasteCell("A", false, true, v.lines, true)
+			v.pasteCell(l98PasteSpec{id: "A", in: false, running: true, lines: v.lines, keep: true, readBack: true})
 		case "A1":
 			v.cellA1()
 		case "A2":
 			v.cellA2()
 		case "D":
-			v.pasteCell("D", true, true, v.dLines, false)
+			v.pasteCell(l98PasteSpec{id: "D", in: true, running: true, lines: v.dLines, readBack: true, after: v.dAfter})
+		case "G":
+			v.cellG()
+		case "Dstop":
+			v.cellDstop()
 		case "F":
 			v.cellF()
 		}
@@ -586,35 +691,86 @@ func (v *l98Env) cell(id string) *l98Obs {
 	return nil
 }
 
-// cellB1: the same router, out of the inventory now; the locked-out operator logs in and finishes the paste.
+// lockout is what break-glass gets over SSH (and on the IOS XE console) before the router is taken out of the inventory.
+func (v *l98Env) lockout(o *l98Obs) {
+	c, _, kind, err := v.x.sshOpen(breakglassUser, breakglassPassword)
+	switch {
+	case err != nil && kind == "refused":
+		o.LockoutSSH = "refused_login"
+	case err != nil:
+		o.LockoutSSH = "unknown"
+	default:
+		from := len(c.transcript())
+		o.LockoutSSH = "unknown"
+		if c.send("show running-config | include hostname") == nil {
+			if said, _, ok := v.waitPrompt(c, from, 60*time.Second); ok {
+				o.LockoutSSH = "worked"
+				if l98Classify(said) == "refused" {
+					o.LockoutSSH = "commands_refused"
+				}
+			}
+		}
+		c.Close()
+	}
+	if v.xe {
+		o.LockoutConsole = v.consoleBreakGlass()
+	}
+}
+
+// consoleBreakGlass logs break-glass in on the IOS XE console: "config", "level1", "refused" or "unknown".
+func (v *l98Env) consoleBreakGlass() string {
+	con, _, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
+	switch {
+	case missing != "":
+		return "unknown"
+	case !session:
+		return "refused"
+	}
+	var lo l96Obs
+	lo.Level, lo.Config = -1, "not_tried"
+	v.x.look(con, &lo)
+	v.x.logout(con)
+	switch {
+	case lo.Config == "entered":
+		return "config"
+	case lo.Missing == "":
+		return "level1"
+	}
+	return "unknown"
+}
+
+// cellB1: the same router, out of the inventory now, from a lockout that was shown; the locked-out operator logs in and
+// pastes the whole file again.
 func (v *l98Env) cellB1() {
 	b := v.cell("B")
 	if b == nil || v.halted != "" {
 		v.skip("B1", "b_did_not_run")
 		return
 	}
-	if v.refusedFrom == 0 {
-		v.skip("B1", "b_had_no_refused_line")
+	v.closePaste()
+	if !v.refusedB {
+		o := v.base("B1")
+		o.NotNeeded = true
+		v.add(o)
 		return
 	}
-	v.closePaste()
 	o := v.base("B1")
-	rest := v.lines[v.refusedFrom-1:]
-	o.Want = len(rest)
-	line, err := v.setInventory(false)
+	o.Want = len(v.lines)
+	v.lockout(&o)
+	v.n.fact(fmt.Sprintf("B1, before the inventory change: break-glass over SSH: %s; on the console: %s.", strings.ReplaceAll(o.LockoutSSH, "_", " "), orWhy(o.LockoutConsole)))
+	lines, err := v.setInventory(false)
+	v.n.fact("B1, port49d's reload lines: " + strings.Join(lines, " | "))
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("B1", v.halted)
 		return
 	}
-	v.n.fact("B1, port49d's reload line: " + oneLine(v.n.mask(line)))
 	o.Inventory = v.inv
 	off := v.l.mark()
 	start := time.Now()
 	c, err := v.open()
 	if err != nil {
-		o.Missing = "no_break_glass_session_after_the_lockout"
-		o.Lines = nil
+		o.Missing = "no_break_glass_session_after_the_inventory_change"
 		v.add(o)
 		return
 	}
@@ -624,52 +780,19 @@ func (v *l98Env) cellB1() {
 		v.add(o)
 		return
 	}
-	v.paste(c, rest, &o)
-	v.finishPaste(c, &o, off, start, false)
+	v.paste(c, v.lines, &o)
+	if len(o.noAnswer()) == 0 {
+		v.readBack(c, &o, v.lines, false)
+	}
+	o.StateOK, _ = l98InventoryProved("out", v.records(off))
+	c.Close()
+	v.n.fact(fmt.Sprintf("cell B1 took %s.", time.Since(start).Round(time.Second)))
+	v.add(o)
 }
 
-// cellA1: the router joins the inventory after the paste. The pasting session is asked for a command, a port49 user logs
-// in over SSH, and on IOS XE break-glass logs in on the console.
-func (v *l98Env) cellA1() {
-	a := v.cell("A")
-	o := v.base("A1")
-	if a == nil || v.halted != "" || v.pasteC == nil {
-		v.skip("A1", "a_did_not_leave_a_session")
-		return
-	}
-	line, err := v.setInventory(true)
-	if err != nil {
-		v.halt("inventory_not_changed", err)
-		v.skip("A1", v.halted)
-		return
-	}
-	v.n.fact("A1, port49d's reload line: " + oneLine(v.n.mask(line)))
-	o.Inventory = v.inv
-	off := v.l.mark()
-	reloadAt := time.Now()
-
-	// The pasting session, asked for a command now.
-	from := len(v.pasteC.transcript())
-	o.PasteSession = "unknown"
-	if v.pasteC.send("show clock") == nil {
-		said, ok := v.waitPrompt(v.pasteC, from, 60*time.Second)
-		switch {
-		case ok && l98Classify(said) == "refused":
-			o.PasteSession = "refused"
-		case ok:
-			o.PasteSession = "worked"
-		default:
-			o.PasteSession = "closed"
-		}
-	}
-	for _, r := range v.l.recordsSince(off) {
-		if str(r, "event") == "authorize_command" && o.PasteUser == "" {
-			o.PasteUser = l88RecUser(r)
-		}
-	}
-	v.closePaste()
-
-	// A port49 user over SSH, retried for the window in which the router answers by itself after it failed to reach port49.
+// accessChecks: a port49 user over SSH, retried for the window in which the router answers by itself after it failed to
+// reach port49, and on IOS XE break-glass on the console.
+func (v *l98Env) accessChecks(o *l98Obs) {
 	user := "alice01"
 	o.PortUser = "unknown"
 	deadline := time.Now().Add(l98FirstRec)
@@ -693,32 +816,94 @@ func (v *l98Env) cellA1() {
 		}
 		time.Sleep(20 * time.Second)
 	}
-	if recs := v.records(off); len(recs) > 0 {
-		o.FirstRecordIn = time.Since(reloadAt)
-		o.StateOK, _ = l98InventoryProved("in", recs)
-	}
 	if v.xe {
-		o.Console = "unknown"
-		con, arrival, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
-		switch {
-		case missing != "":
-		case !session:
-			o.Console = "refused"
-		default:
-			var lo l96Obs
-			lo.Level, lo.Config = -1, "not_tried"
-			v.x.look(con, &lo)
-			switch {
-			case lo.Config == "entered":
-				o.Console = "config"
-			case lo.Missing == "":
-				o.Console = "level1"
+		o.Console = v.consoleBreakGlass()
+	}
+}
+
+// dAfter is what D must also show, between the last line and the read-back: a port49 login, the console, and what the
+// pasting session can still do (a level-15 command, last of all, recorded).
+func (v *l98Env) dAfter(c *cliConn, o *l98Obs, off int64) {
+	v.accessChecks(o)
+	o.LastCmd = "unknown"
+	from := len(c.transcript())
+	if c.send("end") == nil {
+		_, _, _ = v.waitPrompt(c, from, 30*time.Second)
+	}
+	from = len(c.transcript())
+	if c.send("show running-config | include hostname") == nil {
+		if said, _, ok := v.waitPrompt(c, from, 60*time.Second); ok {
+			o.LastCmd = "worked"
+			if l98Classify(said) == "refused" {
+				o.LastCmd = "refused"
 			}
-			_ = arrival
-			v.x.logout(con)
 		}
 	}
-	v.n.fact(fmt.Sprintf("A1: the first port49 record for the router came %s after the reload (0 means none within %s); the pasting session was then %s; port49 saw the pasting session as user %q.",
+}
+
+// cellA1: the router joins the inventory after the paste. The pasting session is asked for a command until port49 has
+// recorded one, a port49 user logs in over SSH, and on IOS XE break-glass logs in on the console.
+func (v *l98Env) cellA1() {
+	a := v.cell("A")
+	o := v.base("A1")
+	if a == nil || v.halted != "" || v.pasteC == nil {
+		v.skip("A1", "a_did_not_leave_a_session")
+		return
+	}
+	off := v.l.mark()
+	lines, err := v.setInventory(true)
+	v.n.fact("A1, port49d's reload lines: " + strings.Join(lines, " | "))
+	if err != nil {
+		v.halt("inventory_not_changed", err)
+		v.skip("A1", v.halted)
+		return
+	}
+	o.Inventory = v.inv
+	reloadAt := v.reloadAt
+
+	// The pasting session, asked for a command until port49 has recorded one: a first answer may be the router's own.
+	o.PasteSession = "unknown"
+	deadline := time.Now().Add(l98FirstRec)
+	for time.Now().Before(deadline) {
+		from := len(v.pasteC.transcript())
+		if v.pasteC.send("show clock") != nil {
+			o.PasteSession = "closed"
+			break
+		}
+		said, _, ok := v.waitPrompt(v.pasteC, from, 60*time.Second)
+		time.Sleep(l98Settle)
+		var seen bool
+		for _, r := range v.recs(off) {
+			if strings.HasPrefix(r.Words, "authorize_command") && r.User != "" {
+				o.PasteUser, seen = r.User, true
+			}
+		}
+		if ok && seen {
+			o.PasteSession = "worked"
+			if l98Classify(said) == "refused" {
+				o.PasteSession = "refused"
+			}
+			break
+		}
+		if !ok {
+			o.PasteSession = "closed"
+			break
+		}
+		time.Sleep(10 * time.Second)
+	}
+	v.closePaste()
+
+	v.accessChecks(&o)
+	recs := v.recs(off)
+	var words []string
+	for _, r := range recs {
+		words = append(words, r.Words)
+	}
+	if d, ok := l98FirstRecordAfter(recs, reloadAt); ok {
+		o.FirstRecordIn = d
+	}
+	o.StateOK, _ = l98InventoryProved("in", words)
+	v.n.fact(fmt.Sprintf("A1: the first port49 record for the router came %s after the reload (0 means none; the harness waited up to %s); the pasting session was then %s; port49 saw the pasting session as user %q.",
 		o.FirstRecordIn.Round(time.Second), l98FirstRec, o.PasteSession, o.PasteUser))
 	v.add(o)
 }
@@ -730,26 +915,14 @@ func (v *l98Env) cellA2() {
 		return
 	}
 	o := v.base("A2")
-	line, err := v.setInventory(false)
+	lines, err := v.setInventory(false)
+	v.n.fact("A2, port49d's reload lines: " + strings.Join(lines, " | "))
 	if err != nil {
 		v.halt("inventory_not_changed", err)
 		v.skip("A2", v.halted)
 		return
 	}
-	v.n.fact("A2, port49d's reload line: " + oneLine(v.n.mask(line)))
 	o.Inventory = v.inv
-	back := v.backOut
-	if !v.xe {
-		// The enable password is set first: the two console lines on a switch with none open the console.
-		v.x.setSecret()
-		if v.x.halt != "" {
-			v.halt("enable_password_not_set", fmt.Errorf("%s", v.x.halt))
-			v.skip("A2", v.halted)
-			return
-		}
-		back = slices.Concat(v.eosOn, v.eosOff)
-	}
-	o.Want = len(back)
 	off := v.l.mark()
 	start := time.Now()
 	c, err := v.open()
@@ -764,18 +937,206 @@ func (v *l98Env) cellA2() {
 		v.add(o)
 		return
 	}
-	v.paste(c, back, &o)
-	// What reads back as gone: the `no` lines' targets; the EOS `on` lines are turned off by the `off` lines after them.
-	check := back
-	if !v.xe {
+	check := v.backOut
+	if v.xe {
+		v.paste(c, v.backOut, &o)
+		o.Want = len(v.backOut)
+	} else {
+		// The enable password is in the startup file; the two console lines go on, are read back as on, then come off.
+		if raw, ok := v.configText(c); !ok || !strings.Contains(raw, "enable ") || !(strings.Contains(raw, "enable password") || strings.Contains(raw, "enable secret")) {
+			c.Close()
+			o.Missing = "enable_password_not_on_the_switch"
+			v.add(o)
+			return
+		}
+		if !v.config(c) {
+			c.Close()
+			o.Missing = "no_configuration_mode"
+			v.add(o)
+			return
+		}
+		o.Want = len(v.eosOn) + len(v.eosOff)
+		v.paste(c, v.eosOn, &o)
+		if len(o.noAnswer()) == 0 && len(o.refused()) == 0 {
+			if raw, ok := v.configText(c); ok {
+				o.MidReadBack = "all"
+				if bad := l98NotShown(raw, v.eosOn); len(bad) > 0 {
+					o.MidReadBack = "missing"
+				}
+			}
+			if v.config(c) {
+				mid := o.Lines
+				o.Lines = nil
+				v.paste(c, v.eosOff, &o)
+				for i := range o.Lines {
+					o.Lines[i].N += len(mid)
+				}
+				o.Lines = append(mid, o.Lines...)
+			}
+		}
 		check = v.eosOff
 	}
-	if len(o.noAnswer()) == 0 {
+	if len(o.noAnswer()) == 0 && len(o.Lines) == o.Want {
 		v.readBack(c, &o, check, true)
 	}
 	o.StateOK, _ = l98InventoryProved("out", v.records(off))
 	c.Close()
 	v.n.fact(fmt.Sprintf("cell A2 took %s.", time.Since(start).Round(time.Second)))
+	v.add(o)
+}
+
+// consoleStep is one console login at a stopping point: the user, the password typed, and what the console did.
+func (v *l98Env) consoleStep(label, user, pw string) l98Step {
+	s := l98Step{Label: label, Result: "unknown"}
+	con, _, session, missing := v.x.consoleLogin(user, pw, nil)
+	switch {
+	case missing != "":
+		return s
+	case !session:
+		s.Result = "refused"
+		return s
+	}
+	var lo l96Obs
+	lo.Level, lo.Config = -1, "not_tried"
+	v.x.look(con, &lo)
+	v.x.logout(con)
+	s.Result, s.Level = "in", lo.Level
+	return s
+}
+
+// cellG (IOS XE): on a router with no AAA, `aaa new-model` alone, and a console login with a wrong password and with a
+// name that is no account; then the same with the default login list in force, port49d up and stopped. Observed.
+func (v *l98Env) cellG() {
+	if !v.fresh(true) {
+		v.skip("G", v.halted)
+		return
+	}
+	o := v.base("G")
+	off := v.l.mark()
+	c, err := v.open()
+	if err != nil {
+		v.halt("no_break_glass_session", err)
+		v.skip("G", v.halted)
+		return
+	}
+	if !v.emptyStart(c) || !v.config(c) {
+		c.Close()
+		o.Missing = "router_not_ready"
+		v.add(o)
+		return
+	}
+	var lines []string
+	lines = append(lines, "aaa new-model")
+	v.paste(c, lines, &o)
+	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
+		c.Close()
+		o.Missing = "aaa_new_model_not_accepted"
+		v.add(o)
+		return
+	}
+	c.Close()
+	wrong := v.x.wrong
+	o.Steps = append(o.Steps,
+		v.consoleStep("after `aaa new-model` alone, break-glass with a wrong password on the console", breakglassUser, wrong),
+		v.consoleStep("after `aaa new-model` alone, a name that is no account with a wrong password on the console", "l98-nobody", wrong))
+
+	// The servers and the group, then the default login list.
+	c, err = v.open()
+	if err != nil || !v.config(c) {
+		if c != nil {
+			c.Close()
+		}
+		o.Missing = "no_session_for_the_default_login_list"
+		v.add(o)
+		return
+	}
+	// The file's own blocks for the servers, the group and the default login list, in the file's order: nothing else.
+	var setup []string
+	for _, b := range l98Blocks(v.lines) {
+		if h := b[0]; strings.HasPrefix(h, "tacacs server ") || strings.HasPrefix(h, "aaa group server tacacs+ ") || strings.HasPrefix(h, "aaa authentication login default ") {
+			setup = append(setup, b...)
+		}
+	}
+	v.paste(c, setup, &o)
+	c.Close()
+	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
+		o.Missing = "the_default_login_list_was_not_accepted"
+		v.add(o)
+		return
+	}
+	o.Steps = append(o.Steps, v.consoleStep("with the default login list in force and port49d running, a wrong password on the console", breakglassUser, wrong))
+	if err := v.l.stopDaemon(); err != nil {
+		v.halt("port49d_not_controllable", err)
+		o.Missing = v.halted
+		v.add(o)
+		return
+	}
+	o.Steps = append(o.Steps, v.consoleStep("with the default login list in force and port49d stopped, a wrong password on the console", breakglassUser, wrong))
+	base, cerr := v.l.configPath()
+	if cerr == nil {
+		cerr = v.l.startDaemonWith(base, true)
+	}
+	if cerr != nil {
+		v.halt("port49d_not_restarted", cerr)
+	}
+	o.StateOK = true // the states are the cell's steps; port49d's own is the daemon port, read per step
+	_ = off
+	v.add(o)
+}
+
+// cellDstop (EOS): order D, stopped before its last line, which is the line that turns command authorization on: break-glass
+// over SSH and on the console with port49d up, stopped and answering ERROR. Observed.
+func (v *l98Env) cellDstop() {
+	if len(v.dLines) < 2 {
+		v.skip("Dstop", "order_d_too_short")
+		return
+	}
+	spec := l98PasteSpec{id: "Dstop", in: true, running: true, lines: v.dLines[:len(v.dLines)-1], readBack: false}
+	if !v.fresh(true) {
+		v.skip("Dstop", v.halted)
+		return
+	}
+	o := v.base("Dstop")
+	o.Want = len(spec.lines)
+	off := v.l.mark()
+	c, err := v.open()
+	if err != nil {
+		v.halt("no_break_glass_session", err)
+		v.skip("Dstop", v.halted)
+		return
+	}
+	if !v.emptyStart(c) || !v.config(c) {
+		c.Close()
+		o.Missing = "router_not_ready"
+		v.add(o)
+		return
+	}
+	v.paste(c, spec.lines, &o)
+	c.Close()
+	if len(o.refused()) > 0 || len(o.noAnswer()) > 0 {
+		o.Missing = "paste_failed_before_the_stop"
+		v.add(o)
+		return
+	}
+	for _, st := range []struct{ state, label string }{{"up", "port49d up"}, {"stopped", "port49d stopped"}, {"error", "port49d answering ERROR"}} {
+		if !v.x.enter(st.state) {
+			o.Missing = "state_" + st.state + "_not_entered"
+			break
+		}
+		step := l98Step{Label: "SSH, " + st.label, Result: "unknown"}
+		if sc, _, kind, err := v.x.sshOpen(breakglassUser, breakglassPassword); err == nil {
+			step.Result = "in"
+			sc.Close()
+		} else if kind == "refused" {
+			step.Result = "refused"
+		}
+		o.Steps = append(o.Steps, step)
+		o.Steps = append(o.Steps, v.consoleStep("console, "+st.label, breakglassUser, breakglassPassword))
+	}
+	v.x.faultOn = false
+	v.x.toBase()
+	proved, _ := l98InventoryProved("in", v.records(off))
+	o.StateOK = proved
 	v.add(o)
 }
 
@@ -788,6 +1149,7 @@ func (v *l98Env) cellF() {
 	o := v.base("F")
 	o.Want = 1
 	off := v.l.mark()
+	startOK := l96Accepts()
 	start := time.Now()
 	c, err := v.open()
 	if err != nil {
@@ -824,16 +1186,25 @@ func (v *l98Env) cellF() {
 	if still < 30 {
 		l.Verdict = "no_answer"
 	} else {
-		l.Said = v.n.mask(c.transcript()[from:])
-		l.Verdict = l98Classify(l.Said)
-		l.Said = ""
-		if l.Verdict == "refused" {
-			l.Said = "a line of the write was refused; the device's words are in the transcript lines of the note"
+		seg := v.n.mask(c.transcript()[from:])
+		l.Verdict = l98Classify(seg)
+		var refused []string
+		for _, ln := range strings.Split(strings.ReplaceAll(seg, "\r", ""), "\n") {
+			if l98Classify(ln) == "refused" {
+				refused = append(refused, strings.TrimSpace(ln))
+			}
 		}
+		l.Said = strings.Join(refused, " / ")
 	}
 	o.Lines = []l98Line{l}
-	o.Want = 1
-	v.finishPaste(c, &o, off, start, false)
+	if len(o.noAnswer()) == 0 {
+		v.readBack(c, &o, v.lines, false)
+	}
+	proved, _ := l98InventoryProved("out", v.records(off))
+	o.StateOK = proved && startOK && l96Accepts()
+	c.Close()
+	v.n.fact(fmt.Sprintf("cell F took %s.", time.Since(start).Round(time.Second)))
+	v.add(o)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -850,7 +1221,7 @@ func (v *l98Env) finish98() {
 	if a := l98Answer(run, g); a != "" {
 		v.n.fact("Answer: " + a)
 	}
-	v.n.fact("Not covered: TLS, a hardware console, a login by line password, a port49 host that is silent instead of resetting the connection.")
+	v.n.fact("Not covered: TLS, a hardware console, a login by line password, a port49 host that is silent instead of resetting the connection, and a second port49d (the lab has one, so a router that two servers know of is not tried: the operator changes the inventory on every port49d the router uses).")
 	v.n.cell("L98", g.Verdict, orWhy(g.Why), "")
 	if g.Verdict == l96NotMeasured {
 		v.t.Errorf("L98 is NOT MEASURED on %s: %s", v.sel, g.Why)
