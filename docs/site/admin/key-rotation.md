@@ -85,7 +85,8 @@ file, never an edit.
 
     === "Helm"
 
-        `helm upgrade` with `--set-file policy=policy.yaml`.
+        `helm upgrade` with `--set-file policy=policy.yaml`. No pod restarts, and it takes
+        [up to about 2 minutes](../operate/helm/upgrade.md#5-change-the-policy-or-the-inventory).
 
 4. Put the new key on each device. `port49 keys show --policy FILE --inventory FILE DEVICE` says which key set a device
    is admitted under, by which rule, and which version to provision. It never prints the secret.

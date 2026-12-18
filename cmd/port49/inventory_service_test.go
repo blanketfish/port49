@@ -484,11 +484,12 @@ func TestInventoryExportHeaderNamesOnlyTheServiceHost(t *testing.T) {
 
 // A sync that went on without one source's answer says so, and a script sees it too.
 func TestInventorySyncPrintsASourceThatCannotBeRead(t *testing.T) {
-	for _, outcome := range []string{"published", "unchanged", "refused"} {
+	for outcome, want := range map[string]int{"published": 3, "unchanged": 3, "refused": 1, "failed": 1} {
 		var out bytes.Buffer
-		code := printResult(&out, inventory.Result{Outcome: outcome, Sequence: 3,
-			Unread: []inventory.UnreadSource{{Source: "netbox", Message: "source netbox can't be read"}}}, false)
-		if code != 1 || !strings.Contains(out.String(), "\n  source netbox can't be read\n") {
+		res := inventory.Result{Outcome: outcome, Sequence: 3, Held: []inventory.HeldChange{{Device: "leaf-01"}},
+			Unread: []inventory.UnreadSource{{Source: "netbox", Message: "source netbox can't be read"}}}
+		code := printResult(&out, res, false)
+		if code != want || syncCode(res) != want || !strings.Contains(out.String(), "\n  source netbox can't be read\n") {
 			t.Errorf("%s: exit %d: %q", outcome, code, out.String())
 		}
 	}

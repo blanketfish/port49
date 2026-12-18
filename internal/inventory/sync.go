@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
@@ -65,14 +66,19 @@ type Result struct {
 	Released []string     `json:"released,omitempty"`
 	// KeysReplaced is the line about held devices that the policy gives another key than the one they were held on.
 	KeysReplaced string `json:"keys_replaced,omitempty"`
-	// Unread is each source that has not been read since the service started, whose devices are the ones published before.
+	// Unread is each source this sync has no answer from, whose devices are the ones from before: published before the service
+	// started, or last read since.
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// nothingRead is whether every read of this sync failed, though it went on with the devices published before.
 	nothingRead bool
-	// source is the source whose fetch failed this sync, "" for any other outcome or cause.
-	source string
+	// faults is each source that failed in this sync, though it answered since the start, or that ended it. sourced is whether
+	// the sync failed because of its sources.
+	faults  []fault
+	sourced bool
+	// same is the Reason without what may come and go while it is the same refusal, "" if that is all of it.
+	same string
 	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
 	refusedBy []string
 }
@@ -165,6 +171,8 @@ type Syncer struct {
 	unsourced bool
 	read      map[string]time.Time
 	tried     time.Time
+	// unasked is each source a sync didn't ask, because another one had used up the time.
+	unasked map[string]bool
 	// mirrorMu guards the mirror's bookkeeping, never a read or write of it:
 	// mirrorOut is closed when the read or write last started returns, nil
 	// once it has, and mirrorAbandoned is set once it passed its deadline;
@@ -199,6 +207,8 @@ type Syncer struct {
 	changesSum [32]byte
 	heldSaid   string
 	dry        bool
+	// goesOn is, in such a copy, each source a sync could do without.
+	goesOn map[string]bool
 	// genericSaid is the generic platforms as last said, so each is said
 	// when it changes.
 	genericSaid string
@@ -527,12 +537,28 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 		s.Metrics.SyncRefused.Set(b2f(res.Outcome == OutcomeRefused))
 		s.refusedBy = res.refusedBy
 	}
-	s.unsourced = res.Outcome == OutcomeFailed && res.source == "" || res.Outcome == OutcomeRefused && len(res.refusedBy) == 0
-	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed || len(s.failing) > 0))
+	news := allow != nil // whoever asked for it finds the end in the log
+	var lines []string
+	for _, f := range res.faults {
+		if s.failing[f.source] != f.key {
+			s.fails(f.source, f.key)
+			news = true
+			if f.line != "" && !res.sourced {
+				lines = append(lines, f.line)
+			}
+		}
+	}
+	s.unsourced = res.Outcome == OutcomeFailed && !res.sourced || res.Outcome == OutcomeRefused && len(res.refusedBy) == 0
+	s.Metrics.SyncFailing.Set(b2f(res.Outcome == OutcomeFailed || len(s.failing)+len(s.unread) > 0))
 	if (res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged) && !res.nothingRead {
 		s.Metrics.LastGood.Set(float64(s.Now().Unix()))
 	}
-	s.say(trigger, res)
+	if !res.sourced || news {
+		s.say(trigger, res)
+	}
+	for _, l := range lines {
+		fmt.Fprintf(s.Log, "port49-inventory: %s\n", l)
+	}
 	s.sayUnread(res, s.Now())
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.keepReads()
@@ -548,8 +574,9 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	prev := s.current.Load()
 	s.judgeStart(s.Now())
 	var unreads []UnreadSource
+	var read reads
 	held := func(r Result) Result {
-		r.Unread = unreads
+		r.Unread, r.faults = unreads, read.faults
 		if prev != nil {
 			r.Sequence, r.Bundle = prev.Doc.Sequence, prev.Doc.Bundle
 		}
@@ -570,11 +597,11 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		d   admission.Device
 	}
 	var kept []owned
-	nothingRead, failed := s.readSources(ctx, caller, only, prev, allow != nil || s.dry)
-	if failed != nil {
-		return held(*failed)
+	read = s.readSources(ctx, caller, only, prev, allow != nil || s.dry)
+	if read.failed != "" {
+		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
-	unreads = s.unreadSources(prev, s.Now())
+	unreads = append(s.unreadSources(prev, s.Now()), read.old...)
 	filled := map[string]bool{} // the devices of those sources
 	for _, src := range s.Sources {
 		got, ok := s.fetched[src.Name()]
@@ -616,13 +643,14 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 	}
 	withLists := func(r Result) Result {
 		r.LeftOut, r.WithoutAddress, r.LeftOutSummary, r.groups = leftOut, bare, summaries(groups), groups
-		r.Unread, r.nothingRead = unreads, nothingRead
+		r.Unread, r.nothingRead, r.faults = unreads, read.nothing, read.faults
 		return r
 	}
 	for _, k := range kept {
 		if o, dup := owner[k.d.Name]; dup {
-			return held(Result{Outcome: OutcomeRefused, Reason: fmt.Sprintf("device %s is in both source %s and source %s; "+
-				"a device name is one device", k.d.Name, o, k.src), refusedBy: []string{o, k.src}})
+			same := fmt.Sprintf("device %s is in both source %s and source %s; a device name is one device", k.d.Name, o, k.src)
+			return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, k.d.Name, o, k.src), same: same,
+				refusedBy: []string{o, k.src}})
 		}
 		owner[k.d.Name] = k.src
 		inv.Devices = append(inv.Devices, k.d)
@@ -756,20 +784,59 @@ func (s *Syncer) sync(ctx, caller context.Context, only []string, allow *allowan
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
 }
 
+// fault is a source that failed in a sync, though it answered since the start. key is what its next failure is compared with, so
+// that each is said once, and line says what port49 goes on with.
+type fault struct{ source, key, line string }
+
+// reads is what readSources found.
+type reads struct {
+	// nothing is whether sources were asked and none answered.
+	nothing bool
+	// faults is each source that failed and goes on with its last answer, or that ends the sync.
+	faults []fault
+	// old is each source whose last answer is used because this sync got none.
+	old []UnreadSource
+	// failed is why the sync ends here, "" if it goes on.
+	failed string
+}
+
 // readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
-// start. One that fails and may be filled in from prev doesn't end the sync, and nothingRead is whether no other was read.
-// failed is the sync's end, if it has one. all is a sync that needs every source's answer. Called under mu.
-func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *Published, all bool) (nothingRead bool, failed *Result) {
+// start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
+// source has neither, or if none answered and one of them had since the start. all is a sync that needs every source's answer.
+// The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
+func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *Published, all bool) reads {
 	if s.fetched == nil {
 		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
 	}
-	worked := 0
-	for _, src := range s.Sources {
+	if s.unasked == nil {
+		s.unasked = map[string]bool{}
+	}
+	var r reads
+	var reasons, unasked []string
+	worked, asked, mustEnd, last := 0, 0, false, ""
+	for _, src := range s.inOrder() {
 		name := src.Name()
 		_, cached := s.fetched[name]
 		if (cached || s.unread[name] != nil) && len(only) > 0 && !slices.Contains(only, name) {
 			continue
 		}
+		if last != "" && ctx.Err() != nil && caller.Err() == nil {
+			why := fmt.Sprintf("%s used up sync_timeout (%s)", last, s.timeout())
+			s.unasked[name], unasked = true, append(unasked, name)
+			switch {
+			case all || !cached && s.unread[name] == nil && !s.fills(name, prev):
+				mustEnd = true
+			case cached:
+				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
+					"The next sync reads "+name+" first, so run `port49 inventory sync` to have it read now"))
+			case s.unread[name] == nil:
+				s.unread[name] = &unread{why: "not asked, because " + why}
+			}
+			reasons = append(reasons, "source "+name+" was not read, because "+why)
+			continue
+		}
+		asked, last = asked+1, name
+		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
 		s.read[name] = s.Now() // after the fetch, which may take as long as Retry's pause
@@ -780,26 +847,88 @@ func (s *Syncer) readSources(ctx, caller context.Context, only []string, prev *P
 			s.fetched[name], s.readAt[name] = got, began
 			continue
 		}
-		if caller.Err() == nil {
-			s.Metrics.SourceErrors.WithLabelValues(name).Inc()
-		}
 		why := oneLine(err)
-		if !cached && !all && caller.Err() == nil && s.fills(name, prev) {
+		reason := "source " + name + ": " + why
+		if caller.Err() != nil { // a shutdown, which is no source's failure
+			return reads{failed: reason}
+		}
+		s.Metrics.SourceErrors.WithLabelValues(name).Inc()
+		if !cached && !all && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
 			s.unread[name].why = why
-			s.fails(name, "source "+name+": "+why)
-			nothingRead = true
+			s.fails(name, reason)
 			continue
 		}
-		reason := "source " + name + ": " + why
-		if !cached || all {
-			reason += s.whyAllWait(name, prev, all)
+		f := fault{source: name, key: localAddr.ReplaceAllString(reason, "")}
+		if all {
+			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
-		return false, &Result{Outcome: OutcomeFailed, Reason: reason, source: name}
+		if cached {
+			o := s.oldAnswer(name, "can't be read ("+why+")", "This goes on until "+name+" answers, and the other sources go on as usual")
+			f.line = o.Message
+			r.old = append(r.old, o)
+		} else {
+			mustEnd = true
+			reason += s.whyAllWait(name, prev, false)
+		}
+		r.faults = append(r.faults, f)
+		reasons = append(reasons, reason)
 	}
-	return nothingRead && worked == 0, nil
+	r.nothing = asked > 0 && worked == 0
+	if mustEnd || r.nothing && len(r.faults) > 0 {
+		r.failed, r.old = strings.Join(reasons, "; "), nil
+		if len(unasked) > 0 {
+			r.failed += ". Run `port49 inventory sync` again: it reads " + strings.Join(unasked, ", ") + " first"
+		}
+	}
+	return r
+}
+
+// inOrder is the sources in the order to read them. The ones that a sync didn't ask come first, since the one that used up the time
+// may do so again without failing: an answer just over it still counts. The ones whose last read failed come last, since one that
+// hangs takes the time of the ones after it. Called under mu.
+func (s *Syncer) inOrder() []Source {
+	var unasked, works, failed []Source
+	for _, src := range s.Sources {
+		_, bad := s.failing[src.Name()]
+		switch {
+		case s.unasked[src.Name()]:
+			unasked = append(unasked, src)
+		case bad:
+			failed = append(failed, src)
+		default:
+			works = append(works, src)
+		}
+	}
+	return slices.Concat(unasked, works, failed)
+}
+
+// oldAnswer is what port49 goes on with for source name, which what says the fault of, and until when. Called under mu.
+func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
+	u := UnreadSource{Source: name, Devices: len(s.fetched[name].Devices), LastRead: s.readAt[name].UTC()}
+	u.Message = fmt.Sprintf("source %s %s, so port49 goes on with what it last read there at %s, %s ago: %s. A device that was removed in "+
+		"%s since then, such as a stolen one, is still in port49. %s", name, what, u.LastRead.Format(time.RFC3339),
+		ago(s.Now().Sub(u.LastRead)), countOf(u.Devices), name, until)
+	return u
+}
+
+// movedFrom is what to do about device, which the sources a and b both have, when one of them can't be read: the device may have
+// moved from that one. Called under mu.
+func (s *Syncer) movedFrom(faults []fault, device, a, b string) string {
+	fails := func(name string) bool {
+		_, bad := s.failing[name]
+		return bad || s.unread[name] != nil || slices.ContainsFunc(faults, func(f fault) bool { return f.source == name })
+	}
+	if fails(b) {
+		a, b = b, a
+	}
+	if !fails(a) || fails(b) {
+		return ""
+	}
+	return fmt.Sprintf(". Source %s can't be read, so its devices are the ones from before. If %s moved to %s, take it out of %s again "+
+		"until %s answers. That lets the other changes through", a, device, b, b, a)
 }
 
 // fails keeps that source name failed, and why. Called under mu.
@@ -998,7 +1127,7 @@ func (s *Syncer) Retry(ctx context.Context) {
 		case !due(name):
 		case slices.Contains(s.refusedBy, name):
 			together = append(together, name) // a device may have moved from one to the other
-		case fails:
+		case fails || s.unasked[name]:
 			alone = append(alone, name) // one that hangs would take the next one's time
 		}
 	}
@@ -1080,15 +1209,10 @@ func (s *Syncer) say(trigger string, res Result) {
 		s.sayLeftOut(res)
 		s.sayGeneric(res)
 	default:
-		key, last := res.Outcome+"\x00"+res.Reason, s.said
-		if res.source != "" {
-			key, last = localAddr.ReplaceAllString(res.Reason, ""), s.failing[res.source]
-		}
-		if key != last {
-			if res.source == "" {
+		key := res.Outcome + "\x00" + cmp.Or(res.same, res.Reason)
+		if res.sourced || key != s.said { // a source's failure is compared in syncLocked
+			if !res.sourced {
 				s.said = key
-			} else {
-				s.fails(res.source, res.Reason)
 			}
 			still := "no bundle is published yet"
 			if res.Sequence > 0 {

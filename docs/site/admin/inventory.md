@@ -34,7 +34,7 @@ How to limit the risk:
 - Review `port49 inventory diff` for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`. This also covers edits that arrive with a restart:
     - A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
-      `broker.state_dir`), so an edit applied by a Helm upgrade or `systemctl restart` pages too.
+      `broker.state_dir`), so an edit that arrives with `systemctl restart` or a new pod pages too.
     - A process's first start has nothing to compare with.
     - A restore from backup brings an older copy back, so the first start after it reports the changes since the
       backup again.
@@ -140,7 +140,19 @@ Logins still go on. Get the source working again. If it is gone for good, take i
 its devices from port49, so it needs a [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent)
 of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.
 
-`port49 inventory sync` names each source that it couldn't read, and exits 1.
+**`port49 inventory sync` goes on without a source that fails.** If you took a stolen device out of a file while NetBox is
+down, run it, and the removal is published. It names each source that it has no answer from and exits 3. If a device moved from the failing source
+to another one, the sync is refused, and the message says how to let the other changes through. `--dry-run` and
+`--allow-changes` need an answer from every source.
+
+??? info "If you run the command from a script or a schedule"
+    Exit code 3 isn't a crash. Running the command again doesn't help for a source that is down: port49-inventory reads that one
+    again by itself. If the output says that a source was not read because another one used up `sync_timeout`, run it again.
+
+    - **systemd:** set `SuccessExitStatus=3`, as long as you use the alert
+      [port49_inventory_sync_failing](../reference/alerts.md#port49_inventory_sync_failing).
+    - **Kubernetes:** a Job takes every code but 0 as a failure and starts again, up to `backoffLimit`, 6 by default. Set
+      `backoffLimit: 0`, or a `podFailurePolicy` for 3.
 
 ### The token's permissions {#token-permissions}
 
