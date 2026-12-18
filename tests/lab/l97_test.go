@@ -65,6 +65,9 @@ func TestL97(t *testing.T) {
 
 func l97Cells(e *l88Env) {
 	x := newL96Env(e)
+	// The secret the harness types is the one the device has: on IOS XE the lab's startup secret (L97 never sets one there),
+	// not the random one newL96Env made for the EOS path's setSecret.
+	x.secret = l97EnableSecretFor(x.sel, x.secret)
 	x.sessionRecords, x.l97Proof = true, true
 	if d, ok := e.t.Deadline(); ok {
 		x.deadline = d // no cell starts within l97StopBeforeEnd of it (run with -timeout 170m; make lab-l97 does)
@@ -511,6 +514,7 @@ func (x *l96Env) l97Fresh() []l96Obs {
 func (x *l96Env) l97BackOut() []l96Obs {
 	var cells []l96Obs
 	all := []string{"stopped", "up", "error"}
+	x.n.fact("After the last back-out step the device is as it was before the paste. With port49d stopped break-glass must reach configuration mode (the old list's local fallback). With port49d up or answering ERROR the old list with no console block leaves break-glass at level 1, because port49 answers the `enable` (L96 measured this on the old list), so only a working console is asked there: that is how the old list behaves, not a result of the back-out.")
 	for _, st := range l97BackOutStages {
 		missing := x.l97BackOutStep(st)
 		for _, state := range all {

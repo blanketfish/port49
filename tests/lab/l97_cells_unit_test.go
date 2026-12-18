@@ -1428,8 +1428,18 @@ func TestGradeL97BackOutCells(t *testing.T) {
 	if c := gradeL97Cell(inCfg, r); c.Outcome != "PASS" {
 		t.Fatalf("configuration mode after the last step: %+v", c)
 	}
-	if c := gradeL97Cell(pasteObs("fo-"+last+"-up", true, true, 1), r); c.Outcome != "FAIL" {
-		t.Fatalf("level 1 with no configuration mode after the last step: %+v", c)
+	// With port49d up or answering ERROR the old list with no block leaves break-glass at level 1 (L96: port49 answers the
+	// enable), so only a working console is asked there; a lock-out is still a FAIL.
+	for _, state := range []string{"up", "error"} {
+		if c := gradeL97Cell(pasteObs("fo-"+last+"-"+state, true, true, 1), r); c.Outcome != "PASS" {
+			t.Fatalf("level 1 after the last step in %s: %+v", state, c)
+		}
+		if c := gradeL97Cell(pasteObs("fo-"+last+"-"+state, false, true, -1), r); c.Outcome != "FAIL" {
+			t.Fatalf("locked out after the last step in %s: %+v", state, c)
+		}
+	}
+	if c := gradeL97Cell(pasteObs("fo-"+last+"-stopped", true, true, 1), r); c.Outcome != "FAIL" {
+		t.Fatalf("level 1 with no configuration mode, port49d stopped: %+v", c)
 	}
 	if c := gradeL97Cell(pasteObs("fo-Bo3-up", false, true, -1), r); c.Outcome != "FAIL" {
 		t.Fatalf("locked out after the back-out: %+v", c)
@@ -1840,7 +1850,7 @@ func TestGradeL97ElTypesAWrongSecret(t *testing.T) {
 // Only the break-glass cells that must end in configuration mode type the secret at level 1.
 func TestL97TypesSecret(t *testing.T) {
 	for id, want := range map[string]bool{
-		"e-Bs1-stopped": true, "e-Bs4-up": true, "ee-error": true, "fo-Bo4-stopped": true,
+		"e-Bs1-stopped": true, "e-Bs4-up": true, "ee-error": true, "fo-Bo4-stopped": true, "fo-Bo4-up": false, "fo-Bo4-error": false,
 		"fo-Bo2-stopped": false, "b-Bs4-up": false, "el-up": false, "bl-up": false, "fb-Fs6-up": false,
 	} {
 		if got := l97TypesSecret(id); got != want {

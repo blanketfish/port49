@@ -146,3 +146,14 @@ func TestL97UnsettledCountsTheEnableLastCells(t *testing.T) {
 		}
 	}
 }
+
+// The secret the harness types is the one the device has at that point of the plan. L97 sets an enable secret on EOS (the
+// run's own, setSecret) and never on IOS XE, where the device keeps the lab's startup secret.
+func TestL97TypedSecretIsTheOneTheDeviceHas(t *testing.T) {
+	const runs = "run-made-secret"
+	for sel, want := range map[string]string{"eos": runs, "ceos436": runs, "iosxe": breakglassPassword, "iosxe1718": breakglassPassword} {
+		if got := l97EnableSecretFor(sel, runs); got != want {
+			t.Errorf("%s: the harness would type %q, the device has %q", sel, got, want)
+		}
+	}
+}

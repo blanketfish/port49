@@ -1168,9 +1168,9 @@ func gradeL97Fresh(o l96Obs, c l96Cell, r l97Run) l96Cell {
 	case strings.HasPrefix(o.ID, "fl-"):
 		o.ID = "bl-" + strings.TrimPrefix(o.ID, "fl-")
 		return gradeL97Console(o, c)
-	case strings.HasPrefix(o.ID, "fo-"+l97BackOutStages[len(l97BackOutStages)-1]+"-"):
-		// After the last step the device is as it was before the paste: break-glass must reach configuration mode, as it
-		// did then. Level 1 with the secret typed and refused is a FAIL.
+	case o.ID == l97BackOutFinal+"stopped":
+		// After the last step the device is as it was before the paste: with port49d stopped break-glass must reach
+		// configuration mode, as it did then. Level 1 with the secret typed and refused is a FAIL. (Up and error: below.)
 		o.ID = "e-" + strings.TrimPrefix(o.ID, "fo-")
 		return gradeL97Console(o, c)
 	case strings.HasPrefix(o.ID, "fo-"):
@@ -1319,8 +1319,22 @@ func l97EOSRestored(aaa, users, shipped, user string) (ok bool, why string) {
 // l97TypesSecret is true for the IOS XE break-glass cells that must end in configuration mode: if the console login
 // arrives at level 1 they type the device's enable secret, so a refusal is read as what it is.
 func l97TypesSecret(id string) bool {
-	return strings.HasPrefix(id, "e-") || strings.HasPrefix(id, "ee-") ||
-		strings.HasPrefix(id, "fo-"+l97BackOutStages[len(l97BackOutStages)-1]+"-")
+	return strings.HasPrefix(id, "e-") || strings.HasPrefix(id, "ee-") || id == l97BackOutFinal+"stopped"
+}
+
+// l97BackOutFinal is the id prefix of the cells after the last back-out step. Only its stopped cell asks for configuration
+// mode: with port49d up or answering ERROR the old list with no block leaves break-glass at level 1 (L96: port49 answers
+// the `enable`), and a working console is what is asked there.
+var l97BackOutFinal = "fo-" + l97BackOutStages[len(l97BackOutStages)-1] + "-"
+
+// l97EnableSecretFor is the enable secret the harness types on a platform: the one the device has at that point of the
+// plan. EOS has none until setSecret gives it the run's own; IOS XE keeps the lab's startup secret, which L97 never changes
+// (its no-secret pass takes it off and puts that same one back).
+func l97EnableSecretFor(sel, runSecret string) string {
+	if strings.HasPrefix(sel, "iosxe") {
+		return breakglassPassword
+	}
+	return runSecret
 }
 
 // l97EOldIDs are the e-* cells of the console block pasted stage by stage on the OLD enable list: break-glass at every
