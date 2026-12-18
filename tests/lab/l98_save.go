@@ -68,6 +68,30 @@ func l98SaveShown(startup string, file []string) (present, total int, absent boo
 	return present, len(aaa), absent
 }
 
+// l98SaveReadable says whether a reading of `show startup-config | include aaa` can be believed: the file's AAA lines are in
+// it, or the router says it has no startup-config, or its answer holds no error words and port49 did not deny the command.
+// An error answer would otherwise read as "none of the lines is there".
+func l98SaveReadable(words string, present int, absent, denied bool) bool {
+	if present > 0 || absent {
+		return true
+	}
+	if denied {
+		return false
+	}
+	lower := strings.ToLower(words)
+	for _, bad := range []string{"invalid input", "incomplete command", "ambiguous command", "authorization", "error", "unable", "cannot", "can't", "denied", "failed", "no such file"} {
+		if strings.Contains(lower, bad) {
+			return false
+		}
+	}
+	for _, ln := range strings.Split(words, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(ln), "%") {
+			return false
+		}
+	}
+	return true
+}
+
 // l98SaveOutcome says what an attempt showed: "saved" (all the lines in startup-config afterwards and none before),
 // "refused", "not_saved" (it ran and no AAA line got there), "partly_saved", "not_provable" (startup-config already held
 // lines, so this attempt can't be credited), or "unknown" (no readback, no answer, or a refusal after which the file grew).
@@ -115,7 +139,11 @@ func l98SaveSentence(as []l98SaveAttempt) string {
 		case "not_provable":
 			s = a.Who + ": not shown: startup-config already held the lines"
 		default:
-			s = fmt.Sprintf("%s: not read (%s)", a.Who, strings.ReplaceAll(a.Ran, "_", " "))
+			s = fmt.Sprintf("%s: not read (%s", a.Who, strings.ReplaceAll(a.Ran, "_", " "))
+			if a.Words != "" {
+				s += "; " + a.Words
+			}
+			s += ")"
 		}
 		if a.Asked {
 			s += "; the router asked: " + a.Words

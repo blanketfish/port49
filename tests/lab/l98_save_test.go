@@ -46,17 +46,30 @@ func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
 	defer rc.Close()
 	_, _ = rc.sendExpect("terminal length 0", 30*time.Second, v.node+"#")
 
+	// A reading counts only if it can be believed (l98SaveReadable); after an error it waits 5 s and reads once more, and
+	// then it is "not read".
 	read := func() saveRead {
-		from := len(rc.transcript())
-		if rc.send("show startup-config | include aaa") != nil {
-			return saveRead{}
+		for try := 0; try < 2; try++ {
+			if try > 0 {
+				time.Sleep(5 * time.Second)
+			}
+			mark := v.l.mark()
+			from := len(rc.transcript())
+			if rc.send("show startup-config | include aaa") != nil {
+				return saveRead{}
+			}
+			said, _, ok := v.waitPrompt(rc, from, 60*time.Second)
+			if !ok {
+				continue
+			}
+			time.Sleep(l98Settle)
+			denied := l98WithRecords("accepted", v.records(mark)) == "refused"
+			p, _, absent := l98SaveShown(said, v.lines)
+			if l98SaveReadable(said, p, absent, denied) {
+				return saveRead{present: p, absent: absent, ok: true}
+			}
 		}
-		said, _, ok := v.waitPrompt(rc, from, 60*time.Second)
-		if !ok {
-			return saveRead{}
-		}
-		p, _, absent := l98SaveShown(said, v.lines)
-		return saveRead{present: p, absent: absent, ok: true}
+		return saveRead{}
 	}
 	var attempts []l98SaveAttempt
 	try := func(who string, do func() (ran, words string, asked bool)) {
@@ -68,6 +81,9 @@ func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
 		}
 		ran, words, asked := do()
 		after := read()
+		if !(cur.ok && after.ok) {
+			words = strings.TrimSpace(words + " startup-config could not be read")
+		}
 		attempts = append(attempts, l98SaveAttempt{Who: who, Ran: ran, Read: cur.ok && after.ok, Before: cur.present, After: after.present,
 			Total: total, Asked: asked, Words: words})
 	}
@@ -76,7 +92,8 @@ func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
 	if v.xe {
 		try("break-glass on the console", func() (string, string, bool) {
 			label := o.ID + ", the save check"
-			if !v.resetConsole(label, pasting) {
+			// Through the reader's session: by now port49 refuses `clear line console 0` from the pasting session.
+			if !v.resetConsole(label, rc) {
 				return "not_tried", "the console could not be reset", false
 			}
 			s := v.consoleStep(label, breakglassUser, breakglassPassword)
@@ -87,6 +104,8 @@ func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
 		})
 	}
 	o.Save = attempts
+	// Its own fact too: a cell that does not pass loses its words, and the save result must not be lost with them.
+	v.n.fact(o.ID + ", the save check: " + l98SaveSentence(attempts))
 }
 
 // writeMemory types `write memory` and says how it went: "refused" (command authorization or the router said no), "ran", or

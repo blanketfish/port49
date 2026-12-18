@@ -107,6 +107,45 @@ func TestL98SaveSentenceIsInTheCellOnce(t *testing.T) {
 	}
 }
 
+// A reading of startup-config counts only if the lines are there, the router says it has none, or the answer holds no error
+// words and port49 did not deny the command. Otherwise "none of the AAA lines is there" would be false.
+func TestL98SaveReadable(t *testing.T) {
+	for _, tc := range []struct {
+		name, words    string
+		present        int
+		absent, denied bool
+		want           bool
+	}{
+		{"the lines are there", "aaa new-model\r\n", 3, false, false, true},
+		{"the router says there is no startup-config", "startup-config is not present", 0, true, false, true},
+		{"an empty filtered answer", "", 0, false, false, true},
+		{"the command was refused", "% Invalid input detected at '^' marker.", 0, false, false, false},
+		{"authorization failed", "Command authorization failed.", 0, false, false, false},
+		{"port49 denied it, whatever it printed", "", 0, false, true, false},
+		{"an error line", "% Error opening nvram:/startup-config (No such file)", 0, false, false, false},
+		{"the file could not be read just after a save", "Unable to read startup-config", 0, false, false, false},
+		// Lines present outweigh stray words around them.
+		{"lines and a word", "aaa new-model\r\n% note", 1, false, false, true},
+	} {
+		if got := l98SaveReadable(tc.words, tc.present, tc.absent, tc.denied); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}
+
+// A "not tried" or "not read" try says why, in the router's or the harness's words.
+func TestL98SaveSentenceKeepsTheReason(t *testing.T) {
+	got := l98SaveSentence([]l98SaveAttempt{
+		{Who: "break-glass on the console", Ran: "not_tried", Words: "the console login gave refused", Total: 10},
+		{Who: "a port49 user over SSH", Ran: "no_prompt", Read: true, Total: 10, Words: "Building configuration..."},
+	})
+	for _, want := range []string{"break-glass on the console: not read (not tried; the console login gave refused)", "a port49 user over SSH: not read (no prompt; Building configuration...)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+}
+
 // EOS documents `write erase` and `erase startup-config`; the check tries them in turn and takes whichever the switch
 // accepts. A refusal is the switch's own (invalid input, ambiguous, incomplete, or port49's denial), never a guess.
 func TestL98EraseCommands(t *testing.T) {
@@ -169,6 +208,12 @@ func TestL98SaveCheckHarnessKeepsItsRules(t *testing.T) {
 	i, j, k := strings.Index(sc, `"the pasting session"`), strings.Index(sc, `"a port49 user over SSH"`), strings.Index(sc, `"break-glass on the console"`)
 	if i < 0 || j < i || k < j || !strings.Contains(sc, "if v.xe {") {
 		t.Error("the save check must try the pasting session, a port49 user, then (IOS XE) the console")
+	}
+	// A reading is believed only through l98SaveReadable; the console is reset through the reader's session; the result is
+	// also a fact of its own.
+	if !strings.Contains(sc, "l98SaveReadable(said, p, absent, denied)") || !strings.Contains(sc, "v.resetConsole(label, rc)") ||
+		!strings.Contains(sc, `v.n.fact(o.ID + ", the save check: "`) {
+		t.Error("the save check must believe a reading only through l98SaveReadable, reset the console through rc, and write its result as a fact")
 	}
 	// Before a try the startup config must hold none of the file's AAA lines, or the try can't be credited.
 	if !strings.Contains(sc, "v.eraseStartup(rc)") || !strings.Contains(sc, "cur.present > 0") {
