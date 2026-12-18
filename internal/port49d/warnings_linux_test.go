@@ -117,6 +117,30 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	})
 }
 
+// idp_mfa says what the broker accepts; the policy says who is asked. With nobody asked, the operator who
+// wrote it would believe logins take a second factor.
+func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
+	tree := func(t *testing.T) *driftTree {
+		d := newDriftTree(t)
+		d.setConfig(t, func(s string) string {
+			return strings.Replace(s, "  client_ca_file: "+d.b.ClientCAFile+"\n", "  identity:\n    humans:\n"+
+				"      - {type: x509, trust_anchor_file: "+d.b.ClientCAFile+"}\n"+
+				"      - {type: oidc, issuer: \"https://127.0.0.1:1\", client_id: port49-cli, principal_claim: email, "+
+				"principal_domains: [example.com]}\n    per_login_mfa:\n      idp_mfa: {}\n", 1)
+		})
+		return d
+	}
+	d := tree(t)
+	wantWarning(t, d, regexp.MustCompile(`broker\.identity\.per_login_mfa\.idp_mfa is set, but the policy asks nobody `+
+		`for a second factor at login\. Add per_login_mfa to the policy's defaults, a role or a scope to ask for one`))
+
+	d = tree(t)
+	d.setPolicy(t, func(s string) string { return s + "\ndefaults: {per_login_mfa: {accept: [idp_mfa]}}\n" })
+	if start, check := warned(t, d); strings.Contains(start, "asks nobody") || strings.Contains(check, "warning") {
+		t.Errorf("a policy that asks for a second factor is warned about:\n%s\n%s", start, check)
+	}
+}
+
 func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 	now := time.Now()
 	t.Run("the broker's", func(t *testing.T) {

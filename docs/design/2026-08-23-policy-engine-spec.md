@@ -1299,6 +1299,12 @@ every login, at most 8h. `applies_to_machines` is false unless spelled out.
 - `idp_mfa`: a fresh sign-in at the identity provider whose `amr` shows a second factor, its
   `nonce` binding the challenge (ruling 13). A browser round trip at each such login.
 
+**The broker's block.** `broker.identity.per_login_mfa` says what the broker can verify; the policy says who
+is asked. A block that can verify nothing is refused at load, because its author would believe a second factor
+is in place: `per_login_mfa: {}`, a method with nothing under it (`idp_mfa:`), and `idp_mfa` with no
+`type: oidc` verifier under `humans`. `idp_mfa: {}` beside such a verifier is complete: it takes
+`amr: [mfa]`, and lets the provider serve as a second factor with no `issuance`.
+
 **Four levels, the strictest wins.** `defaults:` (every device), a role (where it composes, granted
 or attached), a scope selecting by an attribute (a device class or tag), and a scope selecting by
 `name` (one device). On a device the requirement is the intersection of the `accept` lists of every
@@ -6935,6 +6941,7 @@ row here before the code.
 | the `tls_listener` server certificate is expired | devices that check it refuse the listener |
 | every CA certificate in `tls_listener.client_ca_file` is expired | every device's certificate is refused; one old CA beside a valid one is a rotation and says nothing |
 | the attestation roots file cannot be used | admin operations and touches are refused (above) |
+| `per_login_mfa.idp_mfa` is set and the policy has no `per_login_mfa` at any level | nobody is asked for a second factor (§5.1.5) |
 
 A certificate file with no certificate in it, or one that does not parse, is a refusal in both.
 

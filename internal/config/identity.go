@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
+	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/issuer"
 	"github.com/blanketfish/port49/internal/k8sid"
@@ -118,10 +119,61 @@ type perLoginMFAYAML struct {
 	} `yaml:"idp_mfa"`
 }
 
+const mfaKey = "broker.identity.per_login_mfa"
+
+// errNoMFA is a per_login_mfa block with no method in it, however it is written.
+var errNoMFA = errors.New("config: " + mfaKey + " is empty, so it adds no second factor. Name " +
+	"hardware_key_touch or idp_mfa under it, or remove the key")
+
+// emptyMFAKeys refuses a per_login_mfa key, or a method under it, with
+// nothing under it: it decodes to nil, the same as no key, and the operator
+// who wrote it would believe a second factor is in place.
+func emptyMFAKeys(raw []byte) error {
+	var f struct {
+		Broker struct {
+			Identity struct {
+				PerLoginMFA yaml.Node `yaml:"per_login_mfa"`
+			} `yaml:"identity"`
+		} `yaml:"broker"`
+	}
+	if yaml.Unmarshal(raw, &f) != nil {
+		return nil // the strict decode has judged the file
+	}
+	null := func(n yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.ShortTag() == "!!null" }
+	block := f.Broker.Identity.PerLoginMFA
+	if null(block) {
+		return errNoMFA
+	}
+	var methods struct {
+		Touch yaml.Node `yaml:"hardware_key_touch"`
+		IdP   yaml.Node `yaml:"idp_mfa"`
+	}
+	if block.Decode(&methods) != nil {
+		return nil
+	}
+	if null(methods.Touch) {
+		return errors.New("config: " + mfaKey + ".hardware_key_touch has nothing under it, so it would be ignored. " +
+			"Name attestation_roots_file under it, or remove the key")
+	}
+	if null(methods.IdP) {
+		return errors.New("config: " + mfaKey + ".idp_mfa has nothing under it, so it would be ignored. Write " +
+			"`idp_mfa: {}` to take its defaults, or remove the key")
+	}
+	return nil
+}
+
 // checkPerLoginMFA resolves broker.identity.per_login_mfa. The roots file
-// is read at start (port49d), not here.
-func checkPerLoginMFA(y perLoginMFAYAML) (*oidc.PerLoginMFA, error) {
-	out := &oidc.PerLoginMFA{}
+// is read at start (port49d), not here. humanOIDC is whether a person can
+// sign in with an identity provider, which is where an idp_mfa proof comes from.
+func checkPerLoginMFA(y perLoginMFAYAML, humanOIDC bool) (*oidc.PerLoginMFA, error) {
+	if y.HardwareKeyTouch == nil && y.IdPMFA == nil {
+		return nil, errNoMFA
+	}
+	if y.IdPMFA != nil && !humanOIDC {
+		return nil, errors.New("config: " + mfaKey + ".idp_mfa: no identity provider for people is listed, so nobody " +
+			"can use it as a second factor. Add a type oidc entry under broker.identity.humans, or remove idp_mfa")
+	}
+	out := &oidc.PerLoginMFA{IdPMFA: y.IdPMFA != nil}
 	if t := y.HardwareKeyTouch; t != nil {
 		if t.AttestationRootsFile == "" {
 			return nil, errors.New("config: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file " +
@@ -251,7 +303,8 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 			"certificate, so set broker.identity.issuance (`issuance: {}` takes its defaults)")
 	}
 	if y.PerLoginMFA != nil {
-		if out.PerLoginMFA, err = checkPerLoginMFA(*y.PerLoginMFA); err != nil {
+		humanOIDC := slices.ContainsFunc(y.Humans, func(v identityVerifierYAML) bool { return v.Type == "oidc" })
+		if out.PerLoginMFA, err = checkPerLoginMFA(*y.PerLoginMFA, humanOIDC); err != nil {
 			return nil, err
 		}
 	}

@@ -7,11 +7,24 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
 // The faults a start goes on with, each one line without the process's name. The start says them on stderr and
 // check-config prints the same words as a warning (spec §12, "Warnings at a start").
+
+// configWarnings is what port49d.yaml or port49-broker.yaml, the policy and the inventory say together that the
+// operator can't have meant. pol is nil with no policy.
+func configWarnings(cfg config.Config, pol *policy.Policy) []string {
+	var out []string
+	if b := cfg.Broker; b != nil && b.Identity != nil && b.Identity.PerLoginMFA != nil && b.Identity.PerLoginMFA.IdPMFA &&
+		pol != nil && !pol.AsksMFA() {
+		out = append(out, "broker.identity.per_login_mfa.idp_mfa is set, but the policy asks nobody for a second factor "+
+			"at login. Add per_login_mfa to the policy's defaults, a role or a scope to ask for one")
+	}
+	return out
+}
 
 // serverCertWarning is the broker's server certificate outside its validity, or "".
 func serverCertWarning(leaf *x509.Certificate, file string, now time.Time) string {

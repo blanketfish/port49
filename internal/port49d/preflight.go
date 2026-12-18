@@ -128,6 +128,11 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			sayFailClosed(procOf(cfg), pol, now, m)
 		}
 	}
+	if !check {
+		for _, w := range configWarnings(cfg, in.pol) {
+			fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), w)
+		}
+	}
 	var errs []error
 	if cfg.Broker != nil {
 		files, berrs := readBrokerFiles(cfg, check)

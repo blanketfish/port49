@@ -281,6 +281,23 @@ defaults:
 	}
 }
 
+func TestAsksMFAReadsEveryLevel(t *testing.T) {
+	for body, want := range map[string]bool{
+		"": false,
+		"defaults: {per_login_mfa: {accept: [idp_mfa]}}":                                                        true,
+		"roles: [{name: r, permit: [\"**\"], per_login_mfa: {accept: [idp_mfa]}}]":                              true,
+		"scopes:\n  - name: s\n    match: {name: core-sw01}\n    per_login_mfa: {accept: [hardware_key_touch]}": true,
+	} {
+		p, err := loadMFA(body)
+		if err != nil {
+			t.Fatalf("%q: %v", body, err)
+		}
+		if got := p.AsksMFA(); got != want {
+			t.Errorf("%q: %v, want %v", body, got, want)
+		}
+	}
+}
+
 func TestPerLoginMFASchemaRefusals(t *testing.T) {
 	for _, bad := range []struct{ yaml, says string }{
 		{`defaults: {per_login_mfa: {accept: []}}`, "accept"},

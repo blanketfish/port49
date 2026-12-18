@@ -158,8 +158,10 @@ type Config struct {
 // PerLoginMFA is broker.identity.per_login_mfa resolved: the roots file a
 // hardware_key_touch attestation chains to ("" for none), and an idp_mfa's
 // accepted amr values (empty: ["mfa"]) and the acr_values its sign-in sends.
+// IdPMFA is whether idp_mfa is written at all.
 type PerLoginMFA struct {
 	AttestationRootsFile string
+	IdPMFA               bool
 	AMR                  []string
 	ACRValues            string
 }

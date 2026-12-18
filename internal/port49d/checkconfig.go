@@ -148,6 +148,7 @@ func checkStages(cfg config.Config) (errs []error, warnings []string, noCopy boo
 	in, perrs := preflight(cfg, inventoryFrom, true, m)
 	errs = append(errs, perrs...)
 	errs = append(errs, checkEtcdFiles(cfg, now)...)
+	warnings = configWarnings(cfg, in.pol)
 	if in.broker != nil {
 		warnings = append(warnings, brokerWarnings(cfg.Broker, in.broker, now)...)
 	}

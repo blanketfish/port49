@@ -1964,6 +1964,9 @@ func decodeChecked(raw []byte, role Role, path string) (fileConfig, error) {
 				"certificate_status, or remove the key")
 		}
 	}
+	if err := emptyMFAKeys(raw); err != nil {
+		return f, err
+	}
 	switch role {
 	case RoleBroker:
 		if err := brokerRefusals(f); err != nil {
