@@ -35,23 +35,59 @@ type placement struct {
 
 func traceLegs(t *testing.T) *legTrace_ {
 	tr := &legTrace_{begun: time.Now()}
-	hook := func(ev string, leg, gen int, detail string) {
-		tr.note("leg %d opening %d: %s %s", leg, gen, ev, detail)
-		tr.mu.Lock()
-		defer tr.mu.Unlock()
-		switch ev {
-		case "together":
-			tr.apart, tr.last = false, detail
-		case "open": // "on A, the other on B"
-			if a, b, ok := strings.Cut(strings.TrimPrefix(detail, "on "), ", the other on "); ok {
-				tr.apart, tr.last = a != "" && b != "" && a != b, detail
-				tr.placed[leg] = placement{n: tr.placed[leg].n + 1, on: a, other: b}
-			}
-		}
-	}
+	hook := tr.event
 	legTrace.Store(&hook)
 	t.Cleanup(func() { legTrace.Store(nil) })
 	return tr
+}
+
+// event is the trace's hook. A leg opened before there was another names none,
+// and its opening can be reported after the second leg's, since each waits for
+// its own member's Created: the second leg's report then says where both are.
+func (tr *legTrace_) event(ev string, leg, gen int, detail string) {
+	tr.note("leg %d opening %d: %s %s", leg, gen, ev, detail)
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	switch ev {
+	case "together":
+		tr.apart, tr.last = false, detail
+	case "open": // "on A, the other on B"
+		if a, b, ok := strings.Cut(strings.TrimPrefix(detail, "on "), ", the other on "); ok {
+			tr.placed[leg] = placement{n: tr.placed[leg].n + 1, on: a, other: b}
+			if o := tr.placed[1-leg]; b == "" && o.other == a {
+				b = o.on
+			}
+			tr.apart, tr.last = a != "" && b != "" && a != b, detail
+		}
+	}
+}
+
+// The legs are seen apart whichever opening is reported first, and not when
+// they share a member or when only one has been placed.
+func TestLegTraceSeesTheLegsApartInEitherOrder(t *testing.T) {
+	type ev struct {
+		leg    int
+		detail string
+	}
+	first, second := ev{1, "on a:1, the other on "}, ev{0, "on b:1, the other on a:1"}
+	for _, c := range []struct {
+		name string
+		evs  []ev
+		want bool
+	}{
+		{"first leg reported first", []ev{first, second}, true},
+		{"first leg reported last", []ev{second, first}, true},
+		{"one leg only", []ev{first}, false},
+		{"same member, first leg reported last", []ev{{0, "on a:1, the other on a:1"}, first}, false},
+	} {
+		tr := &legTrace_{begun: time.Now()}
+		for _, e := range c.evs {
+			tr.event("open", e.leg, 1, e.detail)
+		}
+		if tr.apart != c.want {
+			t.Errorf("%s: apart = %v, want %v", c.name, tr.apart, c.want)
+		}
+	}
 }
 
 func (tr *legTrace_) note(format string, args ...any) {
