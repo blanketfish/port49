@@ -33,7 +33,7 @@ var commandPurposes = map[string]string{
 	"hwkey setup":                   "Check the security key, then write issued_key and touch_key to the config.",
 	"hwkey status":                  "Check the security key that hardware_key_touch needs, changing nothing.",
 	"revoke":                        "Revoke a principal, a certificate, a session or a device login, lift a revocation, or list them.",
-	"directory forget":              "Forget a principal's directory membership and the entry it is pinned to.",
+	"directory forget":              "Forget a principal's saved group membership and which directory entry is theirs.",
 	"directory reset-second-factor": "Let a person who lost their authenticator enroll again.",
 	"directory unlock":              "Clear a person's failed directory password sign-ins.",
 	"directory import":              "Restore the enrollment store from an export.",

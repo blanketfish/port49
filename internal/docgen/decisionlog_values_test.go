@@ -33,7 +33,7 @@ func TestEveryEventTheCodeNamesHasATableRow(t *testing.T) {
 
 func TestAReasonCodeListedTwiceInTheSpecIsRefused(t *testing.T) {
 	spec := []byte("#### Reason codes\n\n| reason | Meaning |\n|---|---|\n| `grants_matched` | one |\n| `grants_matched` | two |\n")
-	_, err := ReasonPage(spec)
+	_, err := ReasonPage(spec, nil)
 	if err == nil || !strings.Contains(err.Error(), "grants_matched appears twice") {
 		t.Fatalf("err = %v, want a duplicate row named", err)
 	}
@@ -68,7 +68,11 @@ func TestTheGeneratedPagesRenderTheirLabIDsWithStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reasons, err := ReasonPage(spec)
+	codes, err := LoadReasonDescriptions(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons, err := ReasonPage(spec, codes)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,10 +7,14 @@ description: "Every key of port49-inventory.yaml, the configuration of the inven
 
 # port49-inventory configuration
 
-`port49-inventory.yaml` configures the inventory service. It is read once at start and strict-decoded; an
-unknown key, a removed key or a second document is refused, and an error names the line and the kind of
-fault but never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
+`port49-inventory.yaml` configures the inventory service. It is read once, at start. The
+service does not start if the file has an unknown key, a key that port49 no longer uses, or a second
+document. That error names the line or the key, never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
 `file:/path`), and the keys are files.
+
+The service collects devices from your sources, signs the list and serves it. That signed list is called the
+bundle below. To sync is to read a source again, check the result and, if it passes, publish
+what changed.
 
 Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of
 a list.
@@ -30,18 +34,18 @@ a list.
 | <a id="readers"></a>`readers` | list of string | Identities that may read the bundle: `user:<email>` in lowercase or a certificate's URI SAN such as `spiffe://...`. `readers` or `syncers` must name someone. |
 | <a id="syncers"></a>`syncers` | list of string | Identities that may read the bundle and start a sync (`POST /v1/sync`). Same form as `readers`. |
 | <a id="signing_key_file"></a>`signing_key_file` | string | Required. The private key that signs the bundle. |
-| <a id="verify_key_files"></a>`verify_key_files` | list of string | Further public keys the service accepts for its own state directory and mirror: the old signing key's during a rotation, so the sequence and the bound survive it. The service's own public key is always accepted. Read once, at start, so a change needs a restart: SIGHUP starts a sync and does not re-read it. |
-| <a id="sync_timeout"></a>`sync_timeout` | duration | How long one sync may run before it is cut off. Default `5m`; `10s` to `1h`. |
-| <a id="policy_file"></a>`policy_file` | string | Required. The policy file the service validates a bundle against before serving it. |
+| <a id="verify_key_files"></a>`verify_key_files` | list of string | More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key. A change needs a restart; SIGHUP starts a sync and does not re-read this. |
+| <a id="sync_timeout"></a>`sync_timeout` | duration | How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`. |
+| <a id="policy_file"></a>`policy_file` | string | Required. The policy file. The service checks each new inventory against it before it publishes it. |
 | <a id="state_dir"></a>`state_dir` | string | Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`. |
-| <a id="mirror_dir"></a>`mirror_dir` | string | Optional. A separate copy of the state, read at a cold start when `state_dir` has none. Must be outside `state_dir`. |
+| <a id="mirror_dir"></a>`mirror_dir` | string | Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`. |
 | <a id="interval"></a>`interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. |
 
 ## `safety`
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of the fleet, `0` to `100`, a sync may remove before it is refused. Default `10`. A source without its own bound takes this one. |
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own. |
 
 ## `sync`
 
@@ -51,19 +55,19 @@ a list.
 | <a id="sync-type"></a>`sync.[].type` | string | Required. `file`, `netbox` or `nautobot`. |
 | <a id="sync-path"></a>`sync.[].path` | string | `file` only, required: the absolute path of the inventory file the source reads. |
 | <a id="sync-interval"></a>`sync.[].interval` | duration | How often this source is synced. Default: the top-level `interval`; `1m` to `24h`. |
-| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer | This source's own removal bound, `0` to `100`. Default: the top-level bound. |
+| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer | This source's own removal limit, `0` to `100`. Default: the top-level limit. |
 | <a id="sync-url"></a>`sync.[].url` | string | `netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`. An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused. |
 | <a id="sync-ca_file"></a>`sync.[].ca_file` | string | `netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one). |
 | <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference | `netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space. |
 | <a id="sync-webhook_secret_ref"></a>`sync.[].webhook_secret_ref` | secret reference | `netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`. |
-| <a id="sync-profile"></a>`sync.[].profile` | string | `netbox` and `nautobot` only: the product profile to read with. Must be one the build knows for the type; the error lists them. A release no lab run measured (NetBox 3.7 and 4.x, Nautobot 1.6, 2.x and 3.x are accepted; another minor of an accepted major is read with its profile and noted as unmeasured) refuses every sync until this is set, with `<product> <version> is a release no lab run measured (spec §15 L27, L30: <measured list>); set profile to read it with a measured release's fields, at your own risk`. The last good bundle keeps serving, but new devices are not admitted, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured [NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md) and [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md). |
+| <a id="sync-profile"></a>`sync.[].profile` | string | `netbox` and `nautobot` only: the product profile to read with. Leave it unset for NetBox 3.7 and 4.x and for Nautobot 1.6, 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested. With any other release every sync fails until you set this, with `<product> <version> is a release no lab run measured (spec §15 L27, L30: <measured list>); set profile to read it with a measured release's fields, at your own risk`. A name the service does not know is refused, and the error lists the ones it knows. While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured [NetBox](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md) and [Nautobot](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md). |
 | <a id="sync-api"></a>`sync.[].api` | string | `netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses. |
-| <a id="sync-page_size"></a>`sync.[].page_size` | integer | `netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. A device the last read kept and this read lacks is asked for by name before it counts as removed, so a list that shifts under paging never reads as a removal. |
+| <a id="sync-page_size"></a>`sync.[].page_size` | integer | `netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. NetBox 3.7 ignores it over GraphQL and sends every device in one answer. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices. |
 | <a id="sync-filter-status"></a>`sync.[].filter.status` | string or list of string | Statuses kept, a name or a list; an empty list is refused. Default `[active]`. |
-| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string | Only devices with these tags are kept. |
+| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string | Only devices that have every one of these tags are kept. Write a tag's slug, or its name on Nautobot 2.x and 3.x. |
 | <a id="sync-filter-has_primary_ip"></a>`sync.[].filter.has_primary_ip` | boolean | Set `true` to keep only devices that have a primary IP. |
-| <a id="sync-map"></a>`sync.[].map` | map of string | Attribute name to the path in the product's record it is read from, for example `site: site.slug`. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name`. An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means. |
+| <a id="sync-map"></a>`sync.[].map` | map of string | Where to read each device attribute in the product's record, for example `site: site.slug`. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name`. An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means. |
 | <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | Whether the device's primary IP is an address. Default `true`. |
 | <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string | Interface names whose addresses are also device addresses. Not with `all_interfaces`. |
-| <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean | Set `true` to take the addresses of every interface. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address. |
-| <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string | Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept, and the device is admitted and served by the generic adapter. `port49_inventory_generic_platform_devices` holds the count of such devices: treat a nonzero count as a mapping to fix. |
+| <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean | Set `true` to take the addresses of every interface. Loopback (`127.0.0.0/8`, `::1`), link-local and multicast addresses are left out, here and under `interfaces`. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address. |
+| <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string | Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings. `port49_inventory_generic_platform_devices` counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file. |

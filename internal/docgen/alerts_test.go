@@ -19,7 +19,7 @@ Each rule is a statement. **Edit in the safe direction.** Preamble end.
 
 | Statement | Alert | Severity | for | Why this threshold |
 |---|---|---|---|---|
-| a statement with a ` + "`x{a=~\"b|c\"}`" + ` pipe | ` + "`first_alert`" + ` | page | 2m | Because of two minutes. |
+| a statement | ` + "`first_alert`" + ` | page | 2m | Because of two minutes. With a ` + "`x{a=~\"b|c\"}`" + ` pipe. |
 | second statement | ` + "`second_alert`" + ` | ticket | none | Because. |
 
 ## Notes
@@ -42,7 +42,7 @@ func TestAlertsPageHasOneAnchoredSectionPerRuleInOrder(t *testing.T) {
 	}
 	for _, want := range []string{Header, "Intro text.", "```promql\nup == 0\n```", "First is down.", "Because of two minutes.",
 		"**Severity:** page", "**For:** 2m", "**For:** none", `x{a=~"b|c"}`,
-		"**Source:** a statement", "**Why this threshold:** Because of two minutes.",
+		"**Why this threshold:** Because of two minutes.",
 		"**Edit in the safe direction.** Preamble end.", "## Notes", "**A restart is not evidence.** Read the decision log."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q:\n%s", want, page)
@@ -91,7 +91,7 @@ func TestAlertsPageCarriesTheReadmesGuidance(t *testing.T) {
 			t.Errorf("the page lacks the README text %.60q...", want)
 		}
 	}
-	for _, want := range []string{"Edit in the safe direction", "read the decision log"} {
+	for _, want := range []string{"A lower setting can silence its alert", "A key retirement alert that stops after a restart proves nothing"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %q", want)
 		}
