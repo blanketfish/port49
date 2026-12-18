@@ -375,11 +375,29 @@ func (x *l96Env) sshOpen(user, pw string) (c *cliConn, arrival, kind string, err
 
 // level is the privilege level show privilege reports, or -1 when it did not answer.
 func (x *l96Env) level(s l96Sess) int {
-	out, err := s.sendExpect("show privilege", l96Step, x.node+">", x.node+"#")
-	if err != nil {
-		return -1
+	lvl, _ := x.readLevel(s)
+	return lvl
+}
+
+// readLevel types show privilege and waits for its answer to end at a prompt that has stood still. A pty redraws
+// the prompt while the command is echoed, so a wait for the prompt alone returns before the answer. ok is false
+// when nothing ended at a prompt. When the level cannot be read, the bytes the device sent are put in the note,
+// control characters escaped, scrubbed and masked, so the cause is known after the run.
+func (x *l96Env) readLevel(s l96Sess) (lvl int, ok bool) {
+	from := len(s.transcript())
+	if s.send("show privilege") != nil {
+		return -1, false
 	}
-	return l96Level(out)
+	kind, tail := l96WaitEnd(s, x.node, from, l96Step)
+	if kind != ">" && kind != "#" {
+		return -1, false
+	}
+	lvl = l96Level(tail)
+	if lvl < 0 {
+		clean, _ := l96Scrub(tail, withRunSecrets(x.n.secrets))
+		x.n.fact(fmt.Sprintf("%s: show privilege gave no level; the bytes after it were %s", x.curID, x.n.mask(l96Raw(clean, 400))))
+	}
+	return lvl, true
 }
 
 // look reads the level (show privilege) and tries configuration mode, on a session at a prompt. A reply that
@@ -389,13 +407,13 @@ func (x *l96Env) look(s l96Sess, o *l96Obs) {
 	if x.xe {
 		cfg = "configure terminal"
 	}
-	out, err := s.sendExpect("show privilege", l96Step, x.node+">", x.node+"#")
-	if err != nil {
+	lvl, got := x.readLevel(s)
+	if !got {
 		o.Level, o.Missing = -1, "prompt_timeout"
 		return
 	}
-	o.Level = l96Level(out)
-	out, err = s.sendExpect(cfg, l96Step, "(config", x.node+">", x.node+"#")
+	o.Level = lvl
+	out, err := s.sendExpect(cfg, l96Step, "(config", x.node+">", x.node+"#")
 	if err != nil {
 		o.Config, o.Missing = "not_tried", "prompt_timeout"
 		return
@@ -884,7 +902,8 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
 				o.ConsoleLocal = false // an enable goes to port49 on both platforms
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
-				if o.Enable == "raised" {
+				// A silent refusal is read again: the level and configuration mode are what the cell grades.
+				if o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
 				}
 			}
@@ -1090,12 +1109,14 @@ func (x *l96Env) eosHelp() {
 		return
 	}
 	x.curID = "help"
+	recorded := 0
+	qs := []string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "}
 	err := x.admin(func(c *cliConn) error {
 		mark := strings.TrimSuffix(c.prompt, "#") + "("
 		if _, err := c.sendExpect("configure terminal", 45*time.Second, mark); err != nil {
 			return err
 		}
-		for _, q := range []string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "} {
+		for _, q := range qs {
 			out, err := c.sendKeysExpect(q+"?", 30*time.Second, ")#"+q)
 			x.wordsMax("`"+q+"?` help", l96Clean(out), 2500)
 			if _, cerr := c.sendKeysExpect("\x15", 10*time.Second, ")#"); cerr != nil && err == nil {
@@ -1103,13 +1124,20 @@ func (x *l96Env) eosHelp() {
 			}
 			if err != nil {
 				x.n.fact("help `" + q + "?` could not be read: " + x.say(err.Error()))
+			} else {
+				recorded++
 			}
 		}
 		_, err := c.sendExpect("end", 30*time.Second, c.prompt)
 		return err
 	})
-	if err != nil {
-		x.n.fact("the device's `?` help was not recorded: " + x.say(err.Error()))
+	switch {
+	case err == nil:
+	case recorded == len(qs):
+		// The help is in the note; what failed came after it.
+		x.n.fact("the device's `?` help was recorded; then the session did not end cleanly: " + x.say(err.Error()))
+	default:
+		x.n.fact(fmt.Sprintf("the device's `?` help was recorded for %d of %d questions; the session failed: %s", recorded, len(qs), x.say(err.Error())))
 	}
 }
 
@@ -1144,6 +1172,7 @@ func (x *l96Env) candidates() {
 		}
 		lines := "new+" + cand
 		x.candMissing = ""
+		candGone := false // the device refused a line and none of the candidate's lines are on it
 		if x.undoBad != "" {
 			// The earlier candidate could not be shown undone, so this one would be measured on top of it.
 			x.candMissing = x.undoBad
@@ -1154,8 +1183,14 @@ func (x *l96Env) candidates() {
 				if err := x.push(c, set...); err != nil {
 					if strings.Contains(err.Error(), "was refused") {
 						// The device's parser refused a candidate line: that candidate is not measured, the admin
-						// path is fine, and the run goes on (the undo below clears what did take).
+						// path is fine, and the run goes on (the undo below clears what did take). If the readback
+						// shows none of its lines, there is nothing to undo; if the readback fails, or any line is
+						// there, the undo stays.
 						x.candMissing = "candidate_refused"
+						if _, eerr := c.sendExpect("end", 45*time.Second, c.prompt); eerr == nil {
+							raw, rerr := x.candidateReadback(c)
+							candGone = l96CandidateGone(cand, raw, rerr)
+						}
 						return nil
 					}
 					return err
@@ -1174,6 +1209,10 @@ func (x *l96Env) candidates() {
 				return
 			}
 		}
+		if candGone {
+			x.candidate = "" // nothing of it is on the device: teardown has nothing to undo
+			x.n.fact("candidate " + cand + ": the device refused a line and none of its lines are on it, so no undo is pushed.")
+		}
 		x.n.fact(fmt.Sprintf("candidate %s: every line read back after setting it: %v (%s)", cand, x.candMissing == "", orWhy(x.candMissing)))
 		for _, state := range []string{"stopped", "up", "error"} {
 			x.add(x.cellConsole("x-"+cand+"-"+state, lines, state, breakglassUser, breakglassPassword, "breakglass"))
@@ -1183,6 +1222,9 @@ func (x *l96Env) candidates() {
 			continue
 		}
 		x.toBase()
+		if candGone {
+			continue
+		}
 		_, undo := l96CandidateLines(cand)
 		err := x.admin(func(c *cliConn) error {
 			if err := x.push(c, undo...); err != nil {
@@ -1359,6 +1401,9 @@ func (x *l96Env) finishNote() {
 	if g.Others != "" {
 		x.n.fact(g.Others)
 	}
+	if g.Candidates != "" {
+		x.n.fact(g.Candidates)
+	}
 	x.n.fact("Not measured: a real store hang; a port49 host that is silent instead of refusing; RFC 9887 (the method list is the same line on both transports); hardware consoles; aux and Telnet lines; `enable` to a level other than 15; `enable secret` on an account's own password.")
 	if !x.hasConsole {
 		x.n.fact("The serial console of this image is NOT MEASURED (no_serial_console): this run says nothing about a console and cannot count towards the console question. Every cell the image can measure was measured: " + strconv.FormatBool(g.OnlyConsoleMissing) + ".")
@@ -1366,6 +1411,9 @@ func (x *l96Env) finishNote() {
 	verdict := "row verdict: " + g.Verdict + orWhy(g.Why) + "; console: " + g.Console
 	if g.Others != "" {
 		verdict += "; " + g.Others
+	}
+	if g.Candidates != "" {
+		verdict += "; " + g.Candidates
 	}
 	x.n.cell("L96", g.Verdict, verdict, "")
 	// A run on an image with no console is complete when everything else was measured: it is not a failure.
