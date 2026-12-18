@@ -84,13 +84,20 @@ func SplitConnectionChanges(old, base, new *policy.Policy, now time.Time) (byPol
 		policys[c] = true
 	}
 	for _, c := range changes {
-		if policys[c] {
+		// Refused over the old inventory, a device has its new key because of the policy, and the service counted nothing for it.
+		if policys[c] || c.From != onTLS && c.To != onTLS && refuses(base, c.Device) {
 			byPolicy = append(byPolicy, c)
 		} else {
 			byInventory = append(byInventory, c)
 		}
 	}
 	return byPolicy, byInventory
+}
+
+// refuses is whether p knows device and doesn't admit it.
+func refuses(p *policy.Policy, device string) bool {
+	r, ok := p.Admitted(device)
+	return ok && r.Refused != ""
 }
 
 // ChangeID names a list of changes, which is sorted.

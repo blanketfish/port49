@@ -488,3 +488,49 @@ func TestAnotherRestartDoesNotEndTheAlert(t *testing.T) {
 		t.Fatalf("gauge %v, though it was allowed before the restart: %s", unconfirmed(next), next.out.String())
 	}
 }
+
+// Site room becomes hq, in the source of truth and in the policy, and the new key group has the wrong key. The service sees no
+// change of a key, because the new policy gives the old records none, so port49d has to count them as the policy's.
+func TestARenamedSiteWithTheWrongKeyIsThePolicys(t *testing.T) {
+	renamed := func(key string, entries ...string) string {
+		p := strings.Replace(sitePolicy, roomOnK, "{match: {attributes: {site: hq}}, key_ref: "+key+"}", 1)
+		if len(entries) > 0 {
+			p += "acknowledge: [" + strings.Join(entries, ", ") + "]\n"
+		}
+		return p
+	}
+	for name, c := range map[string]struct {
+		policy string
+		want   string // sw1's key and site after it
+	}{
+		"the wrong key":               {renamed("core"), "k room"},
+		"the right key":               {renamed("k"), "k hq"},
+		"another key, with the entry": {renamed("core", moveEntry(50, "planned")), "core hq"},
+	} {
+		rig := newServiceRig(t, sitePolicy)
+		rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
+		rig.receive(rig.doc(t, 41, sitePolicy, 0, atSite("room", 1, 50)...))
+		rig.r.cfg.MaxRemovedPercent = 10
+		rig.now = rig.now.Add(time.Minute)
+		rig.write(t, c.policy)
+		rig.pollTwice()
+		rig.receive(rig.doc(t, 42, c.policy, 0, atSite("hq", 1, 50)...))
+		d, _ := rig.b.Policy.Load().Admitted("sw1")
+		if got := d.KeyRef + " " + d.Device.Attributes["site"]; got != c.want {
+			t.Errorf("%s: %s, want %s: %s", name, got, c.want, rig.out.String())
+		}
+		if c.want == "k room" {
+			inOrder(t, rig.out.String(), "refused together", "gives 50 devices another shared key", "add {key_from: k, key_to: core, devices: 50,")
+		}
+	}
+
+	// The same while port49d is down. The service counted its own changes, which were none.
+	rig := splitRig(t, sitePolicy, 20)
+	next := rig.startAgain(t, renamed("core"), siteFile(atSite("hq", 1, 20)...))
+	next.r.cfg.InventoryService, next.r.docPolicy = &config.InventoryServiceConfig{}, next.b.Policy.Load().Source
+	rig.with(func() { rig.r.keepBaseline(bundle.BaselineOf(rig.b.Policy.Load(), rig.now)) }) // as the last run left it
+	next.diffAtStart()
+	if unconfirmed(next) != 20 {
+		t.Errorf("at a start: gauge %v: %s", unconfirmed(next), next.out.String())
+	}
+}

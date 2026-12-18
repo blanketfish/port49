@@ -6335,6 +6335,7 @@ fleet off, which is to stop port49d.
 would fail. It counts the devices as an inventory reload does (above), against `inventory.max_connection_changes`, without those that
 an `acknowledge:` entry lets through (§12). Loaded together with an inventory, what the policy changes and what the inventory changes are one
 count. If the inventory's part alone is over the limit, its own refusal comes first, since it knows a restored service. If the new
+policy refuses a device over the old inventory, the device's new key is the policy's doing, as after a site was renamed in both. If the new
 policy doesn't load over the old inventory, nobody can tell whose a change is, and all count, the service's too. A policy refused alone for its keys is tried with the waiting inventory, as one refused for what it admits is.
 
 - **Refused as a whole.** port49-broker, which counts no keys, has its own copy of the policy and carries what it takes away into the
@@ -6353,7 +6354,7 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
   `port49_connection_changes_unconfirmed` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
   list's ID in `inventory.allow_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
   Changes by the service's document count as at a reload. What the policy changed is what the saved policy of the last run (below) gives
-  another key over the new inventory. Without that copy, a change is the policy's where the device's inventory record is the same.
+  another key over the new inventory, or none. Without that copy, a change is the policy's where the device's inventory record is the same.
 - **A restart doesn't take a file that port49d refused.** port49d keeps the policy and the `inventory_file` in force, byte for byte, and the
   sha256 of the file it refused last, with the reason: `<accounting.spool_path>.last_policy.yaml`, `.last_inventory.yaml` and
   `.last_run.json`, mode 0600, read only if its own user or root owns them and nobody else can write them. If the file on disk at a start is exactly a

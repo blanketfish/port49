@@ -168,7 +168,7 @@ func ChangesSince(old Baseline, last, new *policy.Policy, now time.Time) (byPoli
 			continue
 		}
 		c := ConnectionChange{Device: d.Name, From: from, To: to}
-		made := policys[d.Name]
+		made := policys[d.Name] || last != nil && refuses(last, d.Name)
 		if last == nil {
 			made = d.KeyRef == "" && o.sameRecord(d)
 		}
