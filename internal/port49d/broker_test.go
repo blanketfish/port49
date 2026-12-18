@@ -367,7 +367,7 @@ func TestABrokerServerCertificateOutsideItsValidityIsWarnedAtStart(t *testing.T)
 			var out syncBuffer
 			defer func(w io.Writer) { stderr = w }(stderr)
 			stderr = &out
-			cfg := brokerConfig(t, minimalPolicy)
+			cfg := brokerConfig(t, "platform_set: 1.3.0\n"+minimalPolicy)
 			// The lab's client CA stays the one in validity: an expired one has a line of its own.
 			ca, err := os.ReadFile(cfg.Broker.ClientCAFile)
 			if err != nil {
@@ -407,7 +407,7 @@ func TestBrokerTLSErrorsReachPort49dsLog(t *testing.T) {
 	defer func(w io.Writer) { stderr = w }(stderr)
 	stderr = &out
 
-	srv, _, err := buildBroker(brokerConfig(t, minimalPolicy), "inventory_file", memory.New(time.Now), seedMinter(),
+	srv, _, err := buildBroker(brokerConfig(t, "platform_set: 1.3.0\n"+minimalPolicy), "inventory_file", memory.New(time.Now), seedMinter(),
 		decision.NewJSONLines(io.Discard), metrics.New(prometheus.NewRegistry()))
 	if err != nil {
 		t.Fatal(err)
