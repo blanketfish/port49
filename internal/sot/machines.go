@@ -162,14 +162,15 @@ func (s *Source) sayNoMachine(p Profile, kept int) {
 		return
 	}
 	product, tags := productName(p.Product), s.cfg.Mapping.Filter.Tags
-	text := "virtual_machines.filter keeps no virtual machine. If you expected one, check in " + product + " that it passes the filter"
+	text := "virtual_machines.filter keeps no virtual machine. If you expected one, check in " + product + " that the token may view it and " +
+		"that it passes the filter"
 	if len(tags) > 0 {
 		quoted := make([]string, len(tags))
 		for i, tag := range tags {
 			quoted[i] = strconv.Quote(tag)
 		}
-		text = fmt.Sprintf("virtual_machines.filter keeps no virtual machine (tags %s). If you expected one, check in %s that it "+
-			"has every tag and passes the rest of the filter", strings.Join(quoted, ", "), product)
+		text = fmt.Sprintf("virtual_machines.filter keeps no virtual machine (tags %s). If you expected one, check in %s that the "+
+			"token may view it, that it has every tag and passes the rest of the filter", strings.Join(quoted, ", "), product)
 		if p.Product != "netbox" {
 			text += ", and that virtual machines are among each tag's content types"
 		}
