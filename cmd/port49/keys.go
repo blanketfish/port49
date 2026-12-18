@@ -82,7 +82,7 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, d.Name)
+			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses})
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
@@ -135,6 +135,10 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stderr, "port49 keys status: %s %s set to TLS in the inventory. Check that %s over TLS before you "+
 			"retire the key.\n", who, are, they)
+	}
+	if rep.Unnamed {
+		fmt.Fprintln(stderr, "port49 keys status: an old key version counts as in use by a device this list can't name. "+
+			"Run this without --list to see it.")
 	}
 	return 0
 }
