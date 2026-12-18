@@ -68,8 +68,9 @@ func TestEveryLineThatAsksForARestartSaysWhatItCosts(t *testing.T) {
 				asks := len(tells.FindAllString(s, -1))
 				if asks > 0 {
 					found++
-					if !strings.Contains(s, StoreFirst) {
-						t.Errorf("%s asks for a restart without advice.Restart or advice.StoreFirst:\n%s", fset.Position(n.Pos()), s)
+					// EndsSessions is for a line about a process whose sessions are always in its memory.
+					if !strings.Contains(s, StoreFirst) && !strings.Contains(s, EndsSessions) {
+						t.Errorf("%s asks for a restart without advice.Restart, advice.StoreFirst or advice.EndsSessions:\n%s", fset.Position(n.Pos()), s)
 					}
 				}
 				return false // the whole concatenation is judged, not its parts
