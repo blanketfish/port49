@@ -27,7 +27,7 @@ var (
 
 // redacted is w as stderr and check-config's output are written (spec §5.8).
 func redacted(w io.Writer) io.Writer {
-	return platform.NewLineRedactor(w,func() []platform.Redaction {
+	return platform.NewLineRedactor(w, func() []platform.Redaction {
 		if p := linePolicy.Load(); p != nil {
 			return p.Redactions()
 		}

@@ -106,7 +106,8 @@ key_groups:`, 1))
 	issuer := filepath.Join(safeDir(t), "issuer.pem")
 	overwrite(t, issuer, string(d.p.ca.PEM()))
 	d.setConfig(t, func(s string) string {
-		s = strings.Replace(s, "  certificate_status: {disabled: true}\n", "  certificate_status: {disabled: true}\n"+
+		s = strings.Replace(s, "  certificate_status: {disabled: true}\n", "  certificate_status:\n    crls:\n"+
+			"      - {name: corp, file: "+issuer+".crl, issuer_file: "+issuer+"}\n  state_dir: "+safeDir(t)+"\n"+
 			"  device_identity: {dns_suffixes: [example.net]}\n", 1)
 		return strings.Replace(s, "  client_ca_file: "+d.b.ClientCAFile+"\n", "  identity:\n    humans:\n"+
 			"      - {type: x509, trust_anchor_file: "+d.b.ClientCAFile+"}\n    machines:\n"+

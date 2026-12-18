@@ -3082,7 +3082,8 @@ stderr, and everything `check-config` prints, goes through one writer that hides
 pattern above, and any value of the config, the policy or the inventory that holds a secret, quoted or not: a
 new line needs nothing of its own. A secret pasted into a name is the case: a platform's name and a
 certificate's subject are printed in quotes, and a device's, a group's or a subject's when it is more than one
-word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads. The
+word. A value is redacted before it is cut to length, because a cut can lose the word a pattern reads; of a
+path another package cut to its last bytes, the writer hides the piece that is left. The
 decision log's `device.name`, `device.platform` and `change` values are redacted by the built-in patterns. The
 cost is an ordinary name that reads as a secret's command: a CA called `Key Services Root` loses its last
 words. A secret pasted alone, with no word beside it, cannot be told from a name.

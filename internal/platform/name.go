@@ -16,8 +16,9 @@ import (
 // Quoted is outside text, such as a platform's name or a certificate's
 // subject, as a line prints it: every secret the built-in patterns know
 // hidden, then cut to limit bytes, then quoted. The quotes are what lets
-// LineRedactor read it again with a policy's own patterns. The order
-// matters: text cut first can lose the word a pattern reads (spec §5.8).
+// LineRedactor read it again with a policy's own patterns. Hidden
+// first, so a pattern reads the text as it was written and no cut decides
+// what it sees (spec §5.8).
 func Quoted(s string, limit int) string {
 	return strconv.Quote(printsafe.Line(HideSecrets(s), limit))
 }
@@ -109,8 +110,42 @@ func (h *FileSecrets) hide(line string) string {
 		if strings.Contains(line, v) {
 			line = strings.ReplaceAll(line, v, h.shown[v])
 		}
+		line = hideCut(line, v)
 	}
 	return line
+}
+
+// cutMark is what printsafe.Line ends a cut text with, and printsafe.Tail
+// starts one with.
+const cutMark = "…"
+
+// minPiece is the shortest piece of a value hideCut takes for one: fewer
+// bytes are in many an ordinary word.
+const minPiece = 6
+
+// hideCut hides a piece of v a cut left in line: its start before a cutMark,
+// or its end after one, where the word a pattern reads is gone.
+func hideCut(line, v string) string {
+	for from := 0; ; {
+		i := strings.Index(line[from:], cutMark)
+		if i < 0 {
+			return line
+		}
+		before, after := line[:from+i], line[from+i+len(cutMark):]
+		for n := len(v) - 1; n >= minPiece; n-- {
+			if strings.HasSuffix(before, v[:n]) {
+				before = before[:len(before)-n] + HideSecrets(v[:n])
+				break
+			}
+		}
+		for n := len(v) - 1; n >= minPiece; n-- {
+			if strings.HasPrefix(after, v[len(v)-n:]) {
+				after = Redacted + after[n:]
+				break
+			}
+		}
+		line, from = before+cutMark+after, len(before)+len(cutMark)
+	}
 }
 
 // plainPath is an absolute path of ordinary names, which a pattern would read
