@@ -343,6 +343,137 @@ func l98BackOutLines(raw string) ([]string, error) {
 	return l98CommentBlock(raw, "To back this out")
 }
 
+// l98EOSAAABackOut is the back-out proposed for EOS: the file's own top-level lines, each undone with `no`, in the exact reverse
+// of the new paste order (l98OrderDFor): `commands all`, accounting, the enable line, the exec list, the login list, the group
+// (its `server` lines go with it), the servers (without the key), the pinned source. Each stop on the way back is a
+// configuration the paste also passes through. The shipped file and the README give no whole back-out for EOS (only the two
+// console lines have one), so this is a proposal for the reference config, and the note says so.
+func l98EOSAAABackOut(lines []string) []string {
+	d, err := l98OrderDFor(lines)
+	if err != nil {
+		return nil
+	}
+	key := regexp.MustCompile(` key .*$`)
+	var out []string
+	for _, b := range slices.Backward(l98Blocks(d)) {
+		head := b[0]
+		if strings.HasPrefix(head, "!") {
+			continue
+		}
+		out = append(out, "no "+key.ReplaceAllString(head, ""))
+	}
+	return out
+}
+
+// l98AAAStillShown lists the lines of the config read back that start `aaa `, `tacacs-server` or `ip tacacs`: the switch had
+// none before the paste, so any left is something the back-out did not take off (a `no` that puts a default back would show
+// here). A key is cut off the line.
+func l98AAAStillShown(raw string) []string {
+	var out []string
+	for _, ln := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(strings.TrimRight(ln, "\r"))
+		if strings.HasPrefix(t, "aaa ") || strings.HasPrefix(t, "tacacs-server") || strings.HasPrefix(t, "ip tacacs") {
+			if i := strings.Index(t, " key "); i >= 0 {
+				t = t[:i] + " key ..."
+			}
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// l98BackOutRow is the text of the EOS back-out's own row (cell "A2b"). It is observed, and never moves L98: how many lines were
+// accepted, which were refused, what reads back as gone, and whether break-glass got in over SSH and on the console afterwards
+// and reached configuration mode. If someone would be locked out, that is the first sentence.
+func l98BackOutRow(o l98Obs) (outcome, how, why string) {
+	var accepted int
+	var refused []string
+	for _, l := range o.BackOutLines {
+		switch l.Verdict {
+		case "accepted":
+			accepted++
+		case "refused":
+			refused = append(refused, fmt.Sprintf("line %d (`%s`): %s", l.N, strings.TrimSpace(l.Text), oneLineWords(l.Said)))
+		}
+	}
+	if o.BackOutWant == 0 {
+		return l96NotMeasured, "", orDefault(o.Missing, "back_out_not_run")
+	}
+	var parts []string
+	locked := func(how, got string) string {
+		switch got {
+		case "config":
+			return "break-glass reached configuration mode " + how
+		case "", "unknown":
+			return "break-glass " + how + " was not read"
+		case "refused":
+			return "break-glass was refused " + how
+		}
+		return "break-glass " + how + " did not reach configuration mode (" + got + ")"
+	}
+	failed := func(got string) bool { return got == "refused" || got == "no_config_mode" }
+	sshFailed, consoleFailed := failed(o.AfterSSH), failed(o.AfterConsole)
+	lock := sshFailed && consoleFailed
+	switch {
+	case lock:
+		// Both ways in failed: someone would be locked out.
+		parts = append(parts, "LOCKED OUT: after the back-out break-glass could not be used: "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
+	case sshFailed:
+		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("over SSH", o.AfterSSH)+"; "+locked("on the console", o.AfterConsole)+".")
+	case consoleFailed:
+		parts = append(parts, "After the back-out one way in failed (the other worked): "+locked("on the console", o.AfterConsole)+"; "+locked("over SSH", o.AfterSSH)+".")
+	}
+	parts = append(parts, fmt.Sprintf("A proposal for the reference config (the shipped file and README give no whole back-out for EOS), observed here and not part of L98's result: %d of %d lines were accepted", accepted, o.BackOutWant))
+	if len(refused) > 0 {
+		parts[len(parts)-1] += ", " + strings.Join(refused, "; ") + " refused"
+	}
+	switch o.BackOutRead {
+	case "all":
+		parts[len(parts)-1] += "; the config read back shows no `aaa `, `tacacs-server` or `ip tacacs` line"
+	case "missing":
+		parts[len(parts)-1] += "; the config still shows " + strings.Join(o.BackOutStill, "; ")
+	default:
+		parts[len(parts)-1] += "; the config was not read back"
+	}
+	if !sshFailed && !consoleFailed {
+		parts[len(parts)-1] += "; " + locked("over SSH", o.AfterSSH) + "; " + locked("on the console", o.AfterConsole)
+	}
+	return "OBSERVED", strings.Join(parts, " "), ""
+}
+
+// l98SSHKindFact is the sentence Dstop writes when break-glass did not open a session. Where the switch took the login and then
+// gave no prompt ("no_prompt": EOS under ERROR) it says nothing: the "timeout" is the harness waiting for a prompt, not the
+// SSH failing.
+func l98SSHKindFact(state, result, kind string) string {
+	if result == "no_prompt" {
+		return ""
+	}
+	return fmt.Sprintf("Dstop, SSH, %s: break-glass did not open a session: the SSH error was %q.", state, kind)
+}
+
+// l98OpenLabelled renames a console step that found the console open and asked for nothing: nothing was typed, so the label must
+// not say a wrong password was.
+func l98OpenLabelled(s l98Step, when string) l98Step {
+	if s.Result == "in" && s.Note == l98AskedWords(nil) { // consoleStep's note for a console that asked for nothing
+		s.Label = fmt.Sprintf("after `aaa new-model` alone, the console was open at level %d before anything was typed (looked at %s)", s.Level, when)
+	}
+	return s
+}
+
+// l98OwnWaitFact says that B1 and A2 wait after port49d is restarted without the router, and why.
+func l98OwnWaitFact(cell string, wait time.Duration) string {
+	return fmt.Sprintf("%s: after port49d was restarted without the router, the harness waited %s before the first login: a router that tried port49d just before may answer by itself for 30 to 39 s, and would leave this cell with no record to prove the inventory. That time was measured on IOS XE (L88); the same wait is used on every image, and EOS's own time is not measured.", cell, wait)
+}
+
+// l98DstopNote is the sentence that says what Dstop pastes: the new order up to, and not including, its last line. Only EOS has
+// a Dstop cell.
+func l98DstopNote(sel string) string {
+	if sel != "eos" {
+		return ""
+	}
+	return " Dstop pastes them up to, not including, the last line (`aaa authorization commands all ...`)."
+}
+
 // l98EOSBackOut reads the EOS file's two console lines and how they come off: the lines to turn on, in the file's order
 // (the login line, then the enable line), and the lines that take them off, in the file's order (the enable line first).
 func l98EOSBackOut(raw string) (on, off []string, err error) {
@@ -571,6 +702,16 @@ type l98Obs struct {
 	PasteRefused   []l98Refusal // F: the commands the device refused in the one-write paste, with its words
 	NotShownText   []string     // the lines the config did not show, as text
 
+	// A2 on EOS, step 2 (the back-out proposed for the reference config): how many lines it has, the answer to each, whether
+	// the config then showed none of the file's lines ("all"), some still there ("missing") or could not be read (""), and what
+	// break-glass reached afterwards over SSH and on the console ("config", "refused", "level1", "unknown" or "").
+	BackOutWant  int
+	BackOutLines []l98Line
+	BackOutRead  string
+	BackOutStill []string
+	AfterSSH     string
+	AfterConsole string
+
 	// Save is who can `write memory` after the last line, in D, F and A1: observed, never graded.
 	Save []l98SaveAttempt
 	// Resume is a resume cell's tries at pasting the whole file again, and ResumeStop the place the paste broke off.
@@ -747,6 +888,8 @@ func (o l98Obs) accepted() int {
 type l98Run struct {
 	Platform string
 	Cells    []l98Obs
+	// Partial is a run of some cells only (TestL98A2): no control ran, so no cell waits on it, and nothing here is the row's result.
+	Partial bool
 }
 
 func (r l98Run) cell(id string) *l98Obs {
@@ -779,7 +922,12 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		c.Outcome, c.Why = l96NotMeasured, why
 		return c
 	}
-	if o.ID != "C" {
+	if o.ID == "A2b" {
+		// The EOS back-out is its own row, observed, and moves nothing: it does not wait on the control either.
+		c.Outcome, c.How, c.Why = l98BackOutRow(o)
+		return c
+	}
+	if o.ID != "C" && !r.Partial {
 		if ctl := r.cell("C"); ctl == nil {
 			return nm("control_not_run")
 		} else if g := gradeL98Cell(*ctl, l98Run{Platform: r.Platform}); g.Outcome != "PASS" {
@@ -873,7 +1021,13 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		what = "the whole file, with its comments, was pasted in one write in the new order, and the config shows every line"
 	}
 	if o.ID == "A2" {
-		what = "every back-out line was accepted and reads back as gone"
+		// The IOS XE lines put the old enable line back and take the console authorization off: the servers, the group, the
+		// default lists and accounting stay, so this is not a back-out of port49.
+		what = fmt.Sprintf("the old enable line was put back and the console authorization was taken off again (%d lines), and the config shows both. The servers, the group, the default lists and accounting stay: this doesn't remove port49", o.Want)
+		if !strings.HasPrefix(o.Platform, "iosxe") {
+			// On EOS A2 only turns the two console lines on and off; the whole back-out is its own row, A2b.
+			what = "the two console lines were turned on, read back as on, then taken off, the enable line first, and read back as gone"
+		}
 	}
 	if o.ID == "B1" {
 		what = "the paste was finished and the config shows every line"
@@ -1252,7 +1406,11 @@ func gradeL98(r l98Run) l98Grade {
 // l98LineTable says what each line of a cell got, in the device's words, one line per pasted line.
 func l98LineTable(o l98Obs) string {
 	var parts []string
-	for _, l := range o.Lines {
+	lines := o.Lines
+	if o.ID == "A2b" {
+		lines = o.BackOutLines
+	}
+	for _, l := range lines {
 		s := fmt.Sprintf("%d: %s (%.1f s)", l.N, l.Verdict, l.Took.Seconds())
 		if w := strings.Join(strings.Fields(l.Said), " "); w != "" {
 			if len(w) > 120 {
@@ -1320,6 +1478,21 @@ func l98Answer(r l98Run, g l98Grade) string {
 		out = append(out, "Pasting the whole file in one write, with its comments, in the new order, with the router in the inventory and port49d running, did not finish cleanly: "+byID["F"].How+".")
 	case is("F", l96NotMeasured):
 		out = append(out, "The one-write paste (F) is not measured ("+byID["F"].Why+").")
+	}
+	// The EOS back-out is a proposal, its own row, and moves nothing. A lockout is said first.
+	if c, ok := byID["A2b"]; ok {
+		if c.Outcome == "OBSERVED" {
+			s := "The proposed whole back-out for EOS (A2b, not part of this result): " + c.How
+			if strings.HasPrefix(c.How, "LOCKED OUT") {
+				out = append([]string{"LOCKED OUT after the proposed EOS back-out (A2b): " + strings.TrimPrefix(c.How, "LOCKED OUT: ")}, out...)
+				s = ""
+			}
+			if s != "" {
+				out = append(out, s)
+			}
+		} else {
+			out = append(out, "The proposed whole back-out for EOS (A2b) is not measured ("+c.Why+").")
+		}
 	}
 	return strings.Join(out, " ")
 }

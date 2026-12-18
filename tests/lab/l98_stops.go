@@ -485,7 +485,7 @@ func l98OpenAs(level int) (result, note string) {
 	switch level {
 	case 1:
 		return "open", fmt.Sprintf("level 1, %s", l98AskedWords(nil))
-	case 0:
+	case -1, 0:
 		return "not measured", "the console was open and asked for nothing, and its level could not be read"
 	}
 	return "in", ""

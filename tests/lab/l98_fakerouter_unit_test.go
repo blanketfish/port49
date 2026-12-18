@@ -48,6 +48,9 @@ type fakeRouter struct {
 	// ownAfterStart is how many logins, after port49d comes back, the router answers by itself with no record (L88: 30 to 39 s).
 	ownAfterStart int
 	ownLeft       int // the logins still to be answered by itself since the last start
+	// stagedFail is how many staged SSH logins (A2 and B1's) fail at the banner before one works: a router whose SSH is slow.
+	stagedFail int
+	sshOpens   int // every SSH login the router was asked to take, counted
 
 	con *fakeConsole
 }
@@ -92,6 +95,22 @@ func newFakeRouter(t *testing.T, v *l98Env) *fakeRouter {
 			}
 		}
 		return nil
+	}
+	v.openStaged = func(user, pw string) (*cliConn, string, error) {
+		r.mu.Lock()
+		failing := r.stagedFail > 0
+		if failing {
+			r.stagedFail--
+		}
+		r.mu.Unlock()
+		if failing {
+			return nil, l98StageBanner, fmt.Errorf("ssh: handshake failed: read tcp: i/o timeout")
+		}
+		c, err := r.openSSH(user, pw)
+		if err != nil {
+			return nil, l98StageLogin, err
+		}
+		return c, "", nil
 	}
 	v.guard = func() error { return nil }
 	v.deployRouter = func() bool {
@@ -242,6 +261,12 @@ func (r *fakeRouter) authenticate(user, pw string, console bool) fakeAuth {
 	}
 	switch r.port49d {
 	case "up":
+		if r.v.inv == "out" {
+			// The router is not in the inventory: port49d declines the connection and records unadmitted_source, and the
+			// router, which got no TACACS+ answer, tries its own users (L98 A and A2 on IOS XE; EOS not measured).
+			r.record("redeem", "deny", "unadmitted_source", user)
+			return own()
+		}
 		if login, _, ok := r.tokenOf(user); ok && pw == login {
 			r.record("redeem", "allow", "ok", user)
 			return fakeAuth{ok: true, level: r.level(console), portUser: true}
@@ -315,6 +340,7 @@ func (s *fakeSess) reply(words ...string) {
 // openSSH is the lab's SSH session: a refusal is the error the real client gives.
 func (r *fakeRouter) openSSH(user, pw string) (*cliConn, error) {
 	r.mu.Lock()
+	r.sshOpens++
 	a := r.authenticate(user, pw, false)
 	r.mu.Unlock()
 	if !a.ok {
@@ -382,6 +408,9 @@ func (s *fakeSess) handle(line string) {
 		s.reply()
 	case t == "show running-config":
 		s.showConfig()
+	case (t == "configure terminal" || t == "configure") && !r.xe && s.level < 15:
+		// EOS refuses `configure` at the user prompt (L96 c-*; L98: break-glass over SSH with no AAA starts there too).
+		s.reply("% Invalid input")
 	case t == "configure terminal" || t == "configure":
 		s.mode = "config"
 		s.reply("Enter configuration commands, one per line.  End with CNTL/Z.")
@@ -446,6 +475,10 @@ func (s *fakeSess) authorized(cmd string) bool {
 	}
 	switch r.port49d {
 	case "up":
+		if r.v.inv == "out" {
+			r.record("authorize_command", "deny", "unadmitted_source", s.user)
+			return !s.portUser
+		}
 		if s.portUser {
 			r.record("authorize_command", "allow", "ok", s.user)
 			return true
@@ -522,7 +555,10 @@ func (s *fakeSess) enable() {
 		s.pending = func(secret string) {
 			tries++
 			ok := false
-			if viaPort49 {
+			if viaPort49 && r.port49d == "up" && r.v.inv == "out" {
+				r.record("escalate", "deny", "unadmitted_source", s.user)
+				ok = secret == enableSecret // port49d declined the connection: the router's own secret decides
+			} else if viaPort49 {
 				if r.port49d == "error" {
 					r.record("escalate", "deny", "store_unavailable", s.user)
 				} else if _, en, found := r.tokenOf(s.user); found && s.portUser && secret == en {
@@ -585,6 +621,23 @@ func (s *fakeSess) config(line, t string) {
 			s.reply("% Invalid input detected at '^' marker.")
 			return
 		}
+		if tt := strings.TrimSpace(line); strings.HasPrefix(tt, "no ") {
+			// `no X` inside a block takes the indented X off the block's own lines.
+			target := strings.TrimPrefix(tt, "no ")
+			inBlock := false
+			var kept []string
+			for _, ln := range r.lines {
+				if !strings.HasPrefix(ln, " ") {
+					inBlock = strings.TrimSpace(ln) == s.block
+				} else if inBlock && strings.HasPrefix(strings.TrimSpace(ln), target) {
+					continue
+				}
+				kept = append(kept, ln)
+			}
+			r.lines = kept
+			s.reply()
+			return
+		}
 		r.lines = append(r.lines, line)
 		s.reply()
 		return
@@ -600,6 +653,29 @@ func (s *fakeSess) config(line, t string) {
 		return
 	}
 	s.mode, s.block = "config", ""
+	if strings.HasPrefix(t, "no ") {
+		// `no X` takes X off (a line that starts with X, key and all, and the indented lines under it). The fake does not
+		// know which `no` forms a real router refuses: not measured.
+		target := strings.TrimPrefix(t, "no ")
+		var kept []string
+		dropping := false
+		for _, ln := range r.lines {
+			head := !strings.HasPrefix(ln, " ")
+			switch {
+			case head && (strings.TrimSpace(ln) == target || strings.HasPrefix(ln, target+" ")):
+				dropping = true
+				continue
+			case head:
+				dropping = false
+			case dropping:
+				continue
+			}
+			kept = append(kept, ln)
+		}
+		r.lines = kept
+		s.reply()
+		return
+	}
 	for _, p := range []string{"tacacs server ", "aaa group server tacacs+ ", "line con 0"} {
 		if strings.HasPrefix(t, p) {
 			s.mode, s.block = "block", t
@@ -732,6 +808,11 @@ func fakeStopEnvBeforeTheNote(t *testing.T, sel string) (*l98Env, *fakeRouter) {
 	t.Cleanup(func() {
 		l96Quiet, l98Settle, l98ConfigWait, l98ConsoleWindowAfter = oldQ, oldS, oldW, oldCW
 		l98WaitForAll, l98WaitForNext, l96ConsoleWake, l96SSHPromptWait, l98ConsoleLook = oldWA, oldWN, oldCS, oldSSH, oldLook
+	})
+	oldOwn, oldStep, oldEvery, oldWin, oldGap := l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap
+	l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = 10*time.Millisecond, 2*time.Second, 50*time.Millisecond, 2*time.Second, 10*time.Millisecond
+	t.Cleanup(func() {
+		l98RouterOwnWait, l98LoginStep, l98LoginEvery, l98LoginWindow, l98StatGap = oldOwn, oldStep, oldEvery, oldWin, oldGap
 	})
 	r := newFakeRouter(t, v)
 	t.Cleanup(func() { v.l.removeStaged() })

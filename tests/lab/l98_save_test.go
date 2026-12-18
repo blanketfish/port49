@@ -23,6 +23,10 @@ type saveRead struct {
 }
 
 func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
+	if v.noSave {
+		v.n.fact(o.ID + ": the save check was left out of this run (the comparison for A2).")
+		return
+	}
 	total := len(l98AAALines(v.lines))
 	user, ok := l98PortUserFor(v.portLogins)
 	if !ok {

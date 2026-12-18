@@ -141,6 +141,10 @@ func TestL98OpenIsAcceptedOnlyAtLevel1(t *testing.T) {
 	if res, _ := l98OpenAs(15); res != "in" {
 		t.Errorf("level 15 came out %q, want in", res)
 	}
+	// readLevel gives -1 when it cannot read the level: that is not a level 15, and not a FAIL.
+	if res, _ := l98OpenAs(-1); res != "not measured" {
+		t.Errorf("an unread level (-1) came out %q", res)
+	}
 	if res, note := l98OpenAs(0); res != "not measured" || !strings.Contains(note, "could not be read") {
 		t.Errorf("unread: %q %q", res, note)
 	}
@@ -172,7 +176,7 @@ func TestL98InShortSaysWhatTheThirdStopShowed(t *testing.T) {
 
 // The IOS XE text says which console: one with no login line of its own, and the one in this pass; and which checks need no proof.
 func TestL98StopsExpectedTextNamesTheConsoleAndTheUnprovedChecks(t *testing.T) {
-	for _, want := range []string{"a console with no login line of its own", "x-B-error", "level 15 under ERROR", "first four stops", "no proof of the state", "that session's login record"} {
+	for _, want := range []string{"a console with no login line of its own", "L96, x-B-error", "level 15 under ERROR", "first four stops", "no proof of the state", "that session's login record"} {
 		if !strings.Contains(l98StopsExpected, want) {
 			t.Errorf("no %q in the IOS XE text", want)
 		}
