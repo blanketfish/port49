@@ -281,8 +281,9 @@ func TestDenyReachBitsNeedAProjection(t *testing.T) {
 }
 
 // shipped140 is set 1.4.0, value for value: 1.3.0, with the enable list check
-// reading every method word that is not port49's, and arista_eos's console
-// check that needs the enable password line to be absent (decision 64).
+// reading every method word that is not port49's, arista_eos's console check
+// that needs the enable password line to be absent, and cisco_iosxe's two that
+// need the enable secret to be (decision 64).
 var shipped140 = func() map[string]Dialect {
 	out := map[string]Dialect{}
 	for name, d := range shipped130 {
@@ -303,11 +304,11 @@ var shipped140 = func() map[string]Dialect {
 			d.ConfigChecks = append(d.ConfigChecks,
 				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)`,
 					Says: "the console's enable list holds none: none always succeeds, so anyone who can log in on the " +
-						"console reaches privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"},
+						"console reaches privileged mode and is never asked for a password"},
 				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`,
 					UnlessPresent: `^enable\s+(password|secret)\b`,
 					Says: "the console's enable list holds local and no enable password is set: anyone who can log in on " +
-						"the console gets privileged mode and is never asked for a password (tests/lab/results/L97-arista_eos.md)"})
+						"the console gets privileged mode and is never asked for a password"})
 		}
 		login := `^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`
 		if name == "cisco_iosxe" {
@@ -317,6 +318,17 @@ var shipped140 = func() map[string]Dialect {
 			Match: login,
 			Says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in " +
 				"with no password"})
+		if name == "cisco_iosxe" {
+			const secret = `enable\s+(secret|password)\s+(level\s+15\s|\d+\s+\S|\S+\s*$)`
+			d.ConfigChecks = append(d.ConfigChecks,
+				ConfigCheck{Match: `^aaa new-model\s*$`,
+					UnlessPresent: `^(aaa authentication enable default\s|` + secret + `)`,
+					Says: "no enable secret is set and there is no enable list: anyone who can log in on the console " +
+						"reaches privileged mode and is never asked for a password"},
+				ConfigCheck{Match: `^aaa authentication enable default\s`, UnlessPresent: `^` + secret,
+					Says: "no enable secret is set: the reference's enable list refuses enable without one while port49d " +
+						"is stopped, and the console is open if the list is ever removed"})
+		}
 		out[name] = d
 	}
 	return out

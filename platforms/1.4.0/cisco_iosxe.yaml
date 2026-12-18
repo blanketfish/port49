@@ -93,6 +93,19 @@ platforms:
         says: "the enable list ends in a method that is not port49's (local, enable, line or none): a session that reaches enable through it holds the port49 context's level unchecked, or with none no password at all (spec §5.6)"
       - match: '^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)'
         says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in with no password"
+      # Set 1.4.0: no enable secret. With aaa new-model and no enable list,
+      # `enable` on the console gives full control and asks for nothing; with
+      # the list at port49 alone, or port49 then enable, it is refused instead
+      # (measured on 17.13.01a with port49d stopped). A secret set for another
+      # level (`enable secret level 5 ...`) is not the one `enable` asks for.
+      # Whether `enable password` closes the console as `enable secret` does is
+      # unmeasured; it counts as set here.
+      - match: '^aaa new-model\s*$'
+        unless_present: '^(aaa authentication enable default\s|enable\s+(secret|password)\s+(level\s+15\s|\d+\s+\S|\S+\s*$))'
+        says: "no enable secret is set and there is no enable list: anyone who can log in on the console reaches privileged mode and is never asked for a password"
+      - match: '^aaa authentication enable default\s'
+        unless_present: '^enable\s+(secret|password)\s+(level\s+15\s|\d+\s+\S|\S+\s*$)'
+        says: "no enable secret is set: the reference's enable list refuses enable without one while port49d is stopped, and the console is open if the list is ever removed"
     # No entity class is defined: the lab's management interface is
     # GigabitEthernet1, a physical port by name.
     #

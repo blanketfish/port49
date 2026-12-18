@@ -213,6 +213,74 @@ func TestSet140EnableChecks(t *testing.T) {
 	}
 }
 
+// IOS XE with no enable secret. With no enable list, `enable` on the console asks for nothing and gives full control
+// (L97), so the finding says the console is open. With a list, `enable` is refused instead, so the finding is milder
+// and must not say the console is open. A secret or a password silences both.
+func TestSet140FindsAnIOSXERouterWithNoEnableSecret(t *testing.T) {
+	set, _ := Set("1.4.0")
+	xe := set["cisco_iosxe"]
+	h := sentinel(t)
+	const aaa, list = "hostname x\naaa new-model\n", "aaa authentication enable default group port49\n"
+	for _, tc := range []struct {
+		name, cfg, want string // want is the line the finding is on, "" for none
+	}{
+		{"no list, no secret", aaa, "aaa new-model"},
+		{"a list, no secret", aaa + list, "aaa authentication enable default group port49"},
+		{"no list, a secret", aaa + "enable secret 9 " + h + "\n", ""},
+		{"a list, a secret before it", "enable secret 9 " + h + "\n" + aaa + list, ""},
+		{"a list, a secret after it", aaa + list + "enable secret 9 " + h + "\n", ""},
+		{"a password", aaa + "enable password 7 " + h + "\n", ""},
+		{"a cleartext password", aaa + "enable password " + h + "\n", ""},
+		{"a cleartext password that starts like level", aaa + "enable password levelled" + h + "\n", ""},
+		{"a secret for level 15 by name", aaa + "enable secret level 15 9 " + h + "\n", ""},
+		{"a capture with the value masked", aaa + "enable secret 9 <removed>\n", ""},
+		// A secret for another level does not answer `enable`, which asks for level 15.
+		{"a secret for level 5 only", aaa + "enable secret level 5 9 " + h + "\n", "aaa new-model"},
+		{"a local account's secret", aaa + "username a privilege 15 secret 9 " + h + "\n", "aaa new-model"},
+		{"a comment", aaa + "! enable secret 9 " + h + "\n", "aaa new-model"},
+		{"no aaa new-model", "hostname x\n", ""},
+	} {
+		_, fs, err := xe.ReadConfig([]byte(tc.cfg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.want == "" {
+			if len(fs) != 0 {
+				t.Errorf("%s: %+v", tc.name, fs)
+			}
+			continue
+		}
+		if len(fs) != 1 || fs[0].Text != tc.want || !fs[0].Absent {
+			t.Errorf("%s: want one finding on %q: %+v", tc.name, tc.want, fs)
+			continue
+		}
+		says := PlainSays(xe.ConfigChecks[fs[0].Check])
+		for _, w := range []string{"no enable secret", "Set an enable secret", "keep it with your break-glass credentials",
+			"keep a session open"} {
+			if !strings.Contains(says, w) {
+				t.Errorf("%s: %q lacks %q", tc.name, says, w)
+			}
+		}
+		open := strings.Contains(says, "Anyone who can log in on the console can type `enable` and get full control without a password")
+		if open != (tc.want == "aaa new-model") {
+			t.Errorf("%s: says the console is open now = %v: %q", tc.name, open, says)
+		}
+		if tc.want != "aaa new-model" && !strings.Contains(says, "refuses `enable`") {
+			t.Errorf("%s: %q does not say that `enable` is refused", tc.name, says)
+		}
+	}
+	// The other platforms, and the released sets, do not report it.
+	for _, name := range []string{"arista_eos", "cisco_nxos"} {
+		if _, fs, _ := set[name].ReadConfig([]byte(aaa + list)); len(fs) != 0 {
+			t.Errorf("%s: %+v", name, fs)
+		}
+	}
+	old, _ := Set("1.3.0")
+	if _, fs, _ := old["cisco_iosxe"].ReadConfig([]byte(aaa + list)); len(fs) != 0 {
+		t.Errorf("set 1.3.0 was edited: %+v", fs)
+	}
+}
+
 // Set 1.4.0's enable list check reports every list 1.3.0's did (a method that is not port49's at the end), and also a
 // `local`, `enable`, `line` or `none` anywhere in the list, whatever words come before or after it. A list of port49
 // groups alone is not reported.
@@ -221,7 +289,8 @@ func TestEnableDefaultCheckReportsEverythingTheOldOneDidAndMore(t *testing.T) {
 	cur, _ := Set(DefaultSet)
 	match := func(set map[string]Dialect, name, line string) bool {
 		for _, c := range set[name].ConfigChecks {
-			if strings.Contains(c.Match, "authentication enable default") {
+			// A check that needs another line absent is not the enable list check.
+			if strings.Contains(c.Match, "authentication enable default") && c.UnlessPresent == "" {
 				if re := regexp.MustCompile(c.Match); re.MatchString(line) {
 					return true
 				}

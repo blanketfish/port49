@@ -445,8 +445,55 @@ func TestCheckConfigFindsAConsoleEnableListWithNoEnablePassword(t *testing.T) {
 	code, out = check(base)
 	if code != 1 || !strings.Contains(out, "CONFIG: "+cfg+":4: ") || !strings.Contains(out, finding) ||
 		!strings.Contains(out, ": The capture has no hostname line, so it may be partial and have left the enable "+
-			"password out: capture the whole show running-config and check again. If it is the whole configuration, ") {
+			"password or secret out: capture the whole show running-config and check again. If it is the whole configuration, ") {
 		t.Errorf("partial capture: code %d\n%s", code, out)
+	}
+}
+
+// Under platform set 1.4.0 an IOS XE router with no enable secret is a finding: one that says the console is open where
+// there is no enable list, and a milder one where there is. The secret's line is never printed.
+func TestCheckConfigFindsAnIOSXERouterWithNoEnableSecret(t *testing.T) {
+	pol, inv := checkConfigFixture(t, "platform_set: 1.4.0\n")
+	cfg := filepath.Join(t.TempDir(), "xe-01.cfg")
+	raw, err := os.ReadFile("../../deploy/device-aaa/cisco_iosxe.cfg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	h := hex.EncodeToString(b)
+	const list = "aaa authentication enable default group port49\n"
+	whole := "hostname xe-01\n" + string(raw)
+	open := strings.Replace(whole, "\n"+list, "\n", 1)
+	for _, tc := range []struct{ name, body, want string }{
+		{"no list", open, ": aaa new-model: this router has no enable secret and no enable list. Anyone " +
+			"who can log in on the console can type `enable` and get full control without a password. Set an enable secret now"},
+		{"the list", whole, ": aaa authentication enable default group port49: this router has no enable secret. "},
+		{"part of it", string(raw), ": The capture has no hostname line, so it may be partial and have left the enable password " +
+			"or secret out: capture the whole show running-config and check again. If it is the whole configuration, this router"},
+		{"a secret", whole + "enable secret 9 " + h + "\n", ""},
+		{"no list, a secret", open + "enable secret 9 " + h + "\n", ""},
+	} {
+		if err := os.WriteFile(cfg, []byte(tc.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var o, e bytes.Buffer
+		code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "xe-01", cfg}, &o, &e)
+		out := o.String() + e.String()
+		if strings.Contains(out, h) {
+			t.Fatalf("%s: the output holds the secret's hash", tc.name)
+		}
+		if tc.want == "" {
+			if code != 0 || strings.Contains(out, "CONFIG:") {
+				t.Errorf("%s: code %d\n%s", tc.name, code, out)
+			}
+			continue
+		}
+		if code != 1 || strings.Count(out, "CONFIG:") != 1 || !strings.Contains(out, tc.want) {
+			t.Errorf("%s: code %d, want %q\n%s", tc.name, code, tc.want, out)
+		}
 	}
 }
 

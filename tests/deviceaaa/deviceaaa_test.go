@@ -424,6 +424,18 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if name == "cisco_iosxe" {
+			// The file has the operator set the enable secret by hand, so it holds none. Until they do, the check says
+			// so, and that is the only thing it says.
+			_, findings, err := d.ReadConfig([]byte(strings.Join(lines, "\n") + "\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(findings) != 1 || !findings[0].Absent || findings[0].Text != "aaa authentication enable default group port49" {
+				t.Errorf("with no enable secret: want one finding, on the enable line: %+v", findings)
+			}
+			lines = append([]string{"enable secret 9 made-up"}, lines...)
+		}
 		cfg := []byte(strings.Join(lines, "\n") + "\n")
 		_, findings, err := d.ReadConfig(cfg)
 		if err != nil {
