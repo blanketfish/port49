@@ -135,7 +135,7 @@ for each source. Every key is in the [service reference](../reference/config/por
 |---|---|---|
 | Name | The device's name | No |
 | Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
-| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform, or map `platform: platform.name` (1.6: `platform.slug`). Use `platform_aliases` if your name differs from port49's. |
+| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead (1.6: `platform.slug`). Use `platform_aliases` if your name differs from port49's. |
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map`. The built-in tenant can't be read yet: copy it to a custom field. | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
