@@ -255,11 +255,11 @@ func TestL98AnswerSaysOnlyWhatTheCellsShow(t *testing.T) {
 		a, a1, b1, d string
 		has, hasNot  []string
 	}{
-		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "paste the whole file again", "Order D"}, nil},
+		{"all pass", "PASS", "PASS", "PASS", "PASS", []string{"Paste first, then add the router to the inventory", "paste the whole file again", "The shipped order"}, nil},
 		{"A not measured says nothing of the paste", l96NotMeasured, "", "", "", []string{"A is not measured"}, []string{"does not finish", "Only the control"}},
 		{"A fails", "FAIL", "", "", "", []string{"does not finish", "order must change"}, nil},
 		{"A passes, A1 fails", "PASS", "FAIL", "", "", []string{"once the router is added"}, []string{"Paste first, then add"}},
-		{"only the control passed, but D did too", "FAIL", "", "", "PASS", []string{"Order D"}, []string{"Only the control passed"}},
+		{"only the control passed, but D did too", "FAIL", "", "", "PASS", []string{"The shipped order"}, []string{"Only the control passed"}},
 		{"B1 not needed", "PASS", "PASS", "NOT NEEDED", "", []string{"was not refused"}, []string{"Take the router out"}},
 	} {
 		r, g := mk(tc.a, tc.a1, tc.b1, tc.d)
@@ -546,7 +546,7 @@ func TestGradeL98EOSStopIsObserved(t *testing.T) {
 // ---------------------------------------------------------------------------------------------------------------------
 // D's stopping points, as data
 
-func TestL98DStopPointsAreTheSevenTheReviewNames(t *testing.T) {
+func TestL98DStopPointsAreTheEightOfTheShippedOrder(t *testing.T) {
 	d, err := l98OrderDFor(l98Rendered(t, "cisco_iosxe"))
 	if err != nil {
 		t.Fatal(err)
@@ -555,11 +555,12 @@ func TestL98DStopPointsAreTheSevenTheReviewNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stops) != 7 {
+	if len(stops) != 8 {
 		t.Fatalf("%d stops: %+v", len(stops), stops)
 	}
 	last := func(i int) string { return d[stops[i].After-1] }
-	for i, want := range []string{"aaa new-model", "", "login authentication CONSOLE", "aaa authorization console", "aaa authentication enable default", "aaa authorization exec default", "aaa authorization commands 7 default"} {
+	// The enable line comes after the default login and exec lists, as the probe's D2 has it (stops 6a, 6, then 5).
+	for i, want := range []string{"aaa new-model", "", "login authentication CONSOLE", "aaa authorization console", "aaa authentication login default", "aaa authorization exec default", "aaa authentication enable default", "aaa authorization commands 7 default"} {
 		if want != "" && !strings.Contains(last(i), want) {
 			t.Errorf("stop %d is after %q, want a line with %q", i, last(i), want)
 		}

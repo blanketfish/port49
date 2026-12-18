@@ -77,8 +77,13 @@ func TestL98OrderDWithCommentsKeepsEveryLineAndEachCommentWithItsBlock(t *testin
 				moved++
 			}
 		}
-		if moved == 0 {
-			t.Errorf("%s: nothing moved, so the order is not D", ref)
+		// The commands come out in another order than the file's (on EOS only the exec and enable lines swap, and neither
+		// has a comment above it); on IOS XE a commented line moves too.
+		if slices.Equal(commandsOf(out), commandsOf(raw)) {
+			t.Errorf("%s: no command moved, so the order is not the shipped order", ref)
+		}
+		if ref == "cisco_iosxe" && moved == 0 {
+			t.Errorf("%s: no commented line moved", ref)
 		}
 	}
 	if _, err := l98OrderDWithComments([]string{"! x", "ip http server"}); err == nil {
