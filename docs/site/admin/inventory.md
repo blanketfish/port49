@@ -370,6 +370,7 @@ To log in to a virtual firewall or router that NetBox or Nautobot holds as a vir
 
 - **The tags are required**, because most virtual machines are servers that port49 has nothing to do with. `tags: []` reads
   every one. `status` and `has_primary_ip` work as in the source's `filter`, which is for devices only.
+- In Nautobot, a tag is made for certain content types. Virtual machines need one that has them among its content types.
 - The source's `map`, `addresses`, `platform_aliases` and transport settings apply to virtual machines too. Each one needs
   a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.
 - `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the

@@ -189,8 +189,12 @@ func TestAHiddenFieldOfAVirtualMachine(t *testing.T) {
 // A tag that doesn't exist is named with the key it is under, and a machine whose name can't be printed is told from a
 // device with the same ID.
 func TestWhatAMachineIsCalled(t *testing.T) {
-	err := &noSuchTag{"NetBox", "x", "virtual_machines.filter.tags"}
-	want(t, "tag", err, `virtual_machines.filter.tags has "x"`)
+	f := readFields(t, "nautobot-2")
+	f.only, f.noTag = tagged49(), true
+	f.vms, f.restVMs, f.vmsDepth1 = drop(f.vms, "fw-01"), drop(f.restVMs, "fw-01"), drop(f.vmsDepth1, "fw-01")
+	src, _ := f.source(t, "graphql", 50, vmMap("nautobot-2"))
+	_, err := fetch(src)
+	want(t, "tag", err, `virtual_machines.filter.tags has "port49", and Nautobot has no such tag, or doesn't allow it for virtual machines`)
 	p := profiles[NetBox4]
 	raw := map[string]any{"id": "7", "name": "pdu rack 4", "status": "active"}
 	d, _, _ := (Mapping{}).device(p, "graphql", raw)

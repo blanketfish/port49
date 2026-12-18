@@ -416,7 +416,8 @@ func TestATagThatDoesNotExistIsSaid(t *testing.T) {
 	m.Filter.Tags = []string{"prot49"}
 	src, _, _ := source(t, "netbox-4", 3, "graphql", m)
 	_, err := fetch(src)
-	want(t, "tag", err, `filter.tags has "prot49", and NetBox has no such tag`)
+	want(t, "tag", err, `filter.tags has "prot49", and NetBox has no such tag, or doesn't allow it for devices, so nothing could be kept: `+
+		"correct the tag in port49-inventory.yaml and restart port49-inventory, or create or allow it in NetBox")
 }
 
 // No device has an interface: hidden, or none there yet, which the line tells apart where it can.

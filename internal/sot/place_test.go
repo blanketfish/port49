@@ -35,6 +35,8 @@ type recordedFields struct {
 	// failing is the paths that answer 500.
 	failing   []string
 	failQuery bool
+	// noTag is the filter of virtual machines by a tag answering 400, as for a tag there is none of.
+	noTag bool
 	// refused is the paths that answer 403 as for a missing permission.
 	refused []string
 	// added is locations that appear once the list was read.
@@ -119,6 +121,10 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
 			json.NewEncoder(w).Encode(body)
+		}
+		if f.noTag && r.URL.Path == "/api/virtualization/virtual-machines/" && q.Has("tags") {
+			answer(http.StatusBadRequest, map[string]any{"tags": []string{"Select a valid choice."}})
+			return
 		}
 		if f.failQuery && r.URL.Path == "/api/virtualization/virtual-machines/" && len(q) > 1 {
 			answer(500, nil)

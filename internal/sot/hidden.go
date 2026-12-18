@@ -318,12 +318,13 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 	return raws, nil
 }
 
-// noSuchTag is a tag of filter.tags that the source doesn't have at all.
-type noSuchTag struct{ product, tag, key string }
+// noSuchTag is a tag of filter.tags that the source refuses to filter by: it doesn't have the tag, or has it for other
+// objects than many. Nautobot makes a tag for certain content types, and its answer for another type isn't recorded.
+type noSuchTag struct{ product, tag, key, many string }
 
 func (e *noSuchTag) Error() string {
-	return fmt.Sprintf("%s has %s, and %s has no such tag, so nothing could be kept: correct the tag in "+
-		"port49-inventory.yaml and restart port49-inventory, or create it in %[3]s", e.key, strconv.Quote(e.tag), e.product)
+	return fmt.Sprintf("%s has %s, and %s has no such tag, or doesn't allow it for %s, so nothing could be kept: correct the tag in "+
+		"port49-inventory.yaml and restart port49-inventory, or create or allow it in %[3]s", e.key, strconv.Quote(e.tag), e.product, e.many)
 }
 
 // look is whether the token is kept from seeing w on a device in raws, and which: none found and no error is a field
@@ -349,7 +350,7 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		f.n, f.devices, err = s.c.restListAt(ctx, p.kind().path, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
 		var bad *statusErr
 		if errors.As(err, &bad) && bad.status == http.StatusBadRequest {
-			err = &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags"}
+			err = &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many}
 		}
 		return f, false, err
 	}
