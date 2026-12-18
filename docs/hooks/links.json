@@ -384,6 +384,8 @@
     "sync.[].profile": "reference/config/port49-inventory.md#sync-profile",
     "sync.[].safety.max_removed_percent": "reference/config/port49-inventory.md#sync-safety-max_removed_percent",
     "sync.[].token_secret_ref": "reference/config/port49-inventory.md#sync-token_secret_ref",
+    "sync.[].transport": "reference/config/port49-inventory.md#sync-transport",
+    "sync.[].transport_field": "reference/config/port49-inventory.md#sync-transport_field",
     "sync.[].type": "reference/config/port49-inventory.md#sync-type",
     "sync.[].url": "reference/config/port49-inventory.md#sync-url",
     "sync.[].webhook_secret_ref": "reference/config/port49-inventory.md#sync-webhook_secret_ref",

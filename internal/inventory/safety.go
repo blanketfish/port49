@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/policy"
 )
@@ -25,15 +26,20 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 			"(spec §10)")
 	}
 	if refused := next.AdmissionRefusals(); len(refused) == n {
+		if !slices.ContainsFunc(refused, func(r admission.Resolved) bool { return r.Refusal != admission.RefusedTransport }) {
+			// The policy is not at fault, so it is not what to check.
+			return fmt.Errorf("none of the %d device(s) has a usable transport, so nothing new is published: %s %s", n,
+				refused[0].Device.Name, refused[0].Refused)
+		}
 		return fmt.Errorf("the service's policy admits none of the %d device(s) (%s: %s); check key_groups in "+
 			"policy_file %s", n, refused[0].Device.Name, refused[0].Refused, policyFile)
 	}
 	if prev == nil {
 		return nil
 	}
-	newly := map[string]bool{}
+	newly, reason := map[string]bool{}, map[string]string{}
 	for _, r := range bundle.NewlyRefused(prevPol, next) {
-		newly[r.Device.Name] = true
+		newly[r.Device.Name], reason[r.Device.Name] = true, r.Refused
 	}
 	bare := map[string]bool{}
 	for _, name := range bundle.Unaddressed(prevPol, next) {
@@ -53,13 +59,15 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 		if len(was) == 0 || b >= 100 {
 			continue
 		}
-		removed, refused, unaddressed := 0, 0, 0
+		removed, refused, unaddressed, first := 0, 0, 0, ""
 		for _, d := range was {
 			switch {
 			case !now[d]:
 				removed++
 			case newly[d]:
-				refused++
+				if refused++; first == "" {
+					first = "; the first one refused: " + d + " " + reason[d]
+				}
 			case bare[d]:
 				unaddressed++
 			}
@@ -72,7 +80,7 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 			}
 			return fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%); fix the source, or, if "+
 				"the change is meant, raise safety.max_removed_percent in port49-inventory.yaml and restart "+
-				"port49-inventory", what, gone*100/len(was), b)
+				"port49-inventory%s", what, gone*100/len(was), b, first)
 		}
 	}
 	return nil

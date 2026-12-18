@@ -25,6 +25,13 @@ type Mapping struct {
 	Addresses Addresses
 	// Aliases are the source's platform_aliases, keys in lower case.
 	Aliases map[string]string
+	// Transport is every device's, "" for none written, which is tcp.
+	// TransportField, set, is the custom_fields.<key> that wins over it per
+	// device (spec §10, "A synced device's transport").
+	Transport, TransportField string
+	// onTLS is the devices the last bundle published holds on TLS, by name:
+	// neither an emptied field nor a lost configuration line moves one to tcp.
+	onTLS map[string]bool
 }
 
 // Filter keeps a device only when every rule set holds.
@@ -99,6 +106,9 @@ func (m Mapping) selection(p Profile) selection {
 		s.add([]string{"interfaces", "name"})
 		s.add([]string{"interfaces", "ip_addresses", "address"})
 	}
+	if m.TransportField != "" {
+		s.add(p.customFields.graphql)
+	}
 	for _, path := range m.mapOf(p) {
 		switch {
 		case path == "status":
@@ -117,7 +127,7 @@ func (m Mapping) selection(p Profile) selection {
 // device never carries a key assignment (spec §13, decision 30).
 func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.Device, bool, []string) {
 	name, _ := raw["name"].(string)
-	d := admission.Device{Name: name, Transport: admission.TransportTCP}
+	d := admission.Device{Name: name, Transport: m.defaultTransport()}
 	label := name
 	if !bundle.NameOK(name) {
 		label = "with an unusable name"
@@ -220,7 +230,64 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 		}
 		d.Attributes[attr] = v
 	}
+	if m.TransportField == "" && m.Transport == "" && m.onTLS[name] {
+		d.Transport = admission.TransportTLSUnconfirmed
+		notes = append(notes, fmt.Sprintf("device %s was on TLS, and its source in port49-inventory.yaml has no transport "+
+			"or transport_field now, so port49d will refuse it once this is published: put those lines back as they "+
+			"were, and restart port49-inventory. Don't guess: transport: tcp would move every device of the source to the "+
+			"shared key, and transport: tls would move every one to TLS", label))
+	}
+	if m.TransportField != "" {
+		var note string
+		if d.Transport, note = m.transport(name, m.transportValue(p, api, raw)); note != "" {
+			notes = append(notes, fmt.Sprintf("device %s %s", label, note))
+		}
+	}
 	return d, true, notes
+}
+
+func (m Mapping) defaultTransport() string {
+	if m.Transport == "" {
+		return admission.TransportTCP
+	}
+	return m.Transport
+}
+
+// transportValue is what raw's transport field holds, nil for nothing.
+func (m Mapping) transportValue(p Profile, api string, raw map[string]any) any {
+	return asMap(lookup(raw, p.customFields.over(api)))[strings.TrimPrefix(m.TransportField, "custom_fields.")]
+}
+
+// blank is whether a custom field's value is none: absent, null or white space.
+func blank(v any) bool {
+	s, isString := v.(string)
+	return v == nil || isString && strings.TrimSpace(s) == ""
+}
+
+// transport is the transport of the device name whose field holds v, and what
+// to say of one port49d will refuse, without the value (spec §10, "A synced
+// device's transport"). White space around the value is dropped, since no
+// screen shows it. A device on TLS leaves it only for a field that says tcp;
+// until then it is TransportTLSUnconfirmed, which the next sync reads as on
+// TLS.
+func (m Mapping) transport(name string, v any) (transport, note string) {
+	if s := strings.TrimSpace(str(v)); s == admission.TransportTCP || s == admission.TransportTLS {
+		return s, ""
+	}
+	def, key := m.defaultTransport(), strings.TrimPrefix(m.TransportField, "custom_fields.")
+	switch {
+	case blank(v) && (def == admission.TransportTLS || !m.onTLS[name]):
+		return def, ""
+	case m.onTLS[name]:
+		return admission.TransportTLSUnconfirmed, fmt.Sprintf("was on TLS, and its custom field %s doesn't say tls or "+
+			"tcp, so port49d will refuse it once this is published: if transport in port49-inventory.yaml changed, put it "+
+			"back and restart port49-inventory; otherwise write tls in the field, or tcp to move the device to the shared "+
+			"key", key)
+	default:
+		return admission.TransportInvalid, fmt.Sprintf("has no usable transport: its custom field %s holds something "+
+			"other than tcp or tls, so port49d will refuse it once this is published: write one of them, in lower case "+
+			"and with nothing else", key)
+	}
 }
 
 // sourceable is whether a can be the source address of a device's TACACS+

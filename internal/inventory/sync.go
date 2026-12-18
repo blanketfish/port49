@@ -160,6 +160,22 @@ type fetchOut struct {
 	abandoned bool
 }
 
+// onTLS is the names of the devices prev holds on TLS, or held there until
+// their field was emptied (TransportTLSUnconfirmed), whichever source each
+// came from: a device that changes source was on TLS too. No bundle, no names.
+func onTLS(prev *Published) map[string]bool {
+	names := map[string]bool{}
+	if prev == nil {
+		return names
+	}
+	for _, d := range prev.Inv.Devices {
+		if d.Transport == admission.TransportTLS || d.Transport == admission.TransportTLSUnconfirmed {
+			names[d.Name] = true
+		}
+	}
+	return names
+}
+
 // fetch is src.Fetch under ctx, the sync's bounded context, returning
 // within the bound and fetchGrace after it whatever src does (decision 31).
 // A source that has not returned by then is abandoned: the sync fails, the
@@ -203,6 +219,9 @@ func (s *Syncer) fetch(ctx, caller context.Context, src Source, prev *Published)
 	}
 	if c, ok := src.(Confirmer); ok && prev != nil {
 		c.ConfirmAgainst(append([]string{}, prev.Doc.Sources[name]...))
+	}
+	if k, ok := src.(TLSKeeper); ok {
+		k.WasOnTLS(onTLS(prev))
 	}
 	ch, done := make(chan got, 1), make(chan struct{})
 	go func() {

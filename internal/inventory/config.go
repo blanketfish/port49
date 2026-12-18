@@ -97,6 +97,8 @@ type sourceYAML struct {
 	Map              map[string]string `yaml:"map"`
 	Addresses        *addressesYAML    `yaml:"addresses"`
 	PlatformAliases  map[string]string `yaml:"platform_aliases"`
+	Transport        string            `yaml:"transport"`
+	TransportField   string            `yaml:"transport_field"`
 }
 
 type filterYAML struct {
@@ -315,6 +317,10 @@ func Load(path string) (Config, error) {
 					"webhook_secret_ref, profile, api, page_size, filter, map, addresses and platform_aliases are for "+
 					"netbox and nautobot sources", i, s.Name)
 			}
+			if s.Transport != "" || s.TransportField != "" {
+				return Config{}, fmt.Errorf("port49-inventory: sync[%d] (%s): transport and transport_field are for "+
+					"netbox and nautobot sources; each device in the file has its own transport", i, s.Name)
+			}
 		case "netbox", "nautobot":
 			if conn, err = sotSource(res, i, s); err != nil {
 				return Config{}, err
@@ -506,6 +512,10 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		}
 		sort.Strings(keys)
 		for _, attr := range keys {
+			if attr == "transport" {
+				return fail("map can't set transport, it would only make a policy attribute: use transport for the " +
+					"whole source, or transport_field for a custom field per device")
+			}
 			if !attrShape.MatchString(attr) || attr == "name" {
 				return fail("map has a key that is not an attribute name (lowercase letters, digits and _, starting " +
 					"with a letter; not name)")
@@ -553,6 +563,15 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		}
 		m.Aliases[strings.ToLower(slug)] = name
 	}
+	switch s.Transport {
+	case "", admission.TransportTCP, admission.TransportTLS:
+	default:
+		return fail("transport must be tcp or tls")
+	}
+	if s.TransportField != "" && !sot.CustomField(s.TransportField) {
+		return fail("transport_field must be custom_fields.<key>, the custom field a device's transport is read from")
+	}
+	m.Transport, m.TransportField = s.Transport, s.TransportField
 	c.Mapping = m
 	return c, nil
 }

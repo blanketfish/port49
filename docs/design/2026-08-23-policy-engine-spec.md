@@ -5872,6 +5872,33 @@ devices. An attribute a device does not give — a null custom field, or one tha
 list — is left unset, never invented, and §5.5's `on_missing` decides what that means. A connector
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
+**A synced device's transport.** A `netbox` or `nautobot` source's `transport` (`tcp`, the default, or
+`tls`) is every device's, and `transport_field: custom_fields.<key>` names a custom field that wins over
+it per device. A field holding `tcp` or `tls`, with any white space around it dropped, is used. Any other
+value refuses that device (`refused_transport`), as in the inventory file: it is published with
+`transport: invalid`, and the service's note names the device and the field, never the value. A field that is null, missing or blank
+gives the source's `transport`, with one exception, since a device must not move from mutual TLS to a
+shared key because a field was emptied. Where that default is `tcp` and the last bundle published, from
+any source, holds the device on TLS, the device is refused and published with `transport:
+tls_unconfirmed`. So is a device on TLS whose field holds another value, or a typo and then an empty
+field would move it. `tls_unconfirmed` reads as "on TLS" at the next sync, so the device stays refused
+until its field says `tls` or `tcp`. The same holds for a source with neither key written: a `transport:
+tls` or `transport_field` line lost from the configuration refuses the source's devices on TLS, and only
+a written `tcp`, in the configuration or in the field, moves one to the shared key.
+Such a device is newly refused, so it counts against `max_removed_percent`: a field deleted for a whole fleet refuses the sync, and the fleet stays in
+service. A device that was never on TLS needs no field, so a fleet moves one device at a time.
+
+Known limits. The default applies to a device the last bundle does not hold: a first sync, a service
+that lost its state or got an older copy back, a renamed device, or one removed and added back. A device
+that moves to a `file` source is `tcp` where its entry names no `transport`. After a lost state port49d still
+compares with the inventory it has in force, so a device that moved is recorded `transport_changed`. A
+rename is another device to port49d: `device_added` and, where the address is kept, `address_moved`,
+with no `transport_changed`. With `transport: tcp` written and no
+`transport_field`, the source's whole fleet moves to the shared key. No bound counts a device that moves
+between `tcp` and `tls`: under `transport: tls`, a deleted field moves every device that said `tcp`.
+`map` refuses an attribute named `transport`, which would only be a policy attribute and would leave the device's transport as it was;
+a `file` source refuses both keys, since its file carries `transport`.
+
 **Every `Fetch` returns within `sync_timeout`.** Each request is under the sync's deadline, and a
 connector that has not returned 5 s past it is abandoned: the sync fails, the source is marked
 (`port49_inventory_source_hung{source}`), and it is not asked again until the abandoned call
@@ -5913,6 +5940,8 @@ sync:
     map: {platform: platform.slug, site: site.slug, role: role.slug, os_version: custom_fields.os_version}
     addresses: {primary: true, interfaces: [Loopback0]}
     platform_aliases: {eos-lab: arista_eos}
+    # transport: tls              # every device of this source; default tcp
+    transport_field: custom_fields.tacacs_transport   # optional: wins over transport per device
 ```
 
 A device whose name is not 1–253 bytes of printable ASCII without a space
@@ -7721,7 +7750,9 @@ device twice, follow `next` only on the source's `url` (rebuilding it there othe
 redirect at all, filter in the service, take primary addresses, and interface addresses only where
 named, leave an attribute a device does not give unset, and pass an unrecognized platform through,
 said. A device left with no address counts against the bound in
-the service and in port49d. A source of truth is `https` with a named CA, its token and
+the service and in port49d. *Amended 2026-12-18 (#141):* a source gives its devices a transport, by
+`transport` and `transport_field`, where every synced device was `tcp` before; a device on TLS whose
+field is emptied is refused, never moved to `tcp` (§10, "A synced device's transport"). A source of truth is `https` with a named CA, its token and
 webhook secret named by `token_secret_ref` and `webhook_secret_ref` (decision 53), and never
 printed.
 A webhook arrives on its own TLS listener, since no product can present a client certificate, and
