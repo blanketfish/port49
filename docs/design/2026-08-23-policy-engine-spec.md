@@ -12446,7 +12446,7 @@ limited (L96's NEW cells: break-glass logs in at level 1 and cannot `enable` whi
 and cannot log in while it is up) instead of open. A test fails if the lines ship active. Alternatives measured and not
 shipped: IOS XE candidate A (`privilege level 15` on the console line, which gives every local account level 15, a
 level-1 account too); EOS candidates ES (`aaa authorization serial-console`, which fails during ERROR) and EC (which
-fails with port49d up, and opens `enable` with no password like EL).
+fails with port49d up, and opens `enable` with no password like EL, measured with port49d stopped only).
 
 Ruling 3: **a check that needs another line.** A `config_checks` entry takes an optional `unless_present` pattern:
 `ReadConfig` reports a line that matches `match` only if no line of the configuration matches `unless_present`. Set
