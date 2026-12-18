@@ -110,12 +110,16 @@ const wentBackName = "sequence_went_back"
 
 // setWentBack sets r.wentBack and its file; 0 is none.
 func (r *reloader) setWentBack(seq int64) {
-	if seq == r.wentBack || r.procName() == "port49-broker" {
+	if seq == r.wentBack && !r.wentBackOwed || r.procName() == "port49-broker" {
 		return // the broker serves no device and counts nothing
 	}
+	said := seq == r.wentBack
 	r.wentBack = seq
 	err := writeWentBack(r.cfg.InventoryService.StateDir, seq)
+	r.wentBackOwed = err != nil
 	switch {
+	case err != nil && said:
+		// Tried again, and said at the first try.
 	case err != nil && seq == 0:
 		r.sayf("inventory: state_dir %s: %s; port49d goes on, and at its next start it checks changes of keys itself until it "+
 			"applies an inventory\n", r.cfg.InventoryService.StateDir, oneLine(err))
