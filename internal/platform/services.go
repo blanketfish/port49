@@ -39,9 +39,10 @@ import (
 // Under a set whose adapter carries rpc_entry_denies (set 1.2.0) the reply's
 // `junoscript` deny closes NETCONF, port 830 and the CLI's `xml-mode` for the
 // session that carries it (tests/lab/results/L26c-junoscript-juniper_*.md),
-// so the check there passes NETCONF and is a shorter allowlist: the services
-// entryServices names, and the rpcPastEntryDeny words failing wherever they
-// appear (decision 44 ruling 6).
+// so the check there passes NETCONF, and the four services L59 measured the
+// deny closing, and is a shorter allowlist: the services entryServices names,
+// and the rpcPastEntryDeny words failing wherever they appear (decision 44
+// ruling 6).
 var rpcServicesOff = true
 
 // RPCServicesChecked reports whether `port49 devices check-config` reads a
@@ -138,15 +139,15 @@ func groupSign(line string) bool {
 // 44 rulings 1 and 6).
 func NetconfForbidden(d Dialect) bool { return RPCServicesChecked(d) && len(d.RPCEntryDenies) == 0 }
 
-// rpcPastEntryDeny are the services that run RPCs, each a finding wherever
-// its word appears. L59 measured set 1.2.0's entry deny closing rest,
-// xnm-clear-text, xnm-ssl and outbound-ssh on both images
-// (tests/lab/results/L59-juniper_*.md); they stay findings until the
-// follow-up code PR passes them (decision 44 ruling 6, 2026-12-17). xnm-ssh
-// is absent on both releases, and J-Web and JET/gRPC/gNMI have no cell, so
-// those stay findings as unmeasured.
-var rpcPastEntryDeny = []string{"rest", "web-management", "extension-service", "xnm-ssh", "xnm-ssl",
-	"xnm-clear-text", "outbound-ssh"}
+// rpcPastEntryDeny are the services that run RPCs and that no lab cell
+// measured set 1.2.0's entry deny closing, each a finding wherever its word
+// appears. xnm-ssh is absent on both releases, and J-Web and JET/gRPC/gNMI
+// have no cell, so they stay findings as unmeasured (decision 44 ruling 6).
+// L59 measured the entry deny closing rest, xnm-clear-text, xnm-ssl and
+// outbound-ssh on both images (tests/lab/results/L59-juniper_*.md), so those
+// four pass under `system services`, as NETCONF does (entryServices; ruling 6
+// as amended 2026-12-17).
+var rpcPastEntryDeny = []string{"web-management", "extension-service", "xnm-ssh"}
 
 // entryServices are the only services under `system services` a checked
 // device may enable under a set whose adapter carries rpc_entry_denies (set
@@ -156,7 +157,12 @@ var rpcPastEntryDeny = []string{"rest", "web-management", "extension-service", "
 // controller ruling 6, on `service-deployment`, which speaks the JUNOScript
 // XML API and passed a denylist). `netconf` is closed per subject by the
 // reply's `junoscript` deny (tests/lab/results/L26c-junoscript-juniper_*.md),
-// and `ssh` and `telnet` are the CLI's own transports; the lab's devices run
+// and so are `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh`: on both
+// images L59's entry-deny session logged in and got no configuration where
+// the control read it (tests/lab/results/L59-juniper_*.md; decision 44 ruling
+// 6 as amended 2026-12-17). On vSRX the `rest` cell rests on one clean run,
+// web-api restarting in the others (the plans README carries it). `ssh` and
+// `telnet` are the CLI's own transports; the lab's devices run
 // `netconf ssh` and `ssh root-login allow` and nothing else there
 // (tests/lab/configs/vjunos-startup.conf; testdata/l57-*.set). The rest are
 // statements of Junos's `[edit system services]` hierarchy (Juniper's CLI
@@ -180,8 +186,9 @@ var rpcPastEntryDeny = []string{"rest", "web-management", "extension-service", "
 // jeb, http, netproxy, reverse, resource-monitor, bbe-stats-service and
 // extensible-subscriber-services either run a management session or were
 // not read closely enough to say they do not.
-var entryServices = []string{"netconf", "ssh", "telnet", "database-replication", "dhcp", "dhcp-local-server", "dns",
-	"dynamic-dns", "finger", "ftp", "static-subscribers", "subscriber-management", "subscriber-management-helper"}
+var entryServices = []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh", "ssh", "telnet",
+	"database-replication", "dhcp", "dhcp-local-server", "dns", "dynamic-dns", "finger", "ftp", "static-subscribers",
+	"subscriber-management", "subscriber-management-helper"}
 
 const unlistedSays = "a service under `system services` that set 1.2.0's check does not list: only `netconf`, `ssh`, " +
 	"`telnet` and the services it names as serving no management session may be on, so a service no one listed " +
