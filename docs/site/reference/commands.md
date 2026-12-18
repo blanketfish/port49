@@ -468,12 +468,13 @@ Exit codes: 1 a finding a cron job should page on: a contradiction between what 
 Show each key's versions and their roles, from the policy and decision logs.
 
 ```text
-port49 keys status --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
+port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
 ```
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--inventory` | string | the inventory file the daemon admits from (inventory_file) |
+| `--list` | nothing | print only the names of the devices to log in to once, one a line: each one whose key version the log does not settle |
 | `--policy` | string | the policy file |
 | `--since` | duration | read only the records within this long of the newest one (default: all) |
 

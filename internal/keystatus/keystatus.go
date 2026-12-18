@@ -45,6 +45,9 @@ type Key struct {
 // Options bound the report. A zero From reads every record.
 type Options struct {
 	From, Now time.Time
+	// NoKey is the inventory devices with no key to phase out. One may have
+	// used a key before.
+	NoKey []string
 }
 
 // Row is one key version: the devices whose latest validated exchange used
@@ -76,6 +79,23 @@ type Report struct {
 	// counts as in use until each device it may be from is known to have used
 	// a key since.
 	Unclear []Unclear
+	// Gone is the devices in Rows that the inventory does not hold.
+	Gone map[string]bool
+}
+
+// LogIn is each device whose key version the log does not settle, once and in
+// order: one never seen in it, and one that an unclear record may be from. A
+// login to each settles it.
+func (r Report) LogIn() []string {
+	var all []string
+	for _, d := range r.Unseen {
+		all = append(all, d.Name)
+	}
+	for _, u := range r.Unclear {
+		all = append(all, u.Devices...)
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // Unclear is the records the log does not settle for one reason.
@@ -233,8 +253,20 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rep.Rows[i].Last = l.at
 		}
 	}
+	held := map[string]bool{}
+	for _, d := range devices {
+		held[d.Name] = true
+	}
+	for _, name := range opt.NoKey {
+		held[name] = true
+	}
+	rep.Gone = map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(last)) {
 		use(name, last[name])
+		// A name with a part hidden may be a device's that the inventory holds.
+		if !held[name] && !strings.Contains(name, platform.Redacted) {
+			rep.Gone[name] = true
+		}
 	}
 	maybe := map[string]bool{}
 	records, logins := map[string]*names{}, map[string]*names{} // by reason
@@ -340,9 +372,10 @@ func (l *names) add(ns ...string) {
 	}
 }
 
+const most = 10 // names on a line that list does not cut
+
 // list is names on a line: the first ten, and how many more there are.
 func list(names []string) string {
-	const most = 10
 	if len(names) <= most {
 		return strings.Join(names, ", ")
 	}
@@ -370,9 +403,12 @@ func (r Report) Write(w io.Writer, now time.Time) {
 			// whose device is unknown sends nobody anywhere, so those are cut.
 			var named, unknown []string
 			for _, n := range row.Devices {
-				if strings.Contains(n, platform.Redacted) {
+				switch {
+				case strings.Contains(n, platform.Redacted):
 					unknown = append(unknown, n)
-				} else {
+				case r.Gone[n]:
+					named = append(named, n+" (not in the inventory)")
+				default:
 					named = append(named, n)
 				}
 			}
@@ -397,8 +433,12 @@ func (r Report) Write(w io.Writer, now time.Time) {
 		fmt.Fprintf(w, "%s: %s\n  The log hides a part of the name there, so the key version used counts as in use.", u.Why,
 			list(u.Records))
 		if len(u.Devices) > 0 {
-			fmt.Fprintf(w, " To settle it, log in once to each of these: %s. Then run this again with the new log added.",
-				list(u.Devices))
+			cut := ""
+			if len(u.Devices) > most {
+				cut = " (--list prints every one)"
+			}
+			fmt.Fprintf(w, " To settle it, log in once to each of these: %s%s. Then run this again with the new log added.",
+				list(u.Devices), cut)
 		}
 		fmt.Fprintln(w)
 	}

@@ -325,7 +325,7 @@ func TestUnclearRecordsAreGroupedAndCut(t *testing.T) {
 	var out bytes.Buffer
 	rep.Write(&out, t0)
 	for text, n := range map[string]int{hidden + " at ": 20, " and 40 more": 2, "log in once to each of these: sw-00, ": 1,
-		"sw-09 and 2 more. Then": 1, "never seen in the log: sw-00, ": 1, "sw-10, sw-11\n": 1} {
+		"sw-09 and 2 more (--list prints every one). Then": 1, "never seen in the log: sw-00, ": 1, "sw-10, sw-11\n": 1} {
 		if got := strings.Count(out.String(), text); got != n {
 			t.Errorf("%q is there %d times, want %d", text, got, n)
 		}

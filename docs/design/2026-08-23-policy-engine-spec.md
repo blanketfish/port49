@@ -3102,7 +3102,7 @@ its present name, or one with an `inventory_change` after the record and no logi
 present name by then, and not changed since, was another device all along, so a quiet fleet holds nothing. The case
 this misses: hardware given a name that another device had earlier in the log, where no change was logged and nobody
 has logged in to it since. The report groups these records by reason, names the devices to log in to once (ten, and
-how many more), and says which logs to pass.
+how many more; `--list` prints every one), and says which logs to pass.
 
 Every command that reads a log refuses a compressed one, known by its first bytes (gzip, zstd, xz, bzip2), with exit 1:
 without its records an old key would look free. A file that holds no record is named on stderr.
@@ -6734,12 +6734,14 @@ It is the same evaluator the daemon runs. Beyond answering an auditor, a capture
 replayed against a candidate build turns "did this release change anyone's access" into a
 diff — which is the only form of that question a reviewer can actually check.
 
-**`port49 keys status --policy <file> --inventory <file> [--since D]
+**`port49 keys status --policy <file> --inventory <file> [--since D] [--list]
 <log>...`** reads the decision log (§5.7, `device.key_ref`, `device.key_version`, and the
 `unvalidated` records) and counts devices per key version, names those whose latest validated
 exchange used a version other than `current`, with when, lists inventory devices never seen, and
 lists sources whose packets validated against nothing — separating a retired version, unknown
 material, an unadmitted source, a refused device, and traffic that is not TACACS+ at all (§10).
+A device on an old version that the inventory no longer holds is marked so. `--list` prints only the
+devices whose version the log does not settle, one name a line, for a script that logs in to each once.
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53
 ruling 3); a port49d with no policy has no `keys status`. It is the instrument a
 rotation is driven by, and its output belongs in the pull request that retires a version.

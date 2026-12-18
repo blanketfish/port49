@@ -137,7 +137,12 @@ presented:
 port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
 ```
 
-It infers the version from each device's latest validated login.
+It infers the version from each device's latest validated login. A device marked `(not in the inventory)` was removed or
+renamed, and its old records are still in the logs you passed.
+
+For a large fleet, add `--list`. It prints only the devices to log in to once, one name a line, for a script to read:
+those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
+old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.
 
 ??? info "When the report can't tell which device a record is from"
     The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
@@ -151,7 +156,7 @@ It infers the version from each device's latest validated login.
       never shows under its present name, or one the inventory changed after the record.
 
     Under each reason the report names the devices to log in to. Log in to each one once, then run the report again with
-    the new log added. A list longer than ten names is cut: settle those ten, and the next run names the rest.
+    the new log added. The report names ten at most; `--list` prints every one.
 
 The same fact is the gauge
 `port49_key_version_devices{key_ref,version}`, and `port49_key_retirement_seconds` says how long is left. The alerts

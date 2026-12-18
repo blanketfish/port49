@@ -1,0 +1,104 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/platform"
+)
+
+// keysFleet is keysPolicy over the inventory entries in devices, and a log of recs.
+func keysFleet(t *testing.T, devices string, recs ...decision.Record) (args []string) {
+	t.Helper()
+	dir := t.TempDir()
+	var log bytes.Buffer
+	sink := decision.NewJSONLines(&log)
+	for _, r := range recs {
+		sink.Emit(r)
+	}
+	for name, body := range map[string]string{"policy.yaml": keysPolicy, "inventory.yaml": "devices:\n" + devices, "log": log.String()} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return []string{"keys", "status", "--policy", filepath.Join(dir, "policy.yaml"), "--inventory",
+		filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "log")}
+}
+
+func keyUse(at time.Time, name, nas string, version int) decision.Record {
+	return decision.Record{TS: at, Event: decision.EventRedeem, Device: &decision.Device{Name: name, NAS: nas,
+		Platform: "arista_eos", KeyRef: "prod_key", KeyVersion: version}}
+}
+
+// A script logs in to 200 devices from one run of the report: no list is worked through ten names at a time. --list
+// prints each device whose key version the log does not settle, and nothing else on stdout.
+func TestKeysStatusListsEveryDeviceToLogInTo(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	var devices strings.Builder
+	var want []string
+	for i := range 200 {
+		name := fmt.Sprintf("sw-%03d", i)
+		want = append(want, name)
+		fmt.Fprintf(&devices, "  - {name: %s, platform: arista_eos, addresses: [10.20.0.%d]}\n", name, i+1)
+	}
+	devices.WriteString("  - {name: on-the-old-key, platform: arista_eos, addresses: [10.21.0.1]}\n" +
+		"  - {name: on-the-new-key, platform: arista_eos, addresses: [10.21.0.2]}\n")
+	seen := []decision.Record{keyUse(at.Add(-2*time.Hour), "on-the-old-key", "", 2), keyUse(at.Add(-2*time.Hour), "on-the-new-key", "", 3)}
+	hidden := keyUse(at.Add(-time.Hour), platform.HideSecrets("Key West 1"), "10.9.9.9", 2)
+
+	args := keysFleet(t, devices.String(), append(seen, hidden)...)
+	var out, errOut bytes.Buffer
+	if code := run(args, &out, &errOut); code != 0 || errOut.Len() != 0 ||
+		!strings.Contains(out.String(), "sw-009 and 190 more (--list prints every one). Then run this again") {
+		t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
+	}
+	list := func(args []string) []string {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 || errOut.Len() != 0 {
+			t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
+		}
+		return strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	}
+	if got := list(args); !slices.Equal(got, want) {
+		t.Errorf("%d names: %q", len(got), got)
+	}
+	// With no unclear record, a device never seen is still one to log in to.
+	if got := list(keysFleet(t, devices.String(), seen...)); !slices.Equal(got, want) {
+		t.Errorf("never seen, %d names: %q", len(got), got)
+	}
+	// Once each has logged in, there is none.
+	for _, name := range want {
+		seen = append(seen, keyUse(at, name, "", 3))
+	}
+	if got := list(keysFleet(t, devices.String(), append(seen, hidden)...)); !slices.Equal(got, []string{""}) {
+		t.Errorf("all logged in, %d names: %q", len(got), got)
+	}
+	// A device seen before counts again where a later record from its address hides the name.
+	renamed := keyUse(at.Add(time.Minute), platform.HideSecrets("Key West 1"), "10.20.0.1", 2)
+	if got := list(keysFleet(t, devices.String(), append(seen, renamed)...)); !slices.Equal(got, want[:1]) {
+		t.Errorf("one unclear, %d names: %q", len(got), got)
+	}
+}
+
+// A device that is gone is marked, so nobody looks for it. One that moved to TLS is in the inventory.
+func TestKeysStatusMarksARemovedDevice(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	args := keysFleet(t, "  - {name: leaf-01, platform: arista_eos, addresses: [10.20.0.7]}\n"+
+		"  - {name: tls-7, platform: arista_eos, addresses: [10.20.0.70], transport: tls}\n",
+		keyUse(at, "leaf-01", "", 2), keyUse(at, "old-switch", "", 2), keyUse(at, "tls-7", "", 2),
+		keyUse(at, platform.HideSecrets("Key West 1"), "10.9.9.9", 2))
+	var out, errOut bytes.Buffer
+	if code := run(args, &out, &errOut); code != 0 ||
+		!strings.Contains(out.String(), "rotation not finished: leaf-01, old-switch (not in the inventory), tls-7") ||
+		strings.Count(out.String(), "(not in the inventory)") != 1 {
+		t.Errorf("exit %d\n%s%s", code, out.String(), errOut.String())
+	}
+}

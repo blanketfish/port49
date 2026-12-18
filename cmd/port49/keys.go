@@ -58,6 +58,8 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	since := fs.Duration("since", 0, "read only the records within this long of the newest one (default: all)")
+	list := fs.Bool("list", false, "print only the names of the devices to log in to once, one a line: each one whose "+
+		"key version the log does not settle")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -93,12 +95,20 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	var devices []keystatus.Device
 	for _, d := range p.Devices() {
 		if d.EffectiveTransport() == admission.TransportTLS {
+			opt.NoKey = append(opt.NoKey, d.Name)
 			continue // no key to phase out (decision 50 ruling 3)
 		}
 		r, _ := p.Admitted(d.Name)
 		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses})
 	}
-	keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt).Write(stdout, opt.Now)
+	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
+	if *list {
+		for _, name := range rep.LogIn() {
+			fmt.Fprintln(stdout, name)
+		}
+	} else {
+		rep.Write(stdout, opt.Now)
+	}
 	if unread > 0 {
 		fmt.Fprintf(stderr, "port49 keys status: %d line(s) could not be read as records and were skipped\n", unread)
 	}
