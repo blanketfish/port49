@@ -781,8 +781,9 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Accounting records saved to disk and waiting to be written to the decision log."}),
 		SpoolDrops: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_accounting_spool_drops_total",
 			Help: "Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so " +
-				"and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the record is in a file " +
-				"beside the spool whose name ends in .unencodable."}, []string{"stage"}),
+				"and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the decision log could " +
+				"not encode the record. A file beside the spool, ending in .unencodable, has a line for it, often only its " +
+				"length and SHA-256."}, []string{"stage"}),
 		SpoolQuarantines: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_accounting_spool_quarantines_total",
 			Help: "Accounting spool files port49d could not read and renamed, so that you can look at them. The records are still in the file."}),
 		SpoolSyncSeconds: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "port49_accounting_spool_sync_seconds",
@@ -810,7 +811,7 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Stored records that would not decrypt, by record kind."}, []string{"record"}),
 		IndexRecordsUndecodable: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "port49_store_index_records_undecodable_total",
-			Help: "Times port49 met a damaged index record in etcd and skipped it, used it unread, wrote over it or deleted it. The process log names the record."}),
+			Help: "Times port49 met a damaged index record in etcd and skipped it, used it without its contents, wrote over it or deleted it. The process log names the record."}),
 		StoreMemberSuspect: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "port49_store_member_suspect_total",
 			Help: "Times port49 stopped using one etcd member for a while because a call to it timed out. It climbs while a member is paused or unreachable."}),
@@ -977,14 +978,14 @@ func New(reg prometheus.Registerer) *Metrics {
 		KeySecretFilesChanged: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_key_secret_files_changed",
 			Help: "Shared keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded."}),
 		PolicyFailClosed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_fail_closed_compositions",
-			Help: "Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only what their roles explicitly allow. `port49 policy test` names them."}),
+			Help: "Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only the commands port49 is sure their roles allow. `port49 policy test` names them."}),
 		PolicyRefreshPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_refresh_pending",
 			Help: "1 from a policy change or a grant's expiry until every open session has it."}),
 		PolicyBundleMatchesRunner: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_bundle_matches_runner",
 			Help: "1 while this process has the same policy as the broker that runs the store's upkeep. 0 on a broker: its " +
 				"policy file differs, so the tokens it issues and their sessions carry another policy until it " +
-				"reloads. 0 on a port49d that lasts after a policy change: its policy file differs from the brokers', " +
-				"which affects the devices it accepts or quarantines and what it hides in the log."}),
+				"reloads. If it stays 0 on a port49d after a policy change, that port49d's policy file differs from the " +
+				"brokers'. This affects the devices it accepts or quarantines and what it hides in the log."}),
 		BrokerMintGateClosed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_mint_gate_closed",
 			Help: "1 while this broker issues no tokens. That is normal for a moment after a start or a policy change, " +
 				"until the store's upkeep has caught up with this broker's policy, and while old tokens are cleared " +

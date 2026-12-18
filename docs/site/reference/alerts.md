@@ -442,7 +442,7 @@ port49 rejected the policy file on disk, or the file keeps changing, so your lat
 port49_policy_file_refused == 1
 ```
 
-**Why this threshold:** While you edit the file, it may be wrong for a few seconds. After five minutes, it is not just an edit in progress.
+**Why this threshold:** While you edit the file, it may be wrong for a few seconds. After five minutes, the file is probably wrong.
 
 ### port49_policy_refresh_pending {#port49_policy_refresh_pending}
 
