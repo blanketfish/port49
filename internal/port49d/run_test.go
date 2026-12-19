@@ -146,11 +146,14 @@ func mintWith(t *testing.T, brokerAddr, pkiDir, device, key, certFile, keyFile s
 	var raw []byte
 	var status int
 	begin, retries := time.Now(), 0
+	var took time.Duration // the last request alone: a store call that missed call_timeout shows near it
 	for deadline := begin.Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		sent := time.Now()
 		resp := postMint(t, brokerAddr, pkiDir, device, key, certFile, keyFile)
 		var err error
 		raw, err = io.ReadAll(resp.Body)
 		resp.Body.Close()
+		took = time.Since(sent)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -174,16 +177,17 @@ func mintWith(t *testing.T, brokerAddr, pkiDir, device, key, certFile, keyFile s
 		// says of itself (verdict, reason, error, detail), which are the broker's own words and hold no credential.
 		var e api.Error
 		_ = json.Unmarshal(raw, &e)
-		t.Fatalf("mint: %s", noLoginWords(status, e, out))
+		t.Fatalf("mint: %s", noLoginWords(status, e, out, took))
 	}
 	return out.Results[0].Login
 }
 
 // noLoginWords says why a mint gave no login: how many results, the status, the top-level error, and for each item
-// its device, verdict, reason, error and detail. Never an item's login or enable token, and never the raw answer.
-func noLoginWords(status int, e api.Error, out api.MintResponse) string {
+// its device, verdict, reason, error and detail, and how long the last request took (a store call past call_timeout shows near
+// it). Never an item's login or enable token, and never the raw answer.
+func noLoginWords(status int, e api.Error, out api.MintResponse, took time.Duration) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d result(s); status %d", len(out.Results), status)
+	fmt.Fprintf(&b, "%d result(s); status %d; last request took %d ms", len(out.Results), status, took.Milliseconds())
 	if e.Error != "" || e.Detail != "" {
 		fmt.Fprintf(&b, "; error %s %s", e.Error, e.Detail)
 	}

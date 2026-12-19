@@ -3,6 +3,7 @@ package port49d
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/broker/api"
 )
@@ -20,7 +21,7 @@ func TestNoLoginWordsNameTheItemsReasonAndNeverACredential(t *testing.T) {
 	}{
 		{"a refusal by reason", 200, api.Error{}, api.MintResponse{Results: []api.MintItem{
 			{Device: "leaf1", Verdict: "deny", Reason: "store_unavailable"}}},
-			[]string{"1 result(s)", "status 200", "leaf1", "deny", "store_unavailable"}},
+			[]string{"1 result(s)", "status 200", "last request took 213 ms", "leaf1", "deny", "store_unavailable"}},
 		{"a fault with detail", 200, api.Error{}, api.MintResponse{Results: []api.MintItem{
 			{Device: "leaf1", Error: "broker_error", Detail: "the broker could not compile this device's policy"}}},
 			[]string{"broker_error", "could not compile"}},
@@ -31,7 +32,7 @@ func TestNoLoginWordsNameTheItemsReasonAndNeverACredential(t *testing.T) {
 		{"no result and a top-level error", 503, api.Error{Error: "store_unavailable", Detail: "the store is down"}, api.MintResponse{},
 			[]string{"0 result(s)", "status 503", "store_unavailable", "the store is down"}},
 	} {
-		got := noLoginWords(c.status, c.e, c.out)
+		got := noLoginWords(c.status, c.e, c.out, 213*time.Millisecond+400*time.Microsecond)
 		for _, w := range c.want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s: %q does not say %q", c.name, got, w)
