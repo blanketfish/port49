@@ -17,6 +17,11 @@ func l100XRPrompt(node string) *regexp.Regexp {
 	return regexp.MustCompile(`^RP/\d+/[A-Za-z0-9]+/CPU\d+:` + regexp.QuoteMeta(node) + `(\(config[A-Za-z0-9_-]*\))?#$`)
 }
 
+// l100NXPrompt is an NX-OS prompt of node: `nx1#`, and in configuration mode `nx1(config)#` or `nx1(config-if)#`.
+func l100NXPrompt(node string) *regexp.Regexp {
+	return regexp.MustCompile(`^` + regexp.QuoteMeta(node) + `(\(config[A-Za-z0-9_-]*\))?#$`)
+}
+
 // l100XRPromptOf is l98PromptOf for XR: the words between the echoed line and a prompt of the node, and the prompt. ok is
 // false until the last line is a prompt of this node.
 func l100XRPromptOf(seg, node string) (said, prompt string, ok bool) {
