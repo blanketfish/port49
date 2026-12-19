@@ -277,11 +277,11 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		"a path":                               {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
 		"a file beside it":                     {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"the broker's file":                    {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
-		"port49d's service beside the file":    {"config: {port49d: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.port49d.inventory.service=null"},
-		"the broker's service beside the file": {"config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--set config.broker.inventory.service=null"},
-		"an empty service beside the file":     {"config: {port49d: {inventory: {service: {}}}}\n", "--set config.port49d.inventory.service=null"},
+		"port49d's service beside the file":    {"config: {port49d: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--reset-then-reuse-values --set config.port49d.inventory.service=null"},
+		"the broker's service beside the file": {"config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--reset-then-reuse-values --set config.broker.inventory.service=null"},
+		"an empty service beside the file":     {"config: {port49d: {inventory: {service: {}}}}\n", "--reset-then-reuse-values --set config.port49d.inventory.service=null"},
 		"a service of one's own, with startOnly": {on(map[string]any{"startOnly": true}) + "config: {broker: {inventory: {service: {url: 'https://x:8443'}}}}\n",
-			"--set config.broker.inventory.service=null"},
+			"--reset-then-reuse-values --set config.broker.inventory.service=null"},
 	}
 }
 
