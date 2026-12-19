@@ -260,8 +260,9 @@ It takes very little: a role with `permit: ["show **"]` and `deny: ["show config
 directory group. Add its length yourself.
 
 If your `port49d.yaml` lists `juniper_junos` or a Junos platform of your own under
-[`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), add 52 bytes
-yourself: the reply can also carry a warning that the session ends soon, and `policy test` doesn't count it.
+[`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), **stay at 203 bytes
+or less**. In a login shortly before the session ends, port49 then adds a warning of up to 52 bytes, which `policy test`
+doesn't count. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that list.
 
 Someone who matches several subjects gets one reply made from all of them, and `policy test` can't add it up. To see its
 size, work on a scratch copy of the policy. Add one made-up subject with an `identity:` and a `username:` as long as that
