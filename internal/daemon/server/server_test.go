@@ -668,9 +668,14 @@ func TestPanicInOneConnectionDoesNotStopTheDaemon(t *testing.T) {
 	c.conn.Close()
 
 	// A panic counter without a stack says something broke and nothing about
-	// where. The stack is port49's own frames -- no packet bytes.
-	if !panicLog.contains("goroutine") || !panicLog.contains("server.go") {
+	// where. The stack is port49's own frames -- no packet bytes, and no
+	// call's arguments, which hold lengths and addresses.
+	if !panicLog.contains("server.panicAuthorizer.Session\n") || !panicLog.contains("server_test.go:") ||
+		!panicLog.contains("author.(*Handler).Handle\n") {
 		t.Fatalf("the panic log must carry a stack: %q", panicLog.String())
+	}
+	if panicLog.contains("0x") {
+		t.Fatalf("the panic log carries a call's arguments: %q", panicLog.String())
 	}
 	if panicLog.contains("p49_e2e") {
 		t.Fatalf("the panic log must never carry a credential: %q", panicLog.String())
