@@ -164,10 +164,13 @@ Alert on [port49_store_health_failures_close](../reference/alerts.md#port49_stor
 on the broker's `/readyz`, because the broker's `/readyz` never shows a store outage.
 
 !!! warning "Some devices refuse break-glass in the first seconds"
-    Before port49d closes its listeners, it answers `ERROR`. IOS XE, IOS XR and Junos with `authentication-order tacplus` alone treat that as final and
-    refuse the local account until the listener closes ([L93](../reference/lab-register.md#l93)). Keep a
-    console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store). On IOS XR the console
-    [refuses it too](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers): stop port49d instead.
+    Before port49d closes its listeners, it answers `ERROR`. IOS XE and Junos with `authentication-order tacplus` alone treat that as final and
+    refuse the local account until the listener closes. Keep a console way in. See
+    [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+
+    IOS XR refuses break-glass too, over SSH ([L93](../reference/lab-register.md#l93)) and
+    [on its console](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers), until port49d stops listening.
+    The console is no way in there: wait, or stop port49d.
 
 ??? info "When port49d stops asking the store"
     When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
@@ -196,10 +199,10 @@ them again, nobody can log in with a token on any device that uses them.
 | What is wrong | Why port49d stays open |
 |---|---|
 | etcd fails on and off | Each passing check starts the count again. |
-| etcd is full: it answers reads and refuses writes | The checks only read. Token logins are refused. Several of them failing in a row can still close the listeners for a few seconds. |
+| etcd is full: it answers reads and refuses writes | The checks only read. Token logins are refused. |
 | port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
 | The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
-| You use the memory store | It has no checks. |
+| You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
 
 This table comes from port49d's code, not from a test.
 

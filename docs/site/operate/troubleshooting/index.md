@@ -165,7 +165,8 @@ The person's answer does not carry these two fields. They see only that port49 c
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
-| IOS XE, Junos with `authentication-order tacplus` alone, IOS XR | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
+| IOS XE, Junos with `authentication-order tacplus` alone | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
 | IOS XE, IOS XR, just after port49d came back or failed over | The device answers locally for a while and sends port49 nothing. Break-glass works; a token login is refused. | Wait for the window to end (about a minute or less). |
 | Others | See the [failure matrix](failure-matrix.md) and the [device page](../../admin/devices/index.md). | |
 
@@ -183,7 +184,7 @@ how to stop every port49d in its server list. Test break-glass on each platform 
 - Leave local accounts on XR beyond break-glass ones.
 
 ??? info "Measured windows and sources"
-    - IOS XR over plain TCP: an authentication `ERROR` is final, and break-glass is refused until port49d stops
+    - IOS XR over plain TCP: after an `ERROR`, break-glass over SSH is refused until port49d stops
       listening ([L93](../../reference/lab-register.md#l93), closed).
     - IOS XE: 30 to 39 seconds over TCP
       ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)), and about

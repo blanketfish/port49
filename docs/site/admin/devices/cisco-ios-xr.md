@@ -19,7 +19,8 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
     2. If not, stop every port49d in the router's server list. Then log in with break-glass ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b). Until you
        start port49d again, nobody can log in with a token on any device that uses it.
 
-    On etcd, port49d also stops listening by itself, about 5 seconds after the store stops answering, and break-glass then
+    On etcd, port49d also stops listening by itself,
+    [about 5 seconds](../../operate/stores.md#when-the-session-store-is-the-one-that-is-down) after the store stops answering, and break-glass then
     logs in over SSH ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell d). If it is still refused after 15 seconds, stop port49d:
     [in some cases it goes on answering](../../operate/stores.md#port49d-stays-open).
 
