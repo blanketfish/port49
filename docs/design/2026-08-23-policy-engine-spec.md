@@ -2839,7 +2839,8 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
 | The session store | What a password that is no token gets |
 |---|---|
 | answers both reads: healthy, or the memory store | `FAIL`, `token_not_found` |
-| is out of space. It still answers reads, and a password needs no write. This is what port49d does, not a goal | `FAIL`, `token_not_found` |
+| is out of space or reports corruption. It still answers reads, and a password needs no write | `FAIL`, `token_not_found`, until a write probe has seen it: at most about 10 s plus `call_timeout`. Then port49d closes its listeners (§13, decision 35, the write probe) |
+| lets port49d's role read and not write, or answers reads while writes hang | `FAIL`, `token_not_found`, until five scheduled write probes in a row have failed, about 50 s. Then port49d closes its listeners |
 | fails one of the two reads, or does not answer it within `call_timeout` | `ERROR`, `store_unavailable` |
 | refuses port49d's role the receipts or the tokens | `ERROR`, `store_unavailable` |
 | answers, but the two reads take longer than `packet_deadline` together | `ERROR`, `store_unavailable` |
@@ -8455,6 +8456,8 @@ review (the owner may override them).*
   - the token or the context pool's circuit stays open for `store.etcd.hold_ttl`;
   - or every call on one of those pools is refused for that long (a role revoked at runtime):
     at least `breaker.failures` refusals, none more than `breaker.open_for` after the last.
+  - or the session store answers reads and does not take port49d's writes (the write probe,
+    below; issue #227).
 
   The bulk pool's circuit is alarmed, never a store gone: a slow scan while logins and
   commands are answered does not close the listeners. Held TACACS+ connections are reset.
@@ -8468,6 +8471,39 @@ review (the owner may override them).*
     the first-read rule. A record written while port49d was dark, at a key it has not seen or
     under another `ctx_id` than the one it last wrote there, is denied and revoked as another
     login's record written back, which fails closed.
+  - **The write probe.** The health checks only read, and etcd can answer reads while it takes no
+    write: over its space quota (alarm NOSPACE), reporting corruption (alarm CORRUPT), with a role
+    that may not write, or with writes that hang. A token login then fails at its write, and a
+    password that is no token is still answered `FAIL` (§5.7), which refuses a break-glass account
+    on devices where `FAIL` is final. So port49d on etcd also asks the session store to write.
+    - **What a probe is.** One transaction over the nine record families port49d writes, under a
+      compare that is never true. etcd checks the quota, the alarms and the role's permissions as
+      for a real write, and writes nothing: no revision and no database bytes, one raft log entry.
+      It is bounded by `call_timeout` and re-sent on another member as a login's write is
+      (decision 37).
+    - **When it runs.** Every 10 s, which is not a setting. And once, at once, after etcd refused
+      a write on the session store's connections for space, for corruption or by the roles. A
+      password that is no token writes nothing and starts no probe. The directory store is not
+      probed: port49d does not write it.
+    - **What closes.** A probe refused for space or for corruption closes every listener at once,
+      whichever kind of probe it was. A refused write of a login alone never closes: the probe
+      decides. Any other failed probe (a refusal by the roles, a timeout) counts only when it was
+      a scheduled one, and five of those in a row close every listener, about 50 s. The first is
+      said, with the time the listeners will close. A probe that got no answer while the health
+      checks are failing is not counted: an etcd that answers nothing closes on the health checks,
+      at the window `etcd.health` sets, and never sooner on the probe.
+    - **Reopening.** A run after such a close waits as after any store gone, and then binds only
+      after five probes in a row were accepted, one every 10 s. An `etcdctl alarm disarm` that
+      made no room leaves etcd over its quota, so the next probe is refused again.
+    - **A start.** port49d probes once before it first binds, under enforced and unenforced roles
+      alike. A store that refuses for space or corruption, or does not finish the write, keeps the
+      listeners closed and is said as that, not as etcd not answering, and a cold start ends at
+      `start_timeout` with the same sentence. A refusal by the roles keeps the missing-grant
+      refusal.
+    - **What it shows.** `port49_store_writable` is 0 from the first failed probe until the
+      listeners open again, and `/readyz` answers 503 with the sentence. No reason code is added:
+      a token login that reaches the refused write is `store_unavailable` as before.
+    - **Open sessions** are reset as at any store gone.
 - **Identity.** Each component authenticates to etcd by its own client certificate, its CN
   etcd's user, under the roles `port49d store-roles` prints.
   - **The daemon's role cannot** read idempotency records, write the token indexes, write
