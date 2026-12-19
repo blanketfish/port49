@@ -6698,6 +6698,16 @@ juniper_junos`. It does not fail the test: a device whose `service-name` is set 
 rightly, and no `acknowledge:` entry could say so, since `policy diff` already asks for one for each key of
 a new platform.
 
+**A deny that is not sent to Junos.** Under set `1.0.0`, named or not, port49 sends Junos none of a role's
+rules (§8), so a `deny` there does nothing, and the policy loads. `port49 policy test` reports it as
+`deny_not_sent`, and a start, a reload and `check-config` warn of it in the same words: one line for each
+role that has a `deny` and reaches such a device through a grant in force or a scope's `attached_roles`, with
+the count of devices for each platform (a `based_on: juniper_junos` platform counts) and no device's name.
+The line gives what to do until the move to a newer set, a deny in the login class on the device, and links
+to the steps for the move, because changing the set before the login classes can lock people out or give them
+more rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for
+each subject.
+
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
 added here before any code emits it:
@@ -7332,6 +7342,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
 | a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
+| a role with a `deny` reaches a Junos device, and the platform set does not send Junos the rules (`deny_not_sent`, above) | the deny does nothing there: the login class on the device and any `attributes:` in the policy decide |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
 | group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
