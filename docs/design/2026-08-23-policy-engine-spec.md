@@ -6703,13 +6703,16 @@ rules (§8), so a `deny` there does nothing, and the policy loads. `port49 polic
 `deny_not_sent`, and a start, a reload and `check-config` warn of it in the same words: one line for each
 role that has a `deny` and reaches such a device through a grant in force or a scope's `attached_roles`, with
 the count of devices for each platform (a `based_on: juniper_junos` platform counts) and no device's name.
-The line gives what to do until the move to a newer set: `deny-commands` in the login class on the device. With a
-reply of `local-user-name` alone, as set `1.0.0` sends, a deny in that template user's class was enforced on
-vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 (variant L of `tests/lab/results/L26c-junoscript-juniper_*.md`,
-measured with the one command `junoscript`, so the line says to check). A `deny-commands` does not reach a
-statement typed in configuration mode (L12), and the line says that too. It links to the steps for the move,
-because changing the set before the login classes can lock people out or give them more rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for
-each subject.
+The line gives what to do until the move to a newer set: `deny-commands` in the login class on the device, unless
+`attributes:` in the policy already send the denies by hand. The lab saw such a class enforced for a user that
+`local-user-name` named, on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15, with the one command `junoscript`
+(variant L of `tests/lab/results/L26c-junoscript-juniper_*.md`). Set `1.0.0` sends `local-user-name` only where
+`attributes:` has it; without it the login gets the class of the user `remote`, where a deny in the class is not
+measured. So the line says to check on the device. It also says that `deny-commands` does not stop a statement
+typed in configuration mode, which was measured with the deny in the reply and not in the class (L12). It links to
+the steps for the move, because changing the set before the login classes can lock people out or give them more
+rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for each
+subject.
 
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
