@@ -167,6 +167,7 @@ The person's answer does not carry these two fields. They see only that port49 c
 |---|---|---|
 | IOS XE, Junos with `authentication-order tacplus` alone | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
 | IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
+| NX-OS | With port49d healthy, break-glass is refused over SSH and [on the console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console). On an `ERROR` the console works; over SSH the login works but every command is refused. | Store down: use the console. Otherwise stop every port49d the switch uses. |
 | IOS XE, IOS XR, just after port49d came back or failed over | The device answers locally for a while and sends port49 nothing. Break-glass works; a token login is refused. | Wait for the window to end (about a minute or less). |
 | Others | See the [failure matrix](failure-matrix.md) and the [device page](../../admin/devices/index.md). | |
 
@@ -175,7 +176,7 @@ The person's answer does not carry these two fields. They see only that port49 c
     only break-glass accounts local on XR.
 
 Keep a console or second path for IOS XE. On IOS XR the console
-[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, so know
+[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, and so does the [NX-OS console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console) while port49d is healthy, so know
 how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 
 **Don't:**

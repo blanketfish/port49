@@ -163,7 +163,7 @@ each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 ### Cisco NX-OS
 
-Paste the file in its order: `aaa accounting` before `aaa authorization config-commands`, because after that line port49 decides every configuration line and refuses an accounting line that follows (L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, plain TCP; the TLS paste was not measured). After the paste, `show running-config | include "aaa accounting"` must show the line. `end` is refused for break-glass afterwards: expected. Save as a port49 user with `copy running-config startup-config`.
+Paste the file in its order: `aaa accounting` before `aaa authorization config-commands`, because after that line port49 decides every configuration line and refuses an accounting line that follows (L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, plain TCP; the TLS paste was not measured). After the paste, `show running-config aaa` must show the line. A switch pasted with the old file may lack it: see the NX-OS page, "You pasted the file before the order changed". `end` is refused for break-glass afterwards: expected. Save as a port49 user with `copy running-config startup-config`.
 
 The file sets no list for the console, so the console follows the default login list: with port49d healthy, break-glass is refused there too (10.6(2)F, L100). On an ERROR or with port49d stopped, the console logs in.
 
@@ -173,7 +173,7 @@ No `deadtime`: with one configured the device does not ask a server again until 
 |---|---|---|
 | A deny | Never falls through | `tests/lab/results/L4-cisco_nxos.md` |
 | port49 stopped | Break-glass in 140 to 210 ms under the reference (L88 b). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | `tests/lab/results/L88-cisco_nxos.md`, `L41-cisco_nxos.md` |
-| ERROR | The break-glass login lands (5.2 s over TLS), then port49's authorization FAIL `store_unavailable` refuses its commands. Under the reference the login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (L88 c) | `tests/lab/results/L4-error-cisco_nxos.md`, `tests/lab/results/L73-cisco_nxos.md` |
+| ERROR | Over SSH the break-glass login lands (5.2 s over TLS), then port49's authorization FAIL `store_unavailable` refuses its commands. Under the reference the login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (L88 c) | `tests/lab/results/L4-error-cisco_nxos.md`, `tests/lab/results/L73-cisco_nxos.md` |
 | Dark | Break-glass logs in, about 1.1 to 1.3 s (L88 d). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | L88 notes, `L41-cisco_nxos.md` |
 | Second server | Token login through the second in 1.1 s on 10.4 and 1.2 s on 10.6 (L88 f) | L88 notes |
 | Key retire / reload | Session survives; a served device's FAIL is final | `tests/lab/results/L29-reload-cisco_nxos.md` (10.4). On 10.6(2)F the commands after the reload printed, the next token login was refused for 30 s, and break-glass logged in (L88 g, `L88-cisco_nxos-nxos106.md`) |
