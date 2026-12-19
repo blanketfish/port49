@@ -92,7 +92,7 @@ No results note yet.
 
 ### [L12](#l12): Junos user-permissions over TACACS+ {#l12}
 
-**Closed**, measured 2026-09-29. `user-permissions` over TACACS+: applied over a bitless template, per session, with two bits in one value; over a class that has bits it does not replace them.
+**Closed**, measured 2026-09-29. `user-permissions` over TACACS+: applied over a bitless template, per session, with two bits in one value; over a class that has bits it adds to them ([L101](#l101)).
 
 Results notes: [L12-bits-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-bits-juniper_vjunos-router.md), [L12-bits-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-bits-juniper_vsrx.md), [L12-configuration-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-configuration-juniper_vjunos-router.md), [L12-configuration-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-configuration-juniper_vsrx.md), [L12-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-juniper_vjunos-router.md), [L12-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-juniper_vsrx.md), [L12-netconf-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-netconf-juniper_vjunos-router.md), [L12-netconf-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-netconf-juniper_vsrx.md), [L12-projection-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-projection-juniper_vjunos-router.md), [L12-projection-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-projection-juniper_vsrx.md)
 
@@ -623,3 +623,9 @@ Results notes: [L98-arista_eos.md](https://github.com/blanketfish/port49/blob/ma
 **Closed**, measured 2026-12-18. What NetBox and Nautobot return beyond [L27](#l27) and [L30](#l30)'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …
 
 Results notes: [L99-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md), [L99-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md)
+
+### [L101](#l101): Moving Junos devices to a newer platform set {#l101}
+
+**Closed**, measured 2026-12-19. Moving Junos devices that are in use from platform set 1.0.0 to a newer one, and back (#139).
+
+Results notes: [L101-oxidized-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vjunos-router.md), [L101-oxidized-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vsrx.md), [L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md), [L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md), [L101-vSRX3-21.4R3.15-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md), [L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md)
