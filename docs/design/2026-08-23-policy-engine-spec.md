@@ -2447,7 +2447,9 @@ data or argument, and an `unvalidated` record never carries it (decision 52 ruli
 
 `session.username` is the username the device sent; `session.username_redacted` (bool) is true
 when it was token-shaped or near-token-shaped (a 20+ character base62 run with a digit, an
-uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10).
+uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10). It
+is also true, with `session.username_unknown` (bool), when port49d does not know the name ("A
+username port49d does not know", below).
 
 `purpose` is on a `mint` record, permit or deny, whose request gave one (`POST /v1/tokens`, `port49
 workload token --purpose`): the caller's own words for what the tokens are for. It is recorded and
@@ -2854,6 +2856,50 @@ generated one can't be guessed from its hash; one a person made up may be.
 A retransmission of a refused password is therefore not recognizable as one. Its records agree in
 device, `session.username`, `session.port` and `session.rem_addr`, as those of a person who typed
 twice do. Both are refusals, so nothing was decided that the log does not say.
+
+**A username port49d does not know.** Somebody who types a password at the `Username:` prompt would
+put it in `session.username` (issue #212). So port49d writes a name only if it knows it, or if the
+device's record says it let that person in. Any other name is left out: `session.username` is
+empty, `session.username_redacted` and `session.username_unknown` are true, and the time, the
+device, the port, the source address and the reason stay. There is no hash of it, no length, and no
+hint of a similar name.
+
+A name is known when one of these holds:
+
+- it is a `username:` of the policy in force;
+- it is in `decision_log.local_usernames` of port49d.yaml, or is `admin` or `root`. This is one list
+  for the installation, read again at SIGHUP. `$enab0$` to `$enab15$`, which some devices send by
+  themselves at an `enable` (§7), are known too;
+- what this request read from the store anyway was found under it: a token, a receipt or a login
+  context;
+- this port49d has seen it in a login it let in, in a login context it found, in a session's START,
+  or in a command. It remembers the 10,000 names it saw last, in memory, so a restart forgets them.
+
+The check asks the store nothing and decides no login. With the store down only the policy, the list
+and the memory count.
+
+| Record | A name port49d does not know |
+|---|---|
+| `redeem`, `escalate` | left out |
+| `authorize_session` | left out |
+| `authorize_command`, and `account` for a command | written: the log has to say who typed the command |
+| `account`, a session's START | written: the device let that person in |
+| `account`, a session's stop or an update | left out: nothing proves the name was ever checked |
+| `account`, where NX-OS reports a failed login as `cmd=PAM: ...` | left out |
+
+What is a session's record is per platform (`platform.IsExecRecord`): a Junos START carries
+`cmd=login`. A START or a command with `authen_method` `none`, `line` or `enable` shows the name and
+does not teach it, because a device that logs people in that way checks no name, and a password typed
+as one is let in too. An accounting record loses its name before it reaches the spool, which is on disk.
+
+`decision_log.show_unknown_usernames_until` (RFC 3339) turns this off until that time, to find a
+fault. More than 24 hours ahead is refused, and a time in the past is off. SIGHUP reads it again.
+Meanwhile a record carries the name and `username_unknown: true`, so it can be found later; a
+start, a reload and `check-config` warn (§12), and `port49_decision_log_unknown_usernames_shown` is
+1. A token-shaped name stays out of the log.
+
+The name as typed still is part of the keys port49d reads in etcd, and etcd writes the key of a slow
+request to its own log.
 
 A directory-password sign-in (§13 decision 47) carries a password and a code to the broker. Neither
 is a device credential, neither is hashed into `credential_sha256` or any other field, and the
@@ -7379,6 +7425,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
 | `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
 | the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
+| `decision_log.show_unknown_usernames_until` is in the future | a password typed as a username is readable in the decision log until then (§5.7) |
 | a `lab:` block | never in production |
 
 A certificate file with no certificate in it, one that does not parse, and a `certificate_status` whose issuer
