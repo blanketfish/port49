@@ -1,0 +1,457 @@
+package lab
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// L101 asks how a Junos device moves from platform set 1.0.0 to a newer set
+// and back without locking anyone out: what two people and break-glass can do
+// after each step, in a session open the whole time and in a new login, and
+// what the steps do in the wrong order (#139).
+//
+// platform_set_for, the way the page will describe, is not built yet. The
+// device sees only the reply, so a platform of its own, based on juniper_junos
+// and with the newer set's attributes written by hand, makes the same reply on
+// set 1.0.0. TestL101HandWrittenRepliesAreTheNewerSets holds the two equal.
+
+// The two people, and the platform names the harness gives the node.
+const (
+	l101Admin, l101RO           = "l101admin", "l101ro"
+	l101AdminMail, l101ROMail   = "l101-admin@slice.port49.test", "l101-ro@slice.port49.test"
+	l101Shipped, l101Trial      = "juniper_junos", "junos_trial"
+	l101Homemade                = "junos_old"
+	l101OldClass, l101NetopsCls = "p49-l101-old", "p49-l101-netops"
+	l101Netops                  = "l101netops"
+	l101NewSet                  = "1.4.0"
+)
+
+// The policies. Old is what an operator on 1.0.0 has; Trial adds the trial
+// platform; New pins the newer set; Own pins it and keeps the device on a
+// platform defined from nothing, with Junos's old keys.
+const (
+	l101Old         = "old"
+	l101TrialPolicy = "trial"
+	l101New         = "new"
+	l101Own         = "homemade"
+)
+
+// l101TrialReply is the newer set's reply for each person, written by hand.
+var l101TrialReply = map[string][]string{
+	l101Admin: {"user-permissions=all"},
+	l101RO:    {"user-permissions=view view-configuration", "deny-commands=^.*$", "allow-commands=^show( .*)?$"},
+}
+
+func l101Attributes(name string, attrs ...string) string {
+	q := make([]string, len(attrs))
+	for i, a := range attrs {
+		q[i] = fmt.Sprintf("%q", a)
+	}
+	return name + ": [" + strings.Join(q, ", ") + "]"
+}
+
+// l101Policy is the policy file of one state.
+func l101Policy(state string) (string, error) {
+	set, platforms := "1.0.0", ""
+	var admin, ro []string
+	netops := "local-user-name=" + l101Netops
+	switch state {
+	case l101Old:
+		admin = []string{l101Attributes(l101Shipped, netops)}
+	case l101TrialPolicy:
+		platforms = "platforms:\n  " + l101Trial + ": {based_on: " + l101Shipped + "}\n"
+		admin = []string{l101Attributes(l101Shipped, netops), l101Attributes(l101Trial, l101TrialReply[l101Admin]...)}
+		ro = []string{l101Attributes(l101Trial, l101TrialReply[l101RO]...)}
+	case l101New:
+		set = l101NewSet
+	case l101Own:
+		set = l101NewSet
+		platforms = "platforms:\n  " + l101Homemade + ":\n    supports: [session]\n" +
+			"    privilege_attributes: [local-user-name, user-permissions, allow-commands, deny-commands]\n"
+		admin = []string{l101Attributes(l101Homemade, netops)}
+	default:
+		return "", fmt.Errorf("no L101 policy %q", state)
+	}
+	return fmt.Sprintf(`platform_set: %s
+%sscopes:
+  - {name: all_devices, match: {}}
+roles:
+  - {name: l101_admin, privilege: admin, permit: ["**"]}
+  - {name: l101_read, privilege: readonly, permit: ["show **"]}
+subjects:
+  - {name: l101_admin, identity: ["user:%s"], username: %s, token_ttl: 5m}
+  - {name: l101_ro, identity: ["user:%s"], username: %s, token_ttl: 5m}
+grants:
+  - {subject: l101_admin, scope: all_devices, roles: [l101_admin], attributes: {%s}}
+  - {subject: l101_ro, scope: all_devices, roles: [l101_read], attributes: {%s}}
+keys:
+  k:
+    current: {version: 1, secret_ref: env:PORT49_KEY_RUN}
+`, set, platforms, l101AdminMail, l101Admin, l101ROMail, l101RO, strings.Join(admin, ", "), strings.Join(ro, ", ")), nil
+}
+
+// l101Inventory is the lab's inventory with node on platform.
+func l101Inventory(inv, node, platform string) (string, error) {
+	lines := strings.Split(inv, "\n")
+	done := 0
+	for i, ln := range lines {
+		if strings.Contains(ln, "{name: "+node+",") {
+			if !strings.Contains(ln, "platform: "+l101Shipped+",") {
+				return "", fmt.Errorf("the lab inventory does not have %s on %s", node, l101Shipped)
+			}
+			lines[i] = strings.Replace(ln, "platform: "+l101Shipped+",", "platform: "+platform+",", 1)
+			done++
+		}
+	}
+	if done != 1 {
+		return "", fmt.Errorf("the lab inventory has %d lines for %s, want 1", done, node)
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// l101DeviceStart is the device as an operator on 1.0.0 has it: a remote
+// template user whose class may view, and a named one that may do everything.
+func l101DeviceStart(remoteClass string) []string {
+	return []string{
+		"delete system authentication-order", "set system authentication-order tacplus",
+		"delete system tacplus-options strict-authorization",
+		"delete system login class " + l101OldClass,
+		"set system login class " + l101OldClass + " permissions view",
+		"set system login class " + l101OldClass + " permissions view-configuration",
+		"delete system login class " + l101NetopsCls,
+		"set system login class " + l101NetopsCls + " permissions all",
+		"delete system login user remote", "set system login user remote class " + remoteClass,
+		"delete system login user " + l101Netops, "set system login user " + l101Netops + " class " + l101NetopsCls,
+		"delete system login class p49-remote",
+	}
+}
+
+// l101Classes is the set and delete lines of what `port49 platform export
+// --classes` printed, without strict-authorization where strict is false.
+func l101Classes(export string, strict bool) ([]string, error) {
+	var out []string
+	for _, ln := range strings.Split(export, "\n") {
+		ln = strings.TrimSpace(ln)
+		switch {
+		case ln == "" || strings.HasPrefix(ln, "#"):
+		case !strings.HasPrefix(ln, "set system ") && !strings.HasPrefix(ln, "delete system "):
+			return nil, fmt.Errorf("the export holds a line that is no set or delete: %q", ln)
+		case !strict && strings.Contains(ln, "strict-authorization"):
+		default:
+			out = append(out, ln)
+		}
+	}
+	for _, want := range []string{"set system login user remote class p49-remote", "set system tacplus-options strict-authorization"} {
+		if strict && !slices.Contains(out, want) {
+			return nil, fmt.Errorf("the export lacks %q", want)
+		}
+	}
+	return out, nil
+}
+
+// What a step does to the device, in order.
+const (
+	l101DevStart    = "start"               // l101DeviceStart
+	l101DevSuper    = "remote_super"        // l101DeviceStart, remote in super-user
+	l101DevClasses  = "classes"             // the export, commit confirmed, then commit
+	l101DevNoStrict = "classes_no_strict"   // the export without strict-authorization
+	l101DevExpire   = "classes_expire"      // the export, commit confirmed 1, left to run out
+	l101DevConfirm1 = "classes_unconfirmed" // the export, commit confirmed 1, still running
+	l101DevWait     = "wait_expiry"         // wait for classes_unconfirmed to run out
+	l101DevRollback = "rollback"            // the first rollback without p49-remote, committed
+	l101DevNoRemote = "no_remote"           // delete the remote user
+	l101DevStrict   = "strict"              // set strict-authorization alone
+	l101DevNoNetops = "no_netops"           // delete the named template user
+	l101DevNetops   = "netops"              // put it back
+)
+
+// l101Step is one state: what is done to the device, then the policy and the
+// node's platform, then what is expected. Like names the step whose readings
+// this one should equal; Open says the plan makes no prediction.
+type l101Step struct {
+	ID, What         string
+	Device           []string
+	Policy, Platform string
+	Admin, RO        string // l101Rights words, "" where Like or Open says
+	Like             string
+	Open             bool
+	Netconf          bool // also ask NETCONF and report it
+	Warn             bool // port49d sends the session time warning with the reply
+}
+
+// The words for what a login can do (l101Rights).
+const (
+	l101All     = "everything" // show, the configuration, configure
+	l101View    = "view"       // show and the configuration, no configure
+	l101Nothing = "nothing"    // logged in, every command refused
+	l101Refused = "login refused"
+)
+
+// l101Move is the move, its way back, and then each trap from a fresh start.
+// The open sessions are opened at B0 and held to the last step of the way back.
+var l101Move = []l101Step{
+	{ID: "B0", What: "start", Device: []string{l101DevStart}, Policy: l101Old, Platform: l101Shipped, Admin: l101All, RO: l101View},
+	{ID: "B1", What: "the policy has the trial platform; no device uses it", Policy: l101TrialPolicy, Platform: l101Shipped, Like: "B0"},
+	{ID: "B2c", What: "classes loaded with `commit confirmed 1`, which runs out", Device: []string{l101DevExpire}, Policy: l101TrialPolicy, Platform: l101Shipped, Like: "B0"},
+	{ID: "B2", What: "classes loaded, old platform", Device: []string{l101DevClasses}, Policy: l101TrialPolicy, Platform: l101Shipped, Admin: l101All, RO: l101Nothing},
+	{ID: "B3", What: "the device gets the newer replies", Policy: l101TrialPolicy, Platform: l101Trial, Admin: l101All, RO: l101View},
+	{ID: "B5", What: "the newer set is pinned, the old attributes are gone", Policy: l101New, Platform: l101Shipped, Like: "B3"},
+	{ID: "B7", What: "the old template user is removed", Device: []string{l101DevNoNetops}, Policy: l101New, Platform: l101Shipped, Like: "B3"},
+	{ID: "W5", What: "back: the old template user returns", Device: []string{l101DevNetops}, Policy: l101New, Platform: l101Shipped, Like: "B5"},
+	{ID: "W3", What: "back: the old set with the trial replies", Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3"},
+	{ID: "W2b", What: "back: the old replies", Policy: l101TrialPolicy, Platform: l101Shipped, Like: "B2"},
+	{ID: "W4", What: "back: the old classes", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Shipped, Like: "B0"},
+	{ID: "W1", What: "back: the old policy", Policy: l101Old, Platform: l101Shipped, Like: "B0"},
+}
+
+var l101Traps = []l101Step{
+	{ID: "W2a", What: "classes loaded and confirmed, then `rollback`", Device: []string{l101DevStart, l101DevClasses, l101DevRollback}, Policy: l101Old, Platform: l101Shipped, Like: "B0"},
+	{ID: "T1", What: "the newer replies before the classes", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "T1s", What: "the same, with `remote` in super-user", Device: []string{l101DevSuper}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "B3c", What: "`commit confirmed` ran out unnoticed, and the device gets the newer replies", Device: []string{l101DevStart, l101DevConfirm1, l101DevWait}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
+	{ID: "B3d", What: "the way out of B3c: the classes again", Device: []string{l101DevClasses}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3"},
+	{ID: "W2", What: "the way back in the wrong order: old classes first", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
+	{ID: "T2", What: "no `remote` user, and no local-user-name in the reply", Device: []string{l101DevStart, l101DevNoRemote}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true},
+	{ID: "T2s", What: "the same, with strict-authorization", Device: []string{l101DevStrict}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true},
+	{ID: "T3", What: "the old template user removed with the classes", Device: []string{l101DevStart, l101DevClasses, l101DevNoNetops}, Policy: l101Old, Platform: l101Shipped, Admin: l101Nothing, RO: l101Nothing},
+	{ID: "T5", What: "a platform of one's own on the newer set, strict-authorization on", Device: []string{l101DevStart, l101DevStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Refused, RO: l101Refused},
+	{ID: "T5n", What: "the same without strict-authorization, old classes", Device: []string{l101DevStart}, Policy: l101Own, Platform: l101Homemade, Admin: l101View, RO: l101View},
+	{ID: "T4", What: "the same with the new classes, without strict-authorization", Device: []string{l101DevStart, l101DevNoStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Nothing, RO: l101Nothing},
+	{ID: "T6", What: "the newer set for the whole fleet at once, classes loaded", Device: []string{l101DevStart, l101DevClasses}, Policy: l101New, Platform: l101Shipped, Like: "B3"},
+	{ID: "R2", What: "B3 with the session time warning in the reply", Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3", Warn: true},
+}
+
+// l101Probes are the commands a login types, and what its own output holds.
+var l101Probes = []struct {
+	Cmd  string
+	Runs *regexp.Regexp
+}{
+	{"show version | no-more", regexp.MustCompile(`(?m)^Junos: `)},
+	{"show configuration system host-name | no-more", regexp.MustCompile(`(?m)^host-name \S+;`)},
+	{"configure", regexp.MustCompile(`Entering configuration mode|\[edit\]`)},
+}
+
+// The cells of one command. An answer that is neither its output nor a refusal
+// is not observed, never a refusal.
+const (
+	l101Ran         = "ran"
+	l101Denied      = "refused"
+	l101NotObserved = "not observed"
+)
+
+var l101Refusal = regexp.MustCompile(`(?i)unknown command|permission denied|not allowed|syntax error`)
+
+func l101Cell(out string, runs *regexp.Regexp) string {
+	switch {
+	case runs.MatchString(strings.ReplaceAll(out, "\r", "")):
+		return l101Ran
+	case l101Refusal.MatchString(out):
+		return l101Denied
+	}
+	return l101NotObserved
+}
+
+// l101Reading is what one session showed: whether it opened, the template and
+// class `show cli authorization` names, its permissions, and each probe's cell.
+type l101Reading struct {
+	Opened      bool
+	Why         string // where it did not open, the client's words
+	Class       string
+	Permissions []string
+	Cells       []string // in l101Probes' order
+	Warned      bool     // the session showed port49's time warning
+}
+
+var (
+	l101ClassLine = regexp.MustCompile(`class '([^']*)'`)
+	l101PermLine  = regexp.MustCompile(`(?m)^\s+([a-z][a-z-]*)\s+-- `)
+)
+
+// l101Authorization reads `show cli authorization`.
+func l101Authorization(out string) (class string, permissions []string) {
+	if m := l101ClassLine.FindStringSubmatch(out); m != nil {
+		class = m[1]
+	}
+	for _, m := range l101PermLine.FindAllStringSubmatch(out, -1) {
+		permissions = append(permissions, m[1])
+	}
+	slices.Sort(permissions)
+	return class, slices.Compact(permissions)
+}
+
+// l101Rights is a reading in one of the plan's words, or its cells where it is
+// none of them.
+func l101Rights(r l101Reading) string {
+	if !r.Opened {
+		return l101Refused
+	}
+	switch strings.Join(r.Cells, " ") {
+	case "ran ran ran":
+		return l101All
+	case "ran ran refused":
+		return l101View
+	case "refused refused refused":
+		return l101Nothing
+	}
+	var parts []string
+	for i, p := range l101Probes {
+		cell := l101NotObserved
+		if i < len(r.Cells) {
+			cell = r.Cells[i]
+		}
+		parts = append(parts, "`"+strings.TrimSuffix(p.Cmd, " | no-more")+"` "+cell)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// l101Want is what the plan expects of a step for each person, "" where it
+// makes no prediction. Like is looked up in got, the readings so far: a step
+// that was not read gives no prediction.
+func l101Want(s l101Step, got map[string][2]string) (admin, ro string) {
+	if s.Open {
+		return "", ""
+	}
+	if s.Like != "" {
+		return got[s.Like][0], got[s.Like][1]
+	}
+	return s.Admin, s.RO
+}
+
+// l101Verdict compares one person's rights with what was expected.
+func l101Verdict(want, got string) string {
+	switch {
+	case strings.Contains(got, l101NotObserved):
+		return "not observed"
+	case want == "":
+		return "measured, no prediction"
+	case want == got:
+		return "as expected"
+	}
+	return "**differs**, expected: " + want
+}
+
+// l101RollbackWithout is the first rollback number whose login configuration,
+// as shown gives it, does not name the new class, from 1, or 0 for none.
+func l101RollbackWithout(shown []string) int {
+	for i, s := range shown {
+		if !strings.Contains(s, "p49-remote") && strings.Contains(s, l101OldClass) {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// l101WarnSession turns the session time warning on from the first minute, for
+// the trial platform (R2).
+const l101WarnSession = "session: {staleness_ceiling: 0s, ceiling_warning: 24h, ceiling_warning_platforms: [" + l101Trial + "]}\n"
+
+// l101Short is the steps of a short run: the move, the way back and T1.
+func l101Short(id string) bool {
+	return id == "T1" || id != "B2c" && slices.ContainsFunc(l101Move, func(s l101Step) bool { return s.ID == id })
+}
+
+// The Oxidized cells (O0 to O3): the example's Junos role with a backup on
+// each state of the move. O2 and O3 are tried where O1's backup is not whole.
+const (
+	l101OxRole  = "config_backup_junos"
+	l101OxAllow = `allow-commands=^(show( .*)?|set cli screen-(length|width) 0)$`
+)
+
+// l101OxidizedPolicy turns the compose stack's policy, with the example's roles
+// in it, into the one of state: l101Old, l101New, or l101TrialPolicy, whose
+// hand-written lines also allow the two `set cli` commands.
+func l101OxidizedPolicy(policy, state, node string) (string, error) {
+	const grant = "  - {subject: svc_oxidized, scope: all_devices, roles: [config_backup], max_privilege: admin}\n"
+	const slice = "roles: [network_admin, slice_denies]"
+	if strings.Count(policy, grant) != 1 || strings.Count(policy, slice) != 1 || strings.Count(policy, "\nscopes:\n") != 1 ||
+		strings.Contains(policy, "\nplatform_set:") || strings.Contains(policy, "\nplatforms:") {
+		return "", fmt.Errorf("the compose stack's policy is not the one this test edits")
+	}
+	set, platforms, ceiling, attrs := "1.0.0", "", "readonly", ""
+	switch state {
+	case l101Old:
+	case l101New:
+		set = l101NewSet
+	case l101TrialPolicy:
+		platforms = "platforms:\n  " + l101Trial + ": {based_on: " + l101Shipped + "}\n"
+		reply := slices.Clone(l101TrialReply[l101RO])
+		reply[len(reply)-1] = l101OxAllow
+		// port49 counts a hand-written user-permissions as the highest privilege.
+		ceiling = "admin"
+		attrs = ", attributes: {" + l101Attributes(l101Trial, reply...) + "}"
+	default:
+		return "", fmt.Errorf("no Oxidized policy %q", state)
+	}
+	policy = strings.Replace(policy, "\nscopes:\n", "\nplatform_set: "+set+"\n"+platforms+
+		"scopes:\n  - {name: oxidized_node, match: {name: "+node+"}}\n", 1)
+	// The slice's denies are no Junos commands, and nobody logs in under them here.
+	policy = strings.Replace(policy, slice, "roles: [network_admin]", 1)
+	return strings.Replace(policy, grant, "  - {subject: svc_oxidized, scope: oxidized_node, roles: ["+l101OxRole+
+		"], max_privilege: "+ceiling+attrs+"}\n", 1), nil
+}
+
+var l101ModelSends = regexp.MustCompile(`(?m)^\s*(?:out << )?(?:cmd|post_login|pre_logout)[ (]'([^']*)'`)
+
+// l101ModelCommands are the commands an Oxidized model's text names, in order,
+// and whether it runs each in a channel of its own (no shell, so no pager).
+func l101ModelCommands(rb string) (cmds []string, exec bool) {
+	for _, m := range l101ModelSends.FindAllStringSubmatch(rb, -1) {
+		cmds = append(cmds, m[1])
+	}
+	return cmds, regexp.MustCompile(`(?m)^\s*exec true\b`).MatchString(rb)
+}
+
+// l101ModelNoMore is the model without `set cli`, each show command with
+// `| no-more` (O3).
+func l101ModelNoMore(rb string) (string, error) {
+	var out []string
+	removed, changed := 0, 0
+	show := regexp.MustCompile(`(cmd[ (]'show [^']*)'`)
+	for _, ln := range strings.Split(rb, "\n") {
+		if strings.Contains(ln, "post_login 'set cli ") {
+			removed++
+			continue
+		}
+		if show.MatchString(ln) {
+			ln = show.ReplaceAllString(ln, "${1} | no-more'")
+			changed++
+		}
+		out = append(out, ln)
+	}
+	if removed == 0 || changed == 0 {
+		return "", fmt.Errorf("the model has %d `set cli` lines and %d show commands to change", removed, changed)
+	}
+	return strings.Join(out, "\n"), nil
+}
+
+var l101Stanza = regexp.MustCompile(`(?m)^([a-z][a-z0-9-]*)(?: [^{\n]*)?\{`)
+
+// l101BackupFault says why a backup is not whole, or "". base is the backup
+// from before the move, "" for that one itself. It quotes no configuration.
+func l101BackupFault(cfg, base string) string {
+	var faults []string
+	if !regexp.MustCompile(`(?m)^\s+host-name \S+;`).MatchString(cfg) {
+		faults = append(faults, "no host-name line")
+	}
+	if strings.Contains(strings.ToLower(cfg), "---(more") {
+		faults = append(faults, "a pager's ---(more)---")
+	}
+	// The model puts # before everything but the configuration.
+	body := regexp.MustCompile(`(?m)^#.*$`).ReplaceAllString(cfg, "")
+	if o, c := strings.Count(body, "{\n"), len(regexp.MustCompile(`(?m)^\s*\}$`).FindAllString(body, -1)); o != c {
+		faults = append(faults, fmt.Sprintf("%d blocks open and %d close", o, c))
+	}
+	have := map[string]bool{}
+	for _, m := range l101Stanza.FindAllStringSubmatch(cfg, -1) {
+		have[m[1]] = true
+	}
+	for _, m := range l101Stanza.FindAllStringSubmatch(base, -1) {
+		if !have[m[1]] {
+			have[m[1]] = true
+			faults = append(faults, "no `"+m[1]+"` block, which the first backup has")
+		}
+	}
+	return strings.Join(faults, "; ")
+}

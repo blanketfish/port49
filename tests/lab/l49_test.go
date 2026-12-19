@@ -504,6 +504,7 @@ type l49Run struct {
 	logs    []string // phase D's findings, one line per stack
 	version string
 	startup string // the last stack's startup run, for the note
+	edit    *oxidizedEdit
 }
 
 func (r *l49Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
@@ -518,7 +519,7 @@ func (r *l49Run) startStack(t *testing.T, restricted bool, phase string) *oxidiz
 		_ = os.Remove(rdb)
 		_ = os.Remove(rdb + ".lock")
 	})
-	o := startOxidized(t, r.l, restricted, phase)
+	o := startOxidized(t, r.l, restricted, phase, r.edit)
 	if raw, err := os.ReadFile(filepath.Join(o.workload, testpki.WorkloadKey)); err == nil {
 		o.secrets = append(o.secrets, keySecrets(raw)...)
 	}

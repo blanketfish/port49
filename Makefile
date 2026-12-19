@@ -288,6 +288,17 @@ lab-l88: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88 PLATFORM=<PORT49_LAB_PLATFORMS selector>"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88$$' -count=1 -v -timeout 300m
 
+# L101: a Junos device moves from platform set 1.0.0 to a newer one and back, then a backup with Oxidized.
+# SHORT=1 runs the move, the way back and one trap. One image per run:
+#   make lab-l101 PLATFORM=vjunos
+lab-l101: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101 PLATFORM=vjunos|vsrx|vjunos26 [SHORT=1]"; exit 2; }
+	PORT49_LAB_L101=1 PORT49_LAB_L101_SHORT=$(SHORT) PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Move$$' -count=1 -v -timeout 240m
+
+lab-l101-oxidized: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101-oxidized PLATFORM=vjunos|vsrx"; exit 2; }
+	PORT49_LAB_L101=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Oxidized$$' -count=1 -v -timeout 120m
+
 # L87: SR Linux with exit-on-reject true on an ERROR and once port49d is dark. Cell (b) needs
 # PORT49_LAB_ETCD_BIN (the directory holding etcd, etcdctl and etcdutl v3.6.15); the test refuses
 # as INVALID without it.

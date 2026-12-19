@@ -137,6 +137,13 @@ func workloadE2EFiles(files map[string]string, roleBlock, roleName string) error
 	return nil
 }
 
+// oxidizedEdit is what a test other than L49 changes in the stack: its config
+// files, and Oxidized's junos model ("" for the image's own).
+type oxidizedEdit struct {
+	Files func(files map[string]string) error
+	Model string
+}
+
 // allRole is phase A's role: everything, so what Oxidized's models send is
 // recorded whatever it is.
 const allRole = "  - {name: oxidized_all, privilege: admin, permit: [\"**\"]}\n"
@@ -153,7 +160,8 @@ const allRole = "  - {name: oxidized_all, privilege: admin, permit: [\"**\"]}\n"
 // role (permit **); true gives examples/oxidized/policy.yaml's. The stack's
 // configs are copied into its volumes once, at `up`, so a different role is a
 // different start. A fault is t.Fatal: INVALID, never a measured "no".
-func startOxidized(t *testing.T, l *lab, restricted bool, phase string) *oxidized {
+// edit, when not nil, changes the stack's files last.
+func startOxidized(t *testing.T, l *lab, restricted bool, phase string, edit *oxidizedEdit) *oxidized {
 	t.Helper()
 	repo, err := repoRoot()
 	if err != nil {
@@ -180,11 +188,25 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string) *oxidize
 			}
 			if restricted {
 				// phase B: a spent token's receipt lapses in minutes (L49)
-				return withReceiptIdleTTL(files, receiptIdleTTL)
+				if err := withReceiptIdleTTL(files, receiptIdleTTL); err != nil {
+					return err
+				}
+			}
+			if edit != nil {
+				return edit.Files(files)
 			}
 			return nil
 		},
-		Prepare: o.prepare})
+		Prepare: func(c *composeStack) error {
+			if err := o.prepare(c); err != nil || edit == nil || edit.Model == "" {
+				return err
+			}
+			// Oxidized takes a model here before its own of the same name.
+			if err := os.MkdirAll(filepath.Join(o.dir, "model"), 0o700); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(o.dir, "model", "junos.rb"), []byte(edit.Model), 0o600)
+		}})
 	// The broker's runner purges every unspent token at its first takeover,
 	// some seconds after /readyz: a token minted before then can be purged
 	// between the mint and the device's redeem (token_not_found; run set 3,

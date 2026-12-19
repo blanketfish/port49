@@ -1,0 +1,311 @@
+package lab
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/policy"
+)
+
+var l101Noon = time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+
+// l101Load is the policy of state with the lab's inventory, node srx1 on platform.
+func l101Load(t *testing.T, state, platform string) *policy.Policy {
+	t.Helper()
+	raw, err := os.ReadFile("inventory-lab.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := l101Inventory(string(raw), "srx1", platform)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "inventory.yaml")
+	if err := os.WriteFile(path, []byte(strings.Replace(text, "key_ref: lab_key", "key_ref: k", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := admission.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := l101Policy(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := bundle.Parse([]byte(body), inv, policy.Env{})
+	if err != nil {
+		t.Fatalf("%s: %v", state, err)
+	}
+	return p
+}
+
+func l101ReplyOf(t *testing.T, p *policy.Policy, mail, node string) []string {
+	t.Helper()
+	for _, d := range p.Inventory().Devices {
+		if d.Name == node {
+			r, err := p.Resolve("user:"+mail, d, l101Noon)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.Blob.Attributes
+		}
+	}
+	t.Fatalf("no device %s", node)
+	return nil
+}
+
+// The harness writes the newer set's replies by hand on set 1.0.0. They must
+// be the ones the newer set renders, or the run measures something else, and
+// the Junos device that was not moved must keep what it had (plan cell B4).
+func TestL101HandWrittenRepliesAreTheNewerSets(t *testing.T) {
+	old, trial := l101Load(t, l101Old, l101Shipped), l101Load(t, l101TrialPolicy, l101Trial)
+	newer := l101Load(t, l101New, l101Shipped)
+	for _, mail := range []string{l101AdminMail, l101ROMail} {
+		if got, want := l101ReplyOf(t, trial, mail, "srx1"), l101ReplyOf(t, newer, mail, "srx1"); len(got) == 0 || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: by hand %q, the newer set %q", mail, got, want)
+		}
+		if got, want := l101ReplyOf(t, trial, mail, "vsrx1"), l101ReplyOf(t, old, mail, "vsrx1"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s on the device that stays: %q, was %q", mail, got, want)
+		}
+	}
+	if got := l101ReplyOf(t, old, l101AdminMail, "srx1"); !slices.Equal(got, []string{"local-user-name=" + l101Netops}) {
+		t.Errorf("admin starts with %q", got)
+	}
+	l101Load(t, l101Own, l101Homemade) // the trap loads, as it does for an operator
+}
+
+// Every step names a policy and device actions that exist, a Like that comes
+// before it, and either a prediction or none on purpose.
+func TestL101StepsAreWhole(t *testing.T) {
+	devs := []string{l101DevStart, l101DevSuper, l101DevClasses, l101DevNoStrict, l101DevExpire, l101DevConfirm1, l101DevWait,
+		l101DevRollback, l101DevNoRemote, l101DevStrict, l101DevNoNetops, l101DevNetops}
+	seen := map[string]bool{}
+	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
+		if seen[s.ID] {
+			t.Errorf("%s is there twice", s.ID)
+		}
+		if _, err := l101Policy(s.Policy); err != nil {
+			t.Errorf("%s: %v", s.ID, err)
+		}
+		for _, d := range s.Device {
+			if !slices.Contains(devs, d) {
+				t.Errorf("%s: no device action %q", s.ID, d)
+			}
+		}
+		n := 0
+		for _, has := range []bool{s.Like != "", s.Open, s.Admin != "" && s.RO != ""} {
+			if has {
+				n++
+			}
+		}
+		if n != 1 || s.Like != "" && !seen[s.Like] {
+			t.Errorf("%s: %d kinds of prediction, like %q", s.ID, n, s.Like)
+		}
+		if s.Platform == l101Trial && s.Policy != l101TrialPolicy || s.Platform == l101Homemade && s.Policy != l101Own {
+			t.Errorf("%s: platform %s under the policy %s", s.ID, s.Platform, s.Policy)
+		}
+		seen[s.ID] = true
+	}
+	// A trap starts from a device state of its own: the first action resets it, or the step continues the one before.
+	for _, s := range l101Traps {
+		if s.ID != "B3d" && s.ID != "T2s" && s.ID != "R2" && s.Device[0] != l101DevStart && s.Device[0] != l101DevSuper {
+			t.Errorf("%s does not start afresh", s.ID)
+		}
+	}
+}
+
+func TestL101Classes(t *testing.T) {
+	const export = "# juniper_junos: reference\nset system tacplus-options strict-authorization\n" +
+		"delete system login user remote\nset system login user remote class p49-remote\n"
+	got, err := l101Classes(export, true)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%q %v", got, err)
+	}
+	if got, err = l101Classes(export, false); err != nil || len(got) != 2 || strings.Contains(strings.Join(got, " "), "strict") {
+		t.Fatalf("without strict: %q %v", got, err)
+	}
+	for _, bad := range []string{"", "port49 platform export: no\n", strings.Replace(export, "strict", "lax", 1)} {
+		if got, err := l101Classes(bad, true); err == nil {
+			t.Errorf("%q gave %q", bad, got)
+		}
+	}
+}
+
+func TestL101Cells(t *testing.T) {
+	for _, c := range []struct {
+		probe     int
+		out, want string
+	}{
+		{0, "Hostname: srx1\r\nModel: vmx\r\nJunos: 23.4R2-S2.1\r\n", l101Ran},
+		{0, "                 ^\r\nunknown command.\r\n", l101Denied},
+		{0, "l101ro@srx1> ", l101NotObserved},
+		{1, "host-name srx1;\r\n", l101Ran},
+		{1, "show configuration system host-name | no-more\r\n   ^\r\npermission denied.\r\n", l101Denied},
+		{2, "Entering configuration mode\r\n\r\n[edit]\r\n", l101Ran},
+		{2, "^\r\nunknown command.\r\n", l101Denied},
+	} {
+		if got := l101Cell(c.out, l101Probes[c.probe].Runs); got != c.want {
+			t.Errorf("%s: %q reads %q, want %q", l101Probes[c.probe].Cmd, c.out, got, c.want)
+		}
+	}
+	class, perms := l101Authorization("Current user: 'l101ro' login: 'l101ro' class 'p49-remote'\r\nPermissions:\r\n" +
+		"    view        -- Can view current values and statistics\r\n    view-configuration-- Can view all\r\n" +
+		"    view-configuration -- Can view all configuration\r\n\r\nIndividual command authorization:\r\n    Allow regular expression: ^show( .*)?$\r\n")
+	if class != "p49-remote" || !slices.Equal(perms, []string{"view", "view-configuration"}) {
+		t.Errorf("class %q, permissions %q", class, perms)
+	}
+}
+
+func TestL101RightsAndVerdict(t *testing.T) {
+	open := func(cells ...string) l101Reading { return l101Reading{Opened: true, Cells: cells} }
+	for want, r := range map[string]l101Reading{
+		l101Refused: {}, l101All: open(l101Ran, l101Ran, l101Ran), l101View: open(l101Ran, l101Ran, l101Denied),
+		l101Nothing: open(l101Denied, l101Denied, l101Denied),
+		"`show version` ran, `show configuration system host-name` refused, `configure` not observed": open(l101Ran, l101Denied),
+	} {
+		if got := l101Rights(r); got != want {
+			t.Errorf("%+v reads %q, want %q", r, got, want)
+		}
+	}
+	got := map[string][2]string{"B0": {l101All, l101View}}
+	if a, r := l101Want(l101Step{Like: "B0"}, got); a != l101All || r != l101View {
+		t.Errorf("like B0: %q %q", a, r)
+	}
+	for _, c := range []struct{ want, got, says string }{
+		{l101All, l101All, "as expected"}, {l101All, l101Nothing, "**differs**, expected: " + l101All},
+		{"", l101All, "measured, no prediction"}, {l101View, "`configure` " + l101NotObserved, "not observed"},
+	} {
+		if v := l101Verdict(c.want, c.got); v != c.says {
+			t.Errorf("%q for %q: %q", c.got, c.want, v)
+		}
+	}
+}
+
+func TestL101RollbackAndInventory(t *testing.T) {
+	with, without := "class p49-remote {}", "class "+l101OldClass+" {}"
+	for want, shown := range map[int][]string{1: {without}, 2: {with, without}, 0: {with, "error: rollback file not found"}} {
+		if got := l101RollbackWithout(shown); got != want {
+			t.Errorf("%q: %d, want %d", shown, got, want)
+		}
+	}
+	if _, err := l101Inventory("devices: []", "srx1", l101Trial); err == nil {
+		t.Error("an inventory without the node")
+	}
+	for _, class := range []string{l101OldClass, "super-user"} {
+		if !slices.Contains(l101DeviceStart(class), "set system login user remote class "+class) {
+			t.Errorf("remote is not put in %s", class)
+		}
+	}
+}
+
+// The stack's policy loads in each state, and the Junos node's reply for
+// Oxidized is the one the cell names.
+func TestL101OxidizedPolicy(t *testing.T) {
+	slice, err := os.ReadFile("slice/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example, err := os.ReadFile("../../examples/oxidized/policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, _ := strings.Cut(string(example), "\nroles:\n")
+	roles, _, _ := strings.Cut(after, "\nsubjects:")
+	const who = "spiffe://port49.lab/host/oxidized-01"
+	stack := strings.Replace(string(slice), "roles:\n", "roles:\n"+roles+"\n", 1)
+	stack = strings.Replace(stack, "subjects:\n", "subjects:\n  - {name: svc_oxidized, identity: [\""+who+"\"], username: svc-oxidized, token_ttl: 900s}\n", 1)
+	stack = strings.Replace(stack, "grants:\n", "grants:\n  - {subject: svc_oxidized, scope: all_devices, roles: [config_backup], max_privilege: admin}\n", 1)
+	raw, err := os.ReadFile("inventory-lab.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trial := slices.Clone(l101TrialReply[l101RO])
+	trial[2] = l101OxAllow
+	for _, c := range []struct {
+		state, platform string
+		want            []string
+	}{{l101Old, l101Shipped, nil}, {l101New, l101Shipped, l101TrialReply[l101RO]}, {l101TrialPolicy, l101Trial, trial}} {
+		text, err := l101OxidizedPolicy(stack, c.state, "srx1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		inv, err := l101Inventory(string(raw), "srx1", c.platform)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "inventory.yaml")
+		if err := os.WriteFile(path, []byte(inv), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := admission.LoadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := bundle.Parse([]byte(text), loaded, policy.Env{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.state, err)
+		}
+		for _, d := range p.Inventory().Devices {
+			if d.Name != "srx1" {
+				continue
+			}
+			r, err := p.Resolve(who, d, l101Noon)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(r.Blob.Attributes, c.want) {
+				t.Errorf("%s: %q, want %q", c.state, r.Blob.Attributes, c.want)
+			}
+		}
+	}
+	if _, err := l101OxidizedPolicy("scopes: []", l101New, "srx1"); err == nil {
+		t.Error("a policy it can't edit")
+	}
+}
+
+func TestL101OxidizedModel(t *testing.T) {
+	const rb = "  cmd :all do |cfg|\n  cmd 'show version' do |cfg|\n    out << cmd('show virtual-chassis') { |cfg| comment cfg }\n" +
+		"  cmd 'show configuration | display omit'\n  cfg :ssh do\n    exec true # no shell\n  end\n" +
+		"    post_login 'set cli screen-length 0'\n    pre_logout 'exit'\n"
+	cmds, exec := l101ModelCommands(rb)
+	if !exec || !slices.Equal(cmds, []string{"show version", "show virtual-chassis", "show configuration | display omit", "set cli screen-length 0", "exit"}) {
+		t.Errorf("%q, exec %v", cmds, exec)
+	}
+	got, err := l101ModelNoMore(rb)
+	if err != nil || strings.Contains(got, "set cli") || strings.Count(got, " | no-more'") != 3 {
+		t.Errorf("%v\n%s", err, got)
+	}
+	if _, err := l101ModelNoMore("cmd 'show version'"); err == nil {
+		t.Error("a model with no set cli")
+	}
+}
+
+func TestL101BackupFault(t *testing.T) {
+	const whole = "# Model: vmx {\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        class a;\n    }\n}\nsnmp {\n    x;\n}\n"
+	for _, c := range []struct{ name, cfg, want string }{
+		{"whole", whole, ""},
+		{"cut off", whole[:strings.Index(whole, "snmp")-2], "2 blocks open and 1 close; no `snmp` block, which the first backup has"},
+		{"ends early", whole[:strings.Index(whole, "snmp")], "no `snmp` block, which the first backup has"},
+		{"pager", whole + "---(more)---\n", "a pager's ---(more)---"},
+		{"refused", "# unknown command.\n", "no host-name line; no `system` block, which the first backup has; no `snmp` block, which the first backup has"},
+	} {
+		if got := l101BackupFault(c.cfg, whole); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestL101Short(t *testing.T) {
+	for id, want := range map[string]bool{"B0": true, "W1": true, "T1": true, "B2c": false, "T1s": false, "R2": false} {
+		if l101Short(id) != want {
+			t.Errorf("%s: %v", id, !want)
+		}
+	}
+}

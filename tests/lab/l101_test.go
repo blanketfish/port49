@@ -1,0 +1,561 @@
+//go:build lab
+
+package lab
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/devicemock"
+	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/tests/lab/labcreds"
+)
+
+// l101Run is one image's run: the two people's agents, the break-glass session
+// every commit goes through, and the readings so far.
+type l101Run struct {
+	*qualEnv
+	dir, cfgPath, inv, export string
+	bg                        *cliConn
+	agents                    map[string]*l101Person
+	open                      map[string]*cliConn // the sessions held since B0
+	got                       map[string][2]string
+	rows, openRows, bgRows    []string
+	facts                     []string
+}
+
+type l101Person struct{ user, mail, sock, out string }
+
+// TestL101Move is L101 (#139): a Junos device moves from platform set 1.0.0 to the
+// newer set and back, l101Move's steps and then l101Traps'. Break-glass is
+// proved at every step with port49d stopped, which is when it is needed, and
+// the run stops where it fails. PORT49_LAB_L101_SHORT=1 runs the move and T1.
+func TestL101Move(t *testing.T) {
+	l101Start(t, func(r *l101Run) { r.run() })
+}
+
+// l101Start checks that the lab is free and runs fn on the one platform named.
+func l101Start(t *testing.T, fn func(*l101Run)) {
+	if os.Getenv("PORT49_LAB_L101") != "1" {
+		t.Skip("opt-in: make lab-l101 PLATFORM=vjunos (or vsrx, vjunos26), make lab-l101-oxidized PLATFORM=vjunos (or vsrx)")
+	}
+	sel, _, err := platformSelection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sel) != 1 || !strings.HasPrefix(sel[0].name, "juniper_") {
+		t.Fatalf("one Junos platform at a time: PORT49_LAB_PLATFORMS names %d", len(sel))
+	}
+	if err := labOccupyForRun(labLockPath, fmt.Sprintf("%s pid %d", t.Name(), os.Getpid())); err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
+	if err := labGuardAt(l66StopSentinel, "/", l66DiskFloorMB); err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
+	if out, err := exec.Command("docker", "ps", "--filter", "label=containerlab", "--format", "{{.Names}}").Output(); err != nil {
+		t.Fatalf("INVALID: docker ps: %v", err)
+	} else if s := strings.TrimSpace(string(out)); s != "" {
+		t.Fatalf("INVALID: a containerlab topology is already up (%s): the lab is single-occupant", strings.ReplaceAll(s, "\n", ", "))
+	}
+	p := sel[0]
+	t.Run(p.name, func(t *testing.T) {
+		// What the run measures is worth nothing if the hand-written replies are not the newer set's.
+		TestL101HandWrittenRepliesAreTheNewerSets(t)
+		fn(&l101Run{qualEnv: newQualEnv(t, labFor(t, p)), open: map[string]*cliConn{}, got: map[string][2]string{}})
+	})
+}
+
+// prepare writes the two people's certificates and the conformance config,
+// stops port49d, opens the break-glass session and gets the classes to load.
+// The caller defers what it returns.
+func (r *l101Run) prepare() (done func()) {
+	r.guard()
+	if err := testpki.WriteLabWith(filepath.Join(root, slicePKIDir), sliceEmail, []string{l101AdminMail, l101ROMail}, time.Now()); err != nil {
+		r.t.Fatal(err)
+	}
+	r.cfgPath = r.config()
+	var err error
+	if r.dir, err = labPrivateSub("port49d-qual-" + r.l.p.name + "-policy"); err != nil {
+		r.t.Fatal(err)
+	}
+	inv, err := os.ReadFile(filepath.Join(r.dir, "inventory.yaml"))
+	if err != nil {
+		r.t.Fatalf("INVALID: %v", err)
+	}
+	r.inv = string(inv)
+	r.agents = map[string]*l101Person{l101Admin: {user: l101Admin, mail: l101AdminMail}, l101RO: {user: l101RO, mail: l101ROMail}}
+	if err := r.l.stopDaemon(); err != nil {
+		r.t.Fatal(err)
+	}
+	if r.bg, err = r.l.junosCLI(breakglassUser, breakglassPassword); err != nil {
+		r.t.Fatalf("INVALID: no break-glass session before the first step: %v", err)
+	}
+	if _, err := r.bg.sendExpect("set cli screen-width 1000", 45*time.Second, junosOpPrompt); err != nil {
+		r.t.Fatalf("INVALID: %v", err)
+	}
+	r.exportClasses()
+	return func() {
+		r.stopAgents()
+		r.bg.Close()
+	}
+}
+
+func (r *l101Run) run() {
+	defer r.prepare()()
+	defer r.restoreDaemon()
+	stop := r.l.capture(r.t, r.entry())
+	stopped := false
+	end := func() {
+		if !stopped {
+			stopped = true
+			stop()
+		}
+	}
+	defer end()
+	r.start = r.l.mark()
+	short := os.Getenv("PORT49_LAB_L101_SHORT") == "1"
+	stoppedAt := ""
+	steps := append(slices.Clone(l101Move), l101Traps...)
+	for _, s := range steps {
+		if short && !l101Short(s.ID) {
+			continue
+		}
+		if why := r.step(s); why != "" {
+			stoppedAt = s.ID + ": " + why
+			r.t.Errorf("the run stopped at %s", stoppedAt)
+			break
+		}
+		if s.ID == l101Move[len(l101Move)-1].ID {
+			r.closeOpen()
+		}
+	}
+	r.closeOpen()
+	end()
+	r.l.captureNote = r.l.stoppedCaptureLine(r.t)
+	r.note(stoppedAt)
+}
+
+func (r *l101Run) entry() string { return "L101-" + r.slug }
+
+// exportClasses runs the command the page names, on the newer set's policy.
+func (r *l101Run) exportClasses() {
+	if err := r.state(l101New, l101Shipped); err != nil {
+		r.t.Fatalf("INVALID: %v", err)
+	}
+	out, err := exec.Command(filepath.Join(root, "bin", "port49"), "platform", "export", "--classes", "--config", r.cfgPath,
+		"--policy", filepath.Join(r.dir, "policy.yaml"), "--inventory", filepath.Join(r.dir, "inventory.yaml"), l101Shipped).Output()
+	if err != nil {
+		r.t.Fatalf("INVALID: port49 platform export --classes: %v", err)
+	}
+	r.export = string(out)
+	if _, err := l101Classes(r.export, true); err != nil {
+		r.t.Fatalf("INVALID: %v", err)
+	}
+}
+
+// state writes the policy and the inventory port49d starts on next.
+func (r *l101Run) state(policy, platform string) error {
+	text, err := l101Policy(policy)
+	if err != nil {
+		return err
+	}
+	inv, err := l101Inventory(r.inv, r.l.p.node, platform)
+	if err != nil {
+		return err
+	}
+	return errors.Join(r.l78Write(filepath.Join(r.dir, "policy.yaml"), text), r.l78Write(filepath.Join(r.dir, "inventory.yaml"), inv))
+}
+
+// step makes s's state and reads it. It returns why the run must stop, or "".
+// port49d is down while the device changes, so a commit's accounting waits in
+// the device and break-glass is proved as it is used.
+func (r *l101Run) step(s l101Step) string {
+	r.guard()
+	r.stopAgents()
+	if err := r.l.stopDaemon(); err != nil {
+		return "port49d did not stop: " + err.Error()
+	}
+	for _, d := range s.Device {
+		if err := r.device(d); err != nil {
+			return "the device did not take " + d + ": " + r.scrub(oneLine(err.Error()))
+		}
+	}
+	t0 := time.Now()
+	outs, err := r.l.loginWithin(breakglassUser, breakglassPassword, 60*time.Second, "show version")
+	said, ok := breakglassRan(r.l.p.name, outs, err, 1)
+	r.bgRows = append(r.bgRows, fmt.Sprintf("| %s | %s | %s |", s.ID, said, time.Since(t0).Round(100*time.Millisecond)))
+	if !ok {
+		return "break-glass failed with port49d stopped: " + said
+	}
+	if err := r.state(s.Policy, s.Platform); err != nil {
+		return err.Error()
+	}
+	cfg := r.cfgPath
+	if s.Warn {
+		if cfg, err = r.warnConfig(); err != nil {
+			return err.Error()
+		}
+	}
+	r.startDaemon(cfg)
+	for _, p := range r.agents {
+		if err := r.agentLogin(p); err != nil {
+			return err.Error()
+		}
+	}
+	if s.ID != "B0" && len(r.open) > 0 {
+		for _, user := range []string{l101Admin, l101RO} {
+			rd := r.read(r.open[user])
+			r.openRows = append(r.openRows, fmt.Sprintf("| %s | `%s` | %s | %s |", s.ID, user, l101Rights(rd), l101Shown(rd)))
+		}
+	}
+	wantAdmin, wantRO := l101Want(s, r.got)
+	var got [2]string
+	for i, w := range []struct{ user, want string }{{l101Admin, wantAdmin}, {l101RO, wantRO}} {
+		rd, reply := r.newLogin(w.user, s.ID == "B0")
+		got[i] = l101Rights(rd)
+		verdict := l101Verdict(w.want, got[i])
+		extra := l101Shown(rd)
+		if rd.Why != "" {
+			extra = rd.Why
+		}
+		if s.Warn {
+			extra += "; the warning was shown: " + yesNo(rd.Warned)
+		}
+		if s.Netconf {
+			extra += "; NETCONF: " + r.netconf(w.user)
+		}
+		r.rows = append(r.rows, fmt.Sprintf("| %s | %s | `%s` | %s | %s | %s | %s |", s.ID, s.What, w.user, got[i], verdict, extra, reply))
+	}
+	r.got[s.ID] = got
+	if s.ID == "B0" && got != [2]string{wantAdmin, wantRO} {
+		return "the start is not the one the plan needs, so no later step can be compared with it"
+	}
+	return ""
+}
+
+// warnConfig is the conformance config with the session time warning on.
+func (r *l101Run) warnConfig() (string, error) {
+	text, err := devicemock.MergeFragment([]byte(r.cfgText), []byte(l101WarnSession))
+	if err != nil {
+		return "", err
+	}
+	path := strings.TrimSuffix(r.cfgPath, ".yaml") + "-warn.yaml"
+	return path, os.WriteFile(path, text, 0o644)
+}
+
+func l101Shown(rd l101Reading) string {
+	if rd.Class == "" {
+		return "class not shown"
+	}
+	return fmt.Sprintf("template or class `%s`, permissions [%s]", rd.Class, strings.Join(rd.Permissions, " "))
+}
+
+// device does one action over the held break-glass session.
+func (r *l101Run) device(d string) error {
+	push := func(lines []string) error { _, err := junosConfigure(r.bg, lines...); return err }
+	switch d {
+	case l101DevStart:
+		return push(l101DeviceStart(l101OldClass))
+	case l101DevSuper:
+		return push(l101DeviceStart("super-user"))
+	case l101DevNoRemote:
+		return push([]string{"delete system login user remote"})
+	case l101DevStrict:
+		return push([]string{"set system tacplus-options strict-authorization"})
+	case l101DevNoNetops:
+		return push([]string{"delete system login user " + l101Netops})
+	case l101DevNetops:
+		return push([]string{"set system login user " + l101Netops + " class " + l101NetopsCls})
+	case l101DevNoStrict:
+		lines, err := l101Classes(r.export, false)
+		if err != nil {
+			return err
+		}
+		return push(lines)
+	case l101DevWait:
+		return r.waitOldClasses()
+	case l101DevRollback:
+		return r.rollback()
+	}
+	lines, err := l101Classes(r.export, true)
+	if err != nil {
+		return err
+	}
+	minutes := 1
+	if d == l101DevClasses {
+		minutes = 10
+	}
+	if err := r.commitConfirmed(lines, minutes); err != nil {
+		return err
+	}
+	switch d {
+	case l101DevClasses:
+		if err := push(nil); err != nil { // the confirming commit
+			return err
+		}
+		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, "delete ") }))
+	case l101DevExpire:
+		return r.waitOldClasses()
+	case l101DevConfirm1:
+		return nil
+	}
+	return fmt.Errorf("no device action %q", d)
+}
+
+func (r *l101Run) commitConfirmed(lines []string, minutes int) error {
+	if _, err := r.bg.sendExpect("configure", 60*time.Second, junosCfgPrompt); err != nil {
+		return err
+	}
+	for _, ln := range lines {
+		out, err := r.bg.sendExpect(ln, 60*time.Second, junosCfgPrompt)
+		if err != nil {
+			return err
+		}
+		if why := junosLineRefusal(ln, out); why != "" {
+			return fmt.Errorf("%q was refused: %s", ln, why)
+		}
+	}
+	out, err := r.bg.sendExpect(fmt.Sprintf("commit confirmed %d", minutes), 180*time.Second, "commit complete", "error:", "failed")
+	if err != nil {
+		return fmt.Errorf("commit confirmed: %w", err)
+	}
+	if !strings.Contains(out, "commit complete") {
+		return fmt.Errorf("commit confirmed did not complete: %s", oneLine(out))
+	}
+	_, err = r.bg.sendExpect("exit", 60*time.Second, junosOpPrompt)
+	return err
+}
+
+// waitOldClasses waits until the device has put back the configuration of
+// before `commit confirmed 1`: read from the device, never assumed by the clock.
+func (r *l101Run) waitOldClasses() error {
+	t0 := time.Now()
+	for time.Since(t0) < 4*time.Minute {
+		out, err := junosShow(r.bg, "show configuration system login user remote | display set | no-more")
+		if err != nil {
+			return err
+		}
+		if strings.Contains(out, "class "+l101OldClass) {
+			r.facts = append(r.facts, fmt.Sprintf("`commit confirmed 1` was undone by the device %s after the commit returned.",
+				time.Since(t0).Round(time.Second)))
+			return nil
+		}
+		time.Sleep(5 * time.Second)
+	}
+	return errors.New("the old classes did not come back within 4 minutes of commit confirmed 1")
+}
+
+// rollback finds the first rollback without the new class, says its number,
+// and commits it.
+func (r *l101Run) rollback() error {
+	var shown []string
+	for n := 1; n <= 5; n++ {
+		out, err := junosShow(r.bg, fmt.Sprintf("show system rollback %d | match \"class p49-\" | no-more", n))
+		if err != nil {
+			return err
+		}
+		shown = append(shown, out)
+	}
+	n := l101RollbackWithout(shown)
+	if n == 0 {
+		return errors.New("none of rollback 1 to 5 holds the old classes alone")
+	}
+	r.facts = append(r.facts, fmt.Sprintf("After `commit confirmed 10` and the confirming `commit`, the old classes are in `rollback %d`.", n))
+	_, err := junosConfigure(r.bg, fmt.Sprintf("rollback %d", n))
+	return err
+}
+
+func (r *l101Run) agentLogin(p *l101Person) error {
+	dir, err := os.MkdirTemp("", "p49l101")
+	if err != nil {
+		return err
+	}
+	r.t.Cleanup(func() { os.RemoveAll(dir) })
+	p.sock = filepath.Join(dir, "a", "agent.sock")
+	pki := filepath.Join(root, slicePKIDir)
+	cert, key := testpki.LabClientFiles(p.mail)
+	out, err := withAgent(exec.Command(filepath.Join(root, "bin", "port49"), "login", "--broker", sliceBrokerURL,
+		"--cert", filepath.Join(pki, cert), "--key", filepath.Join(pki, key), "--broker-ca", filepath.Join(pki, testpki.LabCA)), p.sock).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("port49 login as %s: %w", p.user, err)
+	}
+	p.out = string(out)
+	return nil
+}
+
+func (r *l101Run) stopAgents() {
+	for _, p := range r.agents {
+		if p.out != "" {
+			stopSliceAgent(r.t, p.out)
+			p.out = ""
+		}
+	}
+}
+
+// newLogin mints for user, logs in and reads the session, with the reply
+// port49d recorded. keep holds the session open as the one of B0.
+func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
+	off := r.l.mark()
+	r.sock = r.agents[user].sock
+	tok, mintErr := r.l78Mint()
+	if mintErr != "" {
+		return l101Reading{Why: "no token: " + mintErr}, "none"
+	}
+	c, err := r.l.sshCLI(user, tok)
+	if err == nil {
+		if _, err = c.expect(90*time.Second, junosOpPrompt); err != nil {
+			c.Close()
+		}
+	}
+	rd := l101Reading{Why: "no shell"}
+	if err != nil {
+		rd.Why = r.scrub(oneLine(err.Error()))
+	} else {
+		rd = r.read(c)
+		rd.Warned = strings.Contains(c.transcript(), "port49: session ends in")
+		if keep {
+			r.open[user] = c
+		} else {
+			c.Close()
+		}
+	}
+	recs := r.l.waitForRecords(off, 30*time.Second, func(rs []map[string]any) bool {
+		return len(recordsFor(qualEvents(rs, "authorize_session", nil), user)) > 0
+	})
+	reply := "no record"
+	for _, rec := range recordsFor(qualEvents(recs, "authorize_session", nil), user) {
+		reply = l101Reply(rec)
+	}
+	return rd, reply
+}
+
+// l101Reply is a session record's verdict, reason, and the names and bytes of
+// the attributes it sent.
+func l101Reply(rec map[string]any) string {
+	said := str(rec, "verdict") + " " + str(rec, "reason")
+	if msg := str(rec, "server_msg"); msg != "" {
+		said += fmt.Sprintf(", a message of %d bytes", len(msg))
+	}
+	reply, _ := rec["reply"].(map[string]any)
+	attrs, _ := reply["attributes"].([]any)
+	if len(attrs) == 0 {
+		return said + ", no attributes"
+	}
+	var names []string
+	total := 0
+	for _, a := range attrs {
+		s, _ := a.(string)
+		total += len(s)
+		name, _, _ := strings.Cut(s, "=")
+		names = append(names, name)
+	}
+	return fmt.Sprintf("%s, %s, %d bytes of attributes", said, strings.Join(names, " "), total)
+}
+
+// read types the probes into an open session. Paging is cut with no-more,
+// since the session may not be allowed `set cli`.
+func (r *l101Run) read(c *cliConn) l101Reading {
+	rd := l101Reading{Opened: true}
+	if out, err := c.sendExpect("show cli authorization | no-more", 45*time.Second, junosOpPrompt); err == nil {
+		rd.Class, rd.Permissions = l101Authorization(out)
+	}
+	for _, p := range l101Probes {
+		out, err := c.sendExpect(p.Cmd, 60*time.Second, junosOpPrompt, junosCfgPrompt)
+		if err != nil {
+			rd.Cells = append(rd.Cells, l101NotObserved)
+			continue
+		}
+		rd.Cells = append(rd.Cells, l101Cell(out, p.Runs))
+		if p.Cmd == "configure" && strings.Contains(out, junosCfgPrompt) {
+			c.sendExpect("exit", 60*time.Second, junosOpPrompt)
+		}
+	}
+	return rd
+}
+
+// netconf asks for the host name over NETCONF with a token of its own, which
+// the command denies do not reach (L12).
+func (r *l101Run) netconf(user string) string {
+	r.sock = r.agents[user].sock
+	tok, mintErr := r.l78Mint()
+	if mintErr != "" {
+		return "no token"
+	}
+	nc, _, err := r.l.netconfDial(user, tok)
+	if err != nil {
+		return "no session: " + r.scrub(oneLine(err.Error()))
+	}
+	defer nc.Close()
+	reply, err := nc.rpc(1, "<get-configuration><configuration><system><host-name/></system></configuration></get-configuration>")
+	switch {
+	case err != nil:
+		return "not observed: " + r.scrub(oneLine(err.Error()))
+	case strings.Contains(reply, "<host-name>"):
+		return "read the configuration"
+	case strings.Contains(reply, "rpc-error"):
+		return "refused"
+	}
+	return "answered without the host name"
+}
+
+func (r *l101Run) closeOpen() {
+	for _, c := range r.open {
+		c.Close()
+	}
+	r.open = map[string]*cliConn{}
+}
+
+func (r *l101Run) note(stoppedAt string) {
+	recs := r.l.recordsSince(r.start)
+	var lines []string
+	for _, user := range []string{l101Admin, l101RO} {
+		kept, err := qualRecords(recs, user, r.secrets)
+		if err != nil {
+			r.t.Fatalf("INVALID: %v", err)
+		}
+		for _, k := range kept {
+			b, _ := json.Marshal(k)
+			lines = append(lines, string(b))
+		}
+	}
+	files := map[string][]byte{"decisions.jsonl": []byte(strings.Join(lines, "\n") + "\n")}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Two people: `%s` has `**` at admin and, on set 1.0.0, `local-user-name=%s`; `%s` has `show **` at readonly and no "+
+		"attribute. \"everything\" is `show version`, `show configuration system host-name` and `configure` all run; \"view\" is "+
+		"the two shows alone; \"nothing\" is a login whose every command is refused.\n\n", l101Admin, l101Netops, l101RO)
+	fmt.Fprintf(&b, "**How the newer replies were made.** The policy stays on set 1.0.0, and the device has a platform of its own, "+
+		"`%s`, based on `%s`, whose attributes are written by hand. They are the ones set %s renders for the same people "+
+		"(`TestL101HandWrittenRepliesAreTheNewerSets`). The Junos device that was not moved keeps its replies, which is the same test's "+
+		"and not a measurement (B4).\n\n", l101Trial, l101Shipped, l101NewSet)
+	b.WriteString("New logins, each with a new token:\n\n| step | state | person | can do | against the plan | what the device showed | port49d's record |\n|---|---|---|---|---|---|---|\n")
+	b.WriteString(strings.Join(r.rows, "\n") + "\n")
+	b.WriteString("\nThe sessions opened at B0 and held through the move and back:\n\n| step | person | can do | what the device showed |\n|---|---|---|---|\n")
+	b.WriteString(strings.Join(r.openRows, "\n") + "\n")
+	b.WriteString("\nBreak-glass (local password), a new login with port49d stopped, after the device changed:\n\n| step | result | took |\n|---|---|---|\n")
+	b.WriteString(strings.Join(r.bgRows, "\n") + "\n\n")
+	for _, f := range r.facts {
+		b.WriteString("- " + f + "\n")
+	}
+	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory.\n" +
+		"- The classes are what `port49 platform export --classes` printed for the newer set, loaded line by line.\n")
+	if stoppedAt != "" {
+		fmt.Fprintf(&b, "\n**The run stopped: %s.**\n", stoppedAt)
+	}
+	fmt.Fprintf(&b, "\nEvidence: `tests/lab/evidence/%s-%s/decisions.jsonl` (whitelisted decision records).\n", r.entry(), r.l.p.name)
+	claim := "What people and break-glass can do on a Junos device while it moves from platform set 1.0.0 to " + l101NewSet +
+		" and back, in the right order and the wrong ones (spec §15 L101), on " + r.l.p.version + "."
+	secrets := append([]string{breakglassPassword, labcreds.Key}, r.secrets...)
+	dir := filepath.Join(root, "tests", "lab", "evidence", r.entry()+"-"+r.l.p.name)
+	if bad := qualWriteEvidence(dir, files, claim+"\n"+b.String(), secrets); len(bad) > 0 {
+		r.t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
+	}
+	r.l.result(r.t, r.entry(), claim, b.String())
+}
