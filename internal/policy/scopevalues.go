@@ -124,13 +124,24 @@ func (p *Policy) AbsentScopeValues(restricting bool) []Finding {
 // restriction is what a scope takes away where it selects a device.
 type restriction struct{ deny, factor bool }
 
-// restricts is s's. A role the scope attaches brings its own second factor. A
-// granted role's is lost with the grant, and nobody logs in without it.
+// restricts is s's. A role the scope attaches, or a grant on it holds, brings
+// its own second factor, as a granted role's deny does: every role that
+// reaches a device counts for a login there, so another grant may still give
+// the access without it. A workload is asked only with applies_to_machines.
 func (p *Policy) restricts(s *Scope) restriction {
 	l := restriction{deny: s.deliversDeny, factor: s.PerLoginMFA != nil}
-	for _, roles := range s.Attached {
-		for _, r := range roles {
-			l.factor = l.factor || p.roles[r].PerLoginMFA != nil
+	roles := func(domain string, names []string) {
+		for _, r := range names {
+			m := p.roles[r].PerLoginMFA
+			l.factor = l.factor || m != nil && (domain == DomainHumans || m.AppliesToMachines)
+		}
+	}
+	for domain, names := range s.Attached {
+		roles(domain, names)
+	}
+	for _, g := range p.grants {
+		if g.Scope == s.Name {
+			roles(p.subs[g.Subject].Domain, g.Roles)
 		}
 	}
 	return l

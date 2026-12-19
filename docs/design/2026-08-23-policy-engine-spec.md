@@ -6651,14 +6651,16 @@ Each is reported by `port49 policy test` and does not fail it: the answer is a r
 not a wrong policy.
 
 **A scope value no device has.** A misspelled site in a scope lifts the deny the scope delivers, or the
-second factor it asks for (`per_login_mfa`, its own or an attached role's), and the policy loads.
-`port49 policy test` reports it as `scope_value_absent`: one line for each scope and attribute, naming each value in the scope's match, or the `re:` pattern, that no device in the inventory
-has, and up to ten of the values devices have, the nearest spellings first. A scope that matches devices by
-its other values is reported too, and the line says when a deny or a second factor does not apply. A missing
-device name is `pin_absent`, with the three nearest names. A comparison such as `lt` is not checked, because
-a patched fleet meets none, and an inventory with no devices reports nothing. Neither code fails the
-test: a site may be written down before its devices arrive, and a sync may be holding devices back, so the
-line speaks of this inventory and asks for the spelling, never for the scope's removal.
+second factor it asks for (`per_login_mfa`: its own, or that of a role it attaches or a grant on it
+holds), and the policy loads. `port49 policy test` reports it as `scope_value_absent`: one line for each
+scope and attribute, naming each value in the scope's match, or the `re:` pattern, that no device in the
+inventory has, and up to ten of the values devices have, the nearest spellings first. A scope that
+matches devices by its other values is reported too, and the line says when a deny or a second factor
+does not apply. A missing device name is `pin_absent`, with the three nearest names. A comparison such
+as `lt` is not checked, because a patched fleet meets none, and an inventory with no devices reports
+nothing. Neither code fails the test: a site may be written down before its devices arrive, and a sync
+may be holding devices back, so the line speaks of this inventory and asks for the spelling, never for
+the scope's removal.
 
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one

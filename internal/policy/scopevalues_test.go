@@ -169,3 +169,64 @@ func TestTheValuesDevicesHaveAreCapped(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Every role that reaches a device counts for a login there. So a grant that
+// brings the second factor on a misspelled scope loses it, while another grant
+// still gives the access. A workload is asked only with applies_to_machines.
+func TestASecondFactorIsLostWithTheRoleThatBringsIt(t *testing.T) {
+	const body = `
+scopes:
+  - {name: all_devices, match: {}}
+  - {name: d, match: {site: SITE}, on_missing: exclude, attached_roles: ATTACHED}
+roles:
+  - {name: look, privilege: readonly, permit: [show **]}
+  - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
+  - {name: touch_all, per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+subjects:
+  - {name: person, identity: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: backup, identity: "app:backup", username: svc-backup, token_ttl: 60s}
+grants:
+  - {subject: person, scope: all_devices, roles: [look]}
+  - {subject: backup, scope: all_devices, roles: [look]}
+`
+	for _, tc := range []struct {
+		name, attached, grant string
+		lost                  bool
+	}{
+		{"granted to a person", "{}", "{subject: person, scope: d, roles: [touch]}", true},
+		{"granted to a workload that isn't asked", "{}", "{subject: backup, scope: d, roles: [touch]}", false},
+		{"granted to a workload that is", "{}", "{subject: backup, scope: d, roles: [touch_all]}", true},
+		{"granted elsewhere", "{}", "{subject: person, scope: all_devices, roles: [touch]}", false},
+		{"attached for people", "{humans: [touch]}", "", true},
+		{"attached for workloads that aren't asked", "{machines: [touch]}", "", false},
+		{"attached for workloads that are", "{machines: [touch_all]}", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text := strings.NewReplacer("ATTACHED", tc.attached, "SITE", "campsu").Replace(body)
+			if tc.grant != "" {
+				text += "  - " + tc.grant + "\n"
+			}
+			p := mustParse(t, text)
+			got := p.AbsentScopeValues(true)
+			if lost := len(got) == 1 && strings.Contains(got[0].Message, "asks for a second factor at each login"); lost != tc.lost ||
+				!lost && len(got) != 0 {
+				t.Errorf("lost %v, want %v: %q", lost, tc.lost, got)
+			}
+		})
+	}
+	// What the line is about: the same grant, spelled right and not.
+	asked := func(site string) bool {
+		p := mustParse(t, strings.NewReplacer("ATTACHED", "{}", "SITE", site).Replace(body)+
+			"  - {subject: person, scope: d, roles: [touch]}\n")
+		sub, _ := p.Subject("person")
+		c := p.compose(sub, deviceNamed(t, "xe-01"), noon)
+		req, err := p.mfaFor(c)
+		if err != nil || len(c.grants) == 0 {
+			t.Fatalf("%s: %d grants, %v", site, len(c.grants), err)
+		}
+		return len(req.Levels) > 0
+	}
+	if !asked("campus") || asked("campsu") {
+		t.Errorf("asked with campus %v, with campsu %v; want true and false", asked("campus"), asked("campsu"))
+	}
+}
