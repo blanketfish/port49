@@ -3874,6 +3874,8 @@ set, the key check, the reports, the shadowed-deny report, one line per test and
 <div class="highlight"><pre><span></span><code>platform_set: 1.3.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 report: group_subject: subject "netops" is a group: subject: it mints only with broker.directory configured, through which the broker matches a person to the group; explain and policy tests evaluate it by name
+report: scope_value_absent: scope "dc_fabric" matches role "spine", and no device in this inventory has it. Check the spelling. Values that devices have: leaf.
+report: scope_value_absent: scope "dc_fabric" matches site "dc2", and no device in this inventory has it. Check the spelling. Values that devices have: dc1.
 PASS netops on leaf1: "show version" -&gt; permit permit_dominates
 PASS netops on leaf1: "configure terminal" -&gt; deny no_rule_matched
 2 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
@@ -3882,7 +3884,8 @@ PASS netops on leaf1: "configure terminal" -&gt; deny no_rule_matched
 exercises it, a device is quarantined (now or at a later grant expiry), a composition gets a projection's refusing
 reply, admission refuses a device, or a key is wrong: no <code>keys:</code> block, a <code>key_ref</code> the block does not define, or a
 <code>secret_ref</code> outside <code>key_secret_refs</code>. <code>--config</code> checks against your port49d.yaml's <code>key_secret_refs</code>. Lines that begin
-<code>report:</code> are lint findings, which are review questions and not failures.</p>
+<code>report:</code> are lint findings, which are review questions and not failures. Here two of them say that no device is in <code>dc2</code>
+and none is a <code>spine</code>: <a href="../policy-rules/#a-value-no-device-has">a value no device has</a>.</p>
 <h2 id="port49-policy-diff">port49 policy diff<a class="headerlink" href="#port49-policy-diff" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w"> </span>--old<span class="w"> </span>main-policy.yaml<span class="w"> </span>--new<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>

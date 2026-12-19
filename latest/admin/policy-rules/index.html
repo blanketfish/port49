@@ -2157,6 +2157,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-value-no-device-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A value no device has
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#on_missing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3771,6 +3782,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-value-no-device-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A value no device has
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#on_missing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3852,6 +3874,23 @@ case-sensitive deny could be walked past by changing the case of what is typed. 
 <code>match: {name: core-sw01}</code> pins one.</p>
 <p>A version key takes a comparison, such as <code>os_version: {lt: "4.31.2F"}</code>. The comparison orders vendor version strings
 token by token, not as semver.</p>
+<h3 id="a-value-no-device-has">A value no device has<a class="headerlink" href="#a-value-no-device-has" title="Permanent link">&para;</a></h3>
+<p>A misspelled value selects nothing. In a scope that gives access you notice, because nobody gets in. In a scope that
+delivers a deny or asks for a second factor, nobody notices: the command is allowed, or people log in without the second
+factor. So <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> compares each scope with the inventory:</p>
+<div class="highlight"><pre><span></span><code>report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. Check the spelling. Values that devices have: amsterdam, dublin.
+</code></pre></div>
+<ol>
+<li>Compare the value with the list at the end of the line. It names up to ten, the nearest spellings first.</li>
+<li>If the value is misspelled, correct it in the policy.</li>
+<li>If it is right, look at the devices in your source of truth. The site may have no devices yet, or the last
+   sync <a href="../inventory/#left-out-devices">left out</a> or held back a device that has the value. The line goes away when the
+   inventory has the device.</li>
+</ol>
+<p>The report does not fail the run. <a href="../../reference/commands/#port49d-check-config"><code>port49d check-config</code></a> and <a href="../../reference/commands/#port49-broker-check-config"><code>port49-broker check-config</code></a> print the same line as a
+warning, for scopes that deliver a deny or ask for a second factor. A start and a reload do not print it.</p>
+<p>Each value in a list is compared, and so is an <code>re:</code> pattern. A comparison such as <code>lt</code> is not. A device name that is not
+in the inventory is reported in the same places as <code>pin_absent</code>, with the three nearest names.</p>
 <h3 id="on_missing"><code>on_missing</code><a class="headerlink" href="#on_missing" title="Permanent link">&para;</a></h3>
 <p>Sometimes the inventory cannot describe a device: the sync dropped its <code>os_version</code>, or its version string cannot be
 ordered. The device then has no value for a match key, and <code>on_missing</code> says which way it goes: <code>include</code> puts it in the
