@@ -797,3 +797,49 @@ func TestL100AccountingFactSaysOnlyWhatWasSeen(t *testing.T) {
 		t.Errorf("%s", o)
 	}
 }
+
+// `boot nxos` that is not answered (the switch is still verifying the image) leaves the cell NOT MEASURED, and the note says so.
+func TestL100NXBootNotAnsweredMeansNotMeasured(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.bootSilent = true
+	old := l100BootWait
+	l100BootWait = 800 * time.Millisecond
+	t.Cleanup(func() { l100BootWait = old })
+	c, o := v.begin("X", true, true)
+	if c != nil {
+		c.Close()
+		t.Fatal("the cell went on")
+	}
+	if o.Missing != "boot_variable_not_answered" {
+		t.Errorf("Missing = %q", o.Missing)
+	}
+	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "NOT MEASURED") || !strings.Contains(got, "was not answered") {
+		t.Errorf("%s", got)
+	}
+}
+
+// A switch that did not come back is looked at on the serial console after a line ending: `loader >` is named; otherwise the last
+// line's shape; a console that shows nothing says so.
+func TestL100NXSerialLook(t *testing.T) {
+	old := l100SerialWait
+	l100SerialWait = 50 * time.Millisecond
+	t.Cleanup(func() { l100SerialWait = old })
+	for _, tc := range []struct{ shows, want string }{
+		{"\r\nloader > ", "at the boot loader, `loader >`"},
+		{"Booting nxos\r\nChecking image\r\n", "the serial console's last line: Checking image"},
+		{"", "showed nothing"},
+	} {
+		v := nxosEnv()
+		l := &lab{p: platform{name: "cisco_nxos"}}
+		out := &syncBuf{}
+		_, _ = out.Write([]byte(tc.shows))
+		pr, pw := io.Pipe()
+		go func() { _, _ = io.Copy(io.Discard, pr) }()
+		l.simConsole = func() (*cliConn, error) { return &cliConn{out: out, in: pw, close: func() { _ = pw.Close() }}, nil }
+		v.l = l
+		l100 := &l100Env{l98Env: v, fam: "nxos"}
+		if got := l100.nxSerialLook(); !strings.Contains(got, tc.want) {
+			t.Errorf("shows %q: %q", tc.shows, got)
+		}
+	}
+}

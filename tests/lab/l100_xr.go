@@ -509,7 +509,10 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 		v.l100UptimeOnce(c, o)
 	}
 	if v.fam == "nxos" {
-		v.nxBoot(c, o)
+		if !v.nxBoot(c, o) {
+			c.Close()
+			return skip("boot_variable_not_answered")
+		}
 	}
 	return c, o
 }

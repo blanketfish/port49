@@ -45,6 +45,7 @@ type fakeXR struct {
 	ask            string
 	startup        []string
 	bootVar        string // NX-OS: the boot variable set with `boot nxos`; with none a reload leaves the switch at the loader
+	bootSilent     bool   // NX-OS: `boot nxos` is never answered
 	noImageLine    bool   // NX-OS: `show version` has no image file line
 	nxConsoleAddr  string // NX-OS: the rem_addr a console record carries
 	pager          bool   // NX-OS console sessions page their output until `terminal length 0`
@@ -742,6 +743,8 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 		}
 		s.mode = "exec"
 		s.reply()
+	case strings.HasPrefix(t, "boot nxos ") && r.bootSilent:
+		// the switch is still verifying the image: no answer, no prompt
 	case strings.HasPrefix(t, "boot nxos "):
 		r.bootVar = strings.TrimPrefix(t, "boot nxos ")
 		s.reply()

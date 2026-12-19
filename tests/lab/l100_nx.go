@@ -876,10 +876,13 @@ func l100NXImageName(text string) string {
 	return l100NXBinRE.FindString(text)
 }
 
+// l100BootWait is how long `boot nxos` is given to answer (the switch verifies the image first).
+var l100BootWait = 5 * time.Minute
+
 // nxBoot is the lab's own preparation, made by break-glass before the paste: the vrnetlab image starts its first boot with no boot
 // variable, and a switch with none stops at the boot loader after a `reload`. It sets `boot nxos bootflash:/<image>`, reads
 // `show boot` back, and records the result. It is not part of the file under test and is not counted in its lines.
-func (v *l100Env) nxBoot(c *cliConn, o *l100Obs) {
+func (v *l100Env) nxBoot(c *cliConn, o *l100Obs) (answered bool) {
 	v.bootOK = false
 	note := func(s string) {
 		o.Facts = append(o.Facts, "lab preparation: "+s)
@@ -896,22 +899,28 @@ func (v *l100Env) nxBoot(c *cliConn, o *l100Obs) {
 	}
 	if name == "" {
 		note("the image's file name could not be read from `show version` or `dir bootflash:`: no boot variable was set, and no reload is made")
-		return
+		return true
 	}
 	path := "bootflash:/" + name
 	if !v.l100NXEnterConfig(c) {
 		note("no configuration mode to set the boot variable in: no reload is made")
-		return
+		return true
 	}
-	v.say(c, o, "lab preparation: the boot variable", "boot nxos "+path, 60*time.Second)
+	// The switch verifies the image before it answers, which can take minutes; with no answer the cell is not measured, because the
+	// first lines of the file would be typed into a session that is still busy.
+	if st := v.say(c, o, "lab preparation: the boot variable", "boot nxos "+path, l100BootWait); !st.Answered {
+		note("`boot nxos` was not answered within " + l100BootWait.String() + ": the cell is NOT MEASURED")
+		return false
+	}
 	v.xrEnd(c, o)
 	boot := v.say(c, o, "lab preparation: show boot", "show boot", 60*time.Second)
 	if !strings.Contains(boot.Said, name) {
 		note("`show boot` does not show " + name + " after `boot nxos`: no reload is made")
-		return
+		return true
 	}
 	v.bootOK = true
 	note("`show boot` shows " + name)
+	return true
 }
 
 // nxSerialLook is what the serial console shows when the switch did not come back: whether it stands at the boot loader, and
@@ -922,7 +931,10 @@ func (v *l100Env) nxSerialLook() string {
 		return " (the serial console could not be opened: " + l100MaskPool(v.n.mask(v.x.say(err.Error()))) + ")"
 	}
 	defer c.Close()
-	time.Sleep(3 * time.Second)
+	if c.in != nil {
+		_, _ = c.in.Write([]byte("\r\n")) // a console shows its prompt only when asked
+	}
+	time.Sleep(l100SerialWait)
 	text := l96Clean(c.transcript())
 	if strings.Contains(text, "loader >") {
 		return " (the serial console shows the switch at the boot loader, `loader >`)"
@@ -938,3 +950,6 @@ func (v *l100Env) nxSerialLook() string {
 	}
 	return " (the serial console's last line: " + v.n.mask(l100Redact(last)) + ")"
 }
+
+// l100SerialWait is how long the serial console is read after the line ending.
+var l100SerialWait = 3 * time.Second
