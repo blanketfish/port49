@@ -235,9 +235,23 @@ If that takes too long, use the first of these that your platform allows. They a
    with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
    limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
-3. **Stop every port49d in that device's server list**, and log in with break-glass.
+3. **Stop every port49d in that device's server list**, and log in with break-glass. On each port49d host:
 
-Then do what you came for, and put things back: start port49d, or put the device back in the inventory. After
+    === "systemd"
+
+        ```sh
+        sudo systemctl stop port49d
+        ```
+
+    === "Containers"
+
+        ```sh
+        docker compose stop port49d
+        ```
+
+Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`, or
+`docker compose start port49d`), or put the device back in the inventory and lower the 10% limit again if you
+raised it. After
 port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
 ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.
 
