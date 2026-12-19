@@ -525,3 +525,16 @@ func TestL100ConsoleExitRecordsAreShownAndERRORWordsKept(t *testing.T) {
 		t.Errorf("the router's own words were dropped: %q", got)
 	}
 }
+
+// When the router sends the exec request after a wrong password as well, the three SSH tries say that the request does not show the
+// password was accepted, and never "proved".
+func TestL100SSHOnERRORDoesNotProveWhatAWrongPasswordAlsoDoes(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	r.wrongSendsExec = true
+	v.cellB()
+	got := strings.Join(v.cell100("B").Facts, "; ")
+	if !strings.Contains(got, "the exec request does not show that the password was accepted") || strings.Contains(got, "proved: the router sent the exec request only after the right password") {
+		t.Errorf("%s", got)
+	}
+}
