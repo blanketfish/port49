@@ -13878,8 +13878,9 @@ than a platform family, except where the row's own *Unmeasured* paragraph says o
   platform is locked out of their own device during a broker outage. This lab's own
   `configs/iosxe-startup.cfg` carries a separate `aaa authentication login CONSOLE local` list
   pinned to `line con 0` for exactly that reason — IOS-XE runs the console through the same
-  `default` list as every vty, where NX-OS keeps a console list of its own that defaults to
-  `local`.
+  `default` list as every vty. (NX-OS was thought to keep a console list of its own that defaults to
+  `local`; L100 measured on 10.6(2)F that with none configured the console follows the `default` list too, and
+  break-glass is refused there while port49d is healthy.)
 
   **A dead-server effect this row had not seen before, and it is the `deadtime` clause knocking.**
   On IOS-XE the FAIL cell's first run measured nothing: the login succeeded in **20ms** with no

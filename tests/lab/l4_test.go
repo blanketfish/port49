@@ -428,7 +428,7 @@ func l4IOSXE(t *testing.T, l *lab) {
 			"at all**.\n\n" +
 			"Setting that list on IOS-XE costs something no other platform here charges, and it is why " +
 			"`configs/iosxe-startup.cfg` carries an `aaa authentication login CONSOLE local` list pinned to " +
-			"`line con 0`. NX-OS keeps a console method list of its own that defaults to `local`; IOS-XE runs " +
+			"`line con 0`. Whether NX-OS keeps a console method list of its own is not shown here (L100 measured on 10.6(2)F that the console follows the default list); IOS-XE runs " +
 			"the console through the same `default` list as every vty, so `group port49` with the daemon " +
 			"stopped would shut out SSH and the console together and the restore below could not happen at " +
 			"all. The named list changes nothing this test measures -- every login here is over SSH, on a vty " +

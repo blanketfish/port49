@@ -163,6 +163,10 @@ each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 ### Cisco NX-OS
 
+Paste the file in its order: `aaa accounting` before `aaa authorization config-commands`, because after that line port49 decides every configuration line and refuses an accounting line that follows (L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, plain TCP; the TLS paste was not measured). After the paste, `show running-config | include "aaa accounting"` must show the line. `end` is refused for break-glass afterwards: expected. Save as a port49 user with `copy running-config startup-config`.
+
+The file sets no list for the console, so the console follows the default login list: with port49d healthy, break-glass is refused there too (10.6(2)F, L100). On an ERROR or with port49d stopped, the console logs in.
+
 No `deadtime`: with one configured the device does not ask a server again until its minute has passed after the server returns, measured at 50 to 67 s (`L4-error-cisco_nxos.md`, section d).
 
 | What | Measured | Note |

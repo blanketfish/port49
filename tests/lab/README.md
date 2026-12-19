@@ -183,8 +183,9 @@ line con 0
 
 They are there because of what L4 does. Its second cell sets `aaa authentication login default
 group port49` — a method list with no `local` method — and measures a login against it with
-port49d stopped. NX-OS survives that because it keeps a separate `aaa authentication login
-console` list which defaults to `local`; Junos survives it because the console is a root shell.
+port49d stopped. NX-OS 10.6(2)F does not keep a console list of its own: with none configured the console follows the
+`default` list (L100), so the claim that it survives this because of one is wrong, and what the restore used is not
+measured; Junos survives it because the console is a root shell.
 IOS-XE runs `line con 0` through the same `default` list as every vty, so without the named
 list above, that cell would lock out SSH and the console at the same moment and the device
 could not be put back without a redeploy.
