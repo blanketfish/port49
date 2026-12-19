@@ -87,7 +87,8 @@ These three answer most first questions.
 |---|---|---|
 | `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused and use their local login. | Start port49d. Use break-glass meanwhile. |
 | `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
-| Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. |
+| Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. If that takes long and nobody holds a token, see [Nobody can get a token](#nobody-can-get-a-token). |
+| `port49 token` fails because the identity provider or the directory is down, so nobody can sign in | No new token can be minted. Held tokens still work. | Restore the provider or the directory. If that takes long and nobody holds a token, see [Nobody can get a token](#nobody-can-get-a-token). |
 | `port49_redemption_restore_unjudged` is firing | port49d cannot read `meta/witness` after a restore, so it refuses every token login until a read answers. | See [the session store was restored](#the-session-store-was-restored-from-a-snapshot). |
 
 The [failure matrix](failure-matrix.md#at-3am) says what each device does in each case.
@@ -152,16 +153,30 @@ The person's answer does not carry these two fields. They see only that port49 c
 
 ### Device break-glass does not work {#break-glass-does-not-work}
 
-**You see:** a device refuses a local account while port49 is failing. This is the device's own
+**You see:** a device refuses a local account. This is the device's own
 [break-glass](../../concepts/index.md#glossary) login. The offline revoke is a different thing, in
 [Revoking access](../../admin/revocation.md).
 
+**The commonest case is a healthy port49d.** It answers a password it does not know with `FAIL`, and most
+platforms treat that as final. Break-glass is refused there until port49d stops listening or the device is out of
+the inventory. First see which case you are in.
+
 **Check:**
 
-1. Run `curl <port49d-host>:9049/readyz`. If it says `waiting for the store`, port49d is answering `ERROR`.
-2. Find the device's platform in the table below.
+1. Run `curl <port49d-host>:9049/readyz`. If it answers 200, port49d is healthy: go to the first table. If it says
+   `waiting for the store`, port49d is answering `ERROR`: go to the second.
+2. Find the device's platform in the table.
 
-**Cause and fix:**
+**Port49d is healthy:**
+
+| Platform | What it does | To reach break-glass |
+|---|---|---|
+| IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On IOS XE and EOS the console takes break-glass once the file's console lines are in ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | Stop every port49d in its server list. |
+| SR Linux | With `exit-on-reject true` it is refused while port49 is up ([L76](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). | [Stop every port49d in its server list](#no-token-way-in). |
+| Junos | Not measured here. | Test it on your release before you need it. |
+
+**Port49d answers `ERROR`, or just came back or failed over:**
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
@@ -194,6 +209,32 @@ how to stop every port49d in its server list. Test break-glass on each platform 
       window after port49d returns from a stop.
     - Every cell is in
       [`deploy/device-aaa/README.md`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md).
+
+### Nobody can get a token {#nobody-can-get-a-token}
+
+**You see:** the broker, the directory or the identity provider is down, and nobody holds a valid token. port49d is
+healthy. A typed break-glass password is no token, so port49d answers `FAIL`, and the device refuses the local
+account too (see the table above for your platform).
+
+**Fix first:** bring the broker, the directory or the provider back. Held tokens keep working meanwhile.
+
+#### To get in with break-glass {#no-token-way-in}
+
+If that takes too long:
+
+1. Stop every port49d in that device's server list, and log in with break-glass. Or take the device out of the
+   inventory on every port49d it uses, wait for `inventory reloaded` in their logs, and log in after 1 minute
+   over TCP or 2 minutes over TLS ([measured on IOS XE and EOS](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md); NX-OS, XR, SR Linux and Junos not measured). If the inventory is synced from NetBox or Nautobot, change it there.
+2. Do what you came for.
+3. Start the port49d again, or put the device back.
+
+**What it costs:** while port49d is stopped for that device, people with a valid token cannot log in on it either, and commands in open
+sessions are decided as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide
+them locally, so a command port49 would deny is then allowed ([L41](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md)). Taking one device out of the inventory
+costs only that device.
+
+**Don't:** stop every port49d of the fleet to reach one device. Use the inventory way unless the device is the
+only one in it.
 
 ### A session ended early {#my-session-ended-early}
 
