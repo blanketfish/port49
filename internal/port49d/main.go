@@ -663,6 +663,11 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
 	}
+	// A deny that the policy's platform set does not send to Junos does
+	// nothing there (spec §12); say which role's.
+	for _, f := range pol.DeniesNotSent(now) {
+		add(fault, "policy: %s", f.Message)
+	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
 	}
