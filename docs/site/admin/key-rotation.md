@@ -265,13 +265,18 @@ The order cannot change:
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
-    Add it to the Secret. This changes nothing else in the Secret:
+    Add it to the Secret. This changes nothing else in the Secret. If `kubectl apply` or another tool writes the Secret, add
+    the file there instead, or that tool takes it out again.
 
     ```sh
     kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
       --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
       | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
+    kubectl -n port49 describe secret port49-encryption
     ```
+
+    Both `encryption.key` and `encryption-e2` must be listed, with 32 bytes each. If not, don't upgrade: the pods don't start
+    while their config names a file that isn't there.
 
     Save `~/port49-secrets` again, and delete it here. Then upgrade, and wait for the pods:
 
@@ -328,8 +333,8 @@ The order cannot change:
     ```
 
     `describe` lists the names and sizes of the files, never their contents. `encryption.key` must be gone and
-    `encryption-e2` must be there. The pods don't start while their config names a file that isn't there. So don't roll back
-    to an earlier Helm revision after this, or put the old file back first.
+    `encryption-e2` must be there. Don't roll back to an earlier Helm revision after this, or put the old file back first:
+    that revision names it.
 
     If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
     old key back. Keep your saved copy of the old key:
