@@ -4212,9 +4212,14 @@
 </thead>
 <tbody>
 <tr>
-<td>IOS XE, Junos with <code>authentication-order tacplus</code> alone, IOS XR</td>
+<td>IOS XE, Junos with <code>authentication-order tacplus</code> alone</td>
 <td>An <code>ERROR</code> from port49d is final: the device refuses the local account.</td>
 <td>Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener.</td>
+</tr>
+<tr>
+<td>IOS XR</td>
+<td>It refuses break-glass over SSH and <a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">on its console</a> until port49d stops listening, whether port49d is healthy or answers <code>ERROR</code>.</td>
+<td>Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds.</td>
 </tr>
 <tr>
 <td>IOS XE, IOS XR, just after port49d came back or failed over</td>
@@ -4233,7 +4238,9 @@
 <p>While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
 only break-glass accounts local on XR.</p>
 </div>
-<p>Keep a console or second path for IOS XE and IOS XR, and test break-glass on each platform before you need it.</p>
+<p>Keep a console or second path for IOS XE. On IOS XR the console
+<a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">refuses break-glass too</a> while port49d answers, so know
+how to stop every port49d in its server list. Test break-glass on each platform before you need it.</p>
 <p><strong>Don't:</strong></p>
 <ul>
 <li>Try to shorten the window with <code>deadtime</code> on IOS XE. It does not accept the command.</li>
@@ -4242,7 +4249,7 @@ only break-glass accounts local on XR.</p>
 <details class="info">
 <summary>Measured windows and sources</summary>
 <ul>
-<li>IOS XR over plain TCP: an authentication <code>ERROR</code> is final, and break-glass is refused until port49d stops
+<li>IOS XR over plain TCP: after an <code>ERROR</code>, break-glass over SSH is refused until port49d stops
   listening (<a href="../../reference/lab-register/#l93">L93</a>, closed).</li>
 <li>IOS XE: 30 to 39 seconds over TCP
   (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">note</a>), and about

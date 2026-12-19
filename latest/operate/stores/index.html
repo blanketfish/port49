@@ -1291,6 +1291,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49d-stays-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d stays open although a store has trouble
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3855,6 +3866,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49d-stays-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d stays open although a store has trouble
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4118,9 +4140,12 @@ through a store outage.</p>
 on the broker's <code>/readyz</code>, because the broker's <code>/readyz</code> never shows a store outage.</p>
 <div class="admonition warning">
 <p class="admonition-title">Some devices refuse break-glass in the first seconds</p>
-<p>Before port49d closes its listeners, it answers <code>ERROR</code>. IOS XE, IOS XR and Junos with <code>authentication-order tacplus</code> alone treat that as final and
-refuse the local account until the listener closes (<a href="../../reference/lab-register/#l93">L93</a>). Keep a
-console way in. See <a href="../tls/#ios-xe-and-a-down-store">IOS XE and a down store</a>.</p>
+<p>Before port49d closes its listeners, it answers <code>ERROR</code>. IOS XE and Junos with <code>authentication-order tacplus</code> alone treat that as final and
+refuse the local account until the listener closes. Keep a console way in. See
+<a href="../tls/#ios-xe-and-a-down-store">IOS XE and a down store</a>.</p>
+<p>IOS XR refuses break-glass too, over SSH (<a href="../../reference/lab-register/#l93">L93</a>) and
+<a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">on its console</a>, until port49d stops listening.
+The console is no way in there: wait, or stop port49d.</p>
 </div>
 <details class="info">
 <summary>When port49d stops asking the store</summary>
@@ -4161,6 +4186,42 @@ refuses those requests at once, and tries one again after a pause. It does this 
   unhealthy.</li>
 </ul>
 </details>
+<h3 id="port49d-stays-open">When port49d stays open although a store has trouble<a class="headerlink" href="#port49d-stays-open" title="Permanent link">&para;</a></h3>
+<p>At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command requests keep
+failing for 15 seconds. In the cases below it goes on answering, so a device that refuses break-glass while port49d
+answers goes on refusing it. To use break-glass there, stop every port49d in that device's server list. Until you start
+them again, nobody can log in with a token on any device that uses them.</p>
+<table>
+<thead>
+<tr>
+<th>What is wrong</th>
+<th>Why port49d stays open</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>etcd fails on and off</td>
+<td>Each passing check starts the count again.</td>
+</tr>
+<tr>
+<td>etcd is full: it answers reads and refuses writes</td>
+<td>The checks only read. Token logins are refused.</td>
+</tr>
+<tr>
+<td>port49d's etcd role can't read <code>meta/witness</code></td>
+<td>The checks read another key. Every login gets an <code>ERROR</code>. See <a href="../../reference/alerts/#port49_redemption_restore_unjudged">port49_redemption_restore_unjudged</a>.</td>
+</tr>
+<tr>
+<td>The directory store is down and the session store answers</td>
+<td>The checks are on the session store. A port49d that was not restarted goes on serving token logins.</td>
+</tr>
+<tr>
+<td>You use the memory store</td>
+<td>It runs inside port49d: there is no outside store to fail, and no checks.</td>
+</tr>
+</tbody>
+</table>
+<p>This table comes from port49d's code, not from a test.</p>
 <h2 id="port49d-store-status"><code>port49d store-status</code><a class="headerlink" href="#port49d-store-status" title="Permanent link">&para;</a></h2>
 <p>Run this on the server, where port49d runs: it asks that process for the state of each store.
 Run it to see which store is down and how old port49d's copy of the directory is.</p>

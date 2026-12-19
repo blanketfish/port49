@@ -4870,7 +4870,8 @@ expected while the field is empty everywhere.</p>
 </ol>
 <p>A fleet that is all on TLS needs only <code>transport: tls</code>, with no custom field.</p>
 <h5 id="move-one-device">Move one device<a class="headerlink" href="#move-one-device" title="Permanent link">&para;</a></h5>
-<p>Logins to the device can fail during the move, so keep a local account and the console at hand. What a device does when
+<p>Logins to the device can fail during the move, so keep a local account and the console at hand. On IOS XR the console
+<a href="../devices/cisco-ios-xr/#break-glass-while-port49d-answers">refuses that account too</a> while port49d answers. What a device does when
 one of its two servers declines it, and whether it tries the other, has not been measured for this move.</p>
 <ol>
 <li>Give the device its certificate, start the TLS listener, and add the TLS server on the device beside the old one, as in

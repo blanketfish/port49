@@ -4143,7 +4143,8 @@ is a header on the wire.</p>
 <div class="admonition warning">
 <p class="admonition-title">A store outage can lock out the local account</p>
 <p>On IOS XE and XRd over TLS, a store outage that makes port49 answer <code>ERROR</code> also locks out the device's
-local <a href="../../concepts/#glossary">break-glass</a> account. Keep a console way in.</p>
+local <a href="../../concepts/#glossary">break-glass</a> account. Keep a console way in on IOS XE. On IOS XR the
+<a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">console is refused too</a>, so stop port49d.</p>
 </div>
 <p>port49d answers <code>ERROR</code> only until it closes its listeners, about 5.5 seconds at the defaults. After that
 the device uses its local login
