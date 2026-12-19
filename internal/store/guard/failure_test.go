@@ -17,16 +17,16 @@ func TestEveryFailedCallCarriesTheOutcomeItWasCountedAs(t *testing.T) {
 	type try struct {
 		name string
 		want string
-		run  func(t *testing.T) (error, string) // the error, and the text it had before the guard wrapped it
+		run  func(t *testing.T) error
 	}
-	one := func(inner *stuck, mod func(*Config), call func(g store.Store) error) func(*testing.T) (error, string) {
-		return func(t *testing.T) (error, string) {
+	one := func(inner *stuck, mod func(*Config), call func(g store.Store) error) func(*testing.T) error {
+		return func(t *testing.T) error {
 			var said, gone told
 			c := config(&said, &gone)
 			if mod != nil {
 				mod(&c)
 			}
-			return call(Wrap(inner, c)), ""
+			return call(Wrap(inner, c))
 		}
 	}
 	get := func(g store.Store) error { _, err := g.GetContext(context.Background(), k); return err }
@@ -64,14 +64,14 @@ func TestEveryFailedCallCarriesTheOutcomeItWasCountedAs(t *testing.T) {
 				}
 				return err
 			})},
-		{"a feed that is behind", store.OutcomeFeedBehind, func(t *testing.T) (error, string) {
+		{"a feed that is behind", store.OutcomeFeedBehind, func(t *testing.T) error {
 			var said, gone told
-			return get(Wrap(fenceTimeout{}, config(&said, &gone))), ""
+			return get(Wrap(fenceTimeout{}, config(&said, &gone)))
 		}},
 	}
 	for _, tc := range tries {
 		t.Run(tc.name, func(t *testing.T) {
-			err, _ := tc.run(t)
+			err := tc.run(t)
 			if err == nil || store.OutcomeOf(err) != tc.want {
 				t.Fatalf("outcome %q, want %q (err %v)", store.OutcomeOf(err), tc.want, err)
 			}

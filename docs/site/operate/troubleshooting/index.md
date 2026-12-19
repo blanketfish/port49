@@ -123,7 +123,7 @@ Read `store_outcome` first. It is the same word as the `outcome` label of [port4
 | `deadline` | The request ran out of time while the call waited for etcd. | The same as `timeout`: etcd was slow. |
 | `canceled` | The person's client hung up first. | Check the client's own timeout. The store is not the cause. |
 | `feed_behind` | The store answered with a record this broker had not yet received through its change feed. | See `port49_store_fence_timeouts_total`. If it keeps climbing while etcd answers, the contexts feed is lagging. |
-| `error` | etcd answered with something that is not about the record: a record that will not decode, or a request that is too large. | Read the broker's standard error around that time for the cause. |
+| `error` | etcd answered, but not with something port49 could use: a record it can't read, or a request that was too large. | Run `port49d store-status`. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls. |
 
 `store_call` says what the broker was doing, so you know which kind of call it was:
 
@@ -139,13 +139,14 @@ Read `store_outcome` first. It is the same word as the `outcome` label of [port4
 | `check_second_factor` | Checking, or asking for, a second factor. |
 | `confirm_no_revocation` | Checking, after it minted, that no revocation landed meanwhile. The tokens were not returned. |
 
-**`store_unavailable` with no `store_call`:** no store call failed, so the store is not the first place to look. These are the cases:
+**`store_unavailable` with no `store_call`:** only a request for a token writes the two fields, and the sign-in checks it shares with other requests. On any other record they are never there, whatever the store did: with etcd down, the log is full of `redeem`, `authorize_*` and accounting refusals without them. Their absence there says nothing. On a `mint` record it means one of these:
 
-- The broker has just started, or its policy has just changed, and has not yet recorded what it serves. `port49_broker_mint_gate_closed` is 1. Wait: it ends by itself. See [port49_broker_mint_gate_closed](../../reference/alerts.md#port49_broker_mint_gate_closed).
-- The refusal came as the connection was made, before any request. The broker's standard error has the cause.
-- The mint was refused before it asked the store anything: a reserved device user name, or a credential with no principal. The broker's standard error says so.
+- The broker has just started, or its policy has just changed, and has not yet recorded what it serves. `port49_broker_mint_gate_closed` is 1. Wait: it ends by itself. See [port49_broker_mint_gate_closed](../../reference/alerts.md#port49_broker_mint_gate_closed). This is not a store fault.
+- The refusal came as the connection was made, before any request. The store may be the cause: this refusal is `store_unavailable` exactly when the store did not answer. Run `port49d store-status`.
 
-**`store_call` with no `store_outcome`:** the call failed, but port49 does not know how it ended. This happens when the error did not come through the store's guard. Read the broker's standard error for that time.
+**`store_call` with no `store_outcome`:** the call failed, but port49 does not know how it ended: the error did not come through the store's guard. Run `port49d store-status`. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls.
+
+A mint that failed for a reason that is no store call is not `store_unavailable`. A stored user name that a token cannot carry is `identity_unmapped`, and the broker's standard error names the person, the device and the name: fix that entry in the directory. A failure inside the broker, such as a failed read of random bytes, is the item error `broker_error`, with the cause on the broker's standard error.
 
 The person's answer does not carry these two fields. They see only that port49 could not reach its store.
 
