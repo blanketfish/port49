@@ -96,6 +96,8 @@ type l100Env struct {
 	conWalked bool
 	// consoleError is set when the console was tried with port49d answering ERROR.
 	consoleError bool
+	// orderFact says which file order F and the stops used (NX-OS).
+	orderFact string
 }
 
 // newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.

@@ -48,6 +48,9 @@ type fakeXR struct {
 	conEcho        bool // the console echoes what is typed at its prompts, whole and broken over two lines
 	console        bool // records say the session came from the console
 	down           bool // the switch is reloading and answers nothing
+	reloaded       bool // the switch has been reloaded once
+	noRestart      bool // a reload that changes nothing: the uptime goes on
+	saveSilent     bool // NX-OS: the save is never answered
 	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
 	// session that was opened before the lists were in unchecked by port49 (the question A-undo asks); loginDelay makes a login slow.
 	refuseLine string
@@ -341,11 +344,19 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 	switch {
 	case t == "terminal length 0":
 		s.reply()
+	case t == "show version" && r.nx:
+		up := "Kernel uptime is 3 day(s), 4 hour(s), 5 minute(s), 6 second(s)"
+		if r.reloaded && !r.noRestart {
+			up = "Kernel uptime is 0 day(s), 0 hour(s), 2 minute(s), 9 second(s)"
+		}
+		s.reply("Cisco Nexus Operating System (NX-OS) Software", up)
 	case t == "show version":
 		s.reply("Cisco IOS XR Software, Version 26.1.1")
 	case r.nx && t == "configure terminal":
 		s.mode = "config"
 		s.reply()
+	case r.nx && t == "copy running-config startup-config" && r.saveSilent:
+		// no answer at all
 	case r.nx && t == "copy running-config startup-config" && r.saveFails:
 		s.reply("% Error: the copy failed")
 	case r.nx && t == "copy running-config startup-config":
@@ -540,11 +551,14 @@ func fakeXREnv(t *testing.T) (*l100Env, *fakeXR) { return fakeEnv(t, "xrd261") }
 func fakeNXEnv(t *testing.T) (*l100Env, *fakeXR) {
 	v, r := fakeEnv(t, "nxos106")
 	r.nx = true
-	oldD, oldU, oldP, oldS, oldR := l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable
+	oldSave := l100SaveWait
+	l100SaveWait = 1500 * time.Millisecond
+	t.Cleanup(func() { l100SaveWait = oldSave })
+	oldD, oldU, oldP, oldS, oldR := l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Serves
 	l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle = 3*time.Second, 5*time.Second, 50*time.Millisecond, 10*time.Millisecond
-	l100Reachable = func(string) bool { r.mu.Lock(); defer r.mu.Unlock(); return !r.down }
+	l100Serves = func(*l100Env) bool { r.mu.Lock(); defer r.mu.Unlock(); return !r.down }
 	t.Cleanup(func() {
-		l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable = oldD, oldU, oldP, oldS, oldR
+		l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Serves = oldD, oldU, oldP, oldS, oldR
 	})
 	return v, r
 }
@@ -692,7 +706,7 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 		}
 		s.mode = "exec"
 		s.reply()
-	case strings.Contains(t, "bogus"):
+	case strings.Contains(t, "bogus"), r.refuseLine != "" && strings.Contains(t, r.refuseLine):
 		s.reply("% Invalid command at '^' marker.")
 	default:
 		if r.has("aaa authorization config-commands default group port49") && r.port49d == "up" && r.v.inv != "out" && !s.portUser {
@@ -714,6 +728,7 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 // reload brings back the saved config; the switch answers nothing for a moment.
 func (r *fakeXR) reload() {
 	r.running = append([]string(nil), r.startup...)
+	r.reloaded = true
 	r.down = true
 	go func() {
 		time.Sleep(300 * time.Millisecond)

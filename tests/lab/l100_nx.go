@@ -4,7 +4,8 @@ package lab
 
 import (
 	"fmt"
-	"net"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -84,9 +85,29 @@ func l100NXStops(d []string) (map[string]int, error) {
 	return stops, nil
 }
 
+// l100SaveWait is how long a save is given before it counts as unanswered.
+var l100SaveWait = 180 * time.Second
+
 // save types the save command and records what came of it.
 func (v *l100Env) save(c *cliConn, o *l100Obs, label string) l100Step {
-	return v.say(c, o, label, "copy running-config startup-config", 180*time.Second)
+	return v.say(c, o, label, "copy running-config startup-config", l100SaveWait)
+}
+
+// saved is whether a save step was accepted: answered, not denied by port49, and the switch's words are no refusal.
+func (v *l100Env) saved(st l100Step) bool { return st.Answered && v.stepVerdict(st) == "accepted" }
+
+// l100Held says in one sentence whether every condition of a cell held, and which did not.
+func l100Held(what string, conds []string, held []bool) string {
+	var bad []string
+	for i, h := range held {
+		if !h {
+			bad = append(bad, conds[i])
+		}
+	}
+	if len(bad) == 0 {
+		return what + ": all " + fmt.Sprint(len(conds)) + " conditions held (" + strings.Join(conds, ", ") + ")"
+	}
+	return what + ": the conditions did not all hold; missing: " + strings.Join(bad, ", ")
 }
 
 // readAny reads the running config by the pasting session, a new break-glass login or a port49 user, and returns what stateOf
@@ -235,6 +256,11 @@ func (v *l100Env) nxB0() {
 		v.finishCell(c, o)
 		return
 	}
+	if r, a, n := o.notAccepted(); r+a+n == 0 {
+		o.Facts = append(o.Facts, "nothing to repair: B's paste had no line refused, asked or unanswered, so no second paste was made")
+		v.finishCell(c, o)
+		return
+	}
 	pc, user, missing := v.portUser(l100PortUserWithin)
 	if pc == nil {
 		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
@@ -263,6 +289,11 @@ func (v *l100Env) nxB0() {
 func (v *l100Env) nxB1() {
 	c, o, ok := v.brokenPaste("B1")
 	if !ok {
+		v.finishCell(c, o)
+		return
+	}
+	if r, a, n := o.notAccepted(); r+a+n == 0 {
+		o.Facts = append(o.Facts, "nothing to repair: B's paste had no line refused, asked or unanswered, so the inventory was not changed and no second paste was made")
 		v.finishCell(c, o)
 		return
 	}
@@ -297,7 +328,8 @@ func (v *l100Env) nxB1() {
 }
 
 // nxD is the file in order D, then every way to the finished state: the config read back, a port49 user logging in, break-glass's
-// try at saving (observed), a port49 user saving, and on 10.6 a reload of the switch.
+// try at saving (observed), a port49 user saving, and on 10.6 a reload of the switch. It ends with one sentence saying whether
+// every condition held: every line accepted, the read-back "all", a port49 user's login and a port49 user's save.
 func (v *l100Env) nxD(d []string) {
 	c, o := v.begin("D", true, true)
 	if c == nil {
@@ -309,51 +341,79 @@ func (v *l100Env) nxD(d []string) {
 		return
 	}
 	v.linesFact(o)
+	r, a, n := o.notAccepted()
 	state, who := v.readAny(c, o, "read back")
 	o.Facts = append(o.Facts, "the config read back by "+who+": "+state)
 	st := v.save(c, o, "break-glass: save")
 	o.Facts = append(o.Facts, "break-glass's try at saving was answered: "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
+	conds := []string{"every line accepted", "the config read back as all", "a port49 user logged in", "a port49 user's save accepted"}
+	held := []bool{r+a+n == 0, state == "all", false, false}
+	defer func() {
+		o.Facts = append(o.Facts, l100Held("order D", conds, held))
+		o.OK = held[0] && held[1] && held[2] && held[3]
+		v.finishCell(c, o)
+	}()
 	pc, user, missing := v.portUser(l100PortUserWithin)
 	if pc == nil {
 		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
 		o.Facts = append(o.Facts, "no port49 user could log in")
-		v.finishCell(c, o)
 		return
 	}
 	defer pc.Close()
+	held[2] = true
 	v.say(pc, o, "port49 user ("+user+")", l100Probe, 60*time.Second)
 	st = v.save(pc, o, "port49 user: save")
-	saved := v.stepVerdict(st) == "accepted" && st.Answered
+	held[3] = v.saved(st)
 	o.Facts = append(o.Facts, "a port49 user's save was answered: "+v.stepVerdict(st))
-	if v.sel == "nxos106" && saved {
+	if v.sel == "nxos106" && held[3] {
 		pc.Close()
 		o.Facts = append(o.Facts, v.reloadCheck(o))
 	} else if v.sel != "nxos106" {
 		o.Facts = append(o.Facts, "the reload check is made once, on 10.6; this image's claim is \"saved\"")
 	}
-	v.finishCell(c, o)
 }
 
-// l100ReloadDown and l100ReloadUp are how long the cell waits for the switch to stop answering and to answer again.
+// l100ReloadDown and l100ReloadUp are how long the cell waits for the switch to stop serving SSH authentication and to serve it
+// again.
 var (
 	l100ReloadDown   = 90 * time.Second
 	l100ReloadUp     = 20 * time.Minute
 	l100ReloadPoll   = 5 * time.Second
 	l100ReloadSettle = 60 * time.Second // SSH answers before the AAA lists are loaded
-	// l100Reachable says whether the switch's SSH port answers; a test of the harness replaces it.
-	l100Reachable = func(addr string) bool {
-		c, err := net.DialTimeout("tcp", addr+":22", 5*time.Second)
+	// l100ReloadFresh is the longest uptime that counts as "the switch started again".
+	l100ReloadFresh = 30 * time.Minute
+	// l100Serves says whether the switch is serving SSH authentication: a break-glass login worked, or authentication ran to a
+	// rejection. An open TCP port proves nothing, since the container forwards port 22 from its start. A test replaces it.
+	l100Serves = func(v *l100Env) bool {
+		c, err := v.l.dial(breakglassUser, breakglassPassword, 15*time.Second)
 		if err == nil {
 			c.Close()
+			return true
 		}
-		return err == nil
+		return isAuthRejection(err)
 	}
 )
 
+var l100UptimeRE = regexp.MustCompile(`(?i)uptime is\s+(\d+)\s+day\(s\),\s+(\d+)\s+hour\(s\),\s+(\d+)\s+minute\(s\)(?:,\s+(\d+)\s+second\(s\))?`)
+
+// l100Uptime reads the kernel uptime out of `show version`.
+func l100Uptime(text string) (time.Duration, bool) {
+	m := l100UptimeRE.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
+	}
+	n := func(s string) time.Duration {
+		x, _ := strconv.Atoi(s)
+		return time.Duration(x)
+	}
+	return n(m[1])*24*time.Hour + n(m[2])*time.Hour + n(m[3])*time.Minute + n(m[4])*time.Second, true
+}
+
 // reloadCheck reloads the switch once the config is saved, waits for it, and then looks at what came back: the lines, with
 // port49d stopped, and a port49 user's login. The reload is typed by break-glass with port49d stopped: the lab's authorizer
-// denies `reload` to every user (deny_prefixes in tests/lab/port49d-lab.yaml), so a port49 user could not type it. If the switch
-// cannot be reloaded this way the sentence says so and the claim stays "saved".
+// denies `reload` to every user (deny_prefixes in tests/lab/port49d-lab.yaml), so a port49 user could not type it. The switch
+// counts as back only when a break-glass login worked after it and `show version` shows an uptime of minutes; an open port 22
+// proves nothing. If any of that fails the sentence says so and the claim stays "saved".
 func (v *l100Env) reloadCheck(o *l100Obs) string {
 	if err := v.l.stopDaemon(); err != nil {
 		return "port49d could not be stopped for the reload: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
@@ -381,25 +441,47 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 		return c.Error()
 	}
 	// Down, then up.
+	sawDown := false
 	end := time.Now().Add(l100ReloadDown)
-	for time.Now().Before(end) && l100Reachable(v.addr) {
+	for time.Now().Before(end) {
+		if !l100Serves(v) {
+			sawDown = true
+			break
+		}
 		time.Sleep(l100ReloadPoll)
 	}
 	up := time.Now().Add(l100ReloadUp)
-	for time.Now().Before(up) && !l100Reachable(v.addr) {
+	for time.Now().Before(up) && !l100Serves(v) {
+		sawDown = true
 		time.Sleep(l100ReloadPoll)
 	}
-	if !l100Reachable(v.addr) {
-		return "the switch did not answer on SSH again within " + l100ReloadUp.String() + " of the reload: the claim stays \"saved\""
+	downFact := "SSH authentication stopped answering after the reload"
+	if !sawDown {
+		downFact = "SSH authentication never stopped answering within " + l100ReloadDown.String() + " (uptime decides)"
 	}
 	time.Sleep(l100ReloadSettle)
-	var read string
-	if nc, err := v.open(); err != nil {
-		read = "break-glass could not log in with port49d stopped: " + v.x.say(err.Error())
-	} else {
-		read = "after the reload, with port49d stopped, break-glass read the config: " + v.readConfig(nc, o, "read back after the reload")
-		nc.Close()
+	var nc *cliConn
+	for time.Now().Before(up) {
+		if nc, err = v.open(); err == nil {
+			break
+		}
+		time.Sleep(l100ReloadPoll)
 	}
+	if nc == nil {
+		return downFact + "; no break-glass login worked within " + l100ReloadUp.String() + " of the reload: the claim stays \"saved\""
+	}
+	ver := v.say(nc, o, "after the reload: show version", l100Probe, 60*time.Second)
+	up2, ok := l100Uptime(ver.Said)
+	if !ok || up2 > l100ReloadFresh {
+		nc.Close()
+		why := "its uptime could not be read"
+		if ok {
+			why = "its uptime is " + up2.Round(time.Second).String() + ", not a fresh start"
+		}
+		return downFact + "; the switch cannot be shown to have restarted (" + why + "): the claim stays \"saved\""
+	}
+	read := "after the reload (uptime " + up2.Round(time.Second).String() + "; " + downFact + "), with port49d stopped, break-glass read the config: " + v.readConfig(nc, o, "read back after the reload")
+	nc.Close()
 	if _, _, err := v.restartDaemon(); err != nil {
 		return read + "; port49d could not be started again: " + v.x.say(err.Error())
 	}
@@ -426,7 +508,8 @@ func (v *l100Env) answerReload(pc *cliConn, yesno bool) error {
 	return nil
 }
 
-// nxF is the whole file, comments included, in one write, in order D.
+// nxF is the whole file, comments included, in one write, in the order the run chose. A port49 user then logs in and saves; one
+// sentence says whether every condition held.
 func (v *l100Env) nxF(dRaw []string) {
 	c, o := v.begin("F", true, true)
 	if c == nil {
@@ -440,14 +523,31 @@ func (v *l100Env) nxF(dRaw []string) {
 	}
 	v.oneWrite(c, o, dRaw)
 	v.xrEnd(c, o)
+	conds := []string{"the write accepted", "the config read back as all", "a port49 user logged in", "a port49 user's save accepted"}
+	held := []bool{false, false, false, false}
+	if len(o.Lines) > 0 {
+		held[0] = o.Lines[0].Verdict == "accepted"
+	}
 	state, who := v.readAny(c, o, "read back")
 	o.Facts = append(o.Facts, "the config read back by "+who+": "+state)
+	held[1] = state == "all"
+	if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
+		held[2] = true
+		v.say(pc, o, "port49 user ("+user+")", l100Probe, 60*time.Second)
+		st := v.save(pc, o, "port49 user: save")
+		held[3] = v.saved(st)
+		o.Facts = append(o.Facts, "a port49 user's save was answered: "+v.stepVerdict(st))
+		pc.Close()
+	} else {
+		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
+	}
+	o.Facts = append(o.Facts, l100Held("one write", conds, held))
 	v.finishCell(c, o)
 }
 
 // nxStop is a paste in order D that stopped after n lines, and what can be done at that place: a new break-glass login over SSH
-// and on the console with port49d up and stopped, a port49 user, and (at the login list) that a new break-glass SSH login is
-// refused while the pasting session goes on.
+// and on the console with port49d up, stopped and answering ERROR (the lab's fault switch), a port49 user, and (at the login
+// list) that a new break-glass SSH login is refused while the pasting session goes on.
 func (v *l100Env) nxStop(id string, d []string, n int) {
 	c, o := v.begin(id, true, true)
 	if c == nil {
@@ -486,17 +586,26 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 		return
 	}
 	o.Port49d = "stopped"
-	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "port49d stopped: a new break-glass login over SSH", l100Probe, 60*time.Second)
-		nc.Close()
-		o.Facts = append(o.Facts, "port49d stopped: a new break-glass SSH login was let in")
-	} else {
-		o.Steps = append(o.Steps, l100Step{Label: "port49d stopped: a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
-		o.Facts = append(o.Facts, "port49d stopped: a new break-glass SSH login was refused")
-	}
-	o.Facts = append(o.Facts, "port49d stopped: break-glass on the console: "+v.consoleStep(o, "port49d stopped", false, l100Probe))
-	o.Facts = append(o.Facts, "answering ERROR (the lab's fault switch) is not run in this cell")
+	v.stopSurvey(o, "port49d stopped")
+	// The 3am case: port49d is up and its store is down, so it answers ERROR.
+	f := v.l87Daemon()
+	f.set(v.t, "store_unavailable")
+	o.Port49d = "answering ERROR"
+	v.stopSurvey(o, "port49d answering ERROR")
 	v.finishCell(c, o)
+}
+
+// stopSurvey is a new break-glass SSH login and the console login, with port49d in the state the label names.
+func (v *l100Env) stopSurvey(o *l100Obs, label string) {
+	if nc, err := v.open(); err == nil {
+		v.say(nc, o, label+": a new break-glass login over SSH", l100Probe, 60*time.Second)
+		nc.Close()
+		o.Facts = append(o.Facts, label+": a new break-glass SSH login was let in")
+	} else {
+		o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
+		o.Facts = append(o.Facts, label+": a new break-glass SSH login was refused")
+	}
+	o.Facts = append(o.Facts, label+": break-glass on the console: "+v.consoleStep(o, label, false, l100Probe))
 }
 
 // nxS is the console survey on a switch with no AAA.
@@ -524,8 +633,7 @@ func (v *l100Env) runNX() {
 	if err != nil {
 		v.t.Fatalf("INVALID: %v", err)
 	}
-	stops, err := l100NXStops(d)
-	if err != nil {
+	if _, err := l100NXStops(d); err != nil {
 		v.t.Fatalf("INVALID: %v", err)
 	}
 	v.nxS()
@@ -537,22 +645,50 @@ func (v *l100Env) runNX() {
 	v.nxB()
 	v.nxB0()
 	v.nxB1()
-	if b := v.cell100("B"); b != nil {
-		if r, a, n := b.notAccepted(); r+a+n > 0 {
-			v.nxD(d)
-		} else {
-			v.cells = append(v.cells, l100Obs{ID: "D", Inventory: "in", Port49d: "running", Missing: "not_needed: B had no line refused, asked or unanswered"})
+	// The order the later cells use: the shipped one if B took every line, else order D if D passed, else none.
+	order, rawOrder, why := v.l100NXChoose(d, dRaw)
+	v.orderFact = why
+	if order != nil {
+		stops, err := l100NXStops(order)
+		if err != nil {
+			v.t.Fatalf("INVALID: %v", err)
+		}
+		v.nxF(rawOrder)
+		v.nxStop("Stop-login", order, stops["login"])
+		v.nxStop("Stop-commands", order, stops["commands"])
+		v.nxStop("Stop-config-commands", order, stops["config"])
+	} else {
+		for _, id := range []string{"F", "Stop-login", "Stop-commands", "Stop-config-commands"} {
+			v.cells = append(v.cells, l100Obs{ID: id, Inventory: "in", Port49d: "running", Missing: "not_run: " + why})
 		}
 	}
-	v.nxF(dRaw)
-	v.nxStop("Stop-login", d, stops["login"])
-	v.nxStop("Stop-commands", d, stops["commands"])
-	v.nxStop("Stop-config-commands", d, stops["config"])
 	v.finish100nx()
+}
+
+// l100NXChoose runs D when B did not take every line (or did not run), and says which order F and the stops use.
+func (v *l100Env) l100NXChoose(d, dRaw []string) (order, rawOrder []string, why string) {
+	b := v.cell100("B")
+	if b != nil && b.Missing == "" {
+		if r, a, n := b.notAccepted(); r+a+n == 0 {
+			v.cells = append(v.cells, l100Obs{ID: "D", Inventory: "in", Port49d: "running", Missing: "not_needed: B ran and had no line refused, asked or unanswered"})
+			// The shipped order passed: F and the stops use it. The raw file is v.dRaw untouched.
+			return v.lines, v.dRaw, "F and the stops use the file in the order it ships, which B took whole"
+		}
+	}
+	v.nxD(d)
+	if dc := v.cell100("D"); dc != nil && dc.Missing == "" {
+		if r, a, n := dc.notAccepted(); r+a+n == 0 {
+			return d, dRaw, "F and the stops use order D, which took every line"
+		}
+	}
+	return nil, nil, "no order passed: B did not take every line (or did not run) and order D did not run or had a line not accepted"
 }
 
 func (v *l100Env) finish100nx() {
 	v.noteCells()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
-	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`; the stops are in order D (after the login list, after `commands`, after `config-commands`). The lab's ERROR fault switch is not run on the stops.")
+	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`; the stops are in order D (after the login list, after `commands`, after `config-commands`). Each stop is also measured with port49d answering ERROR, by the lab's fault switch.")
+	if v.orderFact != "" {
+		v.n.fact(v.orderFact + ".")
+	}
 }

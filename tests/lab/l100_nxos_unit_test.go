@@ -268,7 +268,7 @@ func TestL100NXCellDReloadsAndFindsTheLinesOnAFakeNX(t *testing.T) {
 		t.Fatalf("cell D did not run: %+v", o)
 	}
 	got := strings.Join(o.Facts, "; ")
-	for _, want := range []string{"0 refused", "a port49 user's save was answered: accepted", "after the reload, with port49d stopped, break-glass read the config: all", "a port49 user logged in after the reload"} {
+	for _, want := range []string{"0 refused", "a port49 user's save was answered: accepted", "with port49d stopped, break-glass read the config: all", "a port49 user logged in after the reload"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the facts lack %q: %s", want, got)
 		}
@@ -332,5 +332,144 @@ func TestL100WholeNXRunOnAFakeNX(t *testing.T) {
 	}
 	if strings.Contains(out, "labsecret") {
 		t.Error("the lab key is in the note")
+	}
+}
+
+// A save that the switch never answers is not "accepted": C does not pass and the run halts (rev-l96 points 3 and 5).
+func TestL100NXCellCDoesNotPassWhenTheSaveIsNeverAnswered(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.saveSilent = true
+	v.nxC()
+	o := v.cell100("C")
+	if o == nil || o.OK {
+		t.Fatalf("C passed with a save that never answered: %+v", o)
+	}
+	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "the save was answered: no_answer") {
+		t.Errorf("the facts do not say the save had no answer: %s", got)
+	}
+}
+
+// The reload counts only when the switch shows it started again. A reload that leaves the uptime running proves nothing.
+func TestL100NXReloadIsNotProvedByAnOpenSwitch(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.noRestart = true
+	d, _ := l100NXOrderD(v.lines)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	v.nxD(d)
+	o := v.cell100("D")
+	if o == nil {
+		t.Fatal("no cell D")
+	}
+	got := strings.Join(o.Facts, "; ")
+	if !strings.Contains(got, "cannot be shown to have restarted") || !strings.Contains(got, "the claim stays \"saved\"") {
+		t.Errorf("an unproved reload was claimed: %s", got)
+	}
+	if strings.Contains(got, "break-glass read the config") {
+		t.Errorf("the config after an unproved reload was reported as after the reload: %s", got)
+	}
+}
+
+// A proved reload names the uptime and says SSH authentication stopped answering.
+func TestL100NXReloadIsProvedByTheUptimeAndTheGap(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	d, _ := l100NXOrderD(v.lines)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	v.nxD(d)
+	o := v.cell100("D")
+	got := strings.Join(o.Facts, "; ")
+	for _, want := range []string{"uptime 2m9s", "SSH authentication stopped answering", "order D: all 4 conditions held"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the facts lack %q: %s", want, got)
+		}
+	}
+	if !o.OK {
+		t.Error("D held every condition but is not OK")
+	}
+}
+
+// D says which condition did not hold.
+func TestL100NXCellDSaysWhichConditionFailed(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.saveFails = true
+	d, _ := l100NXOrderD(v.lines)
+	v.nxD(d)
+	o := v.cell100("D")
+	got := strings.Join(o.Facts, "; ")
+	if !strings.Contains(got, "the conditions did not all hold; missing: a port49 user's save accepted") || o.OK {
+		t.Errorf("D: ok=%v %s", o.OK, got)
+	}
+}
+
+func TestL100NXUptimeIsRead(t *testing.T) {
+	d, ok := l100Uptime("Kernel uptime is 0 day(s), 0 hour(s), 3 minute(s), 12 second(s)")
+	if !ok || d != 3*time.Minute+12*time.Second {
+		t.Errorf("%v %v", d, ok)
+	}
+	if _, ok := l100Uptime("no such line"); ok {
+		t.Error("read an uptime out of nothing")
+	}
+}
+
+// B0 and B1 on a B that had nothing refused say so and make no second paste.
+func TestL100NXCellsB0AndB1SayNothingToRepair(t *testing.T) {
+	for _, id := range []string{"B0", "B1"} {
+		t.Run(id, func(t *testing.T) {
+			v, _ := fakeNXEnv(t)
+			v.lines, _ = l100NXOrderD(v.lines) // every line is accepted in this order
+			if id == "B0" {
+				v.nxB0()
+			} else {
+				v.nxB1()
+			}
+			o := v.cell100(id)
+			got := strings.Join(o.Facts, "; ")
+			if !strings.Contains(got, "nothing to repair") || strings.Contains(got, "second paste of") {
+				t.Errorf("%s", got)
+			}
+		})
+	}
+}
+
+// The stops are measured with port49d answering ERROR as well.
+func TestL100NXStopsAreMeasuredWithPort49dAnsweringERROR(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	d, _ := l100NXOrderD(v.lines)
+	stops, _ := l100NXStops(d)
+	v.nxStop("Stop-commands", d, stops["commands"])
+	o := v.cell100("Stop-commands")
+	got := strings.Join(o.Facts, "; ")
+	if !strings.Contains(got, "port49d answering ERROR: a new break-glass SSH login was let in") || !strings.Contains(got, "port49d answering ERROR: break-glass on the console") {
+		t.Errorf("no ERROR survey: %s", got)
+	}
+	if o.Port49d != "answering ERROR" {
+		t.Errorf("port49d state: %s", o.Port49d)
+	}
+}
+
+// Which order F and the stops use: the shipped one if B took every line, order D if D passed, none if neither.
+func TestL100NXChooseTheOrder(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	d, _ := l100NXOrderD(v.lines)
+	dRaw, _ := l100NXOrderD(v.dRaw)
+	v.cells = append(v.cells, l100Obs{ID: "B", Missing: "router_not_empty_at_start"})
+	order, _, why := v.l100NXChoose(d, dRaw)
+	if order == nil || v.cell100("D") == nil || v.cell100("D").Missing == "not_needed: B ran and had no line refused, asked or unanswered" {
+		t.Errorf("a B that did not run was taken for a B with no refused line: %q %+v", why, v.cell100("D"))
+	}
+	v2, _ := fakeNXEnv(t)
+	v2.cells = append(v2.cells, l100Obs{ID: "B", Lines: []l98Line{{Verdict: "accepted"}}})
+	order, _, why = v2.l100NXChoose(d, dRaw)
+	if order == nil || !strings.Contains(why, "order it ships") {
+		t.Errorf("B took every line: %q", why)
+	}
+	if c := v2.cell100("D"); c == nil || !strings.HasPrefix(c.Missing, "not_needed") {
+		t.Errorf("D: %+v", c)
+	}
+	v3, r3 := fakeNXEnv(t)
+	r3.refuseLine = "aaa authentication login"
+	v3.cells = append(v3.cells, l100Obs{ID: "B", Lines: []l98Line{{Verdict: "refused"}}})
+	if order, _, why := v3.l100NXChoose(d, dRaw); order != nil || !strings.Contains(why, "no order passed") {
+		t.Errorf("a refused line in D left an order: %q", why)
 	}
 }
