@@ -2494,6 +2494,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pasting-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pasting the file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pasting the file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#you-pasted-the-file-before-the-order-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You pasted the file before the order changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#break-glass-on-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Break-glass on the console
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-lab-measured" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3736,6 +3775,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#pasting-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pasting the file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pasting the file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#you-pasted-the-file-before-the-order-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You pasted the file before the order changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#break-glass-on-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Break-glass on the console
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-lab-measured" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3828,8 +3906,8 @@ aaa group server tacacs+ port49
   source-interface &lt;SOURCE_INTERFACE&gt;
 aaa authentication login default group port49 local
 aaa authorization commands default group port49 local
-aaa authorization config-commands default group port49 local
 aaa accounting default group port49
+aaa authorization config-commands default group port49 local
 </code></pre></div>
 <p>Over TLS, the lines that differ:</p>
 <div class="highlight"><pre><span></span><code>tacacs-server secure tls
@@ -3837,6 +3915,62 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 tacacs-server host &lt;PORT49_1&gt; tls client-trustpoint &lt;CERT_ID&gt;
 </code></pre></div>
 <p>There is no <code>deadtime</code> line, on purpose: see the traps below.</p>
+<h2 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h2>
+<p>Paste the file in the order it has. <code>aaa accounting default group port49</code> comes <strong>before</strong> <code>aaa authorization config-commands ...</code>. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (<code>context_missing</code>), and the switch is left without accounting. The only sign is that one error line.</p>
+<p>With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</p>
+<p>After the paste, check that the line is there:</p>
+<div class="highlight"><pre><span></span><code>show running-config aaa
+</code></pre></div>
+<p>It must show <code>aaa accounting default group port49</code>.</p>
+<p>What to expect after the last line:</p>
+<ul>
+<li><code>end</code> does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at <code>(config)#</code>. That is expected. It doesn't mean the paste failed.</li>
+<li>Save as a port49 user: log in over SSH and run <code>copy running-config startup-config</code>. Until then the new configuration is only in memory.</li>
+<li>If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.</li>
+<li>On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user <code>admin</code> and no address. Don't count them as changes of yours.</li>
+</ul>
+<p>The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.</p>
+<h3 id="you-pasted-the-file-before-the-order-changed">You pasted the file before the order changed<a class="headerlink" href="#you-pasted-the-file-before-the-order-changed" title="Permanent link">&para;</a></h3>
+<p>Your switch may lack <code>aaa accounting default group port49</code>. port49 still decided every command and logged each decision; what is missing are the switch's own accounting records. The line is there if you pasted with port49d stopped, or before the switch was in the inventory.</p>
+<ol>
+<li>Search your configuration backups for switches that have <code>aaa authorization config-commands default group port49 local</code> and not <code>aaa accounting default group port49</code>. On one switch: <code>show running-config aaa</code>.</li>
+<li>Log in over SSH as a port49 user who may configure the switch. Break-glass is refused while port49d is healthy. If you have no such user, stop every port49d the switch uses and log in with break-glass.</li>
+<li>Type <code>configure terminal</code>, <code>aaa accounting default group port49</code>, <code>end</code>, <code>copy running-config startup-config</code>.</li>
+<li>Check with <code>show running-config aaa</code>.</li>
+</ol>
+<p>The new order changes nothing on a switch that already has the line. What was measured is a port49 user pasting the whole file again; the one line alone was not typed by itself.</p>
+<h3 id="break-glass-on-the-console">Break-glass on the console<a class="headerlink" href="#break-glass-on-the-console" title="Permanent link">&para;</a></h3>
+<p>At 3am:</p>
+<ul>
+<li>port49d is up but nobody can get a token (identity provider down, wrong policy): break-glass is refused over SSH and on the console. Stop every port49d the switch uses, or take the switch out of the inventory.</li>
+<li>port49d can't reach its store (<code>ERROR</code>): use the console. Login and commands work there; over SSH only the login does.</li>
+<li>port49d stopped: both work.</li>
+</ul>
+<p>The file sets no list of its own for the console, so the console follows <code>aaa authentication login default</code>. Measured on 10.6(2)F and 10.4(2)F (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>):</p>
+<table>
+<thead>
+<tr>
+<th>port49d</th>
+<th>Break-glass on the console</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Answers, store healthy</td>
+<td>Refused, from the moment the login list is in. port49 sees it as a <code>redeem</code> record with no address and port 3000</td>
+</tr>
+<tr>
+<td>Answers <code>ERROR</code></td>
+<td>Login and commands work</td>
+</tr>
+<tr>
+<td>Stopped</td>
+<td>Login and commands work</td>
+</tr>
+</tbody>
+</table>
+<p>With the shipped file, break-glass on the console typed <code>show version</code> with port49d answering <code>ERROR</code> and with port49d stopped, and it was accepted, on both versions. <code>configure</code>, a change and its undo, <code>end</code> and <code>copy running-config startup-config</code> were accepted there too, but the lab typed them only with the console list described below in the file. Over SSH with <code>ERROR</code>, the login works. Once the file's <code>commands</code> authorization is in, <code>show version</code> is refused there; with only the login list in, it was accepted.</p>
+<p>Don't count on a console list of your own. The lab put <code>aaa authentication login console local</code> into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file.</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <p>Over per-request TLS, the device's default, port49 offers single-connect and the device honors it: <code>show users</code> was asked about and denied by port49 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>).</p>
 <p>The RFC 9887 client was measured on Nexus 9300v 10.6(2)F on 2026-10-18 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>):</p>
@@ -4216,6 +4350,20 @@ tacacs-server host &lt;PORT49_1&gt; tls client-trustpoint &lt;CERT_ID&gt;
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-11-12</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_nxos.md">L94-cisco_nxos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l100">L100 (open)</a></td>
+<td>cisco_nxos</td>
+<td>Nexus 9300v 10.6(2)F</td>
+<td>2026-12-19</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l100">L100 (open)</a></td>
+<td>cisco_nxos</td>
+<td>Nexus 9300v 10.4(2)F</td>
+<td>2026-12-19</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a></td>
 </tr>
 </tbody>
 </table>
