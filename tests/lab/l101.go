@@ -1,6 +1,7 @@
 package lab
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -669,6 +670,63 @@ func l101Missing(cfg, base string) (n int, blocks []string) {
 }
 
 const l101AccessDenied = "ACCESS-DENIED"
+
+// oxidizedText is the configuration in an answer to `?format=json`, which
+// oxidized-web sends as a list of its lines, each with its line end. An answer
+// of another form is an error: read as text, it is one long line in which no
+// line of the configuration is found.
+func oxidizedText(body []byte) (string, error) {
+	var lines []string
+	if err := json.Unmarshal(body, &lines); err != nil {
+		return "", fmt.Errorf("the backup is not a JSON list of lines (%d bytes)", len(body))
+	}
+	return strings.Join(lines, ""), nil
+}
+
+// l101Outline is a backup's top-level blocks with their line counts, in order,
+// so that a fault can be understood without the configuration. It names the
+// first word of each block and quotes nothing else.
+func l101Outline(cfg string) string {
+	var names []string
+	count := map[string]int{}
+	add := func(name string) {
+		if count[name] == 0 {
+			names = append(names, name)
+		}
+		count[name]++
+	}
+	block, depth := "", 0
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		ln = strings.TrimSpace(ln)
+		switch {
+		case ln == "":
+			continue
+		case strings.HasPrefix(ln, "#"):
+			add("comments")
+			continue
+		case depth == 0:
+			if block = l101Word.FindString(ln); block == "" {
+				block = "other"
+			}
+		}
+		add(block)
+		if strings.HasSuffix(ln, "{") {
+			depth++
+		} else if (ln == "}" || strings.HasPrefix(ln, "} ##")) && depth > 0 {
+			depth--
+		}
+	}
+	var out []string
+	for _, n := range names {
+		out = append(out, fmt.Sprintf("%s %d", n, count[n]))
+	}
+	if len(out) == 0 {
+		return "no lines"
+	}
+	return strings.Join(out, ", ")
+}
+
+var l101Word = regexp.MustCompile(`^[a-z][a-z-]{0,30}\b`)
 
 // l101BackupFault says what a backup lacks, or "". base is the backup from
 // before the move, "" for that one itself, which may lack things too: what the

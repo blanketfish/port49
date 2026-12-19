@@ -477,11 +477,7 @@ func (o *oxidized) fetchConfig(node string) (string, error) {
 	if code != http.StatusOK {
 		return "", fmt.Errorf("node/fetch/%s answered %d", node, code)
 	}
-	var s string
-	if json.Unmarshal(body, &s) == nil {
-		return s, nil
-	}
-	return string(body), nil
+	return oxidizedText(body)
 }
 
 // oxidizedCommands are the commands in the daemon's authorize_command

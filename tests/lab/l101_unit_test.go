@@ -1,6 +1,7 @@
 package lab
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -442,5 +443,39 @@ func TestL101DeviceMasks(t *testing.T) {
 	want := []string{`encrypted "<HASH> y`, `"<HASH>`, `<HASH> z`, `<HASH>`, "sshd[42]: no such user"}
 	if !slices.Equal(got, want) || withheld != 2 {
 		t.Errorf("%q, %d withheld\nwant %q, 2", got, withheld, want)
+	}
+}
+
+// The answer is the list of lines that oxidized-web sends, so that the checks
+// of a backup see lines.
+func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
+	const cfg = "# Model: vmx\nsystem {\n    host-name srx1;\n}\n"
+	body, err := json.Marshal(strings.SplitAfter(cfg, "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := oxidizedText(body)
+	if err != nil || got != cfg {
+		t.Fatalf("%q, %v", got, err)
+	}
+	if f := l101BackupFault(got, ""); f != "" {
+		t.Errorf("a whole backup has a fault: %s", f)
+	}
+	for _, bad := range []string{`"system {"`, cfg, `{"a":1}`} {
+		if got, err := oxidizedText([]byte(bad)); err == nil || strings.Contains(err.Error(), "system") {
+			t.Errorf("%q was read as %q, %v", bad, got, err)
+		}
+	}
+}
+
+func TestL101OutlineNamesBlocksAndNothingElse(t *testing.T) {
+	for cfg, want := range map[string]string{
+		"# a\n# b\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        x;\n    }\n}\nsnmp {\r\n    y;\r\n}\n": "comments 2, version 1, system 6, snmp 3",
+		`["system {\n","    host-name srx1;\n"]`: "other 1",
+		"":                                       "no lines",
+	} {
+		if got := l101Outline(cfg); got != want {
+			t.Errorf("%q: %q, want %q", cfg, got, want)
+		}
 	}
 }
