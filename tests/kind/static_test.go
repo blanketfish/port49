@@ -66,7 +66,7 @@ func TestMakefilePinsKindAndKubectlBySHA256(t *testing.T) {
 
 // A Secret is made from a file, never a literal; a failure never prints one.
 func TestSmokeMakesSecretsFromFilesOnly(t *testing.T) {
-	for _, f := range []string{"smoke_test.go", "stack.go"} {
+	for _, f := range []string{"smoke_test.go", "stack.go", "sealingkey_test.go"} {
 		if strings.Contains(read(t, "tests", "kind", f), "--from-literal") {
 			t.Errorf("%s names --from-literal", f)
 		}
