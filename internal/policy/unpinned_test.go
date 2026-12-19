@@ -52,8 +52,7 @@ func TestThePlatformSetNotice(t *testing.T) {
 		// what does.
 		{"no Junos device", "", only("arista_eos", "cisco_nxos", "cisco_iosxe"), []string{"set 1.0.0, the oldest",
 			"changes no reply for the devices you have now. port49 devices check-config reports more problems in their configuration",
-			add, "Junos settings even if you have no Junos device", "config checks even if you have none of those devices",
-			"port49 policy diff asks you to acknowledge them"}, []string{"not sent", "login class", "changes nothing"}},
+			add, "It lists every setting that changes, also for platforms you have no devices on, and port49 policy diff asks you to acknowledge them"}, []string{"not sent", "login class", "changes nothing"}},
 		{"only a platform that is the same in both sets", "", only("cisco_nxos"), []string{"set 1.0.0, the oldest",
 			"changes nothing for the devices you have now", add}, []string{"check-config", "changes no reply", "not sent"}},
 		{"no device", "", only(), []string{"set 1.0.0, the oldest", add}, []string{"not sent", "devices you have now"}},

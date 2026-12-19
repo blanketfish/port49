@@ -62,8 +62,7 @@ func (p *Policy) PlatformSetNotice() string {
 	}
 	return says + fmt.Sprintf("To use the newest settings, run port49 platform upgrade --policy FILE --inventory FILE "+
 		"--to %s --write on a copy of the policy: it adds the line platform_set: %s. It lists every setting that changes, "+
-		"Junos settings even if you have no Junos device and config checks even if you have none of those devices, "+
-		"and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
+		"also for platforms you have no devices on, and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
 }
 
 func plural(n int, noun string) string {
