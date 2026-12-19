@@ -75,6 +75,33 @@ func TestTheReplySizeSaysWhereTheSessionWarningIsNotKnown(t *testing.T) {
 	}
 }
 
+// A name that isn't known here comes on top of both sizes, so neither is the most.
+func TestTheReplySizeWithTheSessionWarningAndAnUnknownName(t *testing.T) {
+	const start = "; the reply is at least 213 bytes, plus the {username} port49d fills in at login, and at least "
+	for name, c := range map[string]struct {
+		w    *SessionWarning
+		want string
+	}{
+		"listed": {&SessionWarning{30 * time.Minute, []string{"juniper_junos"}}, start + "263 with the session warning"},
+		"port49d.yaml not read": {nil, start + "265 with the session warning, if your port49d.yaml sends it to this platform: " +
+			"pass --config to check"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := env()
+			e.SessionWarning = c.w
+			p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+
+				"subjects:\n  - {name: s, group: netops, token_ttl: 60s}\n"+grantOK), e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res := Resolution{Blob: engine.Blob{Attributes: []string{strings.Repeat("x", 206) + "{username}"}}}
+			if got := p.replySize(p.subs["s"], p.env.Devices[4], res, noon); got != c.want+ReplySizeWarning {
+				t.Errorf("says\n%s\nnot\n%s", got, c.want+ReplySizeWarning)
+			}
+		})
+	}
+}
+
 // The notice is said once, for the Junos platforms that port49d.yaml lists and the inventory has.
 func TestTheSessionWarningNotice(t *testing.T) {
 	const pinned = "platform_set: " + platform.DefaultSet + "\n"

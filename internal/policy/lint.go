@@ -956,14 +956,17 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 			strings.Join(unknown, " and "))
 	}
 	// port49d adds the session warning to some logins (SessionWarning).
-	most := n
+	most, bound := n, "up to"
+	if len(unknown) > 0 {
+		bound = "at least" // the names come on top
+	}
 	switch extra, known := p.sessionWarningBytes(d.Platform, res.SessionAge); {
 	case known && extra > 0:
 		most += extra
-		says += fmt.Sprintf(", and up to %d with the session warning", most)
+		says += fmt.Sprintf(", and %s %d with the session warning", bound, most)
 	case !known && n <= 255 && n+extra > 255:
-		says += fmt.Sprintf(", and up to %d with the session warning, if your port49d.yaml sends it to this platform: "+
-			"pass --config to check", n+extra)
+		says += fmt.Sprintf(", and %s %d with the session warning, if your port49d.yaml sends it to this platform: "+
+			"pass --config to check", bound, n+extra)
 	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {
