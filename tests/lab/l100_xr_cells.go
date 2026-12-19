@@ -253,6 +253,7 @@ func (v *l100Env) consoleAfter(o *l100Obs, full bool) {
 	if !full {
 		return
 	}
+	v.consoleOnError(o)
 	if err := v.l.stopDaemon(); err != nil {
 		o.Facts = append(o.Facts, "port49d could not be stopped: "+v.x.say(err.Error()))
 		return
@@ -262,6 +263,10 @@ func (v *l100Env) consoleAfter(o *l100Obs, full bool) {
 	if err != nil {
 		o.Facts = append(o.Facts, "with port49d stopped no break-glass SSH session could be opened: "+v.x.say(err.Error())+"; the console results are not measured")
 		return
+	}
+	if v.conUnproved {
+		v.conRecover(o)
+		o.Facts = append(o.Facts, "an earlier console logout was not proved; with port49d stopped the console was walked out again: "+map[bool]string{true: "not proved either, later console results are NOT MEASURED", false: "proved"}[v.conUnproved])
 	}
 	state := v.readConfig(nc, o, "read back with port49d stopped")
 	nc.Close()
@@ -603,4 +608,23 @@ func (v *l100Env) runXR() {
 		v.cellE(id)
 	}
 	v.finish100()
+}
+
+// consoleOnError is break-glass on the console with port49d answering ERROR (the lab's fault switch). It counts only with a
+// port49 record whose reason is store_unavailable; the fault switch is then turned off, and the caller stops port49d as before.
+func (v *l100Env) consoleOnError(o *l100Obs) {
+	if v.conUnproved {
+		o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR: not tried, an earlier console session was not proved logged out")
+		return
+	}
+	if !v.x.enter("error") {
+		o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR: NOT MEASURED, port49d could not be made to answer ERROR")
+		return
+	}
+	v.consoleError = true
+	v.conWantRec = "store_unavailable"
+	got := v.consoleStep(o, "after the commit, port49d answering ERROR", true, l100Probe)
+	v.conWantRec = ""
+	o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): "+got)
+	v.x.faultOn = false
 }

@@ -396,14 +396,16 @@ func TestL100CellsE2AndE3AreNotMeasuredWhenTheConfirmComesAfterTheTimer(t *testi
 func TestL100TheNoteOpensWithTheConsoleLine(t *testing.T) {
 	v, r := fakeXREnv(t)
 	withFakeConsole(t, v, r)
-	v.cells = append(v.cells, l100Obs{ID: "S", Inventory: "in", Port49d: "running"})
+	v.cells = append(v.cells,
+		l100Obs{ID: "S", Inventory: "in", Port49d: "running", Steps: []l100Step{{Label: "no AAA: break-glass on the console", Said: "session: ok", Answered: true}}},
+		l100Obs{ID: "C", Inventory: "in", Port49d: "running"})
 	v.finish100()
 	out, err := v.n.render()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(l100FirstFact(out), "The console was measured") {
-		t.Errorf("the first line: %q", l100FirstFact(out))
+	if first := l100FirstFact(out); !strings.Contains(first, "The console was measured, on XRd 26.1.1 only, in cells S (") {
+		t.Errorf("the first line names more or fewer cells than gave a console result: %q", first)
 	}
 	v.n.facts = nil
 	v.cells = []l100Obs{{ID: "S", Missing: "console_not_reached: console_unreachable"}}
@@ -445,6 +447,15 @@ func TestL100WholeRunOnAFakeXR(t *testing.T) {
 	}
 	if v.halted != "" {
 		t.Errorf("the run was halted: %s", v.halted)
+	}
+	if strings.Contains(out, "refuses every XR login") || !strings.Contains(out, "XR then refuses every command") {
+		t.Error("the note's policy-block sentence is not the measured one")
+	}
+	if !strings.Contains(out, "The console was measured, on XRd 26.1.1 only, in cells S, ") {
+		t.Errorf("the first line does not name the cells that gave a console result")
+	}
+	if strings.Contains(out, "not measured while port49d answers ERROR") {
+		t.Error("the console was tried on ERROR but the note says it was not")
 	}
 }
 

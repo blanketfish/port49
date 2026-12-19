@@ -274,7 +274,11 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 		st := l100Step{Label: label + ": break-glass on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
 		hasRecord := false
 		for _, r := range recs {
-			hasRecord = hasRecord || strings.HasPrefix(r, "redeem")
+			if v.conWantRec != "" {
+				hasRecord = hasRecord || strings.Contains(r, v.conWantRec)
+			} else {
+				hasRecord = hasRecord || strings.HasPrefix(r, "redeem")
+			}
 		}
 		if !wantRecord || o.Port49d != "running" || hasRecord || time.Now().After(end) {
 			if wantRecord && o.Port49d == "running" && !hasRecord && st.Answered {
@@ -311,4 +315,24 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 func (v *l100Env) finishConsole() {
 	v.noteCells()
 	v.n.fact("This note is the XRd console part of L100 (TestL100Console), run alone. The console is reached with `docker attach` (detach keys, no signal proxying), never with `docker exec` into the CLI, which would skip the login. A hardware router's console, the SSH cells, TLS and a second port49d are not covered.")
+}
+
+// conRecover is the console after a logout that could not be proved: with port49d stopped, the console is taken to its login
+// prompt again (conLogin ends a session left logged in) and logged out with proof. Only then do later console results count.
+func (v *l100Env) conRecover(o *l100Obs) {
+	v.conUnproved = false
+	c, outcome, said, _ := v.conLogin()
+	st := l100Step{Label: "console: walked out after an unproved logout", Said: outcome + ": " + said, Answered: outcome == "session" || outcome == "refused"}
+	o.Steps = append(o.Steps, st)
+	if c == nil {
+		v.conUnproved = true
+		return
+	}
+	if outcome == "session" {
+		cc := *c
+		v.conLogout(c, o, &cc)
+	} else if outcome != "refused" {
+		v.conUnproved = true
+	}
+	c.Close()
 }

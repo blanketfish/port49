@@ -131,6 +131,9 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 		return own, false
 	}
 	switch {
+	case r.port49d == "error":
+		r.record("redeem", "error", "store_unavailable", user)
+		return own, false
 	case r.port49d != "up":
 		return own, false
 	case r.v.inv == "out":
@@ -558,6 +561,9 @@ func fakeEnv(t *testing.T, sel string) (*l100Env, *fakeXR) {
 	l.simStart = func(cfg string, resume bool) error {
 		r.mu.Lock()
 		r.port49d = "up"
+		if raw, err := os.ReadFile(cfg); err == nil && strings.Contains(string(raw), "fault_file") {
+			r.port49d = "error" // the router answers by itself, as with port49d stopped
+		}
 		r.mu.Unlock()
 		r.mintTokens()
 		if inv, err := os.ReadFile(v.invPath); err == nil {

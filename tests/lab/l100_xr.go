@@ -84,6 +84,10 @@ type l100Env struct {
 	fam   string // "xr" or "nxos"
 	// conUnproved: a console session was not proved logged out, so no later console result is measured.
 	conUnproved bool
+	// conWantRec is the word a port49 record must hold for a console login to count as seen by port49d; empty means a redeem.
+	conWantRec string
+	// consoleError is set when the console was tried with port49d answering ERROR.
+	consoleError bool
 }
 
 // newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
@@ -437,6 +441,7 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	if !v.fresh(in) {
 		return skip(v.halted)
 	}
+	v.conUnproved = false // a new router: an earlier cell's console is gone with the old one
 	o.Inventory = v.inv
 	if !running {
 		if err := v.l.stopDaemon(); err != nil {
@@ -623,15 +628,21 @@ func (v *l100Env) finish100() {
 	v.noteCells()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
 	v.n.fact("The probe every cell types is `" + l100Probe + "`: the lab's authorizer denies `show clock` to everyone (deny_prefixes in tests/lab/port49d-lab.yaml), so it could not tell a port49 user's access from a rule. Break-glass's refusal counts only with a port49 record whose reason is `context_missing`.")
-	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because the real policy engine refuses every XR login without it.")
-	if s := v.cell100("S"); s == nil || s.Missing != "" {
-		why := "the cell did not run"
-		if s != nil {
-			why = s.Missing
+	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because without it a port49 user's login works and XR then refuses every command (measured earlier, in L98).")
+	if cells := v.consoleCells(); len(cells) == 0 {
+		why := "no cell got a console result"
+		if s := v.cell100("S"); s == nil || s.Missing != "" {
+			why = "the cell did not run"
+			if s != nil {
+				why = s.Missing
+			}
 		}
 		v.n.factFirst("The console was NOT MEASURED in this run: " + why + ".")
 	} else {
-		v.n.factFirst("The console was measured, on XRd 26.1.1 only: cell S before any AAA, and cells A and B after the commit (`docker attach` to the container's terminal, never `docker exec`). Whatever it says is about XRd, not about a hardware router.")
+		v.n.factFirst("The console was measured, on XRd 26.1.1 only, in cells " + strings.Join(cells, ", ") + " (`docker attach` to the container's terminal, never `docker exec`); a cell not named gave no console result. Whatever it says is about XRd, not about a hardware router.")
+	}
+	if v.fam == "xr" && !v.consoleError {
+		v.n.fact("The console was not measured while port49d answers ERROR.")
 	}
 	v.n.fact("Not covered: a hardware router, TLS, and the way a router that two port49d servers know of behaves.")
 }
@@ -648,4 +659,18 @@ func (v *l100Env) noteCells() {
 		}
 		v.n.cell(o.ID, verdict, fmt.Sprintf("router %s the inventory, port49d %s: %s", map[string]string{"in": "in", "out": "outside"}[o.Inventory], o.Port49d, what), l100Evidence(o))
 	}
+}
+
+// consoleCells names the cells that got a console result: the console was reached and answered (a session or a refusal).
+func (v *l100Env) consoleCells() []string {
+	var out []string
+	for _, o := range v.cells {
+		for _, st := range o.Steps {
+			if strings.Contains(st.Label, "break-glass on the console") && st.Answered && (strings.HasPrefix(st.Said, "session:") || strings.HasPrefix(st.Said, "refused:")) {
+				out = append(out, o.ID)
+				break
+			}
+		}
+	}
+	return out
 }

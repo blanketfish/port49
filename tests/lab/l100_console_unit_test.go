@@ -257,3 +257,55 @@ func madeUpHex(t *testing.T, n int) string {
 	}
 	return string(out)
 }
+
+// Each cell gets a new router, so a console that could not be proved logged out in an earlier cell does not spoil the next one.
+func TestL100BeginForgetsAnEarlierUnprovedLogout(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	v.conUnproved = true
+	c, _ := v.begin("X", true, false)
+	if c != nil {
+		c.Close()
+	}
+	if v.conUnproved {
+		t.Error("conUnproved survived the new router")
+	}
+}
+
+// With port49d answering ERROR the console counts only with a store_unavailable record; the note says so.
+func TestL100CellBMeasuresTheConsoleWithPort49dAnsweringERROR(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	v.cellB()
+	o := v.cell100("B")
+	got := strings.Join(o.Facts, "; ")
+	if !strings.Contains(got, "port49d answering ERROR (counted only with a store_unavailable record): session") {
+		t.Errorf("no ERROR result: %s", got)
+	}
+	if !v.consoleError || v.conWantRec != "" {
+		t.Errorf("consoleError=%v conWantRec=%q", v.consoleError, v.conWantRec)
+	}
+	if st := v.stepNamed(o, "after the commit, port49d answering ERROR: break-glass on the console"); st == nil || len(st.Records) == 0 || !strings.Contains(strings.Join(st.Records, " "), "store_unavailable") {
+		t.Errorf("the step has no store_unavailable record: %+v", st)
+	}
+}
+
+// B with a console left logged in while port49d answered: with port49d stopped the console is walked out and proved, and then the
+// stopped console is measured.
+func TestL100ConsoleAfterIsRecoveredWhenPort49dIsStopped(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	c, o := v.begin("B", true, true)
+	if c == nil {
+		t.Fatalf("no cell: %+v", o)
+	}
+	defer c.Close()
+	if !v.commitFile(c, o, v.lines) {
+		t.Fatal("no commit")
+	}
+	v.conUnproved = true
+	v.consoleAfter(o, true)
+	got := strings.Join(o.Facts, "; ")
+	if v.conUnproved || !strings.Contains(got, "walked out again: proved") || !strings.Contains(got, "port49d stopped: session") {
+		t.Errorf("unproved=%v %s", v.conUnproved, got)
+	}
+}
