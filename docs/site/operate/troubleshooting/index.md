@@ -164,19 +164,19 @@ the inventory. First see which case you are in.
 **Check:**
 
 1. Run `curl <port49d-host>:9049/readyz`. If it answers 200, port49d is healthy: go to the first table. If it says
-   `waiting for the store`, port49d is answering `ERROR`: go to the second.
+   `waiting for the store`, port49d is answering `ERROR`: go to the second table.
 2. Find the device's platform in the table.
 
-**Port49d is healthy:**
+**While port49d is healthy:**
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
 | IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On IOS XE and EOS the console takes break-glass once the file's console lines are in ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
 | IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | Stop every port49d in its server list. |
 | SR Linux | With `exit-on-reject true` it is refused while port49 is up ([L76](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). | [Stop every port49d in its server list](#no-token-way-in). |
-| Junos | Not measured here. | Test it on your release before you need it. |
+| Junos | With `authentication-order tacplus` alone, which is what the shipped file sets, a `FAIL` is final and break-glass is refused. With `[ tacplus password ]` the device accepts the local password after the `FAIL` ([vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md), [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vjunos-router.md)). | With `tacplus` alone, [stop every port49d in its server list](#no-token-way-in). |
 
-**Port49d answers `ERROR`, or just came back or failed over:**
+**When port49d answers `ERROR`, or just came back or failed over:**
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
@@ -228,13 +228,13 @@ If that takes too long:
 2. Do what you came for.
 3. Start the port49d again, or put the device back.
 
-**What it costs:** while port49d is stopped for that device, people with a valid token cannot log in on it either, and commands in open
+**What it costs:** stopping port49d reaches every device that uses those port49d, not only the one you want. While they are stopped, people with a valid token cannot log in on any of those devices, and commands in open
 sessions are decided as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide
 them locally, so a command port49 would deny is then allowed ([L41](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md)). Taking one device out of the inventory
 costs only that device.
 
-**Don't:** stop every port49d of the fleet to reach one device. Use the inventory way unless the device is the
-only one in it.
+**Don't:** stop every port49d of the fleet to reach one device if you can avoid it. On IOS XE and EOS, take the
+device out of the inventory. On other platforms that is not measured yet, so try it, and stop port49d if it does not work.
 
 ### A session ended early {#my-session-ended-early}
 
