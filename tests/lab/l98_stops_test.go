@@ -5,7 +5,6 @@ package lab
 import (
 	"fmt"
 	"io"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -142,8 +141,8 @@ func (v *l98Env) stopsBegin() {
 	// newL98Env's opening facts are about L98's cells: not about this pass.
 	v.n.facts = nil
 	if !v.xbOnly {
-		sha, _ := exec.Command("git", "-C", root, "log", "-1", "--format=%h", "--", "deploy/device-aaa").Output()
-		v.n.fact("This note measures what each login can do while the reference AAA file is being pasted, at each place the paste can stop, with port49d up, stopped and answering ERROR; and whether the whole file can be pasted again after a break. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + strings.TrimSpace(string(sha)) + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout, except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
+		sha := l98FileCommit(root, l88Refs[v.l.p.name])
+		v.n.fact("This note measures what each login can do while the reference AAA file is being pasted, at each place the paste can stop, with port49d up, stopped and answering ERROR; and whether the whole file can be pasted again after a break. The file is deploy/device-aaa/" + l88Refs[v.l.p.name] + ".cfg rendered by tests/deviceaaa, last changed in commit " + sha + "; the router starts with no AAA (tests/lab/configs/l98-*-startup.cfg) and the config is never saved. The router is in the inventory throughout, except in the last try of each resume cell. port49d listens on ALL interfaces of the lab machine in this test; it declines every source address that is not in its inventory, and the tokens are throwaway.")
 		v.n.fact(map[bool]string{true: l98StopsExpected, false: l98StopsExpectedEOS}[v.xe])
 		v.n.fact(l98StopsTried)
 		cells := "Cell S pastes the new order and stops at eight places. Cell O stops once in a rejected order, never shipped: the enable line ahead of the default login and exec lists (the repository's file has the enable line last, so this order was never shipped); it is here so the note shows what that order does. Cells R1 to R4 break a paste off at the last four places of the new order, then an operator logs in again and pastes the whole file again."
