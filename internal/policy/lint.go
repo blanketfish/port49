@@ -71,6 +71,10 @@ const (
 	// that no device in the inventory has. A warning, since a site may be
 	// written down before its devices arrive (spec §12).
 	FindingScopeValueAbsent = "scope_value_absent"
+	// FindingJunosLoginsRefused is a platform of the policy's own that looks
+	// like Junos and accepts no login Junos asks for. A warning, since a
+	// device can be told to ask for another service (spec §12).
+	FindingJunosLoginsRefused = "junos_logins_refused"
 	// FindingWorkloadNoUsername is a subject of spiffe:// identities alone with
 	// no username:. The offline tools accept it, not knowing whether the
 	// deployment maps workloads to directory entries; a broker without that
@@ -231,6 +235,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		}
 	}
 	out = append(out, p.AbsentScopeValues(false)...)
+	out = append(out, p.JunosLoginsRefused()...)
 	for _, f := range p.indistinctCeilings() {
 		add(FindingCeilingIndistinct, "%s", f)
 	}
@@ -1089,7 +1094,8 @@ func ProjectionRefusals(findings []Finding) int {
 // devices, which it writes after. Every rule and value it quotes is
 // redacted (spec §5.8; plan 5b pre-flight M9). The refusal's own text quotes
 // only rules the secret check passed: a composition with a rule redaction
-// would hide is refused as secret_rule, whose text names only the role, and
+// would hide is refused as secret_rule, whose text names the role and a
+// keyword of port49's own list, never the rule, and
 // it quotes each value another rule hides redacted (projection.Input.Hidden).
 // The class line's regex writes a word re-cased or escaped, which no writer
 // recognizes, so one that carries such a value prints redacted whole
@@ -1106,6 +1112,14 @@ func refusedMessage(pr projection.Result, patterns []platform.Redaction, secrets
 	}
 	msg := fmt.Sprintf(" gets the fail-closed reply (%s): %s; it is told %s, and every other subject on those "+
 		"devices keeps its reply (spec §13 decision 26)", pr.FailClosed, r.Why, told)
+	if pr.FailClosed == projection.FailSecretRule {
+		can := "can run nothing there"
+		if len(allows) > 0 {
+			can = "can run only " + strings.Join(redacted(patterns, allows), "; ") + " there"
+		}
+		return FindingProjectionRefused, fmt.Sprintf(" %s (%s): %s. Every other subject on those devices keeps its reply",
+			can, pr.FailClosed, r.Why)
+	}
 	if pr.FailClosed != projection.FailOverflow {
 		return FindingProjectionRefused, msg
 	}
