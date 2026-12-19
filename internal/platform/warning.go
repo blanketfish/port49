@@ -1,6 +1,10 @@
 package platform
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"time"
+)
 
 // ceilingWarningOn names the platforms sent the session ceiling warning in
 // a permit's server_msg (spec §5.6; decision 33): those spec §15 L34 found
@@ -21,4 +25,16 @@ var ceilingWarningOn = map[string]bool{
 // the platforms the operator added.
 func CeilingWarning(name string, added []string) bool {
 	return ceilingWarningOn[name] || slices.Contains(added, name)
+}
+
+// SessionWarning is the warning a permit carries with left to go before the
+// session ends. `port49 policy test` counts its length in a login reply.
+func SessionWarning(left time.Duration) string {
+	return fmt.Sprintf("port49: session ends in %dm - run 'port49 refresh'", CeilMinutes(left))
+}
+
+// CeilMinutes is d in whole minutes, rounded up, at least one: an operator
+// told "0m" reads it as already over.
+func CeilMinutes(d time.Duration) int {
+	return max(1, int((d+time.Minute-1)/time.Minute))
 }

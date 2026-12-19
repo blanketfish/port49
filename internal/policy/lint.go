@@ -955,12 +955,22 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
 			strings.Join(unknown, " and "))
 	}
+	// port49d adds the session warning to some logins (SessionWarning).
+	most := n
+	switch extra, known := p.sessionWarningBytes(d.Platform, res.SessionAge); {
+	case known && extra > 0:
+		most += extra
+		says += fmt.Sprintf(", and up to %d with the session warning", most)
+	case !known && n <= 255 && n+extra > 255:
+		says += fmt.Sprintf(", and up to %d with the session warning, if your port49d.yaml sends it to this platform: "+
+			"pass --config to check", n+extra)
+	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {
 		says += "; someone who also matches another subject gets another reply, which can be longer"
 	}
 	switch {
-	case n > 255 || len(unknown) > 0:
+	case most > 255 || len(unknown) > 0:
 		says += ReplySizeWarning
 	case shared:
 		says += ": see " + replySizePage

@@ -1,0 +1,31 @@
+package config
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+// SessionWarningOf reads the two settings with Load's default and checks: what `port49 policy test --config` counts.
+func TestSessionWarningOfReadsTheSettingsAlone(t *testing.T) {
+	for body, want := range map[string]struct {
+		within    time.Duration
+		platforms []string
+	}{
+		"listen: \":49\"\n": {30 * time.Minute, nil},
+		"session: {ceiling_warning_platforms: [juniper_junos]}\n": {30 * time.Minute, []string{"juniper_junos"}},
+		"session: {ceiling_warning: 0s}\n":                        {0, nil},
+		"session: {ceiling_warning: 24h, index_ttl: 1h}\n":        {24 * time.Hour, nil},
+	} {
+		within, platforms, err := SessionWarningOf([]byte(body))
+		if err != nil || within != want.within || !slices.Equal(platforms, want.platforms) {
+			t.Errorf("%q: %s %q, %v", body, within, platforms, err)
+		}
+	}
+	for _, bad := range []string{"session: {ceiling_warning: 25h}\n", "session: {ceiling_warning: -1m}\n",
+		"session: {ceiling_warning_platforms: [Junos]}\n", "session: {ceiling_warnings: 1m}\n", "session: {}\n---\nsession: {}\n"} {
+		if _, _, err := SessionWarningOf([]byte(bad)); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
