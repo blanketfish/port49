@@ -52,20 +52,17 @@ func (s selection) String() string {
 
 // listQuery is the device list query on p, in the argument spelling and
 // order L30 recorded: NetBox 4.7.1 `pagination: {offset, limit}`, Nautobot
-// `limit`, `offset`, NetBox 3.7.8 none.
+// `limit`, `offset`.
 func (p Profile) listQuery(sel selection, offset, limit int) string {
-	args := ""
-	switch p.paging {
-	case pageNested:
-		args = fmt.Sprintf("(pagination: {offset: %d, limit: %d})", offset, limit)
-	case pageArgs:
+	args := fmt.Sprintf("(pagination: {offset: %d, limit: %d})", offset, limit)
+	if p.paging == pageArgs {
 		args = fmt.Sprintf("(limit: %d, offset: %d)", limit, offset)
 	}
 	return fmt.Sprintf("{ %s%s { %s } }", p.list, args, sel)
 }
 
-// graphqlDevices is every device over GraphQL, page by page where p pages,
-// to a short page. A page longer than pageSize (a release that ignored the
+// graphqlDevices is every device over GraphQL, page by page, to a short
+// page. A page longer than pageSize (a release that ignored the
 // paging arguments, pre-flight M4), a page that begins as the one before it
 // did (a release that ignored the offset), a list past maxFetch bytes (M3),
 // and a list giving one id twice (a page boundary shifted under a
@@ -102,7 +99,7 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 		if err != nil {
 			return nil, err
 		}
-		if p.paging != pageNone && len(devs) > pageSize {
+		if len(devs) > pageSize {
 			return nil, fmt.Errorf("GraphQL page %d gave %d %s for a page of %d: the release ignored the page "+
 				"size, so its paging cannot be trusted", page, len(devs), p.kind().many, pageSize)
 		}
@@ -121,7 +118,7 @@ func (c *client) graphqlDevices(ctx context.Context, p Profile, sel selection, p
 		if len(out) > maxDevices {
 			return nil, fmt.Errorf("GraphQL gave more than %d %s", maxDevices, p.kind().many)
 		}
-		if p.paging == pageNone || len(devs) < pageSize {
+		if len(devs) < pageSize {
 			return out, nil
 		}
 	}

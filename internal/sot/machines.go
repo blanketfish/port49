@@ -75,11 +75,8 @@ func (p Profile) virtualMachines() Profile {
 	p.fields = maps.Clone(p.fields)
 	p.list = "virtual_machines"
 	switch p.Name {
-	case NetBox37, NetBox4:
+	case NetBox4:
 		p.list, p.hides = "virtual_machine_list", netboxMachineHides
-	case Nautobot16:
-		p.fields["site.slug"] = field{[]string{"cluster", "site", "slug"}, []string{"site", "slug"}}
-		p.fields["role.slug"] = both("role", "slug")
 	case Nautobot2:
 		// REST at depth=1 gives the cluster's location by its id alone.
 		p.fields["location.name"] = graphqlOnly("cluster", "location", "name")

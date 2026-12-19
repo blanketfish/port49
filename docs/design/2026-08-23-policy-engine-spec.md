@@ -5923,23 +5923,25 @@ Four triggers, not one (the webhook is plan 6c's, with the connectors):
 
 Four requirements, as plan 6c builds them (§13, decision 31):
 
-**Version detection.** NetBox 4.x renamed `device_role` to `role`; Nautobot 2.0 did the same
-and dropped `slug` from most models. The connector reads the release from `/api/status/`
-(`netbox-version`, `nautobot-version`), never `Api-Version` alone, which Nautobot 1.6 sets to `1.2`
-(L27), at every sync, and selects a mapping profile by it: NetBox 3.7 is `netbox_3_7`, NetBox 4.x
-`netbox_4`, Nautobot 1.6 `nautobot_1_6`, Nautobot 2.x and 3.x `nautobot_2` (L30: 3.2.6 answered every
-L27 question as 2.4.43 did, less the device fields `cluster` and `software_image_files`, which no
-profile reads). A release whose minor no lab run measured is read with its major's profile and
-said; a major no lab run measured is refused unless the source names a `profile`, the explicit
-override. A status naming the other product refuses the sync.
+**Version detection.** port49 supports NetBox 4.x and Nautobot 2.x and 3.x (§13, decision 71). The
+connector reads the release from `/api/status/` (`netbox-version`, `nautobot-version`), never from
+the `Api-Version` header, which need not be the release (L27), at every sync, and selects a
+mapping profile by it: NetBox 4.x is `netbox_4`, Nautobot 2.x and 3.x `nautobot_2` (L30: 3.2.6
+answered every L27 question as 2.4.43 did, less the device fields `cluster` and
+`software_image_files`, which no profile reads). A release whose minor no lab run measured is read
+with its major's profile and said. An older major (NetBox before 4.0, Nautobot before 2.0) fails the
+sync, whatever `profile` says: the error names the release found and the releases supported, and
+says to upgrade or to keep the devices in a `file` source until then. As with any failed sync, the
+bundle in force stays. A newer major no lab run measured is refused unless the source names a
+`profile`, the explicit override. A status naming the other product, or no release that can be
+read, refuses the sync.
 
 **GraphQL first.** At 10,000 devices, REST pagination is hundreds of round trips per sync.
 Both products expose GraphQL; one query returns devices, addresses, platform, site, role,
 and tags (L27). The connector asks for what its map, filter and address rule read, and reads
 GraphQL's `errors` before its `data`, whatever the HTTP status: NetBox 4.7.1 refuses an unknown
 argument with HTTP 200 and an `errors` list (L30). It pages by `pagination: {offset, limit}`, as
-NetBox 4.7.1 took (L30), by `limit` and `offset`, as Nautobot 1.6.32, 2.4.43 and 3.2.6 took, and not
-at all for NetBox 3.7, whose 3.7.8 took no paging shape tried and returned the whole list (L30); each
+NetBox 4.7.1 took (L30), and by `limit` and `offset`, as Nautobot 2.4.43 and 3.2.6 took; each
 profile reads the other minors of its major the same way, and says such a release is unmeasured. A
 GraphQL list is taken only when its length equals REST's `count` read before it and read after it,
 and no device appears in it twice: a server cap, or a page boundary lost to a concurrent delete,
@@ -6076,14 +6078,13 @@ platforms says so, and `port49_inventory_generic_platform_devices` holds their d
 always, whatever the source, rather than falling back to generic in silence; and each port49d serving the bundle holds the same count in `port49_devices_generic_platform`.
 
 **Filters, maps and addresses run in the service.** A source's `filter` (`status`, default
-`[active]`, compared in lower case so each recorded spelling matches — `"ACTIVE"` on NetBox 3.7.8,
-`"active"` on 4.7.1, `{"name": "Active"}` on every Nautobot measured, L30; `tags`, every one named;
+`[active]`, compared in lower case so each recorded spelling matches — `"active"` on NetBox 4.7.1,
+`{"name": "Active"}` on Nautobot 2.4.43 and 3.2.6, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`; on Nautobot 1.6
-those and `platform.network_driver`; on Nautobot 2.x and 3.x `location.name`, `location_type.<type>`,
-`role.name`, `platform.name`, `platform.network_driver`, `tenant.name`; on every profile `status` and
-`custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
+(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`; on Nautobot
+`location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
+`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
 device's platform. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -6096,15 +6097,15 @@ returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
 **Virtual machines.** A `netbox` or `nautobot` source reads its virtual machines only with `virtual_machines:`, whose
 `filter.tags` must be written (`[]` is every one); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
-and the transport keys are the source's. A virtual machine is published as a device. Its `site` is NetBox's own field, the
-cluster's site on Nautobot 1.6, and the cluster's location on 2.x and 3.x (L99). The two lists are one read: if either
+and the transport keys are the source's. A virtual machine is published as a device. Its `site` is NetBox's own field, and the
+cluster's location on Nautobot (L99). The two lists are one read: if either
 fails the source fails, and a name that the filters keep in both fails the sync. A published name that is gone is
 confirmed in each list that lacks it, since the bundle doesn't say which one it came from. What the token may not view is
 checked per list, with the counts of virtual machines; a hidden cluster location is told by its count alone, since REST's
 list doesn't name it. A filter that keeps no virtual machine is no failure, and is said once, again only after it kept one:
 Nautobot answers a tag that virtual machines may not have with an empty list and no error (L99).
 
-**The site above a room.** `location_type.<type>` (Nautobot 2.x and 3.x) is the name of the nearest location of the type
+**The site above a room.** `location_type.<type>` (Nautobot) is the name of the nearest location of the type
 of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
 the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
 are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
@@ -6115,7 +6116,7 @@ matter.
 A custom field the map names that no device's answer has is said once: every release gives a field that exists on every
 device, empty or not (L99).
 
-**A field the token may not view.** On NetBox 3.7 and 4, and on Nautobot 2.x and 3.x, GraphQL gives a related object
+**A field the token may not view.** GraphQL gives a related object
 the token may not view as `null` or an empty list with no error, or, for NetBox's role and site, fails the list (L99).
 REST still names the object. So at every sync the connector checks each field that `map`, `filter` or `addresses` reads
 and GraphQL gave as `null`:
@@ -6136,8 +6137,8 @@ or be dropped by the filter, or if no device has a platform or none an address; 
 goes on and one line says so. Where no device has an interface address, the product's own 403 on
 that list is a missing permission. A 200 with an empty list fails the sync if this process read
 interface addresses before, or if no device has an address and the bundle in force gives one;
-otherwise it is said as "can't tell". With `api: rest` on Nautobot 2.x and 3.x an object without its
-`name` or `address` is hidden. Nautobot 1.6 hides nothing and is not checked. Not noticed: devices
+otherwise it is said as "can't tell". With `api: rest` on Nautobot an object without its
+`name` or `address` is hidden. Not noticed: devices
 the token may not see at all, and on Nautobot one address family hidden on a new device that shows
 the other.
 
@@ -12898,6 +12899,19 @@ Ruling 4: **the earlier EOS list with no enable password is open** (L97, vEOS-la
 the console, with port49d stopped, `enable` gives full control and asks for nothing; with port49d unable to reach its
 store, it asks and accepts an empty answer. Over SSH, an empty answer works only when port49d loses its store while a
 port49 user is at the password prompt. The release note tells operators on that list to set an enable password now.
+
+**71. port49 supports NetBox 4.x and Nautobot 2.x and 3.x** (#230, 2026-12-19). Ruling 1: the profiles `netbox_3_7` and
+`nautobot_1_6` are removed, with everything only they needed: a GraphQL list read without paging, a field read over
+GraphQL alone on a device, `site` and `device_role` on Nautobot, and a release that is not checked for hidden fields.
+Nothing was released with them, so there is no alias, no warning and no setting that brings them back. Ruling 2: an
+older major (NetBox before 4.0, Nautobot before 2.0) fails the sync, and a named `profile` does not change that: the
+profiles left read fields the old releases don't have, so the read would fail later with a worse message. The error
+says which release was found, which are supported, and what to do: upgrade, or keep the devices in a `file` source
+until then. The bundle in force stays, as after any failed sync. Ruling 3: a status with no release that can be read,
+and a newer major that no lab run measured, are handled as before (decision 31): the first fails the sync, the second
+is refused unless the source names a `profile`. Ruling 4: what L27, L30, L32, L33 and L99 measured on NetBox 3.7.8 and
+Nautobot 1.6.32 stands in §15, in their notes and in their recordings, as history. No rule reads from it any more, and
+the lab harness no longer starts those releases.
 
 ---
 

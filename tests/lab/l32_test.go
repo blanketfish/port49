@@ -67,8 +67,7 @@ type l32IDProbe struct {
 }
 
 // l32Map is what an L32 read maps on stack: the paths both APIs give on its
-// profile (Nautobot 1.6 gives network_driver over GraphQL only), and the
-// recorded custom field.
+// profile, and the recorded custom field.
 func l32Map(stack string) map[string]string {
 	if stack == "nautobot-2" || stack == "nautobot-3" {
 		return map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name",
@@ -168,10 +167,7 @@ func l32ProbeNext(t *testing.T, proxy, base string) l32Probe {
 func l32ProbeID(t *testing.T, stack, base string) l32IDProbe {
 	t.Helper()
 	path, q := "/api/graphql/", `{ devices(limit: 1, offset: 0) { id name } }`
-	switch stack {
-	case "netbox-3.7":
-		path, q = "/graphql/", `{ device_list { id name } }`
-	case "netbox-4":
+	if stack == "netbox-4" {
 		path, q = "/graphql/", `{ device_list(pagination: {offset: 0, limit: 1}) { id name } }`
 	}
 	body, _ := json.Marshal(map[string]string{"query": q})

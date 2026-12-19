@@ -11,6 +11,8 @@ attributes policy scopes can match. A device that is not in it gets no answer at
 inventory is as much an access control as the policy is. The policy is a separate file ([Policy](policy.md)); the keys
 a device is admitted under are in the policy's `key_groups:` ([Key rotation](key-rotation.md#device-keys)).
 
+port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
+
 ## Who may write the inventory
 
 !!! warning "Inventory write access is a privilege"
@@ -162,17 +164,17 @@ to another one, the sync is refused, and the message says how to let the other c
 
 Give the token's user **view** permission on these, and nothing else:
 
-| For | NetBox | Nautobot 1.6 | Nautobot 2 and 3 |
-|---|---|---|---|
-| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
-| `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` | `dcim.interface` |
-| `filter.tags` | `extras.tag` | `extras.tag` | `extras.tag` |
-| `virtual_machines` | `virtualization.virtualmachine` | `virtualization.virtualmachine`, `virtualization.cluster` | `virtualization.virtualmachine`, `virtualization.cluster` |
-| `virtual_machines` with interface addresses | `virtualization.vminterface` | `virtualization.vminterface` | `virtualization.vminterface` |
-| The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` | `tenancy.tenant` |
-| `location_type.` in `map` | none | none | `dcim.locationtype`, and `dcim.location` for every location |
+| For | NetBox | Nautobot |
+|---|---|---|
+| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
+| `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` |
+| `filter.tags` | `extras.tag` | `extras.tag` |
+| `virtual_machines` | `virtualization.virtualmachine` | `virtualization.virtualmachine`, `virtualization.cluster` |
+| `virtual_machines` with interface addresses | `virtualization.vminterface` | `virtualization.vminterface` |
+| The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` |
+| `location_type.` in `map` | none | `dcim.locationtype`, and `dcim.location` for every location |
 
-If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
+If one is missing, NetBox and Nautobot mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's `map`, `filter` or
 `addresses` uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
 add:
@@ -224,8 +226,7 @@ When a device that port49 served loses its address or is left out, the log names
 #### Keeping PDUs out of port49 {#filter-devices}
 
 For PDUs and other devices nobody logs in to, the line is normal, and you can ignore it. To keep them out of port49, tag
-every device that port49 should serve and name that tag in `filter.tags`: the tag's slug, or its name on Nautobot 2.x
-and 3.x.
+every device that port49 should serve and name that tag in `filter.tags`: the tag's slug, or its name on Nautobot.
 
 !!! warning "A filter can take working devices out"
     - **A device without the tag is removed.** A working device you forgot to tag loses its logins, and the log doesn't
@@ -249,11 +250,11 @@ Most fleets need no custom fields. This is enough to start:
 
 ```yaml
 sync:
-  - name: nautobot
-    type: nautobot            # or netbox
-    url: https://nautobot.example.com
-    ca_file: /etc/port49-inventory/nautobot-ca.pem
-    token_secret_ref: file:/etc/port49-inventory/nautobot-token
+  - name: netbox
+    type: netbox              # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/netbox-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/netbox-token
 ```
 
 port49 reads only active devices unless you set `filter.status`. The service honors `HTTPS_PROXY` and `NO_PROXY`
@@ -266,23 +267,23 @@ Only in two cases:
 - Your policy matches on something port49 can't read from a built-in field, such as `pci`, a rack, or NetBox's region.
 - You move devices from a shared key to TLS one by one.
 
-The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none. The same
+The name, address, platform, site, role and tenant, and on Nautobot the site above a room, need none. The same
 holds for virtual machines:
 
 | What port49 needs | Where it comes from | Custom field? |
 |---|---|---|
 | Name | The device's name | No |
 | Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
-| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead (1.6: `platform.slug`). Use `platform_aliases` if your name differs from port49's. |
-| `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs. | No |
-| The site above a room or a building (Nautobot 2 and 3) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](#site-above-a-room)) | No |
-| The tenant | NetBox and Nautobot 1.6: `tenant.slug` in `map`. Nautobot 2 and 3: `tenant.name` ([how](#tenant)) | No |
-| The region (NetBox and Nautobot 1.6) or NetBox's site group | port49 can't read them yet | **Yes**, a copy of the value |
+| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead. Use `platform_aliases` if your name differs from port49's. |
+| `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot: the role's name, and the name of the location the device is in, not its parent. | No |
+| The site above a room or a building (Nautobot) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](#site-above-a-room)) | No |
+| The tenant | NetBox: `tenant.slug` in `map`. Nautobot: `tenant.name` ([how](#tenant)) | No |
+| NetBox's region or site group | port49 can't read them yet | **Yes**, a copy of the value |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map` ([how](#own-field)) | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
 | TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](#synced-transport)) | No, or one text field if you move over gradually |
 
-!!! warning "Nautobot 2.x and 3.x: two locations with the same name are one `site`"
+!!! warning "Nautobot: two locations with the same name are one `site`"
     If two sites each have a location named "Room 1", devices in both get `site: Room 1`. A scope for that `site` then
     gives access to both rooms. [Read the site above the room](#site-above-a-room) instead, or give each room its own
     name.
@@ -306,7 +307,7 @@ accept SSH there.
 One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
 keep: give a tag to every device you want synced, leave it off this one, and set `filter.tags`.
 
-##### The site above a room (Nautobot 2 and 3) {#site-above-a-room}
+##### The site above a room (Nautobot) {#site-above-a-room}
 
 By default `site` is the location the device is in. If your devices are in rooms or buildings, name the type of location
 you want as the site. In `port49-inventory.yaml`, add a `map` to the source, beside its `url`, and restart
@@ -379,10 +380,10 @@ replaces the built-in one, so name the others too:
 
 ```yaml
     map:
-      platform: platform.network_driver   # NetBox: platform.slug
-      site: location.name                 # NetBox and Nautobot 1.6: site.slug
-      role: role.name                     # NetBox and Nautobot 1.6: role.slug
-      tenant: tenant.name                 # NetBox and Nautobot 1.6: tenant.slug
+      platform: platform.slug   # Nautobot: platform.network_driver
+      site: site.slug           # Nautobot: location.name
+      role: role.slug           # Nautobot: role.name
+      tenant: tenant.slug       # Nautobot: tenant.name
 ```
 
 ```yaml
@@ -418,8 +419,8 @@ show only the machines you log in to through port49.
   virtual machine`. The sync goes on, so you can also tag the first machine later.
 - The source's `map`, `addresses`, `platform_aliases` and transport settings apply to virtual machines too. Each one needs
   a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.
-- `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the
-  location of the cluster. A virtual machine in a cluster without one has no `site`.
+- `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the location of the
+  cluster. A virtual machine in a cluster without one has no `site`.
 - A custom field in `map` must be made for virtual machines as well as for devices.
 - If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
   Rename one, or take the tag off.
@@ -433,7 +434,7 @@ show only the machines you log in to through port49.
     3. Take them out of the file. If you do this before step 2, they lose their logins in between.
 - The token needs more permissions ([The token's permissions](#token-permissions)).
 - For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.
-- With `api: rest` on Nautobot 2 and 3, `site: location.name` can't be read for virtual machines. Use
+- With `api: rest` on Nautobot, `site: location.name` can't be read for virtual machines. Use
   `site: location_type.Site`, or leave `api` at its default.
 
 ##### A field of your own {#own-field}
@@ -444,9 +445,9 @@ true/false), then add its key to `map`. A `map` replaces the built-in one. It mu
 
 ```yaml
     map:
-      platform: platform.network_driver   # NetBox: platform.slug
-      site: location.name                 # NetBox and Nautobot 1.6: site.slug
-      role: role.name                     # NetBox and Nautobot 1.6: role.slug
+      platform: platform.slug   # Nautobot: platform.network_driver
+      site: site.slug           # Nautobot: location.name
+      role: role.slug           # Nautobot: role.name
       pci: custom_fields.pci
 ```
 
