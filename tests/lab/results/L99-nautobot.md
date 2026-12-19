@@ -143,6 +143,10 @@ answer on all three: status 200, `{"data": {"virtual_machine": null}}` and no er
 Over REST, `/api/virtualization/virtual-machines/<uuid>/` is 404 for one that is gone or that a limit hides, and 403 without
 the permission.
 
+Hiding the platform, role, tenant, place, cluster or addresses of virtual machines changes no REST count of virtual machines
+with that field empty. Without `virtualization.cluster` the count of clusters without a place is 403 (`site` on 1.6.32,
+`location` on 2.4.43 and 3.2.6). port49 doesn't ask for that one.
+
 ### Not observed
 
 - Locations on 1.6.32, which has both sites and locations.

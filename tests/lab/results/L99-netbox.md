@@ -130,9 +130,18 @@ The regions are `emea` > `netherlands` > `amsterdam`, and `apac` > `amsterdam`. 
 | `amsterdam` alone, not its parents | `amsterdam` with **`parent: null`**, like an outermost region | `amsterdam` with its parent `netherlands` |
 | `emea` alone | `region` is `null` on the sites in the regions inside it | the same |
 
-Over REST the region that may be viewed names its parent on both releases, hidden or not: `amsterdam` has `_depth` 2 and
-the parent `netherlands`. The counts of devices and virtual machines without a region don't change with the permission, and
-with every permission they are the number of nulls over GraphQL: 3 devices and 5 virtual machines.
+**REST names them all**, on both releases, for regions and site groups alike:
+
+- `/api/dcim/sites/` gives each site its own region and group, also without `dcim.region` or `dcim.sitegroup` and under
+  every limit.
+- A region that may be viewed names its parent, hidden or not: `amsterdam` has `_depth` 2 and the parent `netherlands`.
+- The list of regions is 403 without the permission. Under a limit it is 200 and only shorter.
+
+So if a site or a region names a region that isn't in the list, the token can't see that region.
+
+The counts of sites, devices and virtual machines without a region don't change with the permission. With every permission
+they are the number of nulls over GraphQL: 3 devices and 5 virtual machines. They can't show a hidden parent: with
+`amsterdam` alone the site's region isn't `null`, so nothing is counted differently.
 
 **Changes**, as the superuser:
 
@@ -148,8 +157,11 @@ that is gone and one that the token may not view give the same answer, on both r
 the error `VirtualMachine matching query does not exist.` Over REST it is 404 for one that is gone or that a limit hides, and
 403 without the permission.
 
+Hiding the platform, role, tenant, site, cluster or addresses of virtual machines changes no REST count of virtual machines
+with that field empty.
+
 ### Not observed
 
-- Two outermost regions with one slug, which the run didn't try. In NetBox's source a region's slug is unique together with
-  its parent. 3.7.8 also has a rule for the slug alone where there is no parent, and 4.7.1 counts two empty parents as equal.
-  Both would refuse it. Site groups have the same rules.
+- Two outermost regions with one slug, which the run didn't try. Both releases should refuse it, by the constraints of
+  `Region` and `SiteGroup` in `netbox/dcim/models/sites.py`. At v3.7.8 the slug is unique with the parent, and alone where
+  there is no parent. At v4.7.1 it is unique with the parent, with `nulls_distinct=False`.
