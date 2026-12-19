@@ -362,7 +362,7 @@ func TestL100NXShippedFileHasAccountingBeforeConfigCommands(t *testing.T) {
 	}
 }
 
-// A save that the switch never answers is not "accepted": C does not pass and the run halts (rev-l96 points 3 and 5).
+// A save that the switch never answers is not "accepted": C does not pass and the run halts.
 func TestL100NXCellCDoesNotPassWhenTheSaveIsNeverAnswered(t *testing.T) {
 	v, r := fakeNXEnv(t)
 	r.saveSilent = true
