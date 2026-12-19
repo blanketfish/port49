@@ -3777,6 +3777,12 @@ is missing here or has no evidence.</p>
 <td><code>port49_broker_mint_gate_closed</code> (ticket, 1m)</td>
 </tr>
 <tr>
+<td>port49d healthy, but nobody can get a token (the broker, the directory or the identity provider is down)</td>
+<td>A held token logs in. A typed break-glass password finds no token and gets <code>FAIL</code>, which IOS XE, NX-OS, EOS and SR Linux treat as final, XR refuses too, and Junos treats as final under <code>tacplus</code> alone (with <code>[ tacplus password ]</code> the local password is accepted) (<code>tests/lab/results/L4-cisco_iosxe.md</code>, <code>tests/lab/results/L4-cisco_nxos.md</code>, <code>tests/lab/results/L4-arista_eos.md</code>, <code>tests/lab/results/L4-juniper_vsrx.md</code>, <code>tests/lab/results/L4-juniper_vjunos-router.md</code>, <code>tests/lab/results/L76-nokia_srlinux.md</code>, <code>tests/lab/results/L100-cisco_xrd-console.md</code>). Open sessions are denied <code>context_stale</code> after <code>session.staleness_ceiling</code> (4 h)</td>
+<td>Bring the broker, the directory or the provider back. If that takes long: the console on IOS XE and EOS with the console lines in; else take the device out of the inventory (measured on IOS XE and EOS, 1 minute over TCP, and on NX-OS, <code>tests/lab/results/L31-cisco_nxos.md</code>); else stop every port49d in the device's server list, which also stops token logins on every device that uses them, and commands in open sessions are decided as each platform does when port49 is gone</td>
+<td></td>
+</tr>
+<tr>
 <td>TCP 49 refused at once</td>
 <td>The device treats port49 as down and uses its local method</td>
 <td>Start port49d, or leave it stopped until the store is back</td>

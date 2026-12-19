@@ -3671,6 +3671,34 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#nobody-can-get-a-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nobody can get a token
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Nobody can get a token">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-token-way-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To get in with break-glass
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#my-session-ended-early" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4053,7 +4081,12 @@
 <tr>
 <td>Logins with a held token work; <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> fails</td>
 <td>The broker is down. No new token can be minted. Open sessions continue.</td>
-<td>Start the broker.</td>
+<td>Start the broker. If that takes long and nobody holds a token, see <a href="#nobody-can-get-a-token">Nobody can get a token</a>.</td>
+</tr>
+<tr>
+<td><a href="../../reference/commands/#port49-token"><code>port49 token</code></a> fails because the identity provider or the directory is down, so nobody can sign in</td>
+<td>No new token can be minted. Held tokens still work.</td>
+<td>Restore the provider or the directory. If that takes long and nobody holds a token, see <a href="#nobody-can-get-a-token">Nobody can get a token</a>.</td>
 </tr>
 <tr>
 <td><code>port49_redemption_restore_unjudged</code> is firing</td>
@@ -4193,15 +4226,51 @@
 <p>A mint that failed for a reason that is no store call is not <code>store_unavailable</code>. A stored user name that a token cannot carry is <code>identity_unmapped</code>, and the broker's standard error names the person, the device and the name: fix that entry in the directory. A failure inside the broker, such as a failed read of random bytes, is the item error <code>broker_error</code>, with the cause on the broker's standard error.</p>
 <p>The person's answer does not carry these two fields. They see only that port49 could not reach its store.</p>
 <h3 id="break-glass-does-not-work">Device break-glass does not work<a class="headerlink" href="#break-glass-does-not-work" title="Permanent link">&para;</a></h3>
-<p><strong>You see:</strong> a device refuses a local account while port49 is failing. This is the device's own
+<p><strong>You see:</strong> a device refuses a local account. This is the device's own
 <a href="../../concepts/#glossary">break-glass</a> login. The offline revoke is a different thing, in
 <a href="../../admin/revocation/">Revoking access</a>.</p>
+<p><strong>The commonest case is a healthy port49d.</strong> It answers a password it does not know with <code>FAIL</code>, and most
+platforms treat that as final. Break-glass is refused there until port49d stops listening or the device is out of
+the inventory. First see which case you are in.</p>
 <p><strong>Check:</strong></p>
 <ol>
-<li>Run <code>curl &lt;port49d-host&gt;:9049/readyz</code>. If it says <code>waiting for the store</code>, port49d is answering <code>ERROR</code>.</li>
-<li>Find the device's platform in the table below.</li>
+<li>Run <code>curl &lt;port49d-host&gt;:9049/readyz</code>. If it answers 200, port49d is healthy: go to the first table. If it says
+   <code>waiting for the store</code>, port49d is answering <code>ERROR</code>: go to the second table.</li>
+<li>Find the device's platform in the table.</li>
 </ol>
-<p><strong>Cause and fix:</strong></p>
+<p><strong>While port49d is healthy:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>What it does</th>
+<th>To reach break-glass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IOS XE, NX-OS, EOS</td>
+<td>A <code>FAIL</code> never falls through to the local account (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">IOS XE</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">NX-OS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">EOS</a>). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96</a>). On IOS XE and EOS the console takes break-glass once the file's console lines are in (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>).</td>
+<td><a href="#no-token-way-in">Stop every port49d in its server list, or take the device out of the inventory</a>.</td>
+</tr>
+<tr>
+<td>IOS XR</td>
+<td>It refuses break-glass over SSH and <a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">on its console</a> while port49d answers (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100</a>).</td>
+<td><a href="#no-token-way-in">Stop every port49d in its server list</a>.</td>
+</tr>
+<tr>
+<td>SR Linux</td>
+<td>With <code>exit-on-reject true</code> it is refused while port49 is up (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md">L76</a>).</td>
+<td><a href="#no-token-way-in">Stop every port49d in its server list</a>.</td>
+</tr>
+<tr>
+<td>Junos</td>
+<td>With <code>authentication-order tacplus</code> alone, which is what the shipped file sets, a <code>FAIL</code> is final and break-glass is refused. With <code>[ tacplus password ]</code> the device accepts the local password after the <code>FAIL</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md">vSRX</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vjunos-router.md">vJunos-router</a>).</td>
+<td>With <code>tacplus</code> alone, <a href="#no-token-way-in">stop every port49d in its server list</a>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>When port49d answers <code>ERROR</code>, or just came back or failed over:</strong></p>
 <table>
 <thead>
 <tr>
@@ -4261,6 +4330,56 @@ how to stop every port49d in its server list. Test break-glass on each platform 
   <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md"><code>deploy/device-aaa/README.md</code></a>.</li>
 </ul>
 </details>
+<h3 id="nobody-can-get-a-token">Nobody can get a token<a class="headerlink" href="#nobody-can-get-a-token" title="Permanent link">&para;</a></h3>
+<p><strong>You see:</strong> the broker, the directory or the identity provider is down, and nobody holds a valid token. port49d is
+healthy. A typed break-glass password is no token, so port49d answers <code>FAIL</code>, and the device refuses the local
+account too (see the table above for your platform).</p>
+<p><strong>Fix first:</strong> bring the broker, the directory or the provider back. Held tokens keep working meanwhile. Open
+sessions run on, but port49d denies their commands with <code>context_stale</code> once the broker has not re-checked them for
+<a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours by default). The time counts from each session's last re-check, so some
+sessions stop sooner than others.</p>
+<h4 id="no-token-way-in">To get in with break-glass<a class="headerlink" href="#no-token-way-in" title="Permanent link">&para;</a></h4>
+<p>If that takes too long, use the first of these that your platform allows. They are in order of what they cost.</p>
+<ol>
+<li><strong>The console, on IOS XE and EOS with the file's console lines in.</strong> Break-glass works there while port49d
+   runs, and no other device loses anything (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>). XR does not allow it: its console refuses break-glass while
+   port49d answers.</li>
+<li><strong>Take the device out of the inventory</strong> on every port49d it uses. It is measured on IOS XE, EOS and NX-OS
+   (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">IOS XE and EOS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_nxos.md">NX-OS</a>); on
+   other platforms it is not measured, so try it. If the inventory is synced from NetBox or Nautobot, change it
+   there, or the next sync puts the device back. Wait for <code>inventory reloaded</code> in each port49d's log, then log in
+   with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
+   limit refuses the removal: <a href="../../admin/inventory/#a-deliberate-large-removal">raise it for this change</a>.
+   port49d never accepts an empty inventory, so a fleet of one device needs step 3.</li>
+<li>
+<p><strong>Stop every port49d in that device's server list</strong>, and log in with break-glass. On each port49d host:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>port49d
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>port49d
+</code></pre></div>
+</div>
+</div>
+</div>
+</li>
+</ol>
+<p>Then do what you came for, and put things back. Start port49d again (<code>sudo systemctl start port49d</code>, or
+<code>docker compose start port49d</code>), or put the device back in the inventory and lower the 10% limit again if you
+raised it. After
+port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
+(<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">IOS XE</a>). That is the device's window, not a new fault.</p>
+<p><strong>What it costs:</strong> step 3 reaches every device that uses those port49d, not only the one you want. While they are
+stopped, people with a valid token cannot log in on any of those devices, and commands in open sessions are decided
+as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide them locally, so a command
+port49 would deny is then allowed (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">IOS XE</a>,
+<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">EOS</a>,
+<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md">NX-OS</a>). Step 2 costs only
+that device.</p>
+<p><strong>Don't:</strong> stop every port49d of the fleet to reach one device if step 1 or 2 works.</p>
 <h3 id="my-session-ended-early">A session ended early<a class="headerlink" href="#my-session-ended-early" title="Permanent link">&para;</a></h3>
 <p><strong>You see:</strong> <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> exits 255, the agent says the session ended, or a command is denied
 <code>context_stale</code> or <code>credential_revoked</code>.</p>
