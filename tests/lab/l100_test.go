@@ -12,7 +12,9 @@ import (
 
 // l100Note is the results note of each image L100 runs on.
 var l100Notes = map[string]string{
-	"xrd261": "L100-cisco_xrd.md",
+	"xrd261":  "L100-cisco_xrd.md",
+	"nxos106": "L100-cisco_nxos-nxos106.md",
+	"nxos":    "L100-cisco_nxos.md",
 }
 
 // l100Prepare is l98Prepare for L100: the entry's own topology and note, and the router starting with no AAA at all.
@@ -65,7 +67,7 @@ func l100Start(t *testing.T, test string) *l100Env {
 		}
 	}
 	if len(chosen) != 1 {
-		t.Fatalf("INVALID: %s runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=xrd261)", test, len(chosen))
+		t.Fatalf("INVALID: %s runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=xrd261, nxos106 or nxos)", test, len(chosen))
 	}
 	if os.Getenv("PORT49_L88_TLS") != "" {
 		t.Fatal("INVALID: L100 is plain TCP (unset PORT49_L88_TLS)")
@@ -73,8 +75,8 @@ func l100Start(t *testing.T, test string) *l100Env {
 	return l100Prepare(t, chosen[0])
 }
 
-// TestL100 is the XR cells of L100: the first paste of the shipped file onto a router with no AAA, about 1.5 to 2 hours.
-// Run by the lab owner: make lab-l100 PLATFORM=xrd261.
+// TestL100 is the cells of L100 for one image: the first paste of the shipped file onto a router with no AAA, about 1.5 to 2
+// hours on XRd and 2 to 3 hours on an N9Kv. Run by the lab owner: make lab-l100 PLATFORM=xrd261|nxos106|nxos.
 func TestL100(t *testing.T) {
 	v := l100Start(t, "TestL100")
 	l := v.l
@@ -95,6 +97,9 @@ func TestL100(t *testing.T) {
 // is committed, and after it with port49d stopped (about 10 minutes). Run by the lab owner: make lab-l100-console.
 func TestL100Console(t *testing.T) {
 	v := l100Start(t, "TestL100Console")
+	if v.fam != "xr" {
+		t.Fatal("INVALID: TestL100Console is XRd's console (PORT49_LAB_PLATFORMS=xrd261); an N9Kv's console is cell S of TestL100")
+	}
 	v.noteName = "L100-cisco_xrd-console.md"
 	l := v.l
 	labsMu.Lock()

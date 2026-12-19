@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -74,19 +75,32 @@ type l100Obs struct {
 type l100Env struct {
 	*l98Env
 	cells []l100Obs
+	fam   string // "xr" or "nxos"
 }
 
-// newL100 is the environment for XR: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
+// newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
 func newL100(e *l88Env) *l100Env {
 	v := &l98Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, addr: e.l.p.addr,
 		guard: func() error { return labGuardAt(l66StopSentinel, "/", l66DiskFloorMB) }}
-	v.promptOf = func(seg, node string) (string, string, bool) {
-		said, prompt, ok := l100XRPromptOf(seg, node)
-		return l100Redact(said), prompt, ok
+	fam := "xr"
+	if e.l.p.name == "cisco_nxos" {
+		fam = "nxos"
 	}
-	v.classify = l100Classify("xr")
-	v.arriveFn = v.l100Arrive
-	v.enterConfig = v.l100EnterConfig
+	switch fam {
+	case "nxos":
+		v.promptOf = l100NXPromptOf
+		v.arriveFn = v.l100NXArrive
+		v.enterConfig = v.l100NXEnterConfig
+		v.answerAsked = v.l100NXAnswerNo
+	default:
+		v.promptOf = func(seg, node string) (string, string, bool) {
+			said, prompt, ok := l100XRPromptOf(seg, node)
+			return l100Redact(said), prompt, ok
+		}
+		v.arriveFn = v.l100Arrive
+		v.enterConfig = v.l100EnterConfig
+	}
+	v.classify = l100Classify(fam)
 	ref := l88Refs[e.l.p.name]
 	var err error
 	if v.lines, err = deviceaaa.Render(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
@@ -109,7 +123,7 @@ func newL100(e *l88Env) *l100Env {
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
 	v.x.curID = "L100"
-	return &l100Env{l98Env: v}
+	return &l100Env{l98Env: v, fam: fam}
 }
 
 // l100Arrive is a break-glass SSH session taken to where the cells use it: the XR exec prompt, paging off.
@@ -156,6 +170,15 @@ func (v *l100Env) say(c *cliConn, o *l100Obs, label, cmd string, within time.Dur
 	}
 	o.Steps = append(o.Steps, st)
 	return st
+}
+
+// stepVerdict is how a step's answer grades: refused when port49 recorded a denial of it, whatever the device printed (a device
+// may say nothing a grading knows), else by the device's words.
+func (v *l100Env) stepVerdict(s l100Step) string {
+	if s.denied() {
+		return "refused"
+	}
+	return v.classifyLine(s.Said)
 }
 
 // asked is whether port49 recorded an authorization of a command for the step: the only proof that port49, and not the router
@@ -279,10 +302,13 @@ func (v *l100Env) readConfig(c *cliConn, o *l100Obs, label string) string {
 	return state
 }
 
-// emptyXR proves a fresh router has no AAA.
+// emptyXR proves a fresh router has no AAA. (NX-OS also has no `feature tacacs+`.)
 func (v *l100Env) emptyXR(c *cliConn) bool {
 	raw, ok := v.configText(c)
 	good, why := l98EmptyConfig(raw)
+	if good && strings.Contains(raw, "feature tacacs+") {
+		good, why = false, "the running config already holds `feature tacacs+`"
+	}
 	if !ok || !good {
 		v.n.fact("the router did not start empty (" + orWhy(why) + "), so the cell is NOT MEASURED")
 		return false
@@ -400,7 +426,7 @@ func (v *l100Env) cellC() {
 	if v.commitFile(c, o, v.lines) {
 		v.xrEnd(c, o)
 		st := v.say(c, o, "a command after the commit", "show clock", 60*time.Second)
-		o.Facts = append(o.Facts, "after the commit, with port49d stopped, a command was answered: "+map[bool]string{true: "yes", false: "no"}[st.Answered && v.classifyLine(st.Said) == "accepted"])
+		o.Facts = append(o.Facts, "after the commit, with port49d stopped, a command was answered: "+map[bool]string{true: "yes", false: "no"}[st.Answered && v.stepVerdict(st) == "accepted"])
 		o.Facts = append(o.Facts, "the config read back: "+v.readConfig(c, o, "read back"))
 	}
 	v.finishCell(c, o)
@@ -425,7 +451,7 @@ func (v *l100Env) refusalLoop(c *cliConn, o *l100Obs, within time.Duration) (tri
 		switch {
 		case st.denied():
 			return tries, l100RefusedWithRecord
-		case !st.Answered || v.classifyLine(st.Said) == "refused":
+		case !st.Answered || v.stepVerdict(st) == "refused":
 			result = l100RefusedByRouter
 		default:
 			result = l100RanWithoutRecord
@@ -549,7 +575,7 @@ func (v *l100Env) cellBBad() {
 		v.say(c, o, "before the commit", cmd, 60*time.Second)
 	}
 	st := v.say(c, o, "commit", "commit", l100CommitWait)
-	o.Facts = append(o.Facts, "the commit's answer was read as: "+v.classifyLine(st.Said))
+	o.Facts = append(o.Facts, "the commit's answer was read as: "+v.stepVerdict(st))
 	v.say(c, o, "after the commit", "show configuration failed", 60*time.Second)
 	v.xrEnd(c, o)
 	o.Facts = append(o.Facts, "the config read back after the bad commit: "+v.readConfig(c, o, "read back"))
@@ -661,7 +687,7 @@ func (v *l100Env) oneWrite(c *cliConn, o *l100Obs, raw []string) {
 		o.Lines = append(o.Lines, l)
 		return
 	}
-	re := l100XRPrompt(v.node)
+	re := v.promptRE()
 	deadline, last, still := time.Now().Add(l100OneWrite), -1, 0
 	for time.Now().Before(deadline) && still < 30 {
 		seg := c.transcript()[from:]
@@ -762,8 +788,12 @@ func (v *l100Env) judgeAAA(o *l100Obs) string {
 	return "after the timer break-glass reads the config: " + v.readConfig(nc, o, "read back after the timer")
 }
 
-// run is the XR cells, in the order the plan gives.
+// run is the cells of the platform, in the order the plan gives.
 func (v *l100Env) run() {
+	if v.fam == "nxos" {
+		v.runNX()
+		return
+	}
 	v.cellS()
 	v.cellC()
 	if c := v.cell100("C"); c == nil || c.Missing != "" {
@@ -781,6 +811,14 @@ func (v *l100Env) run() {
 		v.cellE(id)
 	}
 	v.finish100()
+}
+
+// promptRE is a prompt of the node, exec or configuration mode.
+func (v *l100Env) promptRE() *regexp.Regexp {
+	if v.fam == "nxos" {
+		return regexp.MustCompile(`^` + regexp.QuoteMeta(v.node) + `(\(config[A-Za-z0-9_-]*\))?#$`)
+	}
+	return l100XRPrompt(v.node)
 }
 
 func (v *l100Env) cell100(id string) *l100Obs {

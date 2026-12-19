@@ -391,7 +391,7 @@ lab-l98: build
 # L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
 # line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
 lab-l100: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261"; exit 2; }
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261|nxos106|nxos"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
 
 # L100's XRd console, alone (about 10 minutes): break-glass on the container's terminal before and after the commit.

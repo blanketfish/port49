@@ -34,6 +34,12 @@ type fakeXR struct {
 	logPath string
 	// refuseLogin makes the router answer no login at all (a router whose SSH is gone).
 	refuseLogin bool
+	// nx plays NX-OS: a line applies at once, there is no commit, `copy running-config startup-config` saves, and `reload` brings
+	// back what was saved. ask makes the line that starts with it ask a yes/no question first.
+	nx      bool
+	ask     string
+	startup []string
+	down    bool // the switch is reloading and answers nothing
 	// localRefuse makes the router refuse every command by itself, in its own words, and tell port49 nothing.
 	localRefuse bool
 	// confirmUndone is how many `commit confirmed` timers ran out.
@@ -103,7 +109,7 @@ func (r *fakeXR) mintTokens() {
 //   - the list in, port49d up, the router in the inventory: port49 decides, and a deny is final (break-glass is not a port49 user);
 //   - the list in, the router outside the inventory or port49d stopped: port49d does not answer and the router's own users work.
 func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
-	if r.refuseLogin {
+	if r.refuseLogin || r.down {
 		return false, false
 	}
 	own := user == breakglassUser && pw == breakglassPassword
@@ -131,7 +137,8 @@ type fakeXRSess struct {
 	portUser bool
 	mode     string // "exec", "config"
 	cand     []string
-	asking   bool // `end` asked its question
+	asking   bool   // `end` asked its question
+	question string // NX-OS: the line a yes/no question is about; "reload" for the reload's
 	out      *syncBuf
 }
 
@@ -139,6 +146,9 @@ func (s *fakeXRSess) say(text string) { _, _ = s.out.Write([]byte(text)) }
 
 func (s *fakeXRSess) prompt() string {
 	p := "RP/0/RP0/CPU0:" + s.r.node
+	if s.r.nx {
+		p = s.r.node
+	}
 	if s.mode == "config" {
 		p += "(config)"
 	}
@@ -216,6 +226,20 @@ func (s *fakeXRSess) handle(line string) {
 	r := s.r
 	t := strings.TrimSpace(line)
 	s.say(line + "\r\n") // the device echoes what is typed
+	if s.question != "" {
+		q := s.question
+		s.question = ""
+		switch {
+		case q == "reload" && (t == "y" || t == "yes"):
+			r.reload()
+			return
+		case q != "reload" && t == "yes":
+			s.cand = append(s.cand, q)
+			r.apply(s)
+		}
+		s.say(s.prompt())
+		return
+	}
 	if s.asking {
 		s.asking = false
 		switch t {
@@ -253,8 +277,20 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 			return
 		}
 		s.reply()
+	case r.nx && t == "configure terminal":
+		s.mode = "config"
+		s.reply()
+	case r.nx && t == "copy running-config startup-config":
+		r.startup = append([]string(nil), r.running...)
+		s.reply("[########################################] 100%", "Copy complete.")
+	case r.nx && t == "reload":
+		s.question = "reload"
+		s.say("This command will reboot the system. (y/n)?  [n] ")
 	case t == "show running-config" || t == "show running-config aaa":
 		words := []string{"Building configuration...", "!! IOS XR Configuration", "hostname " + r.node}
+		if r.nx {
+			words = []string{"!Command: show running-config", "hostname " + r.node}
+		}
 		for _, ln := range r.running {
 			if strings.HasPrefix(ln, "tacacs-server host ") {
 				f := strings.Fields(ln)
@@ -293,6 +329,10 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 
 func (s *fakeXRSess) config(line, t string) {
 	r := s.r
+	if r.nx {
+		s.nxConfig(line, t)
+		return
+	}
 	switch {
 	case t == "":
 		s.reply()
@@ -415,7 +455,22 @@ func (r *fakeXR) apply(s *fakeXRSess) {
 }
 
 // fakeXREnv is L100's environment on a fake XR router, built as a lab run builds it, with the waits cut short.
-func fakeXREnv(t *testing.T) (*l100Env, *fakeXR) {
+func fakeXREnv(t *testing.T) (*l100Env, *fakeXR) { return fakeEnv(t, "xrd261") }
+
+// fakeNXEnv is the same on a fake NX-OS switch.
+func fakeNXEnv(t *testing.T) (*l100Env, *fakeXR) {
+	v, r := fakeEnv(t, "nxos106")
+	r.nx = true
+	oldD, oldU, oldP, oldS, oldR := l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable
+	l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle = 3*time.Second, 5*time.Second, 50*time.Millisecond, 10*time.Millisecond
+	l100Reachable = func(string) bool { r.mu.Lock(); defer r.mu.Unlock(); return !r.down }
+	t.Cleanup(func() {
+		l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable = oldD, oldU, oldP, oldS, oldR
+	})
+	return v, r
+}
+
+func fakeEnv(t *testing.T, sel string) (*l100Env, *fakeXR) {
 	t.Helper()
 	tmp := l98DryRoot(t)
 	t.Setenv("TMPDIR", t.TempDir())
@@ -428,7 +483,7 @@ func fakeXREnv(t *testing.T) (*l100Env, *fakeXR) {
 		labYAML = string(raw)
 		return err
 	}
-	rows, _, err := selectPlatforms("xrd261")
+	rows, _, err := selectPlatforms(sel)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %v", rows, err)
 	}
@@ -716,4 +771,46 @@ func TestL100CellAUndoNamesARefusalByTheRouterItself(t *testing.T) {
 	if v.stepNamed(o, "attempt 1") != nil {
 		t.Error("an undo was typed with no recorded refusal")
 	}
+}
+
+// nxConfig is a line typed in NX-OS configuration mode: it applies at once. Rules, written once: a line is checked by port49
+// once `aaa authorization config-commands` is in (break-glass is refused, a port49 user is allowed); a line that starts with
+// the fake's ask word asks a yes/no question first and applies only if the answer is yes; a line with `bogus` is refused.
+func (s *fakeXRSess) nxConfig(line, t string) {
+	r := s.r
+	switch {
+	case t == "", strings.HasPrefix(t, "!"):
+		s.reply()
+	case t == "end" || t == "exit":
+		s.mode = "exec"
+		s.reply()
+	case strings.Contains(t, "bogus"):
+		s.reply("% Invalid command at '^' marker.")
+	default:
+		if r.has("aaa authorization config-commands default group port49") && r.port49d == "up" && r.v.inv != "out" && !s.portUser {
+			r.record("authorize_command", "deny", "no_role_for_command", s.user)
+			s.reply("% Authorization failed")
+			return
+		}
+		if r.ask != "" && strings.HasPrefix(t, r.ask) {
+			s.question = line
+			s.say("This changes how every command is checked. Do you want to continue? (yes/no) [n] ")
+			return
+		}
+		s.cand = append(s.cand, line)
+		r.apply(s)
+		s.reply()
+	}
+}
+
+// reload brings back the saved config; the switch answers nothing for a moment.
+func (r *fakeXR) reload() {
+	r.running = append([]string(nil), r.startup...)
+	r.down = true
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		r.mu.Lock()
+		r.down = false
+		r.mu.Unlock()
+	}()
 }
