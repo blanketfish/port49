@@ -59,10 +59,15 @@ func TestAnUnmeasuredMinorIsReadWithItsMajorsProfile(t *testing.T) {
 // Spec §10: an explicit override is available; without it, a newer major no
 // lab run measured is refused.
 func TestAnUnmeasuredMajorIsRefusedUnlessAProfileIsNamed(t *testing.T) {
-	for _, v := range []Version{{"netbox", "5.0.0", 5, 0}, {"nautobot", "4.0.0", 4, 0}} {
-		if _, _, err := Detect(v, ""); err == nil || !strings.Contains(err.Error(), "no lab run measured") ||
-			!strings.Contains(err.Error(), "set profile") || strings.Contains(err.Error(), "3.7") ||
-			strings.Contains(err.Error(), "1.6") {
+	for v, want := range map[Version]string{
+		{"netbox", "5.0.0", 5, 0}: "NetBox 5.0.0 is newer than the releases port49 has been tested with (NetBox 4.7). To read it " +
+			"anyway, set profile: netbox_4 on this source in port49-inventory.yaml and restart port49-inventory. Until then " +
+			"the last good inventory stays in use",
+		{"nautobot", "4.0.0", 4, 0}: "Nautobot 4.0.0 is newer than the releases port49 has been tested with (Nautobot 2.4, " +
+			"Nautobot 3.2). To read it anyway, set profile: nautobot_2 on this source in port49-inventory.yaml and restart " +
+			"port49-inventory. Until then the last good inventory stays in use",
+	} {
+		if _, _, err := Detect(v, ""); err == nil || err.Error() != want {
 			t.Errorf("%s: %v", v.Text, err)
 		}
 	}
