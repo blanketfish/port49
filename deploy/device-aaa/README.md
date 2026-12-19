@@ -131,7 +131,7 @@ Break-glass waits until go-dark closes the listener, about 5.5 s at the defaults
 logs in. A store restore does not add to the wait: port49d refuses a restored token with a `FAIL`, which is final for that login (the user mints again) and adds no wait to break-glass, and only a port49d that cannot read `meta/witness` answers `ERROR` (`port49_redemption_restore_unjudged`), which go-dark ends only when the store itself is failing; if the store answers and the daemon's role cannot read `meta/witness`, break-glass waits until that is fixed or port49d is stopped.
 
 Login classes are not in the file. Run
-`port49 platform export --classes --config port49d.yaml juniper_junos` and load its output;
+`port49 platform export --classes --config port49d.yaml juniper_junos` and load its `set` and `delete` lines;
 each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 | What | Measured | Note |

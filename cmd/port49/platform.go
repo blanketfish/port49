@@ -695,10 +695,10 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 	fmt.Fprintf(stderr, "%s: %s, platform set %s: load only the `set` and `delete` lines, with `load set terminal`. "+
 		"Each class and user is deleted before it is set, which clears what was written under it. It does not clear "+
 		"what reaches it from elsewhere: a configuration group applied from above still applies to the class, a "+
-		"deactivated statement above it leaves the lines inactive, and a protected one fails the load. To prove that a "+
-		"device carries these lines and nothing more, run `port49 devices check-config --config` on its whole `show "+
-		"configuration | display set`. idle-timeout is %s: port49 can't end a session on such a device, so this timer is "+
-		"what ends an idle one.%s\n", name, platformName, setName, says, shared)
+		"deactivated statement above it leaves the lines inactive, and a protected one fails the load. To check that "+
+		"these classes and users hold exactly this on a device, run `port49 devices check-config --config` on its whole "+
+		"`show configuration | display set`. idle-timeout is %s. The device doesn't ask port49 again after login, so "+
+		"port49 can't end a session there. This timer ends an idle one.%s\n", name, platformName, setName, says, shared)
 	held := 0
 	for i, line := range lines {
 		if i < len(d.DeviceConfig) && hidden[i] || strings.Contains(line, platform.Redacted) {

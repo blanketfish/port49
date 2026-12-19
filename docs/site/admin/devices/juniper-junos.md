@@ -34,7 +34,7 @@ set system tacplus-server <PORT49_1> tls mutual-authentication certificate-id <C
 set system tacplus-server <PORT49_1> single-connection
 ```
 
-The login classes and the remote template user are not in the files. They come from your policy: run `port49 platform export --classes --config port49d.yaml juniper_junos` and load its output after the reference file. Each class's `idle-timeout` is the least ceiling of the sessions landing in it.
+The login classes and the remote template user are not in the files. They come from your policy: run `port49 platform export --classes --config port49d.yaml juniper_junos` and load its `set` and `delete` lines after the reference file. Each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 ## What the lab measured
 
