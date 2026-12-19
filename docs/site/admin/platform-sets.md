@@ -172,12 +172,12 @@ login classes. All Junos devices on one policy move together.
 5. **Commit on all devices, shortly after each other.** Load the same lines again and type `commit confirmed 10`. Within the
    10 minutes, log in to that device from another window as someone with a `local-user-name` and run a command. If it works,
    type `commit`. If you don't, Junos puts the old configuration back.
-   <!-- L101 B2c, vJunos 23.4 and vSRX 21.4: back 1m3s after `commit confirmed 1`. vSRX is run again for its capture. -->
+   <!-- L101 B2c, vJunos 23.4 and vSRX 21.4: back 1m3s after `commit confirmed 1`. Open for vSRX until the repeated run has a capture. -->
 
     A tool such as Ansible can do steps 4 and 5 on many devices at once, if its account has a `local-user-name` with full
     rights: without one, it can't log in again to confirm the commit.
 6. **Deploy the copy** to every broker and every port49d as soon as the last device is committed.
-   <!-- L101 T6, vJunos 23.4 and vSRX 21.4: holds. vSRX is run again for its capture. -->
+   <!-- L101 T6, vJunos 23.4 and vSRX 21.4: holds. Open for vSRX until the repeated run has a capture. -->
 7. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
    access and as someone with a limited role. Try a command each may run and one the second may not.
 8. **Tidy up** after a few days: remove the old template users from the devices.
@@ -186,7 +186,7 @@ login classes. All Junos devices on one policy move together.
     Junos adds the rights in port49's reply to those of the old class. So if the policy comes first and the class of
     `remote` is a broad one, such as `super-user`, only the deny rules in the reply hold people back.
     <!-- GAP L101 T1w: a reader whose reply has no deny (readonly with **), with remote in super-user. If they get every right,
-    say so here in one sentence. Measured on vJunos 23.4 and vSRX 21.4 so far: T1 and T1s. -->
+    say so here in one sentence. Measured on vJunos 23.4 and vSRX 21.4 so far: T1 and T1s. Open for vSRX until the repeated run has a capture. -->
 
 **To go back,** put the old policy back first, and then the old classes on all devices, shortly after
 each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
@@ -194,7 +194,7 @@ each other. Until a device has its old classes, people without a `local-user-nam
 1. Deploy the old policy to every broker and every port49d.
 2. On each device, type `show system rollback compare 2 0`. If nothing was committed since the move, `rollback 2` has the old
    classes: `rollback 1` is the same as now, because the move took two commits. Otherwise look for a higher number.
-   <!-- L101 W2a, vJunos 23.4 and vSRX 21.4: rollback 2. GAP: the compare command itself comes with the next runs. -->
+   <!-- L101 W2a, vJunos 23.4 and vSRX 21.4: rollback 2. Open for vSRX until the repeated run has a capture. GAP: the compare command itself comes with the next runs. -->
    In configuration mode, load it with `rollback 2`, read `show | compare`, and commit. This also takes back every other
    change made since.
 
