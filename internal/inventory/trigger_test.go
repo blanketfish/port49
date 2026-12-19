@@ -42,11 +42,15 @@ func TestABurstOfDeliveriesIsOneSync(t *testing.T) {
 	var f fires
 	d := NewDebouncer([]string{"nb"}, 50*time.Millisecond, time.Hour, f.fire)
 	stop := runDebouncer(t, d)
+	start := time.Now()
 	for i := 0; i < 5; i++ {
 		d.Notify("nb")
 		time.Sleep(2 * time.Millisecond)
 	}
 	f.wait(t, 1)
+	if took := f.get(0).Sub(start); took < 50*time.Millisecond {
+		t.Fatalf("the sync came %s after the first delivery, so the rest of the burst would wait a whole gap", took)
+	}
 	time.Sleep(100 * time.Millisecond) // a second one would come now
 	stop()
 	if f.n() != 1 {
