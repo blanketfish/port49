@@ -774,3 +774,26 @@ func TestL100NXReloadNeedsTheBootVariableAndLooksAtTheConsoleWhenTheSwitchIsGone
 		t.Errorf("%s", got)
 	}
 }
+
+// The note says only what port49 saw: on NX-OS an accounting record with a user and no address is named by user and address, and the
+// sentence says the test does not show where it came from; it never says "console" for a cell with no console step. XR's console
+// records (address "console") may say so.
+func TestL100AccountingFactSaysOnlyWhatWasSeen(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	got := v.accountingFact([]l100ConRec{{User: "admin"}, {User: "admin"}, {User: "x", RemAddr: "ttyS0"}})
+	for _, w := range []string{"3 accounting record(s)", "user admin and no address x2", "user x and address ttyS0 x1", "does not show where they came from"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in %s", w, got)
+		}
+	}
+	if strings.Contains(got, "from the console") {
+		t.Errorf("NX-OS says console: %s", got)
+	}
+	xr, _ := fakeXREnv(t)
+	if g := xr.accountingFact([]l100ConRec{{RemAddr: "console"}}); !strings.Contains(g, "from the console") {
+		t.Errorf("%s", g)
+	}
+	if o := v.consoleRecordCount(v.l.mark()); strings.Contains(o, "not the console's") {
+		t.Errorf("%s", o)
+	}
+}

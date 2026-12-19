@@ -152,7 +152,7 @@ func (v *l100Env) consoleRecordCount(off int64) string {
 	d, a, own := v.consoleRecs(off)
 	out := fmt.Sprintf("port49 decisions recorded from the console: %d (accounting records, not counted: %d)", len(d), len(a))
 	if len(own) > 0 {
-		out += fmt.Sprintf(" (and %d accounting records of the switch's own, with no user and no address, not the console's)", len(own))
+		out += fmt.Sprintf(" (and %d accounting records of the switch's own, with no user and no address, so their origin is not shown)", len(own))
 	}
 	seen := map[string]int{}
 	for _, r := range append(append([]l100ConRec(nil), d...), a...) {

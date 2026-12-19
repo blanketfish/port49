@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -734,7 +735,7 @@ func (v *l100Env) l100Records(off int64) []string {
 type l100ConRec struct {
 	TS                          string
 	Event, Verdict, Reason, Key string
-	RemAddr, Port               string
+	RemAddr, Port, User         string
 }
 
 // fromConsole says whether a record's rem_addr is a console's. XR names it `console`. What NX-OS sends for its serial console is
@@ -768,10 +769,10 @@ func (v *l100Env) consoleRecs(off int64) (decisions, accounting, switchOwn []l10
 		ev, _ := m["event"].(string)
 		verdict, _ := m["verdict"].(string)
 		reason, _ := m["reason"].(string)
-		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason, RemAddr: rem, Port: port}
+		rec := l100ConRec{User: user, TS: ts, Event: ev, Verdict: verdict, Reason: reason, RemAddr: rem, Port: port}
 		if ev == "account" {
 			if v.fam == "nxos" && rem == "" && user == "" {
-				// The switch's own message after a refused login (PAM): no user, no address. It is not the console's.
+				// No user and no address: where it came from is not shown (it follows a refused login).
 				switchOwn = append(switchOwn, rec)
 				continue
 			}
@@ -800,6 +801,32 @@ func (v *l100Env) consoleRecordFacts(o *l100Obs) {
 		o.Facts = append(o.Facts, fmt.Sprintf("UNEXPLAINED: port49 recorded %d decision(s) from the console that no step of this cell shows (%d recorded in all): %s", len(extra), len(decisions), strings.Join(extra, "; ")))
 	}
 	if len(accounting) > 0 {
-		o.Facts = append(o.Facts, fmt.Sprintf("port49 recorded %d accounting record(s) from the console in this cell; they are not counted as decisions", len(accounting)))
+		o.Facts = append(o.Facts, v.accountingFact(accounting))
 	}
+}
+
+// accountingFact says what port49 saw in accounting records. XR marks the console's records with the address "console", so it may
+// say so. On NX-OS the address is the SSH client's or empty, and the test does not show where a record came from: it says only
+// who the user was and what the address was.
+func (v *l100Env) accountingFact(acc []l100ConRec) string {
+	if v.fam != "nxos" {
+		return fmt.Sprintf("port49 recorded %d accounting record(s) from the console in this cell; they are not counted as decisions", len(acc))
+	}
+	who := map[string]int{}
+	for _, r := range acc {
+		u, a := "user "+r.User, "address "+r.RemAddr
+		if r.User == "" {
+			u = "no user"
+		}
+		if r.RemAddr == "" {
+			a = "no address"
+		}
+		who[u+" and "+a]++
+	}
+	var parts []string
+	for k, n := range who {
+		parts = append(parts, fmt.Sprintf("%s x%d", k, n))
+	}
+	sort.Strings(parts)
+	return fmt.Sprintf("port49 recorded %d accounting record(s) that are not from the test's own SSH sessions (%s); the test does not show where they came from; they are not counted as decisions", len(acc), strings.Join(parts, "; "))
 }
