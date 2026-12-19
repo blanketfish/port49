@@ -185,12 +185,18 @@ login classes. All Junos devices on one policy move together.
    logical login-id configured`.
    <!-- L101 T2 and T2s, vSRX 21.4: cut off, three logins each, in again once remote was back. vJunos still to run. -->
 
-!!! warning "Don't turn the order around"
-    Junos adds the rights in port49's reply to those of the old class. So if the policy comes first and the class of
-    `remote` is a broad one, such as `super-user`, only the deny rules in the reply hold people back.
-    <!-- GAP L101 T1w: a reader whose reply has no deny (readonly with **), with remote in super-user. If they get every right,
-    say so here in one sentence. Measured on vJunos 23.4 and vSRX 21.4 so far: T1 and T1s. T1w on vSRX 21.4: everything,
-    with remote in super-user. Wording waits for the review: does the same role give less on 1.0.0? vJunos still to run. -->
+!!! warning "Load the classes first, then deploy the policy"
+    The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
+    rights to that class. Loading the classes first makes it a class without rights.
+
+    If the policy comes first and `remote` has a broad class, only the deny rules in the reply hold people back, and a role
+    that permits `**` has none. Someone whose old template user had fewer rights than `remote` can then do more than
+    before. In a test with `remote` in `super-user`, a read-only role with `**` could do everything, and one with
+    `show **` could still only read.
+
+    If the device has no user `remote`, every new login of a port49 user ends at once.
+    <!-- L101 T1s and T1w. T1w: vSRX 21.4 measured, vJunos 23.4 still to run. "More than before" follows from B0, B3 and
+    T1w and has no step of its own, so the text doesn't call it measured. No remote: T2 and T2s, as in step 8. -->
 
 **To go back,** put the old policy back first, and then the old classes on all devices, shortly after
 each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
