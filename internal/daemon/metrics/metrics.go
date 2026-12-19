@@ -267,6 +267,7 @@ type Metrics struct {
 	// watches, and it names no device.
 	DevicesGenericPlatform prometheus.GaugeFunc
 	genericPlatform        atomic.Pointer[func() int]
+	unknownUsernamesShown  atomic.Pointer[func() bool]
 	tlsDeviceLife          atomic.Pointer[func() (float64, bool)]
 	tlsServerLife          atomic.Pointer[func() float64]
 	devicesTransport       atomic.Pointer[func() map[string]int]
@@ -1128,6 +1129,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	}
 	m.Unvalidated.WithLabelValues("unadmitted_source")
 	m.ConnectionsShed.WithLabelValues("global_cap") // the alarm's series exists before the first shed
+	m.registerUnknownUsernames(reg)
 	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,

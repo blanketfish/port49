@@ -142,6 +142,16 @@ Then pick the sign-in backend.
     and [The directory](https://blanketfish.github.io/port49/latest/admin/directory/) have the blocks and the
     Helm values.
 
+Name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know).
+Put this in a values file and add it to the install with `-f`:
+
+```yaml
+config:
+  port49d:
+    decision_log: {local_usernames: [breakglass]}
+```
+
 To check, run:
 
 ```sh

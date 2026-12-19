@@ -117,6 +117,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
+| `port49_decision_log_unknown_usernames_shown` | gauge |  | 1 while port49d writes usernames it does not know to the decision log, because decision_log.show_unknown_usernames_until is set. A password typed as a username is then readable there. |  |
 | `port49_decision_log_write_failures_total` | counter |  | Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
 
 ## decisions
