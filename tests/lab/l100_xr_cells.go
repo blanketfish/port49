@@ -669,22 +669,86 @@ func (v *l100Env) consoleOnError(o *l100Obs) {
 	o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): "+got+"; "+l100WhoRefused(recs))
 }
 
-// sshOnError is one new break-glass SSH login with the fault on. It counts only with its own redeem record whose reason is
-// store_unavailable, and says whether an authorize_session record followed, with its reason and the method the router had.
+// sshTryResult is one SSH login made with the fault on.
+type sshTryResult struct {
+	label, result, sshErr string
+	records               []string
+	redeem                bool   // its own redeem record with store_unavailable
+	session               string // the authorize_session record that followed, with its method, or ""
+}
+
+// sshTry is one SSH login of break-glass with the fault on, repeated until it has its own `redeem ... store_unavailable` record
+// (a try with none may be the router answering by itself) or l100RefusalWithin passes. The SSH error is kept masked.
+func (v *l100Env) sshTry(o *l100Obs, label, user, pass string) sshTryResult {
+	end := time.Now().Add(l100RefusalWithin)
+	for {
+		off := v.l.mark()
+		c, err := v.l.sshCLI(user, pass)
+		r := sshTryResult{label: label, result: "session"}
+		if err != nil {
+			r.result, r.sshErr = "no session", l100MaskPool(v.n.mask(v.x.say(err.Error())))
+		}
+		if c != nil {
+			c.Close()
+		}
+		time.Sleep(l98Settle)
+		r.records = v.l100Records(off)
+		for _, rec := range r.records {
+			if strings.HasPrefix(rec, "redeem ") && strings.Contains(rec, "store_unavailable") {
+				r.redeem = true
+			}
+			if strings.HasPrefix(rec, "authorize_session ") && r.session == "" {
+				r.session = rec
+			}
+		}
+		if r.redeem || time.Now().After(end) {
+			o.Steps = append(o.Steps, l100Step{Label: label, Said: r.result + ": " + r.sshErr, Records: r.records, Answered: true})
+			return r
+		}
+		time.Sleep(l100ProbeEvery)
+	}
+}
+
+// sshOnError is three SSH logins of break-glass with the fault on: the right password, a WRONG one made for the run, the right
+// one again. port49 answers all three the same, so only the router's own password check can tell them apart: the router asks
+// port49 for the exec session only after it took the password. Each try counts only with its own redeem record. The result
+// is "proved" only if both right tries left an authorize_session record and the wrong one left none.
 func (v *l100Env) sshOnError(o *l100Obs) string {
-	off := v.l.mark()
-	c, err := v.l.sshCLI(breakglassUser, breakglassPassword)
-	result := "session"
-	if err != nil {
-		result = "no session"
+	wrong := "w" + l100RandomHex(12)
+	v.secret(wrong)
+	tries := []sshTryResult{
+		v.sshTry(o, "port49d answering ERROR: a new break-glass login over SSH (right password)", breakglassUser, breakglassPassword),
+		v.sshTry(o, "port49d answering ERROR: a new break-glass login over SSH (wrong password)", breakglassUser, wrong),
+		v.sshTry(o, "port49d answering ERROR: a new break-glass login over SSH (right password, again)", breakglassUser, breakglassPassword),
 	}
-	time.Sleep(l98Settle)
-	recs := v.l100Records(off)
-	if c != nil {
-		c.Close()
+	var parts []string
+	for i, t := range tries {
+		sess := "no authorize_session followed"
+		if t.session != "" {
+			sess = "followed by " + t.session
+		}
+		own := "with its own store_unavailable record"
+		if !t.redeem {
+			own = "WITHOUT a store_unavailable record, so not a result"
+		}
+		e := ""
+		if t.sshErr != "" {
+			e = " (" + t.sshErr + ")"
+		}
+		parts = append(parts, fmt.Sprintf("try %d, %s: %s%s, %s, %s", i+1, strings.TrimSuffix(strings.TrimPrefix(t.label[strings.LastIndex(t.label, "(")+1:], ""), ")"), t.result, e, own, sess))
 	}
-	o.Steps = append(o.Steps, l100Step{Label: "port49d answering ERROR: a new break-glass login over SSH", Said: result, Records: recs, Answered: true})
-	return result + "; " + l100WhoRefused(recs)
+	concl := "not measured: a try had no store_unavailable record"
+	if tries[0].redeem && tries[1].redeem && tries[2].redeem {
+		switch {
+		case tries[0].session != "" && tries[2].session != "" && tries[1].session == "":
+			concl = "proved: the router sent the exec request only after the right password, so it had taken the password before port49 refused it"
+		case tries[1].session != "":
+			concl = "the exec request does not show that the password was accepted: the wrong password sent one too"
+		default:
+			concl = "not measured: the right password did not send an exec request both times"
+		}
+	}
+	return strings.Join(parts, "; ") + "; " + concl
 }
 
 // l100WhoRefused says from port49's records which step refused: the login (a redeem record) or the exec request that follows it
@@ -706,5 +770,8 @@ func l100WhoRefused(recs []string) string {
 	case session == "":
 		return "port49 recorded " + redeem + " and no authorize_session: the login itself was refused"
 	}
-	return "port49 recorded " + redeem + ", then " + session + ": the router took the password and port49 answered the exec request"
+	if strings.Contains(session, "method local") {
+		return "port49 recorded " + redeem + ", then " + session + ": the router took the local password and port49 answered the exec request"
+	}
+	return "port49 recorded " + redeem + ", then " + session + ": the router asked for the exec session and port49 refused it (the method is not local, so this does not show the router took the password)"
 }

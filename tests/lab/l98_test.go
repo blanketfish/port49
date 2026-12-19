@@ -185,6 +185,7 @@ type l98Env struct {
 	// The hooks L100 sets for XR and NX-OS: nil is L98's own behaviour on IOS XE and EOS (l100_dialect.go).
 	promptOf    func(seg, node string) (said, prompt string, ok bool) // how a prompt of the node is read
 	classify    func(said string) string                              // the grading of one line's answer
+	keepGuard   func(name string, data []byte) ([]byte, error)        // L100: masks the run's secrets in a kept file, or refuses it
 	arriveFn    func(c *cliConn) (*cliConn, error)                    // takes a new SSH session to where the cells use it
 	enterConfig func(c *cliConn) bool                                 // puts a session in configuration mode
 	answerAsked func(c *cliConn) string                               // a line the device answered with a question: how it is answered, and the words that say so
@@ -955,6 +956,9 @@ func (v *l98Env) keepDir() (string, error) {
 // for questions asked later. A second run on the same platform and TMPDIR overwrites these files: copy them out between runs.
 func (v *l98Env) keepFile(name string, data []byte) bool {
 	dir, err := v.keepDir()
+	if err == nil && v.keepGuard != nil {
+		data, err = v.keepGuard(name, data)
+	}
 	if err == nil {
 		err = os.WriteFile(filepath.Join(dir, name), data, 0o600)
 	}

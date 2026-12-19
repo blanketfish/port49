@@ -58,7 +58,7 @@ func (l *lab) xrConsole() (*cliConn, error) {
 	}
 	done := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(done) }()
-	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: &l100NLWriter{w: in, nl: "\r"}, out: buf, done: done}
+	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: &l100NLWriter{w: in, nl: "\r", opened: time.Now()}, out: buf, done: done}
 	c.close = func() {
 		_, _ = io.WriteString(in, "\x10\x11") // the detach keys: the container keeps running
 		_ = in.Close()
@@ -76,21 +76,23 @@ func (l *lab) xrConsole() (*cliConn, error) {
 // l100NLWriter writes what the cell types with the line ending the console takes, and keeps what was typed, with the time, so
 // that a result can be tied to the line that caused it. The password is never kept.
 type l100NLWriter struct {
-	w   io.Writer
-	nl  string
-	mu  sync.Mutex
-	log []string
+	w      io.Writer
+	nl     string
+	mu     sync.Mutex
+	log    []string
+	opened time.Time
 }
 
 func (n *l100NLWriter) Write(p []byte) (int, error) {
 	if _, err := io.WriteString(n.w, strings.ReplaceAll(string(p), "\n", n.nl)); err != nil {
 		return 0, err
 	}
-	text := strings.TrimRight(string(p), "\r\n")
-	if text == breakglassPassword {
-		text = "<the password>"
-	}
+	// A credential is replaced by what it is, not by the prompt it was typed at: any registered secret in the line goes.
+	text := l100MaskPool(strings.TrimRight(string(p), "\r\n"))
 	n.mu.Lock()
+	if n.opened.IsZero() {
+		n.opened = time.Now()
+	}
 	n.log = append(n.log, time.Now().UTC().Format("15:04:05.000")+" "+text)
 	n.mu.Unlock()
 	return len(p), nil
@@ -104,7 +106,9 @@ func (v *l100Env) conTyped(c *cliConn) []string {
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return append([]string(nil), n.log...)
+	out := []string{"attached " + n.opened.UTC().Format("15:04:05.000")}
+	out = append(out, n.log...)
+	return append(out, "detached about "+time.Now().UTC().Format("15:04:05.000"))
 }
 
 // l100XRLogLine is a message the router prints on its own, with the card and a date where a prompt has the node's name:
@@ -215,7 +219,7 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 		var serr error
 		switch {
 		case kind == "" || step >= 4:
-			return c, "console_no_prompt", v.words(c, 0), nil
+			return c, "console_no_prompt", v.l100KnownWords(v.words(c, 0), kind), nil
 		case kind == "prompt" || kind == "config":
 			v.conWalked = true
 			serr = c.send("end")
@@ -240,14 +244,14 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
 	if k, _ := v.conWait(c, from, 30*time.Second, "password"); k != "password" {
-		return c, "prompt_timeout", v.words(c, from), nil
+		return c, "prompt_timeout", v.l100KnownWords(v.words(c, from), k), nil
 	}
 	from = len(c.transcript())
 	if c.send(pass) != nil {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
 	kind, tail := v.conWait(c, from, 90*time.Second, "prompt", "config", "username", "return")
-	said = v.words(c, from)
+	said = v.l100KnownWords(tail, kind)
 	switch {
 	case kind == "prompt" || kind == "config":
 		outcome = "session"
@@ -277,7 +281,7 @@ func (v *l100Env) conLogout(c *cliConn, o *l100Obs, cc *cliConn) bool {
 	} else if kind, _ := v.conWait(c, from, 30*time.Second, "username", "return"); kind != "" {
 		st.Answered, st.Said = true, "the login prompt came back ("+kind+")"
 	} else {
-		st.Said = "the login prompt did not come back: " + v.words(c, from)
+		st.Said = "the login prompt did not come back: " + v.l100KnownWords(v.words(c, from), "")
 	}
 	o.Steps = append(o.Steps, st)
 	if !st.Answered {
@@ -343,6 +347,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 // finishConsole is the note of the console test alone: its cells, and what it does not cover.
 func (v *l100Env) finishConsole() {
 	v.noteCells()
+	defer v.checkNoSecrets()
 	v.n.fact("This note is the XRd console part of L100 (TestL100Console), run alone. The console is reached with `docker attach` (detach keys, no signal proxying), never with `docker exec` into the CLI, which would skip the login. A hardware router's console, the SSH cells, TLS and a second port49d are not covered.")
 }
 

@@ -75,7 +75,8 @@ type l100Obs struct {
 	Steps     []l100Step
 	Facts     []string
 	Missing   string
-	OK        bool // C and NX-OS C: the control passed
+	OK        bool  // C and NX-OS C: the control passed
+	off       int64 // the decision log's size when the cell began
 }
 
 type l100Env struct {
@@ -86,6 +87,8 @@ type l100Env struct {
 	conUnproved bool
 	// conWantRec is the word a port49 record must hold for a console login to count as seen by port49d; empty means a redeem.
 	conWantRec string
+	// shownConsole is the console records some step has shown (by time and words); a console record in no step is said so.
+	shownConsole map[string]bool
 	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
 	conUser, conPass string
 	// conBefore is what the console showed before the login of the last conLogin; conWalked whether it had to end a session first.
@@ -140,6 +143,8 @@ func newL100(e *l88Env) *l100Env {
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
 	v.x.curID = "L100"
+	v.keepGuard = l100KeepGuard
+	addRunSecret(breakglassPassword)
 	return &l100Env{l98Env: v, fam: fam}
 }
 
@@ -448,6 +453,7 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	}
 	v.conUnproved = false // a new router: an earlier cell's console is gone with the old one
 	o.Inventory = v.inv
+	o.off = v.l.mark()
 	if !running {
 		if err := v.l.stopDaemon(); err != nil {
 			v.halt("port49d_not_controllable", err)
@@ -472,6 +478,7 @@ func (v *l100Env) finishCell(c *cliConn, o *l100Obs) {
 	if c != nil {
 		c.Close()
 	}
+	v.consoleRecordFacts(o)
 	v.keepCellRecords(o.ID)
 	v.cells = append(v.cells, *o)
 	v.logf("cell %s done: %d lines, %d steps%s", o.ID, len(o.Lines), len(o.Steps), map[bool]string{true: ", not measured: " + o.Missing}[o.Missing != ""])
@@ -491,8 +498,7 @@ func (v *l100Env) pasteLines(c *cliConn, o *l100Obs, lines []string) {
 // portUser logs a port49 user in, with a new token, and returns the session. missing is why there is none.
 func (v *l100Env) portUser(within time.Duration) (c *cliConn, user, missing string) {
 	user, secret := v.l.nextLogin(v.t)
-	v.n.addSecret(secret)
-	addRunSecret(secret)
+	v.secret(secret)
 	start := time.Now()
 	for {
 		off := v.l.mark()
@@ -631,6 +637,7 @@ func l100Evidence(o l100Obs) string {
 
 func (v *l100Env) finish100() {
 	v.noteCells()
+	defer v.checkNoSecrets()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
 	v.n.fact("The probe every cell types is `" + l100Probe + "`: the lab's authorizer denies `show clock` to everyone (deny_prefixes in tests/lab/port49d-lab.yaml), so it could not tell a port49 user's access from a rule. Break-glass's refusal counts only with a port49 record whose reason is `context_missing`.")
 	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because without it a port49 user's login works and XR then refuses every command (measured in the qualification run tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md).")
@@ -686,6 +693,12 @@ func (v *l100Env) l100Records(off int64) []string {
 	var out []string
 	for _, r := range v.recs(off) {
 		w := r.Words
+		if r.RemAddr == "console" {
+			if v.shownConsole == nil {
+				v.shownConsole = map[string]bool{}
+			}
+			v.shownConsole[r.TS.Format(time.RFC3339Nano)+" "+w] = true
+		}
 		var d []string
 		if r.RemAddr != "" {
 			d = append(d, "rem_addr "+r.RemAddr)
@@ -699,4 +712,54 @@ func (v *l100Env) l100Records(off int64) []string {
 		out = append(out, w)
 	}
 	return out
+}
+
+// l100ConRec is a port49 record whose session came from the console.
+type l100ConRec struct {
+	TS                          string
+	Event, Verdict, Reason, Key string
+}
+
+// consoleRecs reads every record since off that names the router and came from the console, from the decision log itself:
+// the decisions apart from the accounting records, and the accounting records apart.
+func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
+	for _, m := range v.l.recordsSince(off) {
+		sess, _ := m["session"].(map[string]any)
+		dev, _ := m["device"].(map[string]any)
+		if sess == nil || dev == nil || sess["rem_addr"] != "console" || dev["name"] != v.node {
+			continue
+		}
+		ts, _ := m["ts"].(string)
+		ev, _ := m["event"].(string)
+		verdict, _ := m["verdict"].(string)
+		reason, _ := m["reason"].(string)
+		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason}
+		if ev == "account" {
+			accounting = append(accounting, rec)
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339Nano, ts); err == nil {
+			rec.Key = t.Format(time.RFC3339Nano) + " " + ev + " " + verdict + " " + reason
+		}
+		decisions = append(decisions, rec)
+	}
+	return decisions, accounting
+}
+
+// consoleRecordFacts compares every console record the cell caused with the ones its steps show. A record in no step is said
+// so, with its time: a console session that no step of the harness explains. Accounting records are counted apart.
+func (v *l100Env) consoleRecordFacts(o *l100Obs) {
+	decisions, accounting := v.consoleRecs(o.off)
+	var extra []string
+	for _, r := range decisions {
+		if !v.shownConsole[r.Key] {
+			extra = append(extra, fmt.Sprintf("%s %s %s %s", r.TS, r.Event, r.Verdict, r.Reason))
+		}
+	}
+	if len(extra) > 0 {
+		o.Facts = append(o.Facts, fmt.Sprintf("UNEXPLAINED: port49 recorded %d decision(s) from the console that no step of this cell shows (%d recorded in all): %s", len(extra), len(decisions), strings.Join(extra, "; ")))
+	}
+	if len(accounting) > 0 {
+		o.Facts = append(o.Facts, fmt.Sprintf("port49 recorded %d accounting record(s) from the console in this cell; they are not counted as decisions", len(accounting)))
+	}
 }

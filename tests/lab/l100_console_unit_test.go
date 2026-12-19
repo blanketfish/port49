@@ -6,6 +6,8 @@ import (
 	"bufio"
 	"crypto/rand"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +45,12 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 			line := strings.TrimRight(string(buf), "\r")
 			buf = nil
 			r.mu.Lock()
+			if r.conEcho && (state == "user" || state == "pass") {
+				// A console that echoes what is typed at a prompt, whole and then broken over two lines: a credential typed at the
+				// wrong prompt would show in the words that follow.
+				h := len(line) / 2
+				out.Write([]byte("\r\n" + line + "\r\n" + line[:h] + "\r\n" + line[h:]))
+			}
 			switch state {
 			case "idle", "return":
 				out.Write([]byte(banner))
@@ -84,7 +92,9 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 						out.Write([]byte("exit\r\n% This command is not authorized\r\n" + sess.prompt()))
 					}
 				} else {
+					r.console = true
 					sess.handle(line)
+					r.console = false
 				}
 			}
 			r.mu.Unlock()
@@ -288,8 +298,8 @@ func TestL100CellBMeasuresTheConsoleWithPort49dAnsweringERROR(t *testing.T) {
 	got := strings.Join(o.Facts, "; ")
 	for _, want := range []string{
 		"break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): refused",
-		"the router took the password and port49 answered the exec request",
-		"break-glass over SSH, port49d answering ERROR: no session",
+		"the router took the local password and port49 answered the exec request",
+		"proved: the router sent the exec request only after the right password",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the facts lack %q: %s", want, got)
@@ -346,7 +356,7 @@ func TestL100ConsoleLinesCellOnAFakeXR(t *testing.T) {
 		"port49d answering: break-glass over SSH: no session; port49d's state is proved by a denial record",
 		"port49d answering ERROR: break-glass over SSH: no session; port49d's state is proved by a store_unavailable record",
 		"port49d answering: break-glass on the console: session; commands on the console: `show version` accepted, `configure` accepted",
-		"port49 records from the console: 0",
+		"port49 decisions recorded from the console: 0",
 		"port49d stopped: break-glass over SSH: session; no record is expected with port49d stopped",
 		"after the back-out, read over SSH: console list still in the config: false",
 	} {
@@ -356,5 +366,102 @@ func TestL100ConsoleLinesCellOnAFakeXR(t *testing.T) {
 	}
 	if !strings.Contains(got, "a port49 user's token on the console: refused") {
 		t.Errorf("the port49 user on the console: %s", got)
+	}
+}
+
+// A credential never reaches the note, a step, a fact or a kept file: not typed at its own prompt, not typed at the wrong one,
+// not echoed whole or broken over two lines, not as a username in port49's own record, and not as a wrong password made for
+// the run. The values are made here with crypto/rand.
+func TestL100NoSecretReachesTheNoteOrAKeptFile(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	r.conEcho = true
+	user, pass := "t"+l100RandomHex(6), l100RandomHex(16)
+	v.secret(user)
+	v.secret(pass)
+	// A port49 user's login on the console, with the echo bug.
+	o := &l100Obs{ID: "T", Port49d: "running", Inventory: "in", off: v.l.mark()}
+	v.conUser, v.conPass = user, pass
+	_ = v.consoleStep(o, "echo", false, l100Probe)
+	v.conUser, v.conPass = "", ""
+	// The password typed at the Username prompt, by hand, in the wrong order.
+	c, err := v.l.consoleCLI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = c.send("")
+	time.Sleep(300 * time.Millisecond)
+	_ = c.send(pass)
+	time.Sleep(300 * time.Millisecond)
+	o.Steps = append(o.Steps, v.conTypedStep("wrong order", c), l100Step{Label: "wrong order: words", Said: v.l100KnownWords(v.words(c, 0), ""), Answered: true})
+	c.Close()
+	// port49's own record names the password as the username it was given.
+	r.record("redeem", "deny", "token_not_found", pass)
+	v.cells = append(v.cells, *o)
+	v.keepCellRecords("T")
+	// A wrong password made for the run, on the SSH tries of cell B.
+	v.cellB()
+	v.noteCells()
+	out, err := v.n.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l100Leaks(out) {
+		t.Error("a secret is in the note")
+	}
+	for _, c := range v.cells {
+		for _, st := range c.Steps {
+			if l100Leaks(st.Said + st.Cmd + strings.Join(st.Records, " ")) {
+				t.Errorf("a secret is in step %q of cell %s", st.Label, c.ID)
+			}
+		}
+		if l100Leaks(strings.Join(c.Facts, " ")) {
+			t.Errorf("a secret is in the facts of cell %s", c.ID)
+		}
+	}
+	dir, err := v.keepDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := os.ReadDir(dir)
+	if len(files) == 0 {
+		t.Fatal("no kept file to look in")
+	}
+	for _, f := range files {
+		b, _ := os.ReadFile(filepath.Join(dir, f.Name()))
+		if l100Leaks(string(b)) {
+			t.Errorf("a secret is in the kept file %s", f.Name())
+		}
+	}
+}
+
+// A kept file that still holds a secret after masking (broken over two lines) is not written.
+func TestL100KeepGuardRefusesABrokenSecret(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	sec := l100RandomHex(10)
+	v.secret(sec)
+	if _, err := l100KeepGuard("x", []byte(sec[:6]+"\n"+sec[6:])); err == nil {
+		t.Error("a secret broken over two lines was kept")
+	}
+	if b, err := l100KeepGuard("x", []byte("a "+sec+" b")); err != nil || strings.Contains(string(b), sec) {
+		t.Errorf("a whole secret was not masked: %v %q", err, b)
+	}
+}
+
+// A console record that no step shows is said so by the cell itself.
+func TestL100AConsoleRecordNoStepShowsIsSaid(t *testing.T) {
+	v, r := fakeXREnv(t)
+	c, o := v.begin("X", true, true)
+	if c == nil {
+		t.Fatalf("%+v", o)
+	}
+	r.console = true
+	r.record("authorize_command", "deny", "context_missing", breakglassUser)
+	r.recordM("account", "", "", breakglassUser, "local")
+	r.console = false
+	v.finishCell(c, o)
+	got := strings.Join(v.cell100("X").Facts, "; ")
+	if !strings.Contains(got, "UNEXPLAINED: port49 recorded 1 decision(s) from the console that no step of this cell shows") || strings.Contains(got, "2 decision") {
+		t.Errorf("%s", got)
 	}
 }

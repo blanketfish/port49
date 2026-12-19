@@ -83,6 +83,10 @@ func (v *l100Env) cellConsoleLines() {
 		return
 	}
 	o.Port49d = "stopped"
+	if v.conUnproved {
+		v.conRecover(o)
+		o.Facts = append(o.Facts, "an earlier console logout was not proved; with port49d stopped the console was walked out again: "+map[bool]string{true: "not proved either, later console results are NOT MEASURED", false: "proved"}[v.conUnproved])
+	}
 	v.consoleLinesTry(o, "port49d stopped", false)
 	v.consoleLinesBackOut(o)
 	v.finishCell(nil, o)
@@ -117,20 +121,19 @@ func (v *l100Env) consoleLinesTry(o *l100Obs, state string, withPort49User bool)
 	}
 	o.Facts = append(o.Facts, fmt.Sprintf("%s: break-glass over SSH: %s; %s", state, result, proof))
 
-	before := len(o.Steps)
+	before, off := len(o.Steps), v.l.mark()
 	got := v.consoleStep(o, "console lines, "+state, false, l100Probe, "configure", l100HarmlessChange, "commit", l100HarmlessUndo, "commit")
-	o.Facts = append(o.Facts, fmt.Sprintf("%s: break-glass on the console: %s; commands on the console: %s; port49 records from the console: %d", state, got, v.consoleVerdicts(o, before), v.consoleRecords(o, before)))
+	o.Facts = append(o.Facts, fmt.Sprintf("%s: break-glass on the console: %s; commands on the console: %s; %s", state, got, v.consoleVerdicts(o, before), v.consoleRecordCount(off)))
 	if !withPort49User {
 		return
 	}
 	user, secret := v.l.nextLogin(v.t)
-	v.n.addSecret(secret)
-	addRunSecret(secret)
+	v.secret(secret)
 	v.conUser, v.conPass = user, secret
-	before = len(o.Steps)
+	off = v.l.mark()
 	got = v.consoleStep(o, "console lines, "+state+", a port49 user", false, l100Probe)
 	v.conUser, v.conPass = "", ""
-	o.Facts = append(o.Facts, fmt.Sprintf("%s: a port49 user's token on the console: %s; port49 records from the console: %d", state, got, v.consoleRecords(o, before)))
+	o.Facts = append(o.Facts, fmt.Sprintf("%s: a port49 user's token on the console: %s; %s", state, got, v.consoleRecordCount(off)))
 }
 
 func hasRecordWith(recs []string, word string) bool {
@@ -142,17 +145,11 @@ func hasRecordWith(recs []string, word string) bool {
 	return false
 }
 
-// consoleRecords counts the port49 records, since step from, that name the console as where the session came from.
-func (v *l100Env) consoleRecords(o *l100Obs, from int) int {
-	n := 0
-	for _, st := range o.Steps[from:] {
-		for _, r := range st.Records {
-			if strings.Contains(r, "rem_addr console") {
-				n++
-			}
-		}
-	}
-	return n
+// consoleRecordCount counts, from the decision log itself, every port49 decision recorded for a console session since off, with
+// the accounting records apart: the file's accounting lists still apply to the console, so port49 may get those.
+func (v *l100Env) consoleRecordCount(off int64) string {
+	d, a := v.consoleRecs(off)
+	return fmt.Sprintf("port49 decisions recorded from the console: %d (accounting records, not counted: %d)", len(d), len(a))
 }
 
 // consoleVerdicts says how each command typed on the console in the steps since from was answered.
@@ -171,6 +168,16 @@ func (v *l100Env) consoleVerdicts(o *l100Obs, from int) string {
 
 // consoleLinesBackOut takes the lines out on the console with port49d stopped, in one commit, and reads the config back over SSH.
 func (v *l100Env) consoleLinesBackOut(o *l100Obs) {
+	if nc, err := v.open(); err == nil {
+		if raw, ok := v.readRaw(nc); ok {
+			o.Facts = append(o.Facts, fmt.Sprintf("before the back-out, read over SSH: console lines in the config: %v", strings.Contains(raw, "login authentication CONSOLE") && strings.Contains(raw, "authorization commands CONSOLE")))
+		} else {
+			o.Facts = append(o.Facts, "before the back-out the config could not be read over SSH")
+		}
+		nc.Close()
+	} else {
+		o.Facts = append(o.Facts, "before the back-out no break-glass SSH session could be opened: "+v.x.say(err.Error()))
+	}
 	cmds := append([]string{"configure"}, l100ConsoleBackOut...)
 	cmds = append(cmds, "commit")
 	before := len(o.Steps)
@@ -193,6 +200,8 @@ func (v *l100Env) consoleLinesBackOut(o *l100Obs) {
 // finishConsoleLines is the note of the console lines test.
 func (v *l100Env) finishConsoleLines() {
 	v.noteCells()
+	defer v.checkNoSecrets()
 	v.n.fact("This note is the console lines test (TestL100ConsoleLines): the shipped XR file plus a list of its own for the console, as candidate lines kept in the test only. They are documented by Cisco for other XR platforms and releases; nothing here says what they do on a hardware router, and nothing in deploy/ or the docs changes on this result alone.")
-	v.n.fact("A console that works with no port49 record from it (`port49 records from the console: 0`) means port49 was not asked. A console record for the login or the commands means the lists reached port49.")
+	v.n.fact("Accounting records from the console are not counted as decisions: the file's accounting lists still apply to the console, so port49 may get those.")
+	v.n.fact("A console that works with no port49 record from it (`port49 decisions recorded from the console: 0`) means port49 was not asked. A console record for the login or the commands means the lists reached port49.")
 }

@@ -44,6 +44,8 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
+	wrongSendsExec bool // on ERROR over SSH the router sends the exec request after a wrong password too
+	conEcho        bool // the console echoes what is typed at its prompts, whole and broken over two lines
 	console        bool // records say the session came from the console
 	down           bool // the switch is reloading and answers nothing
 	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
@@ -152,8 +154,12 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 	case r.port49d == "error":
 		// As measured on XRd: the router takes the local password, then port49 answers the exec request with a failure.
 		r.record("redeem", "deny", "store_unavailable", user)
-		if own {
-			r.recordM("authorize_session", "deny", "store_unavailable", user, "local")
+		method := "not_set" // over SSH XR sent the exec request with no method, as measured
+		if r.console {
+			method = "local"
+		}
+		if own || (r.wrongSendsExec && user == breakglassUser) {
+			r.recordM("authorize_session", "deny", "store_unavailable", user, method)
 		}
 		return false, false
 	case r.port49d != "up":
