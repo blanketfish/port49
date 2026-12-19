@@ -114,7 +114,7 @@ type Metrics struct {
 // outcomes is every value of the outcome label: whether each is counted
 // toward the breaker, and whether it is a failure there.
 var outcomes = []string{"ok", "not_found", "conflict", "error", "timeout", "deadline", "deadline_on_entry", "unavailable", "refused",
-	"canceled", "saturated", "circuit_open"}
+	"canceled", "saturated", "circuit_open", "feed_behind"}
 
 type pool struct {
 	name    Pool
@@ -394,7 +394,7 @@ func (g *guarded) do(ctx context.Context, p Pool, f func(context.Context) error)
 	probe, gen, ok := pl.enter(g.c.Now())
 	if !ok {
 		g.count(p, "circuit_open")
-		return fmt.Errorf("%w: the %s pool's circuit is open (%w)", store.ErrUnavailable, p, store.ErrNotSent)
+		return failed(store.OutcomeCircuitOpen, fmt.Errorf("%w: the %s pool's circuit is open (%w)", store.ErrUnavailable, p, store.ErrNotSent))
 	}
 	// A caller already gone, or already past its deadline, is read before
 	// the slot wait: a select on a free slot and a closed Done picks either
@@ -412,7 +412,7 @@ func (g *guarded) do(ctx context.Context, p Pool, f func(context.Context) error)
 		if changed, open := pl.leave(g.c.Now(), probe, gen, outcome, op, err, g.c.Failures, g.c.OpenFor, g.c.StopAfter); changed {
 			g.changed(p, open, err)
 		}
-		return err
+		return failed(outcome, err)
 	}
 	cctx, cancel := context.WithTimeout(ctx, pl.timeout)
 	defer cancel()
@@ -422,12 +422,12 @@ func (g *guarded) do(ctx context.Context, p Pool, f func(context.Context) error)
 		pl.leave(g.c.Now(), probe, gen, "saturated", op, nil, g.c.Failures, g.c.OpenFor, g.c.StopAfter)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			g.count(p, "canceled")
-			return ctx.Err()
+			return failed(store.OutcomeCanceled, ctx.Err())
 		}
 		// The caller's deadline or the pool's: either way every slot was
 		// held for as long as this call could wait.
 		g.count(p, "saturated")
-		return fmt.Errorf("%w: every %s slot was busy for as long as the call could wait (%w)", store.ErrUnavailable, p, store.ErrNotSent)
+		return failed(store.OutcomeSaturated, fmt.Errorf("%w: every %s slot was busy for as long as the call could wait (%w)", store.ErrUnavailable, p, store.ErrNotSent))
 	}
 	start := time.Now()
 	err := f(cctx)
@@ -453,8 +453,15 @@ func (g *guarded) do(ctx context.Context, p Pool, f func(context.Context) error)
 	if changed, open := pl.leave(g.c.Now(), probe, gen, outcome, op, err, g.c.Failures, g.c.OpenFor, g.c.StopAfter); changed {
 		g.changed(p, open, err)
 	}
-	return err
+	switch outcome {
+	case "ok", "not_found", "conflict":
+		return err
+	}
+	return failed(outcome, err)
 }
+
+// failed is err as the error of a call counted as failed with outcome. Its text and what errors.Is finds in it are err's.
+func failed(outcome string, err error) error { return &store.CallFailure{Outcome: outcome, Err: err} }
 
 // classify names how a call ended. The caller's own context is read
 // before the error, because a backend maps a caller's expired deadline to

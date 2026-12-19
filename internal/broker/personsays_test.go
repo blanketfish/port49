@@ -40,7 +40,7 @@ func TestEveryReasonAMintItemCanBeDeniedWithHasASentence(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := map[string]bool{}
-	for _, m := range regexp.MustCompile(`deny\(decision\.(\w+)`).FindAllStringSubmatch(string(src), -1) {
+	for _, m := range regexp.MustCompile(`(?:deny|refuse)\(decision\.(\w+)`).FindAllStringSubmatch(string(src), -1) {
 		found[snake(m[1])] = true
 	}
 	body := string(mfa)

@@ -46,6 +46,13 @@ type Record struct {
 	// Purpose is what a mint's caller said its tokens are for, cleaned (spec
 	// §5.7). Nothing is decided by it.
 	Purpose string `json:"purpose,omitempty"`
+	// StoreCall and StoreOutcome are on a record refused store_unavailable because a call to the store failed: what the
+	// broker was doing (one of StoreCalls) and how the call ended, in the words of port49_store_calls_total's outcome.
+	// Neither holds the store's own error. Only a request for a token writes them, and those that share its sign-in
+	// checks: on any other record their absence says nothing. One with a call but no outcome did not learn how it ended
+	// (spec §5.7).
+	StoreCall    string `json:"store_call,omitempty"`
+	StoreOutcome string `json:"store_outcome,omitempty"`
 	// Revocation is the revoke record's body (spec §5.7).
 	Revocation *Revocation `json:"revocation,omitempty"`
 	// Explain is an explain record's own (spec §5.7): who asked, and whether
