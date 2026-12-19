@@ -218,8 +218,8 @@ account too (see the table above for your platform).
 
 **Fix first:** bring the broker, the directory or the provider back. Held tokens keep working meanwhile. Open
 sessions run on, but port49d denies their commands with `context_stale` once the broker has not re-checked them for
-`session.staleness_ceiling` (4 hours by default). The time counts from each session's last re-check, so a session
-re-checked just before the outage has the whole 4 hours and one re-checked 3 hours earlier has 1.
+`session.staleness_ceiling` (4 hours by default). The time counts from each session's last re-check, so some
+sessions stop sooner than others.
 
 #### To get in with break-glass {#no-token-way-in}
 
