@@ -84,7 +84,15 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 	hide.learn(p)
 	for _, d := range p.Devices() {
 		r, _ := p.Admitted(d.Name)
-		why := hide.redact(r.Refused)
+		why := r.Refused
+		// A quarantined device's connection is closed unread too (§10).
+		if cause, bad := p.Quarantined(d.Name, opt.Now); bad && why == "" {
+			why = "quarantined: " + cause
+			if d.Platform == "" {
+				why = "has no platform in the inventory"
+			}
+		}
+		why = hide.redact(why)
 		if d.EffectiveTransport() == admission.TransportTLS {
 			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses, Refused: why})
 			continue // no key to phase out (decision 50 ruling 3)
@@ -144,12 +152,13 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		refused += len(f.Devices)
 	}
 	if refused > 0 {
-		devices, are := "1 device", "it is"
+		devices, are, they := "1 device", "it is", "It"
 		if refused > 1 {
-			devices, are = fmt.Sprintf("%d devices", refused), "they are"
+			devices, are, they = fmt.Sprintf("%d devices", refused), "they are", "They"
 		}
 		fmt.Fprintf(stderr, "port49 keys status: port49d refuses %s, and %s not in this list, because a login through "+
-			"port49 can't work there. Run this without --list to see why.\n", devices, are)
+			"port49 can't work there. %s may still have an old key, so don't retire it yet. Run this without --list to see why.\n",
+			devices, are, they)
 	}
 	if rep.Unnamed {
 		fmt.Fprintln(stderr, "port49 keys status: an old key version counts as in use by a device this list can't name. "+

@@ -192,9 +192,40 @@ func TestKeysStatusShowsRefusedDevicesApart(t *testing.T) {
 	}
 	out.Reset()
 	const note = "port49 keys status: port49d refuses 6 devices, and they are not in this list, because a login through " +
-		"port49 can't work there. Run this without --list to see why.\n"
+		"port49 can't work there. They may still have an old key, so don't retire it yet. Run this without --list to see why.\n"
 	if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 ||
 		out.String() != "ok-unseen\n" || errOut.String() != note {
+		t.Errorf("exit %d, list %q\n%s", code, out.String(), errOut.String())
+	}
+}
+
+// port49d closes the connection of a quarantined device before it reads anything, on either transport, so a login can't
+// work there either.
+func TestKeysStatusShowsAQuarantinedDeviceAsRefused(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	args := keysFleet(t, "  - {name: ok, platform: arista_eos, addresses: [10.20.0.1]}\n"+
+		"  - {name: bare-unseen, addresses: [10.20.0.2]}\n  - {name: bare-old, addresses: [10.20.0.3]}\n"+
+		"  - {name: bare-tls, addresses: [10.20.0.4], transport: tls}\n"+
+		"  - {name: nx, platform: cisco_nxos, addresses: [10.20.0.5]}\n", keyUse(at, "bare-old", "", 2))
+	// cisco_nxos defines no @loopback, so a deny of it quarantines the device.
+	if err := os.WriteFile(args[3], []byte(strings.Replace(keysPolicy, "permit: [show **]", "permit: [show **], deny: [interface @loopback]", 1)),
+		0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run(args, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	for _, want := range []string{"rotation not finished: bare-old (refused by port49d)", "never seen in the log: ok\n",
+		"  bare-old, bare-tls, bare-unseen (never seen in the log): has no platform in the inventory\n",
+		"  nx (never seen in the log): quarantined: "} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 || out.String() != "ok\n" ||
+		!strings.Contains(errOut.String(), "port49d refuses 4 devices") {
 		t.Errorf("exit %d, list %q\n%s", code, out.String(), errOut.String())
 	}
 }

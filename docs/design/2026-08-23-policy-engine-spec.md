@@ -7019,7 +7019,7 @@ devices whose version the log does not settle, one name a line, for a script tha
 the devices still on an old version counts those on TLS apart and says to check that they connect over TLS before the
 key is retired: one needs no new key once every port49d has loaded that inventory, but one set back to `tcp` needs a
 key that is still accepted.
-A device that port49d refuses (§10) is listed apart with the reason, marked `refused by port49d` on an old version, and
+A device that port49d refuses or has in quarantine (§10) is listed apart with the reason, marked `refused by port49d` on an old version, and
 left out of `--list`, whose note counts it: no login works there, and a new key doesn't help before the reason is fixed.
 The version it used last stays in use (#147).
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53

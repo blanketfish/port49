@@ -26,8 +26,8 @@ import (
 type Device struct {
 	Name, KeyRef string
 	Addresses    []netip.Addr
-	// Refused is why port49d refuses the device, "" for one it admits. No
-	// login works there, so the report asks for none.
+	// Refused is why port49d refuses the device or has it in quarantine, "" for
+	// one it serves. No login works there, so the report asks for none.
 	Refused string
 }
 

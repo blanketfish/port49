@@ -156,7 +156,7 @@ The mark stays while you pass the old logs, because a login over TLS uses no key
 log for a login on it with `device.transport: tls`. When each marked device has one, you can retire the key.
 
 A device listed under `refused by port49d` can't be logged in to through port49 until you fix the reason shown beside it,
-for example that no key group matches it. A new key alone doesn't help. Fix the reason first, then run the report again.
+for example that no key group matches it, or that it is [quarantined](inventory.md#quarantine). A new key alone doesn't help. Fix the reason first, then run the report again.
 The key it used last still counts as in use. One marked `(never seen in the log)` may still have the old key too.
 
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
