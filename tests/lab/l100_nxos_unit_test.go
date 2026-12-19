@@ -610,8 +610,8 @@ func TestL100NXReadsTheUptimeOnceBeforeTheFirstCell(t *testing.T) {
 	}
 }
 
-// PORT49_L100_CELLS runs only the cells named, and the note's name says so, so the real note is never overwritten.
-func TestL100NXCellsFilterRunsOnlyThoseAndRenamesTheNote(t *testing.T) {
+// PORT49_L100_CELLS runs only the cells named.
+func TestL100NXCellsFilterRunsOnlyThose(t *testing.T) {
 	t.Setenv("PORT49_L100_CELLS", "D")
 	v, _ := fakeNXEnv(t)
 	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
@@ -623,8 +623,25 @@ func TestL100NXCellsFilterRunsOnlyThoseAndRenamesTheNote(t *testing.T) {
 		}
 		t.Fatalf("cells run: %v", ids)
 	}
-	if !strings.HasSuffix(v.noteName, "-cells-D.md") || v.noteName == l100Notes["nxos106"] {
-		t.Errorf("the note's name: %s", v.noteName)
+}
+
+// A partial run is named after its cells (for the note, the capture, the evidence and the kept records); a name that is no cell, or
+// the filter on XR, is INVALID, never a run that does nothing or everything.
+func TestL100CellsTag(t *testing.T) {
+	if tag, err := l100CellsTag("nxos", ""); tag != "" || err != nil {
+		t.Errorf("the whole run: %q %v", tag, err)
+	}
+	if tag, err := l100CellsTag("nxos", "D, Stop-login"); tag != "-cells-D-Stop-login" || err != nil {
+		t.Errorf("%q %v", tag, err)
+	}
+	if _, err := l100CellsTag("nxos", "d"); err == nil || !strings.Contains(err.Error(), "Stop-config-commands") {
+		t.Errorf("a name that is no cell: %v", err)
+	}
+	if _, err := l100CellsTag("nxos", "D,"); err == nil {
+		t.Error("an empty entry was accepted")
+	}
+	if _, err := l100CellsTag("xr", "D"); err == nil {
+		t.Error("the filter was accepted on XR")
 	}
 }
 

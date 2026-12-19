@@ -79,6 +79,16 @@ func l100Start(t *testing.T, test string) *l100Env {
 // hours on XRd and 2 to 3 hours on an N9Kv. Run by the lab owner: make lab-l100 PLATFORM=xrd261|nxos106|nxos.
 func TestL100(t *testing.T) {
 	v := l100Start(t, "TestL100")
+	tag, err := l100CellsTag(v.fam, os.Getenv("PORT49_L100_CELLS"))
+	if err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
+	if tag != "" {
+		// A partial run has names of its own for the note, the capture, the evidence and the kept records, so that it never
+		// replaces what a full run's note points to.
+		v.noteName = strings.TrimSuffix(v.noteName, ".md") + tag + ".md"
+		v.keepTag = tag
+	}
 	l := v.l
 	labsMu.Lock()
 	labs[l.p.name] = l
@@ -86,7 +96,7 @@ func TestL100(t *testing.T) {
 	labsMu.Unlock()
 	l.once.Do(func() {})
 	defer v.closePaste()
-	stopCap := l.capture(t, "L100-"+l.p.sel)
+	stopCap := l.capture(t, "L100-"+l.p.sel+tag)
 	v.n.capture(l.evidencePath)
 	defer stopCap()
 	v.run()

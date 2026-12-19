@@ -804,7 +804,6 @@ func l100CellsOnly() map[string]bool {
 // runNXCells runs only the cells asked for, in the plan's order, in the order the plan's file gives (order D). It does not stand
 // in for the whole run: B's finding decides which order F and the stops use, and C is the control. The note's name says so.
 func (v *l100Env) runNXCells(only map[string]bool, d, dRaw []string) {
-	v.noteName = strings.TrimSuffix(v.noteName, ".md") + "-cells-" + os.Getenv("PORT49_L100_CELLS") + ".md"
 	v.orderFact = "only the cells named in PORT49_L100_CELLS were run, in order D; the other cells and the control are not part of this note"
 	for _, step := range []struct {
 		id  string
@@ -831,4 +830,33 @@ func (v *l100Env) runNXCells(only map[string]bool, d, dRaw []string) {
 		}
 	}
 	v.finish100nx()
+}
+
+// l100NXCellNames are the cells PORT49_L100_CELLS may name.
+var l100NXCellNames = []string{"S", "C", "A", "B", "B0", "B1", "D", "F", "Stop-login", "Stop-commands", "Stop-config-commands"}
+
+// l100CellsTag checks PORT49_L100_CELLS and says what a partial run is called: "" for the whole run, else "-cells-D" and the like.
+// It is an error on XR (which has no such filter), for a name that is not a cell (the names are case-sensitive: a wrong one would
+// run nothing and leave an empty note), and for an empty entry.
+func l100CellsTag(fam, raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if fam != "nxos" {
+		return "", fmt.Errorf("PORT49_L100_CELLS is for NX-OS runs; this is an XR run and would ignore it and run everything")
+	}
+	var names []string
+	for _, n := range strings.Split(raw, ",") {
+		n = strings.TrimSpace(n)
+		ok := false
+		for _, v := range l100NXCellNames {
+			ok = ok || v == n
+		}
+		if !ok {
+			return "", fmt.Errorf("PORT49_L100_CELLS names %q, which is no cell; the names are %s", n, strings.Join(l100NXCellNames, ", "))
+		}
+		names = append(names, n)
+	}
+	return "-cells-" + strings.Join(names, "-"), nil
 }
