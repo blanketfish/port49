@@ -586,7 +586,7 @@ Results notes: [L88-nokia_srlinux-tls.md](https://github.com/blanketfish/port49/
 
 **Closed**, measured 2026-12-07. IOS XR over plain TCP under the reference configuration: whether an authentication ERROR is final.
 
-Results notes: [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md)
+Results notes: [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md), [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md)
 
 ### [L94](#l94): Out-of-order replies on one connection {#l94}
 
@@ -623,6 +623,12 @@ Results notes: [L98-arista_eos.md](https://github.com/blanketfish/port49/blob/ma
 **Closed**, measured 2026-12-18. What NetBox and Nautobot return beyond [L27](#l27) and [L30](#l30)'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …
 
 Results notes: [L99-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md), [L99-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md)
+
+### [L100](#l100): The first paste on IOS XR and NX-OS {#l100}
+
+**Open.** The first paste of the shipped AAA file onto a router with no AAA, in the shipped order, with a bad line, with a cut session and with `commit confirmed`, the router outside and inside the inventory: what break-glass, a port49 user and the console can do at …
+
+Results notes: [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)
 
 ### [L101](#l101): Moving Junos devices to a newer platform set {#l101}
 

@@ -214,6 +214,9 @@ func (l *lab) consoleCLI() (*cliConn, error) {
 	if l.simConsole != nil {
 		return l.simConsole()
 	}
+	if l.p.name == "cisco_xrd" {
+		return l.xrConsole() // XRd has no serial port: its console is the container's terminal (l100_console.go)
+	}
 	nc, err := net.DialTimeout("tcp", l.p.addr+":5000", 15*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("serial console %s:5000: %w", l.p.addr, err)

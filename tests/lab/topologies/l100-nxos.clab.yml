@@ -1,0 +1,13 @@
+# L100 only (selector nxos, opt-in): an N9Kv with no AAA at all (configs/l100-nxos-startup.cfg).
+# Node nx1 at 172.100.100.31 like the older rows; only one platform is up at a time.
+name: port49-l100-nxos
+topology:
+  nodes:
+    nx1:
+      kind: cisco_n9kv
+      image: vrnetlab/cisco_n9kv:9300v64-10.4.2.F
+      startup-config: ../configs/l100-nxos-startup.cfg
+      mgmt-ipv4: 172.100.100.31
+mgmt:
+  network: port49-lab
+  ipv4-subnet: 172.100.100.0/24
