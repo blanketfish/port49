@@ -430,10 +430,11 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 	// hash must not be in the key: etcd writes the key of a slow request to its
 	// own log. The read is still made, under a key that holds nothing typed and
 	// that no receipt can have, because it is a question to the store as much
-	// as a lookup. If the store does not answer it, the device gets ERROR and
-	// can go on to its local accounts; with one question fewer, a store that
-	// fails now and then would turn some of those into FAIL, which refuses the
-	// break-glass password for good.
+	// as a lookup. If the store does not answer it, the device gets ERROR, and
+	// some devices then go on to their local accounts but do not after a FAIL
+	// (spec §5.7, store_unavailable). With one question fewer, a store that
+	// fails now and then would turn some of those into FAIL, and a break-glass
+	// login there would be refused.
 	asked := rk
 	if !tokenShaped && method != methodCHAP {
 		asked = store.ReceiptKey{NAS: s.peer.NAS, Kind: kind}

@@ -2831,8 +2831,9 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
 - The receipt read for a password is made under a key with nothing typed in it: no username, and a
   hash of zeros. A receipt's own key holds the hash, and etcd writes the key of a slow request to
   its own log. The read can find nothing, and it is kept because it also asks whether the store
-  answers: after `ERROR` a device can go on to its local accounts, after `FAIL` it refuses the
-  person. The table below holds at a login and at `enable`.
+  answers: some devices go on to their local accounts after `ERROR` and do not after `FAIL` (§15,
+  L4). The table below holds at a login, and at an `enable` that asks for a token (`enable:
+  token`) once its login context was read and allows it.
 - A CHAP exchange is still looked up by its hash, so that hash does reach etcd as a key.
 
 | The session store | What a password that is no token gets |
@@ -2845,6 +2846,7 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
 | is not asked: the token pool's circuit is open, or no slot came free | `ERROR`, `store_unavailable` |
 | answers, and only a separate directory store is down | `FAIL`, `token_not_found`: a login does not ask it |
 | was restored and its witness can't be read (decision 56) | `ERROR`, `store_unavailable` |
+| has failed for so long that port49d closed its listeners (decisions 35 and 37) | nothing: the device goes on to its next server or method, as with any server it can't reach |
 
 One password is still hashed: one of exactly 30 letters and digits, which has a token's form. A
 generated one can't be guessed from its hash; one a person made up may be.

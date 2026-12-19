@@ -20,9 +20,9 @@ import (
 	"github.com/blanketfish/port49/internal/token"
 )
 
-// What a device hears for a password that is no token decides whether a
-// break-glass login works: after ERROR it can go on to its local accounts,
-// after FAIL it refuses the person. These tests hold the answer, and the
+// What a device hears for a password that is no token can decide whether a
+// break-glass login works: some devices go on to their local accounts after
+// ERROR and do not after FAIL. These tests hold the answer, and the
 // number of reads it takes, in each state of the store (spec §5.7). The
 // expected values are what port49d answered before the hash of a password
 // left its log and its store keys: a change here is a change at the device.
