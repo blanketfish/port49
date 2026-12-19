@@ -78,21 +78,21 @@ func TestAChangeThePolicyMakesAloneIsNotTheInventorys(t *testing.T) {
 	old := sites(t, bySite, "sw1=room", "sw2=room", "sw3=core")
 	base := sites(t, moved, "sw1=room", "sw2=room", "sw3=core")
 	new := sites(t, moved, "sw1=room", "sw2=tls", "sw3=core")
-	if got := InventoryConnectionChanges(old, base, new, time.Now()); len(got) != 1 || got[0].Device != "sw2" {
+	if _, got := SplitConnectionChanges(old, base, new, time.Now()); len(got) != 1 || got[0].Device != "sw2" {
 		t.Errorf("%+v", got)
 	}
-	if got := InventoryConnectionChanges(old, nil, new, time.Now()); len(got) != 2 {
+	if _, got := SplitConnectionChanges(old, nil, new, time.Now()); len(got) != 2 {
 		t.Errorf("with no base: %+v", got)
 	}
 }
 
 func TestChangeIDNamesExactlyOneList(t *testing.T) {
-	a := []ConnectionChange{{"sw1", "key room", "key core"}, {"sw2", "key room", "key core"}}
+	a := []ConnectionChange{{Device: "sw1", From: "key room", To: "key core"}, {Device: "sw2", From: "key room", To: "key core"}}
 	const want = "6bf86b109e655762"
 	if got := ChangeID(a); got != want {
 		t.Errorf("the ID is %s, want %s: an ID that an operator wrote down no longer fits", got, want)
 	}
-	back := []ConnectionChange{{"sw1", "key core", "key room"}, {"sw2", "key core", "key room"}}
+	back := []ConnectionChange{{Device: "sw1", From: "key core", To: "key room"}, {Device: "sw2", From: "key core", To: "key room"}}
 	if ChangeID(a) == ChangeID(a[:1]) || ChangeID(a) == ChangeID(back) {
 		t.Error("another list has the same ID")
 	}

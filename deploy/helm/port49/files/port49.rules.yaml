@@ -109,7 +109,7 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
+          summary: "port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart a broker until it is fixed: it may issue no tokens, or may load the rejected policy. A restarted port49d keeps the previous policy if the file is still the one it rejected. It does not start if it cannot read the file. The log says what is wrong. Fix the file, and check it with `port49 policy test`."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused"
       - alert: port49_policy_refresh_pending
         expr: "port49_policy_refresh_pending == 1"
@@ -483,8 +483,14 @@ groups:
         for: 10m
         labels: {severity: ticket}
         annotations:
-          summary: "The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices."
+          summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
+      - alert: port49_inventory_held_address_claimed
+        expr: "port49_inventory_held_addresses_claimed > 0"
+        labels: {severity: page}
+        annotations:
+          summary: "The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights. The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_held_address_claimed"
       - alert: port49_inventory_bundle_refused
         expr: "port49_inventory_bundle_refused == 1"
         for: 5m
@@ -497,8 +503,35 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations:
-          summary: "A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start."
+          summary: "A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file. A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_file_refused"
+      - alert: port49_connection_changes_unconfirmed
+        expr: "port49_connection_changes_unconfirmed > 0"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_connection_changes_unconfirmed"
+      - alert: port49_start_took_refused_file
+        expr: "port49_start_took_refused_file == 1"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_refused_file"
+      - alert: port49_start_took_unchecked_inventory
+        expr: "port49_start_took_unchecked_inventory == 1"
+        labels: {severity: ticket}
+        annotations:
+          summary: "port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_start_took_unchecked_inventory"
+      - alert: port49_inventory_server_cert_expiring
+        expr: "port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400"
+        for: 1h
+        labels: {severity: ticket}
+        annotations:
+          summary: "The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_server_cert_expiring"
       - alert: port49_inventory_mirror_behind
         expr: "port49_inventory_mirror_behind == 1"
         for: 10m
@@ -528,10 +561,10 @@ groups:
           summary: "The inventory service has a different policy file from a port49d or broker (the job label says which). Each process uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem. Put the same policy file on all of them."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_policy_mismatch"
       - alert: port49_inventory_privilege_changes
-        expr: "increase(port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added\"}[1h]) > 0 or (port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added\"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
+        expr: "increase(port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left\"}[1h]) > 0 or (port49_inventory_changes_total{kind=~\"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left\"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
         labels: {severity: ticket}
         annotations:
-          summary: "An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
+          summary: "An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_privilege_changes"
       - alert: port49_inventory_address_moved
         expr: "increase(port49_inventory_changes_total{kind=\"address_moved\"}[15m]) > 0 or (port49_inventory_changes_total{kind=\"address_moved\"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)"
@@ -539,6 +572,13 @@ groups:
         annotations:
           summary: "An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_address_moved"
+      - alert: port49_inventory_devices_hidden
+        expr: "port49_inventory_devices_hidden > 0"
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
       - alert: port49_inventory_served_device_lost
         expr: "increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)"
         labels: {severity: ticket}

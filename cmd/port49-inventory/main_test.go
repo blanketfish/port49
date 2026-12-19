@@ -14,6 +14,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -96,6 +97,7 @@ metrics_listen: 127.0.0.1:0
 tls_cert_file: %[1]s/%[2]s
 tls_key_file: %[1]s/%[3]s
 client_ca_file: %[1]s/%[4]s
+syncer_ca_file: %[1]s/%[10]s
 readers: [%[5]q]
 syncers: ["user:alice@slice.port49.test"]
 signing_key_file: %[6]s
@@ -103,7 +105,7 @@ policy_file: %[7]s
 state_dir: %[8]s
 sync: [{name: lab_file, type: file, path: %[9]s}]
 `, f.pki, testpki.InvServerCert, testpki.InvServerKey, testpki.InvCA, testpki.InvDaemonID, key,
-		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source)), 0o600); err != nil {
+		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source, testpki.InvSyncerCA)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -907,5 +909,151 @@ func TestARefusedClientCAFileEndsTheStartWithAnError(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not return: a refused CA file must end the start")
+	}
+}
+
+// The command of the service's own host: no certificate, and no file that only the service's user may read.
+func TestLocalSync(t *testing.T) {
+	f := newFixture(t, 0o600)
+	var out syncBuffer
+	start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "port49-inventory: sync (startup): published bundle 1 ")
+	f.writeSource(t, 2)
+	if said, code := runMain("sync", "--dry-run", "--config", f.cfg); code != 0 || !strings.Contains(said, "dry run, nothing was published") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+	// A second service on the same state_dir would overwrite this one's inventory. It ends before it opens a listener.
+	if err := run(context.Background(), f.cfg, nil); !errors.Is(err, inventory.ErrStateDirInUse) || strings.Count(out.String(), "metrics on ") != 2 {
+		t.Fatalf("%v: %s", err, &out)
+	}
+	// The config is being edited, and the token and the keys are out of reach: the command reads state_dir alone.
+	raw, err := os.ReadFile(f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.cfg, append(raw, "half_an_edit: 1\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(f.dir, "signing.key")); err != nil {
+		t.Fatal(err)
+	}
+	if said, code := runMain("sync", "--config", f.cfg); code != 0 || !strings.Contains(said, "published bundle 2 ") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+	waitFor(t, &out, fmt.Sprintf("port49-inventory: sync requested by local (user %d)", os.Geteuid()))
+	for args, want := range map[string]string{
+		"--dry-run --allow-changes 7f3a91c2d4e5b608": "give --dry-run or --allow-changes, not both",
+		"--allow-changes nope":                       "the ID that `port49-inventory sync --dry-run` prints",
+		"now":                                        "it takes flags and no other words",
+	} {
+		if said, code := runMain(append(strings.Fields("sync "+args), "--config", f.cfg)...); code != 2 || !strings.Contains(said, want) {
+			t.Errorf("%s: exit %d: %s", args, code, said)
+		}
+	}
+}
+
+// Without its socket the service runs as before, and says what doesn't work and why.
+func TestNoLocalSocket(t *testing.T) {
+	f := newFixture(t, 0o600)
+	state := filepath.Join(f.dir, "state")
+	if err := os.Mkdir(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(state, 0o770); err != nil {
+		t.Fatal(err)
+	}
+	var out syncBuffer
+	api, _, _ := start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "`port49-inventory sync` won't work until the next start, and everything else goes on")
+	waitFor(t, &out, "mode 0700")
+	waitFor(t, &out, "published bundle 1 ")
+	if code, _ := get(t, f.client(t, testpki.InvDaemonCert, testpki.InvDaemonKey), "https://"+api+"/v1/bundle/version"); code != 200 {
+		t.Fatal(code)
+	}
+	if said, code := runMain("sync", "--config", f.cfg); code != 1 || !strings.Contains(said, "has mode 0770") {
+		t.Fatalf("exit %d: %s", code, said)
+	}
+}
+
+func TestTwoClientCAsAreSaidAndTheSyncersCAIsAnother(t *testing.T) {
+	f := newFixture(t, 0o600)
+	ca, people := filepath.Join(f.pki, testpki.InvCA), filepath.Join(f.pki, testpki.InvSyncerCA)
+	was, err := os.ReadFile(ca)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out syncBuffer
+	e := stderr
+	defer func() { stderr = e }()
+	stderr = &out
+	extra, err := testpki.NewCA("new etcd CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ca, append(was, extra.PEM()...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, f.cfg, nil); err != nil || !strings.Contains(out.String(), "client_ca_file holds 2 CAs") {
+		t.Fatalf("%v: %s", err, &out)
+	}
+	if err := os.WriteFile(people, was, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, f.cfg, nil); err == nil || !strings.Contains(err.Error(), "are the same CA") ||
+		!strings.Contains(err.Error(), "run `port49-inventory sync` on this host") {
+		t.Fatal(err)
+	}
+}
+
+// port49d takes an edited policy within seconds and then waits for an inventory made with it, so the service can't wait for its
+// schedule. A renewed certificate is used the same way, without a restart.
+func TestANewPolicyAndANewCertificateNeedNoRestart(t *testing.T) {
+	defer func(p, c time.Duration) { policyLook, certLook = p, c }(policyLook, certLook)
+	policyLook, certLook = 20*time.Millisecond, 20*time.Millisecond
+	f := newFixture(t, 0o600)
+	var out syncBuffer
+	api, metrics, _ := start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "sync (startup): published bundle 1 ")
+	// The source fails now, which an edit of the policy doesn't notice.
+	if err := os.WriteFile(f.source, []byte("devices: ["), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.dir, "policy.yaml"), []byte(servicePolicy+"\n# edited\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, &out, "sync (policy): published bundle 2 ")
+
+	was, err := os.ReadFile(filepath.Join(f.pki, testpki.InvServerCert))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(f.dir, "renewed")
+	if err := testpki.WriteInventoryLab(other, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{testpki.InvServerCert, testpki.InvServerKey} {
+		raw, err := os.ReadFile(filepath.Join(other, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.pki, name), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, &out, "new connections get the new certificate in ")
+	conn, err := tls.Dial("tcp", api, &tls.Config{InsecureSkipVerify: true, MaxVersion: tls.VersionTLS13})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	old, _ := pem.Decode(was)
+	if bytes.Equal(conn.ConnectionState().PeerCertificates[0].Raw, old.Bytes) {
+		t.Error("a new connection still gets the old certificate")
+	}
+	if _, body := get(t, http.DefaultClient, "http://"+metrics+"/metrics"); !strings.Contains(body, `port49_inventory_server_cert_expiry_timestamp_seconds{listener="api"} `) ||
+		strings.Contains(body, `listener="webhook"`) {
+		t.Error("the expiry of the API's certificate alone should be a metric")
 	}
 }

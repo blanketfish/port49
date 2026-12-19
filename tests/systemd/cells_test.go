@@ -73,16 +73,17 @@ func reloadCell(t *testing.T, u stack) {
 // taskSevenExposure is what Task 7 measured, offline, with systemd 259 after the hardening: the score
 // the units must not exceed. Debian trixie's systemd is older, so a higher online score is a finding to
 // report, not a number to loosen.
-var taskSevenExposure = map[string]float64{"port49d.service": 2.0, "port49-broker.service": 1.8}
+var taskSevenExposure = map[string]float64{"port49d.service": 2.0, "port49-broker.service": 1.8,
+	"port49-inventory.service": 1.8}
 
-// hardeningCell records `systemd-analyze security` for both units and fails above Task 7's numbers.
+// hardeningCell records `systemd-analyze security` for the three units and fails above Task 7's numbers.
 func hardeningCell(t *testing.T, b box) {
 	t.Helper()
-	scores, err := sdtest.ParseSecurity(b.sh("systemd-analyze security --no-pager port49d.service port49-broker.service"))
+	scores, err := sdtest.ParseSecurity(b.sh("systemd-analyze security --no-pager port49d.service port49-broker.service port49-inventory.service"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, unit := range []string{"port49d.service", "port49-broker.service"} {
+	for _, unit := range []string{"port49d.service", "port49-broker.service", "port49-inventory.service"} {
 		got, ok := scores[unit]
 		if !ok {
 			t.Fatalf("systemd-analyze security printed no row for %s", unit)

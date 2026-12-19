@@ -249,6 +249,7 @@ The details of each are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options)
 in the chart README.
 
+- Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/), with `inventoryService`.
 - Autoscaling: `autoscaling.enabled` renders an HPA.
 - Alerts and scraping: `prometheusRule.enabled: true`.
 - TACACS+ over TLS: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
@@ -265,10 +266,14 @@ in the chart README.
   metrics adapter you provide. A scale-down leaves the removed pod's spool on its PVC, so drain it before
   deleting the PVC. Scaling down or deleting the release retains the PVCs.
 - **Alerts and scraping.** `prometheusRule.enabled: true` renders the alert rules and a `PodMonitor` per
-  workload that sets `job` to `port49d` and `port49-broker`. Both need the Prometheus Operator's CRDs, and
-  `prometheusRule.labels` must be the ones your Prometheus selects on. The metrics ports (9049 and 9050)
+  workload that sets `job` to `port49d`, `port49-broker` and, if it runs, `port49-inventory`. Both need the Prometheus Operator's CRDs, and
+  `prometheusRule.labels` must be the ones your Prometheus selects on. The metrics ports (9049, 9050 and 9051)
   listen on every pod address: admit only your Prometheus and the kubelet with a NetworkPolicy. The chart
   renders none.
+- **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
+  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
+  has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
+  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -394,6 +399,9 @@ with the one before, so it can lock out every device that the file leaves out.
 | You change | What happens |
 |---|---|
 | `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
+| `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
+| `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
+| `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/). |
 | A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
@@ -415,6 +423,7 @@ field or reference that is wrong, never a value.
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |
 | Not Ready, running | `curl :9049/readyz` through a port-forward | Not serving yet: the body says why (`starting`, `waiting for the store`, `draining`). It does not name the store; `port49d store-status` does. |
 | A broker pod crash-loops with `broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...` or `... read-only file system; ...` | `kubectl logs --previous <pod>` | `no space left on device`: the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. `read-only file system`: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (see that row). |
+| `<release>-inventory-0` is not Ready | `kubectl logs <release>-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
 | Admin call 503 | the broker log | The roots file is missing or unreadable. With `broker.attestationRootsConfigMap` set, check the ConfigMap holds `attestation-roots.pem`; unset, the image's file is used, so check the image is the release's. After you edit only the ConfigMap's contents, restart the brokers (`kubectl rollout restart statefulset/<release>-broker`); naming a different ConfigMap changes the config, so `helm upgrade` restarts them. |
 | No pod is ever created; the StatefulSet's events say `violates PodSecurity` | `kubectl -n <ns> describe statefulset <name>` | The namespace enforces `restricted`. The data-dir init runs as root (it makes the volume's root 3770 and the data directory 0700), so the namespace must be `baseline`: `kubectl label --overwrite ns <ns> pod-security.kubernetes.io/enforce=baseline`. |
 | Pod `Init:Error` or `Init:CrashLoopBackOff` | `kubectl logs <pod> -c data-dir` and `-c data-dir-owner` (`describe` shows only the exit code) | `data-dir-owner` naming a path: a file in the data directory belongs to another uid; run the `chown -R 65532:65532 ...` it prints. Naming a directory that may be mode 0000: `chmod u+rwx` it as root on the volume, then restart. `data-dir` saying the data directory is a symlink: someone replaced it; inspect and remove the link. Otherwise the root init failed and its log names the command: usually a PVC that refuses chown, or a namespace policy that drops its capabilities. |

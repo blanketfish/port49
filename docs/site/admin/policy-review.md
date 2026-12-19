@@ -58,6 +58,7 @@ lowering, such as a narrower permit or a dropped right, prints and passes. The l
 | `per_login_mfa_weakened` | a `per_login_mfa` requirement removed or loosened | a session test asserting the new requirement, new or changed against the old file |
 | `SUBJECT` | a subject's group changed, or a new group subject was added | a session test naming the subject |
 | `ADAPTER` | an adapter key edit that changes what port49 decides | an [`acknowledge:`](#acknowledge) entry |
+| `KEYS` | more than 3 devices get another shared key | [an `acknowledge:` entry](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | a device newly quarantined, a mint or admission newly refused, a composition not comparable | fix the cause; no test clears these |
 
 [Policy tests](policy-tests.md#clearing-a-diff-finding) has the details, such as which test counts for a `PRINCIPAL`
@@ -78,6 +79,31 @@ A `role` and `rule` entry names the exact removed or rewritten rule. A `platform
 digest `policy diff` prints for the key's new value, so it covers that edit and no later one. `reason` is required. An
 entry that matches nothing is reported as `acknowledge_stale` and acknowledges nothing, so delete it. Do not use it for
 an ordinary expansion: a test clears those.
+
+### Many devices get another shared key
+
+An edit of `key_groups:` can give many devices another key at once. Their logins fail until you change the devices, so `policy diff`
+fails and prints the entry to add if you planned it:
+
+```yaml
+acknowledge:
+  - {key_from: room, key_to: core, devices: 412, reason: "room moves to the new key"}
+```
+
+- `devices` is the most devices that may move. If the edit moves one more, the entry doesn't count.
+- The entry counts only in the edit that adds it, so put both into one merge. For a later move between the same keys, change the entry, for
+  example its reason.
+- An entry that stays in the file does no harm. Delete it only once every port49d has the edit.
+- Up to 3 devices pass without an entry. If your `port49d.yaml` sets `inventory.max_connection_changes`, give the file with `--config`.
+
+You often don't need an entry: [list the old key under `accept`](key-rotation.md#device-keys) of the new key set first. The devices can
+then log in with either key while you change them.
+
+Before you add the first entry, update port49d, port49-broker, port49-inventory and the `port49` in your CI. An older version refuses a policy with
+such an entry.
+
+`policy diff` also prints a `keys:` line if a key set stops accepting its current version at once. That doesn't fail the run, because it is
+right after a leak. Otherwise list the old version under `accept` first.
 
 ### The ceiling line
 

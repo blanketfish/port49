@@ -48,10 +48,180 @@ once() { # source, destination, owner, group, mode
   TMP=
 }
 
+# PORT49_INVENTORY=service (compose.inventory.yaml): port49-inventory gives both processes their
+# devices, so their copies of the configs name it in place of inventory_file.
+conf() { # source, destination
+  if [ "${PORT49_INVENTORY:-}" = service ]; then
+    inventory-switch "$1" > /etc/port49/switched.yaml
+    pub /etc/port49/switched.yaml "$2"
+  else
+    pub "$1" "$2"
+  fi
+}
+devices() { # destination: the file may be gone once port49-inventory has the devices
+  [ "${PORT49_INVENTORY:-}" = service ] && [ ! -e "$C/inventory.yaml" ] || pub "$C/inventory.yaml" "$1"
+}
+need() { # file, what it is
+  [ -s "$1" ] && return 0
+  echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"First sync\" of the docs)" >&2
+  exit 1
+}
+# The key that signs the inventory is made once. With another one, the service can't open its saved
+# inventories, and port49d and the broker refuse its new ones, so a key that was in use is never
+# replaced here. new-signing-key does that, with the old public key beside the new one.
+signing() { # the key's directory, then the files and directories that show that a key was in use
+  [ -e "$1/signing.key" ] && return 0
+  at=$1
+  shift
+  for p in "$@"; do
+    [ -f "$p" ] || [ -n "$(ls -A "$p" 2>/dev/null | grep -v -x control.sock || true)" ] || continue
+    echo "setup: the signing key of port49-inventory is gone from the inventory-etc volume. The stack stays as it is. Restore the key from your backup, or make a new one: the page \"A lost or leaked inventory key\" of the docs has the commands" >&2
+    exit 1
+  done
+  newkey "$at"
+}
+newkey() { # the key's directory
+  rm -rf "$1.new"
+  install -d -o "$U" -g "$U" -m 0700 "$1.new"
+  port49d key inventory --dir "$1.new" > /dev/null # its line names the directory before the mv
+  chown "$U:$U" "$1.new/signing.key" "$1.new/signing.pub"
+  rm -rf "$1"
+  mv "$1.new" "$1"
+  echo "setup: made a signing key for port49-inventory; save a copy with your other secrets (the page \"First sync\" of the docs)"
+}
+# port49d and the broker accept two public keys, the current one and the one before. They are the same
+# file except while the key is being replaced.
+pubkeys() { # the key's directory, port49d's volume, the broker's volume
+  for v in "$2" "$3"; do
+    [ -e "$v/inventory-signing-old.pub" ] || pub "$1/signing.pub" "$v/inventory-signing-old.pub"
+    pub "$1/signing.pub" "$v/inventory-signing.pub"
+  done
+}
+keyid() { # a public key: the id by which a saved inventory names it
+  echo "ed25519:$(sed '/^-/d' "$1" | base64 -d | tail -c 32 | sha256sum | cut -c1-16)"
+}
+# The service opens its saved inventory with signing.pub or with signing-old.pub, so signing-old.pub has
+# to be the key that signed it. This looks for that key wherever one may be left.
+serviceold() { # the service's volume, its state, "must" to stop if the file can't be read, port49d's volume, the broker's volume
+  saved=$2/published.json
+  [ -e "$saved" ] || saved=$2/history/$(ls "$2/history" 2>/dev/null | sort -n | tail -n 1)
+  id=
+  if [ -f "$saved" ]; then
+    id=$(grep -o '"key_id":"ed25519:[0-9a-f]\{16\}"' "$saved" 2>/dev/null | head -n 1 | cut -d '"' -f 4)
+    if [ -z "$id" ] && [ "$3" = must ]; then
+      echo "setup: can't tell which key signed the saved inventory ${saved#/vol/}: the file is damaged or unreadable. Nothing was changed. The page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+      exit 1
+    fi
+  fi
+  any=
+  for p in "$1/signing-old.pub" "$1/signing/signing.pub" "$1"/old-*.pub "$4"/inventory-signing*.pub "$5"/inventory-signing*.pub; do
+    [ -f "$p" ] || continue
+    [ -n "$any" ] || any=$p
+    if [ -n "$id" ] && [ "$(keyid "$p")" = "$id" ]; then
+      [ "$p" = "$1/signing-old.pub" ] || pub "$p" "$1/signing-old.pub"
+      return 0
+    fi
+  done
+  [ -z "$id" ] || echo "setup: the saved inventory of port49-inventory is signed with $id, and that key isn't here. If the service doesn't start, the page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  # the service's config names the file, so there has to be one
+  [ -e "$1/signing-old.pub" ] || pub "$any" "$1/signing-old.pub"
+}
+keyids() { # port49d's volume: the keys that port49d and the broker accept
+  new=$(keyid "$1/inventory-signing.pub") old=$(keyid "$1/inventory-signing-old.pub")
+  [ "$new" = "$old" ] && echo "only $new" || echo "$new (new) and $old (old)"
+}
+accepted() { # what port49d and the broker accepted before, port49d's volume
+  echo "setup: signing keys that port49d and the broker accept: $1 before, and $(keyids "$2") after the SIGHUP: docker compose kill -s HUP port49d port49-broker"
+  echo "setup: logins go on. Don't restart port49d or the broker until port49-inventory has signed with the new key"
+}
+nokey() {
+  echo "setup: there is no signing key to replace. On a new install, setup makes one at the start. If the volumes with the keys are lost, restore the key from your backup. Without a backup, start afresh: the page \"A lost or leaked inventory key\" of the docs has the steps under \"If port49-inventory doesn't start\"" >&2
+  exit 1
+}
+replacekey() { # the service's volume, its state, port49d's volume, the broker's volume
+  [ -e "$3/inventory-signing.pub" ] || nokey
+  if ! cmp -s "$3/inventory-signing.pub" "$3/inventory-signing-old.pub"; then
+    echo "setup: the last change of the signing key isn't finished: run forget-old-signing-key first, as the page \"A lost or leaked inventory key\" of the docs says" >&2
+    exit 1
+  fi
+  serviceold "$1" "$2" must "$3" "$4"
+  before=$(keyids "$3")
+  # A service that wasn't stopped may still sign with this one. The next start of setup finds it here.
+  pub "$3/inventory-signing.pub" "$1/old-$(keyid "$3/inventory-signing.pub" | cut -d : -f 2).pub"
+  newkey "$1/signing"
+  pubkeys "$1/signing" "$3" "$4"
+  echo "setup: the old key is still accepted. If it leaked, run forget-old-signing-key now, and then send the SIGHUP"
+  accepted "$before" "$3"
+}
+forgetkey() { # the service's volume, its state, port49d's volume, the broker's volume
+  now=$1/signing/signing.pub # the readers don't have it yet if new-signing-key was interrupted
+  [ -e "$now" ] || now=$3/inventory-signing.pub
+  [ -e "$now" ] || nokey
+  serviceold "$1" "$2" must "$3" "$4"
+  before=none
+  [ ! -e "$3/inventory-signing-old.pub" ] || before=$(keyids "$3")
+  for v in "$3" "$4"; do
+    [ "$now" = "$v/inventory-signing.pub" ] || pub "$now" "$v/inventory-signing.pub"
+    pub "$now" "$v/inventory-signing-old.pub"
+  done
+  accepted "$before" "$3"
+}
+if [ "${PORT49_INVENTORY:-}" = service ]; then
+  I=/vol/inventory-etc
+  need "$C/port49-inventory.yaml" "the config of port49-inventory"
+  need "$L/etcd/port49-inventory.pem" "the certificate of port49-inventory, from the CA in etcd/ca.pem, with the name port49-inventory"
+  need "$L/etcd/port49-inventory-key.pem" "the key of that certificate"
+  need "$L/inventory" "the directory with the token for NetBox or Nautobot and the CA of its certificate"
+  for f in "$L"/inventory/*; do
+    need "$f" "a file for port49-inventory"
+  done
+  dir "$I"
+  for d in /vol/inventory-state /vol/broker-inventory; do
+    chown "$U:$U" "$d"
+    chmod 0700 "$d"
+  done
+  dir /vol/port49d-etc /vol/broker-etc
+  case "${1:-}" in
+    new-signing-key)
+      replacekey "$I" /vol/inventory-state /vol/port49d-etc /vol/broker-etc
+      exit 0 ;;
+    forget-old-signing-key)
+      forgetkey "$I" /vol/inventory-state /vol/port49d-etc /vol/broker-etc
+      exit 0 ;;
+  esac
+  signing "$I/signing" /vol/inventory-state /vol/broker-inventory /vol/port49d-etc/inventory-signing.pub
+  pub "$C/port49-inventory.yaml" "$I/port49-inventory.yaml"
+  pub "$C/policy.yaml" "$I/policy.yaml"
+  pub "$L/etcd/ca.pem" "$I/etcd-ca.pem"
+  pub "$L/etcd/port49-inventory.pem" "$I/server.pem"
+  key "$L/etcd/port49-inventory-key.pem" "$I/server-key.pem"
+  # the tokens and the CAs of NetBox or Nautobot, under the names they have in local/
+  for f in "$L"/inventory/*; do
+    case "$f" in
+      *-key.pem) key "$f" "$I/$(basename "$f")" ;;
+      *.pem) pub "$f" "$I/$(basename "$f")" ;;
+      *) key "$f" "$I/$(basename "$f")" ;;
+    esac
+  done
+  serviceold "$I" /vol/inventory-state "" /vol/port49d-etc /vol/broker-etc
+  pubkeys "$I/signing" /vol/port49d-etc /vol/broker-etc
+fi
+# `docker compose run --rm setup /usr/local/bin/setup.sh inventory` ends here: the configs that port49d
+# and the broker run with stay as they are, so a restart of one of them doesn't switch it. Both get the
+# policy, so that the operator can compare the devices with the policy they will have.
+if [ $# -gt 0 ]; then
+  [ "${PORT49_INVENTORY:-}" = service ] || { echo "setup: compose.inventory.yaml isn't in use: put COMPOSE_FILE=compose.yaml:compose.inventory.yaml into .env" >&2; exit 1; }
+  [ "$1" = inventory ] || { echo "setup: $1 isn't something setup.sh does" >&2; exit 2; }
+  pub "$C/policy.yaml" /vol/port49d-etc/policy.yaml
+  pub "$C/policy.yaml" /vol/broker-etc/policy.yaml
+  echo "setup: wrote the files of port49-inventory and the policy; port49d and the broker still take their devices from where they did"
+  exit 0
+fi
+
 dir /vol/port49d-etc/etcd /vol/port49d-etc/secrets
-pub "$C/port49d.yaml" /vol/port49d-etc/port49d.yaml
+conf "$C/port49d.yaml" /vol/port49d-etc/port49d.yaml
 pub "$C/policy.yaml" /vol/port49d-etc/policy.yaml
-pub "$C/inventory.yaml" /vol/port49d-etc/inventory.yaml
+devices /vol/port49d-etc/inventory.yaml
 pub "$L/etcd/ca.pem" /vol/port49d-etc/etcd/ca.pem
 pub "$L/etcd/port49d.pem" /vol/port49d-etc/etcd/port49d.pem
 key "$L/etcd/port49d-key.pem" /vol/port49d-etc/etcd/port49d-key.pem
@@ -70,9 +240,9 @@ for k in /vol/port49d-keys/*; do
 done
 
 dir /vol/broker-etc/etcd /vol/broker-etc/broker /vol/broker-etc/secrets
-pub "$C/port49-broker.yaml" /vol/broker-etc/port49-broker.yaml
+conf "$C/port49-broker.yaml" /vol/broker-etc/port49-broker.yaml
 pub "$C/policy.yaml" /vol/broker-etc/policy.yaml
-pub "$C/inventory.yaml" /vol/broker-etc/inventory.yaml
+devices /vol/broker-etc/inventory.yaml
 pub "$L/etcd/ca.pem" /vol/broker-etc/etcd/ca.pem
 pub "$L/etcd/port49-broker.pem" /vol/broker-etc/etcd/port49-broker.pem
 key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem

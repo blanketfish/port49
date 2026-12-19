@@ -15,7 +15,7 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := sealingKeyBlocks(string(page))
+	blocks := pageBlocks(helmTab(string(page), sealingKeyHeading))
 	order := []string{"helm get values t ", "port49d key sealing", "create secret generic port49-encryption", "encryption.previous.id=e2",
 		"encryption.id=e2", "encryption.previous.id= ", "get configmap t-port49d t-broker ", `"op": "remove"`}
 	if len(blocks) != len(order) {
@@ -26,7 +26,7 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 			t.Errorf("block %d lacks %q:\n%s", i+1, text, blocks[i])
 		}
 		if strings.Contains(blocks[i], "helm upgrade") && (!strings.Contains(blocks[i], "helm upgrade t ") ||
-			!strings.Contains(blocks[i], "rollout status statefulset/t-port49d\n") || !strings.HasSuffix(blocks[i], "rollout status statefulset/t-broker")) {
+			!strings.Contains(blocks[i], "rollout status statefulset/t-port49d\n") || !strings.HasSuffix(blocks[i], "rollout status statefulset/t-broker\n")) {
 			t.Errorf("block %d upgrades and doesn't wait for both rollouts:\n%s", i+1, blocks[i])
 		}
 	}
