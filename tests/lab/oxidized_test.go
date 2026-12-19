@@ -47,12 +47,14 @@ type oxidized struct {
 	workload string // c.local/workload: the workload's CA, certificate and key
 	nodes    string // the wrapper's OXIDIZED_NODES file
 	repo     string
+	script   string // the backup script runWrapper runs
 	// wrapperKnownHosts is the known_hosts the wrapper checks and writes
 	// (OXIDIZED_KNOWN_HOSTS); "" is Oxidized's own, c.local/oxidized/known_hosts. The
 	// wrapper must never reach the operator's ~/.ssh. L90 points it at a decoy so the
 	// wrapper does not fill the file whose absence a cell measures.
 	wrapperKnownHosts string
 	http              *http.Client
+	form              string // the form of the last backup fetched, "" when it was none we know
 	// secrets are the tokens the wrapper has put in router.db, for the leak
 	// checks of every note and log; they are never printed.
 	secrets []string
@@ -137,6 +139,15 @@ func workloadE2EFiles(files map[string]string, roleBlock, roleName string) error
 	return nil
 }
 
+// oxidizedEdit is what a test other than L49 changes in the stack: its config
+// files, Oxidized's junos model ("" for the image's own), and the backup script
+// (nil for the example's as it is).
+type oxidizedEdit struct {
+	Files  func(files map[string]string) error
+	Model  string
+	Script func(script string) (string, error)
+}
+
 // allRole is phase A's role: everything, so what Oxidized's models send is
 // recorded whatever it is.
 const allRole = "  - {name: oxidized_all, privilege: admin, permit: [\"**\"]}\n"
@@ -153,7 +164,8 @@ const allRole = "  - {name: oxidized_all, privilege: admin, permit: [\"**\"]}\n"
 // role (permit **); true gives examples/oxidized/policy.yaml's. The stack's
 // configs are copied into its volumes once, at `up`, so a different role is a
 // different start. A fault is t.Fatal: INVALID, never a measured "no".
-func startOxidized(t *testing.T, l *lab, restricted bool, phase string) *oxidized {
+// edit, when not nil, changes the stack's files last.
+func startOxidized(t *testing.T, l *lab, restricted bool, phase string, edit *oxidizedEdit) *oxidized {
 	t.Helper()
 	repo, err := repoRoot()
 	if err != nil {
@@ -169,7 +181,13 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string) *oxidize
 			t.Fatal(err)
 		}
 	}
-	o := &oxidized{t: t, l: l, repo: repo, http: &http.Client{Timeout: 15 * time.Second}}
+	o := &oxidized{t: t, l: l, repo: repo, http: &http.Client{Timeout: 15 * time.Second},
+		script: filepath.Join(repo, "examples", "oxidized", "port49-oxidized-run")}
+	if edit != nil && edit.Script != nil {
+		if o.script, err = editedScript(o.script, t.TempDir(), edit.Script); err != nil {
+			t.Fatalf("INVALID: %v", err)
+		}
+	}
 	// The overlay runs Oxidized as the host user (compose/oxidized.yaml says why).
 	t.Setenv("PORT49_LAB_UID", strconv.Itoa(os.Getuid()))
 	t.Setenv("PORT49_LAB_GID", strconv.Itoa(os.Getgid()))
@@ -180,11 +198,25 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string) *oxidize
 			}
 			if restricted {
 				// phase B: a spent token's receipt lapses in minutes (L49)
-				return withReceiptIdleTTL(files, receiptIdleTTL)
+				if err := withReceiptIdleTTL(files, receiptIdleTTL); err != nil {
+					return err
+				}
+			}
+			if edit != nil {
+				return edit.Files(files)
 			}
 			return nil
 		},
-		Prepare: o.prepare})
+		Prepare: func(c *composeStack) error {
+			if err := o.prepare(c); err != nil || edit == nil || edit.Model == "" {
+				return err
+			}
+			// Oxidized takes a model here before its own of the same name.
+			if err := os.MkdirAll(filepath.Join(o.dir, "model"), 0o700); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(o.dir, "model", "junos.rb"), []byte(edit.Model), 0o600)
+		}})
 	// The broker's runner purges every unspent token at its first takeover,
 	// some seconds after /readyz: a token minted before then can be purged
 	// between the mint and the device's redeem (token_not_found; run set 3,
@@ -455,11 +487,9 @@ func (o *oxidized) fetchConfig(node string) (string, error) {
 	if code != http.StatusOK {
 		return "", fmt.Errorf("node/fetch/%s answered %d", node, code)
 	}
-	var s string
-	if json.Unmarshal(body, &s) == nil {
-		return s, nil
-	}
-	return string(body), nil
+	text, form, err := oxidizedText(body)
+	o.form = form
+	return text, err
 }
 
 // oxidizedCommands are the commands in the daemon's authorize_command
@@ -485,7 +515,21 @@ func oxidizedCommands(recs []map[string]any, username, verdict string) []string 
 	return out
 }
 
-// runWrapper runs examples/oxidized/port49-oxidized-run as the host user with
+// editedScript writes a changed copy of the backup script into dir.
+func editedScript(path, dir string, edit func(string) (string, error)) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	text, err := edit(string(raw))
+	if err != nil {
+		return "", err
+	}
+	out := filepath.Join(dir, filepath.Base(path))
+	return out, os.WriteFile(out, []byte(text), 0o600)
+}
+
+// runWrapper runs examples/oxidized/port49-oxidized-run, or a test's changed copy, as the host user with
 // PORT49_BIN=bin/port49, the stack's broker URL and CA, the workload files,
 // OXIDIZED_NODES holding the platform's node, OXIDIZED_ROUTER_DB the volume's
 // router.db, OXIDIZED_REST, and PORT49_TTL=ttl. It returns the exit code and
@@ -497,7 +541,7 @@ func (o *oxidized) runWrapper(ttl string) (int, string) {
 }
 
 func (o *oxidized) runWrapperRaw(ttl string) (int, string) {
-	cmd := exec.Command("bash", filepath.Join(o.repo, "examples", "oxidized", "port49-oxidized-run"))
+	cmd := exec.Command("bash", o.script)
 	cmd.Dir = o.repo
 	cmd.Env = append(os.Environ(),
 		"PORT49_BIN="+filepath.Join(o.repo, "bin", "port49"),
