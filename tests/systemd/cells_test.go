@@ -187,31 +187,83 @@ func (b box) reports(name, version string) {
 	}
 }
 
-// keptOnRemoval is what an admin still has after removing the server package: the configuration, the keys,
-// the broker's state, the accounting records and the backups. Nothing in the package deletes them.
-var keptOnRemoval = []string{
-	"/etc/port49/port49d.yaml", "/etc/port49/port49-broker.yaml", "/etc/port49/policy.yaml", "/etc/port49/inventory.yaml",
-	"/etc/port49/keys/tacacs_v1", "/etc/port49/secrets/encryption.key", "/etc/port49/secrets/broker-encryption.key",
-	"/etc/port49/etcd/port49d-key.pem", "/etc/port49/etcd/port49-broker-key.pem", "/etc/port49/broker/broker-key.pem",
-	"/var/lib/port49-broker", "/var/spool/port49d", "/var/backups/port49-broker",
+// kept lists what an admin still has after removing the server package, one line per file or directory:
+// path, type, owner and mode. A file that nothing writes to while the services stop (the configuration, the
+// keys, the backups) has a second line with its checksum. The broker may still write its state, so that has
+// none, and port49d may drain its accounting spool, so only the spool's directory is listed.
+const kept = `set -e
+find /etc/port49 /var/backups/port49-broker /var/lib/port49-broker -printf '%p %y %u:%g %m\n'
+find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
+find /etc/port49 /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
+
+// keptFiles is kept's output by path. Some values are checksums of keys: never print one.
+func keptFiles(out string) map[string]string {
+	m := map[string]string{}
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+		path, rest, _ := strings.Cut(l, " ")
+		m[path] = rest
+	}
+	return m
 }
 
-// removeCell removes the server package while both units run. Removal stops them and takes the binaries, the
-// units and their enable links away, and leaves keptOnRemoval as it was, with its owners and modes. The client
-// package, which conflicts with the server's, then installs and its binary starts. Last the server package
-// comes back, and a login works on what the removal left.
+// keptProblems names the paths the removal took, changed or added. A new file in the broker's state
+// directory is no problem: the broker may write one as it stops.
+func keptProblems(before, after map[string]string) []string {
+	var p []string
+	for path, was := range before {
+		now, ok := after[path]
+		switch name, content := strings.CutSuffix(path, "#content"); {
+		case !ok && !content:
+			p = append(p, name+" is gone")
+		case ok && now != was && content:
+			p = append(p, name+" has other content")
+		case ok && now != was:
+			p = append(p, name+" has another type, owner or mode")
+		}
+	}
+	for path := range after {
+		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/port49-broker/") {
+			p = append(p, path+" is new")
+		}
+	}
+	sort.Strings(p)
+	return p
+}
+
+// removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
+// units and their enable links away, and leaves what kept lists as it was. The client package, which
+// conflicts with the server's, then installs and its binary starts. Last the server package comes back, and
+// a login works on what the removal left.
 func removeCell(t *testing.T, u stack) {
 	t.Helper()
 	b := u.b
-	units := []string{"port49d", "port49-broker"}
+	units := []string{"port49-broker", "port49d"}
+	// A service the package gains must be in this cell too: started before it, and its files in kept.
+	var shipped []string
+	for _, p := range strings.Fields(b.sh("dpkg -L port49-server")) {
+		if name, ok := strings.CutSuffix(p, ".service"); ok && filepath.Dir(p) == "/usr/lib/systemd/system" {
+			shipped = append(shipped, filepath.Base(name))
+		}
+	}
+	sort.Strings(shipped)
+	if strings.Join(shipped, " ") != strings.Join(units, " ") {
+		t.Fatalf("port49-server ships the services %v and this cell covers %v: start the new one before the cell, add it to units, and add its directories to kept", shipped, units)
+	}
 	for _, unit := range units {
 		if s := b.show(unit, "ActiveState")["ActiveState"]; s != "active" {
 			t.Fatalf("%s is %s before the removal, so this cell could not show that the removal stops it", unit, s)
 		}
 	}
-	// stat names each file with its owner and mode, and fails if one is missing.
-	stat := "stat -c '%U:%G %a %n' " + strings.Join(keptOnRemoval, " ")
-	before := b.sh(stat)
+	before := keptFiles(b.sh(kept))
+	for _, dir := range []string{"/etc/port49/", "/var/backups/port49-broker/", "/var/lib/port49-broker/"} {
+		found := false
+		for path := range before {
+			found = found || strings.HasPrefix(path, dir)
+		}
+		if !found {
+			t.Fatalf("%s is empty before the removal, so this cell could not show that the removal keeps it", dir)
+		}
+	}
 	b.sh("apt-get remove -y port49-server")
 	for _, unit := range units {
 		if s := b.show(unit, "ActiveState", "MainPID"); s["ActiveState"] == "active" || s["MainPID"] != "0" {
@@ -224,12 +276,19 @@ func removeCell(t *testing.T, u stack) {
 			}
 		}
 	}
-	after := b.sh(stat)
-	if after != before {
-		t.Errorf("removing the package changed what it should leave alone; before:\n%s\nafter:\n%s", before, after)
+	after := keptFiles(b.sh(kept))
+	for _, p := range keptProblems(before, after) {
+		t.Errorf("removing the package should leave this alone: %s", p)
 	}
 	b.sh("id port49d && id port49-broker")
-	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left these in place, and the users port49d and port49-broker:\n%s", after)
+	var left []string
+	for path := range after {
+		if !strings.HasSuffix(path, "#content") {
+			left = append(left, path)
+		}
+	}
+	sort.Strings(left)
+	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left the users port49d and port49-broker, and:\n%s\n", strings.Join(left, "\n"))
 
 	client, version := b.deb("port49")
 	if out, err := b.docker("", "cp", client, container+":/smoke/port49.deb"); err != nil {
