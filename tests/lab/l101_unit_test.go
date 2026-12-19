@@ -394,14 +394,14 @@ func TestL101BackupFaultNamesTheLineWithoutItsValue(t *testing.T) {
 	const secret = one + "`system tacplus-server * secret` is "
 	for _, c := range []struct{ name, from, to, want string }{
 		{"as it was", "", "", ""},
-		{"gone", line, "", secret + "gone (it was not masked (a hash))"},
-		{"masked", "\"$9$ab\";", "/* SECRET-DATA */;", secret + "there in another form (it was not masked (a hash) and is masked)"},
+		{"gone", line, "", secret + "gone (it was not masked (in Junos's reversible form))"},
+		{"masked", "\"$9$ab\";", "/* SECRET-DATA */;", secret + "there in another form (it was not masked (in Junos's reversible form) and is masked)"},
 		{"masked, no mark", "\"$9$ab\"; ## SECRET-DATA", "/* SECRET-DATA */;",
-			secret + "there in another form (it was not masked (a hash) and is masked and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (in Junos's reversible form) and is masked and without Junos's mark for a secret)"},
 		{"readable", "\"$9$ab\"; ## SECRET-DATA", "hunter;",
-			secret + "there in another form (it was not masked (a hash) and is not masked (no hash, 6 characters) and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (in Junos's reversible form) and is not masked (no hash, 6 characters) and without Junos's mark for a secret)"},
 		{"no value", "secret \"$9$ab\"; ## SECRET-DATA", "secret;",
-			secret + "there in another form (it was not masked (a hash) and is without a value and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (in Junos's reversible form) and is without a value and without Junos's mark for a secret)"},
 		{"it was masked before", "secret /* SECRET-DATA */; ## SECRET-DATA", "", one + "`system accounting destination tacplus server * secret` is gone (it was masked)"},
 		{"another value", "timeout 5", "timeout 6", one + "`system tacplus-server * timeout` is there in another form"},
 		{"a statement we don't know", "    community hush; ## SECRET-DATA\n", "", one + "another line in `snmp` is gone (it was not masked (no hash, 4 characters))"},
@@ -421,7 +421,7 @@ func TestL101BackupFaultNamesTheLineWithoutItsValue(t *testing.T) {
 			}
 		}
 	}
-	if got, want := l101BackupSecrets(first), "`system tacplus-server * secret` not masked (a hash), `system accounting destination tacplus server * secret` masked, "+
+	if got, want := l101BackupSecrets(first), "`system tacplus-server * secret` not masked (in Junos's reversible form), `system accounting destination tacplus server * secret` masked, "+
 		"another line in `snmp` not masked (no hash, 4 characters)"; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}

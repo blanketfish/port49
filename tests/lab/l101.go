@@ -876,10 +876,14 @@ func l101Statement(ln string) string {
 }
 
 // l101Kind is what a value that isn't masked looks like, and never the value.
+// Its length is for the lab's published secrets only, never for a real device's.
 func l101Kind(value string) string {
 	value, _, _ = strings.Cut(value, ";")
 	value = strings.Trim(value, ` "`)
-	if regexp.MustCompile(`^\$[0-9a-z]+\$`).MatchString(value) {
+	switch {
+	case strings.HasPrefix(value, "$9$"):
+		return "in Junos's reversible form"
+	case regexp.MustCompile(`^\$[0-9a-z]+\$`).MatchString(value):
 		return "a hash"
 	}
 	return fmt.Sprintf("no hash, %d characters", len(value))
