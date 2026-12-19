@@ -207,7 +207,8 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
   refused after a minute, stop every port49d the device uses.
 - **What you see.** port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence,
-  and `port49_store_writable` is 0.
+  and `port49_store_writable` is 0. The alert
+  [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about 50 seconds after etcd takes writes again. You do not restart it.
