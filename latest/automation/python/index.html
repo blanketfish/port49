@@ -3931,8 +3931,8 @@ pip install './clients/python[netmiko]' # and Netmiko, for port49.netmiko
 </tr>
 <tr>
 <td>a deny (<code>verdict: deny</code>)</td>
-<td><code>Denied</code> (<code>.reason</code> is the broker's reason, <code>.verdict</code>)</td>
-<td>Ask for the grant; not retried.</td>
+<td><code>Denied</code> (<code>.reason</code> is the broker's reason, <code>.verdict</code>, <code>.detail</code>). Its message is the sentence <code>port49 token</code> prints, then the code in brackets, for example <code>port49: leaf1: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)</code>. A code the library has no sentence for keeps <code>port49: leaf1: deny &lt;reason&gt;: &lt;detail&gt;</code>.</td>
+<td>Do what the sentence says; not retried. Match on <code>.reason</code>, not on the message.</td>
 </tr>
 <tr>
 <td><code>per_login_mfa_required</code></td>

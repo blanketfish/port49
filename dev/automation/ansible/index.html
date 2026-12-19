@@ -3935,7 +3935,7 @@ broker was unreachable: the page in flight may already be minted. Running the pl
 to decide.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
 <p>A failed lookup raises an Ansible error that names the device and port49's code, for example
-<code>port49: leaf2: deny no_grants_matched: no grant</code>. It never carries a token or the CLI's output.
+<code>port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)</code>: the sentence <code>port49 token</code> prints, then the code. A code the library has no sentence for is shown as <code>port49: leaf2: deny &lt;reason&gt;: &lt;detail&gt;</code>. It never carries a token or the CLI's output.
 The library's README lists the codes and what to do for each.</p>
 <ul>
 <li><strong>A refusal fails that host only.</strong> A deny, a second factor the lookup cannot give (a person runs

@@ -3960,8 +3960,8 @@ from the tooling it already runs:</p>
 <tbody>
 <tr>
 <td><code>port49 ssh:</code></td>
-<td><code>port49 ssh: &lt;device&gt;: deny &lt;reason&gt;: &lt;detail&gt;</code> on standard error</td>
-<td>in the line</td>
+<td><code>port49 ssh: &lt;device&gt;: &lt;sentence&gt; (&lt;reason&gt;)</code> on standard error</td>
+<td>the last word of the line, in brackets</td>
 </tr>
 <tr>
 <td><code>port49 workload token:</code></td>
@@ -3970,12 +3970,12 @@ from the tooling it already runs:</p>
 </tr>
 <tr>
 <td>The Python library</td>
-<td>a <code>Denied</code> whose message is <code>port49: &lt;device&gt;: deny &lt;reason&gt;: &lt;detail&gt;</code></td>
-<td><code>.reason</code> and <code>.code</code></td>
+<td>a <code>Denied</code> whose message is <code>port49: &lt;device&gt;: &lt;sentence&gt; (&lt;reason&gt;)</code></td>
+<td><code>.reason</code> and <code>.code</code>; match on those, not on the message</td>
 </tr>
 <tr>
 <td>The Ansible lookup</td>
-<td>the failed task's error, <code>port49: &lt;device&gt;: deny &lt;reason&gt;: &lt;detail&gt;</code></td>
+<td>the failed task's error, <code>port49: &lt;device&gt;: &lt;sentence&gt; (&lt;reason&gt;)</code></td>
 <td>the message, by ansible-core version (below)</td>
 </tr>
 </tbody>

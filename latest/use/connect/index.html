@@ -1555,6 +1555,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#when-port49-refuses-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49 refuses a device
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3751,6 +3762,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#when-port49-refuses-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49 refuses a device
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3855,6 +3877,56 @@ contact. With your own <code>StrictHostKeyChecking yes</code> that refusal does 
    <a href="../../reference/commands/#port49-explain"><code>port49 explain --device &lt;device&gt;</code></a> as the next step.</li>
 </ol>
 <p>The codes are in <a href="../../reference/client-commands/#exit-codes">Client commands</a>.</p>
+<h3 id="when-port49-refuses-a-device">When port49 refuses a device<a class="headerlink" href="#when-port49-refuses-a-device" title="Permanent link">&para;</a></h3>
+<p><a href="../../reference/commands/#port49-token"><code>port49 token</code></a> and <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> say what happened and what to do, and put the code last, for whoever looks it up in the log.</p>
+<table>
+<thead>
+<tr>
+<th>What port49 says</th>
+<th>Code at the end of the line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy.</td>
+<td><code>no_grants_matched</code></td>
+</tr>
+<tr>
+<td>port49 does not serve this device right now. Ask whoever runs port49.</td>
+<td><code>device_unknown</code></td>
+</tr>
+<tr>
+<td>port49 refuses logins to this device because the policy doesn't work on it. Ask whoever runs port49.</td>
+<td><code>device_quarantined</code></td>
+</tr>
+<tr>
+<td>port49 has no device user name for your sign-in. Ask whoever runs port49.</td>
+<td><code>identity_unmapped</code></td>
+</tr>
+<tr>
+<td>The access the policy gives you can't be combined on this device. Ask whoever manages the port49 policy.</td>
+<td><code>composition_refused</code></td>
+</tr>
+<tr>
+<td>You have too many unused tokens for this device. Use one you still have, or wait: they expire within 15 minutes.</td>
+<td><code>candidate_cap_reached</code></td>
+</tr>
+<tr>
+<td>Your sign-in is too old for this device. Run <code>port49 refresh</code>. If that is refused, run <code>port49 login</code>.</td>
+<td><code>session_expired</code></td>
+</tr>
+<tr>
+<td>port49 could not reach its store in time. Try again in a minute. If it keeps happening, tell whoever runs port49.</td>
+<td><code>store_unavailable</code></td>
+</tr>
+<tr>
+<td>This device asks for a second factor that port49 can't check. Ask whoever runs port49.</td>
+<td><code>per_login_mfa_unavailable</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each code has two texts. This one is what you are told. The other is what it means to whoever runs port49, and is in the <a href="../../reference/reason-codes/">reason codes</a>.</p>
+<p>When the broker could not reach its store, <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> tries again by itself, for up to 30 seconds, and prints a line each time on standard error. With <code>--json</code> you get the code and the broker's detail instead of the sentence.</p>
 <h2 id="2-get-a-token-with-port49-token">2. Get a token with port49 token<a class="headerlink" href="#2-get-a-token-with-port49-token" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>token<span class="w"> </span>core-sw01<span class="w">            </span><span class="c1"># prints the login token, and nothing else, on stdout</span>
 port49<span class="w"> </span>token<span class="w"> </span>--ttl<span class="w"> </span>30s<span class="w"> </span>core-sw01<span class="w">  </span><span class="c1"># shorten the token's life below your token_ttl; never lengthens it</span>
