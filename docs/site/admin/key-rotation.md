@@ -252,32 +252,52 @@ The order cannot change:
 
 === "Helm"
 
-    The Secret holds each key as its own file, and `encryption.key` and `encryption.previous.key` name them. For step 1,
-    put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old key too. Then make the new key there:
+    The Secret holds each key as its own file. The names below are those of the first rotation: `c1` in `encryption.key` is
+    the old key, and `e2` in `encryption-e2` the new one. If you have rotated before, yours differ, and this shows them:
+
+    ```sh
+    helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
+    ```
+
+    **Step 1.** Put `~/port49-secrets` from the install back from where you saved it, and make the new key there:
 
     ```sh
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
-    Add `encryption-e2.key` to the Secret as `encryption-e2` (`--from-file`, never a literal), and keep the old `encryption.key`.
-    Save `~/port49-secrets` again, and delete it here. Then upgrade:
+    Add it to the Secret. This changes nothing else in the Secret:
+
+    ```sh
+    kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
+      --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
+      | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
+    ```
+
+    Save `~/port49-secrets` again, and delete it here. Then upgrade, and wait for the pods:
 
     ```sh
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```
 
-    For step 2, the new key and the old one change places:
+    `helm upgrade` returns before the pods have restarted. Go on only when both `rollout status` commands say that the rollout
+    is complete, in every region.
+
+    **Step 2.** The two keys change places:
 
     ```sh
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.id=e2 --set encryption.key=encryption-e2 \
-      --set encryption.previous.id=<old id> --set encryption.previous.key=encryption.key
+      --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```
 
     The chart refuses a `previous` with no file, the same id, or the same file as `current`.
 
-    For step 3, after [the waits](#before-step-3), empty both values. Nothing follows the `=`:
+    **Step 3.** After [the waits](#before-step-3), empty both values. Nothing follows the `=`:
 
     ```sh
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
@@ -296,10 +316,10 @@ The order cannot change:
     ```
 
     This prints one line for port49d and one for the broker. Both name the new file, `encryption-e2`. If you see
-    `encryption.key` as well, the old key is still `previous`: run the upgrade above again.
+    `encryption.key` as well, the old key is still `previous`: run the upgrade of step 3 again.
 
-    Only then remove the old file from the Secret. The pods don't start while their config names a file that isn't there.
-    If another tool writes the Secret, remove the file in that tool.
+    Only then remove the old file from the Secret. If `kubectl apply` or another tool writes the Secret, remove the file there
+    instead.
 
     ```sh
     kubectl -n port49 patch secret port49-encryption --type=json \
@@ -308,8 +328,11 @@ The order cannot change:
     ```
 
     `describe` lists the names and sizes of the files, never their contents. `encryption.key` must be gone and
-    `encryption-e2` must be there. If you upgrade with a values file of your own, make the same changes in it at each step,
-    or the next upgrade brings the old key back. Keep your saved copy of the old key:
+    `encryption-e2` must be there. The pods don't start while their config names a file that isn't there. So don't roll back
+    to an earlier Helm revision after this, or put the old file back first.
+
+    If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
+    old key back. Keep your saved copy of the old key:
     [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
