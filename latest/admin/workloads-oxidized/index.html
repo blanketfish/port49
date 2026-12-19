@@ -2000,6 +2000,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5b-a-platform-of-your-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5b. A platform of your own
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#6-check-before-cron" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3840,6 +3851,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5b-a-platform-of-your-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5b. A platform of your own
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#6-check-before-cron" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4028,17 +4050,32 @@ and all are true.</p>
   <a href="https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0">Junos and the platform set</a>
   before you change the set.</li>
 </ul>
-<p><strong>A Junos backup on set 1.3.0 hasn't been tried.</strong> One has run only under set 1.0.0 (<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l49">L49</a>, vJunos-router
-23.4R2-S2.1 and vSRX), where port49 was asked about no command.</p>
+<p><strong>A Junos backup on set 1.4.0</strong> was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15
+(<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l101">L101</a>). It was whole, except for two lines:</p>
 <ul>
-<li><strong>A long backup may be cut short.</strong> The newer set refuses <code>set cli screen-length 0</code>, the command that
-  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
-  the configuration on the device, to its last line.</li>
-<li><strong>Passwords may be missing from it</strong>, since port49 does not send Junos's <code>secret</code> permission for this
-  role.</li>
-<li>Which commands Oxidized's <code>junos</code> model sends isn't measured either. Once you know them, you can
-  replace <code>show **</code> with them.</li>
+<li><strong>The two lines for the TACACS+ keys are gone</strong>, one under <code>tacplus-server</code> and one under <code>accounting</code>. The
+  first backup after the move from set 1.0.0 shows them as removed. They are still on the device. The keys were
+  never in the backup: before, Junos showed <code>/* SECRET-DATA */</code> in their place. Keep them somewhere else,
+  because a device you restore needs them.</li>
+<li><strong>Passwords in the backup are hidden</strong> on both sets: Junos shows <code>/* SECRET-DATA */</code> in their place.</li>
+<li><strong>Paging doesn't cut a backup short.</strong> The role doesn't permit <code>set cli screen-length 0</code>, but Oxidized runs
+  each command in an SSH channel of its own, where Junos doesn't page.</li>
+<li><strong>What Oxidized's <code>junos</code> model sends:</strong> <code>show version</code>, <code>show chassis fabric reachability</code>,
+  <code>show virtual-chassis</code>, <code>show chassis cluster status</code>, <code>show chassis hardware</code>, <code>show system license</code>,
+  <code>show system license keys</code> and <code>show configuration | display omit</code>. <strong>Keep <code>show **</code> in the role all the
+  same.</strong> With only these commands permitted, port49 doesn't send the right to read the configuration, and the
+  backup would lack it.</li>
 </ul>
+<h2 id="5b-a-platform-of-your-own">5b. A platform of your own<a class="headerlink" href="#5b-a-platform-of-your-own" title="Permanent link">&para;</a></h2>
+<p>The script knows the models of <code>arista_eos</code>, <code>cisco_nxos</code>, <code>cisco_iosxe</code> and <code>juniper_junos</code>. If you give a
+device any other platform, such as one of your own from <code>platforms:</code> in your policy, <strong>the script skips the
+device and it isn't backed up</strong>. The run says so in one line and exits 1.</p>
+<p>So before you change a device's platform, open <code>port49-oxidized-run</code> and find the line that ends with
+<code>BEGIN { OFS = "\t"</code>. Below it, add a line with your platform's name and the Oxidized model. For a
+platform <code>junos_trial</code> based on <code>juniper_junos</code>:</p>
+<div class="highlight"><pre><span></span><code>      m["junos_trial"] = "junos"
+</code></pre></div>
+<p>Use double quotes only: a single quote would end the program the line is in.</p>
 <h2 id="6-check-before-cron">6. Check before cron<a class="headerlink" href="#6-check-before-cron" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>port49 workload identity --broker https://port49-broker.example.com:8443 \
   --broker-ca ca.pem --cert w.pem --key w-key.pem

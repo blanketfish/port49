@@ -4526,6 +4526,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#l101" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L101: Moving Junos devices to a newer platform set
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5879,6 +5890,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#l101" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L101: Moving Junos devices to a newer platform set
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5956,7 +5978,7 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <p><strong>Closed</strong>, measured 2026-09-03. Junos precedence, repetition, and length behavior for wire and class rules.</p>
 <p>No results note yet.</p>
 <h3 id="l12"><a href="#l12">L12</a>: Junos user-permissions over TACACS+<a class="headerlink" href="#l12" title="Permanent link">&para;</a></h3>
-<p><strong>Closed</strong>, measured 2026-09-29. <code>user-permissions</code> over TACACS+: applied over a bitless template, per session, with two bits in one value; over a class that has bits it does not replace them.</p>
+<p><strong>Closed</strong>, measured 2026-09-29. <code>user-permissions</code> over TACACS+: applied over a bitless template, per session, with two bits in one value; over a class that has bits it adds to them (<a href="#l101">L101</a>).</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-bits-juniper_vjunos-router.md">L12-bits-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-bits-juniper_vsrx.md">L12-bits-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-configuration-juniper_vjunos-router.md">L12-configuration-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-configuration-juniper_vsrx.md">L12-configuration-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-juniper_vjunos-router.md">L12-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-juniper_vsrx.md">L12-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-netconf-juniper_vjunos-router.md">L12-netconf-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-netconf-juniper_vsrx.md">L12-netconf-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-projection-juniper_vjunos-router.md">L12-projection-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L12-projection-juniper_vsrx.md">L12-projection-juniper_vsrx.md</a></p>
 <h3 id="l13"><a href="#l13">L13</a>: Device reply timeout and a late FAIL<a class="headerlink" href="#l13" title="Permanent link">&para;</a></h3>
 <p><strong>Open.</strong> How long a device waits for a TACACS+ reply, and what it does when a FAIL arrives after that — reports an authentication failure, or treats the server as unreachable and falls through to the next method or the next server.</p>
@@ -6222,6 +6244,9 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <h3 id="l99"><a href="#l99">L99</a>: NetBox and Nautobot tenants, sites, VMs and view-only tokens<a class="headerlink" href="#l99" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-18. What NetBox and Nautobot return beyond <a href="#l27">L27</a> and <a href="#l30">L30</a>'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md">L99-nautobot.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md">L99-netbox.md</a></p>
+<h3 id="l101"><a href="#l101">L101</a>: Moving Junos devices to a newer platform set<a class="headerlink" href="#l101" title="Permanent link">&para;</a></h3>
+<p><strong>Closed</strong>, measured 2026-12-19. Moving Junos devices that are in use from platform set 1.0.0 to a newer one, and back (#139).</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vjunos-router.md">L101-oxidized-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vsrx.md">L101-oxidized-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md">L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md">L101-vSRX3-21.4R3.15-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md">L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md</a></p>
 
 
 
