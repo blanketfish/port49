@@ -603,7 +603,7 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 // says whether port49 recorded a denial, since a timeout is not a refusal.
 func (v *l100Env) stopSurvey(o *l100Obs, label string) {
 	if strings.HasSuffix(label, "ERROR") {
-		o.Facts = append(o.Facts, label+": a new break-glass SSH login: "+v.sshOnError(o))
+		o.Facts = append(o.Facts, label+": a new break-glass SSH login: "+v.sshOnErrorNX(o, label))
 	} else {
 		off := v.l.mark()
 		nc, err := v.open()
@@ -613,9 +613,9 @@ func (v *l100Env) stopSurvey(o *l100Obs, label string) {
 			recs = v.l100Records(off)
 		}
 		if err == nil {
-			v.say(nc, o, label+": a new break-glass login over SSH", l100Probe, 60*time.Second)
+			st := v.say(nc, o, label+": a new break-glass login over SSH", l100Probe, 60*time.Second)
 			nc.Close()
-			o.Facts = append(o.Facts, label+": a new break-glass SSH login: a session")
+			o.Facts = append(o.Facts, label+": a new break-glass SSH login: a session; `"+l100Probe+"` "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
 		} else {
 			o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error()), Records: recs})
 			denial := "port49 recorded nothing"
@@ -625,7 +625,48 @@ func (v *l100Env) stopSurvey(o *l100Obs, label string) {
 			o.Facts = append(o.Facts, label+": a new break-glass SSH login: no session ("+denial+")")
 		}
 	}
-	o.Facts = append(o.Facts, label+": break-glass on the console: "+v.consoleStep(o, label, false, l100Probe))
+	before, off := len(o.Steps), v.l.mark()
+	got := v.consoleStep(o, label, false, l100Probe)
+	o.Facts = append(o.Facts, label+": break-glass on the console: "+got+"; commands on the console: "+v.consoleVerdicts(o, before)+"; "+v.consoleRecordCount(off))
+}
+
+// sshOnErrorNX is break-glass over SSH with the fault on, on NX-OS: the login lands (port49 is asked about the commands, not the
+// exec session), so the command is the question. The try is repeated until it has its own `store_unavailable` redeem record. A
+// session is never called refused.
+func (v *l100Env) sshOnErrorNX(o *l100Obs, label string) string {
+	end := time.Now().Add(l100RefusalWithin)
+	for {
+		off := v.l.mark()
+		c, err := v.l.sshCLI(breakglassUser, breakglassPassword)
+		if err == nil {
+			c, err = v.l100NXArrive(c)
+		}
+		time.Sleep(l98Settle)
+		recs := v.l100Records(off)
+		own := false
+		for _, r := range recs {
+			own = own || (strings.HasPrefix(r, "redeem ") && strings.Contains(r, "store_unavailable"))
+		}
+		if !own && time.Now().Before(end) {
+			if c != nil {
+				c.Close()
+			}
+			time.Sleep(l100ProbeEvery)
+			continue
+		}
+		ownTxt := "with its own store_unavailable record"
+		if !own {
+			ownTxt = "WITHOUT a store_unavailable record, so not a result"
+		}
+		if err != nil {
+			o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "no session: " + l100MaskPool(v.n.mask(v.x.say(err.Error()))), Records: recs, Answered: true})
+			return "no session, " + ownTxt + "; port49 recorded " + strings.Join(recs, ", ")
+		}
+		o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "session", Records: recs, Answered: true})
+		st := v.say(c, o, label+": a command on that session", l100Probe, 60*time.Second)
+		c.Close()
+		return "a session, " + ownTxt + "; `" + l100Probe + "` " + v.stepVerdict(st) + map[bool]string{true: " (port49 recorded a denial: " + strings.Join(st.Records, ", ") + ")"}[st.denied()]
+	}
 }
 
 // nxS is the console survey on a switch with no AAA.

@@ -44,6 +44,7 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
+	pager          bool   // NX-OS console sessions page their output until `terminal length 0`
 	wrongSendsExec bool   // on ERROR over SSH the router sends the exec request after a wrong password too
 	conEcho        bool   // the console echoes what is typed at its prompts, whole and broken over two lines
 	console        bool   // records say the session came from the console
@@ -155,6 +156,10 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 		return own, false
 	}
 	switch {
+	case r.port49d == "error" && r.nx:
+		// NX-OS on ERROR: the login lands (the exec request is not asked of port49) and port49 then refuses the commands.
+		r.record("redeem", "deny", "store_unavailable", user)
+		return own, false
 	case r.port49d == "error":
 		// As measured on XRd: the router takes the local password, then port49 answers the exec request with a failure.
 		r.record("redeem", "deny", "store_unavailable", user)
@@ -185,6 +190,7 @@ type fakeXRSess struct {
 	user     string
 	portUser bool
 	console  bool   // opened on the console
+	paged    bool   // an NX-OS console that pages its output until `terminal length 0` is typed
 	mode     string // "exec", "config"
 	cand     []string
 	asking   bool   // `end` asked its question
@@ -226,6 +232,10 @@ func (s *fakeXRSess) authorized(cmd string) bool {
 	r := s.r
 	if s.console && r.consoleCmdLocal() {
 		return true
+	}
+	if r.nx && r.port49d == "error" && r.cmdAuth() && !s.portUser {
+		r.record("authorize_command", "deny", "store_unavailable", s.user)
+		return false
 	}
 	if !r.cmdAuth() || r.port49d != "up" || r.v.inv == "out" {
 		return true
@@ -344,7 +354,10 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 	}
 	switch {
 	case t == "terminal length 0":
+		s.paged = false
 		s.reply()
+	case t == "show version" && r.nx && s.paged:
+		s.say("Cisco Nexus Operating System (NX-OS) Software\r\n --More-- ")
 	case t == "show version" && r.nx:
 		up := "Kernel uptime is 3 day(s), 4 hour(s), 5 minute(s), 6 second(s)"
 		if r.startUp != "" {

@@ -221,6 +221,10 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 	if err != nil {
 		return nil, "console_unreachable", v.x.say(err.Error()), nil
 	}
+	if _, ok := c.in.(*l100NLWriter); !ok && c.in != nil {
+		// A serial console reached by telnet: keep what is typed on it as the XRd console does, credentials masked.
+		c.in = &l100NLWriter{w: c.in, nl: "\n", opened: time.Now()}
+	}
 	v.conBefore, v.conWalked = "", false
 	from := 0
 	kind, _ := v.conWait(c, from, l100ConWake)
@@ -342,6 +346,10 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 			}
 			if strings.HasPrefix(outcome, "session") {
 				cc := *c
+				if v.fam == "nxos" {
+					// A serial console pages its output: without this `show version` stops at --More--.
+					v.say(&cc, o, label+": on the console", "terminal length 0", 60*time.Second)
+				}
 				for _, cmd := range cmds {
 					v.say(&cc, o, label+": on the console", cmd, 60*time.Second)
 				}

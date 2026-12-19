@@ -63,7 +63,7 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 					state = "pass"
 				case "pass":
 					if user == breakglassUser && line == breakglassPassword {
-						sess = &fakeXRSess{r: r, user: user, console: true, mode: "exec", out: out}
+						sess = &fakeXRSess{r: r, user: user, console: true, paged: r.pager, mode: "exec", out: out}
 						out.Write([]byte("\r\n" + sess.prompt()))
 						state = "session"
 					} else {

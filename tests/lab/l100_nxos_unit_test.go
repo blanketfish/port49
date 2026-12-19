@@ -439,7 +439,7 @@ func TestL100NXStopsAreMeasuredWithPort49dAnsweringERROR(t *testing.T) {
 	v.nxStop("Stop-commands", d, stops["commands"])
 	o := v.cell100("Stop-commands")
 	got := strings.Join(o.Facts, "; ")
-	if !strings.Contains(got, "port49d answering ERROR: a new break-glass SSH login: try 1, right password: no session") || !strings.Contains(got, "port49d answering ERROR: break-glass on the console: console_unreachable") {
+	if !strings.Contains(got, "port49d answering ERROR: a new break-glass SSH login: a session, with its own store_unavailable record; `show version` refused (port49 recorded a denial") || !strings.Contains(got, "port49d answering ERROR: break-glass on the console: console_unreachable") {
 		t.Errorf("no ERROR survey: %s", got)
 	}
 	if o.Port49d != "answering ERROR" {
@@ -526,5 +526,49 @@ func TestL100NXConsoleKindsReadNXOSPrompts(t *testing.T) {
 		if got := v.l100ConsoleKind(text); got != want {
 			t.Errorf("%q read as %q, want %q", text, got, want)
 		}
+	}
+}
+
+// On NX-OS the login lands on ERROR and port49 refuses the commands: the cell types the probe, says what became of it, and never
+// calls a session refused.
+func TestL100NXSSHOnERRORTypesTheCommandAndNeverCallsASessionRefused(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	d, _ := l100NXOrderD(v.lines)
+	stops, _ := l100NXStops(d)
+	v.nxStop("Stop-commands", d, stops["commands"])
+	got := strings.Join(v.cell100("Stop-commands").Facts, "; ")
+	if strings.Contains(got, "answering ERROR: a new break-glass SSH login: a session") && strings.Contains(got, "the login itself was refused") {
+		t.Errorf("a session was called refused: %s", got)
+	}
+	if !strings.Contains(got, "answering ERROR: a new break-glass SSH login: a session, with its own store_unavailable record; `show version` refused") {
+		t.Errorf("the command's verdict is not in the fact: %s", got)
+	}
+}
+
+// An NX-OS console that pages: `terminal length 0` is typed as its own step first, the logout is proved, the console's commands
+// get their verdict in the fact, and the typed lines are kept.
+func TestL100NXConsolePagesUntilTerminalLengthZeroIsTyped(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	withFakeConsole(t, v, r)
+	r.pager = true
+	r.port49d = "stopped"
+	o := &l100Obs{ID: "X", Port49d: "stopped", Inventory: "in", off: v.l.mark()}
+	if got := v.consoleStep(o, "console", false, l100Probe); got != "session" {
+		t.Fatalf("%q", got)
+	}
+	if v.stepNamed(o, "console: on the console") == nil {
+		t.Error("terminal length 0 was not a step")
+	}
+	var shown, typed bool
+	for _, st := range o.Steps {
+		shown = shown || (st.Cmd == l100Probe && st.Answered && strings.Contains(st.Said, "Cisco Nexus") && !strings.Contains(st.Said, "More"))
+		typed = typed || (strings.HasSuffix(st.Label, "typed on the console") && strings.Contains(st.Said, "terminal length 0"))
+	}
+	if !shown || v.conUnproved {
+		t.Errorf("show version did not complete or the logout is unproved (unproved=%v): %+v", v.conUnproved, o.Steps)
+	}
+	if !typed {
+		t.Error("the typed lines of the NX-OS console are not kept")
 	}
 }
