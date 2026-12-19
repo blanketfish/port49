@@ -5,13 +5,9 @@ package lab
 import "testing"
 
 func TestTcpdumpCommand(t *testing.T) {
-	for big, want := range map[bool]string{
-		false: "echo $$ > '/c/x.pid'; exec tcpdump --immediate-mode -i any -U -n -s 0 -w '/c/x' 'tcp port 49'",
-		true:  "echo $$ > '/c/x.pid'; exec tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w '/c/x' 'tcp port 49'",
-	} {
-		if got := tcpdumpCommand("/c/x.pid", "/c/x", "tcp port 49", big); got != want {
-			t.Errorf("big %v:\n%s\nwant\n%s", big, got, want)
-		}
+	const want = "echo $$ > '/c/x.pid'; exec tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w '/c/x' 'tcp port 49'"
+	if got := tcpdumpCommand("/c/x.pid", "/c/x", "tcp port 49"); got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
 	}
 }
 

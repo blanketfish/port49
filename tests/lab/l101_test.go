@@ -153,7 +153,6 @@ func (r *l101Run) run() {
 	}
 	defer r.prepare()()
 	defer r.restoreDaemon()
-	r.l.capBigRing = true
 	stop := r.l.capture(r.t, r.entry())
 	r.start = r.l.mark()
 	r.measure(pick, partial, func() {

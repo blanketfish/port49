@@ -274,7 +274,7 @@ bin/port49d init-revocations --config tests/lab/logs/port49d-byhand.yaml
 PORT49_LAB_KEY=labsecret PORT49_LAB_ENC_KEY=port49-lab-encryption-key-32byte \
   bin/port49d -config tests/lab/logs/port49d-byhand.yaml \
   > tests/lab/logs/decisions-byhand.jsonl 2> tests/lab/logs/port49d-byhand.log &
-sudo -n tcpdump --immediate-mode -i any -U -n -s 0 -w tests/lab/captures/<note-name>.pcap 'tcp port 49' &
+sudo -n tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w tests/lab/captures/<note-name>.pcap 'tcp port 49' &
 # a broker run only: open the session, then mint one token per device login
 bin/port49 login --broker https://127.0.0.1:8449 \
   --cert tests/lab/logs/slice-pki/client.pem --key tests/lab/logs/slice-pki/client-key.pem \
@@ -340,10 +340,14 @@ answer is not left to a probe: the test also logs in once with a real minted tok
 
 ## Captures
 
-`tcpdump --immediate-mode -i any -U -n -s 0 -w captures/<test>-<platform>.pcap 'tcp port 49'`
+`tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w captures/<test>-<platform>.pcap 'tcp port 49'`
 runs around each test. Captures are git-ignored; the results note quotes the fields that
 matter, names the **evidence** file (see below), and reports how many packets in it are
 device traffic.
+
+`-s 65600 -B 65536` leaves room for about 1000 waiting packets. With `-s 0` and the default buffer it was 8, so a
+burst could lose packets, and the redactor refuses a capture with a gap. The test log says how many packets
+tcpdump dropped.
 
 `--immediate-mode` is not decoration. Without it libpcap hands tcpdump the kernel ring on a
 one-second read timeout, so a capture stopped within a second of its last packet loses that

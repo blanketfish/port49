@@ -75,7 +75,7 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 	pidPath := abs + ".pid"
 	os.Remove(pidPath)
 	os.Remove(abs)
-	cmd := exec.Command("sudo", "-n", "sh", "-c", tcpdumpCommand(pidPath, abs, filter, l.capBigRing))
+	cmd := exec.Command("sudo", "-n", "sh", "-c", tcpdumpCommand(pidPath, abs, filter))
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	if err := cmd.Start(); err != nil {
@@ -130,7 +130,9 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 		case <-done: // only then is errBuf whole
 			if n, said := droppedPackets(errBuf.String()); !said {
 				t.Logf("tcpdump did not say whether packets are missing from %s", abs)
-			} else if n > 0 {
+			} else if n == 0 {
+				t.Logf("tcpdump dropped no packets from %s", abs)
+			} else {
 				t.Logf("WARNING: %d packets are missing from %s: tcpdump was too slow for its buffer. The redactor refuses the file if a stream has a gap", n, abs)
 			}
 		default:
@@ -146,17 +148,13 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 //
 // In immediate mode libpcap keeps waiting packets in slots of one snaplen each,
 // and on `-i any` it doesn't shrink them to the MTU (pcap-linux.c, TPACKET_V2).
-// `-s 0` is 262144 bytes, so the default buffer of 2 MiB holds 8 packets, and a
-// burst loses the rest. bigRing holds about 1000: no IP packet is longer than
-// 65535 bytes, the cooked header adds 20, and the buffer is 64 MiB. The redactor
-// refuses a packet that was cut short.
-func tcpdumpCommand(pidPath, abs, filter string, bigRing bool) string {
-	size := "-s 0"
-	if bigRing {
-		size = "-s 65600 -B 65536"
-	}
-	return fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n %s -w %s %s",
-		shellQuote(pidPath), size, shellQuote(abs), shellQuote(filter))
+// With `-s 0`, 262144 bytes, the default buffer of 2 MiB holds 8 packets, and a
+// burst can lose the rest. These sizes hold about 1000: no IP packet is longer
+// than 65535 bytes, the cooked header adds 20, and the buffer is 64 MiB. The
+// redactor refuses a packet that was cut short.
+func tcpdumpCommand(pidPath, abs, filter string) string {
+	return fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w %s %s",
+		shellQuote(pidPath), shellQuote(abs), shellQuote(filter))
 }
 
 var droppedByKernel = regexp.MustCompile(`(?m)^(\d+) packets? dropped by kernel`)
