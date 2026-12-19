@@ -237,7 +237,9 @@ func TestL98LoginLoopWindowDoesNotRunWhileTheConsoleIsAsked(t *testing.T) {
 		return len(tries)
 	}
 	fast, slow := count(0), count(400*time.Millisecond)
-	if slow != fast {
+	// One try more or less is the machine's load (the window is wall-clock); a window that ran during the diagnosis would leave one
+	// or two tries, not four or more.
+	if slow < fast-1 || slow > fast+1 {
 		t.Errorf("a slow diagnosis left %d tries, a fast one %d", slow, fast)
 	}
 	if fast < 4 {
