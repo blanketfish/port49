@@ -2118,7 +2118,7 @@
   <a href="#site-above-a-room" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The site above a room (Nautobot 2 and 3)
+        The site above a room (Nautobot)
       
     </span>
   </a>
@@ -4084,7 +4084,7 @@
   <a href="#site-above-a-room" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The site above a room (Nautobot 2 and 3)
+        The site above a room (Nautobot)
       
     </span>
   </a>
@@ -4298,6 +4298,7 @@ device sends. The inventory says which devices exist, what platform each is, whi
 attributes policy scopes can match. A device that is not in it gets no answer at all (<code>device_unknown</code>), so the
 inventory is as much an access control as the policy is. The policy is a separate file (<a href="../policy/">Policy</a>); the keys
 a device is admitted under are in the policy's <code>key_groups:</code> (<a href="../key-rotation/#device-keys">Key rotation</a>).</p>
+<p>port49 supports NetBox 4.x and Nautobot 2.x and 3.x.</p>
 <h2 id="who-may-write-the-inventory">Who may write the inventory<a class="headerlink" href="#who-may-write-the-inventory" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Inventory write access is a privilege</p>
@@ -4463,14 +4464,12 @@ again by itself. If the output says that a source was not read because another o
 <tr>
 <th>For</th>
 <th>NetBox</th>
-<th>Nautobot 1.6</th>
-<th>Nautobot 2 and 3</th>
+<th>Nautobot</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Every source</td>
-<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>ipam.ipaddress</code></td>
 <td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>ipam.ipaddress</code></td>
 <td><code>dcim.device</code>, <code>dcim.platform</code>, <code>extras.role</code>, <code>extras.status</code>, <code>dcim.location</code>, <code>ipam.ipaddress</code></td>
 </tr>
@@ -4478,11 +4477,9 @@ again by itself. If the output says that a source was not read because another o
 <td><code>addresses.interfaces</code> or <code>addresses.all_interfaces</code></td>
 <td><code>dcim.interface</code></td>
 <td><code>dcim.interface</code></td>
-<td><code>dcim.interface</code></td>
 </tr>
 <tr>
 <td><code>filter.tags</code></td>
-<td><code>extras.tag</code></td>
 <td><code>extras.tag</code></td>
 <td><code>extras.tag</code></td>
 </tr>
@@ -4490,11 +4487,9 @@ again by itself. If the output says that a source was not read because another o
 <td><code>virtual_machines</code></td>
 <td><code>virtualization.virtualmachine</code></td>
 <td><code>virtualization.virtualmachine</code>, <code>virtualization.cluster</code></td>
-<td><code>virtualization.virtualmachine</code>, <code>virtualization.cluster</code></td>
 </tr>
 <tr>
 <td><code>virtual_machines</code> with interface addresses</td>
-<td><code>virtualization.vminterface</code></td>
 <td><code>virtualization.vminterface</code></td>
 <td><code>virtualization.vminterface</code></td>
 </tr>
@@ -4502,17 +4497,15 @@ again by itself. If the output says that a source was not read because another o
 <td>The tenant in <code>map</code></td>
 <td><code>tenancy.tenant</code></td>
 <td><code>tenancy.tenant</code></td>
-<td><code>tenancy.tenant</code></td>
 </tr>
 <tr>
 <td><code>location_type.</code> in <code>map</code></td>
-<td>none</td>
 <td>none</td>
 <td><code>dcim.locationtype</code>, and <code>dcim.location</code> for every location</td>
 </tr>
 </tbody>
 </table>
-<p>If one is missing, NetBox and Nautobot 2 and 3 mostly answer with an empty value and no error. port49 compares the number
+<p>If one is missing, NetBox and Nautobot mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's <code>map</code>, <code>filter</code> or
 <code>addresses</code> uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
 add:</p>
@@ -4554,8 +4547,7 @@ shown by its place in the file, counted from 0, such as <code>#3</code>.</p>
 <a href="../../reference/alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a> fires.</p>
 <h4 id="filter-devices">Keeping PDUs out of port49<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h4>
 <p>For PDUs and other devices nobody logs in to, the line is normal, and you can ignore it. To keep them out of port49, tag
-every device that port49 should serve and name that tag in <code>filter.tags</code>: the tag's slug, or its name on Nautobot 2.x
-and 3.x.</p>
+every device that port49 should serve and name that tag in <code>filter.tags</code>: the tag's slug, or its name on Nautobot.</p>
 <div class="admonition warning">
 <p class="admonition-title">A filter can take working devices out</p>
 <ul>
@@ -4578,11 +4570,11 @@ and 3.x.</p>
 <h3 id="a-netbox-or-nautobot-source">A NetBox or Nautobot source<a class="headerlink" href="#a-netbox-or-nautobot-source" title="Permanent link">&para;</a></h3>
 <p>Most fleets need no custom fields. This is enough to start:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nautobot</span>
-<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nautobot</span><span class="w">            </span><span class="c1"># or netbox</span>
-<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://nautobot.example.com</span>
-<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/nautobot-ca.pem</span>
-<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/nautobot-token</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span><span class="w">              </span><span class="c1"># or nautobot</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
+<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/netbox-ca.pem</span>
+<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/netbox-token</span>
 </code></pre></div>
 <p>port49 reads only active devices unless you set <code>filter.status</code>. The service honors <code>HTTPS_PROXY</code> and <code>NO_PROXY</code>
 for each source. Every key is in the <a href="../../reference/config/port49-inventory/">service reference</a>.</p>
@@ -4592,7 +4584,7 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 <li>Your policy matches on something port49 can't read from a built-in field, such as <code>pci</code>, a rack, or NetBox's region.</li>
 <li>You move devices from a shared key to TLS one by one.</li>
 </ul>
-<p>The name, address, platform, site, role and tenant, and on Nautobot 2 and 3 the site above a room, need none. The same
+<p>The name, address, platform, site, role and tenant, and on Nautobot the site above a room, need none. The same
 holds for virtual machines:</p>
 <table>
 <thead>
@@ -4616,25 +4608,25 @@ holds for virtual machines:</p>
 <tr>
 <td>Platform</td>
 <td>NetBox: the platform's slug. Nautobot: the platform's network driver.</td>
-<td>No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map <code>platform: platform.name</code> instead (1.6: <code>platform.slug</code>). Use <code>platform_aliases</code> if your name differs from port49's.</td>
+<td>No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map <code>platform: platform.name</code> instead. Use <code>platform_aliases</code> if your name differs from port49's.</td>
 </tr>
 <tr>
 <td><code>site</code> and <code>role</code>, for policy scopes</td>
-<td>NetBox: the site and role slugs. Nautobot 2.x and 3.x: the role's name, and the name of the location the device is in, not its parent. Nautobot 1.6: the site and role slugs.</td>
+<td>NetBox: the site and role slugs. Nautobot: the role's name, and the name of the location the device is in, not its parent.</td>
 <td>No</td>
 </tr>
 <tr>
-<td>The site above a room or a building (Nautobot 2 and 3)</td>
+<td>The site above a room or a building (Nautobot)</td>
 <td>The nearest location of a type you name, with <code>location_type.Site</code> in <code>map</code> (<a href="#site-above-a-room">how</a>)</td>
 <td>No</td>
 </tr>
 <tr>
 <td>The tenant</td>
-<td>NetBox and Nautobot 1.6: <code>tenant.slug</code> in <code>map</code>. Nautobot 2 and 3: <code>tenant.name</code> (<a href="#tenant">how</a>)</td>
+<td>NetBox: <code>tenant.slug</code> in <code>map</code>. Nautobot: <code>tenant.name</code> (<a href="#tenant">how</a>)</td>
 <td>No</td>
 </tr>
 <tr>
-<td>The region (NetBox and Nautobot 1.6) or NetBox's site group</td>
+<td>NetBox's region or site group</td>
 <td>port49 can't read them yet</td>
 <td><strong>Yes</strong>, a copy of the value</td>
 </tr>
@@ -4656,7 +4648,7 @@ holds for virtual machines:</p>
 </tbody>
 </table>
 <div class="admonition warning">
-<p class="admonition-title">Nautobot 2.x and 3.x: two locations with the same name are one <code>site</code></p>
+<p class="admonition-title">Nautobot: two locations with the same name are one <code>site</code></p>
 <p>If two sites each have a location named "Room 1", devices in both get <code>site: Room 1</code>. A scope for that <code>site</code> then
 gives access to both rooms. <a href="#site-above-a-room">Read the site above the room</a> instead, or give each room its own
 name.</p>
@@ -4676,7 +4668,7 @@ address, list the device in a <code>type: file</code> source with it. <a href=".
 accept SSH there.</p>
 <p>One name in two sources stops the sync, so keep that device out of the synced source. A filter can only choose what to
 keep: give a tag to every device you want synced, leave it off this one, and set <code>filter.tags</code>.</p>
-<h5 id="site-above-a-room">The site above a room (Nautobot 2 and 3)<a class="headerlink" href="#site-above-a-room" title="Permanent link">&para;</a></h5>
+<h5 id="site-above-a-room">The site above a room (Nautobot)<a class="headerlink" href="#site-above-a-room" title="Permanent link">&para;</a></h5>
 <p>By default <code>site</code> is the location the device is in. If your devices are in rooms or buildings, name the type of location
 you want as the site. In <code>port49-inventory.yaml</code>, add a <code>map</code> to the source, beside its <code>url</code>, and restart
 port49-inventory. A <code>map</code> replaces the built-in one, so name <code>platform</code>, <code>site</code> and <code>role</code> too:</p>
@@ -4761,10 +4753,10 @@ a device would get another shared key, and its logins would fail.</p>
 <p>Add the tenant to the source's <code>map</code>, beside its <code>url</code> in <code>port49-inventory.yaml</code>, and restart port49-inventory. A <code>map</code>
 replaces the built-in one, so name the others too:</p>
 <div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span><span class="w">   </span><span class="c1"># NetBox: platform.slug</span>
-<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: site.slug</span>
-<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span><span class="w">                     </span><span class="c1"># NetBox and Nautobot 1.6: role.slug</span>
-<span class="w">      </span><span class="nt">tenant</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: tenant.slug</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.slug</span><span class="w">   </span><span class="c1"># Nautobot: platform.network_driver</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.slug</span><span class="w">           </span><span class="c1"># Nautobot: location.name</span>
+<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.slug</span><span class="w">           </span><span class="c1"># Nautobot: role.name</span>
+<span class="w">      </span><span class="nt">tenant</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tenant.slug</span><span class="w">       </span><span class="c1"># Nautobot: tenant.name</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><span class="nt">scopes</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">blue_devices</span>
@@ -4792,8 +4784,8 @@ show only the machines you log in to through port49.</p>
   virtual machine</code>. The sync goes on, so you can also tag the first machine later.</li>
 <li>The source's <code>map</code>, <code>addresses</code>, <code>platform_aliases</code> and transport settings apply to virtual machines too. Each one needs
   a name without spaces, a platform and a primary IP, as a device does. No custom field is needed.</li>
-<li><code>site</code> comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the site or the
-  location of the cluster. A virtual machine in a cluster without one has no <code>site</code>.</li>
+<li><code>site</code> comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the location of the
+  cluster. A virtual machine in a cluster without one has no <code>site</code>.</li>
 <li>A custom field in <code>map</code> must be made for virtual machines as well as for devices.</li>
 <li>If a device and a virtual machine have the same name and the filters keep both, the sync fails and nothing changes.
   Rename one, or take the tag off.</li>
@@ -4809,7 +4801,7 @@ show only the machines you log in to through port49.</p>
 </li>
 <li>The token needs more permissions (<a href="#token-permissions">The token's permissions</a>).</li>
 <li>For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.</li>
-<li>With <code>api: rest</code> on Nautobot 2 and 3, <code>site: location.name</code> can't be read for virtual machines. Use
+<li>With <code>api: rest</code> on Nautobot, <code>site: location.name</code> can't be read for virtual machines. Use
   <code>site: location_type.Site</code>, or leave <code>api</code> at its default.</li>
 </ul>
 <h5 id="own-field">A field of your own<a class="headerlink" href="#own-field" title="Permanent link">&para;</a></h5>
@@ -4817,9 +4809,9 @@ show only the machines you log in to through port49.</p>
 true/false), then add its key to <code>map</code>. A <code>map</code> replaces the built-in one. It must have <code>platform</code>, and <code>site</code> and
 <code>role</code> too if your policy uses them:</p>
 <div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span><span class="w">   </span><span class="c1"># NetBox: platform.slug</span>
-<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location.name</span><span class="w">                 </span><span class="c1"># NetBox and Nautobot 1.6: site.slug</span>
-<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span><span class="w">                     </span><span class="c1"># NetBox and Nautobot 1.6: role.slug</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.slug</span><span class="w">   </span><span class="c1"># Nautobot: platform.network_driver</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.slug</span><span class="w">           </span><span class="c1"># Nautobot: location.name</span>
+<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.slug</span><span class="w">           </span><span class="c1"># Nautobot: role.name</span>
 <span class="w">      </span><span class="nt">pci</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.pci</span>
 </code></pre></div>
 <ul>

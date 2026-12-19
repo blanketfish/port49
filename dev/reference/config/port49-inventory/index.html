@@ -3927,7 +3927,7 @@ a list.</p>
 <tr>
 <td><a id="sync-profile"></a><code>sync.[].profile</code></td>
 <td>string</td>
-<td><code>netbox</code> and <code>nautobot</code> only: the product profile to read with. Leave it unset for NetBox 3.7 and 4.x and for Nautobot 1.6, 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested. With any other release every sync fails until you set this, with <code>&lt;product&gt; &lt;version&gt; is a release no lab run measured (spec §15 L27, L30: &lt;measured list&gt;); set profile to read it with a measured release's fields, at your own risk</code>. A name the service does not know is refused, and the error lists the ones it knows. While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md">NetBox</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md">Nautobot</a>.</td>
+<td><code>netbox</code> and <code>nautobot</code> only: the product profile to read with, <code>netbox_4</code> or <code>nautobot_2</code>. Leave it unset for NetBox 4.x and for Nautobot 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested. With a newer major release every sync fails until you set this, and the log says <code>&lt;product&gt; &lt;version&gt; is newer than the releases port49 has been tested with</code>, with the line to set. Any other name is refused at start. While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The lab measured <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-netbox.md">NetBox</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L30-nautobot.md">Nautobot</a>.</td>
 </tr>
 <tr>
 <td><a id="sync-api"></a><code>sync.[].api</code></td>
@@ -3937,7 +3937,7 @@ a list.</p>
 <tr>
 <td><a id="sync-page_size"></a><code>sync.[].page_size</code></td>
 <td>integer</td>
-<td><code>netbox</code> and <code>nautobot</code> only: devices per request, <code>1</code> to <code>1000</code>. Default <code>500</code>. NetBox 3.7 ignores it over GraphQL and sends every device in one answer. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices.</td>
+<td><code>netbox</code> and <code>nautobot</code> only: devices per request, <code>1</code> to <code>1000</code>. Default <code>500</code>. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices.</td>
 </tr>
 <tr>
 <td><a id="sync-filter-status"></a><code>sync.[].filter.status</code></td>
@@ -3947,7 +3947,7 @@ a list.</p>
 <tr>
 <td><a id="sync-filter-tags"></a><code>sync.[].filter.tags</code></td>
 <td>list of string</td>
-<td>Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot 2.x and 3.x.</td>
+<td>Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot.</td>
 </tr>
 <tr>
 <td><a id="sync-filter-has_primary_ip"></a><code>sync.[].filter.has_primary_ip</code></td>
@@ -3972,7 +3972,7 @@ a list.</p>
 <tr>
 <td><a id="sync-map"></a><code>sync.[].map</code></td>
 <td>map of string</td>
-<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>, or <code>site: location_type.Site</code> for the nearest location of that type on Nautobot 2 and 3. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code> or <code>transport</code> (see <code>transport_field</code>). An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
+<td>Where to read each device attribute in the product's record, for example <code>site: site.slug</code>, or <code>site: location_type.Site</code> for the nearest location of that type on Nautobot. Must include <code>platform</code>. An attribute name is lowercase letters, digits and <code>_</code>, starting with a letter, and not <code>name</code> or <code>transport</code> (see <code>transport_field</code>). An attribute a device does not give is left unset, never invented, and a scope's <code>on_missing:</code> decides what that means.</td>
 </tr>
 <tr>
 <td><a id="sync-addresses-primary"></a><code>sync.[].addresses.primary</code></td>
