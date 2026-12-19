@@ -40,7 +40,7 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 
     The name is the one port49 has for the device: from NetBox the platform's slug, from Nautobot its network driver (after any `platform_aliases`).
 
-    The run names each device it skips in one line on stderr, says on its last line how many were not backed up, and exits 1.
+    The run names each device it skips in one line on stderr, says on its last line, when it reaches its end, how many it skipped (other lines may name more), and exits 1.
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
 4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
 

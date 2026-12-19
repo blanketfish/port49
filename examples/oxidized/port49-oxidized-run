@@ -50,7 +50,9 @@
 # is a node to write: never with an empty file. A partial run drops the
 # unminted nodes from Oxidized's list until a later run mints them. 75 takes
 # precedence over 1; the stderr lines name every node either way. When a node was skipped, the
-# last line on stderr says how many devices were NOT backed up.
+# last line on stderr says how many devices were skipped and NOT backed up for want of a model or a
+# safe name; other lines may name more (a host key not saved, a queue request refused). A run that
+# stops before its end (75, 77, a fault) gives no number.
 # No token is ever printed: they go to a 0600 file and into router.db (0600).
 # Never add set -x or an echo of a token here.
 set -euo pipefail
@@ -64,9 +66,9 @@ port49=${PORT49_BIN:-port49}
 known_hosts=${OXIDIZED_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}
 ssh_bin=${OXIDIZED_SSH:-ssh}
 
-# OXIDIZED_MODELS, checked before anything is minted or touched. An entry is quoted in the message
-# only when it is short and made of name characters; anything else is named by its position, so
-# that whatever was pasted there by mistake never reaches a cron mail.
+# OXIDIZED_MODELS, checked before anything is minted or touched. A malformed entry is named by its
+# position and the form to write, never by its text: whatever was pasted there by mistake must not
+# reach a cron mail.
 models=""
 if [ -n "${OXIDIZED_MODELS:-}" ]; then
   mapfile -t model_entries < <(printf '%s' "$OXIDIZED_MODELS" | tr ', \t' '\n\n\n' | sed '/^$/d')
@@ -74,9 +76,7 @@ if [ -n "${OXIDIZED_MODELS:-}" ]; then
   for entry in "${model_entries[@]}"; do
     n=$((n + 1))
     if [[ ! $entry =~ ^[A-Za-z0-9_.-]+=[A-Za-z0-9_-]+$ ]]; then
-      if [[ $entry =~ ^[A-Za-z0-9_.=-]{1,40}$ ]]; then shown="'$entry'"; else shown="entry $n (not shown)"; fi
-      if [[ $shown == "entry $n (not shown)" ]]; then label=$shown; else label="entry $n $shown"; fi
-      echo "port49-oxidized-run: OXIDIZED_MODELS has a malformed entry, $label: write platform=model, for example junos_trial=junos; nothing was minted" >&2
+      echo "port49-oxidized-run: OXIDIZED_MODELS has a malformed entry: entry $n of ${#model_entries[@]} is not platform=model; write platform=model, for example junos_trial=junos; nothing was minted" >&2
       exit 2
     fi
     models+="$entry "
@@ -98,15 +98,24 @@ flock -n 9 || {
 tsv=""
 db=""
 skipped=""
-# report_skips is the last thing the run says: how many devices were left out for want of a model or a safe name.
-report_skips() {
-  local n
-  if [ -n "$skipped" ] && [ -s "$skipped" ]; then
-    n=$(wc -l <"$skipped")
-    echo "port49-oxidized-run: $n device(s) NOT backed up: see the lines above" >&2
+run_done=0
+# cleanup runs when the script ends, however it ends. It deletes the files that hold tokens first, so
+# that nothing here can leave them behind (the reader of stderr may be gone), and only then says
+# the number of skipped devices: a number only when the run reached its end, because a run that
+# stopped earlier did not handle every device and the lines above are then the whole story.
+cleanup() {
+  local n=0
+  if [ -n "$skipped" ] && [ -s "$skipped" ]; then n=$(wc -l <"$skipped"); fi
+  rm -f "$tsv" "$db" "$skipped"
+  if [ "$n" -gt 0 ]; then
+    if [ "$run_done" -eq 1 ]; then
+      echo "port49-oxidized-run: $n device(s) skipped and NOT backed up (no Oxidized model, or an unsafe name): see the lines above. Other lines may name more" >&2 || true
+    else
+      echo "port49-oxidized-run: the run did not finish, so no count is given: the lines above say which devices were skipped and NOT backed up" >&2 || true
+    fi
   fi
 }
-trap 'report_skips; rm -f "$tsv" "$db" "$skipped"' EXIT
+trap cleanup EXIT
 if ! tsv=$(mktemp "${routerdb}.tsv.XXXXXX") || ! db=$(mktemp "${routerdb}.XXXXXX") || ! skipped=$(mktemp "${routerdb}.skip.XXXXXX"); then
   echo "port49-oxidized-run: cannot make files beside $routerdb; nothing changed" >&2
   exit 75
@@ -158,6 +167,7 @@ mint_nodes() {
       echo "port49-oxidized-run: no tokens minted (port49 workload token exited $status); Oxidized keeps its last router.db and was not reloaded" >&2
     else
       echo "port49-oxidized-run: no minted node has a name and a model this script can use; Oxidized keeps its last router.db and was not reloaded" >&2
+      run_done=1 # every node was handled, and every one was skipped
     fi
     if [ "$status" -eq 0 ]; then status=1; fi
     exit "$status"
@@ -278,4 +288,5 @@ while IFS= read -r node; do
   fi
 done < <(cut -f1 "$routerdb")
 if [ "$rest_failed" -eq 1 ]; then status=75; fi
+if [ "$status" -eq 0 ] || [ "$status" -eq 1 ]; then run_done=1; fi
 exit "$status"
