@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +89,10 @@ type l100Env struct {
 	conUnproved bool
 	// conWantRec is the word a port49 record must hold for a console login to count as seen by port49d; empty means a redeem.
 	conWantRec string
+	// uptimeRead: the NX-OS uptime line was read once, after the first boot (see l100UptimeOnce).
+	uptimeRead bool
+	// bootOK: the lab set and read back the NX-OS boot variable on this switch; bootNoted: the note says so once.
+	bootOK, bootNoted bool
 	// shownConsole is the console records some step has shown (by time and words); a console record in no step is said so.
 	shownConsole map[string]bool
 	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
@@ -96,6 +102,23 @@ type l100Env struct {
 	conWalked bool
 	// consoleError is set when the console was tried with port49d answering ERROR.
 	consoleError bool
+	// afterFresh, when set, runs once the router of a cell is deployed (TestL100ConsoleTLS enrols it for TLS there); false halts.
+	afterFresh func() bool
+	// fileOrder is for tests only: the NX-OS cells before D paste the file in the order it has, not the old order.
+	fileOrder bool
+	// enrol, when set, plays the TLS enrolment (a test of the order of the steps).
+	enrol func()
+	// orderFact says which file order F and the stops used (NX-OS).
+	orderFact string
+}
+
+// l100Transport is the transport the shipped file is rendered for: plain TCP, or RFC 9887 in TestL100ConsoleTLS (the only test that
+// lets PORT49_L88_TLS through).
+func l100Transport() string {
+	if l88TLSPass() {
+		return "tls"
+	}
+	return "tcp"
 }
 
 // newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
@@ -123,10 +146,10 @@ func newL100(e *l88Env) *l100Env {
 	v.classify = l100Classify(fam)
 	ref := l88Refs[e.l.p.name]
 	var err error
-	if v.lines, err = deviceaaa.Render(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.lines, err = deviceaaa.Render(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
-	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file with its comments: %v", err)
 	}
 	dir, err := labPrivateSub("l100")
@@ -325,10 +348,21 @@ func l100Shown(raw string, lines []string) (missing []string) {
 			have = append(have, t)
 		}
 	}
+	crypto := false
 	for _, want := range lines {
 		w := strings.TrimSpace(want)
 		if w == "" || strings.HasPrefix(w, "!") {
 			continue
+		}
+		// The TLS run: the trustpoint stanzas (`crypto ca ...` and what is under them) are the enrolment's too, and XR may print
+		// them in a form of its own. They are not compared; the aaa and tacacs-server lines are.
+		if l88TLSPass() {
+			if !strings.HasPrefix(want, " ") {
+				crypto = strings.HasPrefix(w, "crypto ")
+			}
+			if crypto {
+				continue
+			}
 		}
 		if strings.HasPrefix(w, "tacacs-server host ") {
 			if f := strings.Fields(w); len(f) >= 3 {
@@ -389,7 +423,8 @@ func (v *l100Env) stateOf(raw string) string {
 	case len(missing) == len(v.lines):
 		return "none"
 	case len(missing) > 0:
-		return fmt.Sprintf("missing %d of %d", len(missing), len(v.lines))
+		// The lines are named (keys are masked): a read-back that is not "all" must say which lines XR did not show.
+		return fmt.Sprintf("missing %d of %d: %s", len(missing), len(v.lines), v.n.mask(strings.Join(missing, " / ")))
 	}
 	return "all"
 }
@@ -451,6 +486,9 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	if !v.fresh(in) {
 		return skip(v.halted)
 	}
+	if v.afterFresh != nil && !v.afterFresh() {
+		return skip(v.halted)
+	}
 	v.conUnproved = false // a new router: an earlier cell's console is gone with the old one
 	o.Inventory = v.inv
 	o.off = v.l.mark()
@@ -469,6 +507,16 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	if !v.emptyXR(c) {
 		c.Close()
 		return skip("router_not_empty_at_start")
+	}
+	if v.fam == "nxos" && !v.uptimeRead {
+		v.uptimeRead = true
+		v.l100UptimeOnce(c, o)
+	}
+	if v.fam == "nxos" {
+		if !v.nxBoot(c, o) {
+			c.Close()
+			return skip("boot_variable_not_answered")
+		}
 	}
 	return c, o
 }
@@ -693,14 +741,16 @@ func (v *l100Env) l100Records(off int64) []string {
 	var out []string
 	for _, r := range v.recs(off) {
 		w := r.Words
-		if r.RemAddr == "console" {
+		if v.fromConsole(r.RemAddr) {
 			if v.shownConsole == nil {
 				v.shownConsole = map[string]bool{}
 			}
 			v.shownConsole[r.TS.Format(time.RFC3339Nano)+" "+w] = true
 		}
 		var d []string
-		if r.RemAddr != "" {
+		if v.fam == "nxos" {
+			d = append(d, "rem_addr "+strconv.Quote(r.RemAddr), "port "+strconv.Quote(r.Port))
+		} else if r.RemAddr != "" {
 			d = append(d, "rem_addr "+r.RemAddr)
 		}
 		if r.Method != "" {
@@ -718,23 +768,47 @@ func (v *l100Env) l100Records(off int64) []string {
 type l100ConRec struct {
 	TS                          string
 	Event, Verdict, Reason, Key string
+	RemAddr, Port, User         string
+}
+
+// fromConsole says whether a record's rem_addr is a console's. XR names it `console`. What NX-OS sends for its serial console is
+// not known, so there every record of the router that did not come from the harness's own SSH address counts, whatever it holds
+// (an empty value too), and the note shows the rem_addr and port that were seen.
+func (v *l100Env) fromConsole(remAddr string) bool {
+	if v.fam == "nxos" {
+		host, _, _ := strings.Cut(tacacsAddr, ":")
+		// `vsh_cli_<address>` is NX-OS's name for a configuration change over SSH.
+		return remAddr != host && remAddr != "vsh_cli_"+host
+	}
+	return remAddr == "console"
 }
 
 // consoleRecs reads every record since off that names the router and came from the console, from the decision log itself:
 // the decisions apart from the accounting records, and the accounting records apart.
-func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
+func (v *l100Env) consoleRecs(off int64) (decisions, accounting, switchOwn []l100ConRec) {
 	for _, m := range v.l.recordsSince(off) {
 		sess, _ := m["session"].(map[string]any)
 		dev, _ := m["device"].(map[string]any)
-		if sess == nil || dev == nil || sess["rem_addr"] != "console" || dev["name"] != v.node {
+		if sess == nil || dev == nil || dev["name"] != v.node {
+			continue
+		}
+		rem, _ := sess["rem_addr"].(string)
+		port, _ := sess["port"].(string)
+		user, _ := sess["username"].(string)
+		if !v.fromConsole(rem) {
 			continue
 		}
 		ts, _ := m["ts"].(string)
 		ev, _ := m["event"].(string)
 		verdict, _ := m["verdict"].(string)
 		reason, _ := m["reason"].(string)
-		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason}
+		rec := l100ConRec{User: user, TS: ts, Event: ev, Verdict: verdict, Reason: reason, RemAddr: rem, Port: port}
 		if ev == "account" {
+			if v.fam == "nxos" && rem == "" && user == "" {
+				// No user and no address: where it came from is not shown (it follows a refused login).
+				switchOwn = append(switchOwn, rec)
+				continue
+			}
 			accounting = append(accounting, rec)
 			continue
 		}
@@ -743,13 +817,13 @@ func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
 		}
 		decisions = append(decisions, rec)
 	}
-	return decisions, accounting
+	return decisions, accounting, switchOwn
 }
 
 // consoleRecordFacts compares every console record the cell caused with the ones its steps show. A record in no step is said
 // so, with its time: a console session that no step of the harness explains. Accounting records are counted apart.
 func (v *l100Env) consoleRecordFacts(o *l100Obs) {
-	decisions, accounting := v.consoleRecs(o.off)
+	decisions, accounting, _ := v.consoleRecs(o.off)
 	var extra []string
 	for _, r := range decisions {
 		if !v.shownConsole[r.Key] {
@@ -760,6 +834,32 @@ func (v *l100Env) consoleRecordFacts(o *l100Obs) {
 		o.Facts = append(o.Facts, fmt.Sprintf("UNEXPLAINED: port49 recorded %d decision(s) from the console that no step of this cell shows (%d recorded in all): %s", len(extra), len(decisions), strings.Join(extra, "; ")))
 	}
 	if len(accounting) > 0 {
-		o.Facts = append(o.Facts, fmt.Sprintf("port49 recorded %d accounting record(s) from the console in this cell; they are not counted as decisions", len(accounting)))
+		o.Facts = append(o.Facts, v.accountingFact(accounting))
 	}
+}
+
+// accountingFact says what port49 saw in accounting records. XR marks the console's records with the address "console", so it may
+// say so. On NX-OS the address is the SSH client's or empty, and the test does not show where a record came from: it says only
+// who the user was and what the address was.
+func (v *l100Env) accountingFact(acc []l100ConRec) string {
+	if v.fam != "nxos" {
+		return fmt.Sprintf("port49 recorded %d accounting record(s) from the console in this cell; they are not counted as decisions", len(acc))
+	}
+	who := map[string]int{}
+	for _, r := range acc {
+		u, a := "user "+r.User, "address "+r.RemAddr
+		if r.User == "" {
+			u = "no user"
+		}
+		if r.RemAddr == "" {
+			a = "no address"
+		}
+		who[u+" and "+a]++
+	}
+	var parts []string
+	for k, n := range who {
+		parts = append(parts, fmt.Sprintf("%s x%d", k, n))
+	}
+	sort.Strings(parts)
+	return fmt.Sprintf("port49 recorded %d accounting record(s) that are not from the test's own SSH sessions (%s); the test does not show where they came from; they are not counted as decisions", len(acc), strings.Join(parts, "; "))
 }

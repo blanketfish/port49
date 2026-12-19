@@ -5,6 +5,8 @@ package lab
 import (
 	"bufio"
 	"crypto/rand"
+	"encoding/pem"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -50,6 +52,38 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 				// wrong prompt would show in the words that follow.
 				h := len(line) / 2
 				out.Write([]byte("\r\n" + line + "\r\n" + line[:h] + "\r\n" + line[h:]))
+			}
+			if r.nx {
+				// NX-OS's serial console: `nx1 login:`, a login list that is local (port49 sees nothing of it), `exit` back to `login:`.
+				switch state {
+				case "idle", "return":
+					out.Write([]byte("\r\n" + r.node + " login: "))
+					state = "user"
+				case "user":
+					user = line
+					out.Write([]byte("\r\nPassword: "))
+					state = "pass"
+				case "pass":
+					if user == breakglassUser && line == breakglassPassword {
+						sess = &fakeXRSess{r: r, user: user, console: true, paged: r.pager, mode: "exec", out: out}
+						out.Write([]byte("\r\n" + sess.prompt()))
+						state = "session"
+					} else {
+						out.Write([]byte("\r\nLogin incorrect\r\n\r\n" + r.node + " login: "))
+						state = "user"
+					}
+				case "session":
+					if line == "exit" && sess.mode == "exec" {
+						out.Write([]byte("exit\r\n\r\n" + r.node + " login: "))
+						state = "user"
+					} else {
+						r.console = true
+						sess.handle(line)
+						r.console = false
+					}
+				}
+				r.mu.Unlock()
+				continue
 			}
 			switch state {
 			case "idle", "return":
@@ -491,5 +525,181 @@ func TestL100ConsoleExitRecordsAreShownAndERRORWordsKept(t *testing.T) {
 	}
 	if got := v.l100KnownWords("\r\nUser Access Verification\r\n% Authentication failed\r\nnot authorized to start an EXEC shell\r\nPress RETURN to get started.", "return"); !strings.Contains(got, "not authorized to start an EXEC shell") {
 		t.Errorf("the router's own words were dropped: %q", got)
+	}
+}
+
+// When the router sends the exec request after a wrong password as well, the three SSH tries say that the request does not show the
+// password was accepted, and never "proved".
+func TestL100SSHOnERRORDoesNotProveWhatAWrongPasswordAlsoDoes(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	r.wrongSendsExec = true
+	v.cellB()
+	got := strings.Join(v.cell100("B").Facts, "; ")
+	if !strings.Contains(got, "the exec request does not show that the password was accepted") || strings.Contains(got, "proved: the router sent the exec request only after the right password") {
+		t.Errorf("%s", got)
+	}
+}
+
+// The TLS run's pieces that need no router: the file is rendered for RFC 9887 only when the run says so, the config gets the
+// listener's block and the inventory is the TLS one (with the router in or out), and a cell whose enrolment fails is skipped with the
+// halt as its reason.
+func TestL100TLSRunPieces(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	if l100Transport() != "tcp" {
+		t.Fatal("a plain run renders the TLS file")
+	}
+	t.Setenv("PORT49_L88_TLS", "1")
+	if l100Transport() != "tls" {
+		t.Fatal("PORT49_L88_TLS=1 does not select the TLS file")
+	}
+	l88TLSSplit.Block = "\ntls_listener:\n  listen: x\n"
+	l88TLSSplit.Inventory = "devices:\n  - {name: " + v.node + ", platform: cisco_iosxr, addresses: [172.100.100.61], tls: yes}\n  - {name: other, platform: x, addresses: [10.0.0.1]}\n"
+	t.Cleanup(func() { l88TLSSplit.Block, l88TLSSplit.Inventory = "", "" })
+	if err := v.writeConfig(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := os.ReadFile(v.cfgPath)
+	if !strings.Contains(string(cfg), "tls_listener:") {
+		t.Error("the config has no listener block")
+	}
+	for _, in := range []bool{true, false} {
+		if err := v.writeInventory(in); err != nil {
+			t.Fatal(err)
+		}
+		inv, _ := os.ReadFile(v.invPath)
+		if strings.Contains(string(inv), "tls: yes") != in || !strings.Contains(string(inv), "other") {
+			t.Errorf("in=%v: inventory %q", in, inv)
+		}
+	}
+	v.afterFresh = func() bool { v.halt("tls_enrolment_failed", errors.New("no")); return false }
+	c, o := v.begin("T", true, true)
+	if c != nil || o.Missing == "" {
+		t.Errorf("the cell was not skipped: %+v", o)
+	}
+}
+
+// The capture is started before the enrolment, so its filter follows the run's switch and not the enrolment's config.
+func TestCaptureFilterFollowsTheTLSRunBeforeTheEnrolment(t *testing.T) {
+	if captureFilter() != "tcp port 49" {
+		t.Fatal("a plain run captures port 300")
+	}
+	t.Setenv("PORT49_L88_TLS", "1")
+	if l88TLSConfig != "" {
+		t.Fatal("test precondition: no enrolment yet")
+	}
+	if got := captureFilter(); got != "tcp port 49 or tcp port 300" {
+		t.Errorf("a TLS run before its enrolment captures %q", got)
+	}
+}
+
+// A TLS run's note names its transport, leaves out L88's sentences about its own cells, compares only the aaa and tacacs-server
+// lines (the trustpoints may be printed differently), and names the lines a read-back did not show.
+func TestL100TLSNoteAndReadBack(t *testing.T) {
+	t.Setenv("PORT49_L88_TLS", "1")
+	v, _ := fakeXREnv(t)
+	out, _ := v.n.render()
+	if !strings.Contains(out, "Transport: tls") {
+		t.Errorf("the header does not name the transport: %.200s", out)
+	}
+	got := l100DropL88Facts([]string{"cells run over RFC 9887: a, b, d, e, f. c", "port49d's server certificate carries both server addresses (x)", "RFC 9887 enrolment by L73's machinery"})
+	if len(got) != 1 || !strings.HasPrefix(got[0], "RFC 9887 enrolment") {
+		t.Errorf("%q", got)
+	}
+	file := []string{"crypto ca trustpoint port49-root", " crl optional", " subject-name CN=x", "!", "aaa authentication login default group port49 local", "tacacs-server host 10.0.0.1 port 300", " tls trustpoint l73-dev"}
+	raw := "hostname x\\ncrypto ca trustpoint port49-root\\naaa authentication login default group port49 local\\ntacacs-server host 10.0.0.1 port 300\\n tls trustpoint l73-dev\\n"
+	if m := l100Shown(strings.ReplaceAll(raw, "\\n", "\n"), file); len(m) != 0 {
+		t.Errorf("trustpoint lines were compared: %q", m)
+	}
+	v.lines = file
+	s := v.stateOf("hostname x\n")
+	if !strings.HasPrefix(s, "missing 3 of 7: ") || !strings.Contains(s, "aaa authentication login default group port49 local") {
+		t.Errorf("the missing lines are not named: %s", s)
+	}
+}
+
+// A server key the enrolment left unreadable stops the TLS run as an error; a readable one becomes a run secret.
+func TestL100ServerKeyMustBeReadable(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	if err := v.registerServerKey(); err == nil || !strings.Contains(err.Error(), "could not be read") {
+		t.Fatalf("an absent key was accepted: %v", err)
+	}
+	dir, err := labPrivateSub("l73-" + v.l.p.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte(l100RandomHex(24))}))
+	if err := os.WriteFile(filepath.Join(dir, "server.key"), []byte(key), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.registerServerKey(); err != nil {
+		t.Fatal(err)
+	}
+	if got := l100MaskPool(key); strings.Contains(got, key[28:40]) {
+		t.Errorf("the key is not masked: %q", got)
+	}
+}
+
+// The TLS path sets the domain name before it enrols (XR refuses to enrol without one), reads it back, and says in the note that the
+// lab set it; a router that does not keep it stops the run before the enrolment.
+func TestL100TLSSetsTheDomainNameBeforeTheEnrolment(t *testing.T) {
+	v, r := fakeXREnv(t)
+	t.Setenv("PORT49_L88_TLS", "1")
+	l88TLSSplit.Block, l88TLSSplit.Inventory = "\ntls_listener:\n  listen: x\n", "devices:\n  - {name: "+v.node+", platform: cisco_iosxr, addresses: [172.100.100.61]}\n"
+	t.Cleanup(func() { l88TLSSplit.Block, l88TLSSplit.Inventory = "", "" })
+	had := "never called"
+	dir, err := labPrivateSub("l73-" + v.l.p.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "server.key"), []byte("-----BEGIN PRIVATE KEY-----\n"+l100RandomHex(24)+"\n-----END PRIVATE KEY-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v.enrol = func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		had = "no"
+		for _, ln := range r.running {
+			if strings.TrimSpace(ln) == "domain name "+l100DomainName {
+				had = "yes"
+			}
+		}
+	}
+	if !v.enrolForTLS() {
+		t.Fatalf("halted: %s", v.halted)
+	}
+	if had != "yes" {
+		t.Errorf("the domain name was there at the enrolment: %s", had)
+	}
+	out, _ := v.n.render()
+	if !strings.Contains(out, "the lab set `domain name "+l100DomainName+"` by break-glass") {
+		t.Error("the note does not say the lab set it")
+	}
+	// a router that refuses it halts before the enrolment
+	v2, r2 := fakeXREnv(t)
+	r2.refuseLine = "domain name"
+	called := false
+	v2.enrol = func() { called = true }
+	if v2.enrolForTLS() || called || v2.halted != "domain_name_not_set" {
+		t.Errorf("halted=%q enrolment called=%v", v2.halted, called)
+	}
+}
+
+// The device's last words are in the INVALID message, with keys hidden.
+func TestL73ScreenTailKeepsTheDevicesWordsAndHidesKeys(t *testing.T) {
+	e := &l73Env{}
+	screen := "RP/0/RP0/CPU0:xrd1(config)#crypto ca enroll l73-dev\r\n% Failed to enroll: Domain name is not configured\r\n-----BEGIN RSA PRIVATE KEY-----\r\nAAAABBBBCCCC\r\n-----END RSA PRIVATE KEY-----\r\n"
+	got := e.screenTail(screen)
+	if !strings.Contains(got, "Domain name is not configured") || strings.Contains(got, "AAAABBBBCCCC") || strings.Contains(got, "\n") {
+		t.Errorf("%q", got)
+	}
+	if long := e.screenTail(strings.Repeat("x", 2000)); len(long) > 410 {
+		t.Errorf("%d characters", len(long))
 	}
 }

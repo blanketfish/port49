@@ -842,6 +842,7 @@ type l98Rec struct {
 	// RemAddr and Method are where the session came from (`console` for a console) and how the router authenticated it
 	// (`local`, `tacacsplus`); L100 shows them, L98 does not.
 	RemAddr, Method string
+	Port            string
 }
 
 // l98RecordOf reads one decision-log line (as recordsAt gives it) through port49d's own record type. A record counts only
@@ -866,14 +867,14 @@ func l98RecordOf(m map[string]any, node, addr string) (l98Rec, bool) {
 		if r.Device == nil || r.Device.Name != node {
 			return l98Rec{}, false
 		}
-		var user, rem, method string
+		var user, rem, method, port string
 		if r.Session != nil {
-			user, rem = r.Session.Username, r.Session.RemAddr
+			user, rem, port = r.Session.Username, r.Session.RemAddr, r.Session.Port
 		}
 		if r.PacketFields != nil {
 			method = r.PacketFields.AuthenMethod
 		}
-		return l98Rec{Words: r.Event + " " + r.Verdict + " " + string(r.Reason), TS: r.TS, User: user, RemAddr: rem, Method: method}, true
+		return l98Rec{Words: r.Event + " " + r.Verdict + " " + string(r.Reason), TS: r.TS, User: user, RemAddr: rem, Method: method, Port: port}, true
 	}
 	return l98Rec{}, false
 }

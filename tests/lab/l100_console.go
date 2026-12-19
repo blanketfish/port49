@@ -139,6 +139,21 @@ func (v *l100Env) l100ConsoleKind(tail string) string {
 			break
 		}
 	}
+	if v.fam == "nxos" {
+		// NX-OS's console is a serial line: `nx1 login:`, `Password:`, then `nx1#` or `nx1(config)#`.
+		switch {
+		case strings.HasSuffix(last, "login:"):
+			return "username"
+		case strings.HasSuffix(last, "assword:"):
+			return "password"
+		case l100NXPrompt(v.node).MatchString(last):
+			if strings.Contains(last, "(config") {
+				return "config"
+			}
+			return "prompt"
+		}
+		return ""
+	}
 	switch {
 	case strings.HasSuffix(last, "Username:"):
 		return "username"
@@ -205,6 +220,10 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 	c, err := v.l.consoleCLI()
 	if err != nil {
 		return nil, "console_unreachable", v.x.say(err.Error()), nil
+	}
+	if _, ok := c.in.(*l100NLWriter); !ok && c.in != nil {
+		// A serial console reached by telnet: keep what is typed on it as the XRd console does, credentials masked.
+		c.in = &l100NLWriter{w: c.in, nl: "\n", opened: time.Now()}
 	}
 	v.conBefore, v.conWalked = "", false
 	from := 0
@@ -307,7 +326,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 	for {
 		c, outcome, said, recs := v.conLogin()
 		o.Steps = append(o.Steps, v.conBeforeStep(label))
-		st := l100Step{Label: label + ": break-glass on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
+		st := l100Step{Label: label + ": " + v.conWho() + " on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
 		hasRecord := false
 		for _, r := range recs {
 			if v.conWantRec != "" {
@@ -327,6 +346,10 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 			}
 			if strings.HasPrefix(outcome, "session") {
 				cc := *c
+				if v.fam == "nxos" {
+					// A serial console pages its output: without this `show version` stops at --More--.
+					v.say(&cc, o, label+": on the console", "terminal length 0", 60*time.Second)
+				}
 				for _, cmd := range cmds {
 					v.say(&cc, o, label+": on the console", cmd, 60*time.Second)
 				}
@@ -401,4 +424,12 @@ func (v *l100Env) conCreds() (user, pass string) {
 		return v.conUser, v.conPass
 	}
 	return breakglassUser, breakglassPassword
+}
+
+// conWho is who the console login is: break-glass, or the port49 user whose token the cell types.
+func (v *l100Env) conWho() string {
+	if v.conUser != "" {
+		return "a port49 user"
+	}
+	return "break-glass"
 }
