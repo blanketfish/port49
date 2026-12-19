@@ -87,6 +87,8 @@ type l100Env struct {
 	conUnproved bool
 	// conWantRec is the word a port49 record must hold for a console login to count as seen by port49d; empty means a redeem.
 	conWantRec string
+	// uptimeRead: the NX-OS uptime line was read once, after the first boot (see l100UptimeOnce).
+	uptimeRead bool
 	// shownConsole is the console records some step has shown (by time and words); a console record in no step is said so.
 	shownConsole map[string]bool
 	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
@@ -471,6 +473,10 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	if !v.emptyXR(c) {
 		c.Close()
 		return skip("router_not_empty_at_start")
+	}
+	if v.fam == "nxos" && !v.uptimeRead {
+		v.uptimeRead = true
+		v.l100UptimeOnce(c, o)
 	}
 	return c, o
 }

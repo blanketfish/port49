@@ -4,6 +4,7 @@ package lab
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -697,6 +698,10 @@ func (v *l100Env) runNX() {
 	if _, err := l100NXStops(d); err != nil {
 		v.t.Fatalf("INVALID: %v", err)
 	}
+	if only := l100CellsOnly(); only != nil {
+		v.runNXCells(only, d, dRaw)
+		return
+	}
 	v.nxS()
 	v.nxC()
 	if c := v.cell100("C"); c == nil || !c.OK {
@@ -753,4 +758,75 @@ func (v *l100Env) finish100nx() {
 	if v.orderFact != "" {
 		v.n.fact(v.orderFact + ".")
 	}
+}
+
+// l100UptimeLine is the line of `show version` that holds the uptime, with its digits as N and nothing else of the switch.
+func l100UptimeLine(text string) string {
+	for _, ln := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		if strings.Contains(strings.ToLower(ln), "uptime") {
+			return regexp.MustCompile(`\d+`).ReplaceAllString(strings.Join(strings.Fields(ln), " "), "N")
+		}
+	}
+	return ""
+}
+
+// l100UptimeOnce reads the uptime once, right after the first boot, before any cell: the reload check depends on its wording, and
+// nobody has read it from this image yet. It writes one log line: readable, or not readable with the shape of the line.
+func (v *l100Env) l100UptimeOnce(c *cliConn, o *l100Obs) {
+	st := v.say(c, o, "the uptime line, read once after the first boot", l100Probe, 60*time.Second)
+	if _, ok := l100Uptime(st.Said); ok {
+		v.logf("L100 uptime wording: readable (%s)", l100UptimeLine(st.Said))
+		return
+	}
+	line := l100UptimeLine(st.Said)
+	if line == "" {
+		line = "no line with the word uptime"
+	}
+	v.logf("L100 uptime wording: NOT READABLE; the line is: %s", line)
+}
+
+// l100CellsOnly is the NX-OS cells PORT49_L100_CELLS names (a comma list of S, C, A, B, B0, B1, D, F, Stop-login, Stop-commands,
+// Stop-config-commands), or nil for the whole run.
+func l100CellsOnly() map[string]bool {
+	raw := strings.TrimSpace(os.Getenv("PORT49_L100_CELLS"))
+	if raw == "" {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, id := range strings.Split(raw, ",") {
+		out[strings.TrimSpace(id)] = true
+	}
+	return out
+}
+
+// runNXCells runs only the cells asked for, in the plan's order, in the order the plan's file gives (order D). It does not stand
+// in for the whole run: B's finding decides which order F and the stops use, and C is the control. The note's name says so.
+func (v *l100Env) runNXCells(only map[string]bool, d, dRaw []string) {
+	v.noteName = strings.TrimSuffix(v.noteName, ".md") + "-cells-" + os.Getenv("PORT49_L100_CELLS") + ".md"
+	v.orderFact = "only the cells named in PORT49_L100_CELLS were run, in order D; the other cells and the control are not part of this note"
+	for _, step := range []struct {
+		id  string
+		run func()
+	}{
+		{"S", v.nxS}, {"C", v.nxC}, {"A", v.nxA}, {"B", v.nxB}, {"B0", v.nxB0}, {"B1", v.nxB1},
+		{"D", func() { v.nxD(d) }}, {"F", func() { v.nxF(dRaw) }},
+	} {
+		if only[step.id] {
+			step.run()
+		}
+	}
+	stops, err := l100NXStops(d)
+	if err != nil {
+		v.t.Fatalf("INVALID: %v", err)
+	}
+	for _, id := range []string{"Stop-login", "Stop-commands", "Stop-config-commands"} {
+		if only[id] {
+			key := strings.TrimPrefix(id, "Stop-")
+			if key == "config-commands" {
+				key = "config"
+			}
+			v.nxStop(id, d, stops[key])
+		}
+	}
+	v.finish100nx()
 }

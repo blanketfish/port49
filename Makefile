@@ -390,9 +390,11 @@ lab-l98: build
 
 # L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
 # line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
+# On NX-OS, CELLS=D (a comma list of S,C,A,B,B0,B1,D,F,Stop-login,Stop-commands,Stop-config-commands) runs just those cells and writes a note
+# whose name says so; it is for finding out early, not a replacement for the whole run.
 lab-l100: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261|nxos106|nxos"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
+	PORT49_L100_CELLS="$(CELLS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
 
 # L100's XRd console, alone (about 10 minutes): break-glass on the container's terminal before and after the commit.
 lab-l100-console: build

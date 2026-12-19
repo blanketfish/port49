@@ -572,3 +572,58 @@ func TestL100NXConsolePagesUntilTerminalLengthZeroIsTyped(t *testing.T) {
 		t.Error("the typed lines of the NX-OS console are not kept")
 	}
 }
+
+func TestL100NXUptimeLineIsShownAsItsShape(t *testing.T) {
+	if got := l100UptimeLine("hostname x\r\nKernel uptime is 3 day(s), 4 hour(s), 5 minute(s), 6 second(s)\r\nother text"); got != "Kernel uptime is N day(s), N hour(s), N minute(s), N second(s)" {
+		t.Errorf("%q", got)
+	}
+	if got := l100UptimeLine("nothing here"); got != "" {
+		t.Errorf("%q", got)
+	}
+}
+
+// The uptime is read once, after the first boot, in the first cell of the run, whichever cell that is.
+func TestL100NXReadsTheUptimeOnceBeforeTheFirstCell(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	c, o := v.begin("X", true, true)
+	if c == nil {
+		t.Fatalf("%+v", o)
+	}
+	c.Close()
+	n := 0
+	for _, st := range o.Steps {
+		if strings.Contains(st.Label, "the uptime line, read once") {
+			n++
+		}
+	}
+	if n != 1 || !v.uptimeRead {
+		t.Fatalf("read %d times, uptimeRead=%v", n, v.uptimeRead)
+	}
+	c2, o2 := v.begin("Y", true, true)
+	if c2 != nil {
+		c2.Close()
+	}
+	for _, st := range o2.Steps {
+		if strings.Contains(st.Label, "read once") {
+			t.Error("the uptime was read a second time")
+		}
+	}
+}
+
+// PORT49_L100_CELLS runs only the cells named, and the note's name says so, so the real note is never overwritten.
+func TestL100NXCellsFilterRunsOnlyThoseAndRenamesTheNote(t *testing.T) {
+	t.Setenv("PORT49_L100_CELLS", "D")
+	v, _ := fakeNXEnv(t)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	v.run()
+	if len(v.cells) != 1 || v.cells[0].ID != "D" {
+		ids := []string{}
+		for _, c := range v.cells {
+			ids = append(ids, c.ID)
+		}
+		t.Fatalf("cells run: %v", ids)
+	}
+	if !strings.HasSuffix(v.noteName, "-cells-D.md") || v.noteName == l100Notes["nxos106"] {
+		t.Errorf("the note's name: %s", v.noteName)
+	}
+}
