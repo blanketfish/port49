@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 	"github.com/blanketfish/port49/tests/systemd/sdtest"
@@ -163,5 +165,85 @@ func backupsCell(t *testing.T, u stack) {
 	}
 	if got := listed(b, expDir); strings.Join(got, " ") != "enrollments-2000-01-01.json enrollments-2000-01-02.json" {
 		t.Errorf("a failed export changed %s: it holds %v, want the two files this cell made (no .tmp, no dated file, no retention sweep)", expDir, got)
+	}
+}
+
+// deb is a package's file in dist/ for this machine's architecture, and the version in its name.
+func (b box) deb(pkg string) (file, version string) {
+	b.t.Helper()
+	suffix := "_" + runtime.GOARCH + ".deb"
+	debs, _ := filepath.Glob(filepath.Join(b.root, "dist", pkg+"_*"+suffix))
+	if len(debs) != 1 {
+		b.t.Fatalf("want exactly one dist/%s_*%s (make packages), found %d", pkg, suffix, len(debs))
+	}
+	return debs[0], strings.TrimSuffix(strings.TrimPrefix(filepath.Base(debs[0]), pkg+"_"), suffix)
+}
+
+// reports fails unless the installed binary runs and prints the package's version.
+func (b box) reports(name, version string) {
+	b.t.Helper()
+	if got, want := strings.TrimSpace(b.sh("/usr/bin/"+name+" --version")), name+" "+version; got != want {
+		b.t.Fatalf("%s --version printed %q, want %q", name, got, want)
+	}
+}
+
+// keptOnRemoval is what an admin still has after removing the server package: the configuration, the keys,
+// the broker's state, the accounting records and the backups. Nothing in the package deletes them.
+var keptOnRemoval = []string{
+	"/etc/port49/port49d.yaml", "/etc/port49/port49-broker.yaml", "/etc/port49/policy.yaml", "/etc/port49/inventory.yaml",
+	"/etc/port49/keys/tacacs_v1", "/etc/port49/secrets/encryption.key", "/etc/port49/secrets/broker-encryption.key",
+	"/etc/port49/etcd/port49d-key.pem", "/etc/port49/etcd/port49-broker-key.pem", "/etc/port49/broker/broker-key.pem",
+	"/var/lib/port49-broker", "/var/spool/port49d", "/var/backups/port49-broker",
+}
+
+// removeCell removes the server package while both units run. Removal stops them and takes the binaries, the
+// units and their enable links away, and leaves keptOnRemoval as it was, with its owners and modes. The client
+// package, which conflicts with the server's, then installs and its binary starts. Last the server package
+// comes back, and a login works on what the removal left.
+func removeCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	units := []string{"port49d", "port49-broker"}
+	for _, unit := range units {
+		if s := b.show(unit, "ActiveState")["ActiveState"]; s != "active" {
+			t.Fatalf("%s is %s before the removal, so this cell could not show that the removal stops it", unit, s)
+		}
+	}
+	// stat names each file with its owner and mode, and fails if one is missing.
+	stat := "stat -c '%U:%G %a %n' " + strings.Join(keptOnRemoval, " ")
+	before := b.sh(stat)
+	b.sh("apt-get remove -y port49-server")
+	for _, unit := range units {
+		if s := b.show(unit, "ActiveState", "MainPID"); s["ActiveState"] == "active" || s["MainPID"] != "0" {
+			t.Errorf("%s still runs after the package is removed (%s, main process %s)", unit, s["ActiveState"], s["MainPID"])
+		}
+		for _, p := range []string{"/usr/bin/" + unit, "/usr/lib/systemd/system/" + unit + ".service",
+			"/etc/systemd/system/multi-user.target.wants/" + unit + ".service"} {
+			if _, err := b.exec("", "test", "-e", p, "-o", "-L", p); err == nil {
+				t.Errorf("%s is still there after the package is removed", p)
+			}
+		}
+	}
+	after := b.sh(stat)
+	if after != before {
+		t.Errorf("removing the package changed what it should leave alone; before:\n%s\nafter:\n%s", before, after)
+	}
+	b.sh("id port49d && id port49-broker")
+	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left these in place, and the users port49d and port49-broker:\n%s", after)
+
+	client, version := b.deb("port49")
+	if out, err := b.docker("", "cp", client, container+":/smoke/port49.deb"); err != nil {
+		t.Fatalf("docker cp the client package: %v\n%s", err, out)
+	}
+	b.sh("apt-get install -y --no-install-recommends /smoke/port49.deb")
+	b.reports("port49", version)
+	b.sh("apt-get remove -y port49")
+
+	b.sh("apt-get install -y --no-install-recommends /smoke/port49-server.deb")
+	b.sh("systemctl enable --now port49-broker port49d")
+	shapetest.Ready(t, "127.0.0.1:9050")
+	shapetest.Ready(t, "127.0.0.1:9049")
+	if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+		t.Fatalf("a login after the package was removed and installed again: status %d", st)
 	}
 }
