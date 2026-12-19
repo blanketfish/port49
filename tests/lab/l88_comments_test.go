@@ -64,6 +64,7 @@ func TestL88Comments(t *testing.T) {
 type l88Pasted struct {
 	comments, blank, set, del int
 	messages                  map[string]int // the device's answers, the line number taken out, and how often each came
+	bells                     int            // terminal bells (0x07) in the answer
 	unread                    int            // lines of the answer that are none of those, a prompt, `[edit]` or blank
 	onComments, onOthers      int            // `unknown command: #` for a comment line, and for any other line
 	lines                     int            // set lines as the device shows them, a list as one line a member
@@ -106,6 +107,7 @@ func (r l88Pasted) text() string {
 	}
 	fmt.Fprintf(&b, "\n- The table has the lines that start with `terminal:`, `warning:`, `error:` or `load complete`. Other lines that are not "+
 		"blank, a prompt or `[edit]`, and are not shown here: %d.\n", r.unread)
+	fmt.Fprintf(&b, "- Terminal bells (byte 0x07) in the answer, left out of the table: %d.\n", r.bells)
 	fmt.Fprintf(&b, "- `unknown command: #` came for %d of the %d comment lines, and for %d other lines.\n", r.onComments, r.comments, r.onOthers)
 	fmt.Fprintf(&b, "- Read back from the candidate configuration: %d of %d `set` lines are there (Junos shows a list as one line for "+
 		"each member; a line with a key is compared without the key).\n", r.lines-len(r.missing), r.lines)
@@ -136,6 +138,10 @@ var (
 // l88Answers sorts what the device said to the pasted lines into r.
 func (r *l88Pasted) answers(pasted []string, said string) {
 	r.messages = map[string]int{}
+	// A bell stood right before the first message of the vSRX run of 2026-12-19. A terminal also rings when a paste
+	// is too fast for it, so the note counts them; the lines read back show whether something was lost.
+	r.bells = strings.Count(said, "\a")
+	said = strings.ReplaceAll(said, "\a", "")
 	for _, ln := range strings.Split(strings.ReplaceAll(said, "\r", "\n"), "\n") {
 		ln = strings.TrimSpace(ln)
 		at := l88AtLine.FindStringSubmatch(ln)

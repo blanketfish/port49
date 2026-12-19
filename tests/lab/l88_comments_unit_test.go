@@ -96,6 +96,47 @@ func (f *l88PasteFake) line(ln string) {
 	}
 }
 
+// l88Run3Said is what vSRX 21.4R3.15 answered to the pasted file on 2026-12-19, byte for byte, with the bell before
+// the first message. The device had no authentication-order then, so its delete line drew a warning.
+const l88Run3Said = "\aterminal:1:(0) unknown command: #\r\nterminal:2:(0) unknown command: #\r\nterminal:3:(0) unknown command: #\r\n" +
+	"terminal:4:(0) unknown command: #\r\nterminal:5:(0) unknown command: #\r\nterminal:6:(0) unknown command: #\r\n" +
+	"terminal:7:(0) unknown command: #\r\nterminal:8:(0) unknown command: #\r\nterminal:9:(0) unknown command: #\r\n" +
+	"terminal:10:(0) unknown command: #\r\nterminal:11:(0) unknown command: #\r\nterminal:12:(0) unknown command: #\r\n" +
+	"terminal:13:(0) unknown command: #\r\nterminal:14:(0) unknown command: #\r\nterminal:15:(0) unknown command: #\r\n" +
+	"terminal:16:(0) unknown command: #\r\n[edit system]\r\n  warning: statement not found: authentication-order\r\n" +
+	"terminal:19:(0) unknown command: #\r\nterminal:20:(0) unknown command: #\r\nterminal:21:(0) unknown command: #\r\n" +
+	"terminal:28:(0) unknown command: #\r\nterminal:29:(0) unknown command: #\r\nterminal:37:(0) unknown command: #\r\n" +
+	"terminal:38:(0) unknown command: #\r\nterminal:39:(0) unknown command: #\r\nterminal:40:(0) unknown command: #\r\n" +
+	"load complete\r\n\r\n[edit]\r\nbreakglass@srx1# \r\n\r\n[edit]\r\nbreakglass@srx1# "
+
+func TestL88CommentsReadsTheRecordedAnswer(t *testing.T) {
+	file, err := deviceaaa.RenderKeepingComments("juniper_junos", "tcp",
+		l88Values(platform{name: "juniper_vsrx", node: "vsrx1", addr: "172.100.100.22"}, l88Servers), labKeyDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ln := range file {
+		if strings.HasPrefix(ln, "#") {
+			continue
+		}
+		if !strings.HasPrefix(ln, "set ") && !strings.HasPrefix(ln, "delete ") {
+			t.Fatalf("the file has a line of another kind: %q", ln)
+		}
+	}
+	var r l88Pasted
+	r.answers(file, l88Run3Said)
+	if r.onComments != 25 || r.onOthers != 0 || r.unread != 0 || r.bells != 1 {
+		t.Errorf("%d comment lines, %d others, %d unread, %d bells; want 25, 0, 0, 1", r.onComments, r.onOthers, r.unread, r.bells)
+	}
+	if len(r.messages) != 3 || r.messages["terminal:N:(0) unknown command: #"] != 25 || r.messages["load complete"] != 1 ||
+		r.messages["warning: statement not found: authentication-order"] != 1 {
+		t.Errorf("the messages are %v", r.messages)
+	}
+	if text := r.text(); strings.Contains(text, "\a") || !strings.Contains(text, "left out of the table: 1.") {
+		t.Errorf("the note must count the bell and not hold it:\n%q", text)
+	}
+}
+
 func TestL88PasteWholeReadsWhatTheDeviceTook(t *testing.T) {
 	file, err := deviceaaa.RenderKeepingComments("juniper_junos", "tcp",
 		l88Values(platform{name: "juniper_vsrx", node: "vsrx1", addr: "172.100.100.22"}, l88Servers), labKeyDefault)
