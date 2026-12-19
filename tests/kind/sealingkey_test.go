@@ -60,7 +60,9 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	tab.run("port49d key sealing")
-	tab.run("create secret generic")
+	if out := tab.run("create secret generic"); strings.Count(out, "32 bytes") != 2 {
+		t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
+	}
 	want("the Secret after the new key", files(), "encryption-e2 encryption.key")
 	tab.run("encryption.previous.id=e2")
 	want("the key files of step 1", used(), "encryption.key encryption-e2 encryption.key encryption-e2")
