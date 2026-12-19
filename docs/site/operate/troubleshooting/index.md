@@ -260,6 +260,13 @@ If that takes too long, use the first of these that your platform allows. They a
         kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/component=port49d --timeout=3m
         ```
 
+        To start them again, with the number you wrote down in place of `<replicas>`:
+
+        ```sh
+        kubectl -n port49 scale statefulset/<release>-port49d --replicas=<replicas>
+        kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
+        ```
+
         If Argo CD or Flux manages the release, pause its sync first, or it starts the pods again. The
         commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
         (the part on a GitOps controller); they are the controllers' documented ones and are not measured here.
@@ -271,8 +278,7 @@ If that takes too long, use the first of these that your platform allows. They a
         depends on your load balancer and is not measured. A timeout makes the login slow on some devices.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
-`docker compose start port49d`, or on Kubernetes `kubectl -n port49 scale statefulset/<release>-port49d --replicas=<number you wrote down>`
-and `kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m`), or put the device back in the inventory and lower the 10% limit again if you
+`docker compose start port49d`, or the second block of the Kubernetes tab), or put the device back in the inventory and lower the 10% limit again if you
 raised it. After
 port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
 ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.
