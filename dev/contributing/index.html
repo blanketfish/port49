@@ -3722,9 +3722,11 @@ once per clone. Never bypass a finding with <code>--no-verify</code>; fix it.</p
 <li><strong>Reason codes are a closed list.</strong> A decision's <code>reason</code> comes from the table in
   <a href="https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md">spec §5.7</a>
   and <code>internal/decision/reasons.go</code>. To add one, add it to the spec table first.</li>
-<li><strong>The log never holds a secret.</strong> No token, password, challenge or response, ever. A port49 token
-  appears only as <code>credential_sha256</code>. Never log a hash of anything else a person typed: a password can be
-  guessed from it. A body that has not been validated is never logged.</li>
+<li><strong>Keep secrets out of the log.</strong> Never log a token, a challenge, a response or what a person typed at a
+  password prompt. A port49 token appears only as <code>credential_sha256</code>. Never log a hash of anything else a
+  person typed: a password can be guessed from it. A body that has not been validated is never logged.
+  People also type passwords where a username or a command belongs. The log leaves out a username port49d
+  doesn't know, but it <a href="../reference/decision-log/#where-a-password-can-still-end-up">can't recognize every password</a>.</li>
 <li><strong>No device identity in a metric label.</strong></li>
 </ul>
 <h2 id="the-lab-register">The lab register<a class="headerlink" href="#the-lab-register" title="Permanent link">&para;</a></h2>

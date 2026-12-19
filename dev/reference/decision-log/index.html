@@ -3400,6 +3400,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="What the log never holds">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#usernames-port49d-doesnt-know" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usernames port49d doesn't know
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-a-password-can-still-end-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a password can still end up
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -3792,6 +3820,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="What the log never holds">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#usernames-port49d-doesnt-know" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usernames port49d doesn't know
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-a-password-can-still-end-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a password can still end up
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -4171,12 +4227,17 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>session.username</code></td>
 <td>string</td>
-<td>The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. A password typed at the username prompt is not recognized, so it ends up <a href="#what-the-log-never-holds">in this field</a>.</td>
+<td>The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it <a href="#usernames-port49d-doesnt-know">may be a password</a>.</td>
 </tr>
 <tr>
 <td><code>session.username_redacted</code></td>
 <td>boolean</td>
-<td><code>true</code> when the device sent a username that looks like a token and it was left out of <code>session.username</code>.</td>
+<td><code>true</code> when the device sent a username and it was left out of <code>session.username</code>.</td>
+</tr>
+<tr>
+<td><code>session.username_unknown</code></td>
+<td>boolean</td>
+<td><code>true</code> when port49d <a href="#usernames-port49d-doesnt-know">doesn't know the username</a> the device sent. <code>session.username</code> is then left out, unless <a href="../config/port49d/#decision_log-show_unknown_usernames_until"><code>decision_log.show_unknown_usernames_until</code></a> is in force.</td>
 </tr>
 <tr>
 <td><code>session.replaced_ctx_id</code></td>
@@ -4966,16 +5027,34 @@ device. With it, you can replay a logged decision offline and check that it give
 <h2 id="packet_fields">packet_fields<a class="headerlink" href="#packet_fields" title="Permanent link">&para;</a></h2>
 <p>A record for a validated request carries <code>packet_fields</code>: the request's header fields as names, not numbers. These are <code>action</code> (authentication only), <code>authen_type</code>, <code>service</code>, <code>authen_method</code> (authorization and accounting only) and <code>priv_lvl</code>. A value outside the protocol's list is written <code>unknown_&lt;n&gt;</code>, where <code>&lt;n&gt;</code> is the header byte. A record for an unvalidated packet has no <code>packet_fields</code>; it has the <code>unvalidated</code> block, which holds only cleartext header fields.</p>
 <h2 id="what-the-log-never-holds">What the log never holds<a class="headerlink" href="#what-the-log-never-holds" title="Permanent link">&para;</a></h2>
-<p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves <code>session.username</code> empty and sets <code>session.username_redacted</code> to <code>true</code>.</p>
+<p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, only its hash. A token typed as a username is left out, and <code>session.username_redacted</code> is <code>true</code>.</p>
 <p><code>credential_sha256</code> is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has <code>credential_unrecognized: true</code> instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.</p>
 <p><strong>If you ran a build of <code>main</code> from before this change (December 2026):</strong> port49d wrote the hash of every password typed at a login or an <code>enable</code> to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.</p>
-<p><strong>A password typed at the username prompt does get into the log.</strong> port49d can't tell it from a username, so it writes it to <code>session.username</code>, in lower case and without a <code>DOMAIN\</code> prefix or an <code>@suffix</code>. If that happens:</p>
+<h3 id="usernames-port49d-doesnt-know">Usernames port49d doesn't know<a class="headerlink" href="#usernames-port49d-doesnt-know" title="Permanent link">&para;</a></h3>
+<p>People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out of the log, and the record has <code>session.username_unknown: true</code> instead. The time, the device, the source address and the reason are still there.</p>
+<p>port49d knows a username if:</p>
+<ul>
+<li>it is a <code>username:</code> in your policy</li>
+<li>it is in <a href="../config/port49d/"><code>decision_log.local_usernames</code></a>, or is <code>admin</code> or <code>root</code></li>
+<li>this port49d has let that person in, or a device has reported a session or a command of theirs, since port49d started</li>
+<li>port49 has a token or a session for that person on that device</li>
+</ul>
+<p>A person whose name comes from your directory can be missing from a refused login if they haven't used this port49d since it started. Ask them when and where they tried, and look for the record by time and device.</p>
+<p><strong>To see the names while you look for a fault</strong>, set <a href="../config/port49d/#decision_log-show_unknown_usernames_until"><code>decision_log.show_unknown_usernames_until</code></a> in <code>port49d.yaml</code> to a time at most 24 hours ahead, then send port49d SIGHUP (<code>systemctl reload port49d</code>). With Helm, set it under <code>config.port49d</code>; the pods restart. The records written until then have the name and <code>username_unknown: true</code>. Treat them as secret, because a name in them can be a password.</p>
+<h3 id="where-a-password-can-still-end-up">Where a password can still end up<a class="headerlink" href="#where-a-password-can-still-end-up" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A username in a command or session start record.</strong> port49d always logs it, so that you can see who typed the command. A device that lets people in without checking their name (<code>authen_method</code> is <code>none</code>, <code>line</code> or <code>enable</code>) accepts a password there too.</li>
+<li><strong>A command.</strong> If somebody types a password as a command, it is in <code>request</code> or <code>record</code>.</li>
+<li><strong>etcd's own log.</strong> The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.</li>
+<li><strong>The device's own log.</strong></li>
+<li><strong>Logs written before this change (December 2026)</strong>, under <code>session.username</code>.</li>
+</ul>
+<p>If that happens:</p>
 <ol>
 <li>Change the password everywhere it is used.</li>
-<li>Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.</li>
-<li>Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.</li>
+<li>Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because <code>session.username</code> is in lower case and has no <code>DOMAIN\</code> prefix and no <code>@suffix</code>. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.</li>
+<li>Until the password is changed, treat the record as a secret, also in every system your logs are sent to.</li>
 </ol>
-<p><strong>A password typed as a command can get into the log as well</strong>, in <code>request</code> or <code>record</code>. The device sends it as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it was typed.</p>
 
 
 

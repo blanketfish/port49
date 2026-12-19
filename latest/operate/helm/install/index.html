@@ -3985,6 +3985,13 @@ Helm values.</p>
 </div>
 </div>
 </div>
+<p>Name your devices' break-glass account, so that its logins are readable in the
+<a href="https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know">decision log</a>.
+Put this in a values file and add it to the install with <code>-f</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">port49d</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">decision_log</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">local_usernames</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">breakglass</span><span class="p p-Indicator">]}</span>
+</code></pre></div>
 <p>To check, run:</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>port-forward<span class="w"> </span>&lt;release&gt;-port49d-0<span class="w"> </span><span class="m">9049</span>:9049<span class="w"> </span><span class="p">&amp;</span>

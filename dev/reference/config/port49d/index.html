@@ -3167,6 +3167,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#decision_log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        decision_log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platforms" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3906,6 +3917,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#decision_log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        decision_log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platforms" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4391,6 +4413,28 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <td><a id="accounting-spool_path"></a><code>accounting.spool_path</code></td>
 <td>string</td>
 <td>Path of the accounting spool file. Default <code>/var/lib/port49/acct.jsonl</code>. It may not be the same file as <a href="./#broker-revocations_file"><code>broker.revocations_file</code></a>. Needs a restart.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision_log"><code>decision_log</code><a class="headerlink" href="#decision_log" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="decision_log-local_usernames"></a><code>decision_log.local_usernames</code></td>
+<td>list of string</td>
+<td>The accounts that exist on your devices themselves, such as your break-glass account. port49d leaves a username it doesn't know out of the decision log, because <a href="../../decision-log/#usernames-port49d-doesnt-know">it may be a password</a>; these names stay readable there. <code>admin</code> and <code>root</code> are always included. SIGHUP re-reads this key.</td>
+</tr>
+<tr>
+<td><a id="decision_log-show_unknown_usernames_until"></a><code>decision_log.show_unknown_usernames_until</code></td>
+<td>string</td>
+<td>For finding a fault: until this time port49d also logs the usernames it doesn't know. A password that somebody types as their username is then readable in the log. Write the time as <code>2026-12-20T14:00:00Z</code>, at most 24 hours ahead. Afterwards port49d leaves the names out again by itself. SIGHUP re-reads this key. Set it on each port49d.</td>
 </tr>
 </tbody>
 </table>
@@ -5518,6 +5562,10 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><code>accounting</code></td>
 <td>accounting is port49d's</td>
+</tr>
+<tr>
+<td><code>decision_log</code></td>
+<td>port49-broker never logs a username as it was typed</td>
 </tr>
 <tr>
 <td><code>limits</code></td>

@@ -4089,6 +4089,10 @@ needs its keytab at <code>/etc/port49/directory/svc-port49.keytab</code> (0600, 
 </div>
 </div>
 </div>
+<p>In <code>port49d.yaml</code>, name your devices' break-glass account, so that its logins are readable in the
+<a href="https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know">decision log</a>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">decision_log</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">local_usernames</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">breakglass</span><span class="p p-Indicator">]}</span>
+</code></pre></div>
 <p><code>store-roles</code> in step 5 reads both files first and refuses a missing etcd identity, naming the key.</p>
 <h2 id="5-apply-port49s-roles-to-etcd">5. Apply port49's roles to etcd<a class="headerlink" href="#5-apply-port49s-roles-to-etcd" title="Permanent link">&para;</a></h2>
 <p><code>store-roles</code> reads the two configs and prints the <code>etcdctl</code> commands that create port49's two roles and the

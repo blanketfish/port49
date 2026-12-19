@@ -3979,6 +3979,10 @@ volume (<code>broker-etc</code>, under <code>/etc/port49/</code>), the keytab mo
 </div>
 </div>
 </div>
+<p>In <code>config/port49d.yaml</code>, name your devices' break-glass account, so that its logins are readable in the
+<a href="https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know">decision log</a>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">decision_log</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">local_usernames</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">breakglass</span><span class="p p-Indicator">]}</span>
+</code></pre></div>
 <div class="admonition info">
 <p class="admonition-title">etcd's disk</p>
 <p>etcd needs sustained WAL fsync p99 under 10 ms. See
