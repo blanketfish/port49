@@ -9,6 +9,20 @@ platforms:
 
 With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always set the TLS server's `port` to match port49d's RFC 9887 listener ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell a). XR also needs a `platforms:` block in the port49 policy file: without it the login works and every command is then refused locally on the device ([QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md); [L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md)). Measured on XRd control plane 26.1.1, over TACACS+ on port 49 and over RFC 9887.
 
+!!! warning "Break-glass refused, on the console too? Stop port49d"
+    With the reference configuration, XR's console asks port49 as well. Your [break-glass](../../concepts/index.md#glossary)
+    account is refused there, as over SSH, while any port49d in the router's server list answers, even if its store is down.
+    The console then shows `port49: authentication failed` or `not authorized to start an EXEC shell`
+    ([how it was measured](#break-glass-while-port49d-answers); over SSH: [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md)).
+
+    1. If port49 works, log in over SSH as a port49 user ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell e).
+    2. If not, stop every port49d in the router's server list. Then log in with break-glass ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b). Until you
+       start port49d again, nobody can log in with a token on any device that uses it.
+
+    On etcd, port49d also stops listening by itself, about 5 seconds after the store stops answering, and break-glass then
+    logs in over SSH ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell d). If it is still refused after 15 seconds, stop port49d:
+    [in some cases it goes on answering](../../operate/stores.md#port49d-stays-open).
+
 ## Reference configuration
 
 Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) first, by hand, with a secret only you know.
@@ -53,9 +67,27 @@ tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
 - XR sends command authorization: one command port49 permitted ran and one it denied was refused, over TLS ([L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md), cell e; [L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell a).
 - The named-VRF form of the group (`vrf <MGMT_VRF>`, with the management interface and the SSH server moved into that VRF) passed cells a, b, d, e and f ([L88-cisco_xrd-named-vrf.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md)).
 - Over RFC 9887 XR dials 49 with no port, sends no server name, uses an RSA key, and sends its leaf and its intermediate, so no `intermediates_file` is needed. `single-connection` opens its connection when the configuration is committed. It refuses a server certificate naming only a DNS name (no alert, cause unproven), and refuses one naming another address, an expired one and one from a CA it was never given, the last three with `certificate_unknown` ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cells a, c, d, e, h).
-- After a refused handshake and then an ERROR reply, XR did not fall to its local method: the login was refused and break-glass failed (862 ms, the SSH session closed). Keep a console or a second path ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell i).
+- After a refused handshake and then an ERROR reply, the login was refused and break-glass failed (862 ms, the SSH session closed). Don't count on the console: over plain TCP it [refuses break-glass too](#break-glass-while-port49d-answers), and over TLS it wasn't tried ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell i).
 - With `single-connection` over TLS, XR notices port49d's idle close only on its next request, even 5 s later. That request is reset, XR resends it on a new connection, and it is answered about 0.35 s later. No command or logout record was lost or answered locally in 27 cycles ([L95-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md)).
 - The reference over TLS, applied unchanged over a lab enrolment: break-glass in 120 ms with port49d stopped and 470 ms with its listeners closed, and a token login through the second server after 26 s, the device's dead window as over plain TCP ([L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md)).
+
+### Break-glass while port49d answers {#break-glass-while-port49d-answers}
+
+Both columns are XRd 26.1.1 with the reference configuration, over plain TCP. The SSH results are in [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md). The console
+was measured on 2026-12-19, and its results note is not published yet.
+
+| port49d | Over SSH | On the console |
+|---|---|---|
+| Answers, store healthy | Refused ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell c) | Refused, in two runs |
+| Answers `ERROR` | Refused, in three tries ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell a) | Refused, in one run |
+| Stopped | Logged in ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b) | Logged in, in two runs |
+
+On an `ERROR`, the console did accept the local password. XR then asked port49 whether the account may open a session, and
+port49 refused. Over SSH it is very likely the same, because XR opened three connections to port49 in one try
+([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell a), but that has not been measured yet.
+
+Not measured on the console: anything over TLS, and a login after port49d has closed its own listeners. Over SSH,
+break-glass logs in then ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell d).
 
 ## Traps
 
@@ -73,9 +105,6 @@ tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
 
 !!! warning "Unmeasured: the default VRF name and one TLS option per line"
     The reference file says that XR reserves `default` as a VRF name and refuses `vrf default` under the group, reverting the whole commit, and that each TLS option after the port ends its line, so each is a line of its own for the same host. These come from the file's own comments; no results note shows the device saying either, and no device debug was captured. Follow the file, and read `show configuration failed` if a commit reverts.
-
-!!! warning "An ERROR from port49 locks out break-glass"
-    Over plain TCP with the reference configuration, an authentication ERROR from port49 is final. While port49 answered ERROR, break-glass was refused in all three tries: XR closed the SSH connection and did not try its local method. Once port49d was stopped, break-glass logged in ([L93](../../reference/lab-register.md#l93), closed: [the results note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md)). During a store outage, stop port49d to reach break-glass, or use the console.
 
 !!! warning "Unmeasured: commands in sessions already open"
     What XR does with a session that is already open when port49d stops, or closes its listeners, is unknown: the lab did not run it.

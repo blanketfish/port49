@@ -173,7 +173,9 @@ The person's answer does not carry these two fields. They see only that port49 c
     While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
     only break-glass accounts local on XR.
 
-Keep a console or second path for IOS XE and IOS XR, and test break-glass on each platform before you need it.
+Keep a console or second path for IOS XE. On IOS XR the console
+[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, so know
+how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 
 **Don't:**
 

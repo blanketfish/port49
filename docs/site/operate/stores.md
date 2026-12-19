@@ -166,7 +166,8 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
 !!! warning "Some devices refuse break-glass in the first seconds"
     Before port49d closes its listeners, it answers `ERROR`. IOS XE, IOS XR and Junos with `authentication-order tacplus` alone treat that as final and
     refuse the local account until the listener closes ([L93](../reference/lab-register.md#l93)). Keep a
-    console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+    console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store). On IOS XR the console
+    [refuses it too](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers): stop port49d instead.
 
 ??? info "When port49d stops asking the store"
     When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
@@ -184,6 +185,23 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
       `outcome="deadline_on_entry"` on `port49_store_calls_total`. The request's time ran out before this call
       began. It does not count toward stopping a kind, so a rising count alone does not mean the store is
       unhealthy.
+
+### When port49d stays open although a store has trouble {#port49d-stays-open}
+
+At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command requests keep
+failing for 15 seconds. In the cases below it goes on answering, so a device that refuses break-glass while port49d
+answers goes on refusing it. To use break-glass there, stop every port49d in that device's server list. Until you start
+them again, nobody can log in with a token on any device that uses them.
+
+| What is wrong | Why port49d stays open |
+|---|---|
+| etcd fails on and off | Each passing check starts the count again. |
+| etcd is full: it answers reads and refuses writes | The checks only read. Token logins are refused. Several of them failing in a row can still close the listeners for a few seconds. |
+| port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
+| The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
+| You use the memory store | It has no checks. |
+
+This table comes from port49d's code, not from a test.
 
 ## `port49d store-status`
 
