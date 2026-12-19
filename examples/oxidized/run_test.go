@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,6 +67,7 @@ type scenario struct {
 	sshBin    string // OXIDIZED_SSH, when set (the fake otherwise)
 	khPath    string // OXIDIZED_KNOWN_HOSTS, when set
 	tsv2      string // what the fake port49 writes from its second call on, when set
+	script    string // the script to run, when it is not the example's own
 	res       *sshResult
 }
 
@@ -187,7 +189,7 @@ exit 255
 	if write {
 		fakeWrite = "1"
 	}
-	cmd := exec.Command("bash", "port49-oxidized-run")
+	cmd := exec.Command("bash", firstNonEmpty(c.script, "port49-oxidized-run"))
 	cmd.Env = append(os.Environ(), "PORT49_BIN="+fake, "PORT49_BROKER=https://broker.example:8443",
 		"PORT49_BROKER_CA=/ca.pem", "PORT49_CERT=/w.pem", "PORT49_KEY=/w-key.pem", "OXIDIZED_NODES="+nodes,
 		"OXIDIZED_ROUTER_DB="+db, "OXIDIZED_REST="+srv.URL, "FAKE_TSV="+tsv, "FAKE_EXIT="+strconv.Itoa(exit),
@@ -264,6 +266,38 @@ func TestTheRunWritesRouterDBAndQueuesEachNode(t *testing.T) {
 	}
 	if strings.Contains(stderr, "TOKEN") {
 		t.Fatalf("a token on stderr: %s", stderr)
+	}
+}
+
+// README 5b: with its line added where it says, a device on a platform of one's
+// own is backed up. Without it the device is skipped.
+func TestTheReadmesLineBacksUpAPlatformOfOnesOwn(t *testing.T) {
+	const tsv = "mx1\t10.0.0.21\tjunos_trial\tsvc-oxidized\tTOKENMX1\t2026-10-08T03:00:00Z\n"
+	if code, stderr, calls, _ := run(t, tsv, 0, ""); code != 1 || len(calls) != 0 ||
+		!strings.Contains(stderr, "mx1: platform junos_trial has no Oxidized model in this script; skipped") {
+		t.Fatalf("without the line: exit %d calls %v stderr %s", code, calls, stderr)
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile("(?m)^```\n( +m\\[\"junos_trial\"\\] = .*\n)```$").FindSubmatch(readme)
+	script, err := os.ReadFile("port49-oxidized-run")
+	if err != nil || line == nil {
+		t.Fatalf("no line in the README, or no script: %v", err)
+	}
+	const after = "BEGIN { OFS = \"\\t\"\n"
+	if strings.Count(string(script), after) != 1 {
+		t.Fatal("the script has no single line that ends as the README says")
+	}
+	edited := filepath.Join(t.TempDir(), "port49-oxidized-run")
+	if err := os.WriteFile(edited, []byte(strings.Replace(string(script), after, after+string(line[1]), 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stderr, calls, db := runCase(t, scenario{tsv: tsv, script: edited})
+	raw, _ := os.ReadFile(db)
+	if code != 0 || string(raw) != "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\n" || strings.Join(calls, ",") != "GET /reload,PUT /node/next/mx1" {
+		t.Fatalf("with the line: exit %d router.db %q calls %v stderr %s", code, raw, calls, stderr)
 	}
 }
 

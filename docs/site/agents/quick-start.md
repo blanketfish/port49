@@ -62,7 +62,7 @@ The exit codes are in [Client commands](../reference/client-commands.md).
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed
   `no_log` task and show only `censored`. The lookup also raises the same message as a `[WARNING]` line
-  beside it: read the code there. On 2.19 and later, the task's error holds it.
+  beside it: read the code there. The warning can wrap over several lines; the code is at its end. On 2.19 and later, the task's error holds it.
 - **A second factor is `per_login_mfa_required`**, and the Python `MFARequired` message advises a person's
   `port49 ssh <device>`. **`port49 ssh` is a person's path (rule 1).
   An agent runs neither it nor `port49 token`.** It stops and asks a human

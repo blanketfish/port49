@@ -136,7 +136,18 @@ type AdapterChange struct {
 	Sha256              string // hex sha256 of New: what an acknowledge: entry names
 	Gated, Acknowledged bool
 	AcknowledgedBy      string
+	// Unused is whether the key moved only with platform_set, to a later set,
+	// on a platform no device in the inventory has (unusedMove).
+	Unused bool
 }
+
+// Asked reports whether the change fails the gate until an acknowledge: entry
+// names it.
+func (a AdapterChange) Asked() bool { return a.Gated && !a.Acknowledged && !a.Unused }
+
+// StartsRules reports whether the change has port49 send a platform its
+// command rules, which it did not before.
+func (a AdapterChange) StartsRules() bool { return a.Field == "command_projection" && a.Old == "null" }
 
 // reportedAdapterKeys are the only adapter keys an edit to is reported and
 // not gated: each changes what explain says, and nothing port49 decides or
@@ -156,7 +167,7 @@ func adapterKeyGated(key string) bool { return !slices.Contains(reportedAdapterK
 func (d Diff) UnacknowledgedAdapters() int {
 	n := 0
 	for _, a := range d.Adapters {
-		if a.Gated && !a.Acknowledged {
+		if a.Asked() {
 			n++
 		}
 	}
@@ -1401,13 +1412,14 @@ func (c *comparison) adapters() {
 		was := reflect.ValueOf(c.before.adapterSpec(name))
 		is := reflect.ValueOf(c.after.adapterSpec(name))
 		wasShown, isShown := shown(c.before, name), shown(c.after, name)
+		unused := c.unusedMove(name)
 		for i, key := range keys {
 			if reflect.DeepEqual(was.Field(i).Interface(), is.Field(i).Interface()) {
 				continue
 			}
 			a := AdapterChange{Platform: name, Field: key, Old: canonical(was.Field(i).Interface()),
 				New: canonical(is.Field(i).Interface()), OldShown: canonical(wasShown.Field(i).Interface()),
-				NewShown: canonical(isShown.Field(i).Interface()), Gated: adapterKeyGated(key)}
+				NewShown: canonical(isShown.Field(i).Interface()), Gated: adapterKeyGated(key), Unused: unused}
 			a.Sha256 = fmt.Sprintf("%x", sha256.Sum256([]byte(a.New)))
 			for _, ack := range c.after.acked {
 				// The digest binds the entry to this edit: one left in the file
@@ -1421,6 +1433,31 @@ func (c *comparison) adapters() {
 			c.d.Adapters = append(c.d.Adapters, a)
 		}
 	}
+}
+
+// unusedMove reports whether all that changes platform name is platform_set
+// moved to a later set, and no device has the platform (spec §12; #178). A new
+// installation starts on the newest set unasked, and this is no different: so
+// neither version may have a block for it, whose mix with the new set nobody
+// has seen, and both sets ship it. An inventory with no devices says nothing
+// of which platforms are in use, so there every platform counts as used.
+func (c *comparison) unusedMove(name string) bool {
+	if !platform.NewerSet(c.before.set, c.after.set) {
+		return false
+	}
+	for _, p := range []*Policy{c.before, c.after} {
+		if _, block := p.overrides[name]; block || len(p.env.Devices) == 0 {
+			return false
+		}
+		set, _ := p.builtinSet(p.set)
+		if _, shipped := set[name]; !shipped {
+			return false
+		}
+		if slices.ContainsFunc(p.env.Devices, func(d admission.Device) bool { return d.Platform == name }) {
+			return false
+		}
+	}
+	return true
 }
 
 // adapterSpec is the platform's effective adapter in this version as the diff

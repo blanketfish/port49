@@ -602,6 +602,26 @@ func RedactRule(rules []Redaction, words []string) ([]string, bool) {
 	return redactRule(commandWords, rules, words)
 }
 
+// HidingKeyword is the keyword of the first built-in pattern that makes
+// RedactRule hide something in words, `client-secret` for `set cli X`, or ""
+// where none does, the pattern names a position, or what is hidden is a
+// password in a URL, which needs no keyword. The word is the table's and
+// never one of words, so a message may print it.
+func HidingKeyword(platformName string, words []string) string {
+	if _, hidden := RedactRule(nil, words); hidden {
+		return ""
+	}
+	for _, r := range Redactions(platformName) {
+		if r.After == "" {
+			continue
+		}
+		if _, hidden := RedactRule([]Redaction{r}, words); hidden {
+			return r.After
+		}
+	}
+	return ""
+}
+
 func redactRule(m matcher, rules []Redaction, words []string) ([]string, bool) {
 	out, redacted := redactBy(m, rules, words)
 	if !redacted {

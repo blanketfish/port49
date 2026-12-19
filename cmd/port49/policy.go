@@ -571,6 +571,8 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "adapter: %s\n", change)
 		case a.Acknowledged:
 			fmt.Fprintf(stdout, "adapter (acknowledged: %s): %s\n", a.AcknowledgedBy, change)
+		case a.Unused:
+			fmt.Fprintf(stdout, "adapter (no device in the inventory has this platform): %s\n", change)
 		default:
 			fmt.Fprintf(stdout, "ADAPTER: %s: the key changes what port49 decides or what this gate reads, so the "+
 				"diff cannot vouch for it; add {platform: %s, field: %s, sha256: %s, reason: \"...\"} under acknowledge: "+
@@ -760,6 +762,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	for _, f := range d.ProjectionRefusals {
 		fmt.Fprintf(stdout, "REFUSED: %s: %s\n", f.Kind, f.Message)
 	}
+	printUnused(stdout, "", d, after)
 	fmt.Fprintf(stdout, "%d commands changed: %d widen, %d narrow; %d unacknowledged expansions past a deny; "+
 		"%d unacknowledged privilege raises; %d unacknowledged per_login_mfa weakenings; %d unacknowledged "+
 		"regex-constrained widenings; %d unacknowledged "+

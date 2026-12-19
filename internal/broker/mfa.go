@@ -394,6 +394,8 @@ type mfaVerdict struct {
 	reason decision.Reason
 	detail string
 	item   *api.PerLoginMFA
+	// err is the store error behind a store_unavailable, for the record's cause.
+	err error
 	// method and at are the proof that covered it; agent is the request's
 	// agent hash, the binding that proved ("" for a bearer). fresh is a proof
 	// made for the mint's own challenge, not one reused (Credential.MFAFresh).
@@ -438,7 +440,7 @@ func (b *Broker) judgeMFA(ctx context.Context, c caller, mf *mfaRequest, name st
 	// A store error is store_unavailable under the requirement, so its
 	// record names the requirement too (decision 45 ruling 19).
 	if mf.takeErr != nil {
-		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable}
+		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable, err: mf.takeErr}
 	}
 	// Only what is usable now covers: a proof for a method this broker no
 	// longer verifies is no proof.
@@ -446,7 +448,7 @@ func (b *Broker) judgeMFA(ctx context.Context, c caller, mf *mfaRequest, name st
 	narrowed.Accept = usable
 	method, at, reused, err := b.mfaCovers(ctx, c, mf.agentSHA256, narrowed, mf.proved, now)
 	if err != nil {
-		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable}
+		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable, err: err}
 	}
 	if method == "" && held != nil && proofMeets(narrowed, held.Method, false, held.At, now) &&
 		mf.agentSHA256 != "" && mf.agentSHA256 == held.AgentSHA256 {
@@ -461,7 +463,7 @@ func (b *Broker) judgeMFA(ctx context.Context, c caller, mf *mfaRequest, name st
 	}
 	ch, exp, err := b.requestChallenge(ctx, c, mf)
 	if err != nil {
-		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable}
+		return mfaVerdict{rec: rec, reason: decision.StoreUnavailable, err: err}
 	}
 	count("none", "required")
 	item := &api.PerLoginMFA{Device: name, Challenge: base64.RawURLEncoding.EncodeToString(ch),

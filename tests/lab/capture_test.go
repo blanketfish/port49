@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,9 +75,7 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 	pidPath := abs + ".pid"
 	os.Remove(pidPath)
 	os.Remove(abs)
-	script := fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n -s 0 -w %s %s",
-		shellQuote(pidPath), shellQuote(abs), shellQuote(filter))
-	cmd := exec.Command("sudo", "-n", "sh", "-c", script)
+	cmd := exec.Command("sudo", "-n", "sh", "-c", tcpdumpCommand(pidPath, abs, filter))
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	if err := cmd.Start(); err != nil {
@@ -126,11 +126,47 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 			return
 		}
 		t.Logf("capture %s: %d packets, %d of them between the device and port49d", abs, total, device)
+		select {
+		case <-done: // only then is errBuf whole
+			if n, said := droppedPackets(errBuf.String()); !said {
+				t.Logf("tcpdump did not say whether packets are missing from %s", abs)
+			} else if n == 0 {
+				t.Logf("tcpdump dropped no packets from %s", abs)
+			} else {
+				t.Logf("WARNING: %d packets are missing from %s: tcpdump was too slow for its buffer. The redactor refuses the file if a stream has a gap", n, abs)
+			}
+		default:
+		}
 		if device == 0 {
 			t.Logf("WARNING: the capture %s holds no TACACS packet to or from %s; tcpdump said: %s",
 				abs, labSubnet, errBuf.String())
 		}
 	}
+}
+
+// tcpdumpCommand is the shell line that captures filter into abs.
+//
+// In immediate mode libpcap keeps waiting packets in slots of one snaplen each,
+// and on `-i any` it doesn't shrink them to the MTU (pcap-linux.c, TPACKET_V2).
+// With `-s 0`, 262144 bytes, the default buffer of 2 MiB holds 8 packets, and a
+// burst can lose the rest. These sizes hold about 1000: no IP packet is longer
+// than 65535 bytes, the cooked header adds 20, and the buffer is 64 MiB. The
+// redactor refuses a packet that was cut short.
+func tcpdumpCommand(pidPath, abs, filter string) string {
+	return fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w %s %s",
+		shellQuote(pidPath), shellQuote(abs), shellQuote(filter))
+}
+
+var droppedByKernel = regexp.MustCompile(`(?m)^(\d+) packets? dropped by kernel`)
+
+// droppedPackets is how many packets tcpdump says it lost, and whether it said so.
+func droppedPackets(stderr string) (n int, said bool) {
+	m := droppedByKernel.FindStringSubmatch(stderr)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m[1])
+	return n, err == nil
 }
 
 // flushCapture makes tcpdump prove it has written everything the test produced,
