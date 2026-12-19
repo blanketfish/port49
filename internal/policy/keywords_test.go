@@ -239,7 +239,7 @@ func TestAnArgumentAllowWarningNeverPrintsASecret(t *testing.T) {
 			t.Errorf("a secret rule reached Unsent: %s", f.Message)
 		}
 		all = append(all, f.Message)
-		secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): role "r" has a rule`)
+		secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): port49 takes a rule of role "r" for one with a secret`)
 	}
 	if !secretRule || strings.Contains(strings.Join(all, "\n"), "HUNTER2") {
 		t.Fatalf("%s", strings.Join(all, "\n"))
