@@ -97,6 +97,10 @@ type Input struct {
 	// redaction hides: the reply is logged whole, so such a rule is never
 	// sent (spec §5.8).
 	Secret func(rule string) bool
+	// SecretKeyword is the word of port49's own list that makes Secret hold for
+	// a rule, or "" where no one word does. It never comes from the rule, so a
+	// message may print it.
+	SecretKeyword func(rule string) string
 	// Hidden is every value a redaction hides anywhere in the policy's rules:
 	// a refusal or an unsent allow's why that quotes a rule's words prints
 	// each redacted, since %q escapes a `"` or `\` in one past any writer's
@@ -354,9 +358,15 @@ func (g generator) dominates(permit, deny string) bool {
 func (g generator) render() (Result, error) {
 	for _, r := range g.in.Rules {
 		if g.in.Secret != nil && g.in.Secret(r.Rule) {
-			return Result{}, refuse(FailSecretRule, "role %q has a rule whose text carries a value redaction "+
-				"hides, and %s's session reply is its rules, logged whole (spec §5.8): write the rule without it",
-				r.Role, g.in.Platform)
+			because := ""
+			if g.in.SecretKeyword != nil {
+				if word := g.in.SecretKeyword(r.Rule); word != "" {
+					because = fmt.Sprintf(", because a word in it is %q or can be short for it", word)
+				}
+			}
+			return Result{}, refuse(FailSecretRule, "port49 takes a rule of role %q for one with a secret%s. %s gets its "+
+				"rules in the login reply, and port49 logs that reply, so it doesn't send the rule. Remove the rule, or "+
+				"write it without the secret", r.Role, because, g.in.Platform)
 		}
 	}
 	// A deny that meets a permit is one port49 needs the device to enforce,
