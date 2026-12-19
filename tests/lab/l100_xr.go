@@ -90,6 +90,8 @@ type l100Env struct {
 	conWantRec string
 	// uptimeRead: the NX-OS uptime line was read once, after the first boot (see l100UptimeOnce).
 	uptimeRead bool
+	// bootOK: the lab set and read back the NX-OS boot variable on this switch; bootNoted: the note says so once.
+	bootOK, bootNoted bool
 	// shownConsole is the console records some step has shown (by time and words); a console record in no step is said so.
 	shownConsole map[string]bool
 	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
@@ -479,6 +481,9 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 		v.uptimeRead = true
 		v.l100UptimeOnce(c, o)
 	}
+	if v.fam == "nxos" {
+		v.nxBoot(c, o)
+	}
 	return c, o
 }
 
@@ -738,20 +743,25 @@ type l100ConRec struct {
 func (v *l100Env) fromConsole(remAddr string) bool {
 	if v.fam == "nxos" {
 		host, _, _ := strings.Cut(tacacsAddr, ":")
-		return remAddr != host
+		// `vsh_cli_<address>` is NX-OS's name for a configuration change over SSH.
+		return remAddr != host && remAddr != "vsh_cli_"+host
 	}
 	return remAddr == "console"
 }
 
 // consoleRecs reads every record since off that names the router and came from the console, from the decision log itself:
 // the decisions apart from the accounting records, and the accounting records apart.
-func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
+func (v *l100Env) consoleRecs(off int64) (decisions, accounting, switchOwn []l100ConRec) {
 	for _, m := range v.l.recordsSince(off) {
 		sess, _ := m["session"].(map[string]any)
 		dev, _ := m["device"].(map[string]any)
+		if sess == nil || dev == nil || dev["name"] != v.node {
+			continue
+		}
 		rem, _ := sess["rem_addr"].(string)
 		port, _ := sess["port"].(string)
-		if sess == nil || dev == nil || !v.fromConsole(rem) || dev["name"] != v.node {
+		user, _ := sess["username"].(string)
+		if !v.fromConsole(rem) {
 			continue
 		}
 		ts, _ := m["ts"].(string)
@@ -760,6 +770,11 @@ func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
 		reason, _ := m["reason"].(string)
 		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason, RemAddr: rem, Port: port}
 		if ev == "account" {
+			if v.fam == "nxos" && rem == "" && user == "" {
+				// The switch's own message after a refused login (PAM): no user, no address. It is not the console's.
+				switchOwn = append(switchOwn, rec)
+				continue
+			}
 			accounting = append(accounting, rec)
 			continue
 		}
@@ -768,13 +783,13 @@ func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
 		}
 		decisions = append(decisions, rec)
 	}
-	return decisions, accounting
+	return decisions, accounting, switchOwn
 }
 
 // consoleRecordFacts compares every console record the cell caused with the ones its steps show. A record in no step is said
 // so, with its time: a console session that no step of the harness explains. Accounting records are counted apart.
 func (v *l100Env) consoleRecordFacts(o *l100Obs) {
-	decisions, accounting := v.consoleRecs(o.off)
+	decisions, accounting, _ := v.consoleRecs(o.off)
 	var extra []string
 	for _, r := range decisions {
 		if !v.shownConsole[r.Key] {

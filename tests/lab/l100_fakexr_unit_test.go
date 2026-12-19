@@ -44,6 +44,8 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
+	bootVar        string // NX-OS: the boot variable set with `boot nxos`; with none a reload leaves the switch at the loader
+	noImageLine    bool   // NX-OS: `show version` has no image file line
 	nxConsoleAddr  string // NX-OS: the rem_addr a console record carries
 	pager          bool   // NX-OS console sessions page their output until `terminal length 0`
 	wrongSendsExec bool   // on ERROR over SSH the router sends the exec request after a wrong password too
@@ -371,7 +373,19 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 		if r.reloaded && !r.noRestart {
 			up = "Kernel uptime is 0 day(s), 0 hour(s), 0 minute(s), 1 second(s)"
 		}
-		s.reply("Cisco Nexus Operating System (NX-OS) Software", up)
+		words := []string{"Cisco Nexus Operating System (NX-OS) Software"}
+		if !r.noImageLine {
+			words = append(words, "  NXOS image file is: bootflash:///nxos64-cs.10.6.2.F.bin")
+		}
+		s.reply(append(words, up)...)
+	case r.nx && t == "show boot":
+		if r.bootVar == "" {
+			s.reply("Current Boot Variables:", "NXOS variable = ")
+		} else {
+			s.reply("Current Boot Variables:", "NXOS variable = "+r.bootVar)
+		}
+	case r.nx && t == "dir bootflash:":
+		s.reply("  1234567  Dec 19 06:00:00 2026  nxos64-cs.10.6.2.F.bin")
 	case t == "show version":
 		s.reply("Cisco IOS XR Software, Version 26.1.1")
 	case r.nx && t == "configure terminal":
@@ -645,7 +659,7 @@ func fakeEnv(t *testing.T, sel string) (*l100Env, *fakeXR) {
 	v.guard = func() error { return nil }
 	v.deployRouter = func() bool {
 		r.mu.Lock()
-		r.running, r.last, r.pending = nil, nil, 0
+		r.running, r.last, r.pending, r.bootVar = nil, nil, 0, ""
 		r.mu.Unlock()
 		_ = os.WriteFile(r.logPath, nil, 0o600)
 		r.mu.Lock()
@@ -728,6 +742,9 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 		}
 		s.mode = "exec"
 		s.reply()
+	case strings.HasPrefix(t, "boot nxos "):
+		r.bootVar = strings.TrimPrefix(t, "boot nxos ")
+		s.reply()
 	case strings.Contains(t, "bogus"), r.refuseLine != "" && strings.Contains(t, r.refuseLine):
 		s.reply("% Invalid command at '^' marker.")
 	default:
@@ -752,6 +769,9 @@ func (r *fakeXR) reload() {
 	r.running = append([]string(nil), r.startup...)
 	r.reloaded = true
 	r.down = true
+	if r.bootVar == "" {
+		return // no boot variable: the switch stops at the boot loader and never comes back
+	}
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		r.mu.Lock()

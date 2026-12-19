@@ -423,6 +423,9 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 		return "port49d could not be stopped for the reload: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
 	}
 	o.Port49d = "stopped"
+	if !v.bootOK {
+		return "no reload was made: the lab could not prove the boot variable on this switch (see the preparation steps), and a switch without one stops at the boot loader: the claim stays \"saved\""
+	}
 	pc, err := v.open()
 	if err != nil {
 		return "no break-glass session with port49d stopped to type `reload` in: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
@@ -480,7 +483,7 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 		time.Sleep(l100ReloadPoll)
 	}
 	if nc == nil {
-		return downFact + "; no break-glass login worked within " + l100ReloadUp.String() + " of the reload: the claim stays \"saved\""
+		return downFact + "; no break-glass login worked within " + l100ReloadUp.String() + " of the reload" + v.nxSerialLook() + ": the claim stays \"saved\""
 	}
 	ver := v.say(nc, o, "after the reload: show version", l100Probe, 60*time.Second)
 	up2, ok := l100Uptime(ver.Said)
@@ -859,4 +862,79 @@ func l100CellsTag(fam, raw string) (string, error) {
 		names = append(names, n)
 	}
 	return "-cells-" + strings.Join(names, "-"), nil
+}
+
+var l100NXImageRE = regexp.MustCompile(`(?i)(?:NXOS|system) image file is:\s*(\S+)`)
+var l100NXBinRE = regexp.MustCompile(`\bnxos\S*\.bin\b`)
+
+// l100NXImageName is the NX-OS image's file name (without its directory) from `show version`, or from `dir bootflash:`.
+func l100NXImageName(text string) string {
+	if m := l100NXImageRE.FindStringSubmatch(text); m != nil {
+		p := strings.TrimRight(m[1], ",;")
+		return p[strings.LastIndexAny(p, "/:")+1:]
+	}
+	return l100NXBinRE.FindString(text)
+}
+
+// nxBoot is the lab's own preparation, made by break-glass before the paste: the vrnetlab image starts its first boot with no boot
+// variable, and a switch with none stops at the boot loader after a `reload`. It sets `boot nxos bootflash:/<image>`, reads
+// `show boot` back, and records the result. It is not part of the file under test and is not counted in its lines.
+func (v *l100Env) nxBoot(c *cliConn, o *l100Obs) {
+	v.bootOK = false
+	note := func(s string) {
+		o.Facts = append(o.Facts, "lab preparation: "+s)
+		if !v.bootNoted {
+			v.bootNoted = true
+			v.n.fact("Before every cell the lab sets `boot nxos bootflash:/<image>` itself, by break-glass, and reads `show boot` back: the vrnetlab image starts with no boot variable and stops at the boot loader after a `reload`. It is not part of the file under test and is not counted in its lines. " + s)
+		}
+	}
+	ver := v.say(c, o, "lab preparation: the image file", "show version", 60*time.Second)
+	name := l100NXImageName(ver.Said)
+	if name == "" {
+		dir := v.say(c, o, "lab preparation: the image file, from the flash", "dir bootflash:", 60*time.Second)
+		name = l100NXImageName(dir.Said)
+	}
+	if name == "" {
+		note("the image's file name could not be read from `show version` or `dir bootflash:`: no boot variable was set, and no reload is made")
+		return
+	}
+	path := "bootflash:/" + name
+	if !v.l100NXEnterConfig(c) {
+		note("no configuration mode to set the boot variable in: no reload is made")
+		return
+	}
+	v.say(c, o, "lab preparation: the boot variable", "boot nxos "+path, 60*time.Second)
+	v.xrEnd(c, o)
+	boot := v.say(c, o, "lab preparation: show boot", "show boot", 60*time.Second)
+	if !strings.Contains(boot.Said, name) {
+		note("`show boot` does not show " + name + " after `boot nxos`: no reload is made")
+		return
+	}
+	v.bootOK = true
+	note("`show boot` shows " + name)
+}
+
+// nxSerialLook is what the serial console shows when the switch did not come back: whether it stands at the boot loader, and
+// otherwise the shape of its last line.
+func (v *l100Env) nxSerialLook() string {
+	c, err := v.l.consoleCLI()
+	if err != nil {
+		return " (the serial console could not be opened: " + l100MaskPool(v.n.mask(v.x.say(err.Error()))) + ")"
+	}
+	defer c.Close()
+	time.Sleep(3 * time.Second)
+	text := l96Clean(c.transcript())
+	if strings.Contains(text, "loader >") {
+		return " (the serial console shows the switch at the boot loader, `loader >`)"
+	}
+	last := ""
+	for _, ln := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		if t := strings.TrimSpace(ln); t != "" {
+			last = t
+		}
+	}
+	if last == "" {
+		return " (the serial console showed nothing)"
+	}
+	return " (the serial console's last line: " + v.n.mask(l100Redact(last)) + ")"
 }

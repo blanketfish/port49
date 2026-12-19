@@ -4,7 +4,9 @@ package lab
 
 import (
 	"bufio"
+	"encoding/json"
 	"io"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -675,5 +677,100 @@ func TestL100NXConsoleRecordsAreFoundWhateverTheirRemAddr(t *testing.T) {
 				t.Errorf("no UNEXPLAINED: %s", f)
 			}
 		})
+	}
+}
+
+// What NX-OS sends over SSH is not the console's: `vsh_cli_<address>` for a configuration change and the harness's own address
+// for a session. The switch's own message after a refused login has no user and no address: it is counted apart, never as the
+// console's; a decision with an empty address still is.
+func TestL100NXAccountingOverSSHIsNotTheConsoles(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	write := func(event, rem, user string) {
+		rec := map[string]any{"ts": time.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00"), "event": event,
+			"device": map[string]any{"nas": r.node, "name": r.node}, "session": map[string]any{"username": user, "rem_addr": rem, "port": "x"}}
+		b, _ := json.Marshal(rec)
+		f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		_, _ = f.Write(append(b, '\n'))
+	}
+	off := v.l.mark()
+	write("account", "vsh_cli_172.100.100.1", "breakglass")
+	write("account", "172.100.100.1", "breakglass")
+	write("account", "", "")
+	write("account", "", "")
+	d, a, own := v.consoleRecs(off)
+	if len(d) != 0 || len(a) != 0 || len(own) != 2 {
+		t.Fatalf("an SSH-only cell: %d decisions, %d accounting, %d the switch's own", len(d), len(a), len(own))
+	}
+	if got := v.consoleRecordCount(off); !strings.Contains(got, "accounting records, not counted: 0") || !strings.Contains(got, "and 2 accounting records of the switch's own") {
+		t.Errorf("%s", got)
+	}
+	off = v.l.mark()
+	write("authorize_command", "", "breakglass") // a decision with an empty address is the console's
+	write("account", "ttyS0", "breakglass")
+	d, a, _ = v.consoleRecs(off)
+	if len(d) != 1 || len(a) != 1 {
+		t.Errorf("console records: %d decisions, %d accounting", len(d), len(a))
+	}
+}
+
+// The lab sets the boot variable before every cell and reads `show boot` back; the note says so once, and the file's lines are not
+// touched by it.
+func TestL100NXBootVariableIsSetAndReadBack(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	c, o := v.begin("X", true, true)
+	if c == nil {
+		t.Fatalf("%+v", o)
+	}
+	c.Close()
+	if !v.bootOK || r.bootVar != "bootflash:/nxos64-cs.10.6.2.F.bin" {
+		t.Fatalf("bootOK=%v bootVar=%q", v.bootOK, r.bootVar)
+	}
+	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "lab preparation: `show boot` shows nxos64-cs.10.6.2.F.bin") {
+		t.Errorf("%s", got)
+	}
+	if len(o.Lines) != 0 {
+		t.Errorf("the preparation was counted as lines of the file: %d", len(o.Lines))
+	}
+	out, _ := v.n.render()
+	if strings.Count(out, "the lab sets `boot nxos") != 1 {
+		t.Errorf("the note says it %d times", strings.Count(out, "the lab sets `boot nxos"))
+	}
+}
+
+// With no image line in `show version` the name is read from the flash; with neither, no boot variable is set and no reload is made.
+func TestL100NXBootNameFallsBackToTheFlashAndGivesUp(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.noImageLine = true
+	c, _ := v.begin("X", true, true)
+	if c != nil {
+		c.Close()
+	}
+	if !v.bootOK {
+		t.Error("the flash listing was not used")
+	}
+	if l100NXImageName("nothing useful here") != "" || l100NXImageName("NXOS image file is: bootflash:///nxos64-cs.10.4.2.F.bin") != "nxos64-cs.10.4.2.F.bin" {
+		t.Error("the image name is read wrongly")
+	}
+}
+
+// A switch whose boot variable was not proved is not reloaded; one that is reloaded and does not come back is looked at on its
+// serial console.
+func TestL100NXReloadNeedsTheBootVariableAndLooksAtTheConsoleWhenTheSwitchIsGone(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	o := &l100Obs{ID: "X", Port49d: "running"}
+	v.bootOK = false
+	if got := v.reloadCheck(o); !strings.Contains(got, "no reload was made") || r.reloaded {
+		t.Errorf("reloaded=%v %s", r.reloaded, got)
+	}
+	v.bootOK = true
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	r.bootVar = "" // the proof was wrong: the switch stops at the loader
+	got := v.reloadCheck(o)
+	if !strings.Contains(got, "no break-glass login worked within") || !strings.Contains(got, "serial console") {
+		t.Errorf("%s", got)
 	}
 }
