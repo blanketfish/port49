@@ -210,7 +210,9 @@ func TestL101RightsAndVerdict(t *testing.T) {
 }
 
 func TestL101RollbackAndInventory(t *testing.T) {
-	with, without := "class p49-remote {}", "class "+l101OldClass+" {}"
+	// The old class stays defined when the new ones are loaded, so both are in one file.
+	without := "class " + l101OldClass + " {}"
+	with := without + "\nclass p49-remote {}"
 	for want, shown := range map[int][]string{1: {without}, 2: {with, without}, 0: {with, "error: rollback file not found"}} {
 		if got := l101RollbackWithout(shown); got != want {
 			t.Errorf("%q: %d, want %d", shown, got, want)
