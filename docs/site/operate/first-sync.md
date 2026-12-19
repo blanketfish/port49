@@ -167,6 +167,11 @@ setting, and they show it the certificates they already have.
 Your policy's `key_groups` must match the devices, by address, site, role or name. port49d has no shared key for a device that none of them
 matches, so its logins fail.
 
+**Each name and each address may be there only once.** port49 tells devices apart by them, but NetBox allows the same name in two sites and
+the same address in two VRFs. With such a pair, the sync publishes nothing, and the log lists all of them with their IDs. Give each device
+its own name and address, or [keep the ones nobody logs in to out](../admin/inventory.md#duplicates). Two devices with the same name and no
+address, such as power strips, are only left out.
+
 ## 4. Start it
 
 === "systemd"
@@ -294,6 +299,11 @@ Compare the number with the one in NetBox. To see devices that were left out, an
 
 If it prints that a platform is unknown, port49 doesn't know the name that NetBox has for it, and logins there get no privilege level. Give the
 name port49's own in [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases), and restart the service.
+
+port49-inventory asks NetBox again every 10 minutes, so a new device can take that long to arrive. To get it at once, run
+`port49-inventory sync` as above. For every change to arrive at once, set up a webhook in NetBox, and
+[`webhook_listen`](../reference/config/port49-inventory.md#webhook_listen) and
+[`webhook_secret_ref`](../reference/config/port49-inventory.md#sync-webhook_secret_ref) here.
 
 ## 5. Moving from an inventory file {#moving-from-a-file}
 

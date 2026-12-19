@@ -5930,8 +5930,8 @@ security, and names who allowed an ID. `port49_inventory_devices_held` (gauge, n
 failed sync, which judged nothing, leaves `port49_inventory_sync_refused` as it was. A source whose fetch
 failed is read again 5 minutes after that fetch ended, or at its `interval` if that is shorter: both alerts wait 10
 minutes, so a short fault opens no ticket. The healthy sources keep to their own `interval`. After a refusal every
-source is read again as soon, since a device that one lost may be in another now; for a device name in two sources,
-those two. Each failing source is read again in a sync of its own, so that one that hangs doesn't use up the next one's time.
+source is read again as soon, since a device that one lost may be in another now; for a name or an address that
+more than one record has, their sources. Each failing source is read again in a sync of its own, so that one that hangs doesn't use up the next one's time.
 
 A source that answers 429, or 503 with `Retry-After`, is not read again before the time it asks for, at most one hour (#157). Another failure meanwhile does not end that time. Its
 `interval`, a webhook and the retry wait; `port49 inventory sync`, SIGHUP and a start read it. The first retry after the
@@ -6135,6 +6135,14 @@ A device whose name is not 1–253 bytes of printable ASCII without a space
 the sync, said and counted: it could not reach a record or a line safely, and the broker refuses
 to mint for such a name anyway. So is a device with no platform. A device with no address stays in
 the bundle, where no login can reach it, since port49d admits by source address.
+
+Two records with one name, or with one address, refuse the sync, whether they are in one source or in two (#199). The reason is one
+line with all of them, the ID and the site of each record, and what to do, cut after five names or addresses and three records of
+each. `duplicates` in the answer, and `--show-left-out`, have every record. Only where no record of a name has an address, and none is
+withheld for a field that the token can't see, are all of them left out, said and counted, and the sync goes on. With an address on one
+of them the name stays a duplicate: the bundle has no record ID, so if the address went from one record to the other between two
+syncs, the name would mean another device, and that looks like one device with a new address. One of such a pair is never
+published in place of both, since its site and role would be picked at random. Names that differ only in letter case are two names; on TLS both are refused (§13 decision 50).
 
 The service says both kinds as one line for each source and reason, with the count and up to three
 names: of the devices that are new since the line was last said, or else the first. It says a line

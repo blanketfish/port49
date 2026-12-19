@@ -167,7 +167,7 @@ a newly racked device cannot be admitted for up to one `interval`.
 
 If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
-because a device may have moved from one to another. If two sources have the same device name, it reads those two.
+because a device may have moved from one to another. If devices share a name or an address, it reads only their sources.
 With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
 a second list, with requests of its own.
 
@@ -307,7 +307,8 @@ and 3.x.
     - **A device without the tag is removed.** A working device you forgot to tag loses its logins, and the log doesn't
       name it. The steps below help you find it first.
     - **`filter.has_primary_ip: true` hides a loss.** A device that loses its primary IP is then removed by the filter.
-      The log doesn't name it, and the alert above doesn't fire.
+      The log doesn't name it, and the alert above doesn't fire. port49 also can't see then that a name is there
+      [twice](#duplicates).
 
 1. Tag the devices, set `filter.tags` and restart the service, with the limits as they are.
 2. If the sync is refused, its line in the log says how many devices the filter would remove, such as `removes 500 of
@@ -318,6 +319,28 @@ and 3.x.
    device.
 
 If the sync isn't refused in step 1, go straight to step 4.
+
+### Two devices with the same name or address {#duplicates}
+
+port49 tells devices apart by name and address, and who may log in depends on the name. If two devices share one, the sync
+publishes nothing, and every device stays as it was. NetBox allows both: the same name in two sites, and the same address
+in two VRFs. The log lists them all in one line:
+
+```text
+source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
+```
+
+A longer list is cut. `port49-inventory sync --show-left-out` on the service's host lists every one.
+
+- **Someone logs in to both:** rename one, or give it its own address. If your policy names the device you rename, change
+  it there too. If port49 serves that device already, the new name at the old address raises
+  [an alert](../reference/alerts.md#port49_inventory_address_moved).
+- **Nobody logs in to one of them:** keep it out with [`filter.tags`](#filter-devices). First tag every device that port49
+  should serve.
+- **It is one device in two sources:** take it out of one.
+
+Devices that share a name and all have no address don't stop the sync. They are left out, and listed with
+[the others](#left-out-devices). As soon as one gets an address, the sync stops until each has its own name.
 
 ### A NetBox or Nautobot source
 
@@ -367,7 +390,7 @@ holds for virtual machines:
 
 - A device without a usable name or platform is left out, and one without an address can't log in. The service's log
   [says how many there are](#left-out-devices), and `port49-inventory sync --show-left-out` lists them.
-- Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.
+- Two devices with the same name or the same address [stop the whole sync](#duplicates). Nothing changes until you fix it.
 
 To read only your network devices, tag them and set `filter.tags`. A device you forget to tag
 [loses its logins](#filter-devices).
