@@ -170,14 +170,28 @@ func mintWith(t *testing.T, brokerAddr, pkiDir, device, key, certFile, keyFile s
 		t.Fatal(err)
 	}
 	if len(out.Results) != 1 || out.Results[0].Login == "" {
-		// The status and the error code only: a mint answer carries tokens
-		// and is not printed.
+		// A mint answer carries tokens and is not printed: the status, the error code and, for each item, what it
+		// says of itself (verdict, reason, error, detail), which are the broker's own words and hold no credential.
 		var e api.Error
 		_ = json.Unmarshal(raw, &e)
-		t.Fatalf("mint: %d result(s); status %d, error %q; a mint answer carries tokens and is not printed",
-			len(out.Results), status, e.Error)
+		t.Fatalf("mint: %s", noLoginWords(status, e, out))
 	}
 	return out.Results[0].Login
+}
+
+// noLoginWords says why a mint gave no login: how many results, the status, the top-level error, and for each item
+// its device, verdict, reason, error and detail. Never an item's login or enable token, and never the raw answer.
+func noLoginWords(status int, e api.Error, out api.MintResponse) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d result(s); status %d", len(out.Results), status)
+	if e.Error != "" || e.Detail != "" {
+		fmt.Fprintf(&b, "; error %s %s", e.Error, e.Detail)
+	}
+	for i, it := range out.Results {
+		fmt.Fprintf(&b, "; item %d: device %s verdict %s reason %s error %s detail %s",
+			i, it.Device, it.Verdict, it.Reason, it.Error, it.Detail)
+	}
+	return b.String()
 }
 
 // postMint posts mintWith's request and returns the answer unread.
