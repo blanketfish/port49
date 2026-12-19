@@ -284,6 +284,24 @@ func Redacted(b []byte) bool {
 	return true
 }
 
+// Usernames are the lab's account names. A device that starts a login with no
+// user (IOS XE's console) sends the typed name in an authentication CONTINUE's
+// user_msg, a field the redactor treats as a credential. The verifier leaves a
+// value on this list out of its "credential carried" search, and only when it
+// answered a GETUSER reply, so the same name in an accounting user field is
+// not read as a leak. A name here must never also be a secret.
+var Usernames = []string{BreakglassUser, "l97-probe", "l88deny", "l53-control", "alice-otp", "port49-liveness-probe"}
+
+// IsUsername reports whether v is exactly one of Usernames.
+func IsUsername(v []byte) bool {
+	for _, u := range Usernames {
+		if string(v) == u {
+			return true
+		}
+	}
+	return false
+}
+
 // Contains reports which of secrets appear in b, as a sorted-by-input list.
 func Contains(b []byte, secrets []string) []string {
 	var hits []string

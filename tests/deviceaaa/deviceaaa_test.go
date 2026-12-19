@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 const labKey = "lab-only-key-0123456789"
@@ -381,6 +383,435 @@ func TestTheXRTLSReferenceKeepsTheRootOnItsOwnTrustpoint(t *testing.T) {
 	all := joined(t, "cisco_iosxr", "tls", ".cfg")
 	if !strings.Contains(all, "crypto ca trustpoint port49-root") {
 		t.Error("no separate root trustpoint (L73 authenticated the root apart from the intermediate)")
+	}
+}
+
+// The enable list ends at `group port49` (spec §5.6, L96): a local method after it lets a port49 user who knows
+// the device's enable secret reach privileged mode, without port49's checks, while port49d answers ERROR.
+func TestNoReferenceFallsBackOnEnable(t *testing.T) {
+	const want = "aaa authentication enable default group port49"
+	each(t, func(t *testing.T, name, transport, ext string) {
+		n := 0
+		for _, l := range commands(t, name, transport, ext) {
+			if l = strings.TrimSpace(l); strings.HasPrefix(l, "aaa authentication enable default") {
+				n++
+				if l != want {
+					t.Errorf("the enable list is %q, want %q", l, want)
+				}
+			}
+		}
+		if (name == "arista_eos" || name == "cisco_iosxe") && n != 1 {
+			t.Errorf("%d default enable lines, want 1", n)
+		}
+	})
+}
+
+// A reference file is what an operator pastes, so port49's own configuration check must find nothing in it.
+// The check reads a running configuration, which has no comments: the rendered commands are fed to it.
+func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
+	sets := platform.Sets()
+	set, ok := platform.Set(sets[len(sets)-1])
+	if !ok {
+		t.Fatal("no newest platform set")
+	}
+	checked := 0
+	each(t, func(t *testing.T, name, transport, ext string) {
+		d, ok := set[name]
+		if !ok {
+			t.Skipf("%s has no adapter in set %s", name, sets[len(sets)-1])
+		}
+		lines, err := Render(name, transport, labValues(), labKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "cisco_iosxe" {
+			// The file has the operator set the enable secret by hand, so it holds none. Until they do, the check says
+			// so, and that is the only thing it says.
+			_, findings, err := d.ReadConfig([]byte(strings.Join(lines, "\n") + "\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(findings) != 1 || !findings[0].Absent || findings[0].Text != "aaa authentication enable default group port49" {
+				t.Errorf("with no enable secret: want one finding, on the enable line: %+v", findings)
+			}
+			lines = append([]string{"enable secret 9 made-up"}, lines...)
+		}
+		cfg := []byte(strings.Join(lines, "\n") + "\n")
+		_, findings, err := d.ReadConfig(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range findings {
+			t.Errorf("line %d %q: %s", f.Line, f.Text, f.Says)
+		}
+		// The lines the adapter says a device must carry. A projected platform (Junos) gets its required lines
+		// from `port49 platform export --classes`, a file of its own, so its AAA reference is not held to them.
+		if !d.Projected() {
+			missing, err := platform.Missing(cfg, d.DeviceConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, l := range missing {
+				t.Errorf("the reference lacks the required line %q", l)
+			}
+		}
+		checked++
+	})
+	if checked < 4 {
+		t.Errorf("only %d reference files were checked", checked)
+	}
+}
+
+// What was measured over TLS is said in the TLS files: neither the order nor the steps were. The order itself is held by
+// TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder.
+func TestTheTLSFilesSayTheirOrderWasNotMeasured(t *testing.T) {
+	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
+		if !strings.Contains(flat(raw(t, name, "tls", ".cfg")), "This order was measured over plain TCP only") {
+			t.Errorf("%s: the TLS file doesn't say that its order was measured over plain TCP only", name)
+		}
+	}
+}
+
+// Getting a certificate means waiting for a CA, and on IOS XE a pause after `aaa new-model` leaves the console open. So the
+// certificate is a step before the paste, and the trustpoints it needs are the first lines, a paste of their own.
+func TestTheTLSFilesTakeTheCertificateFirst(t *testing.T) {
+	for name, step := range map[string]string{"arista_eos": "security pki certificate generate signing-request", "cisco_iosxe": "crypto pki enroll <CERT_ID>"} {
+		body := raw(t, name, "tls", ".cfg")
+		cert, paste := strings.Index(body, step), strings.Index(body, "doesn't use port49 yet:")
+		if cert < 0 || cert > paste {
+			t.Errorf("%s: the certificate isn't a step before the paste", name)
+		}
+	}
+	cmds := commands(t, "cisco_iosxe", "tls", ".cfg")
+	for i, c := range cmds[:slices.Index(cmds, "aaa new-model")] {
+		if !strings.HasPrefix(c, " ") && !strings.HasPrefix(c, "crypto pki trustpoint ") {
+			t.Errorf("line %d, %q, is in the first paste", i+1, c)
+		}
+	}
+	if n := strings.Count(joined(t, "cisco_iosxe", "tls", ".cfg")[:strings.Index(joined(t, "cisco_iosxe", "tls", ".cfg"), "aaa new-model")], "crypto pki trustpoint "); n != 2 {
+		t.Errorf("%d trustpoints in the first paste, want 2", n)
+	}
+}
+
+// The secret comes before any aaa line: with none, `enable` on the console asks for nothing until the enable line is in.
+func TestTheIOSXEFileSaysWhatToExpect(t *testing.T) {
+	const enable = "aaa authentication enable default group port49"
+	for _, transport := range []string{"tcp", "tls"} {
+		body := raw(t, "cisco_iosxe", transport, ".cfg")
+		secret, first := strings.Index(body, "\n!        enable secret ...\n"), strings.Index(body, "\naaa ")
+		if secret < 0 || first < 0 || secret > first {
+			t.Errorf("%s: the comment that sets an enable secret (a placeholder) must come before any aaa line", transport)
+		}
+		for _, c := range commands(t, "cisco_iosxe", transport, ".cfg") {
+			if strings.HasPrefix(strings.TrimSpace(c), "enable ") {
+				t.Errorf("%s: the file sets an enable secret itself", transport)
+			}
+		}
+		text, at := flat(body), -1
+		for _, step := range []string{"This doesn't remove port49 from the router", "Check that an enable secret is set", enable + " enable",
+			"no aaa authorization console", "Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`"} {
+			i := strings.Index(text, step)
+			if i <= at {
+				t.Errorf("%s: the back-out lacks %q, or has it out of order", transport, step)
+			}
+			at = max(at, i)
+		}
+		for _, w := range []string{"four times", "Keep pasting", "With `aaa new-model` on and no `aaa authentication enable` line",
+			"right after `aaa new-model` the console asks for nothing", "until `login authentication CONSOLE` is in"} {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s: the comments lack %q", transport, w)
+			}
+		}
+	}
+}
+
+// iosxeBackOut is every command of the IOS XE back-out, in the order L97 typed them: typed as printed they must work, so
+// `line con 0` and `exit` are part of it.
+var iosxeBackOut = []string{
+	"aaa authentication enable default group port49 enable",
+	"no aaa authorization console",
+	"line con 0",
+	" no authorization exec CONSOLE",
+	" no authorization commands 1 CONSOLE",
+	" no authorization commands 7 CONSOLE",
+	" no authorization commands 15 CONSOLE",
+	"exit",
+	"no aaa authorization commands 15 CONSOLE local",
+	"no aaa authorization commands 7 CONSOLE local",
+	"no aaa authorization commands 1 CONSOLE local",
+	"no aaa authorization exec CONSOLE local",
+}
+
+// The back-out an operator copies is complete and in the measured order, in both files and on the device page.
+func TestTheIOSXEBackOutIsWhatTheLabTyped(t *testing.T) {
+	commandLine := regexp.MustCompile(`^(aaa |no aaa |line con 0$| no authorization |exit$)`)
+	check := func(where, text, indent string) {
+		t.Helper()
+		_, text, ok := strings.Cut(text, "Then, in this order:")
+		if !ok {
+			t.Errorf("%s: no back-out", where)
+			return
+		}
+		text, _, _ = strings.Cut(text, "Keep `aaa authentication login CONSOLE local`")
+		var got []string
+		for _, l := range strings.Split(text, "\n") {
+			if c, ok := strings.CutPrefix(l, indent); ok && commandLine.MatchString(c) {
+				got = append(got, c)
+			}
+		}
+		if !slices.Equal(got, iosxeBackOut) {
+			t.Errorf("%s: the back-out is\n%s\nwant\n%s", where, strings.Join(got, "\n"), strings.Join(iosxeBackOut, "\n"))
+		}
+	}
+	for _, transport := range []string{"tcp", "tls"} {
+		check(transport, raw(t, "cisco_iosxe", transport, ".cfg"), "!        ")
+	}
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("cisco-ios-xe.md", string(page), "")
+}
+
+// The steps come before the first command: how to paste, who can save, and the way out of a paste that stopped halfway.
+func TestTheReferencesSayHowToPaste(t *testing.T) {
+	for _, p := range []struct{ name, device string }{{"cisco_iosxe", "router"}, {"arista_eos", "switch"}} {
+		for transport, wait := range map[string]string{"tcp": "1 minute", "tls": "2 minutes"} {
+			where, body := p.name+" "+transport, raw(t, p.name, transport, ".cfg")
+			steps, _, _ := strings.Cut(body, "\n"+commands(t, p.name, transport, ".cfg")[0]+"\n")
+			pasteSteps(t, where, flat(steps), "this "+p.device)
+			// Without it every line of the paste is refused: the file doesn't enter configuration mode itself.
+			mode := map[string]string{"cisco_iosxe": "`configure terminal`", "arista_eos": "Type `enable`, then `configure`"}[p.name]
+			if n := strings.Count(flat(steps), mode); n < 2 {
+				t.Errorf("%s: says %s %d times, want it before the paste and before the second one", where, mode, n)
+			}
+			if n := strings.Count(flat(steps), "wait "+wait); n != 2 {
+				t.Errorf("%s: says to wait %s %d times, want twice", where, wait, n)
+			}
+		}
+	}
+	for where, device := range map[string]string{
+		"deploy/device-aaa/README.md":             "the device",
+		"docs/site/admin/devices/cisco-ios-xe.md": "the router",
+		"docs/site/admin/devices/arista-eos.md":   "the switch",
+	} {
+		b, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(where)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, text, _ := strings.Cut(string(b), "## Paste the file\n")
+		text, _, _ = strings.Cut(text, "\n## ")
+		text = flat(text)
+		pasteSteps(t, where, text, device)
+		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
+			"over plain TCP only", "type `enable`, then `configure`", "type `configure terminal`"} {
+			if page := strings.TrimSuffix(filepath.Base(where), ".md"); page == "arista-eos" && strings.Contains(want, "terminal") || page == "cisco-ios-xe" && strings.Contains(want, "enable") {
+				continue // the other platform's
+			}
+			if !strings.Contains(strings.ToLower(text), strings.ToLower(want)) {
+				t.Errorf("%s lacks %q", where, want)
+			}
+		}
+	}
+}
+
+// pasteSteps checks the steps, in order. Stopping port49d takes port49 away from every other device too, so the text says it once,
+// for the two cases where no other device loses anything.
+func pasteSteps(t *testing.T, where, text, device string) {
+	t.Helper()
+	at := -1
+	for _, want := range []string{"Log in over SSH with break-glass", "without a pause", "look for refused lines", "port49: this session was not authenticated by port49", "% Invalid input", "probably a placeholder wasn't replaced", "in the inventory yet, add it on every port49d",
+		"as a port49 user, and save", "it refuses break-glass's commands", "with a port49 login that may configure it", "save with `write memory` in that session before you start port49d again"} {
+		i := strings.Index(text, want)
+		if i < 0 {
+			t.Errorf("%s lacks %q", where, want)
+		}
+	}
+	for _, want := range []string{"Take " + device + " out of the inventory on every port49d it uses", "Check that each port49d has loaded the change",
+		"again", "back in the inventory, ", "In two cases only, stop port49d on every server " + device + " uses",
+		"port49d can't reach its store", "is the only device in the inventory"} {
+		i := strings.Index(text[at+1:], want)
+		if i < 0 {
+			t.Errorf("%s lacks %q, or has it out of order", where, want)
+			continue
+		}
+		at += 1 + i
+	}
+	if n := strings.Count(text, "stop port49d on"); n != 1 {
+		t.Errorf("%s says to stop port49d %d times, want once", where, n)
+	}
+}
+
+// The way to take port49 off a router is the one that TestL98BackOut typed on both versions, in its order.
+func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
+	want := []string{
+		"no aaa authorization commands 15 default group port49 local",
+		"no aaa authorization config-commands",
+		"no aaa authorization commands 7 default group port49 local",
+		"no aaa authorization commands 1 default group port49 local",
+		"no privilege exec level 7 clear counters",
+		"no aaa accounting commands 15 default start-stop group port49",
+		"no aaa accounting commands 7 default start-stop group port49",
+		"no aaa accounting commands 1 default start-stop group port49",
+		"no aaa accounting exec default start-stop group port49",
+		"no aaa authentication enable default group port49",
+		"aaa authorization exec default local",
+		"aaa authentication login default local",
+		"no aaa authorization console",
+		"line con 0",
+		" no authorization commands 15 CONSOLE",
+		" no authorization commands 7 CONSOLE",
+		" no authorization commands 1 CONSOLE",
+		" no authorization exec CONSOLE",
+		" no login authentication CONSOLE",
+		"exit",
+		"no aaa authorization commands 15 CONSOLE local",
+		"no aaa authorization commands 7 CONSOLE local",
+		"no aaa authorization commands 1 CONSOLE local",
+		"no aaa authorization exec CONSOLE local",
+		"no aaa authentication login CONSOLE local",
+		"no aaa group server tacacs+ port49",
+		"no tacacs server port49-1",
+		"no tacacs server port49-2",
+	}
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, text, _ := strings.Cut(string(b), "## Take port49 off the router\n")
+	_, text, _ = strings.Cut(text, "```text\n")
+	text, _, ok := strings.Cut(text, "\n    ```")
+	var got []string
+	for _, l := range strings.Split(text, "\n") {
+		got = append(got, strings.TrimPrefix(l, "    "))
+	}
+	if !ok || !slices.Equal(got, want) {
+		t.Errorf("the page has\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Nothing else of the file stays but what the page names.
+	stays := map[string]bool{"aaa new-model": true, "privilege exec level 15 clear counters": true, "privilege exec level 1 clear": true}
+	for _, c := range commands(t, "cisco_iosxe", "tcp", ".cfg") {
+		if strings.HasPrefix(c, "privilege ") && !slices.Contains(want, "no "+c) && !stays[c] {
+			t.Errorf("the file's %q is neither taken off nor named as staying", c)
+		}
+	}
+}
+
+// The way to take port49 off a switch is the one L98 typed (cell A2b): the file's lines undone from the last to the first.
+func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
+	var want []string
+	for _, c := range commands(t, "arista_eos", "tcp", ".cfg") {
+		if !strings.HasPrefix(c, " ") {
+			c, _, _ = strings.Cut(c, " key ")
+			want = append([]string{"no " + c}, want...)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "arista-eos.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, text, _ := strings.Cut(string(b), "## Take port49 off the switch\n")
+	_, text, _ = strings.Cut(text, "```text\n")
+	text, _, _ = strings.Cut(text, "```")
+	var got []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			got = append(got, l)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the page has\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The two EOS console lines ship commented out (L97). With no enable password set, `enable` on the console asks for
+// nothing and gives full access to anyone who can log in there, so a file pasted as it stands must not carry them.
+// The commented-out lines stay in the file so an operator who has set the password can turn them on.
+func TestTheEOSConsoleLinesShipOff(t *testing.T) {
+	lines := []string{"aaa authentication login console local", "aaa authentication enable console local"}
+	for _, transport := range []string{"tcp", "tls"} {
+		t.Run(transport, func(t *testing.T) {
+			body := raw(t, "arista_eos", transport, ".cfg")
+			off := make([]int, len(lines))
+			for i, l := range lines {
+				off[i] = strings.Index(body, "\n! "+l+"\n")
+				if off[i] < 0 {
+					t.Errorf("%q is not in the file as a commented-out line", l)
+				}
+			}
+			// The login line comes first, then the enable line (L97: the login line alone does not open the console; the
+			// enable line does without the password), so a paste that stops after one line leaves it not open.
+			if off[0] >= 0 && off[1] >= 0 && off[0] > off[1] {
+				t.Error("the enable line comes before the login line")
+			}
+			for _, c := range commands(t, "arista_eos", transport, ".cfg") {
+				if strings.Contains(c, " console ") && strings.HasPrefix(strings.TrimSpace(c), "aaa authentication") {
+					t.Errorf("a console list ships active: %q", c)
+				}
+			}
+			rendered, err := Render("arista_eos", transport, labValues(), labKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range rendered {
+				if strings.Contains(c, "authentication enable console") || strings.Contains(c, "authentication login console") {
+					t.Errorf("a rendered file carries %q", c)
+				}
+			}
+			// The instruction to set the password comes first, and nothing in the file is a password.
+			set := strings.Index(strings.ToLower(body), "set the switch's own enable password")
+			if set < 0 || (off[0] >= 0 && set > off[0]) {
+				t.Error("the file does not say to set the switch's own enable password before the console lines")
+			}
+			for _, c := range commands(t, "arista_eos", transport, ".cfg") {
+				if strings.HasPrefix(strings.TrimSpace(c), "enable ") {
+					t.Errorf("the file carries an enable line: %q", c)
+				}
+			}
+		})
+	}
+}
+
+// The EOS console steps check the open case and say how to back out, and every file that says break-glass reaches level
+// 15 over SSH says it is while port49d is stopped (L96: with port49d up or answering ERROR there is no SSH session). The
+// steps come before the reasons.
+func flat(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\n!", " ")), " ")
+}
+
+func TestTheConsoleStepsCheckTheEnablePasswordAndSayWhenSSHWorks(t *testing.T) {
+	for _, transport := range []string{"tcp", "tls"} {
+		body := flat(raw(t, "arista_eos", transport, ".cfg"))
+		for _, want := range []string{"include ^enable password", "must ASK for a password", "refuse a wrong one",
+			"no aaa authentication login console local", "no aaa authentication enable console local",
+			"If the paste stops after the login line, the console is not open",
+			// Why the lines are there, and why they ship off.
+			"while port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them",
+			"They ship off because they need the switch's own enable password"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("arista_eos %s lacks %q", transport, want)
+			}
+		}
+		if strings.Contains(body, "login line is safe") {
+			t.Errorf("arista_eos %s calls the half-done paste safe: break-glass has no full control there", transport)
+		}
+		if strings.Index(body, "no aaa authentication enable console local") > strings.Index(body, "no aaa authentication login console local") {
+			t.Errorf("arista_eos %s: the enable line comes off first, the reverse of the paste", transport)
+		}
+		// The password is kept with the break-glass credentials, which a team shares: never "a value only you know".
+		if !strings.Contains(body, "keep it with the break-glass credentials") || strings.Contains(body, "enable password, by hand, with a value only you know") {
+			t.Errorf("arista_eos %s: the enable password's custody is wrong", transport)
+		}
+	}
+	body := flat(raw(t, "arista_eos", "tcp", ".cfg"))
+	// The earlier enable list, with no password set, has two cases: the console one needs nothing to happen during
+	// `enable`; only the SSH one needs port49d to lose its store while the prompt is up.
+	for _, want := range []string{"Over SSH it gets full control only while port49d is stopped (L96), or this switch is out of the inventory",
+		"If port49d can't reach its store, the console asks for a password and accepts an empty one",
+		"If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("arista_eos.cfg lacks %q", want)
+		}
 	}
 }
 
