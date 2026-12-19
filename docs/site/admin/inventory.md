@@ -324,7 +324,7 @@ If the sync isn't refused in step 1, go straight to step 4.
 
 port49 tells devices apart by name and address, and who may log in depends on the name. If two devices share one, the sync
 publishes nothing, and every device stays as it was. NetBox allows both: the same name in two sites, and the same address
-in two VRFs. The log lists them all in one line:
+in two VRFs. The log names them in one line:
 
 ```text
 source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
@@ -335,6 +335,9 @@ A longer list is cut. `port49-inventory sync --show-left-out` on the service's h
 - **Someone logs in to both:** rename one, or give it its own address. If your policy names the device you rename, change
   it there too. If port49 serves that device already, the new name at the old address raises
   [an alert](../reference/alerts.md#port49_inventory_address_moved).
+  For a device on TLS, look at its certificate first: it must have
+  [the device's name or address](../operate/tls.md#how-a-device-is-identified). If it has only the one you change, port49d
+  refuses the device until it has a new certificate.
 - **Nobody logs in to one of them:** keep it out with [`filter.tags`](#filter-devices). First tag every device that port49
   should serve.
 - **It is one device in two sources:** take it out of one.

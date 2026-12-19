@@ -134,7 +134,8 @@ func (k owned) text(withName, withSource bool) string {
 	case k.place >= 0:
 		parts = append(parts, fmt.Sprintf("#%d", k.place))
 	}
-	if site := k.d.Attributes["site"]; site != "" {
+	// Nothing has checked a withheld device's attributes, and one with a line break would write a line of its own into the log.
+	if site := k.d.Attributes["site"]; site != "" && bundle.TextOK(site) {
 		parts = append(parts, "site "+site)
 	}
 	if len(k.d.Addresses) == 0 && !k.out {

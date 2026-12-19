@@ -133,6 +133,22 @@ func TestANameHasAnAddressIfTheTokenMayNotSeeIt(t *testing.T) {
 	}
 }
 
+// Whoever may edit a site in the source can't write into the log with its name.
+func TestASiteNameCannotWriteALogLine(t *testing.T) {
+	rig := duplicateRig(t, record("leaf-x", "12", "dc1", "10.0.1.1"))
+	w := hiddenDevice("leaf-x", "10.0.0.77", "")
+	w.Device.SourceID = "99"
+	w.Device.Attributes = map[string]string{"site": "dc2\nport49-inventory: sync (api): published bundle 9\x1b[2J"}
+	rig.src.inv.Withheld = []admission.Withheld{w}
+	res := rig.sync(t)
+	if res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "leaf-x (ID 12, site dc1; ID 99)") {
+		t.Errorf("%s %q", res.Outcome, res.Reason)
+	}
+	if said := rig.out.String() + strings.Join(res.Duplicates, ""); strings.Contains(said, "published bundle 9") || strings.Contains(said, "\x1b") {
+		t.Errorf("%q", said)
+	}
+}
+
 // A served device that becomes one of such a pair is out of service: counted, named and bounded like any other.
 func TestAServedDeviceThatIsLeftOutForItsNameIsLost(t *testing.T) {
 	rig := duplicateRig(t, record("leaf-x", "12", "dc1", "10.0.1.1"))
