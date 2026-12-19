@@ -843,3 +843,22 @@ func TestL100NXSerialLook(t *testing.T) {
 		}
 	}
 }
+
+// The NX-OS note says what was measured about the console login: port49 is asked, with a record that has no address and port 3000;
+// it never says port49 does not see it.
+func TestL100NXNoteClaimsNothingAboutTheConsoleLogin(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	v.finish100nx()
+	out, _ := v.n.render()
+	if strings.Contains(out, "never sees a console login") || strings.Contains(out, "login list is local") {
+		t.Error("the note still says port49 never sees a console login")
+	}
+	if strings.Contains(out, "asks port49 about a console login") || strings.Contains(out, "never asks") {
+		t.Error("the note states a result about the console login")
+	}
+	for _, w := range []string{"sets no list of its own for the console", "is in the records of each console step"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %q", w)
+		}
+	}
+}

@@ -563,8 +563,9 @@ func (v *l100Env) nxF(dRaw []string) {
 
 // nxStop is a paste in order D that stopped after n lines, and what can be done at that place: a new break-glass login over SSH
 // and on the console with port49d up, stopped and answering ERROR (the lab's fault switch), a port49 user, and (at the login
-// list) whether a new break-glass SSH login gets a session while the pasting session goes on. The console's login list is local,
-// so port49 never sees that login; the record of the command typed there is what tells.
+// list) whether a new break-glass SSH login gets a session while the pasting session goes on. The file sets no list of its
+// own for the console, so whether port49 was asked about the login, and about the commands typed there, is in the records of the
+// console steps.
 func (v *l100Env) nxStop(id string, d []string, n int) {
 	c, o := v.begin(id, true, true)
 	if c == nil {
@@ -759,7 +760,7 @@ func (v *l100Env) finish100nx() {
 	v.noteCells()
 	defer v.checkNoSecrets()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
-	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`. The stops are after the login list, after `commands` and after `config-commands`; each is also measured with port49d answering ERROR, by the lab's fault switch. The NX-OS console's login list is local, so port49 never sees a console login: the record of the command typed there tells.")
+	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`. The stops are after the login list, after `commands` and after `config-commands`; each is also measured with port49d answering ERROR, by the lab's fault switch. The file sets no list of its own for the console. Whether port49 was asked about a console login, and about the commands typed there, is in the records of each console step.")
 	if v.orderFact != "" {
 		v.n.fact(v.orderFact + ".")
 	}
