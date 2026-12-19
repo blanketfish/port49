@@ -313,7 +313,7 @@ func Detect(v Version, override string) (Profile, bool, error) {
 	if !ok {
 		return Profile{}, false, fmt.Errorf("%s %s is newer than the releases port49 has been tested with (%s). To read "+
 			"it anyway, set profile: %s on this source in port49-inventory.yaml and restart port49-inventory. Until then "+
-			"the last good inventory stays in use", productName(v.Product), v.Text, measuredList(v.Product),
+			"the last good inventory, if there is one, stays in use", productName(v.Product), v.Text, measuredList(v.Product),
 			strings.Join(ProfilesOf(v.Product), " or "))
 	}
 	return profiles[auto], isMeasured(v), nil

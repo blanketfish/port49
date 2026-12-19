@@ -62,10 +62,10 @@ func TestAnUnmeasuredMajorIsRefusedUnlessAProfileIsNamed(t *testing.T) {
 	for v, want := range map[Version]string{
 		{"netbox", "5.0.0", 5, 0}: "NetBox 5.0.0 is newer than the releases port49 has been tested with (NetBox 4.7). To read it " +
 			"anyway, set profile: netbox_4 on this source in port49-inventory.yaml and restart port49-inventory. Until then " +
-			"the last good inventory stays in use",
+			"the last good inventory, if there is one, stays in use",
 		{"nautobot", "4.0.0", 4, 0}: "Nautobot 4.0.0 is newer than the releases port49 has been tested with (Nautobot 2.4, " +
 			"Nautobot 3.2). To read it anyway, set profile: nautobot_2 on this source in port49-inventory.yaml and restart " +
-			"port49-inventory. Until then the last good inventory stays in use",
+			"port49-inventory. Until then the last good inventory, if there is one, stays in use",
 	} {
 		if _, _, err := Detect(v, ""); err == nil || err.Error() != want {
 			t.Errorf("%s: %v", v.Text, err)
