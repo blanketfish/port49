@@ -24,7 +24,7 @@ account by hand (with a password only you know: no file here holds one), and pas
 | `<SOURCE_INTERFACE>` | EOS, IOS XE, NX-OS and XR: the interface TACACS+ is sourced from. |
 | `<SOURCE_ADDRESS>` | Junos and SR Linux: the source address. |
 | `<MGMT_VRF>` | The management VRF or routing instance (`management`, `mgmt_junos`, `Mgmt-intf`...). |
-| `<BREAKGLASS_USER>` | The local account that works when port49 does not. |
+| `<BREAKGLASS_USER>` | The local account that works when port49 does not. Put the same name in `decision_log.local_usernames` in `port49d.yaml`, or port49's log leaves it out. |
 | `<TLS_PORT>` | port49d's RFC 9887 listener port. Always set it: the defaults differ (below). |
 | `<SERVER_NAME>` | This device's own name (hostname or FQDN), which its certificate carries. Not port49's hostname. |
 | `<CERT_ID>` | The device certificate's trustpoint or certificate id. |
