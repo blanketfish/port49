@@ -9,11 +9,13 @@ import (
 // The places session records what the fields and limits sessions left open:
 //   - NetBox's regions and site groups (#154), which the connector can't read yet: how deep one request
 //     goes, what a token without them gets, and what a read shows after one is renamed or deleted;
-//   - one virtual machine by its id over GraphQL, on every release. The connector already asks for it,
-//     and reads the whole list again where there is no answer.
+//   - one virtual machine by its id over GraphQL, on every release, and what REST counts for virtual machines with a token that may
+//     not see everything. To tell a hidden field from an empty one, the connector compares the two.
 //
 // Regions and site groups are three deep: emea > netherlands > amsterdam, and production > edge > edge-small. A site sits in each
 // region and its group, and dc1, from the fields session, in neither. So leaf-01 and fw-01 are in no region.
+// A second region and a second group have the innermost one's slug under another parent: a release that takes them can't tell a policy's
+// `region: amsterdam` which one it means.
 
 // nest is region's or site group's fields with its parents, one more than there are.
 const nest = `{ id name slug parent { id slug parent { id slug parent { id slug } } } }`
@@ -46,6 +48,18 @@ func placesSeed(kind string, base []step) []step {
 			step{fmt.Sprintf("place_vm_%d", n), "POST", "/api/virtualization/virtual-machines/",
 				map[string]any{"name": "fw-" + regionNames[i], "status": "active", "site": at}})
 	}
+	out = append(out,
+		step{"region_other", "POST", "/api/dcim/regions/", map[string]any{"name": "apac", "slug": "apac"}},
+		step{"group_other", "POST", "/api/dcim/site-groups/", map[string]any{"name": "test", "slug": "test"}},
+		step{"twin_region", "POST", "/api/dcim/regions/", map[string]any{"name": "Amsterdam in apac", "slug": "amsterdam", "parent": "@region_other.id"}},
+		step{"twin_group", "POST", "/api/dcim/site-groups/", map[string]any{"name": "Edge small in test", "slug": "edge-small", "parent": "@group_other.id"}},
+		step{"twin_place", "POST", "/api/dcim/sites/", map[string]any{"name": "site-twin", "slug": "site-twin",
+			"region": "@twin_region.id", "group": "@twin_group.id"}},
+		step{"twin_device", "POST", "/api/dcim/devices/", map[string]any{"name": "leaf-twin", "device_type": "@device_type.id",
+			"role": "@role.id", "platform": "@platform.id", "status": "active", "site": "@twin_place.id"}},
+		// In a region and in no group, so that the two are seen apart.
+		step{"place_region_only", "POST", "/api/dcim/sites/", map[string]any{"name": "site-region-only", "slug": "site-region-only",
+			"region": "@region_2.id"}})
 	// From 4.2 on a cluster can belong to a region and have no site. 3.7 ignores the scope, so its cluster belongs nowhere.
 	return append(out,
 		step{"cluster_region", "POST", "/api/virtualization/clusters/", map[string]any{"name": "cluster-emea", "type": "@cluster_type.id",
@@ -53,6 +67,10 @@ func placesSeed(kind string, base []step) []step {
 		step{"cluster_region_vm", "POST", "/api/virtualization/virtual-machines/",
 			map[string]any{"name": "fw-cluster-emea", "status": "active", "cluster": "@cluster_region.id"}})
 }
+
+// refusalIsAnAnswer are the steps that a release may well refuse, with nothing to look at.
+var refusalIsAnAnswer = map[string]bool{"twin_region": true, "twin_group": true, "delete_outer_region": true, "delete_outer_group": true,
+	"delete_outer_region_again": true}
 
 // placesQueries are the lists over GraphQL. The virtual machines, whose query is the fields session's, come first.
 func placesQueries(kind string) []read {
@@ -74,6 +92,19 @@ func placesQueries(kind string) []read {
 		read{name: "site_groups", query: `{ site_group_list(pagination: {offset: 0, limit: 50}) { id name slug parent { id slug } } }`})
 }
 
+// scopeQueries ask NetBox for the region of a cluster that belongs to one. 3.7 has no such thing, so a refusal is an answer too, and
+// the query is then not asked again.
+func scopeQueries(kind string) []read {
+	if kind != "netbox" {
+		return nil
+	}
+	const scope = `scope { __typename ... on RegionType { id slug } ... on SiteGroupType { id slug } ... on SiteType { id slug } }`
+	return []read{
+		{name: "clusters_scope", query: `{ cluster_list { id name ` + scope + ` } }`},
+		{name: "virtual_machines_scope", query: `{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name cluster { id name ` + scope + ` } } }`},
+	}
+}
+
 // placesLists are the REST lists that name a region or a site group, or a site that has them.
 func placesLists() []read {
 	return []read{
@@ -93,6 +124,11 @@ func placesPaths(kind string) []read {
 		{name: "rest_vm_by_id", path: vm + "@vm.id/"},
 		{name: "rest_vm_gone_by_id", path: vm + goneID(kind, 0) + "/"},
 		{name: "rest_vm_filtered_by_id", path: vm + "?id=@vm.id&limit=50"},
+		{name: "rest_two_vms", path: vm + "?id=@vm.id&id=@vm_bare.id&limit=50"},
+		{name: "rest_one_vm_gone", path: vm + "?id=@vm.id&id=" + goneID(kind, 0) + "&limit=50"},
+	}
+	for _, path := range vmCounts(kind) {
+		one = append(one, read{name: countRead + path, path: path})
 	}
 	if kind != "netbox" {
 		return one
@@ -103,21 +139,39 @@ func placesPaths(kind string) []read {
 		read{name: "rest_region_by_id", path: "/api/dcim/regions/@region_3.id/"},
 		read{name: "rest_region_gone_by_id", path: "/api/dcim/regions/" + goneID(kind, 0) + "/"},
 		read{name: "rest_site_group_by_id", path: "/api/dcim/site-groups/@group_3.id/"})
-	count := func(path string) { out = append(out, read{name: countRead + path, path: path}) }
-	for _, list := range []struct{ path, group string }{{"/api/dcim/sites/", "group"}, {"/api/dcim/devices/", "site_group"}, {vm, "site_group"}} {
-		p := list.path + "?limit=1&"
-		for _, region := range append([]string{"no-such-region"}, regionNames...) {
-			count(p + "region=" + region)
-		}
-		for _, group := range append([]string{"no-such-group"}, groupNames...) {
-			count(p + list.group + "=" + group)
-		}
-		for _, f := range []string{"region_id=null", "region=null", "region_id=@region_1.id", list.group + "_id=null", list.group + "=null",
-			list.group + "_id=@group_1.id", "region_id=null&" + list.group + "_id=null"} {
-			count(p + f)
+	for _, list := range placesCounted() {
+		for _, f := range []string{"region_id=null", list.group + "_id=null", "region=emea"} {
+			path := list.path + "?limit=1&" + f
+			out = append(out, read{name: countRead + path, path: path})
 		}
 	}
 	return out
+}
+
+// counted is a REST list, and its filter for a site group.
+type counted struct{ path, group string }
+
+func placesCounted() []counted {
+	return []counted{{"/api/dcim/sites/", "group"}, {"/api/dcim/devices/", "site_group"}, {"/api/virtualization/virtual-machines/", "site_group"}}
+}
+
+// placesCounts are asked once, as the superuser: which filters a release takes doesn't depend on the token. A count for a region shows
+// whether it includes the regions inside it, and the one for amsterdam, which is there twice, whether it means both.
+func placesCounts() (paths []string) {
+	for _, list := range placesCounted() {
+		p := list.path + "?limit=1&"
+		for _, region := range append([]string{"no-such-region"}, regionNames...) {
+			paths = append(paths, p+"region="+region)
+		}
+		for _, group := range append([]string{"no-such-group"}, groupNames...) {
+			paths = append(paths, p+list.group+"="+group)
+		}
+		for _, f := range []string{"region_id=null", "region=null", "region_id=@region_1.id", list.group + "_id=null", list.group + "=null",
+			list.group + "_id=@group_1.id", "region_id=null&" + list.group + "_id=null"} {
+			paths = append(paths, p+f)
+		}
+	}
+	return paths
 }
 
 // placesPermissions are the object types the view-only user may view.
@@ -162,22 +216,32 @@ func placesLimits(kind string) []limit {
 		return out
 	}
 	return append(out, without("dcim.region", "dcim.sitegroup"),
+		// The one between the two is hidden: its children are there, and the way up from them isn't.
+		to("dcim.region", "amsterdam and emea", map[string]any{"name__in": []any{"amsterdam", "emea"}}),
+		to("dcim.sitegroup", "edge-small and production", map[string]any{"name__in": []any{"edge-small", "production"}}),
 		named("dcim.region", "amsterdam"), named("dcim.region", "netherlands"), named("dcim.region", "emea"), to("dcim.region", "nothing", noSuch),
 		named("dcim.sitegroup", "edge-small"), to("dcim.sitegroup", "nothing", noSuch),
 		named("dcim.site", "site-amsterdam"))
 }
 
 // placesChanges rename and delete regions and site groups that sites are in. Deleting the innermost one shows what its site has
-// then, and deleting the outermost one what happens to the one inside it and to that one's site.
+// then, and deleting the outermost one what happens to the one inside it and to that one's site. A cluster with a virtual machine
+// belongs to emea, which may keep a release from deleting it. So it is tried with the cluster and, after that, without: the second
+// try gets 404 if the first one worked.
 func placesChanges() []step {
-	var out []step
-	for _, c := range []struct{ step, path string }{{"region", "/api/dcim/regions/"}, {"group", "/api/dcim/site-groups/"}} {
-		out = append(out,
-			step{"rename_" + c.step, "PATCH", c.path + "@" + c.step + "_3.id/", map[string]any{"name": "renamed", "slug": "renamed"}},
-			step{"delete_inner_" + c.step, "DELETE", c.path + "@" + c.step + "_3.id/", nil},
-			step{"delete_outer_" + c.step, "DELETE", c.path + "@" + c.step + "_1.id/", nil})
+	const regions, groups = "/api/dcim/regions/", "/api/dcim/site-groups/"
+	renamed := map[string]any{"name": "renamed", "slug": "renamed"}
+	return []step{
+		{"rename_region", "PATCH", regions + "@region_3.id/", renamed},
+		{"delete_inner_region", "DELETE", regions + "@region_3.id/", nil},
+		{"delete_outer_region", "DELETE", regions + "@region_1.id/", nil},
+		{"delete_cluster_vm", "DELETE", "/api/virtualization/virtual-machines/@cluster_region_vm.id/", nil},
+		{"delete_cluster", "DELETE", "/api/virtualization/clusters/@cluster_region.id/", nil},
+		{"delete_outer_region_again", "DELETE", regions + "@region_1.id/", nil},
+		{"rename_group", "PATCH", groups + "@group_3.id/", renamed},
+		{"delete_inner_group", "DELETE", groups + "@group_3.id/", nil},
+		{"delete_outer_group", "DELETE", groups + "@group_1.id/", nil},
 	}
-	return out
 }
 
 // placeChange is a change and what every list answers the superuser after it.
@@ -186,7 +250,7 @@ type placeChange struct {
 	Reads  []exchange `json:"reads"`
 }
 
-// places runs the session and writes seed.json, graphql.json, places.json and, on NetBox, changes.json.
+// places runs the session and writes seed.json, graphql.json, places.json and, on NetBox, counts.json and changes.json.
 func (r *recorder) places(gqlPath string) (problems []string) {
 	kind := r.fieldsProduct()
 	seedOf := map[string]bool{}
@@ -207,7 +271,7 @@ func (r *recorder) places(gqlPath string) (problems []string) {
 		x := call(s)
 		r.remember(x)
 		seeded = append(seeded, x)
-		if !seedOf[s.step] && x.Status/100 != 2 {
+		if !seedOf[s.step] && x.Status/100 != 2 && !refusalIsAnAnswer[s.step] {
 			problems = append(problems, fmt.Sprintf("%s was refused (%d); the answer is in seed.json", s.step, x.Status))
 		}
 	}
@@ -221,7 +285,7 @@ func (r *recorder) places(gqlPath string) (problems []string) {
 	admin := r.scheme + " " + r.token
 	var tries []exchange
 	var lists []read
-	ask := func(rd read) (string, bool) {
+	ask := func(rd read) (query string, taken bool) {
 		answers := r.ask(gqlPath, rd, admin)
 		tries = append(tries, answers...)
 		last := answers[len(answers)-1]
@@ -238,6 +302,11 @@ func (r *recorder) places(gqlPath string) (problems []string) {
 		}
 		lists = append(lists, read{name: rd.name, query: query})
 	}
+	for _, rd := range scopeQueries(kind) {
+		if query, ok := ask(rd); ok && query == rd.query {
+			lists = append(lists, rd)
+		}
+	}
 	reads := slices.Clone(lists)
 	if len(lists) > 0 && lists[0].name == "virtual_machines" {
 		there := byID(kind, "vm_by_id", "virtual_machine", vm, lists[0].query)
@@ -250,6 +319,14 @@ func (r *recorder) places(gqlPath string) (problems []string) {
 		reads = append(reads, there, gone)
 	}
 	r.write("graphql.json", tries)
+
+	if kind == "netbox" {
+		var counts []exchange
+		for _, path := range placesCounts() {
+			counts = append(counts, r.call(countRead+path, "GET", path, nil))
+		}
+		r.write("counts.json", counts)
+	}
 
 	recorded, more := r.limited(gqlPath, append(reads, placesPaths(kind)...), placesPermissions(kind), placesLimits(kind))
 	r.write("places.json", recorded)
@@ -269,7 +346,7 @@ func (r *recorder) places(gqlPath string) (problems []string) {
 	var changes []placeChange
 	for _, s := range placesChanges() {
 		x := call(s)
-		if x.Status/100 != 2 {
+		if x.Status/100 != 2 && !refusalIsAnAnswer[s.step] {
 			problems = append(problems, fmt.Sprintf("%s was refused (%d); the answer is in changes.json", s.step, x.Status))
 		}
 		changes = append(changes, readAll(x))

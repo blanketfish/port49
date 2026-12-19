@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,7 +43,7 @@ func TestThePlacesSessionNamesWhatItMade(t *testing.T) {
 			made[s.step] = true
 		}
 		names := map[string]bool{}
-		for _, rd := range append(placesQueries(kind), placesPaths(kind)...) {
+		for _, rd := range slices.Concat(placesQueries(kind), scopeQueries(kind), placesPaths(kind)) {
 			check(rd.path, rd.path)
 			if names[rd.name] {
 				t.Errorf("%s: two reads are called %s", kind, rd.name)
@@ -63,7 +65,13 @@ func TestThePlacesSessionNamesWhatItMade(t *testing.T) {
 		if kind != "netbox" {
 			continue
 		}
+		for _, path := range placesCounts() {
+			check(path, path)
+		}
 		for _, s := range placesChanges() {
+			if s.step == "delete_outer_region_again" {
+				continue
+			}
 			check(s.step, s.path)
 			if s.method == "DELETE" {
 				delete(made, ref.FindStringSubmatch(s.path)[1])
@@ -121,7 +129,7 @@ func TestAPlacesSessionRecordsEverything(t *testing.T) {
 			files, _ := filepath.Glob(filepath.Join(r.out, "*.json"))
 			want := []string{"graphql.json", "places.json", "seed.json"}
 			if kind == "netbox" {
-				want = []string{"changes.json", "graphql.json", "places.json", "seed.json"}
+				want = []string{"changes.json", "counts.json", "graphql.json", "places.json", "seed.json"}
 			}
 			var got []string
 			for _, f := range files {
@@ -145,7 +153,7 @@ func TestAPlacesSessionRecordsEverything(t *testing.T) {
 			if want := len(placesLimits(kind)) + 3; len(recorded.Cases) != want {
 				t.Errorf("%d cases, want %d", len(recorded.Cases), want)
 			}
-			reads := len(placesQueries(kind)) + 2 + len(placesPaths(kind))
+			reads := len(placesQueries(kind)) + len(scopeQueries(kind)) + 2 + len(placesPaths(kind))
 			for _, c := range recorded.Cases {
 				if len(c.Answers) != reads {
 					t.Errorf("%s: %d answers, want %d", c.Case, len(c.Answers), reads)
@@ -183,7 +191,7 @@ func TestAPlacesSessionRecordsEverything(t *testing.T) {
 				t.Fatalf("%d changes, want %d", len(changes), len(placesChanges()))
 			}
 			for _, c := range changes {
-				if want := len(placesQueries(kind)) + len(placesLists()); len(c.Reads) != want {
+				if want := len(placesQueries(kind)) + len(scopeQueries(kind)) + len(placesLists()); len(c.Reads) != want {
 					t.Errorf("%s: %d reads after it, want %d", c.Change.Step, len(c.Reads), want)
 				}
 			}
@@ -210,7 +218,7 @@ func (f refuses) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 func TestAPlacesSessionSaysWhatWasRefused(t *testing.T) {
 	for what, c := range map[string]struct{ path, want string }{
 		"a region":          {`POST /api/dcim/regions/`, "region_2 was refused (400)"},
-		"a delete":          {`DELETE /api/dcim/site-groups/`, "delete_outer_group was refused (400)"},
+		"a delete":          {`DELETE /api/dcim/site-groups/`, "delete_inner_group was refused (400)"},
 		"GraphQL":           {`POST /graphql/`, "GraphQL regions was refused in every form"},
 		"a virtual machine": {`POST /api/virtualization/virtual-machines/`, "fw-01 was not created"},
 	} {
@@ -224,4 +232,42 @@ func TestAPlacesSessionSaysWhatWasRefused(t *testing.T) {
 			t.Errorf("%s was refused: changes.json: %v", what, err)
 		}
 	}
+}
+
+// Two things may be refused with nothing to look at: a second region with a slug that is there already, and the scope of a cluster,
+// which 3.7 doesn't have. A scope that was refused is in graphql.json and is not asked again.
+func TestAPlacesSessionTakesSomeRefusalsAsAnswers(t *testing.T) {
+	view, admin := secretHex(t), secretHex(t)
+	fake := &fakeProduct{issue: view, admin: admin, secrets: map[string]bool{}}
+	r := placesRecorder(t, kinds["netbox"], olderNetBox{fake}, view, admin)
+	if problems := r.places("/graphql/"); len(problems) != 0 {
+		t.Errorf("problems: %q", problems)
+	}
+	var recorded struct{ Cases []limitCase }
+	readRecording(t, r, "places.json", &recorded)
+	for _, a := range recorded.Cases[0].Answers {
+		if strings.HasSuffix(a.Read, "_scope") {
+			t.Errorf("%s was refused and is asked again", a.Read)
+		}
+	}
+	var tries []exchange
+	readRecording(t, r, "graphql.json", &tries)
+	if !slices.ContainsFunc(tries, func(x exchange) bool { return x.Step == "clusters_scope_0" && x.Status == 400 }) {
+		t.Error("the refusal of a cluster's scope isn't recorded")
+	}
+}
+
+// olderNetBox refuses a slug that another region or group has, and a cluster's scope.
+type olderNetBox struct{ *fakeProduct }
+
+func (f olderNetBox) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	body, _ := io.ReadAll(req.Body)
+	if strings.Contains(string(body), "Amsterdam in apac") || strings.Contains(string(body), "Edge small in test") ||
+		strings.Contains(string(body), "... on RegionType") {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"errors": [{"message": "Unknown type 'RegionType'."}]}`))
+		return
+	}
+	req.Body = io.NopCloser(bytes.NewReader(body))
+	f.fakeProduct.ServeHTTP(w, req)
 }
