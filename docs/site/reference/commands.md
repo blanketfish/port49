@@ -600,7 +600,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 Example:
 
 ```sh
-port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
+port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
 ### port49 devices check-config {#port49-devices-check-config}

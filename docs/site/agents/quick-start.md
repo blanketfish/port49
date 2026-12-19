@@ -97,7 +97,7 @@ The human who administers the policy writes this. The subject lists the agent's 
 username, and the grant ties it to the `dc_fabric` scope with the read-only role.
 
 ```yaml
-platform_set: 1.3.0
+platform_set: 1.4.0
 
 keys:
   core:
@@ -155,7 +155,7 @@ agent's context, so the role also denies each of them.
 `deny no_permit_dominates_deny`, because an interactive SSH session on `arista_eos` sends the command with
 its words spelled out, so `sh run` reaches port49 as `show running-config`
 ([L21-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md);
-`expands_abbreviations: true` in `platforms/1.3.0/arista_eos.yaml`). EOS ships no policy class for
+`expands_abbreviations: true` in `platforms/1.4.0/arista_eos.yaml`). EOS ships no policy class for
 configuration views, so the denies name the commands. Before you grant another platform, add its
 equivalents from its [device page](../admin/devices/index.md).
 
@@ -185,7 +185,7 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
 ```text
-platform_set: 1.3.0
+platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 PASS agent_readonly on leaf1: "show version" -> permit permit_dominates
 PASS agent_readonly on leaf1: "configure terminal" -> deny no_rule_matched

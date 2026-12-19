@@ -245,6 +245,7 @@
     "platforms.\u003cname\u003e.command_projection": "reference/config/policy.md#platforms-\u003cname\u003e-command_projection",
     "platforms.\u003cname\u003e.config_checks.[].match": "reference/config/policy.md#platforms-\u003cname\u003e-config_checks-match",
     "platforms.\u003cname\u003e.config_checks.[].says": "reference/config/policy.md#platforms-\u003cname\u003e-config_checks-says",
+    "platforms.\u003cname\u003e.config_checks.[].unless_present": "reference/config/policy.md#platforms-\u003cname\u003e-config_checks-unless_present",
     "platforms.\u003cname\u003e.deny_reach_bits": "reference/config/policy.md#platforms-\u003cname\u003e-deny_reach_bits",
     "platforms.\u003cname\u003e.device_config": "reference/config/policy.md#platforms-\u003cname\u003e-device_config",
     "platforms.\u003cname\u003e.entity_classes": "reference/config/policy.md#platforms-\u003cname\u003e-entity_classes",

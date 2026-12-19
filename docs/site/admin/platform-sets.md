@@ -8,7 +8,7 @@ description: Pin a platform set in the policy and move the pin to a newer set as
 The shipped adapters say what each platform's reply looks like, which commands it sends and how its privilege is
 rendered. They come in numbered platform sets, and your policy pins one with `platform_set:`. A policy that pins none
 renders with `1.0.0` on every later binary, so upgrading port49 never changes what a policy renders. `port49 platform list`
-and `show` print the newest set unless you pass `--set` or the policy. Only `juniper_junos` differs between the sets.
+and `show` print the newest set unless you pass `--set` or the policy. Sets 1.1.0 to 1.3.0 change only `juniper_junos`; set 1.4.0 changes what `port49 devices check-config` reports for `arista_eos` and `cisco_iosxe`.
 
 | Set | What it adds |
 |---|---|
@@ -16,15 +16,16 @@ and `show` print the newest set unless you pass `--set` or the policy. Only `jun
 | `1.1.0` | Junos renders your command rules into the session reply (`command_projection: junos_regex`): permission bits with their reach, carve-outs and the smallest bits a grant needs. |
 | `1.2.0` | `rpc_entry_denies: ["junoscript **", "op **"]` on Junos: where a deny is the only guard beneath a sent bit, the reply adds them, closing the CLI's `xml-mode` and `op url` routes into a native RPC and that session's NETCONF. |
 | `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos: a reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
+| `1.4.0` | `check-config` on `arista_eos` and `cisco_iosxe` reports an enable list that holds `local`, `enable`, `line` or `none` anywhere in it, where 1.3.0 read only a list that ended in `local` or `enable`, and a login list that holds `none`. On `arista_eos` it also reports a console enable list that holds `none`, and one that holds `local` when the configuration sets no `enable password` or `enable secret`: with none, anyone who can log in on the console gets full access and is never asked for a password. On `cisco_iosxe` it also reports a router with no enable secret: with no enable list either, anyone who can log in on the console gets full control without a password. `enable password` also counts as set. The lab measured only `enable secret`, so use that. |
 
 ## What a policy with no platform set misses
 
-A policy with no `platform_set:` uses `1.0.0`. Compared with the newest set, `1.3.0`:
+A policy with no `platform_set:` uses `1.0.0`. Compared with the newest set, `1.4.0`:
 
 | Platform | What `1.0.0` lacks |
 |---|---|
-| `arista_eos` | Nothing. The settings are the same. |
-| `cisco_iosxe` | Nothing. The settings are the same. |
+| `arista_eos` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
+| `cisco_iosxe` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
 | `cisco_nxos` | Nothing. The settings are the same. |
 | `juniper_junos` | Your `permit` and `deny` rules and the role's `privilege:` are not sent. What a user can run depends on the login class on the device and on any `attributes:` in the policy. |
 
@@ -57,11 +58,13 @@ The [Junos page](devices/juniper-junos.md) lists the two images these were measu
 Junos devices already in use on `1.0.0`, or on a policy that names no set? Read
 [Junos and the platform set](#junos-from-1-0-0) instead.
 
+Upgrade every port49 binary before you move the pin: a binary that does not have the new set cannot load a policy pinned to it.
+
 Work on a copy of the policy: port49 loads a change to the live file within seconds. On a workstation that has the copy
 and the inventory, run:
 
 ```sh
-port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
+port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
 It prints what the move changes:
@@ -71,7 +74,10 @@ It prints what the move changes:
 - each key a `platforms:` block keeps its own value for;
 - what the move would quarantine, or turn into a reply that refuses (a projection refusal).
 
-For a policy pinned to `1.1.0` with one Junos device:
+Moving to `1.4.0` always asks you to acknowledge two keys, `config_checks` of `arista_eos` and of `cisco_iosxe`, even if you
+have none of these devices. They change what `check-config` reports, and no reply.
+
+For a policy pinned to `1.1.0` with one Junos device, moved to `1.3.0` to keep the example short:
 
 ```text
 platform_set 1.1.0 -> 1.3.0
@@ -97,7 +103,7 @@ add `--write`, which rewrites the pin and nothing else. Then:
 
 ## Junos and the platform set {#junos-from-1-0-0}
 
-- **A new deployment:** put `platform_set: 1.3.0` in the policy from the start, before you add Junos devices.
+- **A new deployment:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
 - **Junos devices already in use, on a policy that names no set or names `1.0.0`:** don't change it on the live policy
   yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
   with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working

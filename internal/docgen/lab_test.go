@@ -2,6 +2,7 @@ package docgen
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -92,5 +93,23 @@ func TestNotePartsSplitsTheLeadingIDs(t *testing.T) {
 	ids, rest := NoteParts("L4-L5-error-juniper_vsrx.md")
 	if len(ids) != 2 || ids[0] != "L4" || ids[1] != "L5" || len(rest) != 2 || rest[0] != "error" {
 		t.Errorf("got %v %v", ids, rest)
+	}
+}
+
+// A row with fewer cells than the table's header puts its platforms under "What rests on it" and its status under
+// "Platforms", so the register refuses it and names the row.
+func TestLabRegisterRefusesARowWithTooFewCells(t *testing.T) {
+	spec := []byte("## 15. Lab register\n\n" +
+		"| ID | Claim | What rests on it | Platforms | Status |\n|---|---|---|---|---|\n" +
+		"| **L1** | claim | rests | all | open |\n" +
+		"| **L2** | claim | all | open |\n")
+	_, err := LabRegister(spec)
+	if err == nil {
+		t.Fatal("a row with 4 cells under a header of 5 was accepted")
+	}
+	for _, want := range []string{"L2", "4 cells", "5"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the error %q does not say %q", err, want)
+		}
 	}
 }
