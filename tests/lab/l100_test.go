@@ -5,6 +5,7 @@ package lab
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,7 +37,7 @@ func l100Prepare(t *testing.T, chosen platform) *l100Env {
 		t.Fatalf("INVALID: %v", err)
 	}
 	e := &l88Env{t: t, l: l, pw: pw, hash: hash}
-	e.n = newL88Note(p, "tcp", pw, hash)
+	e.n = newL88Note(p, l100Transport(), pw, hash)
 	e.n.id, e.noteName = "L100", l100Notes[p.sel]
 	return newL100(e)
 }
@@ -196,6 +197,15 @@ func TestL100ConsoleTLS(t *testing.T) {
 // port49d is started again on this run's config, which now holds the RFC 9887 listener and the inventory with the router's TLS entry.
 func (v *l100Env) enrolForTLS() bool {
 	v.enrolTLS()
+	// L88's sentences about its own cells do not belong in this note; the enrolment sentence stays.
+	v.n.facts = l100DropL88Facts(v.n.facts)
+	// port49d's server key was made by the enrolment, in L73's private directory: it is a run secret like the others.
+	if dir, err := labPrivateSub("l73-" + v.l.p.name); err == nil {
+		if key, err := os.ReadFile(filepath.Join(dir, "server.key")); err == nil {
+			v.secret(string(key))
+		}
+	}
+	v.n.fact("The router already had its trustpoints and its certificate (L73's enrolment) before the shipped file was committed; the file's own `crypto ca trustpoint` lines were committed over them, and they are not compared when the running config is read back (XR may print them differently). The `aaa` and `tacacs-server` lines are.")
 	if err := v.writeConfig(); err != nil {
 		v.halt("config_not_written", err)
 		return false
@@ -220,5 +230,17 @@ func (v *l100Env) enrolForTLS() bool {
 func (v *l100Env) finishConsoleTLS(what string) {
 	v.noteCells()
 	defer v.checkNoSecrets()
-	v.n.fact("This note is the XRd console over RFC 9887 (TestL100ConsoleTLS), " + what + ". The router was enrolled once by L73's enrolment, and the shipped TLS file was committed over it; each cell's router is not redeployed. The first-paste cells, the plain TCP file and an NX-OS switch are in the other L100 notes; a hardware router's console and a second port49d are not covered.")
+	v.n.fact("This note is the XRd console over RFC 9887 (TestL100ConsoleTLS), " + what + ". The router was deployed and enrolled once (L73's enrolment) and the shipped TLS file was committed over it; there is one cell. The first-paste cells, the plain TCP file and an NX-OS switch are in the other L100 notes; a hardware router's console and a second port49d are not covered.")
+}
+
+// l100DropL88Facts leaves out the two sentences L88's enrolment writes about its own cells.
+func l100DropL88Facts(facts []string) []string {
+	var keep []string
+	for _, f := range facts {
+		if strings.HasPrefix(f, "cells run over RFC 9887: a, b") || strings.HasPrefix(f, "port49d's server certificate carries both server addresses") {
+			continue
+		}
+		keep = append(keep, f)
+	}
+	return keep
 }

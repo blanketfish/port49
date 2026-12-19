@@ -53,10 +53,16 @@ func (l *lab) capture(t *testing.T, name string) func() {
 	// redacted copy written at the end of the run (writeEvidence) is committed,
 	// holds the same packets, and decodes under the same key.
 	l.evidencePath = filepath.Join("tests/lab/evidence", filepath.Base(abs))
-	if l88TLSConfig != "" { // L88 cell h: the RFC 9887 listener is on 300
-		return l.captureWith(t, abs, "tcp port 49 or tcp port 300")
+	return l.captureWith(t, abs, captureFilter())
+}
+
+// captureFilter is the capture's filter: port 300 too when the run is an RFC 9887 run. The run's enrolment comes after the capture
+// starts, so the run's own switch (PORT49_L88_TLS=1) decides, not l88TLSConfig, which is set only by the enrolment.
+func captureFilter() string {
+	if l88TLSConfig != "" || l88TLSPass() { // L88 cell h and L100's TLS console test: the RFC 9887 listener is on 300
+		return "tcp port 49 or tcp port 300"
 	}
-	return l.captureWith(t, abs, "tcp port 49")
+	return "tcp port 49"
 }
 
 // captureWith is capture with its own file and filter. The filter must match

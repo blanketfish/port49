@@ -344,10 +344,21 @@ func l100Shown(raw string, lines []string) (missing []string) {
 			have = append(have, t)
 		}
 	}
+	crypto := false
 	for _, want := range lines {
 		w := strings.TrimSpace(want)
 		if w == "" || strings.HasPrefix(w, "!") {
 			continue
+		}
+		// The TLS run: the trustpoint stanzas (`crypto ca ...` and what is under them) are the enrolment's too, and XR may print
+		// them in a form of its own. They are not compared; the aaa and tacacs-server lines are.
+		if l88TLSPass() {
+			if !strings.HasPrefix(want, " ") {
+				crypto = strings.HasPrefix(w, "crypto ")
+			}
+			if crypto {
+				continue
+			}
 		}
 		if strings.HasPrefix(w, "tacacs-server host ") {
 			if f := strings.Fields(w); len(f) >= 3 {
@@ -408,7 +419,8 @@ func (v *l100Env) stateOf(raw string) string {
 	case len(missing) == len(v.lines):
 		return "none"
 	case len(missing) > 0:
-		return fmt.Sprintf("missing %d of %d", len(missing), len(v.lines))
+		// The lines are named (keys are masked): a read-back that is not "all" must say which lines XR did not show.
+		return fmt.Sprintf("missing %d of %d: %s", len(missing), len(v.lines), v.n.mask(strings.Join(missing, " / ")))
 	}
 	return "all"
 }

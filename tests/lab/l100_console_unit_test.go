@@ -577,3 +577,42 @@ func TestL100TLSRunPieces(t *testing.T) {
 		t.Errorf("the cell was not skipped: %+v", o)
 	}
 }
+
+// The capture is started before the enrolment, so its filter follows the run's switch and not the enrolment's config.
+func TestCaptureFilterFollowsTheTLSRunBeforeTheEnrolment(t *testing.T) {
+	if captureFilter() != "tcp port 49" {
+		t.Fatal("a plain run captures port 300")
+	}
+	t.Setenv("PORT49_L88_TLS", "1")
+	if l88TLSConfig != "" {
+		t.Fatal("test precondition: no enrolment yet")
+	}
+	if got := captureFilter(); got != "tcp port 49 or tcp port 300" {
+		t.Errorf("a TLS run before its enrolment captures %q", got)
+	}
+}
+
+// A TLS run's note names its transport, leaves out L88's sentences about its own cells, compares only the aaa and tacacs-server
+// lines (the trustpoints may be printed differently), and names the lines a read-back did not show.
+func TestL100TLSNoteAndReadBack(t *testing.T) {
+	t.Setenv("PORT49_L88_TLS", "1")
+	v, _ := fakeXREnv(t)
+	out, _ := v.n.render()
+	if !strings.Contains(out, "Transport: tls") {
+		t.Errorf("the header does not name the transport: %.200s", out)
+	}
+	got := l100DropL88Facts([]string{"cells run over RFC 9887: a, b, d, e, f. c", "port49d's server certificate carries both server addresses (x)", "RFC 9887 enrolment by L73's machinery"})
+	if len(got) != 1 || !strings.HasPrefix(got[0], "RFC 9887 enrolment") {
+		t.Errorf("%q", got)
+	}
+	file := []string{"crypto ca trustpoint port49-root", " crl optional", " subject-name CN=x", "!", "aaa authentication login default group port49 local", "tacacs-server host 10.0.0.1 port 300", " tls trustpoint l73-dev"}
+	raw := "hostname x\\ncrypto ca trustpoint port49-root\\naaa authentication login default group port49 local\\ntacacs-server host 10.0.0.1 port 300\\n tls trustpoint l73-dev\\n"
+	if m := l100Shown(strings.ReplaceAll(raw, "\\n", "\n"), file); len(m) != 0 {
+		t.Errorf("trustpoint lines were compared: %q", m)
+	}
+	v.lines = file
+	s := v.stateOf("hostname x\n")
+	if !strings.HasPrefix(s, "missing 3 of 7: ") || !strings.Contains(s, "aaa authentication login default group port49 local") {
+		t.Errorf("the missing lines are not named: %s", s)
+	}
+}
