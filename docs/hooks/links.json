@@ -176,6 +176,8 @@
     "broker_crl": "reference/config/client.md#broker_crl",
     "client_ca_file": "reference/config/port49-inventory.md#client_ca_file",
     "context_idle_ttl": "reference/config/port49d.md#context_idle_ttl",
+    "decision_log.local_usernames": "reference/config/port49d.md#decision_log-local_usernames",
+    "decision_log.show_unknown_usernames_until": "reference/config/port49d.md#decision_log-show_unknown_usernames_until",
     "defaults.per_login_mfa.accept": "reference/config/policy.md#defaults-per_login_mfa-accept",
     "defaults.per_login_mfa.applies_to_machines": "reference/config/policy.md#defaults-per_login_mfa-applies_to_machines",
     "defaults.per_login_mfa.reuse_for": "reference/config/policy.md#defaults-per_login_mfa-reuse_for",

@@ -14,6 +14,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/daemon/limits"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/daemon/names"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
@@ -96,6 +97,14 @@ type Handler struct {
 	floor RestoreFloor
 	// skew, when set, is told of a token minted in this clock's future.
 	skew SkewWatch
+	// names decides whether a record may carry its username; nil hides none.
+	names *names.Names
+}
+
+// WithNames sets what decides whether a record may carry its username.
+func (h *Handler) WithNames(n *names.Names) *Handler {
+	h.names = n
+	return h
 }
 
 // New builds the authentication handler. tags are the keys the token tag may be
@@ -196,6 +205,9 @@ type Session struct {
 	start wire.AuthenStart
 	user  string // as typed
 	phase phase
+	// found is set once the store held something under user: a token, a
+	// receipt or a login context. Its record may then carry the name.
+	found bool
 }
 
 func (h *Handler) NewSession(peer Peer) *Session { return &Session{h: h, peer: peer} }
@@ -377,6 +389,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 			return s.storeError(rec)
 		}
 		incumbent = c
+		s.found = true
 		rec.Principal = c.Principal
 		rec.Session.CtxID = c.CtxID
 		// An empty Enable is a token minted before any enable mode was set, and
@@ -454,6 +467,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 			return s.fail(ctx, rec, decision.CredentialMismatch)
 		}
 		recognize(rec, credHash)
+		s.found = true
 		now := s.h.now()
 		capAt := r.FirstRedeemedAt.Add(s.h.receiptMaxAge)
 		// Two bounds, one outcome. A job that keeps presenting the same
@@ -524,6 +538,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 	if err != nil {
 		return s.storeError(rec)
 	}
+	s.found = s.found || len(cands) > 0
 	s.noteSkew(cands)
 	var winner *store.Token
 	for i := range cands {
@@ -1070,6 +1085,13 @@ func (s *Session) finish(rec decision.Record, status uint8, reason decision.Reas
 		rec.Verdict = decision.VerdictDeny
 	}
 	rec.Reason = reason
+	// A name port49 does not know may be a password typed at the wrong prompt
+	// (spec §5.7). What this login read anyway is all that is asked.
+	if s.found {
+		s.h.names.Found(rec.Session)
+	} else {
+		s.h.names.Judge(rec.Session)
+	}
 	s.h.log.Emit(rec)
 	s.h.metrics.Decisions.WithLabelValues(rec.Event, rec.Verdict, string(reason)).Inc()
 	return wire.AuthenReply{Status: status}, true

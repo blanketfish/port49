@@ -99,8 +99,9 @@ A report event is not a decision, so it has no verdict.
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
 | `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
-| `session.username` | string | The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. A password typed at the username prompt is not recognized, so it ends up [in this field](#what-the-log-never-holds). |
-| `session.username_redacted` | boolean | `true` when the device sent a username that looks like a token and it was left out of `session.username`. |
+| `session.username` | string | The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know). |
+| `session.username_redacted` | boolean | `true` when the device sent a username and it was left out of `session.username`. |
+| `session.username_unknown` | boolean | `true` when port49d [doesn't know the username](#usernames-port49d-doesnt-know) the device sent. `session.username` is then left out, unless `decision_log.show_unknown_usernames_until` is in force. |
 | `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
 | `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
 | `session.revoked_at` | string | On a `redeem` refused `credential_revoked`, when the revocation that refused it was made. |
@@ -273,16 +274,37 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 ## What the log never holds
 
-The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
+The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username is left out, and `session.username_redacted` is `true`.
 
 `credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
 
 **If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
 
-**A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so it writes it to `session.username`, in lower case and without a `DOMAIN\` prefix or an `@suffix`. If that happens:
+### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
+
+People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address and the reason are still there.
+
+port49d knows a username if:
+
+- it is a `username:` in your policy
+- it is in [`decision_log.local_usernames`](config/port49d.md), or is `admin` or `root`
+- this port49d has let that person in, or a device has reported a session or a command of theirs, since port49d started
+- port49 has a token or a session for that person on that device
+
+A person whose name comes from your directory can be missing from a refused login if they haven't used this port49d since it started. Ask them when and where they tried, and look for the record by time and device.
+
+**To see the names while you look for a fault**, set `decision_log.show_unknown_usernames_until` in `port49d.yaml` to a time at most 24 hours ahead, then send port49d SIGHUP (`systemctl reload port49d`). With Helm, set it under `config.port49d`; the pods restart. The records written until then have the name and `username_unknown: true`. Treat them as secret, because a name in them can be a password.
+
+### Where a password can still end up
+
+- **A username in a command or session start record.** port49d always logs it, so that you can see who typed the command. A device that lets people in without checking their name (`authen_method` is `none`, `line` or `enable`) accepts a password there too.
+- **A command.** If somebody types a password as a command, it is in `request` or `record`.
+- **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.
+- **The device's own log.**
+- **Logs written before this change (December 2026)**, under `session.username`.
+
+If that happens:
 
 1. Change the password everywhere it is used.
-2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
-3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.
-
-**A password typed as a command can get into the log as well**, in `request` or `record`. The device sends it as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it was typed.
+2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because `session.username` is in lower case and has no `DOMAIN\` prefix and no `@suffix`. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
+3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to.

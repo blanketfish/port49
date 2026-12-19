@@ -16,6 +16,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/authen"
 	"github.com/blanketfish/port49/internal/daemon/author"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/daemon/names"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/store"
@@ -37,6 +38,14 @@ type Handler struct {
 	// redact is the redaction every record passes through before it reaches
 	// the spool (spec §5.8); nil is the built-in patterns.
 	redact platform.Redactor
+	// names decides whether a record may carry its username; nil hides none.
+	names *names.Names
+}
+
+// WithNames sets what decides whether a record may carry its username.
+func (h *Handler) WithNames(n *names.Names) *Handler {
+	h.names = n
+	return h
 }
 
 // WithRedactor sets the redaction applied to every record before it reaches
@@ -159,6 +168,18 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AcctReq
 	if attribution == "resolved" {
 		rec.Principal = c.Principal
 		rec.Session.CtxID = c.CtxID
+	}
+	// Before the spool too: a name port49 does not know may be a password
+	// typed at the wrong prompt (spec §5.7). A command's name and a START's
+	// are shown, since the device let that person in.
+	switch {
+	case resolved:
+		h.names.Found(rec.Session)
+	case attribution == "system":
+	case exec && start, !exec && !platform.FailedLoginCommand(peer.Wire(), avOf(raw, "cmd")):
+		h.names.LetIn(rec.Session, rec.PacketFields.AuthenMethod)
+	default:
+		h.names.Judge(rec.Session)
 	}
 	// Before the spool, which is on disk: command accounting carries typed
 	// text verbatim, and a secret must not reach the disk any more than the

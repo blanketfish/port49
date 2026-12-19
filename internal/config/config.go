@@ -517,6 +517,7 @@ type fileConfig struct {
 	ReceiptMaxAge  time.Duration             `yaml:"receipt_max_age"`
 	ContextIdleTTL time.Duration             `yaml:"context_idle_ttl"`
 	Accounting     AccountingConfig          `yaml:"accounting"`
+	DecisionLog    *decisionLogYAML          `yaml:"decision_log"`
 	Platforms      map[string]PlatformConfig `yaml:"platforms"`
 	Encryption     encryptionYAML            `yaml:"encryption"`
 	Session        sessionYAML               `yaml:"session"`
@@ -618,6 +619,8 @@ type Config struct {
 	// Stores is where records live (plan 11a; spec §13 decision 51): the
 	// directory store and the session store, one store when Shared.
 	Stores StoresConfig
+
+	DecisionLog DecisionLog
 
 	InventoryLimits
 
@@ -900,6 +903,9 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		if c.InventoryService, err = checkService(*svc); err != nil {
 			return Config{}, err
 		}
+	}
+	if c.DecisionLog, err = decisionLog(f.DecisionLog, time.Now()); err != nil {
+		return Config{}, err
 	}
 	if c.InventoryLimits, err = inventoryLimits(f.InventoryOpts); err != nil {
 		return Config{}, err
@@ -1499,6 +1505,7 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"keys:", len(f.Keys) > 0, "device keys are the policy file's keys: block"},
 		{"key_secret_refs", f.KeySecretRefs != nil, "port49-broker reads key names, never a key's secret"},
 		{"accounting", f.Accounting != (AccountingConfig{}), "accounting is port49d's"},
+		{"decision_log", f.DecisionLog != nil, "port49-broker never logs a username as it was typed"},
 		{"limits", f.Limits != (limitsYAML{}), "TACACS+ limits are port49d's"},
 		{"receipt_idle_ttl", f.ReceiptIdleTTL != 0, "receipts are port49d's"},
 		{"receipt_max_age", f.ReceiptMaxAge != 0, "receipts are port49d's"},
